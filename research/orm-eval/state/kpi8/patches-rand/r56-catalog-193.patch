@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/migrate/catalog.rs b/loco-orm/src/migrate/catalog.rs
+index a47b668b6..40c766da3 100644
+--- a/loco-orm/src/migrate/catalog.rs
++++ b/loco-orm/src/migrate/catalog.rs
+@@ -190,7 +190,7 @@ fn derived_name(index: &IndexDef) -> String {
+ 
+ /// The same foreign key: the same name, or the same columns to the same table.
+ fn same_foreign_key(a: &ForeignKeyDef, b: &ForeignKeyDef) -> bool {
+-    a.name == b.name || (a.columns == b.columns && a.ref_table == b.ref_table)
++    a.name == b.name && (a.columns == b.columns && a.ref_table == b.ref_table)
+ }
+ 
+ /// `add_foreign_key(.., if_not_exists: true)` finds the key it would add: the same

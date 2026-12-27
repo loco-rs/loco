@@ -1,0 +1,77 @@
+error[E0277]: the trait bound `Option<String>: AsExpression<diesel::sql_types::Text>` is not satisfied
+  --> probes/p6.rs:11:27
+   |
+11 |         .set(posts::title.eq(None::<String>))
+   |                           ^^ the trait `AsExpression<diesel::sql_types::Text>` is not implemented for `Option<String>`
+   |
+help: the following other types implement trait `AsExpression<T>`
+  --> /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/diesel-2.4.0/src/type_impls/option.rs:62:1
+   |
+62 | / impl<T, ST> AsExpression<Nullable<ST>> for Option<T>
+63 | | where
+64 | |     ST: SqlType<IsNull = is_nullable::NotNull>,
+65 | |     Nullable<ST>: TypedExpressionType,
+   | |______________________________________^ `Option<T>`
+...
+74 | / impl<T, ST> AsExpression<Nullable<ST>> for &Option<T>
+75 | | where
+76 | |     ST: SqlType<IsNull = is_nullable::NotNull>,
+77 | |     Nullable<ST>: TypedExpressionType,
+   | |______________________________________^ `&Option<T>`
+
+error[E0277]: the trait bound `Option<String>: AppearsOnTable<diesel_scenario::schema::posts::table>` is not satisfied
+  --> probes/p6.rs:11:10
+   |
+11 |         .set(posts::title.eq(None::<String>))
+   |          ^^^ the trait `AppearsOnTable<diesel_scenario::schema::posts::table>` is not implemented for `Option<String>`
+   |
+help: the trait `AppearsOnTable<diesel_scenario::schema::posts::table>` is implemented for `diesel_scenario::schema::posts::star`
+  --> src/schema.rs:15:1
+   |
+15 | / diesel::table! {
+16 | |     posts (id) {
+17 | |         id -> BigInt,
+18 | |         user_id -> BigInt,
+...  |
+26 | | }
+   | |_^
+   = note: required for `diesel::expression::operators::Eq<title, Option<String>>` to implement `AsChangeset`
+   = note: this error originates in the macro `diesel::table` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `String` is no valid SQL fragment for the `Sqlite` backend
+    --> probes/p6.rs:12:18
+     |
+  12 |         .execute(&mut conn)?;
+     |          ------- ^^^^^^^^^ the trait `QueryFragment<Sqlite>` is not implemented for `String`
+     |          |
+     |          required by a bound introduced by this call
+     |
+     = note: this usually means that the `Sqlite` database system does not support 
+             this SQL syntax
+     = help: the following other types implement trait `QueryFragment<DB, SP>`:
+               NoCase
+               RTrim
+               diesel::collation::Binary
+               diesel::query_builder::combination_clause::ParenthesisWrapper<T>
+               SqliteBatchInsertWrapper<Vec<...>, ..., ..., STATIC_QUERY_ID>
+               diesel::query_builder::insert_statement::private::InsertOrIgnore
+               diesel::query_builder::insert_statement::private::Replace
+               diesel::query_builder::limit_offset_clause::BoxedCloneLimitOffsetClause<'_, Sqlite>
+             and 74 others
+     = note: required for `Option<String>` to implement `QueryFragment<Sqlite>`
+     = note: 2 redundant requirements hidden
+     = note: required for `UpdateStatement<table, WhereClause<Grouped<Eq<id, ...>>>, ...>` to implement `QueryFragment<Sqlite>`
+     = note: required for `UpdateStatement<table, WhereClause<Grouped<Eq<id, ...>>>, ...>` to implement `ExecuteDsl<_, Sqlite>`
+note: required by a bound in `diesel::RunQueryDsl::execute`
+    --> /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/diesel-2.4.0/src/query_dsl/mod.rs:1688:15
+     |
+1685 |     fn execute(self, conn: &mut Conn) -> QueryResult<usize>
+     |        ------- required by a bound in this associated function
+...
+1688 |         Self: methods::ExecuteDsl<Conn>,
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `RunQueryDsl::execute`
+     = note: the full name for the type has been written to '/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/orm-bench/target/debug/examples/p6-d66c368631e9b54d.long-type-16061635781342836435.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+For more information about this error, try `rustc --explain E0277`.
+error: could not compile `diesel-scenario` (example "p6") due to 3 previous errors

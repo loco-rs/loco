@@ -1,0 +1,50 @@
+error[E0277]: the trait bound `Option<DateTime<Utc>>: From<Option<NaiveDateTime>>` is not satisfied
+  --> probes/m5.rs:11:16
+   |
+11 |     let post = sqlx::query_as!(Post, "SELECT * FROM posts WHERE id = 1").fetch_one(&db).await?;
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `From<Option<NaiveDateTime>>` is not implemented for `Option<DateTime<Utc>>`
+   |
+   = help: the following other types implement trait `From<T>`:
+             `Option<&T>` implements `From<&Option<T>>`
+             `Option<&mut T>` implements `From<&mut Option<T>>`
+             `Option<&tracing_core::metadata::Metadata<'_>>` implements `From<&tracing_core::span::Current>`
+             `Option<&tracing_core::span::Id>` implements `From<&tracing::span::EnteredSpan>`
+             `Option<&tracing_core::span::Id>` implements `From<&tracing::span::Span>`
+             `Option<&tracing_core::span::Id>` implements `From<&tracing_core::span::Current>`
+             `Option<T>` implements `From<T>`
+             `Option<tracing_core::metadata::Level>` implements `From<tracing_core::metadata::LevelFilter>`
+           and 6 others
+   = note: required for `Option<NaiveDateTime>` to implement `Into<Option<DateTime<Utc>>>`
+   = note: this error originates in the macro `$crate::sqlx_macros::expand_query` which comes from the expansion of the macro `sqlx::query_as` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `DateTime<Utc>: From<NaiveDateTime>` is not satisfied
+    --> probes/m5.rs:11:16
+     |
+  11 |     let post = sqlx::query_as!(Post, "SELECT * FROM posts WHERE id = 1").fetch_one(&db).await?;
+     |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `From<NaiveDateTime>` is not implemented for `DateTime<Utc>`
+     |
+help: `DateTime<Utc>` implements trait `From<T>`
+    --> /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/chrono-0.4.45/src/datetime/mod.rs:963:1
+     |
+ 963 | impl From<DateTime<FixedOffset>> for DateTime<Utc> {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `From<DateTime<FixedOffset>>`
+...
+ 987 | impl From<DateTime<Local>> for DateTime<Utc> {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `From<DateTime<Local>>`
+...
+1920 | impl From<SystemTime> for DateTime<Utc> {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `From<SystemTime>`
+     = note: required for `NaiveDateTime` to implement `Into<DateTime<Utc>>`
+     = note: this error originates in the macro `$crate::sqlx_macros::expand_query` which comes from the expansion of the macro `sqlx::query_as` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0609]: no field `user` on type `Post`
+  --> probes/m5.rs:12:31
+   |
+12 |     println!("m5 => {}", post.user.email);
+   |                               ^^^^ unknown field
+   |
+   = note: available fields are: `id`, `user_id`, `title`, `body`, `votes` ... and 3 others
+
+Some errors have detailed explanations: E0277, E0609.
+For more information about an error, try `rustc --explain E0277`.
+error: could not compile `sqlx-raw-bench` (example "m5") due to 3 previous errors

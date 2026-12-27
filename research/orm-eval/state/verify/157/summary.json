@@ -1,0 +1,19 @@
+{
+ "mutation": {
+  "caught": 37,
+  "missed": 2,
+  "shard": "0/50",
+  "timeout": 0,
+  "total": 39,
+  "unviable": 11
+ },
+ "repeat_identical": true,
+ "tiers": {
+  "V0": "pass",
+  "V1": "pass",
+  "V2": "pass",
+  "V3": "fail",
+  "V4": "fail",
+  "V5": "fail"
+ }
+}

@@ -26,6 +26,8 @@ pub struct Settings {
     pub features: Features,
     pub loco_version_text: String,
     pub os: OS,
+    /// Write `config/deploy.yml` for Kamal (`--kamal`).
+    pub kamal: bool,
 }
 
 impl From<DBOption> for Option<Db> {
@@ -70,22 +72,26 @@ impl Settings {
     #[must_use]
     pub fn from_wizard(package_name: &str, prompt_selection: &wizard::Selections, os: OS) -> Self {
         let mut features = match prompt_selection.db {
-            DBOption::Sqlite => Features::defaults_without("db-postgres"),
-            DBOption::Postgres => Features::defaults_without("db-sqlite"),
+            DBOption::Sqlite => Features::defaults_without("postgres"),
+            DBOption::Postgres => {
+                let mut features = Features::defaults_without("sqlite");
+                features.add("postgres");
+                features
+            }
             DBOption::None => Features::disable_features(),
         };
 
         match prompt_selection.background {
-            BackgroundOption::QueueRedis => features.add("worker_redis"),
-            BackgroundOption::QueuePostgres => {
-                features.add("worker");
-                features.add("db-postgres");
-            }
-            BackgroundOption::QueueSqlite => {
-                features.add("worker");
-                features.add("db-sqlite");
-            }
+            BackgroundOption::QueueRedis => features.add("redis"),
+            BackgroundOption::QueuePostgres => features.add("postgres"),
+            BackgroundOption::QueueSqlite => features.add("sqlite"),
             BackgroundOption::Async | BackgroundOption::Blocking => {}
+        }
+
+        // Validation errors and flash messages reach an Inertia page through
+        // the session.
+        if prompt_selection.asset == AssetsOption::Inertia {
+            features.add("auth");
         }
 
         Self {
@@ -104,31 +110,39 @@ impl Settings {
             features,
             loco_version_text: get_loco_version_text(),
             os,
+            kamal: false,
         }
     }
 
     /// Creates a new [`Settings`] instance based on prompt selections, with a
     /// guard against invalid combinations (e.g. embedding assets into the
-    /// binary for a clientside app, which has no `assets/` dir to embed).
+    /// binary for a clientside or Inertia app, which has no `assets/` dir to
+    /// embed).
     ///
     /// # Errors
-    /// when `embedded` is requested together with a clientside asset
-    /// configuration.
+    /// when `embedded` is requested together with a clientside or Inertia
+    /// asset configuration.
     pub fn from_wizard_checked(
         name: &str,
         sel: &wizard::Selections,
         os: OS,
         embedded: bool,
     ) -> crate::Result<Self> {
-        if embedded && sel.asset == AssetsOption::Clientside {
-            return Err(crate::Error::msg(
-                "embedded_assets cannot be combined with a clientside app (no assets/ dir to \
-                 embed)",
-            ));
+        if embedded {
+            let app = match sel.asset {
+                AssetsOption::Clientside => Some("a clientside"),
+                AssetsOption::Inertia => Some("an inertia"),
+                AssetsOption::Serverside | AssetsOption::None => None,
+            };
+            if let Some(app) = app {
+                return Err(crate::Error::msg(format!(
+                    "embedded_assets cannot be combined with {app} app (no assets/ dir to embed)"
+                )));
+            }
         }
         let mut s = Self::from_wizard(name, sel, os);
         if embedded {
-            s.features.names.push("embedded_assets".to_string());
+            s.features.names.push("embedded-assets".to_string());
         }
         Ok(s)
     }
@@ -148,6 +162,7 @@ impl Default for Settings {
             features: Default::default(),
             loco_version_text: get_loco_version_text(),
             os: Default::default(),
+            kamal: false,
         }
     }
 }
@@ -208,22 +223,17 @@ impl Default for Features {
 }
 
 impl Features {
-    /// Disables default features, keeping the ones every generated app uses:
-    /// the `cargo loco` CLI, `cargo loco generate`, and the `compression`
-    /// middleware with the same codecs the default feature set ships.
+    /// Disables default features, keeping the one every generated app uses:
+    /// the `cargo loco` CLI.
     #[must_use]
     pub fn disable_features() -> Self {
         Self {
             default_features: false,
-            names: vec![
-                "cli".to_string(),
-                "generators".to_string(),
-                "compression".to_string(),
-            ],
+            names: vec!["cli".to_string()],
         }
     }
 
-    /// `loco-rs`'s default features minus one database driver, spelled out.
+    /// `loco-rs`'s default features minus one database driver, spelled out,
     /// An app that kept the defaults would compile the driver it does not use
     /// (`libsqlite3-sys` for Postgres, `sqlx-postgres` for SQLite).
     #[must_use]
@@ -233,7 +243,7 @@ impl Features {
             names: LOCO_DEFAULT_FEATURES
                 .iter()
                 .filter(|name| **name != driver)
-                .map(ToString::to_string)
+                .map(|name| (*name).to_string())
                 .collect(),
         }
     }
@@ -248,15 +258,4 @@ impl Features {
 
 /// Must match `[features] default` in the `loco-rs` `Cargo.toml`. A test
 /// reads that file and fails when the two drift.
-pub const LOCO_DEFAULT_FEATURES: &[&str] = &[
-    "auth",
-    "cli",
-    "with-db",
-    "cache_inmem",
-    "worker",
-    "db-sqlite",
-    "db-postgres",
-    "compression",
-    "generators",
-    "mailer",
-];
+pub const LOCO_DEFAULT_FEATURES: &[&str] = &["sqlite", "auth", "mailer", "cli"];

@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write/assoc.rs b/loco-orm/src/write/assoc.rs
+index e0d79dd13..edd3a737d 100644
+--- a/loco-orm/src/write/assoc.rs
++++ b/loco-orm/src/write/assoc.rs
+@@ -3202,7 +3202,7 @@ where
+     R::Target: Keyed + Writable,
+     E: Executor,
+ {
+-    if R::BEFORE_REMOVE.is_empty() && R::AFTER_REMOVE.is_empty() {
++    if R::BEFORE_REMOVE.is_empty() || R::AFTER_REMOVE.is_empty() {
+         return Ok(Vec::new());
+     }
+     let binds: Vec<Bind> = rows

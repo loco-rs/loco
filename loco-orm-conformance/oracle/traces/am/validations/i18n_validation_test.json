@@ -1,0 +1,4760 @@
+{
+  "file": "test/cases/validations/i18n_validation_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_errors_full_messages_doesnt_use_attribute_format_without_config",
+      "class": "I18nValidationTest",
+      "name": "test_errors_full_messages_doesnt_use_attribute_format_without_config",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Name cannot be blank",
+          "value": "Name cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Name test cannot be blank",
+          "value": "Name test cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_errors_full_messages_on_nested_error_uses_attribute_format",
+      "class": "I18nValidationTest",
+      "name": "test_errors_full_messages_on_nested_error_uses_attribute_format",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Gender can't be blank"
+          ],
+          "value": [
+            "Gender can't be blank"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_errors_full_messages_translates_human_attribute_name_for_model_attributes",
+      "class": "I18nValidationTest",
+      "name": "test_errors_full_messages_translates_human_attribute_name_for_model_attributes",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 40,
+          "expected": [
+            "Person's name not found"
+          ],
+          "value": [
+            "Person's name not found"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_errors_full_messages_uses_attribute_format",
+      "class": "I18nValidationTest",
+      "name": "test_errors_full_messages_uses_attribute_format",
+      "line": 75,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "cannot be blank",
+          "value": "cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Name test cannot be blank",
+          "value": "Name test cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_errors_full_messages_uses_deeply_nested_model_attributes_format",
+      "class": "I18nValidationTest",
+      "name": "test_errors_full_messages_uses_deeply_nested_model_attributes_format",
+      "line": 97,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "cannot be blank",
+          "value": "cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Contacts/addresses country cannot be blank",
+          "value": "Contacts/addresses country cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_errors_full_messages_uses_deeply_nested_model_model_format",
+      "class": "I18nValidationTest",
+      "name": "test_errors_full_messages_uses_deeply_nested_model_model_format",
+      "line": 108,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "cannot be blank",
+          "value": "cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "cannot be blank",
+          "value": "cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_errors_full_messages_uses_format",
+      "class": "I18nValidationTest",
+      "name": "test_errors_full_messages_uses_format",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Field Name empty"
+          ],
+          "value": [
+            "Field Name empty"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_errors_full_messages_uses_model_format",
+      "class": "I18nValidationTest",
+      "name": "test_errors_full_messages_uses_model_format",
+      "line": 86,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "cannot be blank",
+          "value": "cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "cannot be blank",
+          "value": "cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_errors_full_messages_with_i18n_attribute_name_without_i18n_config",
+      "class": "I18nValidationTest",
+      "name": "test_errors_full_messages_with_i18n_attribute_name_without_i18n_config",
+      "line": 164,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Contacts[0]/addresses[0] street cannot be blank",
+          "value": "Contacts[0]/addresses[0] street cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 173,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Country cannot be blank",
+          "value": "Country cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_errors_full_messages_with_indexed_deeply_nested_attributes_and_attributes_format",
+      "class": "I18nValidationTest",
+      "name": "test_errors_full_messages_with_indexed_deeply_nested_attributes_and_attributes_format",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "cannot be blank",
+          "value": "cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Contacts/addresses country cannot be blank",
+          "value": "Contacts/addresses country cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_errors_full_messages_with_indexed_deeply_nested_attributes_and_i18n_attribute_name",
+      "class": "I18nValidationTest",
+      "name": "test_errors_full_messages_with_indexed_deeply_nested_attributes_and_i18n_attribute_name",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Contacts/addresses street cannot be blank",
+          "value": "Contacts/addresses street cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Country cannot be blank",
+          "value": "Country cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_errors_full_messages_with_indexed_deeply_nested_attributes_and_model_format",
+      "class": "I18nValidationTest",
+      "name": "test_errors_full_messages_with_indexed_deeply_nested_attributes_and_model_format",
+      "line": 130,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "cannot be blank",
+          "value": "cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "cannot be blank",
+          "value": "cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_errors_full_messages_with_indexed_deeply_nested_attributes_without_i18n_config",
+      "class": "I18nValidationTest",
+      "name": "test_errors_full_messages_with_indexed_deeply_nested_attributes_without_i18n_config",
+      "line": 153,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 160,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Contacts[0]/addresses[0] street cannot be blank",
+          "value": "Contacts[0]/addresses[0] street cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 161,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Contacts[0]/addresses[0] country cannot be blank",
+          "value": "Contacts[0]/addresses[0] country cannot be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_full_message_encoding",
+      "class": "I18nValidationTest",
+      "name": "test_full_message_encoding",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Title 猫舌"
+          ],
+          "value": [
+            "Title 猫舌"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "猫舌",
+                  "full_message": "Title 猫舌"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_acceptance_of_finds_custom_model_key_translation_when_accepted",
+      "class": "I18nValidationTest",
+      "name": "test_validates_acceptance_of_finds_custom_model_key_translation_when_accepted",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "accepted"
+                  },
+                  "message": "custom message",
+                  "full_message": "Title custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_acceptance_of_finds_custom_model_key_translation_with_interpolation_when_accepted",
+      "class": "I18nValidationTest",
+      "name": "test_validates_acceptance_of_finds_custom_model_key_translation_with_interpolation_when_accepted",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message with extra information"
+          ],
+          "value": [
+            "custom message with extra information"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "accepted"
+                  },
+                  "message": "custom message with extra information",
+                  "full_message": "Title custom message with extra information"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_acceptance_of_finds_global_default_key_translation_when_accepted",
+      "class": "I18nValidationTest",
+      "name": "test_validates_acceptance_of_finds_global_default_key_translation_when_accepted",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "accepted"
+                  },
+                  "message": "global message",
+                  "full_message": "Title global message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_acceptance_of_on_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_acceptance_of_on_generated_message_given_custom_message",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "accepted"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_acceptance_of_on_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_acceptance_of_on_generated_message_given_if_condition",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "accepted"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.accepted\n- en.activemodel.errors.models.i18n_validation_test/person.accepted\n- en.activemodel.errors.models.person.attributes.title.accepted\n- en.activemodel.errors.models.person.accepted\n- en.activemodel.errors.messages.accepted\n- en.errors.attributes.title.accepted\n- en.errors.messages.accepted",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.accepted\n- en.activemodel.errors.models.i18n_validation_test/person.accepted\n- en.activemodel.errors.models.person.attributes.title.accepted\n- en.activemodel.errors.models.person.accepted\n- en.activemodel.errors.messages.accepted\n- en.errors.attributes.title.accepted\n- en.errors.messages.accepted"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_acceptance_of_on_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_acceptance_of_on_generated_message_given_no_options",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "accepted"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.accepted\n- en.activemodel.errors.models.i18n_validation_test/person.accepted\n- en.activemodel.errors.models.person.attributes.title.accepted\n- en.activemodel.errors.models.person.accepted\n- en.activemodel.errors.messages.accepted\n- en.errors.attributes.title.accepted\n- en.errors.messages.accepted",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.accepted\n- en.activemodel.errors.models.i18n_validation_test/person.accepted\n- en.activemodel.errors.models.person.attributes.title.accepted\n- en.activemodel.errors.models.person.accepted\n- en.activemodel.errors.messages.accepted\n- en.errors.attributes.title.accepted\n- en.errors.messages.accepted"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_acceptance_of_on_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_acceptance_of_on_generated_message_given_option_that_is_not_reserved",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "accepted"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.accepted\n- en.activemodel.errors.models.i18n_validation_test/person.accepted\n- en.activemodel.errors.models.person.attributes.title.accepted\n- en.activemodel.errors.models.person.accepted\n- en.activemodel.errors.messages.accepted\n- en.errors.attributes.title.accepted\n- en.errors.messages.accepted",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.accepted\n- en.activemodel.errors.models.i18n_validation_test/person.accepted\n- en.activemodel.errors.models.person.attributes.title.accepted\n- en.activemodel.errors.models.person.accepted\n- en.activemodel.errors.messages.accepted\n- en.errors.attributes.title.accepted\n- en.errors.messages.accepted"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_acceptance_of_on_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_acceptance_of_on_generated_message_given_unless_condition",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "accepted"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.accepted\n- en.activemodel.errors.models.i18n_validation_test/person.accepted\n- en.activemodel.errors.models.person.attributes.title.accepted\n- en.activemodel.errors.models.person.accepted\n- en.activemodel.errors.messages.accepted\n- en.errors.attributes.title.accepted\n- en.errors.messages.accepted",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.accepted\n- en.activemodel.errors.models.i18n_validation_test/person.accepted\n- en.activemodel.errors.models.person.attributes.title.accepted\n- en.activemodel.errors.models.person.accepted\n- en.activemodel.errors.messages.accepted\n- en.errors.attributes.title.accepted\n- en.errors.messages.accepted"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_confirmation_of_finds_custom_model_key_translation_when_confirmation",
+      "class": "I18nValidationTest",
+      "name": "test_validates_confirmation_of_finds_custom_model_key_translation_when_confirmation",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title_confirmation",
+                  "type": {
+                    "__sym": "confirmation"
+                  },
+                  "message": "custom message",
+                  "full_message": "Title confirmation custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_confirmation_of_finds_custom_model_key_translation_with_interpolation_when_confirmation",
+      "class": "I18nValidationTest",
+      "name": "test_validates_confirmation_of_finds_custom_model_key_translation_with_interpolation_when_confirmation",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message with extra information"
+          ],
+          "value": [
+            "custom message with extra information"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title_confirmation",
+                  "type": {
+                    "__sym": "confirmation"
+                  },
+                  "message": "custom message with extra information",
+                  "full_message": "Title confirmation custom message with extra information"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_confirmation_of_finds_global_default_key_translation_when_confirmation",
+      "class": "I18nValidationTest",
+      "name": "test_validates_confirmation_of_finds_global_default_key_translation_when_confirmation",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title_confirmation",
+                  "type": {
+                    "__sym": "confirmation"
+                  },
+                  "message": "global message",
+                  "full_message": "Title confirmation global message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_confirmation_of_on_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_confirmation_of_on_generated_message_given_custom_message",
+      "line": 191,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 195,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title_confirmation",
+                  "type": {
+                    "__sym": "confirmation"
+                  },
+                  "message": "custom",
+                  "full_message": "Title confirmation custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_confirmation_of_on_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_confirmation_of_on_generated_message_given_if_condition",
+      "line": 191,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 195,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title_confirmation",
+                  "type": {
+                    "__sym": "confirmation"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.i18n_validation_test/person.confirmation\n- en.activemodel.errors.models.person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.person.confirmation\n- en.activemodel.errors.messages.confirmation\n- en.errors.attributes.title_confirmation.confirmation\n- en.errors.messages.confirmation",
+                  "full_message": "Title confirmation Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.i18n_validation_test/person.confirmation\n- en.activemodel.errors.models.person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.person.confirmation\n- en.activemodel.errors.messages.confirmation\n- en.errors.attributes.title_confirmation.confirmation\n- en.errors.messages.confirmation"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_confirmation_of_on_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_confirmation_of_on_generated_message_given_no_options",
+      "line": 191,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 195,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title_confirmation",
+                  "type": {
+                    "__sym": "confirmation"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.i18n_validation_test/person.confirmation\n- en.activemodel.errors.models.person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.person.confirmation\n- en.activemodel.errors.messages.confirmation\n- en.errors.attributes.title_confirmation.confirmation\n- en.errors.messages.confirmation",
+                  "full_message": "Title confirmation Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.i18n_validation_test/person.confirmation\n- en.activemodel.errors.models.person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.person.confirmation\n- en.activemodel.errors.messages.confirmation\n- en.errors.attributes.title_confirmation.confirmation\n- en.errors.messages.confirmation"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_confirmation_of_on_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_confirmation_of_on_generated_message_given_option_that_is_not_reserved",
+      "line": 191,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 195,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title_confirmation",
+                  "type": {
+                    "__sym": "confirmation"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.i18n_validation_test/person.confirmation\n- en.activemodel.errors.models.person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.person.confirmation\n- en.activemodel.errors.messages.confirmation\n- en.errors.attributes.title_confirmation.confirmation\n- en.errors.messages.confirmation",
+                  "full_message": "Title confirmation Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.i18n_validation_test/person.confirmation\n- en.activemodel.errors.models.person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.person.confirmation\n- en.activemodel.errors.messages.confirmation\n- en.errors.attributes.title_confirmation.confirmation\n- en.errors.messages.confirmation"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_confirmation_of_on_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_confirmation_of_on_generated_message_given_unless_condition",
+      "line": 191,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 195,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title_confirmation",
+                  "type": {
+                    "__sym": "confirmation"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.i18n_validation_test/person.confirmation\n- en.activemodel.errors.models.person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.person.confirmation\n- en.activemodel.errors.messages.confirmation\n- en.errors.attributes.title_confirmation.confirmation\n- en.errors.messages.confirmation",
+                  "full_message": "Title confirmation Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.i18n_validation_test/person.confirmation\n- en.activemodel.errors.models.person.attributes.title_confirmation.confirmation\n- en.activemodel.errors.models.person.confirmation\n- en.activemodel.errors.messages.confirmation\n- en.errors.attributes.title_confirmation.confirmation\n- en.errors.messages.confirmation"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_exclusion_of_finds_custom_model_key_translation_when_exclusion",
+      "class": "I18nValidationTest",
+      "name": "test_validates_exclusion_of_finds_custom_model_key_translation_when_exclusion",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "exclusion"
+                  },
+                  "message": "custom message",
+                  "full_message": "Title custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_exclusion_of_finds_custom_model_key_translation_with_interpolation_when_exclusion",
+      "class": "I18nValidationTest",
+      "name": "test_validates_exclusion_of_finds_custom_model_key_translation_with_interpolation_when_exclusion",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message with extra information"
+          ],
+          "value": [
+            "custom message with extra information"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "exclusion"
+                  },
+                  "message": "custom message with extra information",
+                  "full_message": "Title custom message with extra information"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_exclusion_of_finds_global_default_key_translation_when_exclusion",
+      "class": "I18nValidationTest",
+      "name": "test_validates_exclusion_of_finds_global_default_key_translation_when_exclusion",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "exclusion"
+                  },
+                  "message": "global message",
+                  "full_message": "Title global message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_exclusion_of_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_exclusion_of_generated_message_given_custom_message",
+      "line": 295,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 299,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "exclusion"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_exclusion_of_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_exclusion_of_generated_message_given_if_condition",
+      "line": 295,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 299,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "exclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_exclusion_of_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_exclusion_of_generated_message_given_no_options",
+      "line": 295,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 299,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "exclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_exclusion_of_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_exclusion_of_generated_message_given_option_that_is_not_reserved",
+      "line": 295,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 299,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "exclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_exclusion_of_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_exclusion_of_generated_message_given_unless_condition",
+      "line": 295,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 299,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "exclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_exclusion_of_using_:within_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_exclusion_of_using_:within_generated_message_given_custom_message",
+      "line": 307,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 311,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "exclusion"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_exclusion_of_using_:within_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_exclusion_of_using_:within_generated_message_given_if_condition",
+      "line": 307,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 311,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "exclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_exclusion_of_using_:within_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_exclusion_of_using_:within_generated_message_given_no_options",
+      "line": 307,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 311,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "exclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_exclusion_of_using_:within_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_exclusion_of_using_:within_generated_message_given_option_that_is_not_reserved",
+      "line": 307,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 311,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "exclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_exclusion_of_using_:within_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_exclusion_of_using_:within_generated_message_given_unless_condition",
+      "line": 307,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 311,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "exclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.exclusion\n- en.activemodel.errors.models.i18n_validation_test/person.exclusion\n- en.activemodel.errors.models.person.attributes.title.exclusion\n- en.activemodel.errors.models.person.exclusion\n- en.activemodel.errors.messages.exclusion\n- en.errors.attributes.title.exclusion\n- en.errors.messages.exclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_format_of_finds_custom_model_key_translation_when_invalid",
+      "class": "I18nValidationTest",
+      "name": "test_validates_format_of_finds_custom_model_key_translation_when_invalid",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "custom message",
+                  "full_message": "Title custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_format_of_finds_custom_model_key_translation_with_interpolation_when_invalid",
+      "class": "I18nValidationTest",
+      "name": "test_validates_format_of_finds_custom_model_key_translation_with_interpolation_when_invalid",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message with extra information"
+          ],
+          "value": [
+            "custom message with extra information"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "custom message with extra information",
+                  "full_message": "Title custom message with extra information"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_format_of_finds_global_default_key_translation_when_invalid",
+      "class": "I18nValidationTest",
+      "name": "test_validates_format_of_finds_global_default_key_translation_when_invalid",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "global message",
+                  "full_message": "Title global message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_format_of_on_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_format_of_on_generated_message_given_custom_message",
+      "line": 259,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_format_of_on_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_format_of_on_generated_message_given_if_condition",
+      "line": 259,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.invalid\n- en.activemodel.errors.models.i18n_validation_test/person.invalid\n- en.activemodel.errors.models.person.attributes.title.invalid\n- en.activemodel.errors.models.person.invalid\n- en.activemodel.errors.messages.invalid\n- en.errors.attributes.title.invalid\n- en.errors.messages.invalid",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.invalid\n- en.activemodel.errors.models.i18n_validation_test/person.invalid\n- en.activemodel.errors.models.person.attributes.title.invalid\n- en.activemodel.errors.models.person.invalid\n- en.activemodel.errors.messages.invalid\n- en.errors.attributes.title.invalid\n- en.errors.messages.invalid"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_format_of_on_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_format_of_on_generated_message_given_no_options",
+      "line": 259,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.invalid\n- en.activemodel.errors.models.i18n_validation_test/person.invalid\n- en.activemodel.errors.models.person.attributes.title.invalid\n- en.activemodel.errors.models.person.invalid\n- en.activemodel.errors.messages.invalid\n- en.errors.attributes.title.invalid\n- en.errors.messages.invalid",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.invalid\n- en.activemodel.errors.models.i18n_validation_test/person.invalid\n- en.activemodel.errors.models.person.attributes.title.invalid\n- en.activemodel.errors.models.person.invalid\n- en.activemodel.errors.messages.invalid\n- en.errors.attributes.title.invalid\n- en.errors.messages.invalid"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_format_of_on_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_format_of_on_generated_message_given_option_that_is_not_reserved",
+      "line": 259,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.invalid\n- en.activemodel.errors.models.i18n_validation_test/person.invalid\n- en.activemodel.errors.models.person.attributes.title.invalid\n- en.activemodel.errors.models.person.invalid\n- en.activemodel.errors.messages.invalid\n- en.errors.attributes.title.invalid\n- en.errors.messages.invalid",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.invalid\n- en.activemodel.errors.models.i18n_validation_test/person.invalid\n- en.activemodel.errors.models.person.attributes.title.invalid\n- en.activemodel.errors.models.person.invalid\n- en.activemodel.errors.messages.invalid\n- en.errors.attributes.title.invalid\n- en.errors.messages.invalid"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_format_of_on_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_format_of_on_generated_message_given_unless_condition",
+      "line": 259,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.invalid\n- en.activemodel.errors.models.i18n_validation_test/person.invalid\n- en.activemodel.errors.models.person.attributes.title.invalid\n- en.activemodel.errors.models.person.invalid\n- en.activemodel.errors.messages.invalid\n- en.errors.attributes.title.invalid\n- en.errors.messages.invalid",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.invalid\n- en.activemodel.errors.models.i18n_validation_test/person.invalid\n- en.activemodel.errors.models.person.attributes.title.invalid\n- en.activemodel.errors.models.person.invalid\n- en.activemodel.errors.messages.invalid\n- en.errors.attributes.title.invalid\n- en.errors.messages.invalid"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_inclusion_of_finds_custom_model_key_translation_when_inclusion",
+      "class": "I18nValidationTest",
+      "name": "test_validates_inclusion_of_finds_custom_model_key_translation_when_inclusion",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "custom message",
+                  "full_message": "Title custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_inclusion_of_finds_custom_model_key_translation_with_interpolation_when_inclusion",
+      "class": "I18nValidationTest",
+      "name": "test_validates_inclusion_of_finds_custom_model_key_translation_with_interpolation_when_inclusion",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message with extra information"
+          ],
+          "value": [
+            "custom message with extra information"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "custom message with extra information",
+                  "full_message": "Title custom message with extra information"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_inclusion_of_finds_global_default_key_translation_when_inclusion",
+      "class": "I18nValidationTest",
+      "name": "test_validates_inclusion_of_finds_global_default_key_translation_when_inclusion",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "global message",
+                  "full_message": "Title global message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_inclusion_of_on_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_inclusion_of_on_generated_message_given_custom_message",
+      "line": 271,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_inclusion_of_on_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_inclusion_of_on_generated_message_given_if_condition",
+      "line": 271,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_inclusion_of_on_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_inclusion_of_on_generated_message_given_no_options",
+      "line": 271,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_inclusion_of_on_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_inclusion_of_on_generated_message_given_option_that_is_not_reserved",
+      "line": 271,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_inclusion_of_on_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_inclusion_of_on_generated_message_given_unless_condition",
+      "line": 271,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_inclusion_of_using_:within_on_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_inclusion_of_using_:within_on_generated_message_given_custom_message",
+      "line": 283,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 287,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_inclusion_of_using_:within_on_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_inclusion_of_using_:within_on_generated_message_given_if_condition",
+      "line": 283,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 287,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_inclusion_of_using_:within_on_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_inclusion_of_using_:within_on_generated_message_given_no_options",
+      "line": 283,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 287,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_inclusion_of_using_:within_on_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_inclusion_of_using_:within_on_generated_message_given_option_that_is_not_reserved",
+      "line": 283,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 287,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_inclusion_of_using_:within_on_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_inclusion_of_using_:within_on_generated_message_given_unless_condition",
+      "line": 283,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 287,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.inclusion\n- en.activemodel.errors.models.i18n_validation_test/person.inclusion\n- en.activemodel.errors.models.person.attributes.title.inclusion\n- en.activemodel.errors.models.person.inclusion\n- en.activemodel.errors.messages.inclusion\n- en.errors.attributes.title.inclusion\n- en.errors.messages.inclusion"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_finds_custom_model_key_translation_when_too_long",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_finds_custom_model_key_translation_when_too_long",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "custom message",
+                  "full_message": "Title custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_finds_custom_model_key_translation_when_too_short",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_finds_custom_model_key_translation_when_too_short",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "custom message",
+                  "full_message": "Title custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_finds_custom_model_key_translation_when_wrong_length",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_finds_custom_model_key_translation_when_wrong_length",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "custom message",
+                  "full_message": "Title custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_finds_custom_model_key_translation_with_interpolation_when_too_long",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_finds_custom_model_key_translation_with_interpolation_when_too_long",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message with extra information"
+          ],
+          "value": [
+            "custom message with extra information"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "custom message with extra information",
+                  "full_message": "Title custom message with extra information"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_finds_custom_model_key_translation_with_interpolation_when_too_short",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_finds_custom_model_key_translation_with_interpolation_when_too_short",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message with extra information"
+          ],
+          "value": [
+            "custom message with extra information"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "custom message with extra information",
+                  "full_message": "Title custom message with extra information"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_finds_custom_model_key_translation_with_interpolation_when_wrong_length",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_finds_custom_model_key_translation_with_interpolation_when_wrong_length",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message with extra information"
+          ],
+          "value": [
+            "custom message with extra information"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "custom message with extra information",
+                  "full_message": "Title custom message with extra information"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_finds_global_default_key_translation_when_too_long",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_finds_global_default_key_translation_when_too_long",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "global message",
+                  "full_message": "Title global message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_finds_global_default_key_translation_when_too_short",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_finds_global_default_key_translation_when_too_short",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "global message",
+                  "full_message": "Title global message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_finds_global_default_key_translation_when_wrong_length",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_finds_global_default_key_translation_when_wrong_length",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "global message",
+                  "full_message": "Title global message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:is_on_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:is_on_generated_message_given_custom_message",
+      "line": 248,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:is_on_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:is_on_generated_message_given_if_condition",
+      "line": 248,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.wrong_length\n- en.activemodel.errors.models.i18n_validation_test/person.wrong_length\n- en.activemodel.errors.models.person.attributes.title.wrong_length\n- en.activemodel.errors.models.person.wrong_length\n- en.activemodel.errors.messages.wrong_length\n- en.errors.attributes.title.wrong_length\n- en.errors.messages.wrong_length",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.wrong_length\n- en.activemodel.errors.models.i18n_validation_test/person.wrong_length\n- en.activemodel.errors.models.person.attributes.title.wrong_length\n- en.activemodel.errors.models.person.wrong_length\n- en.activemodel.errors.messages.wrong_length\n- en.errors.attributes.title.wrong_length\n- en.errors.messages.wrong_length"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:is_on_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:is_on_generated_message_given_no_options",
+      "line": 248,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.wrong_length\n- en.activemodel.errors.models.i18n_validation_test/person.wrong_length\n- en.activemodel.errors.models.person.attributes.title.wrong_length\n- en.activemodel.errors.models.person.wrong_length\n- en.activemodel.errors.messages.wrong_length\n- en.errors.attributes.title.wrong_length\n- en.errors.messages.wrong_length",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.wrong_length\n- en.activemodel.errors.models.i18n_validation_test/person.wrong_length\n- en.activemodel.errors.models.person.attributes.title.wrong_length\n- en.activemodel.errors.models.person.wrong_length\n- en.activemodel.errors.messages.wrong_length\n- en.errors.attributes.title.wrong_length\n- en.errors.messages.wrong_length"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:is_on_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:is_on_generated_message_given_option_that_is_not_reserved",
+      "line": 248,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.wrong_length\n- en.activemodel.errors.models.i18n_validation_test/person.wrong_length\n- en.activemodel.errors.models.person.attributes.title.wrong_length\n- en.activemodel.errors.models.person.wrong_length\n- en.activemodel.errors.messages.wrong_length\n- en.errors.attributes.title.wrong_length\n- en.errors.messages.wrong_length",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.wrong_length\n- en.activemodel.errors.models.i18n_validation_test/person.wrong_length\n- en.activemodel.errors.models.person.attributes.title.wrong_length\n- en.activemodel.errors.models.person.wrong_length\n- en.activemodel.errors.messages.wrong_length\n- en.errors.attributes.title.wrong_length\n- en.errors.messages.wrong_length"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:is_on_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:is_on_generated_message_given_unless_condition",
+      "line": 248,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.wrong_length\n- en.activemodel.errors.models.i18n_validation_test/person.wrong_length\n- en.activemodel.errors.models.person.attributes.title.wrong_length\n- en.activemodel.errors.models.person.wrong_length\n- en.activemodel.errors.messages.wrong_length\n- en.errors.attributes.title.wrong_length\n- en.errors.messages.wrong_length",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.wrong_length\n- en.activemodel.errors.models.i18n_validation_test/person.wrong_length\n- en.activemodel.errors.models.person.attributes.title.wrong_length\n- en.activemodel.errors.models.person.wrong_length\n- en.activemodel.errors.messages.wrong_length\n- en.errors.attributes.title.wrong_length\n- en.errors.messages.wrong_length"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:too_long_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:too_long_generated_message_given_custom_message",
+      "line": 236,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 240,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:too_long_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:too_long_generated_message_given_if_condition",
+      "line": 236,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 240,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_long\n- en.activemodel.errors.models.i18n_validation_test/person.too_long\n- en.activemodel.errors.models.person.attributes.title.too_long\n- en.activemodel.errors.models.person.too_long\n- en.activemodel.errors.messages.too_long\n- en.errors.attributes.title.too_long\n- en.errors.messages.too_long",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_long\n- en.activemodel.errors.models.i18n_validation_test/person.too_long\n- en.activemodel.errors.models.person.attributes.title.too_long\n- en.activemodel.errors.models.person.too_long\n- en.activemodel.errors.messages.too_long\n- en.errors.attributes.title.too_long\n- en.errors.messages.too_long"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:too_long_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:too_long_generated_message_given_no_options",
+      "line": 236,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 240,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_long\n- en.activemodel.errors.models.i18n_validation_test/person.too_long\n- en.activemodel.errors.models.person.attributes.title.too_long\n- en.activemodel.errors.models.person.too_long\n- en.activemodel.errors.messages.too_long\n- en.errors.attributes.title.too_long\n- en.errors.messages.too_long",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_long\n- en.activemodel.errors.models.i18n_validation_test/person.too_long\n- en.activemodel.errors.models.person.attributes.title.too_long\n- en.activemodel.errors.models.person.too_long\n- en.activemodel.errors.messages.too_long\n- en.errors.attributes.title.too_long\n- en.errors.messages.too_long"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:too_long_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:too_long_generated_message_given_option_that_is_not_reserved",
+      "line": 236,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 240,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_long\n- en.activemodel.errors.models.i18n_validation_test/person.too_long\n- en.activemodel.errors.models.person.attributes.title.too_long\n- en.activemodel.errors.models.person.too_long\n- en.activemodel.errors.messages.too_long\n- en.errors.attributes.title.too_long\n- en.errors.messages.too_long",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_long\n- en.activemodel.errors.models.i18n_validation_test/person.too_long\n- en.activemodel.errors.models.person.attributes.title.too_long\n- en.activemodel.errors.models.person.too_long\n- en.activemodel.errors.messages.too_long\n- en.errors.attributes.title.too_long\n- en.errors.messages.too_long"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:too_long_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:too_long_generated_message_given_unless_condition",
+      "line": 236,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 240,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_long\n- en.activemodel.errors.models.i18n_validation_test/person.too_long\n- en.activemodel.errors.models.person.attributes.title.too_long\n- en.activemodel.errors.models.person.too_long\n- en.activemodel.errors.messages.too_long\n- en.errors.attributes.title.too_long\n- en.errors.messages.too_long",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_long\n- en.activemodel.errors.models.i18n_validation_test/person.too_long\n- en.activemodel.errors.models.person.attributes.title.too_long\n- en.activemodel.errors.models.person.too_long\n- en.activemodel.errors.messages.too_long\n- en.errors.attributes.title.too_long\n- en.errors.messages.too_long"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:within_on_generated_message_when_too_short_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:within_on_generated_message_when_too_short_given_custom_message",
+      "line": 225,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:within_on_generated_message_when_too_short_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:within_on_generated_message_when_too_short_given_if_condition",
+      "line": 225,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_short\n- en.activemodel.errors.models.i18n_validation_test/person.too_short\n- en.activemodel.errors.models.person.attributes.title.too_short\n- en.activemodel.errors.models.person.too_short\n- en.activemodel.errors.messages.too_short\n- en.errors.attributes.title.too_short\n- en.errors.messages.too_short",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_short\n- en.activemodel.errors.models.i18n_validation_test/person.too_short\n- en.activemodel.errors.models.person.attributes.title.too_short\n- en.activemodel.errors.models.person.too_short\n- en.activemodel.errors.messages.too_short\n- en.errors.attributes.title.too_short\n- en.errors.messages.too_short"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:within_on_generated_message_when_too_short_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:within_on_generated_message_when_too_short_given_no_options",
+      "line": 225,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_short\n- en.activemodel.errors.models.i18n_validation_test/person.too_short\n- en.activemodel.errors.models.person.attributes.title.too_short\n- en.activemodel.errors.models.person.too_short\n- en.activemodel.errors.messages.too_short\n- en.errors.attributes.title.too_short\n- en.errors.messages.too_short",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_short\n- en.activemodel.errors.models.i18n_validation_test/person.too_short\n- en.activemodel.errors.models.person.attributes.title.too_short\n- en.activemodel.errors.models.person.too_short\n- en.activemodel.errors.messages.too_short\n- en.errors.attributes.title.too_short\n- en.errors.messages.too_short"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:within_on_generated_message_when_too_short_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:within_on_generated_message_when_too_short_given_option_that_is_not_reserved",
+      "line": 225,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_short\n- en.activemodel.errors.models.i18n_validation_test/person.too_short\n- en.activemodel.errors.models.person.attributes.title.too_short\n- en.activemodel.errors.models.person.too_short\n- en.activemodel.errors.messages.too_short\n- en.errors.attributes.title.too_short\n- en.errors.messages.too_short",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_short\n- en.activemodel.errors.models.i18n_validation_test/person.too_short\n- en.activemodel.errors.models.person.attributes.title.too_short\n- en.activemodel.errors.models.person.too_short\n- en.activemodel.errors.messages.too_short\n- en.errors.attributes.title.too_short\n- en.errors.messages.too_short"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_length_of_for_:within_on_generated_message_when_too_short_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_length_of_for_:within_on_generated_message_when_too_short_given_unless_condition",
+      "line": 225,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_short\n- en.activemodel.errors.models.i18n_validation_test/person.too_short\n- en.activemodel.errors.models.person.attributes.title.too_short\n- en.activemodel.errors.models.person.too_short\n- en.activemodel.errors.messages.too_short\n- en.errors.attributes.title.too_short\n- en.errors.messages.too_short",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.too_short\n- en.activemodel.errors.models.i18n_validation_test/person.too_short\n- en.activemodel.errors.models.person.attributes.title.too_short\n- en.activemodel.errors.models.person.too_short\n- en.activemodel.errors.messages.too_short\n- en.errors.attributes.title.too_short\n- en.errors.messages.too_short"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_finds_custom_model_key_translation_when_less_than",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_finds_custom_model_key_translation_when_less_than",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "custom message",
+                  "full_message": "Title custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_finds_custom_model_key_translation_when_not_a_number",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_finds_custom_model_key_translation_when_not_a_number",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_a_number"
+                  },
+                  "message": "custom message",
+                  "full_message": "Title custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_finds_custom_model_key_translation_when_not_an_integer",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_finds_custom_model_key_translation_when_not_an_integer",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_an_integer"
+                  },
+                  "message": "custom message",
+                  "full_message": "Title custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_finds_custom_model_key_translation_when_odd",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_finds_custom_model_key_translation_when_odd",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "odd"
+                  },
+                  "message": "custom message",
+                  "full_message": "Title custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_finds_custom_model_key_translation_with_interpolation_when_less_than",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_finds_custom_model_key_translation_with_interpolation_when_less_than",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message with extra information"
+          ],
+          "value": [
+            "custom message with extra information"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "custom message with extra information",
+                  "full_message": "Title custom message with extra information"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_finds_custom_model_key_translation_with_interpolation_when_not_a_number",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_finds_custom_model_key_translation_with_interpolation_when_not_a_number",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message with extra information"
+          ],
+          "value": [
+            "custom message with extra information"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_a_number"
+                  },
+                  "message": "custom message with extra information",
+                  "full_message": "Title custom message with extra information"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_finds_custom_model_key_translation_with_interpolation_when_not_an_integer",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_finds_custom_model_key_translation_with_interpolation_when_not_an_integer",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message with extra information"
+          ],
+          "value": [
+            "custom message with extra information"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_an_integer"
+                  },
+                  "message": "custom message with extra information",
+                  "full_message": "Title custom message with extra information"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_finds_custom_model_key_translation_with_interpolation_when_odd",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_finds_custom_model_key_translation_with_interpolation_when_odd",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message with extra information"
+          ],
+          "value": [
+            "custom message with extra information"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "odd"
+                  },
+                  "message": "custom message with extra information",
+                  "full_message": "Title custom message with extra information"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_finds_global_default_key_translation_when_less_than",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_finds_global_default_key_translation_when_less_than",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "global message",
+                  "full_message": "Title global message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_finds_global_default_key_translation_when_not_a_number",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_finds_global_default_key_translation_when_not_a_number",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_a_number"
+                  },
+                  "message": "global message",
+                  "full_message": "Title global message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_finds_global_default_key_translation_when_not_an_integer",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_finds_global_default_key_translation_when_not_an_integer",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_an_integer"
+                  },
+                  "message": "global message",
+                  "full_message": "Title global message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_finds_global_default_key_translation_when_odd",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_finds_global_default_key_translation_when_odd",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "odd"
+                  },
+                  "message": "global message",
+                  "full_message": "Title global message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:less_than_on_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:less_than_on_generated_message_given_custom_message",
+      "line": 355,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 359,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:less_than_on_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:less_than_on_generated_message_given_if_condition",
+      "line": 355,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 359,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.less_than\n- en.activemodel.errors.models.i18n_validation_test/person.less_than\n- en.activemodel.errors.models.person.attributes.title.less_than\n- en.activemodel.errors.models.person.less_than\n- en.activemodel.errors.messages.less_than\n- en.errors.attributes.title.less_than\n- en.errors.messages.less_than",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.less_than\n- en.activemodel.errors.models.i18n_validation_test/person.less_than\n- en.activemodel.errors.models.person.attributes.title.less_than\n- en.activemodel.errors.models.person.less_than\n- en.activemodel.errors.messages.less_than\n- en.errors.attributes.title.less_than\n- en.errors.messages.less_than"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:less_than_on_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:less_than_on_generated_message_given_no_options",
+      "line": 355,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 359,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.less_than\n- en.activemodel.errors.models.i18n_validation_test/person.less_than\n- en.activemodel.errors.models.person.attributes.title.less_than\n- en.activemodel.errors.models.person.less_than\n- en.activemodel.errors.messages.less_than\n- en.errors.attributes.title.less_than\n- en.errors.messages.less_than",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.less_than\n- en.activemodel.errors.models.i18n_validation_test/person.less_than\n- en.activemodel.errors.models.person.attributes.title.less_than\n- en.activemodel.errors.models.person.less_than\n- en.activemodel.errors.messages.less_than\n- en.errors.attributes.title.less_than\n- en.errors.messages.less_than"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:less_than_on_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:less_than_on_generated_message_given_option_that_is_not_reserved",
+      "line": 355,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 359,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.less_than\n- en.activemodel.errors.models.i18n_validation_test/person.less_than\n- en.activemodel.errors.models.person.attributes.title.less_than\n- en.activemodel.errors.models.person.less_than\n- en.activemodel.errors.messages.less_than\n- en.errors.attributes.title.less_than\n- en.errors.messages.less_than",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.less_than\n- en.activemodel.errors.models.i18n_validation_test/person.less_than\n- en.activemodel.errors.models.person.attributes.title.less_than\n- en.activemodel.errors.models.person.less_than\n- en.activemodel.errors.messages.less_than\n- en.errors.attributes.title.less_than\n- en.errors.messages.less_than"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:less_than_on_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:less_than_on_generated_message_given_unless_condition",
+      "line": 355,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 359,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.less_than\n- en.activemodel.errors.models.i18n_validation_test/person.less_than\n- en.activemodel.errors.models.person.attributes.title.less_than\n- en.activemodel.errors.models.person.less_than\n- en.activemodel.errors.messages.less_than\n- en.errors.attributes.title.less_than\n- en.errors.messages.less_than",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.less_than\n- en.activemodel.errors.models.i18n_validation_test/person.less_than\n- en.activemodel.errors.models.person.attributes.title.less_than\n- en.activemodel.errors.models.person.less_than\n- en.activemodel.errors.messages.less_than\n- en.errors.attributes.title.less_than\n- en.errors.messages.less_than"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:odd_on_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:odd_on_generated_message_given_custom_message",
+      "line": 343,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 347,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "odd"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:odd_on_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:odd_on_generated_message_given_if_condition",
+      "line": 343,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 347,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "odd"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.odd\n- en.activemodel.errors.models.i18n_validation_test/person.odd\n- en.activemodel.errors.models.person.attributes.title.odd\n- en.activemodel.errors.models.person.odd\n- en.activemodel.errors.messages.odd\n- en.errors.attributes.title.odd\n- en.errors.messages.odd",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.odd\n- en.activemodel.errors.models.i18n_validation_test/person.odd\n- en.activemodel.errors.models.person.attributes.title.odd\n- en.activemodel.errors.models.person.odd\n- en.activemodel.errors.messages.odd\n- en.errors.attributes.title.odd\n- en.errors.messages.odd"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:odd_on_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:odd_on_generated_message_given_no_options",
+      "line": 343,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 347,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "odd"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.odd\n- en.activemodel.errors.models.i18n_validation_test/person.odd\n- en.activemodel.errors.models.person.attributes.title.odd\n- en.activemodel.errors.models.person.odd\n- en.activemodel.errors.messages.odd\n- en.errors.attributes.title.odd\n- en.errors.messages.odd",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.odd\n- en.activemodel.errors.models.i18n_validation_test/person.odd\n- en.activemodel.errors.models.person.attributes.title.odd\n- en.activemodel.errors.models.person.odd\n- en.activemodel.errors.messages.odd\n- en.errors.attributes.title.odd\n- en.errors.messages.odd"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:odd_on_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:odd_on_generated_message_given_option_that_is_not_reserved",
+      "line": 343,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 347,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "odd"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.odd\n- en.activemodel.errors.models.i18n_validation_test/person.odd\n- en.activemodel.errors.models.person.attributes.title.odd\n- en.activemodel.errors.models.person.odd\n- en.activemodel.errors.messages.odd\n- en.errors.attributes.title.odd\n- en.errors.messages.odd",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.odd\n- en.activemodel.errors.models.i18n_validation_test/person.odd\n- en.activemodel.errors.models.person.attributes.title.odd\n- en.activemodel.errors.models.person.odd\n- en.activemodel.errors.messages.odd\n- en.errors.attributes.title.odd\n- en.errors.messages.odd"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:odd_on_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:odd_on_generated_message_given_unless_condition",
+      "line": 343,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 347,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "odd"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.odd\n- en.activemodel.errors.models.i18n_validation_test/person.odd\n- en.activemodel.errors.models.person.attributes.title.odd\n- en.activemodel.errors.models.person.odd\n- en.activemodel.errors.messages.odd\n- en.errors.attributes.title.odd\n- en.errors.messages.odd",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.odd\n- en.activemodel.errors.models.i18n_validation_test/person.odd\n- en.activemodel.errors.models.person.attributes.title.odd\n- en.activemodel.errors.models.person.odd\n- en.activemodel.errors.messages.odd\n- en.errors.attributes.title.odd\n- en.errors.messages.odd"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:only_integer_on_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:only_integer_on_generated_message_given_custom_message",
+      "line": 331,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 335,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_an_integer"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:only_integer_on_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:only_integer_on_generated_message_given_if_condition",
+      "line": 331,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 335,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_an_integer"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_an_integer\n- en.activemodel.errors.models.i18n_validation_test/person.not_an_integer\n- en.activemodel.errors.models.person.attributes.title.not_an_integer\n- en.activemodel.errors.models.person.not_an_integer\n- en.activemodel.errors.messages.not_an_integer\n- en.errors.attributes.title.not_an_integer\n- en.errors.messages.not_an_integer",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_an_integer\n- en.activemodel.errors.models.i18n_validation_test/person.not_an_integer\n- en.activemodel.errors.models.person.attributes.title.not_an_integer\n- en.activemodel.errors.models.person.not_an_integer\n- en.activemodel.errors.messages.not_an_integer\n- en.errors.attributes.title.not_an_integer\n- en.errors.messages.not_an_integer"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:only_integer_on_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:only_integer_on_generated_message_given_no_options",
+      "line": 331,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 335,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_an_integer"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_an_integer\n- en.activemodel.errors.models.i18n_validation_test/person.not_an_integer\n- en.activemodel.errors.models.person.attributes.title.not_an_integer\n- en.activemodel.errors.models.person.not_an_integer\n- en.activemodel.errors.messages.not_an_integer\n- en.errors.attributes.title.not_an_integer\n- en.errors.messages.not_an_integer",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_an_integer\n- en.activemodel.errors.models.i18n_validation_test/person.not_an_integer\n- en.activemodel.errors.models.person.attributes.title.not_an_integer\n- en.activemodel.errors.models.person.not_an_integer\n- en.activemodel.errors.messages.not_an_integer\n- en.errors.attributes.title.not_an_integer\n- en.errors.messages.not_an_integer"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:only_integer_on_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:only_integer_on_generated_message_given_option_that_is_not_reserved",
+      "line": 331,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 335,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_an_integer"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_an_integer\n- en.activemodel.errors.models.i18n_validation_test/person.not_an_integer\n- en.activemodel.errors.models.person.attributes.title.not_an_integer\n- en.activemodel.errors.models.person.not_an_integer\n- en.activemodel.errors.messages.not_an_integer\n- en.errors.attributes.title.not_an_integer\n- en.errors.messages.not_an_integer",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_an_integer\n- en.activemodel.errors.models.i18n_validation_test/person.not_an_integer\n- en.activemodel.errors.models.person.attributes.title.not_an_integer\n- en.activemodel.errors.models.person.not_an_integer\n- en.activemodel.errors.messages.not_an_integer\n- en.errors.attributes.title.not_an_integer\n- en.errors.messages.not_an_integer"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_for_:only_integer_on_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_for_:only_integer_on_generated_message_given_unless_condition",
+      "line": 331,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 335,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_an_integer"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_an_integer\n- en.activemodel.errors.models.i18n_validation_test/person.not_an_integer\n- en.activemodel.errors.models.person.attributes.title.not_an_integer\n- en.activemodel.errors.models.person.not_an_integer\n- en.activemodel.errors.messages.not_an_integer\n- en.errors.attributes.title.not_an_integer\n- en.errors.messages.not_an_integer",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_an_integer\n- en.activemodel.errors.models.i18n_validation_test/person.not_an_integer\n- en.activemodel.errors.models.person.attributes.title.not_an_integer\n- en.activemodel.errors.models.person.not_an_integer\n- en.activemodel.errors.messages.not_an_integer\n- en.errors.attributes.title.not_an_integer\n- en.errors.messages.not_an_integer"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_generated_message_given_custom_message",
+      "line": 319,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 323,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_a_number"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_generated_message_given_if_condition",
+      "line": 319,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 323,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_a_number"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_a_number\n- en.activemodel.errors.models.i18n_validation_test/person.not_a_number\n- en.activemodel.errors.models.person.attributes.title.not_a_number\n- en.activemodel.errors.models.person.not_a_number\n- en.activemodel.errors.messages.not_a_number\n- en.errors.attributes.title.not_a_number\n- en.errors.messages.not_a_number",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_a_number\n- en.activemodel.errors.models.i18n_validation_test/person.not_a_number\n- en.activemodel.errors.models.person.attributes.title.not_a_number\n- en.activemodel.errors.models.person.not_a_number\n- en.activemodel.errors.messages.not_a_number\n- en.errors.attributes.title.not_a_number\n- en.errors.messages.not_a_number"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_generated_message_given_no_options",
+      "line": 319,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 323,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_a_number"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_a_number\n- en.activemodel.errors.models.i18n_validation_test/person.not_a_number\n- en.activemodel.errors.models.person.attributes.title.not_a_number\n- en.activemodel.errors.models.person.not_a_number\n- en.activemodel.errors.messages.not_a_number\n- en.errors.attributes.title.not_a_number\n- en.errors.messages.not_a_number",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_a_number\n- en.activemodel.errors.models.i18n_validation_test/person.not_a_number\n- en.activemodel.errors.models.person.attributes.title.not_a_number\n- en.activemodel.errors.models.person.not_a_number\n- en.activemodel.errors.messages.not_a_number\n- en.errors.attributes.title.not_a_number\n- en.errors.messages.not_a_number"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_generated_message_given_option_that_is_not_reserved",
+      "line": 319,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 323,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_a_number"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_a_number\n- en.activemodel.errors.models.i18n_validation_test/person.not_a_number\n- en.activemodel.errors.models.person.attributes.title.not_a_number\n- en.activemodel.errors.models.person.not_a_number\n- en.activemodel.errors.messages.not_a_number\n- en.errors.attributes.title.not_a_number\n- en.errors.messages.not_a_number",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_a_number\n- en.activemodel.errors.models.i18n_validation_test/person.not_a_number\n- en.activemodel.errors.models.person.attributes.title.not_a_number\n- en.activemodel.errors.models.person.not_a_number\n- en.activemodel.errors.messages.not_a_number\n- en.errors.attributes.title.not_a_number\n- en.errors.messages.not_a_number"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_numericality_of_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_numericality_of_generated_message_given_unless_condition",
+      "line": 319,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 323,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_a_number"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_a_number\n- en.activemodel.errors.models.i18n_validation_test/person.not_a_number\n- en.activemodel.errors.models.person.attributes.title.not_a_number\n- en.activemodel.errors.models.person.not_a_number\n- en.activemodel.errors.messages.not_a_number\n- en.errors.attributes.title.not_a_number\n- en.errors.messages.not_a_number",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.not_a_number\n- en.activemodel.errors.models.i18n_validation_test/person.not_a_number\n- en.activemodel.errors.models.person.attributes.title.not_a_number\n- en.activemodel.errors.models.person.not_a_number\n- en.activemodel.errors.messages.not_a_number\n- en.errors.attributes.title.not_a_number\n- en.errors.messages.not_a_number"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_presence_of_finds_custom_model_key_translation_when_blank",
+      "class": "I18nValidationTest",
+      "name": "test_validates_presence_of_finds_custom_model_key_translation_when_blank",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message"
+          ],
+          "value": [
+            "custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "custom message",
+                  "full_message": "Title custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_presence_of_finds_custom_model_key_translation_with_interpolation_when_blank",
+      "class": "I18nValidationTest",
+      "name": "test_validates_presence_of_finds_custom_model_key_translation_with_interpolation_when_blank",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "custom message with extra information"
+          ],
+          "value": [
+            "custom message with extra information"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "custom message with extra information",
+                  "full_message": "Title custom message with extra information"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_presence_of_finds_global_default_key_translation_when_blank",
+      "class": "I18nValidationTest",
+      "name": "test_validates_presence_of_finds_global_default_key_translation_when_blank",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "global message"
+          ],
+          "value": [
+            "global message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "global message",
+                  "full_message": "Title global message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_presence_of_on_generated_message_given_custom_message",
+      "class": "I18nValidationTest",
+      "name": "test_validates_presence_of_on_generated_message_given_custom_message",
+      "line": 214,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "custom",
+                  "full_message": "Title custom"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_presence_of_on_generated_message_given_if_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_presence_of_on_generated_message_given_if_condition",
+      "line": 214,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.blank\n- en.activemodel.errors.models.i18n_validation_test/person.blank\n- en.activemodel.errors.models.person.attributes.title.blank\n- en.activemodel.errors.models.person.blank\n- en.activemodel.errors.messages.blank\n- en.errors.attributes.title.blank\n- en.errors.messages.blank",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.blank\n- en.activemodel.errors.models.i18n_validation_test/person.blank\n- en.activemodel.errors.models.person.attributes.title.blank\n- en.activemodel.errors.models.person.blank\n- en.activemodel.errors.messages.blank\n- en.errors.attributes.title.blank\n- en.errors.messages.blank"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_presence_of_on_generated_message_given_no_options",
+      "class": "I18nValidationTest",
+      "name": "test_validates_presence_of_on_generated_message_given_no_options",
+      "line": 214,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.blank\n- en.activemodel.errors.models.i18n_validation_test/person.blank\n- en.activemodel.errors.models.person.attributes.title.blank\n- en.activemodel.errors.models.person.blank\n- en.activemodel.errors.messages.blank\n- en.errors.attributes.title.blank\n- en.errors.messages.blank",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.blank\n- en.activemodel.errors.models.i18n_validation_test/person.blank\n- en.activemodel.errors.models.person.attributes.title.blank\n- en.activemodel.errors.models.person.blank\n- en.activemodel.errors.messages.blank\n- en.errors.attributes.title.blank\n- en.errors.messages.blank"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_presence_of_on_generated_message_given_option_that_is_not_reserved",
+      "class": "I18nValidationTest",
+      "name": "test_validates_presence_of_on_generated_message_given_option_that_is_not_reserved",
+      "line": 214,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.blank\n- en.activemodel.errors.models.i18n_validation_test/person.blank\n- en.activemodel.errors.models.person.attributes.title.blank\n- en.activemodel.errors.models.person.blank\n- en.activemodel.errors.messages.blank\n- en.errors.attributes.title.blank\n- en.errors.messages.blank",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.blank\n- en.activemodel.errors.models.i18n_validation_test/person.blank\n- en.activemodel.errors.models.person.attributes.title.blank\n- en.activemodel.errors.models.person.blank\n- en.activemodel.errors.messages.blank\n- en.errors.attributes.title.blank\n- en.errors.messages.blank"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_presence_of_on_generated_message_given_unless_condition",
+      "class": "I18nValidationTest",
+      "name": "test_validates_presence_of_on_generated_message_given_unless_condition",
+      "line": 214,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.blank\n- en.activemodel.errors.models.i18n_validation_test/person.blank\n- en.activemodel.errors.models.person.attributes.title.blank\n- en.activemodel.errors.models.person.blank\n- en.activemodel.errors.messages.blank\n- en.errors.attributes.title.blank\n- en.errors.messages.blank",
+                  "full_message": "Title Translation missing. Options considered were:\n- en.activemodel.errors.models.i18n_validation_test/person.attributes.title.blank\n- en.activemodel.errors.models.i18n_validation_test/person.blank\n- en.activemodel.errors.models.person.attributes.title.blank\n- en.activemodel.errors.models.person.blank\n- en.activemodel.errors.messages.blank\n- en.errors.attributes.title.blank\n- en.errors.messages.blank"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_with_message_string",
+      "class": "I18nValidationTest",
+      "name": "test_validates_with_message_string",
+      "line": 484,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 488,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "I am a custom error"
+          ],
+          "value": [
+            "I am a custom error"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "I am a custom error",
+                  "full_message": "Title I am a custom error"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_with_message_symbol_must_translate_per_attribute",
+      "class": "I18nValidationTest",
+      "name": "test_validates_with_message_symbol_must_translate_per_attribute",
+      "line": 468,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 473,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "I am a custom error"
+          ],
+          "value": [
+            "I am a custom error"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "I am a custom error",
+                  "full_message": "Title I am a custom error"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validates_with_message_symbol_must_translate_per_model",
+      "class": "I18nValidationTest",
+      "name": "test_validates_with_message_symbol_must_translate_per_model",
+      "line": 476,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 481,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "I am a custom error"
+          ],
+          "value": [
+            "I am a custom error"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "I am a custom error",
+                  "full_message": "Title I am a custom error"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_validation_test.rb::I18nValidationTest#test_validations_with_message_symbol_must_translate",
+      "class": "I18nValidationTest",
+      "name": "test_validations_with_message_symbol_must_translate",
+      "line": 460,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 465,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "I am a custom error"
+          ],
+          "value": [
+            "I am a custom error"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "I18nValidationTest::Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "I am a custom error",
+                  "full_message": "Title I am a custom error"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

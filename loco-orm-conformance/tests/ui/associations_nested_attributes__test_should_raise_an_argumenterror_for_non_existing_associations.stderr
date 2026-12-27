@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `honesty` found for struct `loco_orm_conformance::ar::assoc::n2::Pirate` in the current scope
+ --> tests/ui/associations_nested_attributes__test_should_raise_an_argumenterror_for_non_existing_associations.rs:8:25
+  |
+8 |         .nested(Pirate::honesty, ShipParams::default())
+  |                         ^^^^^^^ associated function or constant not found in `loco_orm_conformance::ar::assoc::n2::Pirate`

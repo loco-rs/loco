@@ -1,0 +1,2 @@
+loco-orm/src/render/mod.rs:101:56: replace && with || in drop_unused_left_joins
+loco-orm/src/render/mod.rs:101:31: replace && with || in drop_unused_left_joins

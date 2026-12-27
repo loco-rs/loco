@@ -1,0 +1,9 @@
+rails_sqlite conc=8 index rep=1 rps=653 p50=11.44ms p99=30.90ms ok={'200': 5214} success=1.000
+rails_sqlite conc=8 index rep=2 rps=649 p50=11.57ms p99=30.23ms ok={'200': 5188} success=1.000
+rails_sqlite conc=8 index rep=3 rps=657 p50=11.19ms p99=30.31ms ok={'200': 5250} success=1.000
+rails_sqlite conc=8 show rep=1 rps=1315 p50=3.07ms p99=25.36ms ok={'200': 10520} success=1.000
+rails_sqlite conc=8 show rep=2 rps=1036 p50=6.82ms p99=21.74ms ok={'200': 8281} success=1.000
+rails_sqlite conc=8 show rep=3 rps=1165 p50=4.26ms p99=24.21ms ok={'200': 9313} success=1.000
+rails_sqlite conc=8 create rep=1 rps=454 p50=12.62ms p99=79.84ms ok={'201': 3512, '422': 114} success=1.000
+rails_sqlite conc=8 create rep=2 rps=462 p50=13.69ms p99=61.20ms ok={'201': 3591, '422': 99} success=1.000
+rails_sqlite conc=8 create rep=3 rps=403 p50=13.97ms p99=94.78ms ok={'201': 3138, '422': 78} success=1.000

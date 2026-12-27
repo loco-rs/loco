@@ -1,0 +1,33 @@
+    Checking zerofrom v0.1.8
+    Checking serde v1.0.229
+    Checking tokio v1.54.1
+    Checking tracing v0.1.44
+    Checking yoke v0.8.4
+    Checking thiserror v2.0.21
+    Checking zerovec v0.11.9
+    Checking zerotrie v0.2.5
+    Checking rust_decimal v1.43.0
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Checking tinystr v0.8.5
+    Checking icu_locale_core v2.4.0
+    Checking potential_utf v0.1.6
+    Checking icu_collections v2.4.0
+    Checking sea-query v1.0.2
+    Checking icu_provider v2.4.0
+    Checking icu_properties v2.4.0
+    Checking icu_normalizer v2.4.0
+    Checking trybuild v1.0.126
+    Checking proc-macro2 v1.0.107
+    Checking idna_adapter v1.2.2
+    Checking idna v1.1.0
+    Checking quote v1.0.47
+    Checking syn v2.0.119
+    Checking url v2.5.9
+    Checking tokio-stream v0.1.19
+    Checking sqlx-core v0.9.1
+    Checking sqlx-postgres v0.9.1
+    Checking sqlx-sqlite v0.9.1
+    Checking sqlx v0.9.1
+    Checking loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Checking loco-orm-conformance v0.1.0 (/home/user/loco/loco-orm-conformance)
+    Finished `dev` profile [unoptimized] target(s) in 18.32s

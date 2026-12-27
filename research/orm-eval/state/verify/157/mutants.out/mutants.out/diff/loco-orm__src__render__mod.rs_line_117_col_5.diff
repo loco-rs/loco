@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace select_inline -> Result<String> with Ok("xyzzy".into())
+@@ -109,17 +109,17 @@
+             kept.push(join.clone());
+         }
+     }
+     ast.joins = kept;
+ }
+ 
+ /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).
+ pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Result<String> {
+-    select::select_inline(ast, dialect)
++    Ok("xyzzy".into()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// A raw fragment's text with its binds written in place as literals and no parentheses
+ /// (Rails `sanitize_sql_array`).
+ pub fn sanitize_fragment(
+     text: &str,
+     binds: &[crate::types::Bind],
+     dialect: Dialect,

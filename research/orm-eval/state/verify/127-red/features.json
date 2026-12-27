@@ -1,0 +1,23 @@
+{
+ "total": 33,
+ "complete": 19,
+ "errors": [
+  "eager_loading: guide anchor 'querying.md#14-eager-loading' does not resolve",
+  "enums: guide anchor 'querying.md#17-enums' does not resolve",
+  "soft_delete: names no tests",
+  "bulk_insert: guide anchor 'querying.md#28-inserting-without-reading-back' does not resolve",
+  "pagination: test paginate_returns_page_total_and_page_count not run",
+  "typed_joins: test joined_columns_select_as_typed_tuples not run",
+  "raw_sql: test raw_queries_bind_and_decode_typed not run",
+  "json_columns: test json_documents_round_trip_typed not run",
+  "uuid_keys: test uuid_keys_generate_find_and_relate not run",
+  "composite_keys: test finder__test_find_with_a_multiple_sets_of_composite_primary_key did not pass",
+  "composite_keys: test persistence__test_delete_with_multiple_composite_primary_keys did not pass",
+  "composite_keys: guide anchor 'querying.md#89-composite-primary-keys-ck-d187' does not resolve",
+  "dirty_tracking: test dirty__test_saved_changes_returns_a_hash_of_all_the_changes_that_occurred did not pass",
+  "dirty_tracking: guide anchor 'querying.md#59-dirty-tracking-and-createwith' does not resolve",
+  "multiple_databases: test two_databases_stay_apart not run",
+  "read_replicas: test replica_reads_its_own_pool_and_primary_writes not run",
+  "pool_config: test max_connections_and_acquire_timeout_bound_the_pool not run"
+ ]
+}

@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `connected_to_role_shard` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_cannot_call_connected_to_with_role_and_shard_on_non_abstract_classes.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `connected_to_role_shard` not found for this struct
+...
+13 |     Topic::connected_to_role_shard();
+   |            ^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

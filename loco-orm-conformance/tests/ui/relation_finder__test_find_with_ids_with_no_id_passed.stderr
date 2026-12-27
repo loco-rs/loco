@@ -1,0 +1,15 @@
+error[E0061]: this function takes 1 argument but 0 arguments were supplied
+  --> tests/ui/relation_finder__test_find_with_ids_with_no_id_passed.rs:20:5
+   |
+20 |     Topic::find().on(db).await
+   |     ^^^^^^^^^^^-- argument #1 is missing
+   |
+note: associated function defined here
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn find<E: Executor>(
+   |        ^^^^
+help: provide the argument
+   |
+20 |     Topic::find(/* key */).on(db).await
+   |                 +++++++++

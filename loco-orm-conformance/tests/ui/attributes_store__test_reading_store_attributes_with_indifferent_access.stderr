@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `with_indifferent_access` found for struct `loco_orm::Json<T>` in the current scope
+  --> tests/ui/attributes_store__test_reading_store_attributes_with_indifferent_access.rs:14:40
+   |
+14 |     let _ = Json::<serde_json::Value>::with_indifferent_access();
+   |                                        ^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `loco_orm::Json<serde_json::Value>`

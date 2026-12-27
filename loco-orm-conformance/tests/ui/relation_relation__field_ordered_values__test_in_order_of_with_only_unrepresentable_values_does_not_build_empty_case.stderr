@@ -1,0 +1,61 @@
+error[E0277]: the trait bound `&str: loco_orm::expr::NullSafe<loco_orm::col::Col<Book, book::__names::nullable_status, 0, 1>, loco_orm::expr::Plain>` is not satisfied
+  --> tests/ui/relation_relation__field_ordered_values__test_in_order_of_with_only_unrepresentable_values_does_not_build_empty_case.rs:33:54
+   |
+33 |     Book::query().in_order_of(Book::nullable_status, ["bogus"])
+   |                                                      ^^^^^^^^^ the trait `loco_orm::expr::Operand<loco_orm::col::Col<Book, book::__names::nullable_status, 0, 1>, Status>` is not implemented for `&str`
+   |
+help: the trait `loco_orm::expr::Operand<X, std::string::String>` is implemented for `&str`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   |               impl<X: IntoExpr<Type = $t>> Operand<X, $t> for $v {
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | / values! {
+   | |     bool => [bool];
+   | |     i16 => [i16];
+   | |     i32 => [i32];
+...  |
+   | |     serde_json::Value => [serde_json::Value];
+   | | }
+   | |_- in this macro invocation
+   = note: required for `&str` to implement `loco_orm::expr::NullSafe<loco_orm::col::Col<Book, book::__names::nullable_status, 0, 1>, loco_orm::expr::Plain>`
+note: required by a bound in `loco_orm::Query::<M, S, L>::in_order_of`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub fn in_order_of<X, V, W, I>(mut self, column: X, values: V) -> Self
+   |            ----------- required by a bound in this associated function
+...
+   |         V::Item: NullSafe<X, W>,
+   |                  ^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::in_order_of`
+   = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `&str: loco_orm::expr::NullSafe<loco_orm::col::Col<Book, book::__names::nullable_status, 0, 1>, loco_orm::expr::Plain>` is not satisfied
+  --> tests/ui/relation_relation__field_ordered_values__test_in_order_of_with_only_unrepresentable_values_does_not_build_empty_case.rs:37:65
+   |
+37 |     Book::query().in_order_of_unfiltered(Book::nullable_status, ["bogus"])
+   |                                                                 ^^^^^^^^^ the trait `loco_orm::expr::Operand<loco_orm::col::Col<Book, book::__names::nullable_status, 0, 1>, Status>` is not implemented for `&str`
+   |
+help: the trait `loco_orm::expr::Operand<X, std::string::String>` is implemented for `&str`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   |               impl<X: IntoExpr<Type = $t>> Operand<X, $t> for $v {
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | / values! {
+   | |     bool => [bool];
+   | |     i16 => [i16];
+   | |     i32 => [i32];
+...  |
+   | |     serde_json::Value => [serde_json::Value];
+   | | }
+   | |_- in this macro invocation
+   = note: required for `&str` to implement `loco_orm::expr::NullSafe<loco_orm::col::Col<Book, book::__names::nullable_status, 0, 1>, loco_orm::expr::Plain>`
+note: required by a bound in `loco_orm::Query::<M, S, L>::in_order_of_unfiltered`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub fn in_order_of_unfiltered<X, V, W, I>(mut self, column: X, values: V) -> Self
+   |            ---------------------- required by a bound in this associated function
+...
+   |         V::Item: NullSafe<X, W>,
+   |                  ^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::in_order_of_unfiltered`
+   = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

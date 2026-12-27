@@ -19,9 +19,9 @@ Each source gets an entry under `webhooks:`, keyed by a name you choose. Read th
 # config/development.yaml
 webhooks:
   github:
-    secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET") %>
   stripe:
-    secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET") %>
     scheme: timestamped
     tolerance_secs: 300
 ```
@@ -41,7 +41,7 @@ For `hmac`, `header`, `prefix` and `encoding` cover the variations. Shopify, for
 ```yaml
 webhooks:
   shopify:
-    secret: <%= get_env(name="SHOPIFY_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="SHOPIFY_WEBHOOK_SECRET") %>
     header: X-Shopify-Hmac-Sha256
     prefix: ""
     encoding: base64
@@ -74,7 +74,7 @@ struct PullRequestEvent {
     action: String,
 }
 
-async fn github(
+pub async fn github(
     State(ctx): State<AppContext>,
     hook: SignedWebhook<GitHub>,
 ) -> Result<Response> {
@@ -85,19 +85,22 @@ async fn github(
     }
     format::empty()
 }
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/webhooks")
-        .add("/github", post(github))
-}
 ```
+
+```rust
+// src/routes.rs, in `draw`
+routes.allow_unauthenticated(|routes| {
+    routes.post("/webhooks/github", controllers::webhooks::github);
+});
+```
+
+`allow_unauthenticated` is for an app with `RequireAuthentication`, such as a new app with a database: the sender is not signed in, so a protected route answers `401` before the signature is looked at.
 
 `SignedWebhook` consumes the body, so it must be the **last** extractor, and you cannot also take `Json<T>`: call `hook.json::<T>()` instead (400 on invalid JSON), or `hook.body()` for the raw bytes when the provider signs something that is not JSON. `hook.headers()` and `hook.header(name)` give you the event-type and delivery-id headers.
 
 Answer quickly: providers time out and retry. Do real work in a [background job](/docs/how-to/add-worker).
 
-If your app uses CSRF (forgery protection) middleware, exempt the webhook routes from it: the sender cannot send a CSRF token, and the signature already proves who sent the request.
+[Forgery protection](/docs/how-to/forgery-protection) lets a webhook through in its default mode, because the sender is not a browser. In `mode: token`, add the webhook paths to `exempt`: the sender cannot send a CSRF token, and the signature already proves who sent the request.
 
 ## 4. Test it
 

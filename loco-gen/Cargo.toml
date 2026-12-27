@@ -1,26 +1,36 @@
 [package]
 name = "loco-gen"
-version = "1.4.0"
+version = "2.0.0"
 description = "Loco generators"
 homepage = "https://loco.rs/"
 documentation = "https://docs.rs/loco-gen"
 # Without this, the crates.io page for loco-gen has no link back to the source.
 repository = "https://github.com/loco-rs/loco"
+readme = "README.md"
 keywords = ["loco", "codegen", "scaffold", "generator", "rails"]
 categories = ["development-tools", "web-programming"]
 license.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+include = ["/src/**", "!/src/testutil.rs", "/README.md", "/LICENSE", "/THIRD-PARTY-NOTICES.md"]
 
 [features]
 with-db = []
+# `app update`: renders `loco new`'s templates to compare an app against them.
+app-update = ["with-db", "dep:toml", "dep:tree-fs"]
+# The generators in a release build too. `loco` is installed as one.
+release = []
 
 [lib]
 path = "src/lib.rs"
 
+[[example]]
+name = "generate"
+required-features = ["with-db"]
+
 [dependencies]
 
-cruet = "1.0"
+loco-inflector = { path = "../loco-inflector", version = "0.1.0" }
 tera = { workspace = true }
 serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 glob = "0.3"
@@ -35,15 +45,17 @@ heck = { workspace = true }
 duct = { workspace = true }
 clap = { version = "4.4.7", features = ["derive"] }
 include_dir = { version = "0.7.4" }
+rand = "0.9"
+# Finds the places in an app's source that generated code is added to.
+syn = { version = "2", features = ["full"] }
+proc-macro2 = { version = "1.0.95", features = ["span-locations"] }
+toml = { version = "0.8", optional = true }
+tree-fs = { version = "0.3", optional = true }
 
 [dev-dependencies]
 tree-fs = { version = "0.3" }
-syn = { version = "2", features = ["full"] }
 serial_test = "3.1.1"
 uuid = { version = "1.11.0", features = ["v4", "fast-rng"] }
 insta = { version = "1.41.1", features = ["filters"] }
 rstest = "0.26.1"
-# `test_migrations_flow` needs a real Postgres when `DATABASE_URL` is unset;
-# see `tests/postgres/mod.rs`.
-testcontainers = { version = "0.27" }
 tokio = { version = "1", features = ["rt", "time", "macros"] }

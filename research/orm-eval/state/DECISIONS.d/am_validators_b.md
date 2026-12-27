@@ -1,0 +1,1 @@
+| D3920 | validations (23 Dec) | `validate()` without a context runs the rules of `create` (new record) or `update` (stored one), as ActiveRecord's `valid?` does. A plain ActiveModel class has no default context; the two ActiveModel tests that assert this are the gap `validate-without-context`. | [D3920](decisions/D3920.md) |

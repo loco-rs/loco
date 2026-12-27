@@ -1,0 +1,1788 @@
+{
+  "file": "test/cases/boolean_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/boolean_test.rb::BooleanTest#test_boolean",
+      "class": "BooleanTest",
+      "name": "test_boolean",
+      "line": 7,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "Boolean Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/boolean_test.rb::BooleanTest#test_boolean_cast_from_string",
+      "class": "BooleanTest",
+      "name": "test_boolean_cast_from_string",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "Boolean Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/boolean_test.rb::BooleanTest#test_boolean_without_questionmark",
+      "class": "BooleanTest",
+      "name": "test_boolean_without_questionmark",
+      "line": 17,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? LIMIT ?",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/boolean_test.rb::BooleanTest#test_find_by_boolean_string",
+      "class": "BooleanTest",
+      "name": "test_find_by_boolean_string",
+      "line": 36,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 1,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 1,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 2,
+              "value": true,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 2,
+              "value": true,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/boolean_test.rb::BooleanTest#test_find_by_falsy_boolean_symbol",
+      "class": "BooleanTest",
+      "name": "test_find_by_falsy_boolean_symbol",
+      "line": 44,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 1,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 1,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                1,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 1,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 2,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 2,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                2,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 2,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 3,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 3,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                3,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 3,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 4,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 4,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                4,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 4,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 5,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 5,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                5,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 5,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 5,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 6,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 6,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                6,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 6,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 6,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 7,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 7,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                7,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 7,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 7,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 8,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 8,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                8,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 8,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 8,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 9,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 9,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                9,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 9,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 9,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 10,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 10,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                10,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 10,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 10,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 11,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 11,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                11,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 11,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 11,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 12,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 12,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                12,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 12,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 12,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 13,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 13,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                13,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 13,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 13,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 14,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 14,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                14,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 14,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 14,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 15,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 15,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                15,
+                0,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 48,
+          "occurrence": 15,
+          "kind": "refute_predicate",
+          "at": 45,
+          "expected": "value?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"booleans\" (\"value\") VALUES (?) RETURNING \"id\"",
+              "name": "Boolean Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 15,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 16,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "value": {
+            "__record": "Boolean",
+            "attributes": {
+              "id": 16,
+              "value": false,
+              "has_fun": false
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"booleans\".* FROM \"booleans\" WHERE \"booleans\".\"id\" = ? AND \"booleans\".\"value\" = ? LIMIT ?",
+              "name": "Boolean Load",
+              "binds": [
+                16,
+                0,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

@@ -1,0 +1,5 @@
+error: `format` takes one of `with = ..` and `without = ..`
+ --> tests/ui/am__validations__format_validation__test_validates_format_of_with_both_regexps_should_raise_error.rs:7:16
+  |
+7 |     #[validate(format(with = "this", without = "that"))]
+  |                ^^^^^^

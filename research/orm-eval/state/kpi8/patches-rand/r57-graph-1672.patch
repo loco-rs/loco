@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write/graph.rs b/loco-orm/src/write/graph.rs
+index 300d98492..bbe5c98fe 100644
+--- a/loco-orm/src/write/graph.rs
++++ b/loco-orm/src/write/graph.rs
+@@ -1669,7 +1669,7 @@ where
+         db: &E,
+         out: &mut Vec<(&'static str, usize, usize)>,
+     ) -> Result<()> {
+-        if R::SIZE_MIN.is_none() && R::SIZE_MAX.is_none() {
++        if R::SIZE_MIN.is_none() || R::SIZE_MAX.is_none() {
+             return Ok(());
+         }
+         let Some(key) = R::source_key(owner) else {

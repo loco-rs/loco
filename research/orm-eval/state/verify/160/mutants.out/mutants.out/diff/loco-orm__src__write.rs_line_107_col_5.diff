@@ -1,0 +1,28 @@
+--- loco-orm/src/write.rs
++++ replace column_names -> Vec<&'static str> with vec!["xyzzy"]
+@@ -99,24 +99,17 @@
+ #[doc(hidden)]
+ pub struct Set;
+ /// Create-shape state: the required column has no value yet.
+ #[derive(Clone, Copy, Debug)]
+ #[doc(hidden)]
+ pub struct Unset;
+ 
+ pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
+-    if M::SELECT_STAR {
+-        // Every column the table has now (a removed column reads as NULL).
+-        return vec!["*"];
+-    }
+-    M::COLUMNS
+-        .iter()
+-        .map(|c| crate::pg_value::returning_name(c.name, c.logical))
+-        .collect()
++    vec!["xyzzy"] /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// The clock reading as the bind a managed timestamp column stores: a `Timestamp`
+ /// column gets the instant, a `NaiveDateTime` column its UTC wall clock, a `Date` column
+ /// (Rails' `updated_on` on a date column) its UTC date.
+ pub(crate) fn stamp_bind<M: Model>(column: &str, now: Timestamp) -> Bind {
+     M::COLUMNS
+         .iter()

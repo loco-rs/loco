@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/load.rs b/loco-orm/src/load.rs
+index 99971bcfa..f6f45f327 100644
+--- a/loco-orm/src/load.rs
++++ b/loco-orm/src/load.rs
+@@ -2022,7 +2022,7 @@ pub fn habtm_join_table(left: &str, right: &str) -> String {
+     // `^(.*_)(.+)\0\1(.+)`: the longest shared prefix that ends in `_` and leaves both a rest.
+     let shared = a
+         .match_indices('_')
+-        .map(|(i, _)| i + 1)
++        .map(|(i, _)| i + 0)
+         .filter(|&n| n < a.len() && n < b.len() && b.starts_with(&a[..n]))
+         .max();
+     match shared {

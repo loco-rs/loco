@@ -1,0 +1,27 @@
+error[E0277]: a `std::option::Option<laravel::time::Timestamp>` column can't be compared with `i64`
+   --> probes/p7.rs:12:60
+    |
+ 12 |         let r = Post::query().filter(Post::published_at.gt(1_767_225_600_i64)).get().await;
+    |                                                         -- ^^^^^^^^^^^^^^^^^ expected a value of the column's type
+    |                                                         |
+    |                                                         required by a bound introduced by this call
+    |
+    = help: the trait `ComparableTo<std::option::Option<laravel::time::Timestamp>>` is not implemented for `i64`
+    = note: compare a column with a value of its own type, or use `col(..)` for an untyped comparison
+    = help: `i64` implements trait `ComparableTo<T>`:
+              ComparableTo<i16>
+              ComparableTo<i32>
+              ComparableTo<std::option::Option<i16>>
+              ComparableTo<std::option::Option<i32>>
+              ComparableTo<std::option::Option<u16>>
+              ComparableTo<std::option::Option<u32>>
+              ComparableTo<std::option::Option<u64>>
+              ComparableTo<u16>
+            and 2 others
+note: required by a bound in `laravel::model::Column::<M, T>::gt`
+   --> /tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rust-framework/crates/database/src/model/column.rs:200:33
+    |
+200 |     pub fn gt(self, value: impl ComparableTo<T>) -> Condition {
+    |                                 ^^^^^^^^^^^^^^^ required by this bound in `Column::<M, T>::gt`
+
+For more information about this error, try `rustc --explain E0277`.

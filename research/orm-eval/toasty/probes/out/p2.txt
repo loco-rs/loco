@@ -1,0 +1,8 @@
+error[E0599]: no method named `subject` found for struct `models::_::PostFields<__Origin, __Target>` in the current scope
+ --> probes/p2.rs:6:41
+  |
+6 |     let r = Post::filter(Post::fields().subject().eq("x")).exec(&mut db).await?;
+  |                                         ^^^^^^^ method not found in `models::_::PostFields<Post>`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `bench-toasty` (example "p2") due to 1 previous error

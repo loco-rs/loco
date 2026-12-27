@@ -1,0 +1,4 @@
+
+thread 'main' (801) panicked at /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sea-orm-2.0.4/src/entity/active_model.rs:45:33:
+Failed to set value for (DynIden("posts"), DynIden("title")): Type("Value type mismatch")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

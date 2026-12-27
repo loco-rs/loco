@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+ --> tests/ui/ah_enc_decrypt_non_string.rs:6:25
+  |
+6 |     let _ = enc.decrypt(5_i32, &[]);
+  |                 ------- ^^^^^ expected `&str`, found `i32`
+  |                 |
+  |                 arguments to this method are incorrect
+  |
+note: method defined here
+ --> src/crypto.rs
+  |
+  |     fn decrypt(&self, text: &str, keys: &[Key]) -> Res<Vec<u8>>;
+  |        ^^^^^^^

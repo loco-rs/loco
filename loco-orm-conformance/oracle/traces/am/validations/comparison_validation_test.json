@@ -1,0 +1,7225 @@
+{
+  "file": "test/cases/validations/comparison_validation_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_of_incomparables",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_of_incomparables",
+      "line": 291,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 294,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": "comparison of Integer with String failed",
+                  "message": "comparison of Integer with String failed",
+                  "full_message": "Approved comparison of Integer with String failed"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 294,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 294,
+          "expected": {
+            "__regexp": "\\Acomparison of Integer with String failed"
+          },
+          "value": "comparison of Integer with String failed",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 295,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Approved can't be blank"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 295,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_of_multiple_values",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_of_multiple_values",
+      "line": 299,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 302,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than"
+                  },
+                  "message": "must be greater than 13",
+                  "full_message": "Approved must be greater than 13"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 302,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 302,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Approved can't be blank"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 302,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 302,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "other_than"
+                  },
+                  "message": "must be other than 17",
+                  "full_message": "Approved must be other than 17"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 302,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 303,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_of_no_options",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_of_no_options",
+      "line": 306,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 307,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Expected one of :greater_than, :greater_than_or_equal_to, :equal_to, :less_than, :less_than_or_equal_to, or :other_than option to be supplied."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 310,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Expected one of :greater_than, :greater_than_or_equal_to, :equal_to, :less_than, :less_than_or_equal_to, or :other_than option to be supplied.",
+          "value": "Expected one of :greater_than, :greater_than_or_equal_to, :equal_to, :less_than, :less_than_or_equal_to, or :other_than option to be supplied.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_blank_allowed",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_blank_allowed",
+      "line": 277,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 280,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than"
+                  },
+                  "message": "must be greater than cat",
+                  "full_message": "Approved must be greater than cat"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 280,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 281,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 281,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_custom_compare",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_custom_compare",
+      "line": 263,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 273,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to #<struct amount=1150>",
+                  "full_message": "Approved must be greater than or equal to #<struct amount=1150>"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 273,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 273,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to #<struct amount=1150>",
+                  "full_message": "Approved must be greater than or equal to #<struct amount=1150>"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 273,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 274,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 274,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 274,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_equal_to_using_date",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_equal_to_using_date",
+      "line": 93,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 97,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "equal_to"
+                  },
+                  "message": "must be equal to 2020-08-02",
+                  "full_message": "Approved must be equal to 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 97,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 97,
+          "expected": "must be equal to 2020-08-02",
+          "value": "must be equal to 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 97,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "equal_to"
+                  },
+                  "message": "must be equal to 2020-08-02",
+                  "full_message": "Approved must be equal to 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 97,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 97,
+          "expected": "must be equal to 2020-08-02",
+          "value": "must be equal to 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 97,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "equal_to"
+                  },
+                  "message": "must be equal to 2020-08-02",
+                  "full_message": "Approved must be equal to 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 97,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "at": 97,
+          "expected": "must be equal to 2020-08-02",
+          "value": "must be equal to 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 3,
+          "kind": "assert_predicate",
+          "at": 97,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "equal_to"
+                  },
+                  "message": "must be equal to 2020-08-02",
+                  "full_message": "Approved must be equal to 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 3,
+          "kind": "assert_predicate",
+          "at": 97,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 3,
+          "kind": "assert_match",
+          "at": 97,
+          "expected": "must be equal to 2020-08-02",
+          "value": "must be equal to 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 4,
+          "kind": "assert_predicate",
+          "at": 97,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "equal_to"
+                  },
+                  "message": "must be equal to 2020-08-02",
+                  "full_message": "Approved must be equal to 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 4,
+          "kind": "assert_predicate",
+          "at": 97,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 4,
+          "kind": "assert_match",
+          "at": 97,
+          "expected": "must be equal to 2020-08-02",
+          "value": "must be equal to 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 5,
+          "kind": "assert_predicate",
+          "at": 97,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "equal_to"
+                  },
+                  "message": "must be equal to 2020-08-02",
+                  "full_message": "Approved must be equal to 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 5,
+          "kind": "assert_predicate",
+          "at": 97,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 5,
+          "kind": "assert_match",
+          "at": 97,
+          "expected": "must be equal to 2020-08-02",
+          "value": "must be equal to 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 104,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 104,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_equal_to_using_numeric",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_equal_to_using_numeric",
+      "line": 86,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 89,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "equal_to"
+                  },
+                  "message": "must be equal to 10",
+                  "full_message": "Approved must be equal to 10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 89,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 89,
+          "expected": "must be equal to 10",
+          "value": "must be equal to 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 89,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "equal_to"
+                  },
+                  "message": "must be equal to 10",
+                  "full_message": "Approved must be equal to 10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 89,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 89,
+          "expected": "must be equal to 10",
+          "value": "must be equal to 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 89,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "equal_to"
+                  },
+                  "message": "must be equal to 10",
+                  "full_message": "Approved must be equal to 10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 89,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "at": 89,
+          "expected": "must be equal to 10",
+          "value": "must be equal to 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 90,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_equal_to_using_string",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_equal_to_using_string",
+      "line": 117,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 120,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "equal_to"
+                  },
+                  "message": "must be equal to cat",
+                  "full_message": "Approved must be equal to cat"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 120,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 120,
+          "expected": "must be equal to cat",
+          "value": "must be equal to cat",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 120,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "equal_to"
+                  },
+                  "message": "must be equal to cat",
+                  "full_message": "Approved must be equal to cat"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 120,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 120,
+          "expected": "must be equal to cat",
+          "value": "must be equal to cat",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 121,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_equal_to_using_time",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_equal_to_using_time",
+      "line": 107,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 111,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "equal_to"
+                  },
+                  "message": "must be equal to 2020-08-01 12:34:00 +0000",
+                  "full_message": "Approved must be equal to 2020-08-01 12:34:00 +0000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 111,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 111,
+          "expected": "must be equal to 2020-08-01 12:34:00 +0000",
+          "value": "must be equal to 2020-08-01 12:34:00 +0000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 111,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "equal_to"
+                  },
+                  "message": "must be equal to 2020-08-01 12:34:00 +0000",
+                  "full_message": "Approved must be equal to 2020-08-01 12:34:00 +0000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 111,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 111,
+          "expected": "must be equal to 2020-08-01 12:34:00 +0000",
+          "value": "must be equal to 2020-08-01 12:34:00 +0000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 114,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_greater_than_or_equal_to_using_date",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_greater_than_or_equal_to_using_date",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 61,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-02",
+                  "full_message": "Approved must be greater than or equal to 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 61,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 61,
+          "expected": "must be greater than or equal to 2020-08-02",
+          "value": "must be greater than or equal to 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 61,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-02",
+                  "full_message": "Approved must be greater than or equal to 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 61,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 61,
+          "expected": "must be greater than or equal to 2020-08-02",
+          "value": "must be greater than or equal to 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 61,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-02",
+                  "full_message": "Approved must be greater than or equal to 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 61,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "at": 61,
+          "expected": "must be greater than or equal to 2020-08-02",
+          "value": "must be greater than or equal to 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 3,
+          "kind": "assert_predicate",
+          "at": 61,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-02",
+                  "full_message": "Approved must be greater than or equal to 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 3,
+          "kind": "assert_predicate",
+          "at": 61,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 3,
+          "kind": "assert_match",
+          "at": 61,
+          "expected": "must be greater than or equal to 2020-08-02",
+          "value": "must be greater than or equal to 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 66,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 66,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 66,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_greater_than_or_equal_to_using_numeric",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_greater_than_or_equal_to_using_numeric",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 53,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 10",
+                  "full_message": "Approved must be greater than or equal to 10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 53,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 53,
+          "expected": "must be greater than or equal to 10",
+          "value": "must be greater than or equal to 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 53,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 10",
+                  "full_message": "Approved must be greater than or equal to 10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 53,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 53,
+          "expected": "must be greater than or equal to 10",
+          "value": "must be greater than or equal to 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 54,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 54,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_greater_than_or_equal_to_using_string",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_greater_than_or_equal_to_using_string",
+      "line": 79,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 82,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to cat",
+                  "full_message": "Approved must be greater than or equal to cat"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 82,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 82,
+          "expected": "must be greater than or equal to cat",
+          "value": "must be greater than or equal to cat",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 83,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 83,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 83,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_greater_than_or_equal_to_using_time",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_greater_than_or_equal_to_using_time",
+      "line": 69,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 73,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-01 12:34:00 +0000",
+                  "full_message": "Approved must be greater than or equal to 2020-08-01 12:34:00 +0000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 73,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 73,
+          "expected": "must be greater than or equal to 2020-08-01 12:34:00 +0000",
+          "value": "must be greater than or equal to 2020-08-01 12:34:00 +0000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 73,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-01 12:34:00 +0000",
+                  "full_message": "Approved must be greater than or equal to 2020-08-01 12:34:00 +0000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 73,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 73,
+          "expected": "must be greater than or equal to 2020-08-01 12:34:00 +0000",
+          "value": "must be greater than or equal to 2020-08-01 12:34:00 +0000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 76,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 76,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_greater_than_using_date",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_greater_than_using_date",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 24,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than"
+                  },
+                  "message": "must be greater than 2020-08-02",
+                  "full_message": "Approved must be greater than 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 24,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 24,
+          "expected": "must be greater than 2020-08-02",
+          "value": "must be greater than 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 24,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than"
+                  },
+                  "message": "must be greater than 2020-08-02",
+                  "full_message": "Approved must be greater than 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 24,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 24,
+          "expected": "must be greater than 2020-08-02",
+          "value": "must be greater than 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 24,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than"
+                  },
+                  "message": "must be greater than 2020-08-02",
+                  "full_message": "Approved must be greater than 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 24,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "at": 24,
+          "expected": "must be greater than 2020-08-02",
+          "value": "must be greater than 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 3,
+          "kind": "assert_predicate",
+          "at": 24,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than"
+                  },
+                  "message": "must be greater than 2020-08-02",
+                  "full_message": "Approved must be greater than 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 3,
+          "kind": "assert_predicate",
+          "at": 24,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 3,
+          "kind": "assert_match",
+          "at": 24,
+          "expected": "must be greater than 2020-08-02",
+          "value": "must be greater than 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 4,
+          "kind": "assert_predicate",
+          "at": 24,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than"
+                  },
+                  "message": "must be greater than 2020-08-02",
+                  "full_message": "Approved must be greater than 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 4,
+          "kind": "assert_predicate",
+          "at": 24,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 4,
+          "kind": "assert_match",
+          "at": 24,
+          "expected": "must be greater than 2020-08-02",
+          "value": "must be greater than 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 30,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 30,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_greater_than_using_numeric",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_greater_than_using_numeric",
+      "line": 13,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 16,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than"
+                  },
+                  "message": "must be greater than 10",
+                  "full_message": "Approved must be greater than 10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 16,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 16,
+          "expected": "must be greater than 10",
+          "value": "must be greater than 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 16,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than"
+                  },
+                  "message": "must be greater than 10",
+                  "full_message": "Approved must be greater than 10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 16,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 16,
+          "expected": "must be greater than 10",
+          "value": "must be greater than 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 17,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_greater_than_using_string",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_greater_than_using_string",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 46,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than"
+                  },
+                  "message": "must be greater than cat",
+                  "full_message": "Approved must be greater than cat"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 46,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 46,
+          "expected": "must be greater than cat",
+          "value": "must be greater than cat",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 46,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than"
+                  },
+                  "message": "must be greater than cat",
+                  "full_message": "Approved must be greater than cat"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 46,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 46,
+          "expected": "must be greater than cat",
+          "value": "must be greater than cat",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 47,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 47,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_greater_than_using_time",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_greater_than_using_time",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 37,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than"
+                  },
+                  "message": "must be greater than 2020-08-01 12:34:00 +0000",
+                  "full_message": "Approved must be greater than 2020-08-01 12:34:00 +0000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 37,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 37,
+          "expected": "must be greater than 2020-08-01 12:34:00 +0000",
+          "value": "must be greater than 2020-08-01 12:34:00 +0000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 37,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than"
+                  },
+                  "message": "must be greater than 2020-08-01 12:34:00 +0000",
+                  "full_message": "Approved must be greater than 2020-08-01 12:34:00 +0000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 37,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 37,
+          "expected": "must be greater than 2020-08-01 12:34:00 +0000",
+          "value": "must be greater than 2020-08-01 12:34:00 +0000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 40,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 40,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_lambda",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_lambda",
+      "line": 246,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 249,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-01",
+                  "full_message": "Approved must be greater than or equal to 2020-08-01"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 249,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 249,
+          "expected": "must be greater than or equal to 2020-08-01",
+          "value": "must be greater than or equal to 2020-08-01",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 249,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-01",
+                  "full_message": "Approved must be greater than or equal to 2020-08-01"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 249,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 249,
+          "expected": "must be greater than or equal to 2020-08-01",
+          "value": "must be greater than or equal to 2020-08-01",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 249,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-01",
+                  "full_message": "Approved must be greater than or equal to 2020-08-01"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 249,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "at": 249,
+          "expected": "must be greater than or equal to 2020-08-01",
+          "value": "must be greater than or equal to 2020-08-01",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 250,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 250,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_less_than_or_equal_to_using_date",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_less_than_or_equal_to_using_date",
+      "line": 169,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 173,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than_or_equal_to"
+                  },
+                  "message": "must be less than or equal to 2020-08-02",
+                  "full_message": "Approved must be less than or equal to 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 173,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 173,
+          "expected": "must be less than or equal to 2020-08-02",
+          "value": "must be less than or equal to 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 173,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than_or_equal_to"
+                  },
+                  "message": "must be less than or equal to 2020-08-02",
+                  "full_message": "Approved must be less than or equal to 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 173,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 173,
+          "expected": "must be less than or equal to 2020-08-02",
+          "value": "must be less than or equal to 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 176,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 176,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 176,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 3,
+          "kind": "assert_predicate",
+          "at": 176,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 4,
+          "kind": "assert_predicate",
+          "at": 176,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_less_than_or_equal_to_using_numeric",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_less_than_or_equal_to_using_numeric",
+      "line": 162,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 165,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than_or_equal_to"
+                  },
+                  "message": "must be less than or equal to 10",
+                  "full_message": "Approved must be less than or equal to 10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 165,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 165,
+          "expected": "must be less than or equal to 10",
+          "value": "must be less than or equal to 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 166,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 166,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 166,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_less_than_or_equal_to_using_string",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_less_than_or_equal_to_using_string",
+      "line": 193,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 196,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than_or_equal_to"
+                  },
+                  "message": "must be less than or equal to dog",
+                  "full_message": "Approved must be less than or equal to dog"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 196,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 196,
+          "expected": "must be less than or equal to dog",
+          "value": "must be less than or equal to dog",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 197,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 197,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 197,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_less_than_or_equal_to_using_time",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_less_than_or_equal_to_using_time",
+      "line": 183,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 187,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than_or_equal_to"
+                  },
+                  "message": "must be less than or equal to 2020-08-01 12:34:00 +0000",
+                  "full_message": "Approved must be less than or equal to 2020-08-01 12:34:00 +0000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 187,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 187,
+          "expected": "must be less than or equal to 2020-08-01 12:34:00 +0000",
+          "value": "must be less than or equal to 2020-08-01 12:34:00 +0000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 187,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than_or_equal_to"
+                  },
+                  "message": "must be less than or equal to 2020-08-01 12:34:00 +0000",
+                  "full_message": "Approved must be less than or equal to 2020-08-01 12:34:00 +0000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 187,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 187,
+          "expected": "must be less than or equal to 2020-08-01 12:34:00 +0000",
+          "value": "must be less than or equal to 2020-08-01 12:34:00 +0000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 190,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 190,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_less_than_using_date",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_less_than_using_date",
+      "line": 131,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 135,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "must be less than 2020-08-02",
+                  "full_message": "Approved must be less than 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 135,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 135,
+          "expected": "must be less than 2020-08-02",
+          "value": "must be less than 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 135,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "must be less than 2020-08-02",
+                  "full_message": "Approved must be less than 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 135,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 135,
+          "expected": "must be less than 2020-08-02",
+          "value": "must be less than 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 135,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "must be less than 2020-08-02",
+                  "full_message": "Approved must be less than 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 135,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "at": 135,
+          "expected": "must be less than 2020-08-02",
+          "value": "must be less than 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 139,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 139,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 139,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 3,
+          "kind": "assert_predicate",
+          "at": 139,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_less_than_using_numeric",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_less_than_using_numeric",
+      "line": 124,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 127,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "must be less than 10",
+                  "full_message": "Approved must be less than 10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 127,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 127,
+          "expected": "must be less than 10",
+          "value": "must be less than 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 127,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "must be less than 10",
+                  "full_message": "Approved must be less than 10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 127,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 127,
+          "expected": "must be less than 10",
+          "value": "must be less than 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 128,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 128,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 128,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_less_than_using_string",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_less_than_using_string",
+      "line": 155,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 158,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "must be less than dog",
+                  "full_message": "Approved must be less than dog"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 158,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 158,
+          "expected": "must be less than dog",
+          "value": "must be less than dog",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 159,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 159,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_less_than_using_time",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_less_than_using_time",
+      "line": 145,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 149,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "must be less than 2020-08-01 12:34:00 +0000",
+                  "full_message": "Approved must be less than 2020-08-01 12:34:00 +0000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 149,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 149,
+          "expected": "must be less than 2020-08-01 12:34:00 +0000",
+          "value": "must be less than 2020-08-01 12:34:00 +0000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 149,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "must be less than 2020-08-01 12:34:00 +0000",
+                  "full_message": "Approved must be less than 2020-08-01 12:34:00 +0000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 149,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 149,
+          "expected": "must be less than 2020-08-01 12:34:00 +0000",
+          "value": "must be less than 2020-08-01 12:34:00 +0000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 152,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 152,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_method",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_method",
+      "line": 253,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 257,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-01",
+                  "full_message": "Approved must be greater than or equal to 2020-08-01"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 257,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 257,
+          "expected": "must be greater than or equal to 2020-08-01",
+          "value": "must be greater than or equal to 2020-08-01",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 257,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-01",
+                  "full_message": "Approved must be greater than or equal to 2020-08-01"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 257,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 257,
+          "expected": "must be greater than or equal to 2020-08-01",
+          "value": "must be greater than or equal to 2020-08-01",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 257,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-01",
+                  "full_message": "Approved must be greater than or equal to 2020-08-01"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 257,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "at": 257,
+          "expected": "must be greater than or equal to 2020-08-01",
+          "value": "must be greater than or equal to 2020-08-01",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 258,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 258,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_nil_allowed",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_nil_allowed",
+      "line": 284,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 287,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "less_than"
+                  },
+                  "message": "must be less than 100",
+                  "full_message": "Approved must be less than 100"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 287,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 288,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 288,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_other_than_using_date",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_other_than_using_date",
+      "line": 207,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 211,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "other_than"
+                  },
+                  "message": "must be other than 2020-08-02",
+                  "full_message": "Approved must be other than 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 211,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 211,
+          "expected": "must be other than 2020-08-02",
+          "value": "must be other than 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 211,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "other_than"
+                  },
+                  "message": "must be other than 2020-08-02",
+                  "full_message": "Approved must be other than 2020-08-02"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 211,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 211,
+          "expected": "must be other than 2020-08-02",
+          "value": "must be other than 2020-08-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 212,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 212,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 212,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 3,
+          "kind": "assert_predicate",
+          "at": 212,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 4,
+          "kind": "assert_predicate",
+          "at": 212,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 5,
+          "kind": "assert_predicate",
+          "at": 212,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_other_than_using_numeric",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_other_than_using_numeric",
+      "line": 200,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 203,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "other_than"
+                  },
+                  "message": "must be other than 10",
+                  "full_message": "Approved must be other than 10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 203,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 203,
+          "expected": "must be other than 10",
+          "value": "must be other than 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 204,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 204,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 204,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_other_than_using_string",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_other_than_using_string",
+      "line": 229,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 232,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "other_than"
+                  },
+                  "message": "must be other than whale",
+                  "full_message": "Approved must be other than whale"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 232,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 232,
+          "expected": "must be other than whale",
+          "value": "must be other than whale",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 233,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 233,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 233,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_other_than_using_time",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_other_than_using_time",
+      "line": 221,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 225,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "other_than"
+                  },
+                  "message": "must be other than 2020-08-01 12:34:00 +0000",
+                  "full_message": "Approved must be other than 2020-08-01 12:34:00 +0000"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 225,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 225,
+          "expected": "must be other than 2020-08-01 12:34:00 +0000",
+          "value": "must be other than 2020-08-01 12:34:00 +0000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 226,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 226,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/comparison_validation_test.rb::ComparisonValidationTest#test_validates_comparison_with_proc",
+      "class": "ComparisonValidationTest",
+      "name": "test_validates_comparison_with_proc",
+      "line": 236,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 240,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-01",
+                  "full_message": "Approved must be greater than or equal to 2020-08-01"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 240,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 240,
+          "expected": "must be greater than or equal to 2020-08-01",
+          "value": "must be greater than or equal to 2020-08-01",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 240,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-01",
+                  "full_message": "Approved must be greater than or equal to 2020-08-01"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 240,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 1,
+          "kind": "assert_match",
+          "at": 240,
+          "expected": "must be greater than or equal to 2020-08-01",
+          "value": "must be greater than or equal to 2020-08-01",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 240,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "greater_than_or_equal_to"
+                  },
+                  "message": "must be greater than or equal to 2020-08-01",
+                  "full_message": "Approved must be greater than or equal to 2020-08-01"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 318,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 240,
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 319,
+          "occurrence": 2,
+          "kind": "assert_match",
+          "at": 240,
+          "expected": "must be greater than or equal to 2020-08-01",
+          "value": "must be greater than or equal to 2020-08-01",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 325,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 241,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 325,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 241,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

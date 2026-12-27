@@ -1,0 +1,8 @@
+You are Sonnet feature+port unit W1 (associations) for Loco's new ORM (crates loco-orm, loco-orm-macros; harness loco-orm-conformance). Association write APIs are missing: 104 rows deferred(association-collection-writes) (has_many_through 63, has_many 29, join_model 8) and 63 deferred(association-writers) (has_one 29, belongs_to 14, has_one_through 14).
+
+Do, ~90 min budget, stopping after a complete batch:
+1. Build typed association writers, ActiveRecord/Laravel-like but explicit-connection: for has_many — `post.comments().create(&db, new)`, `.build(new)` (returns a NewRow with the fk set), `.push/attach(&db, &child)` (sets fk, saves), `.delete/destroy(&db, &child)` honouring dependent, `.clear(&db)`, `.set_ids/replace(&db, ids)`; for has_many through — create/delete the join row; for belongs_to/has_one — `.set(&db, &target)` / `create_x(&db, new)` / `build_x`, honouring has_one dependent on replace. Run callbacks, validations, counter caches and touch as Rails does where the existing machinery has them. You decide exact names per D93 (prefer Rails names when they are valid Rust and typed).
+2. Port the rows above, starting with has_one_associations_test and has_many_associations_test, then has_many_through.
+Per feature: SQL snapshot + behaviour tests on both dialects (pattern loco-orm/tests/q5_features.rs), a SPEC.md line, a guide section. Models in src/ar/assoc/w1.rs.
+DECISIONS entry: "## D111 — Unit W1: association writers".
+Read: loco-orm-conformance/PORTING.md, loco-orm/SPEC.md (associations, writes), loco-orm/tests/s1_features.rs, src/ar/assoc/f2.rs, DECISIONS D61, D93, D100, D104.

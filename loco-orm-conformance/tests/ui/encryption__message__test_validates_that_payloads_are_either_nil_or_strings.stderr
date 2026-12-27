@@ -1,0 +1,19 @@
+error[E0308]: mismatched types
+ --> tests/ui/encryption__message__test_validates_that_payloads_are_either_nil_or_strings.rs:7:31
+  |
+7 |     let _ = Message::new(Some(chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap()));
+  |                          ---- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Vec<u8>`, found `NaiveDate`
+  |                          |
+  |                          arguments to this enum variant are incorrect
+  |
+  = note: expected struct `Vec<u8>`
+             found struct `NaiveDate`
+help: the type constructed contains `NaiveDate` due to the type of the argument passed
+ --> tests/ui/encryption__message__test_validates_that_payloads_are_either_nil_or_strings.rs:7:26
+  |
+7 |     let _ = Message::new(Some(chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap()));
+  |                          ^^^^^----------------------------------------------------^
+  |                               |
+  |                               this argument influences the type of `Some`
+note: tuple variant defined here
+ --> $RUST/core/src/option.rs

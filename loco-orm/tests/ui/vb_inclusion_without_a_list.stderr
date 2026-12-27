@@ -1,0 +1,37 @@
+error[E0277]: the trait bound `{integer}: loco_orm::validate::Members<std::string::String>` is not satisfied
+ --> tests/ui/vb_inclusion_without_a_list.rs:4:1
+  |
+4 | #[model]
+  | ^^^^^^^^ the trait `loco_orm::validate::Members<std::string::String>` is not implemented for `{integer}`
+  |
+  = help: the following other types implement trait `loco_orm::validate::Members<T>`:
+            &str
+            [&str; N]
+            [&str]
+            std::ops::Range<&str>
+            std::ops::RangeInclusive<&str>
+note: required by a bound in `inclusion`
+ --> src/validate.rs
+  |
+  | pub fn inclusion<T, L: Members<T> + ?Sized>(value: Option<&T>, list: &L) -> Option<ErrorKind> {
+  |                        ^^^^^^^^^^ required by this bound in `inclusion`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Option<_>: loco_orm::validate::Members<std::string::String>` is not satisfied
+ --> tests/ui/vb_inclusion_without_a_list.rs:4:1
+  |
+4 | #[model]
+  | ^^^^^^^^ the trait `loco_orm::validate::Members<std::string::String>` is not implemented for `Option<_>`
+  |
+  = help: the following other types implement trait `loco_orm::validate::Members<T>`:
+            &str
+            [&str; N]
+            [&str]
+            std::ops::Range<&str>
+            std::ops::RangeInclusive<&str>
+note: required by a bound in `inclusion`
+ --> src/validate.rs
+  |
+  | pub fn inclusion<T, L: Members<T> + ?Sized>(value: Option<&T>, list: &L) -> Option<ErrorKind> {
+  |                        ^^^^^^^^^^ required by this bound in `inclusion`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

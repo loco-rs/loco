@@ -1,0 +1,23 @@
+#[allow(unused_imports)]
+use loco_rs::{cli::playground, prelude::*};
+use rest_api::app::App;
+
+#[tokio::main]
+async fn main() -> loco_rs::Result<()> {
+    let _ctx = playground::<App>().await?;
+
+    // use rest_api::models::article::Article;
+    //
+    // let article = Article::new()
+    //     .set(Article::title, "how to build apps in 3 steps")
+    //     .set(Article::content, "use Loco: https://loco.rs")
+    //     .create()
+    //     .await?;
+    // println!("{article:?}");
+    //
+    // let res = Article::query().order(Article::id.asc()).all().await?;
+    // println!("{res:?}");
+    println!("welcome to playground. edit me at `examples/playground.rs`");
+
+    Ok(())
+}

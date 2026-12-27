@@ -1,0 +1,9 @@
+c2_pg conc=8 index rep=1 rps=1891 p50=4.07ms p99=7.61ms ok={'200': 15129} success=1.000
+c2_pg conc=8 index rep=2 rps=1698 p50=4.52ms p99=8.77ms ok={'200': 13586} success=1.000
+c2_pg conc=8 index rep=3 rps=1908 p50=4.05ms p99=7.61ms ok={'200': 15266} success=1.000
+c2_pg conc=8 show rep=1 rps=3401 p50=2.25ms p99=4.70ms ok={'200': 27207} success=1.000
+c2_pg conc=8 show rep=2 rps=3600 p50=2.11ms p99=4.30ms ok={'200': 28804} success=1.000
+c2_pg conc=8 show rep=3 rps=3386 p50=2.24ms p99=4.67ms ok={'200': 27091} success=1.000
+c2_pg conc=8 create rep=1 rps=1968 p50=4.00ms p99=8.50ms ok={'201': 13808, '409': 8, '422': 1925} success=1.000
+c2_pg conc=8 create rep=2 rps=1981 p50=4.05ms p99=7.95ms ok={'201': 13874, '409': 1, '422': 1975} success=1.000
+c2_pg conc=8 create rep=3 rps=2050 p50=3.90ms p99=7.40ms ok={'201': 14351, '422': 2048} success=1.000

@@ -1,0 +1,4 @@
+seeded
+  tasks=1: 30416 ops in 5.00s = 6082 ops/s
+  tasks=8: 106870 ops in 5.00s = 21370 ops/s
+  tasks=32: 152544 ops in 5.00s = 30495 ops/s

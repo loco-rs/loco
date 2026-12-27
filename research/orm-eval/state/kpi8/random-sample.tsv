@@ -1,0 +1,60 @@
+r01-nested-522	loco-orm/src/write/nested.rs	522	let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(*index);	let at = (R::INDEX_ERRORS && R::KIND != "has_many").then_some(*index);
+r02-graph-2247	loco-orm/src/write/graph.rs	2247	self.child.is_some() && (name == R::NAME || name == <R as ThroughJoin>::JOIN_NAME),	self.child.is_none() && (name == R::NAME || name == <R as ThroughJoin>::JOIN_NAME),
+r03-load-1493	loco-orm/src/load.rs	1493	lateral: false,	lateral: true,
+r04-instrument-976	loco-orm/src/exec/instrument.rs	976	Some(parent) if !parent.dirty => Some(f.stack.len() - 1),	Some(parent) if parent.dirty => Some(f.stack.len() - 1),
+r05-reflect-1488	loco-orm/src/migrate/reflect.rs	1488	let tail = base[close + 1..].trim();	let tail = base[close + 0..].trim();
+r06-nested-281	loco-orm/src/write/nested.rs	281	R::KIND == "has_many" || R::KIND == "has_and_belongs_to_many"	R::KIND == "has_many" || R::KIND != "has_and_belongs_to_many"
+r07-write-1202	loco-orm/src/write.rs	1202	many: R::KIND != "has_one",	many: R::KIND == "has_one",
+r08-expr-1073	loco-orm/src/render/expr.rs	1073	Dialect::Postgres => ("LEAST", false, usize::MAX),	Dialect::Postgres => ("LEAST", true, usize::MAX),
+r09-disabled-278	loco-orm/src/query/disabled.rs	278	Ok(Some(if width == 1 {	Ok(Some(if width != 1 {
+r10-sql-147	loco-orm/src/render/sql.rs	147	let n = self.binds.len() + 1;	let n = self.binds.len() + 0;
+r11-ast-865	loco-orm/src/ast.rs	865	none: false,	none: true,
+r12-exec-1357	loco-orm/src/exec.rs	1357	let tx = self.begin_planned(&options, true).await?;	let tx = self.begin_planned(&options, false).await?;
+r13-load-4082	loco-orm/src/load.rs	4082	if let Some((_, at)) = seen.iter().find(|(known, _)| *known == key) {	if let Some((_, at)) = seen.iter().find(|(known, _)| *known != key) {
+r14-expr-1717	loco-orm/src/expr.rs	1717	named: Some((name, true)),	named: Some((name, false)),
+r15-write-1576	loco-orm/src/write.rs	1576	&& let Some(info) = M::COLUMNS.iter().find(|c| c.name == lock)	&& let Some(info) = M::COLUMNS.iter().find(|c| c.name != lock)
+r16-schema-3444	loco-orm/src/migrate/schema.rs	3444	self.push(extension_op(name, true, false));	self.push(extension_op(name, true, true));
+r17-load-1037	loco-orm/src/load.rs	1037	return ast.joins[found[found.len() - 1]]	return ast.joins[found[found.len() - 0]]
+r18-query-2773	loco-orm/src/query.rs	2773	if !self.ast.group_by.is_empty() && self.ast.columns.iter().any(Node::is_aggregate) {	if self.ast.group_by.is_empty() && self.ast.columns.iter().any(Node::is_aggregate) {
+r19-tasks-180	loco-orm/src/migrate/tasks.rs	180	'_' if !prev_underscore => prev_underscore = true,	'_' if prev_underscore => prev_underscore = true,
+r20-write-492	loco-orm/src/write.rs	492	let op = if draft.record().is_none() {	let op = if draft.record().is_some() {
+r21-write-1723	loco-orm/src/write.rs	1723	self.ignore_conflicts = true;	self.ignore_conflicts = false;
+r22-ddl-860	loco-orm/src/render/ddl.rs	860	let pg = dialect == Dialect::Postgres;	let pg = dialect != Dialect::Postgres;
+r23-nested-667	loco-orm/src/write/nested.rs	667	true	false
+r24-merge-460	loco-orm/src/query/merge.rs	460	if !keep.contains(&clause) {	if keep.contains(&clause) {
+r25-schema-2736	loco-orm/src/migrate/schema.rs	2736	self.create_table_cond(name, f, false, Force::Drop);	self.create_table_cond(name, f, true, Force::Drop);
+r26-write-543	loco-orm/src/write.rs	543	let op = if draft.record().is_none() {	let op = if draft.record().is_some() {
+r27-alias-142	loco-orm/src/query/alias.rs	142	full: true,	full: false,
+r28-nested-868	loco-orm/src/write/nested.rs	868	if !skip && !errors.is_empty() {	if !skip || !errors.is_empty() {
+r29-write-892	loco-orm/src/write.rs	892	.any(|c| c.name == lock && c.logical == LogicalType::BigInt);	.any(|c| c.name != lock && c.logical == LogicalType::BigInt);
+r30-assoc-2591	loco-orm/src/write/assoc.rs	2591	&& R::BEFORE_REMOVE.is_empty()	|| R::BEFORE_REMOVE.is_empty()
+r31-ddl-198	loco-orm/src/render/ddl.rs	198	(_, true) => "timestamp",	(_, false) => "timestamp",
+r32-assoc-3205	loco-orm/src/write/assoc.rs	3205	if R::BEFORE_REMOVE.is_empty() && R::AFTER_REMOVE.is_empty() {	if R::BEFORE_REMOVE.is_empty() || R::AFTER_REMOVE.is_empty() {
+r33-write-2282	loco-orm/src/write.rs	2282	self.accepted.retain(|(name, _)| *name != C::NAME);	self.accepted.retain(|(name, _)| *name == C::NAME);
+r34-load-2025	loco-orm/src/load.rs	2025	.map(|(i, _)| i + 1)	.map(|(i, _)| i + 0)
+r35-internal_metadata-164	loco-orm/src/migrate/internal_metadata.rs	164	Some(current) if current == value => Ok(()),	Some(current) if current != value => Ok(()),
+r36-validate-250	loco-orm/src/validate.rs	250	>= 17	> 17
+r37-catalog-858	loco-orm/src/migrate/catalog.rs	858	x.columns == u.columns	x.columns != u.columns
+r38-graph-486	loco-orm/src/write/graph.rs	486	skip: false,	skip: true,
+r39-alias-192	loco-orm/src/query/alias.rs	192	alias_join::<R>(&mut self.ast, F::NAME, A::NAME, false);	alias_join::<R>(&mut self.ast, F::NAME, A::NAME, true);
+r40-copy-59	loco-orm/src/driver/copy.rs	59	ty == match element {	ty != match element {
+r41-catalog-283	loco-orm/src/migrate/catalog.rs	283	let before = start == 0 || !is_word_byte(bytes[start - 1]);	let before = start != 0 || !is_word_byte(bytes[start - 1]);
+r42-schema-3334	loco-orm/src/migrate/schema.rs	3334	self.items.push(Item::Exclusion(at, false, true));	self.items.push(Item::Exclusion(at, true, true));
+r43-load-2881	loco-orm/src/load.rs	2881	|| R::LINK_OWNER_SCOPED	&& R::LINK_OWNER_SCOPED
+r44-integration-208	loco-orm/src/integration.rs	208	pending = false;	pending = true;
+r45-dump-549	loco-orm/src/migrate/dump.rs	549	&& self.name == "id"	|| self.name == "id"
+r46-write-877	loco-orm/src/write.rs	877	let queued = !listens_for::<P>() && db.__in_block();	let queued = !listens_for::<P>() || db.__in_block();
+r47-query-427	loco-orm/src/query.rs	427	if !ast.unscoped.contains(&self) {	if ast.unscoped.contains(&self) {
+r48-query-1058	loco-orm/src/query.rs	1058	left: true,	left: false,
+r49-nested-62	loco-orm/src/write/nested.rs	62	self.__id().is_none() && !self.__destroy() && self.__values().is_empty()	self.__id().is_none() && !self.__destroy() || self.__values().is_empty()
+r50-schema-650	loco-orm/src/migrate/schema.rs	650	immediate: false,	immediate: true,
+r51-nested-479	loco-orm/src/write/nested.rs	479	if let (true, Some(record)) = (R::UPDATE_ONLY || id.is_some(), matching) {	if let (true, Some(record)) = (R::UPDATE_ONLY || id.is_none(), matching) {
+r52-merge-288	loco-orm/src/query/merge.rs	288	check("limit", left.limit == right.limit, false);	check("limit", left.limit != right.limit, false);
+r53-load-3290	loco-orm/src/load.rs	3290	.any(|(k, _)| format!("{k:?}") == format!("{o:?}"))	.any(|(k, _)| format!("{k:?}") != format!("{o:?}"))
+r54-copy-83	loco-orm/src/driver/copy.rs	83	if width == 0 || binds.is_empty() || binds.len() % width != 0 {	if width == 0 && binds.is_empty() || binds.len() % width != 0 {
+r55-instrument-202	loco-orm/src/exec/instrument.rs	202	while list.len() > cap {	while list.len() >= cap {
+r56-catalog-193	loco-orm/src/migrate/catalog.rs	193	a.name == b.name || (a.columns == b.columns && a.ref_table == b.ref_table)	a.name == b.name && (a.columns == b.columns && a.ref_table == b.ref_table)
+r57-graph-1672	loco-orm/src/write/graph.rs	1672	if R::SIZE_MIN.is_none() && R::SIZE_MAX.is_none() {	if R::SIZE_MIN.is_none() || R::SIZE_MAX.is_none() {
+r58-instrument-993	loco-orm/src/exec/instrument.rs	993	let Some(at) = f.stack.iter().position(|x| x.id == frame) else {	let Some(at) = f.stack.iter().position(|x| x.id != frame) else {
+r59-tasks-557	loco-orm/src/migrate/tasks.rs	557	.find(|r| r.get_string(1).ok().flatten().as_deref() == Some("main"));	.find(|r| r.get_string(1).ok().flatten().as_deref() != Some("main"));
+r60-validate-325	loco-orm/src/validate.rs	325	if bytes.get(i) == Some(&b'.') && bytes.get(i + 1).is_some_and(u8::is_ascii_digit) {	if bytes.get(i) == Some(&b'.') || bytes.get(i + 1).is_some_and(u8::is_ascii_digit) {

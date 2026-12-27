@@ -1,0 +1,16 @@
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+ --> tests/ui/mg_unique_deferrable_value.rs:8:10
+  |
+8 |         .deferrable(true);
+  |          ^^^^^^^^^^ ---- unexpected argument of type `bool`
+  |
+note: method defined here
+ --> src/migrate/schema.rs
+  |
+  |     pub const fn deferrable(&mut self) -> &mut Self {
+  |                  ^^^^^^^^^^
+help: remove the extra argument
+  |
+8 -         .deferrable(true);
+8 +         .deferrable();
+  |

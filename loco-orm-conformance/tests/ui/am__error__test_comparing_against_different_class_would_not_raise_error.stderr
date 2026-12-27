@@ -1,0 +1,14 @@
+error[E0277]: can't compare `ValidationError` with `Person`
+  --> tests/ui/am__error__test_comparing_against_different_class_would_not_raise_error.rs:14:11
+   |
+14 |     error != person
+   |           ^^ no implementation for `ValidationError == Person`
+   |
+help: the trait `PartialEq<Person>` is not implemented for `ValidationError`
+      but trait `PartialEq<ValidationError>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/error/entry.rs
+   |
+   | impl PartialEq for ValidationError {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `ValidationError`, found `Person`
+   = note: required for `&ValidationError` to implement `PartialEq<&Person>`

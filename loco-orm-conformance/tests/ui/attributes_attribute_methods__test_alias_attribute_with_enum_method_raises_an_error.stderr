@@ -1,0 +1,15 @@
+error[E0425]: cannot find value `pending` in module `book`
+  --> tests/ui/attributes_attribute_methods__test_alias_attribute_with_enum_method_raises_an_error.rs:14:48
+   |
+14 |     pub const is_pending: book::status = book::pending;
+   |                                                ^^^^^^^ not found in `book`
+   |
+help: consider importing this function
+   |
+ 5 + use std::future::pending;
+   |
+help: if you import `pending`, refer to it directly
+   |
+14 -     pub const is_pending: book::status = book::pending;
+14 +     pub const is_pending: book::status = pending;
+   |

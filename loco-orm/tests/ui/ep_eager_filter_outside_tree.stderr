@@ -1,0 +1,29 @@
+error[E0277]: `Note` is not part of this query (scope `(Shop, loco_orm::scope::Opt<Item>, loco_orm::scope::Opt<Tag>)`); join it or use a relation condition
+  --> tests/ui/ep_eager_filter_outside_tree.rs:36:17
+   |
+36 |         .filter(Note::text.eq("x"))
+   |          ------ ^^^^^^^^^^^^^^^^^^ this condition or expression reads `Note`, which the query does not
+   |          |
+   |          required by a bound introduced by this call
+   |
+help: the trait `loco_orm::scope::Within<(Shop, loco_orm::scope::Opt<Item>, loco_orm::scope::Opt<Tag>), _>` is not implemented for `Note`
+  --> tests/ui/ep_eager_filter_outside_tree.rs:28:1
+   |
+28 | pub struct Note {
+   | ^^^^^^^^^^^^^^^
+help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
+  --> src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+   | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |               |
+   |               unsatisfied requirement introduced here: `Note: loco_orm::scope::Within<(Shop, loco_orm::scope::Opt<Item>, loco_orm::scope::Opt<Tag>), _>`
+   = note: required for `Cond<Note>` to implement `loco_orm::expr::IntoCond<(Shop, loco_orm::scope::Opt<Item>, loco_orm::scope::Opt<Tag>), _>`
+note: required by a bound in `Query::<M, S, L>::filter`
+  --> src/query.rs
+   |
+   |     pub fn filter<C, I>(mut self, condition: C) -> Self
+   |            ------ required by a bound in this associated function
+   |     where
+   |         C: IntoCond<S, I>,
+   |            ^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::filter`

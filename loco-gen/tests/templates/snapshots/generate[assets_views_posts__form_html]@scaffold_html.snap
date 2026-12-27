@@ -1,0 +1,47 @@
+---
+source: loco-gen/tests/templates/scaffold.rs
+expression: read(file)
+---
+<form action="/posts{% if item %}/{{ item.id }}{% endif %}" method="post">
+  {% if item %}<input type="hidden" name="_method" value="patch">{% endif %}
+  <div>
+    {% set value = old(name="title", default=item?.title | default(value="")) %}
+    <label for="title">Title</label>
+    <input id="title" name="title" type="text" value="{{ value }}" required>
+    {% for message in field_errors(name="title") %}<p role="alert">{{ message }}</p>{% endfor %}
+  </div>
+  <div>
+    {% set value = old(name="status", default=item?.status | default(value="")) %}
+    <label for="status">Status</label>
+    <select id="status" name="status">
+      <option value="draft"{% if value == "draft" %} selected{% endif %}>Draft</option>
+      <option value="published"{% if value == "published" %} selected{% endif %}>Published</option>
+    </select>
+    {% for message in field_errors(name="status") %}<p role="alert">{{ message }}</p>{% endfor %}
+  </div>
+  <div>
+    {% set value = old(name="views", default=item?.views | default(value="")) %}
+    <label for="views">Views</label>
+    <input id="views" name="views" type="number" value="{{ value }}">
+    {% for message in field_errors(name="views") %}<p role="alert">{{ message }}</p>{% endfor %}
+  </div>
+  <div>
+    {% set value = old(name="live", default=item?.live | default(value=false)) %}
+    <label for="live">Live</label>
+    <input id="live" name="live" type="checkbox" value="true"{% if value %} checked{% endif %}>
+    {% for message in field_errors(name="live") %}<p role="alert">{{ message }}</p>{% endfor %}
+  </div>
+  <div>
+    {% set value = old(name="published_at", default=item?.published_at | default(value="")) %}
+    <label for="published_at">Published at</label>
+    <input id="published_at" name="published_at" type="datetime-local" step="1" value="{% if value %}{{ value | truncate(length=19, end="") }}{% endif %}">
+    {% for message in field_errors(name="published_at") %}<p role="alert">{{ message }}</p>{% endfor %}
+  </div>
+  <div>
+    {% set value = old(name="meta", default=item?.meta | default(value={})) %}
+    <label for="meta">Meta</label>
+    <textarea id="meta" name="meta" required>{{ value | to_json }}</textarea>
+    {% for message in field_errors(name="meta") %}<p role="alert">{{ message }}</p>{% endfor %}
+  </div>
+  <button type="submit">Save</button>
+</form>

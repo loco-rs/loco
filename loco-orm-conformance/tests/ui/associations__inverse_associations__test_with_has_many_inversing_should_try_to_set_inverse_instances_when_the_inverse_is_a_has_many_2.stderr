@@ -1,0 +1,7 @@
+error[E0594]: cannot assign to data in dereference of `loco_orm_conformance::ar::assoc::i1::LoadedInterest<(loco_orm::load::Seeded<loco_orm_conformance::ar::assoc::i1::interest::human>, ())>`
+  --> tests/ui/associations__inverse_associations__test_with_has_many_inversing_should_try_to_set_inverse_instances_when_the_inverse_is_a_has_many_2.rs:10:5
+   |
+10 |     parent.interests()[0].topic = None;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign
+   |
+   = help: trait `DerefMut` is required to modify through a dereference, but it is not implemented for `loco_orm_conformance::ar::assoc::i1::LoadedInterest<(loco_orm::load::Seeded<loco_orm_conformance::ar::assoc::i1::interest::human>, ())>`

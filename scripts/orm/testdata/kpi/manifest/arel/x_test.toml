@@ -1,0 +1,22 @@
+source = "activerecord/test/cases/arel/x_test.rb"
+area = "arel"
+scope = "in"
+
+[[test]]
+id = "arel__x__test_a1"
+src = "arel/x_test.rb:3"
+area = "arel"
+status = "port"
+
+[[test]]
+id = "arel__x__test_a2"
+src = "arel/x_test.rb:6"
+area = "arel"
+status = "port"
+dialects = ["postgres"]
+
+[[test]]
+id = "arel__x__test_a3"
+src = "arel/x_test.rb:9"
+area = "arel"
+status = "na(R12)"

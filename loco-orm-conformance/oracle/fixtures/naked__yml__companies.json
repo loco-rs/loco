@@ -1,0 +1,4 @@
+{
+  "set": "naked/yml/companies",
+  "error": "ActiveRecord::StatementInvalid: SQLite3::SQLException: no such table: naked_yml_companies"
+}

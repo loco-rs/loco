@@ -1,0 +1,102 @@
+{
+  "file": "test/cases/prepared_statement_status_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/prepared_statement_status_test.rb::ActiveRecord::PreparedStatementStatusTest#test_prepared_statement_status_is_thread_and_instance_specific",
+      "class": "ActiveRecord::PreparedStatementStatusTest",
+      "name": "test_prepared_statement_status_is_thread_and_instance_specific",
+      "line": 9,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "refute_same",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter"
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 31,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 31,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 21,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 21,
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

@@ -1,0 +1,9 @@
+source = "activemodel/test/cases/x_test.rb"
+area = "activemodel"
+scope = "in"
+
+[[test]]
+id = "am__x__test_a"
+src = "x_test.rb:3"
+area = "activemodel"
+status = "untriaged"

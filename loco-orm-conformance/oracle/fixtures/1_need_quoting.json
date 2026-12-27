@@ -1,0 +1,4 @@
+{
+  "set": "1_need_quoting",
+  "error": "ActiveRecord::Fixture::FormatError: fixture is not a hash: /rails/activerecord/test/fixtures/1_need_quoting.yml"
+}

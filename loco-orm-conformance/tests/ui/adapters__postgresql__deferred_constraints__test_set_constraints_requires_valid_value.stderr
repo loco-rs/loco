@@ -1,0 +1,5 @@
+error[E0599]: no variant, associated function, or constant named `Invalid` found for enum `ConstraintMode` in the current scope
+ --> tests/ui/adapters__postgresql__deferred_constraints__test_set_constraints_requires_valid_value.rs:8:49
+  |
+8 |     let _ = set_constraints(db, ConstraintMode::Invalid, &[]).await;
+  |                                                 ^^^^^^^ variant, associated function, or constant not found in `ConstraintMode`

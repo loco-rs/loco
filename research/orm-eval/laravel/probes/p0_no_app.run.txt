@@ -1,0 +1,65 @@
+(a) explicit connection, db::table count, no Application: Ok(2)
+(b) building User::query() outside a scope: ok=true
+
+thread 'tokio-rt-worker' (32721) panicked at /tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rust-framework/crates/database/src/db/builder.rs:215:30:
+`laravel::db::manager()` can only be used inside the application: while it handles a request or runs a command, in `Application::scope`, or in a task spawned with `laravel::task::spawn`
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+   1: core::panicking::panic_fmt
+   2: <laravel::context::Context>::missing
+   3: <laravel::context::Context as laravel::context::Internals>::expect
+   4: laravel::container::built::<laravel::db::DatabaseManager>
+   5: laravel::db::manager
+   6: laravel::db::default_connection
+   7: <laravel::db::builder::On>::connection
+   8: <laravel::db::builder::Builder<laravel_bench::models::User>>::execution
+   9: <laravel::db::builder::Builder<laravel_bench::models::User>>::aggregate
+  10: <laravel::db::builder::Builder<laravel_bench::models::User>>::count
+  11: p0_no_app::main::{closure#0}::{closure#1}
+  12: <core::pin::Pin<alloc::boxed::Box<p0_no_app::main::{closure#0}::{closure#1}>> as core::future::future::Future>::poll
+  13: <tokio::runtime::task::core::Core<core::pin::Pin<alloc::boxed::Box<p0_no_app::main::{closure#0}::{closure#1}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>>::poll::{closure#0}
+  14: <tokio::runtime::task::core::Core<core::pin::Pin<alloc::boxed::Box<p0_no_app::main::{closure#0}::{closure#1}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>>::poll
+  15: tokio::runtime::task::harness::poll_future::<core::pin::Pin<alloc::boxed::Box<p0_no_app::main::{closure#0}::{closure#1}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>::{closure#0}
+  16: <core::panic::unwind_safe::AssertUnwindSafe<tokio::runtime::task::harness::poll_future<core::pin::Pin<alloc::boxed::Box<p0_no_app::main::{closure#0}::{closure#1}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>::{closure#0}> as core::ops::function::FnOnce<()>>::call_once
+  17: std::panicking::catch_unwind::do_call::<core::panic::unwind_safe::AssertUnwindSafe<tokio::runtime::task::harness::poll_future<core::pin::Pin<alloc::boxed::Box<p0_no_app::main::{closure#0}::{closure#1}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>::{closure#0}>, core::task::poll::Poll<core::result::Result<u64, laravel::error::Error>>>
+  18: __rust_try
+  19: std::panic::catch_unwind::<core::panic::unwind_safe::AssertUnwindSafe<tokio::runtime::task::harness::poll_future<core::pin::Pin<alloc::boxed::Box<p0_no_app::main::{closure#0}::{closure#1}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>::{closure#0}>, core::task::poll::Poll<core::result::Result<u64, laravel::error::Error>>>
+  20: tokio::runtime::task::harness::poll_future::<core::pin::Pin<alloc::boxed::Box<p0_no_app::main::{closure#0}::{closure#1}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>
+  21: <tokio::runtime::task::harness::Harness<core::pin::Pin<alloc::boxed::Box<p0_no_app::main::{closure#0}::{closure#1}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>>::poll_inner
+  22: <tokio::runtime::task::harness::Harness<core::pin::Pin<alloc::boxed::Box<p0_no_app::main::{closure#0}::{closure#1}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>>::poll
+  23: tokio::runtime::task::raw::poll::<core::pin::Pin<alloc::boxed::Box<p0_no_app::main::{closure#0}::{closure#1}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>
+  24: <tokio::runtime::task::raw::RawTask>::poll
+  25: <tokio::runtime::task::LocalNotified<alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>>::run
+  26: <tokio::runtime::scheduler::multi_thread::worker::Context>::run_task::{closure#0}
+  27: <tokio::runtime::scheduler::multi_thread::worker::Context>::run_task
+  28: <tokio::runtime::scheduler::multi_thread::worker::Context>::run
+  29: tokio::runtime::scheduler::multi_thread::worker::run::{closure#0}::{closure#0}
+  30: <tokio::runtime::context::scoped::Scoped<tokio::runtime::scheduler::Context>>::set::<tokio::runtime::scheduler::multi_thread::worker::run::{closure#0}::{closure#0}, ()>
+  31: tokio::runtime::context::set_scheduler::<(), tokio::runtime::scheduler::multi_thread::worker::run::{closure#0}::{closure#0}>::{closure#0}
+  32: <std::thread::local::LocalKey<tokio::runtime::context::Context>>::try_with::<tokio::runtime::context::set_scheduler<(), tokio::runtime::scheduler::multi_thread::worker::run::{closure#0}::{closure#0}>::{closure#0}, ()>
+  33: <std::thread::local::LocalKey<tokio::runtime::context::Context>>::with::<tokio::runtime::context::set_scheduler<(), tokio::runtime::scheduler::multi_thread::worker::run::{closure#0}::{closure#0}>::{closure#0}, ()>
+  34: tokio::runtime::context::set_scheduler::<(), tokio::runtime::scheduler::multi_thread::worker::run::{closure#0}::{closure#0}>
+  35: tokio::runtime::scheduler::multi_thread::worker::run::{closure#0}
+  36: tokio::runtime::context::runtime::enter_runtime::<tokio::runtime::scheduler::multi_thread::worker::run::{closure#0}, ()>
+  37: tokio::runtime::scheduler::multi_thread::worker::run
+  38: <tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}
+  39: <tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}> as core::future::future::Future>::poll
+  40: <tokio::runtime::task::core::Core<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::poll::{closure#0}
+  41: <tokio::runtime::task::core::Core<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::poll
+  42: tokio::runtime::task::harness::poll_future::<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>::{closure#0}
+  43: <core::panic::unwind_safe::AssertUnwindSafe<tokio::runtime::task::harness::poll_future<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>::{closure#0}> as core::ops::function::FnOnce<()>>::call_once
+  44: std::panicking::catch_unwind::do_call::<core::panic::unwind_safe::AssertUnwindSafe<tokio::runtime::task::harness::poll_future<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>::{closure#0}>, core::task::poll::Poll<()>>
+  45: __rust_try
+  46: std::panic::catch_unwind::<core::panic::unwind_safe::AssertUnwindSafe<tokio::runtime::task::harness::poll_future<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>::{closure#0}>, core::task::poll::Poll<()>>
+  47: tokio::runtime::task::harness::poll_future::<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>
+  48: <tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::poll_inner
+  49: <tokio::runtime::task::harness::Harness<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>>::poll
+  50: tokio::runtime::task::raw::poll::<tokio::runtime::blocking::task::BlockingTask<<tokio::runtime::scheduler::multi_thread::worker::Launch>::launch::{closure#0}>, tokio::runtime::blocking::schedule::BlockingSchedule>
+  51: <tokio::runtime::task::raw::RawTask>::poll
+  52: <tokio::runtime::task::UnownedTask<tokio::runtime::blocking::schedule::BlockingSchedule>>::run
+  53: <tokio::runtime::blocking::pool::Task>::run
+  54: <tokio::runtime::blocking::pool::Inner>::run
+  55: <tokio::runtime::blocking::pool::Spawner>::spawn_thread::{closure#0}
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+(b) running it: Err("task 7 panicked with message \"`laravel::db::manager()` can only be used inside the application: while it handles a request or runs a command, in `Application::scope`, or in a task spawned with `laravel::task::spawn`\"")
+exit=0

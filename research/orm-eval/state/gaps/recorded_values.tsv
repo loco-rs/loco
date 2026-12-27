@@ -1,0 +1,624 @@
+row id	verdict	note
+am__forbidden_attributes_protection__test_forbidden_attributes_cannot_be_used_for_mass_updating	ok	Ruby's hash/permitted? protocol; loco-orm takes typed forms, no untyped params object exists
+am__model__test_mixin_initializer_when_args_dont_exist	reachable	an attribute set can be given an unknown name at run time and raises UnknownAttribute
+am__model__test_load_hook_is_called	ok	ActiveSupport load hooks: framework loading, nothing in loco-orm
+am__validations__acceptance_validation__test_lazy_attribute_module_included_only_once	ok	assert which anonymous Ruby module defines the accessor; no counterpart
+am__validations__acceptance_validation__test_lazy_attributes_module_included_again_if_needed	ok	assert which anonymous Ruby module defines the accessor; no counterpart
+am__validations__acceptance_validation__test_lazy_attributes_respond_to	ok	assert which anonymous Ruby module defines the accessor; no counterpart
+activejob__destroy_association_async_job__test_destroy_association_async_job_requires_valid_job_class	ok	ActiveJob class configuration of the destroy job; framework coupling
+activejob__destroy_association_async_job__test_destroy_association_async_job_error_shows_a_missing_parent_job_class_as_if_activejob_were_missing	ok	ActiveJob class configuration of the destroy job; framework coupling
+activejob__destroy_association_async_job__test_belongs_to_dependent_destroy_async_requires_destroy_association_async_job	ok	ActiveJob class configuration of the destroy job; framework coupling
+activejob__destroy_association_async_job__test_has_one_dependent_destroy_async_requires_destroy_association_async_job	ok	ActiveJob class configuration of the destroy job; framework coupling
+activejob__destroy_association_async_job__test_has_many_dependent_destroy_async_requires_destroy_association_async_job	ok	ActiveJob class configuration of the destroy job; framework coupling
+activejob__job_checkpoints__test_checkpoints_in_transactions_raise	ok	ActiveJob continuation checkpoints; framework coupling
+activejob__job_checkpoints__test_checkpoints_outside_transactions_complete	ok	ActiveJob continuation checkpoints; framework coupling
+adapters__abstract_mysql_adapter__count_deleted_rows_with_lock__test_delete_and_create_in_different_threads_synchronize_correctly	ok	MySQL only
+adapters__abstract_mysql_adapter__unsigned_type__test_unsigned_int_max_value_is_in_range	ok	MySQL only
+adapters__abstract_mysql_adapter__unsigned_type__test_minus_value_is_out_of_range	ok	MySQL only
+adapters__abstract_mysql_adapter__unsigned_type__test_schema_definition_can_use_unsigned_as_the_type	ok	MySQL only
+adapters__abstract_mysql_adapter__unsigned_type__test_schema_dump_includes_unsigned_option	ok	MySQL only
+adapters__mysql2__mysql2_adapter__test_connection_error	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_reconnection_error	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_mysql2_default_prepared_statements	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_exec_query_with_prepared_statements	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_exec_query_nothing_raises_with_no_result_queries	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_database_exists_returns_false_if_database_does_not_exist	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_database_exists_returns_true_when_the_database_exists	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_columns_for_distinct_zero_orders	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_columns_for_distinct_one_order	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_columns_for_distinct_few_orders	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_columns_for_distinct_with_case	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_columns_for_distinct_blank_not_nil_orders	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_columns_for_distinct_with_arel_order	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_errors_for_bigint_fks_on_integer_pk_table_in_alter_table	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_errors_for_multiple_fks_on_mismatched_types_for_pk_table_in_alter_table	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_errors_for_bigint_fks_on_integer_pk_table_in_create_table	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_errors_for_integer_fks_on_bigint_pk_table_in_create_table	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_errors_for_bigint_fks_on_string_pk_table_in_create_table	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_read_timeout_exception	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_statement_timeout_error_codes	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_no_database_selected_error_translates_to_connection_failed	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_database_timezone_changes_synced_to_connection	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_warnings_do_not_change_returned_value_of_exec_update	ok	MySQL adapter only
+adapters__mysql2__mysql2_adapter__test_warnings_do_not_change_returned_value_of_exec_delete	ok	MySQL adapter only
+adapters__mysql2__mysql2_rake__test_establishes_connection_without_database	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_creates_database_with_no_default_options	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_creates_database_with_given_encoding	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_creates_database_with_given_collation	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_when_database_created_successfully_outputs_info_to_stdout	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_create_when_database_exists_outputs_info_to_stderr	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_raises_error	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_establishes_connection_to_mysql_database	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_drops_database	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_when_database_dropped_successfully_outputs_info_to_stdout	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_establishes_connection_without_database_2	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_recreates_database_with_no_default_options	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_recreates_database_with_the_given_options	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_db_retrieves_charset	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_db_retrieves_collation	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_structure_dump	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_structure_dump_with_extra_flags	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_structure_dump_with_hash_extra_flags_for_a_different_driver	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_structure_dump_with_hash_extra_flags_for_the_correct_driver	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_structure_dump_with_ignore_tables	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_warn_when_external_structure_dump_command_execution_fails	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_structure_dump_command_failure_does_not_leak_the_password	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_structure_dump_with_port_number	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_structure_dump_with_ssl	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_structure_dump_ignores_ssl_options_mysql2_does_not_accept	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_structure_load	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_structure_load_with_hash_extra_flags_for_a_different_driver	ok	MySQL rake tasks only
+adapters__mysql2__mysql2_rake__test_structure_load_with_hash_extra_flags_for_the_correct_driver	ok	MySQL rake tasks only
+adapters__postgresql__bind_parameter__test_where_with_string_for_string_column_using_bind_parameters	weaker	port wrote its own SQL and bound text; now binds the typed value and checks to_sql, statement and rows
+adapters__postgresql__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters	missing	PostgreSQL refuses the typed bind against a text column where Rails finds nothing; gap raw-bind-as-text
+adapters__postgresql__bind_parameter__test_where_with_float_for_string_column_using_bind_parameters	missing	PostgreSQL refuses the typed bind against a text column where Rails finds nothing; gap raw-bind-as-text
+adapters__postgresql__bind_parameter__test_where_with_boolean_for_string_column_using_bind_parameters	missing	PostgreSQL refuses the typed bind against a text column where Rails finds nothing; gap raw-bind-as-text
+adapters__postgresql__bind_parameter__test_where_with_decimal_for_string_column_using_bind_parameters	missing	PostgreSQL refuses the typed bind against a text column where Rails finds nothing; gap raw-bind-as-text
+adapters__postgresql__bind_parameter__test_where_with_rational_for_string_column_using_bind_parameters	missing	PostgreSQL refuses the typed bind against a text column where Rails finds nothing; gap raw-bind-as-text
+adapters__postgresql__quoting__test_type_cast_true	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_type_cast_false	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_quote_float_nan	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_quote_float_infinity	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_quote_integer	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_quote_big_decimal	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_quote_rational	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_quote_range	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_quote_bit_string	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_quote_table_name_with_spaces	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_quote_string	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_quote_column_name	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_quote_table_name	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_raise_when_int_is_wider_than_64bit	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_do_not_raise_when_int_is_not_wider_than_64bit	ok	same quoted text or same refusal as Rails
+adapters__postgresql__quoting__test_do_not_raise_when_raise_int_wider_than_64bit_is_false	ok	same quoted text or same refusal as Rails
+adapters__sqlite3__bind_parameter__test_where_with_string_for_string_column_using_bind_parameters	weaker	port wrote its own SQL and bound text; now binds the typed value and checks to_sql, statement and rows
+adapters__sqlite3__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters	weaker	port wrote its own SQL and bound text; now binds the typed value and checks to_sql, statement and rows
+adapters__sqlite3__bind_parameter__test_where_with_float_for_string_column_using_bind_parameters	weaker	port wrote its own SQL and bound text; now binds the typed value and checks to_sql, statement and rows
+adapters__sqlite3__bind_parameter__test_where_with_boolean_for_string_column_using_bind_parameters	weaker	port wrote its own SQL and bound text; now binds the typed value and checks to_sql, statement and rows
+adapters__sqlite3__bind_parameter__test_where_with_decimal_for_string_column_using_bind_parameters	weaker	port wrote its own SQL and bound text; now binds the typed value and checks to_sql, statement and rows
+adapters__sqlite3__bind_parameter__test_where_with_rational_for_string_column_using_bind_parameters	weaker	port wrote its own SQL and bound text; now binds the typed value and checks to_sql, statement and rows
+adapters__sqlite3__json__test_default	missing	an unsaved record reads None for a JSON column with a literal default; gap recorded
+adapters__sqlite3__json__test_default_before_type_cast	missing	an unsaved record reads None for a JSON column with a literal default; gap recorded
+adapters__sqlite3__json__test_invalid_json_can_be_updated	missing	invalid JSON reads as none, but nothing is reported (Rails: assert_error_reported JSON::ParserError)
+adapters__sqlite3__sqlite_rake__test_db_retrieves_collation	ok	collation read back the same
+adapters__trilogy__dbconsole__test_trilogy	ok	MySQL client command line only
+adapters__trilogy__dbconsole__test_mysql_full	ok	MySQL client command line only
+adapters__trilogy__dbconsole__test_mysql_ignores_ssl_options_trilogy_does_not_accept	ok	MySQL client command line only
+adapters__trilogy__dbconsole__test_mysql_include_password	ok	MySQL client command line only
+associations__callbacks__test_adding_macro_callbacks	ok	same callbacks, order and rows
+associations__callbacks__test_adding_with_proc_callbacks	ok	same callbacks, order and rows
+associations__callbacks__test_removing_with_macro_callbacks	ok	same callbacks, order and rows
+associations__callbacks__test_removing_with_proc_callbacks	ok	same callbacks, order and rows
+associations__callbacks__test_multiple_callbacks	ok	same callbacks, order and rows
+associations__callbacks__test_has_many_callbacks_halt_execution_when_abort_is_trown_when_adding_to_association	weaker	the empty collection / the new record seen by the callback / the unloaded state was not asserted
+associations__callbacks__test_has_many_callbacks_halt_execution_when_abort_is_trown_when_removing_from_association	ok	same callbacks, order and rows
+associations__callbacks__test_has_many_callbacks_with_create	ok	same callbacks, order and rows
+associations__callbacks__test_has_many_callbacks_with_create_2	ok	same callbacks, order and rows
+associations__callbacks__test_has_many_callbacks_for_save_on_parent	ok	same callbacks, order and rows
+associations__callbacks__test_has_many_callbacks_for_destroy_on_parent	ok	same callbacks, order and rows
+associations__callbacks__test_has_and_belongs_to_many_add_callback	ok	same callbacks, order and rows
+associations__callbacks__test_has_and_belongs_to_many_before_add_called_before_save	weaker	the empty collection / the new record seen by the callback / the unloaded state was not asserted
+associations__callbacks__test_has_and_belongs_to_many_after_add_called_after_save	ok	same callbacks, order and rows
+associations__callbacks__test_has_and_belongs_to_many_remove_callback	ok	same callbacks, order and rows
+associations__callbacks__test_has_and_belongs_to_many_does_not_fire_callbacks_on_clear	ok	same callbacks, order and rows
+associations__callbacks__test_has_and_belongs_to_many_callbacks_for_save_on_parent	ok	same callbacks, order and rows
+associations__callbacks__test_dont_add_if_before_callback_raises_exception	weaker	the empty collection / the new record seen by the callback / the unloaded state was not asserted
+connection_adapters__standalone_connection__test_can_query	ok	same behaviour through a separate Db
+connection_adapters__standalone_connection__test_database_version_with_null_pool	ok	same behaviour through a separate Db
+connection_adapters__standalone_connection__test_async_fallback	ok	same behaviour through a separate Db
+connection_adapters__standalone_connection__test_can_throw_away	ok	same behaviour through a separate Db
+connection_adapters__standalone_connection__test_can_close	ok	same behaviour through a separate Db
+date_time_precision__test_formatting_datetime_according_to_precision_when_time_zone_aware	ok	same values
+date_time_precision__test_formatting_datetime_according_to_precision_when_time_zone_aware_using_timestamptz	ok	same values
+date_time_precision__test_writing_a_blank_attribute	ok	same values
+date_time_precision__test_writing_a_date_attribute	weaker	only the date part was compared; midnight now too
+date_time_precision__test_writing_a_blank_attribute_timestamptz	ok	same values
+date_time_precision__test_writing_a_date_attribute_timestamptz	weaker	only the date part was compared; midnight now too
+date_time_precision__test_writing_a_time_with_zone_attribute_timestamptz	weaker	the zone comparison was skipped as volatile; the port compares it with the zone of the instant now
+encryption__cipher__aes256_gcm__test_inspect_does_not_show_secrets	ok	same inspect masking
+inherited__test_super_before_filter_attributes	ok	Ruby super/inherited hook has the same visible effect
+inherited__test_super_after_filter_attributes	ok	Ruby super/inherited hook has the same visible effect
+json_attribute__test_invalid_json_can_be_updated	missing	invalid JSON reads as none, but nothing is reported (Rails: assert_error_reported JSON::ParserError)
+migration__change_schema__test_column_exists	ok	helper asks the live schema for exactly the options given
+migration__change_schema__test_column_exists_with_type	ok	helper asks the live schema for exactly the options given
+migration__change_schema__test_column_exists_with_definition	ok	helper asks the live schema for exactly the options given
+migration__change_schema__test_column_exists_on_table_with_no_options_parameter_supplied	weaker	asked the connection rather than the table inside change_table; now t.column_exists
+null_relation__test_none_chainable_to_existing_scope_extension_method	ok	same values and query counts
+null_relation__test_async_query_on_null_relation	ok	same values and query counts
+null_relation__test_null_relation_metadata_methods	ok	same values and query counts
+null_relation__test_null_relation_where_values_hash	ok	same values and query counts
+null_relation__test_null_relation_method_async	weaker	async calculations were run as plain ones; now the async calls
+null_relation__test_null_relation_method_async_2	weaker	async calculations were run as plain ones; now the async calls
+relation__and__test_and_with_non_relation_attribute	ok	same statement and rows
+relation__or__test_or_with_large_number	ok	same statement, rows or error
+relation__or__test_or_with_unscope_where	ok	same statement, rows or error
+relation__or__test_or_with_unscope_where_column	ok	same statement, rows or error
+relation__or__test_or_with_unscope_order	ok	same statement, rows or error
+relation__or__test_or_with_sti_relation	ok	same statement, rows or error
+relation__or__test_or_on_loaded_relation	weaker	result was sorted before comparing and the loaded relation was not the one joined
+relation__or__test_or_with_non_relation_object_raises_error	ok	same statement, rows or error
+relation__or__test_or_with_annotate	ok	same statement, rows or error
+relation__where_clause__test_combines_two_where_clauses	weaker	only the placeholder text was compared; now the values as well
+relation__where_clause__test_is_associative_but_not_commutative	weaker	only the placeholder text was compared; now the values as well
+relation__where_clause__test_an_empty_where_clause_is_the_identity_value_for	weaker	only the placeholder text was compared; now the values as well
+relation__where_clause__test_merge_combines_two_where_clauses	ok	same clause or a true Arel-internal reason
+relation__where_clause__test_merge_keeps_the_right_side_when_two_equality_clauses_reference_the_same_column	ok	same clause or a true Arel-internal reason
+relation__where_clause__test_merge_removes_bind_parameters_matching_overlapping_equality_clauses	weaker	only the placeholder text was compared; now the values as well
+relation__where_clause__test_merge_allows_for_columns_with_the_same_name_from_different_tables	reachable	merge and raw conditions are public; ported
+relation__where_clause__test_merge_with_or_and_correctly_handles_sql_literals_and_attributes	ok	same clause or a true Arel-internal reason
+relation__where_clause__test_a_clause_knows_if_it_is_empty	ok	same clause or a true Arel-internal reason
+relation__where_clause__test_invert_cannot_handle_nil	ok	same clause or a true Arel-internal reason
+relation__where_clause__test_invert_wraps_the_ast_inside_a_nand_node	ok	same clause or a true Arel-internal reason
+relation__where_clause__test_except_removes_binary_predicates_referencing_a_given_column	weaker	only the placeholder text was compared; now the values as well
+relation__where_clause__test_except_jumps_over_unhandled_binds_like_with_or_correctly	weaker	only the placeholder text was compared; now the values as well
+relation__where_clause__test_ast_groups_its_predicates_with_and	ok	same clause or a true Arel-internal reason
+relation__where_clause__test_ast_wraps_any_sql_literals_in_parenthesis	reachable	merge and raw conditions are public; ported
+relation__where_clause__test_ast_removes_any_empty_strings	ok	same clause or a true Arel-internal reason
+relation__where_clause__test_or_joins_the_two_clauses_using_or	weaker	only the placeholder text was compared; now the values as well
+relation__where_clause__test_or_returns_an_empty_where_clause_when_either_side_is_empty	ok	same clause or a true Arel-internal reason
+relation__where_clause__test_or_places_common_conditions_before_the_or	weaker	only the placeholder text was compared; now the values as well
+relation__where_clause__test_or_can_detect_identical_or_as_being_a_common_condition	weaker	only the placeholder text was compared; now the values as well
+relation__where_clause__test_or_will_use_only_common_conditions_if_one_side_only_has_common_conditions	weaker	only the placeholder text was compared; now the values as well
+relation__where_clause__test_supports_hash_equality	ok	same clause or a true Arel-internal reason
+structured_event_subscriber__test_strict_loding_violation	ok	same event fields
+structured_event_subscriber__test_schema_statements_are_ignored	ok	same event fields
+structured_event_subscriber__test_explain_statements_are_ignored	ok	same event fields
+structured_event_subscriber__test_basic_query_logging	weaker	event name, lock wait and bind names were not asserted; added
+structured_event_subscriber__test_async_query	weaker	event name, lock wait and bind names were not asserted; added
+structured_event_subscriber__test_exists_query_logging	ok	same event fields
+structured_event_subscriber__test_cached_queries	ok	same event fields
+structured_event_subscriber__test_where_in_binds_logging_include_attribute_names	weaker	event name, lock wait and bind names were not asserted; added
+structured_event_subscriber__test_binary_data_is_not_logged	ok	same event fields
+structured_event_subscriber__test_binary_data_hash	ok	same event fields
+token_for__test_raises_when_token_definition_does_not_exist	ok	same token or a compile error where Rails raises
+token_for__test_finds_record_through_subclass	weaker	the id comparison was skipped as volatile; the port compares its own two ids now
+token_for__test_raises_when_no_primary_key_has_been_declared	ok	same token or a compile error where Rails raises
+type__adapter_specific_registry__test_a_class_can_be_registered_for_a_symbol	ok	same lookup result
+type__adapter_specific_registry__test_a_block_can_be_registered	ok	same lookup result
+type__adapter_specific_registry__test_filtering_by_adapter	ok	same lookup result
+type__adapter_specific_registry__test_an_error_is_raised_if_both_a_generic_and_adapter_specific_type_match	ok	same lookup result
+type__adapter_specific_registry__test_a_generic_type_can_explicitly_override_an_adapter_specific_type	ok	same lookup result
+type__adapter_specific_registry__test_a_generic_type_can_explicitly_allow_an_adapter_type_to_be_used_instead	ok	same lookup result
+type__adapter_specific_registry__test_a_reasonable_error_is_given_when_no_type_is_found	ok	same lookup result
+type__adapter_specific_registry__test_construct_args_are_passed_to_the_type	ok	same lookup result
+type__adapter_specific_registry__test_registering_a_modifier	ok	same lookup result
+type__adapter_specific_registry__test_registering_multiple_modifiers	ok	same lookup result
+type__adapter_specific_registry__test_registering_adapter_specific_modifiers	ok	same lookup result
+validations__association_validation__test_validates_associated_many	ok	same errors
+validations__association_validation__test_validates_associated_one	ok	same errors
+validations__association_validation__test_validates_associated_marked_for_destruction	ok	same errors
+validations__association_validation__test_validates_associated_without_marked_for_destruction	ok	same errors
+validations__association_validation__test_validates_associated_with_custom_message_using_quotes	weaker	one of the assertions was left out; added
+validations__association_validation__test_validates_associated_missing	reachable	validates presence of a missing belongs_to is reachable; ported
+validations__association_validation__test_validates_presence_of_belongs_to_association_parent_is_new_record	ok	same errors
+validations__association_validation__test_validates_associated_with_custom_context	ok	same errors
+validations__association_validation__test_validates_associated_with_create_context	weaker	one of the assertions was left out; added
+validations__test_validators	ok	same errors
+validations__test_numericality_validation_with_mutation	reachable	a normalising callback before numericality is reachable; ported
+arel__insert_manager__test_insert_can_create_a_valueslist_node	ok	same SQL or Arel-internal node
+arel__insert_manager__test_insert_allows_sql_literals	ok	same SQL or Arel-internal node
+arel__insert_manager__test_insert_works_with_multiple_values	ok	same SQL or Arel-internal node
+arel__insert_manager__test_insert_literals_in_multiple_values_are_not_escaped	ok	same SQL or Arel-internal node
+arel__insert_manager__test_insert_works_with_multiple_single_values	ok	same SQL or Arel-internal node
+arel__insert_manager__test_insert_inserts_false	ok	same SQL or Arel-internal node
+arel__insert_manager__test_insert_inserts_null	reachable	InsertValue::literal("NULL") writes the same SQL; ported
+arel__insert_manager__test_insert_is_chainable	ok	same SQL or Arel-internal node
+arel__insert_manager__test_into_takes_a_table_and_chains	ok	same SQL or Arel-internal node
+arel__insert_manager__test_into_converts_to_sql	ok	same SQL or Arel-internal node
+arel__insert_manager__test_columns_converts_to_sql	ok	same SQL or Arel-internal node
+arel__insert_manager__test_values_converts_to_sql	ok	same SQL or Arel-internal node
+arel__insert_manager__test_select_accepts_a_select_query_in_place_of_a_values_clause	ok	same SQL or Arel-internal node
+arel__nodes__and__test_functions_as_node_expression_allows_aliasing	ok	asserts the class of a hand-built And/As node; no node object is public
+reflection__test_human_name	ok	L49 and L50 compare PriceEstimate::human_name() and Subscriber::human_name() with the recorded names.
+reflection__test_read_attribute_names	weaker	Rails L53-58 asks the record for attribute_names; the port (schema_reflection.rs:15) lists the database columns, so attribute_names::<Topic>() (loco-orm/src/write/tracked.rs:85) is never run.
+reflection__test_columns	ok	L61 compares the number of columns that schema().columns("topics") returns with the recorded count.
+reflection__test_columns_are_returned_in_the_order_they_were_declared	ok	L66 compares the unsorted list of topics column names, so the declared order is checked.
+reflection__test_content_columns	missing	loco-orm has no content_columns; the port calls a test helper that does the filter itself (src/ar/assoc/s2.rs:137), so L72/L73 test the helper, not the ORM. No wrong result.
+reflection__test_content_columns_excludes_all_composite_primary_key_components	missing	Same gap for a composite key: L77 checks the test helper content_columns (s2.rs:137) over cpk_books, not an ORM function. No wrong result.
+reflection__test_column_string_type_and_limit	weaker	L85/L86 (type of the alias "heading") are left out as "not expressible" although #[model(alias_attribute)] exists; L82-L84 repeat the one column value of L81, so no attribute type is asked.
+reflection__test_column_null_not_null	ok	L92/L93 compare the null flag of subscribers.name and subscribers.nick from the reflected columns.
+reflection__test_human_name_for_column	ok	L97 compares Topic::author_name.human_name() with "Author name".
+reflection__test_integer_columns	weaker	L103/L104 (type_for_attribute("id") and (:id)) are answered by the same database column value as L101; the attribute type is never asked.
+reflection__test_non_existent_columns_return_null_object	reachable	schema().column("topics", "attribute_that_doesnt_exist") takes a string name and answers None (loco-orm/src/migrate/reflect.rs:1872); the probe tests only a missing constant.
+reflection__test_non_existent_types_are_identity_types	reachable	type_for_attribute(name) takes any string and answers the identity type Value for an unknown one (loco-orm/src/attributes.rs:1084, Value :117); the probe tests only a missing constant.
+reflection__test_reflection_klass_for_nested_class_name	ok	L140 holds the target path of Customer::companies equal to MyApplication::Business::Company; the compiler resolves the module path.
+reflection__test_irregular_reflection_class_name	reason	The probe calls an invented module (loco_orm::inflections::irregular), which proves nothing; the true reason is that a relation never derives a class from its name. ModelName::with_inflections (model/naming.rs:125) does take irregular forms at run time, for names only.
+reflection__test_reflection_klass_not_found_with_no_class_name_option	ok	has_one to the undeclared type NotAClass fails with E0425 at the type name, the typed form of the NameError.
+reflection__test_reflection_klass_not_found_with_pointer_to_non_existent_class_name	ok	A has_one to a type that does not exist fails with E0425; a class_name string cannot be written. The probe uses the relation of row 14, not the Rails one, but the rule is the same.
+reflection__test_reflection_klass_requires_ar_subclass	weaker	The probe has only a has_one to a non-model; Rails L177-182 checks five relations: has_one and has_many through, with and without a class name.
+reflection__test_reflection_klass_with_same_demodularized_name	ok	L202 compares the target path of admin::User::user, which must be the nested User and not the top-level one.
+reflection__test_reflection_klass_with_same_demodularized_different_modularized_name	ok	L214 compares the target path of admin::User::nested_user with the recorded class.
+reflection__test_reflection_klass_with_same_modularized_name	ok	L226 compares the target path of nested::NestedUser::nested_users with the recorded class.
+reflection__test_reflection_klass_for_nested_association_with_top_level_module	ok	L238 compares the target path of nested::Child::children with the recorded class.
+reflection__test_aggregation_reflection	missing	a model does not list the values it is composed of; gap aggregation-list
+reflection__test_reflect_on_all_autosave_associations	ok	L269/L271 compare the filtered relation_infos() of Pirate (kind, name, model, in order) with the recorded autosave list, and L270 its length.
+reflection__test_has_many_reflection	ok	L277-L283 compare the reflection, target and target table of Firm::clients and Firm::clients_of_firm.
+reflection__test_has_one_reflection	ok	L288-L291 compare the reflection, target and target table of Firm::account.
+reflection__test_belongs_to_inferred_foreign_key_from_assoc_name	ok	L296/L298/L300 compare the foreign keys of Company::foo, bar and baz with the recorded names.
+reflection__test_association_reflection_in_modules	reachable	klass and table_name of a relation across modules are readable: RelationInfo::target_path and target_table (loco-orm/src/load.rs:3120-3139), as rows 17-20 already do; only the class_name string has no equal.
+reflection__test_reflection_should_not_raise_error_when_compared_to_other_object	ok	RelationInfo == 5_u8 fails with E0308, so a comparison with another kind of object cannot be written.
+reflection__test_reflections_should_return_keys_as_strings	reachable	Category::relation_infos() gives every reflection with a &str name, so the assert can be a positive check; the probe "let _: u8 = info.name" says nothing about the keys.
+reflection__test_has_and_belongs_to_many_reflection	weaker	Rails L355 takes the first of reflect_on_all_associations(:has_and_belongs_to_many); the port (associations_hb.rs:55) names Category::posts directly, so the list, its filter and its order are not checked.
+reflection__test_has_many_through_reflection	ok	L359 checks that Subscriber::books is a through relation (RelationInfo::through).
+reflection__test_chain	ok	L370 compares the names of chain_of(Organization::author_essay_categories), in order.
+reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_case_and_subclass_source	weaker	Rails L391/393/398/400 call size and L392/394/399/401 call count; the port (reflection.rs:260) calls count() for all eight, although size() exists (loco-orm/src/write/assoc.rs:3687).
+reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorphic_and_subclass_source_2	weaker	L415 asserts that the reloaded collection is empty; the port (reflection.rs:354) throws the loaded rows away ("let (_, sql)") and compares only the SQL. The first emptiness check, L414, is there.
+reflection__test_nested	ok	L435/L436/L440 compare the nested flag of Author::comments (false), Author::tags and Category::post_comments.
+reflection__test_association_primary_key	ok	L445-L452 compare association_primary_key of six relations, custom keys and through included.
+reflection__test_association_primary_key_raises_when_missing_primary_key	ok	L457 and L462 compare the UnknownPrimaryKey error for a direct link and for a through to the keyless Edge.
+reflection__test_active_record_primary_key	ok	L466/L467 compare active_record_primary_key of Subscriber::subscriptions and Author::essay.
+reflection__test_active_record_primary_key_raises_when_missing_primary_key	ok	L472 compares the UnknownPrimaryKey error for the keyless Edge; the port uses its belongs_to where Rails builds a has_many, but the owner, table and message are the same.
+reflection__test_type	ok	L476-L478 compare the type column of taggings, of images with its custom foreign_type, and none for readers.
+reflection__test_foreign_type	ok	L482-L484 compare the type column of two polymorphic belongs_to and none for the plain sponsor_club.
+reflection__test_collection_association	ok	L488-L492 compare the collection flag for has_many, habtm, has_one and belongs_to.
+reflection__test_default_association_validation	ok	L496-L499 compare validates for a has_many (true), a has_one and a belongs_to (false) without options.
+reflection__test_always_validate_association_if_explicit	ok	L503-L505 compare validates = true for the three kinds declared with validate.
+reflection__test_validate_association_if_autosave	ok	L509-L511 compare validates = true for the three kinds declared with autosave.
+reflection__test_never_validate_association_if_explicit	ok	L515-L517 compare validates = false for the three kinds declared with autosave, validate = false.
+reflection__test_foreign_key	ok	L521-L523 compare the foreign keys of Author::posts, Post::categorizations and FirstPost::comment_with_inverse.
+reflection__test_foreign_key_is_inferred_from_model_name	missing	Rails derives post_id from an overridden model_name on PostRecord; loco-orm derives it from the struct name and ignores #[model(model_name = ..)]. The port uses a struct called Post, so it hides the gap. Compile error, no wrong result.
+reflection__test_symbol_for_class_name	ok	L531 compares the target of Firm::unsorted_clients_with_symbol with Client.
+reflection__test_class_for_class_name	ok	class_name = Client is refused as an unsupported relation option, so the wrong kind of value cannot be passed.
+reflection__test_class_for_source_type	reason	The probe says the macro takes no source_type; it does, and it takes a type (src/ar/dt.rs:181). The probe fails only because "through" is missing. True reason: source_type is a type in loco-orm, so the Rails mistake is the correct form here.
+reflection__test_join_table	ok	L554/L559 compare the derived join table of JtProduct and JtCategory, which declare no join_table.
+reflection__test_join_table_with_common_prefix	ok	L569/L574 compare the derived join table where both tables share a prefix.
+reflection__test_join_table_with_different_prefix	ok	L584/L589 compare the derived join table where the prefixes differ.
+reflection__test_join_table_can_be_overridden	ok	L599/L604 compare the declared join table from both sides.
+reflection__test_includes_accepts_strings	ok	includes("departments") fails with "&str is not a relation"; an include takes relation constants only.
+reflection__test_reflect_on_association_accepts_symbols	ok	L629 compares the name of the reflection of Hotel::departments.
+reflection__test_reflect_on_association_accepts_strings	reachable	Hotel::relation_infos() can be searched by a string name (generated by loco-orm-macros/src/gen_consts.rs:930), as Rails reflect_on_association("departments"); the probe tests only describe("departments").
+reflection__test_reflect_on_missing_source_association	ok	A through whose source is not declared on Department fails to compile, so a model with a missing source cannot exist.
+reflection__test_reflect_on_missing_source_association_raise_exception	ok	source = missing_source fails with "the source of a through relation is not a relation of Department", the compile-time form of the Rails error.
+reflection__test_name_error_from_incidental_code_is_not_converted_to_name_error_for_association	ok	na(R09) is true: the row is about a NameError raised inside const_missing while a class name is looked up; no code runs when a Rust type is resolved.
+reflection__test_automatic_inverse_suppresses_name_error_for_association	ok	A relation to the missing type NotAClass fails with E0425, so has_inverse? on it can never be asked.
+reflection__test_automatic_inverse_does_not_suppress_name_error_from_incidental_code	ok	na(R09) is true: the row needs an error raised by Ruby code while the inverse class loads, which has no equal in Rust.
+reflection__test_association_primary_key_uses_explicit_primary_key_option_as_first_priority	ok	L689 compares association_primary_key of ShComment::blog_post_by_id, a relation that declares primary_key = id on a model keyed by (blog_id, id).
+reflection__test_belongs_to_reflection_with_query_constraints_infers_correct_foreign_key	weaker	L696 compares only the first element of the foreign key columns of DtShComment::blog (reflection.rs:236), so a wrong composite key (blog_id, x) would pass.
+reflection__test_using_query_constraints_warns_about_changing_behavior	weaker	Rails asserts the error for has_many, has_one and belongs_to; the probe has only has_many. The macro does refuse all three (loco-orm-macros/src/relation_parse.rs:384 and :669).
+reflection__test_counter_cache_column_defaults_when_counter_cache_is_true	ok	L736 compares the derived counter column of a has_many with a bare counter_cache.
+reflection__test_counter_cache_column_defaults_when_counter_cache_hash_omits_column	ok	L746 compares the derived counter column of a has_many whose counter_cache is only marked inactive.
+reflection__test_has_many	ok	Compares deprecated for Author::posts (false) and deprecated_posts (true).
+reflection__test_has_one	ok	Compares deprecated for Author::post (false) and deprecated_post (true).
+reflection__test_has_many_through	ok	All five has_many through relations are compared: a deprecated through or source alone does not mark the relation.
+reflection__test_has_one_through	ok	All five has_one through relations are compared, with the same split between the relation and its parts.
+reflection__test_belongs_to	ok	Compares deprecated for Bulb::car (false) and deprecated_car (true).
+reflection__test_has_and_belongs_to_many	ok	Compares deprecated for the habtm Category::posts (false) and deprecated_posts (true).
+integration__test_to_param_should_return_string	ok	L15 checks that to_param of a saved Client holds a String.
+integration__test_to_param_returns_nil_if_not_persisted	ok	L20 compares to_param of an unsaved Client without id with nil.
+integration__test_to_param_returns_id_if_not_persisted_but_id_is_set	ok	L26 compares to_param of an unsaved Client with id 1 with "1".
+integration__test_to_param_class_method	ok	L31 compares the id-name param of the Firm fixture.
+integration__test_to_param_class_method_truncates_words_properly	ok	L37 compares the param after ", Inc." is added to the name.
+integration__test_to_param_class_method_truncates_after_parameterize	ok	L44 compares the param of "Huey, Dewey, & Louie LLC".
+integration__test_to_param_class_method_truncates_after_parameterize_with_hyphens	ok	L51 compares the param of "Door-to-Door Wash-n-Fold Service".
+integration__test_to_param_class_method_truncates	ok	L57 compares the param of "a " repeated 100 times.
+integration__test_to_param_class_method_truncates_edge_case	ok	L63 compares the param of "David HeinemeierHansson".
+integration__test_to_param_class_method_truncates_case_shown_in_doc	ok	L69 compares the param of "David Heinemeier Hansson".
+integration__test_to_param_class_method_squishes	ok	L75 compares the param of "ab \n" repeated 100 times.
+integration__test_to_param_class_method_multibyte_character	ok	L81 compares the param of a Japanese name, which leaves only the id.
+integration__test_to_param_class_method_uses_default_if_blank	ok	L87/L89 compare the param for a nil and for a blank name.
+integration__test_to_param_class_method_uses_default_if_not_persisted	ok	L94 compares the param of an unsaved Firm with a name.
+integration__test_to_param_with_no_arguments	ok	L98 compares Firm::NAME with "Firm", the class name that Firm.to_param gives without arguments.
+integration__test_to_param_for_a_composite_primary_key_model	ok	L102 compares the param of the composite key (1, 123) with "1_123".
+integration__test_param_delimiter_changes_delimiter_used_in_to_param	ok	L107 compares "1,123" on a model that declares param_delimiter = ",".
+integration__test_param_delimiter_is_defined_per_class	ok	L114/L115 compare "1,123" and "1;123" on two models with their own delimiter.
+integration__test_cache_key_for_existing_record_is_not_timezone_dependent	weaker	The port sets no time zone ("there is no zone to configure") and compares two equal calls; zone::with_zone_sync exists (loco-orm/src/zone.rs:545).
+integration__test_cache_key_format_for_existing_record_with_updated_at	weaker	Rails compares the whole key; the port reads only the time out of it, so the prefix "developers/" and the id of L131 are never checked.
+integration__test_cache_key_format_for_existing_record_with_updated_at_and_custom_cache_timestamp_format	weaker	Rails compares the whole key; the port reads only the time out of it, so the prefix "cached_developers/" and the id of L136 are never checked.
+integration__test_cache_key_changes_when_child_touched	ok	L149 checks that the key of the owner changes after the pet is touched one second later; L147 (touch returns true) is only "key is not empty", but a failed touch panics.
+integration__test_cache_key_format_for_existing_record_with_nil_updated_timestamps	ok	L155 matches the key with /<id>$ after both timestamps are set to null.
+integration__test_cache_key_for_updated_on	weaker	Rails compares the whole key; the port reads only the time out of it, so the prefix and id of L161 are never checked (updated_on alone).
+integration__test_cache_key_for_newer_updated_at	weaker	Rails compares the whole key; the port reads only the time out of it, so the prefix and id of L167 are never checked (newer updated_at).
+integration__test_cache_key_for_newer_updated_on	weaker	Rails compares the whole key; the port reads only the time out of it, so the prefix and id of L173 are never checked (newer updated_on).
+integration__test_cache_key_format_is_precise_enough	weaker	Rails touches 0.000001 s later; the port travels 1 millisecond, so a key cut to milliseconds would pass L182.
+integration__test_cache_key_format_is_not_too_precise	weaker	L189 protects against a key more exact than the database; the helper instant() turns a key it cannot parse, such as one with nanoseconds, into the epoch on both sides, so that very bug passes.
+integration__test_cache_version_format_is_precise_enough	weaker	Rails touches 0.000001 s later; the port travels 1 millisecond, so a version cut to milliseconds would pass L199.
+integration__test_cache_version_format_is_not_too_precise	weaker	L208 has the fault of row 27: a version with nanoseconds becomes the epoch on both sides and compares equal.
+integration__test_cache_key_is_stable_with_versioning_on	ok	L220 compares the key before and after the touch with the recorded "developers/1".
+integration__test_cache_version_changes_with_versioning_on	ok	L235 checks that the version differs after a touch 10 seconds later; two unreadable versions would fail.
+integration__test_cache_key_retains_version_when_custom_timestamp_is_used	ok	L250 checks that cache_key_with_version differs after a touch 10 seconds later, as Rails does.
+scoping__relation_scoping__test_unscoped_breaks_caching	ok	L23 checks nil for mary.first_post under FirstPost's default scope (id = 1) and L27 the whole FirstPost record (id 7) once the default-scope condition is taken off the link with unscope(FirstPost::id), the documented value form of `FirstPost.unscoped { author.first_post }` (guide querying.md 117).
+scoping__relation_scoping__test_scope_breaks_caching_on_collections	ok	L33 compares the ids of david.special_posts_with_default_scope with the default scope, L38 the full id list with that id condition unscoped from the link; both lists are the recorded ones.
+scoping__relation_scoping__test_scoped_find	ok	L72 compares the whole Developer that find(1) returns through the held scope name='David'; an error would give null and fail.
+scoping__relation_scoping__test_scoped_find_first	ok	L-values compare the whole first record of the salary=100000 scope ordered by name with the recorded one, read through Scoped::all.
+scoping__relation_scoping__test_scoped_find_last	ok	Reads last() with the salary=100000 scope and name order through Scoped::all and compares the whole record.
+scoping__relation_scoping__test_scoped_find_last_preserves_scope	ok	Two reads (last, first) from one held order(salary) scope compared as whole records at L96/L97, so last() leaving the scope reversed would fail.
+scoping__relation_scoping__test_scoped_find_combines_and_sanitizes_conditions	ok	L103 reads through the salary=9000 scope plus name='Jamis' and compares the whole record, so losing either condition fails.
+scoping__relation_scoping__test_scoped_unscoped	ok	L109 reads id through the scope (salary 9000), L110 through Scoped::unscoped, where both the scope and the default order must be gone; both ids are recorded values.
+scoping__relation_scoping__test_scoped_default_scoped	ok	L116 is the scoped first id, L117 the model's own default-scoped query (order by salary), which is a different id, so confusing the two fails.
+scoping__relation_scoping__test_scoped_find_all	ok	L123 compares the full relation (class and records) read from the name='David' scope.
+scoping__relation_scoping__test_scoped_find_select	weaker	The port never makes a scope: it chains select_partial directly and says a scope cannot hold a select, but Query::narrow_select keeps a select list on a Query, so `narrow_select((id,name)).scoping()` can be written; that a scope carries its select list is not checked.
+scoping__relation_scoping__test_scope_select_concatenates	weaker	The behaviour is that the scope's select list and the query's own are concatenated; the test writes all three columns itself in one select_partial, so L139/L140 cannot fail through a broken concatenation, while narrow_select + select does concatenate in the library (query.rs select, `ast.narrowed` branch).
+scoping__relation_scoping__test_scoped_count	ok	Three counts (L147, L151, and L152 with an added LIKE) read through held scopes and compared with the recorded numbers.
+scoping__relation_scoping__test_scoped_find_with_annotation	ok	L159 matches /* scoped */ in the captured statement of a read through the annotate scope, L162 the found name.
+scoping__relation_scoping__test_find_with_annotation_unscoped	ok	L173 a statement was sent, L174 no statement carries /* scoped */ after Scoped::unscoped, L176 the name; the three recorded facts.
+scoping__relation_scoping__test_find_with_annotation_unscope	ok	L188-L191: a statement was sent, unscope(Clause::Annotate) removed the note from it, and the record is David.
+scoping__relation_scoping__test_scoped_find_include	ok	L199-L201 check David in, Jamis out and the size, read through a scope holding the join load; eager_load is the typed spelling of includes plus a condition on the included table (same JOIN Rails promotes to).
+scoping__relation_scoping__test_scoped_create_with_where	ok	L220 post_id taken from the scope's equality, L221 the comments SQL and the new row's membership in it.
+scoping__relation_scoping__test_scoped_create_with_where_with_array	ok	L229 post_id, L230 label must be the default and not a member of the IN list, L231 SQL and membership.
+scoping__relation_scoping__test_scoped_create_with_where_with_range	ok	L239 post_id, L240 label must be the default and not a bound of BETWEEN, L241 SQL and membership.
+scoping__relation_scoping__test_scoped_create_with_create_with	ok	L249 post_id comes from create_with held by the scope; L250 SQL and membership.
+scoping__relation_scoping__test_scoped_create_with_create_with_has_higher_priority	ok	L258 post_id is 1 from create_with although the scope filters post_id = 2; L259 SQL and membership.
+scoping__relation_scoping__test_ensure_that_method_scoping_is_correctly_restored	ok	L270 checks that a query built from the model after the scope is dropped has no 'Jamis'; the raise in the block has no separate Rust effect because no state is set.
+scoping__relation_scoping__test_default_scope_filters_on_joins	ok	L274 count and L275 the whole first record of a model whose default scope joins projects, in relation_ds.rs.
+scoping__relation_scoping__test_update_all_default_scope_filters_on_joins	ok	L280 David's salary changed and L283 Jamis' recorded salary did not, after update_all through a join default scope.
+scoping__relation_scoping__test_delete_all_default_scope_filters_on_joins	ok	L287 the relation before, L291 empty after delete_all, L292 every other developer still stored as whole records.
+scoping__relation_scoping__test_current_scope_does_not_pollute_sibling_subclasses	ok	The exemption is true: Scoped<M> names one model, so a base-class scope is neither seen by nor passable to a subtype (E0308), and there is no ambient scope to leak to a sibling; note that lines 297-299 and 305 (base scope DOES reach subclasses) have no value form.
+scoping__relation_scoping__test_scoping_is_correctly_restored	ok	The exemption is true: there is no Model::current_scope nor any stored scope, so nil-after-the-block has nothing to read (E0599).
+scoping__relation_scoping__test_scoping_respects_current_class	reachable	The probe says a query has no methods beyond the typed builders, but a class method on a relation is a documented extension trait on Query<M> (guide 117 `Ranked`; conformance sc.rs `CommentRelation`): `Comment::query().what_are_you()` and `SpecialComment::query().what_are_you()` can return each model's own text.
+scoping__relation_scoping__test_scoping_respects_sti_constraint	ok	L333 the whole Comment 1 through unscoped(), L334 RecordNotFound for SpecialComment::unscoped().find(1), so the STI condition surviving unscoped is checked with its error.
+scoping__relation_scoping__test_scoping_with_klass_method_works_in_the_scope_block	ok	L340 compares every record of the unscoped_all named scope (built from unscoped()) with the recorded list, so the default id filter leaking in fails.
+scoping__relation_scoping__test_scoping_with_query_method_works_in_the_scope_block	ok	L345 compares the authorless scope's records with the recorded one (post 3), which the default scope would hide.
+scoping__relation_scoping__test_circular_joins_with_scoping_does_not_crash	weaker	The Rails subject is the circular join inside `.scoping`; the port's `circular` helper never calls scoping(), it only runs the joined query directly, so a Scoped that breaks on join scopes would not be seen.
+scoping__relation_scoping__test_circular_left_joins_with_scoping_does_not_crash	weaker	Same omission for left joins: `circular(.., true)` runs left_joins/left_join_alias directly and never goes through scoping(), although the function's comment says it reads through the scope value.
+scoping__relation_scoping__test_merge_options	ok	L455 the outer raw condition and L456 the inner LIMIT 10 are both matched in the SQL of a nested Scoped.
+scoping__relation_scoping__test_merge_inner_scope_has_priority	ok	L464 counts the rows of limit(5) nested with limit(10): the recorded 10 needs the inner limit to win.
+scoping__relation_scoping__test_replace_options	ok	L472 reads Jamis through unscoped() of the David scope, L475 David again through the scope.
+scoping__relation_scoping__test_three_level_nested_exclusive_scoped_find	ok	Ports L481 and L495, the only two assertions that run in Rails (the inner blocks are passed to `where`, which ignores them; trace n=2).
+scoping__relation_scoping__test_nested_scoped_create	ok	L506 post_id 2 of a created row: the inner create_with must win over the outer one.
+scoping__relation_scoping__test_nested_exclusive_scope_for_create	ok	L512 the exclusive scope starts no body, L517 post_id from its create_with, L518 the body given at create.
+scoping__relation_scoping__test_forwarding_of_static_methods	reachable	`Comment.what_are_you` is an associated function and `welcome.comments.what_are_you` an extension trait method on Query<Comment>, exactly how test_forwarding_to_scoped in the same file ports search_by_type; na(R09) is not true for it.
+scoping__relation_scoping__test_nested_scope_finder	weaker	L542 and L547 (what_are_you through the association) are left out though an extension trait can state them, and the two scopes are unused locals (`_closed`, `_open`) that nothing could read.
+scoping__relation_scoping__test_none_scoping	weaker	L554 and L559 (what_are_you through the association inside none/1=1 scopes) are left out though an extension trait on Query<Comment> can state them.
+scoping__relation_scoping__test_should_maintain_default_scope_on_associations	ok	L565 compares the whole bad_references relation of michael, so losing BadReference's favorite=false default scope on the association fails.
+scoping__relation_scoping__test_should_default_scope_on_associations_is_overridden_by_association_conditions	ok	L570 compares the fixed_bad_references relation: the association's favorite=true must replace the default scope's favorite=false.
+scoping__relation_scoping__test_should_maintain_default_scope_on_eager_loaded_associations	ok	L576 compares the bad_references loaded by includes as whole records, so a preload without the default scope fails.
+scoping__relation_scoping__test_forwarding_of_static_methods_2	reachable	`Category.what_are_you` and `welcome.categories.what_are_you` are an associated function and an extension trait method on Query<Category> (also what a many-to-many `related` returns); na(R09) is not true for it.
+scoping__relation_scoping__test_nested_scope_finder_2	weaker	L610 and L615 (what_are_you through the habtm association) are left out though expressible with an extension trait on Query<Category>; only the two counts are checked.
+scoping__relation_scoping__test_none_scoping_2	weaker	L622 and L627 (what_are_you through the habtm association in none/1=1 scopes) are left out though expressible with an extension trait; only the two counts are checked.
+adapters__postgresql__postgresql_adapter__test_connection_error	weaker	L22 error class is checked on a host that is no server; L25 (error.connection_pool is a NullPool) is left out, though the sibling row 1 states it as error.connection_pool().is_none()
+adapters__postgresql__postgresql_adapter__test_reconnection_error	weaker	L69 (the error message is the driver's own reason) became 'message is not empty', which cannot fail; ConnectFailure::message (error.rs:137) holds that reason; class (L65) and no pool (L70) are checked
+adapters__postgresql__postgresql_adapter__test_bad_connection	ok	connects to the configured server with database should_not_exist-cinco-dog-db and compares the class, NoDatabase for NoDatabaseError (L75)
+adapters__postgresql__postgresql_adapter__test_bad_connection_to_postgres_database	missing	Rails L82-94: a missing database named "postgres" is ConnectionNotEstablished, not NoDatabaseError (postgresql_adapter.rb:60-61); loco-orm connect_error (exec.rs:2115-2124) gives NoDatabase for every name, and the port hides it by connecting to closed port 1
+adapters__postgresql__postgresql_adapter__test_reconnect_after_bad_connection_on_check_version_with_0_return	weaker	Rails stubs server_version to 0 and expects 'Could not determine PostgreSQL version' (L109); the port stops the server, so it repeats row 1 and checks only that a message is not empty; loco-orm asks no version on connect or reconnect
+adapters__postgresql__postgresql_adapter__test_reconnect_after_bad_connection_on_check_version_with_native_exception	weaker	Rails makes server_version raise and expects that message (L131); the port runs the same stopped-server helper as row 4 (version_rows), and the message is only checked not to be empty
+adapters__postgresql__postgresql_adapter__test_schema_search_path_is_reapplied_after_reconnect	ok	SHOW search_path is compared before (L150) and after (L154) Connection::reconnect on a pool opened with schema_search_path public, foo
+adapters__postgresql__postgresql_adapter__test_schema_search_path_is_reapplied_after_reset	ok	SHOW search_path is compared before (L168) and after (L172) Connection::reset on a pool opened with schema_search_path public, foo
+adapters__postgresql__postgresql_adapter__test_primary_key	ok	Reflect::primary_key("ex") on the serial id table is compared with the recorded id (L191)
+adapters__postgresql__postgresql_adapter__test_primary_key_works_tables_containing_capital_letters	ok	Reflect::primary_key("CamelCase") finds the key of a table with capital letters (L196)
+adapters__postgresql__postgresql_adapter__test_non_standard_primary_key	ok	Reflect::primary_key on a varchar key column gives data (L201)
+adapters__postgresql__postgresql_adapter__test_primary_key_returns_nil_for_no_pk	ok	Reflect::primary_key on a table without a key is empty, compared with nil (L207)
+adapters__postgresql__postgresql_adapter__test_exec_insert_with_returning_disabled	ok	pg_adapter_exec.rs insert_row!: raw::insert(..).read_back(table, id) reads currval without RETURNING and the id is compared with the recorded 1 (L215); table and key name the sequence Rails is given
+adapters__postgresql__postgresql_adapter__test_exec_insert_with_returning_disabled_and_no_sequence_name_given	ok	same insert through read_back, id compared (L223); Rails finds the sequence from the SQL text, loco-orm has the caller name table and key, so no name is left to derive
+adapters__postgresql__postgresql_adapter__test_exec_insert_default_values_with_returning_disabled_and_no_sequence_name_given	ok	INSERT .. DEFAULT VALUES through read_back returns the new id, compared with the recorded 1 (L231)
+adapters__postgresql__postgresql_adapter__test_exec_insert_default_values_quoted_schema_with_returning_disabled_and_no_sequence_name_given	ok	INSERT into the quoted "public".".." table with DEFAULT VALUES through read_back returns the new id (L239); the table name for the sequence is given unquoted by the caller
+adapters__postgresql__postgresql_adapter__test_serial_sequence	weaker	L244 name and L247 class are checked; L251 (error.connection_pool is the connection's pool) is left out as 'a Rails object', though Error::connection_pool() (error.rs:1211) and Db::pool_id exist and multiple_db_routing.rs:108 compares them
+adapters__postgresql__postgresql_adapter__test_default_sequence_name	ok	Reflect::default_sequence_name(accounts, id) is compared at L255 and L258; Rails' second call only defaults the key to id, which loco-orm always takes as an argument
+adapters__postgresql__postgresql_adapter__test_default_sequence_name_bad_table	ok	default_sequence_name of the missing table zomg falls back to zomg_id_seq (L263, L266); the default key argument has no counterpart
+adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for	ok	pk_and_sequence_for gives column id (L273) and schema.sequence as recorded (L274)
+adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with_non_standard_primary_key	ok	pk_and_sequence_for on code serial primary key gives code (L281) and its sequence (L282)
+adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_returns_nil_if_no_seq	ok	pk_and_sequence_for is None for an integer key without a sequence (L288); any Some would become a string and fail
+adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_returns_nil_if_no_pk	ok	pk_and_sequence_for is None for a table without a primary key (L294)
+adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_returns_nil_if_table_not_found	ok	pk_and_sequence_for is None for the missing table unobtainium (L299), without an error
+adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with_collision_pg_class_oid	ok	the same pg_depend rows are deleted and inserted, and schema, name and parts of the sequence are compared with Rails' Name (L337)
+adapters__postgresql__postgresql_adapter__test_table_alias_length	ok	Reflect::table_alias_length asks the server and is compared with the recorded 63 (L348)
+adapters__postgresql__postgresql_adapter__test_partial_index	weaker	Rails L402 builds the index with add_index; the port sends hand-written CREATE INDEX (postgresql_adapter_indexes.rs:33), so only the read-back (where_clause, L404) is checked and rendering where: in Schema::add_index is not
+adapters__postgresql__postgresql_adapter__test_partial_index_on_column_named_like_keyword	missing	Rails add_index where: "primary" quotes a predicate that is a column name (postgresql/schema_statements.rb:982-983); IndexBuilder::where_ is written as given (ddl.rs:937), so it renders WHERE primary, a syntax error; the port hides it with hand-written WHERE "primary" (postgresql_adapter_indexes.rs:49)
+adapters__postgresql__postgresql_adapter__test_include_index	weaker	Rails L419 builds the index with add_index; the port sends hand-written CREATE INDEX (postgresql_adapter_indexes.rs:66), so only the read-back (include, L421) is checked and rendering include: in Schema::add_index is not
+adapters__postgresql__postgresql_adapter__test_include_multiple_columns_index	weaker	Rails L427 builds the index with add_index; the port sends hand-written CREATE INDEX (postgresql_adapter_indexes.rs:82), so only the read-back (include, L429) is checked and rendering two included columns in Schema::add_index is not
+adapters__postgresql__postgresql_adapter__test_include_keyword_column_name	weaker	Rails L435 builds the index with add_index; the port sends hand-written CREATE INDEX (postgresql_adapter_indexes.rs:98), so only the read-back (include, L437) is checked and quoting the included keyword column, the point of the test, in Schema::add_index is not
+adapters__postgresql__postgresql_adapter__test_include_escaped_quotes_column_name	weaker	Rails L443 builds the index with add_index; the port sends hand-written CREATE INDEX (postgresql_adapter_indexes.rs:114), so only the read-back (include, L445) is checked and escaping quotes in the included name, the point of the test, in Schema::add_index is not
+adapters__postgresql__postgresql_adapter__test_expression_index	weaker	L456 index_exists?(expr, name:) is replaced by a string comparison of the L455 value, so it adds nothing; add_index with an expression (L453) is hand-written SQL (postgresql_adapter_indexes.rs:178)
+adapters__postgresql__postgresql_adapter__test_index_with_opclass	weaker	L467-468 (remove_index, then the index is gone) are left out, and add_index opclass: is hand-written SQL (postgresql_adapter_indexes.rs:130); only the column list L464 is checked
+adapters__postgresql__postgresql_adapter__test_invalid_index	missing	L478 error.connection_pool is left out with 'a Rust error holds no pool'; Error::connection_pool() exists but answers None for a UniqueViolation (error.rs:1211-1216, Violation has no pool); class, message and the three validity checks are ported, on hand-written CREATE INDEX CONCURRENTLY
+adapters__postgresql__postgresql_adapter__test_index_with_not_distinct_nulls	ok	Rails itself creates this index with SQL text; unique (L495) and the where clause (L496) are read back through Reflect::indexes
+adapters__postgresql__postgresql_adapter__test_index_keyword_column_name	weaker	Rails L502 builds the index with add_index; the port sends hand-written CREATE INDEX (postgresql_adapter_indexes.rs:146), so only the read-back (columns, L504) is checked and quoting the keyword column timestamp, the point of the test, in Schema::add_index is not
+adapters__postgresql__postgresql_adapter__test_index_escaped_quotes_column_name	weaker	Rails L510 builds the index with add_index; the port sends hand-written CREATE INDEX (postgresql_adapter_indexes.rs:162), so only the read-back (columns, L512) is checked and escaping quotes in the column name, the point of the test, in Schema::add_index is not
+adapters__postgresql__postgresql_adapter__test_index_with_comment_on_table_with_schema	missing	the comment names the index with the wrong schema and PostgreSQL refuses it; gap index-comment-other-schema
+adapters__postgresql__postgresql_adapter__test_raise_error_when_cannot_translate_exception	ok	raw::execute takes &str, so execute(nil) does not compile (E0308); no value can reach the TypeError of L582
+adapters__postgresql__postgresql_adapter__test_translate_no_connection_exception_to_not_established	ok	the backend is ended from another connection and the next statement's error class is compared with ConnectionNotEstablished (L599)
+adapters__postgresql__postgresql_adapter__test_reload_type_map_for_newly_defined_types	missing	L610 (the column type of 'good'::feeling is the enum type) is left out and loco-orm cannot say it: CastType (raw.rs:383) has no enum and declared_type gives None; L615 passes only because raw::execute sends a pg_type read whose rows are thrown away (raw.rs:118), and Schema::drop_enum is not used
+adapters__postgresql__postgresql_adapter__test_only_reload_type_map_once_for_every_unrecognized_type	reason	the three statement counts are checked (L627, L630, L633), but D3948 still says loco-orm lacks this and the row counts as failing; raw.rs:802 now sends the reload, once per type name in the process, and throws its rows away
+adapters__postgresql__postgresql_adapter__test_unparsed_defaults_are_at_least_set_when_saving	weaker	L665 (number is nil on a new record) is left out and new + save! + reload is replaced by a hand-written INSERT .. DEFAULT VALUES RETURNING (postgresql_adapter_keys.rs:278), so a model leaving out an unset NOT NULL column with a database default is not tested
+adapters__postgresql__postgresql_adapter__test_only_check_for_insensitive_comparison_capability_once	weaker	the port only renders number = 1 with to_sql_inline, which can never send a statement, so L683 cannot fail; no case-insensitive comparison is made and the first call's count (L680) is left out
+adapters__postgresql__postgresql_adapter__test_raises_warnings_when_behavior_raise	missing	L733 class and message are checked; L736 error.connection_pool is left out as 'no counterpart', but Error::connection_pool() exists and answers None for Error::Warning (error.rs:1211-1216, Warning has no pool)
+adapters__postgresql__postgresql_adapter__test_warnings_behavior_can_be_customized_with_a_proc	ok	a WarningAction::Custom handler receives the warning; its message (L767) and level (L768) are compared
+adapters__postgresql__postgresql_adapter__test_clears_warnings_after_handling_non_execute_query	ok	a custom handler collects message and SQL over the warning statement and a following SELECT 1; the list has the one recorded entry (L782)
+adapters__postgresql__postgresql_adapter__test_clears_warnings_after_non_execute_warning_action_raises	ok	the raised warning is compared (L787) and the following SELECT 1 must succeed (after.unwrap()); the value compared at L791 is written by the test, but Rails only asserts that nothing is raised
+adapters__postgresql__postgresql_adapter__test_handles_warnings_after_non_execute_query_raises	ok	the exception class (L803) is compared and the handler's list after a following SELECT 1 has the one recorded warning (L810)
+adapters__postgresql__postgresql_adapter__test_warning_action_does_not_hide_non_execute_query_error	ok	the statement's own error wins over the warning: class (L815) and message (L818) are checked, and SELECT 1 after it must succeed; the L820 value is written by the test
+adapters__postgresql__postgresql_adapter__test_allowlist_of_warnings_to_ignore	ok	with ignore_message the warning statement must be Ok under Raise (unwrap); the empty list at L830 is written by the test, the Ok is the real check
+adapters__postgresql__postgresql_adapter__test_allowlist_of_warning_codes_to_ignore	ok	with ignore_code 01000 the warning statement must be Ok under Raise (unwrap); the empty list at L838 is written by the test
+adapters__postgresql__postgresql_adapter__test_does_not_raise_notice_level_warnings	ok	DROP TABLE IF EXISTS of a missing table sends a NOTICE and must be Ok under Raise (unwrap, L847), with the same ignore list as Rails
+autosave_association__test_autosave_works_even_when_other_callbacks_update_the_parent_model	weaker	Rails L63-68 gives a STORED reference to a new person and reads it back; the port (a3_gaps.rs:12) attaches a new reference (stale comment "a Graph child is always a new row"), so linking an existing row is not checked.
+autosave_association__test_autosave_does_not_pass_through_non_custom_validation_contexts	ok	Checks that the on-create rule leaves the stored person valid both alone and under a new reference.
+autosave_association__test_autosave_collection_association_callbacks_get_called_once	ok	Checks that exactly one INSERT into ship_parts is sent.
+autosave_association__test_autosave_has_one_association_callbacks_get_called_once	ok	Checks that ships gets one INSERT with both autosave options declared.
+autosave_association__test_autosave_belongs_to_association_callbacks_get_called_once	ok	Checks that pirates gets one INSERT.
+autosave_association__test_should_not_add_the_same_callbacks_multiple_times_for_has_one	ok	Exemption true: autosave is a typed relation option and Has::__after takes the child once, so no run-time call can add the callback twice.
+autosave_association__test_should_not_add_the_same_callbacks_multiple_times_for_belongs_to	ok	Exemption true: no run-time function adds autosave callbacks to a has_many (the probe uses Pirate::birds, harmless).
+autosave_association__test_should_not_add_the_same_callbacks_multiple_times_for_has_many	ok	Exemption true: no run-time function adds autosave callbacks to a belongs_to.
+autosave_association__test_should_not_add_the_same_callbacks_multiple_times_for_has_and_belongs_to_many	ok	Exemption true: no run-time function adds autosave callbacks to a habtm (the probe uses Pirate::birds, harmless).
+autosave_association__test_cyclic_autosaves_do_not_add_multiple_validations	ok	Checks that a cyclic validation ends with exactly one error on name.
+autosave_association__test_should_save_parent_but_not_invalid_child	ok	All 4 Rails checks are made, including the account count of 6.
+autosave_association__test_save_fails_for_invalid_has_one	ok	Checks "is invalid" on account and that the save fails.
+autosave_association__test_save_succeeds_for_invalid_has_one_with_validate_false	ok	Checks the account invalid, the firm valid and the save true with validate = false.
+autosave_association__test_build_before_child_saved	missing	WRONG RESULT WITHOUT AN ERROR: Rails build_account on a stored firm replaces the old account (L230/L233 firm.account == account); Graph::of(&firm).has_one(Firm::account, new).save() leaves both accounts on the firm, and the port (autosave_association.rs:119) only counts accounts with credit_limit 1000, so it also asserts less.
+autosave_association__test_build_before_either_saved	weaker	L241/L244 (firm.account == account) are left out; the port (autosave_association.rs:143) counts by credit_limit and never checks the firm_id of the account.
+autosave_association__test_assignment_before_parent_saved	ok	Checks that the firm_id of the stored account is the new firm.
+autosave_association__test_assignment_before_either_saved	ok	Checks that firm and account are both stored and linked.
+autosave_association__test_not_resaved_when_unchanged	ok	Checks all 4 query counts of the has_one build and save.
+autosave_association__test_should_not_load_the_associated_model	ok	Checks that saving an untouched firm sends no statement.
+autosave_association__test_callbacks_firing_order_on_create	ok	Checks from a real log that the iris is written between the two after_create callbacks of the eye.
+autosave_association__test_callbacks_firing_order_on_update	ok	Checks from a real log that the iris is written between the two after_update callbacks of the eye.
+autosave_association__test_callbacks_firing_order_on_save	ok	Checks from a real log that both after_save callbacks run after the iris write, on create and on update (4 values).
+autosave_association__test_callbacks_on_child_when_parent_autosaves_child	ok	Checks all six callback counters of the child (each 1) when the parent saves it.
+autosave_association__test_callbacks_on_child_when_parent_autosaves_child_twice	ok	Checks all six callback counters of the second iris (each 1) after the eye saved a first and then a second one.
+autosave_association__test_callbacks_on_child_when_parent_autosaves_polymorphic_child_with_inverse_of	ok	Checks all six callback counters of the child (each 1) when the parent saves a polymorphic child with an inverse.
+autosave_association__test_callbacks_on_child_when_child_autosaves_parent	ok	Checks all six callback counters of the child (each 1) when the iris saves its new eye.
+autosave_association__test_callbacks_on_child_when_child_autosaves_parent_twice	ok	Checks all six counters over both saves of the iris (2,1,2,2,1,2), the two saves summed as Rails counts per instance.
+autosave_association__test_callbacks_on_child_when_polymorphic_child_with_inverse_of_autosaves_parent	ok	Checks all six callback counters of the child (each 1) when a polymorphic child with an inverse saves its parent.
+autosave_association__test_foreign_key_attribute_is_not_set_unless_changed	ok	The Iris model (a5.rs:384) has the readonly eye_id, and saving the iris colour does not error.
+autosave_association__test_should_save_parent_but_not_invalid_child_2	ok	Checks client valid, firm invalid, save true and the firm count unchanged.
+autosave_association__test_save_fails_for_invalid_belongs_to	ok	Checks "is invalid" on developer and that the save fails.
+autosave_association__test_save_succeeds_for_invalid_belongs_to_with_validate_false	ok	Checks the developer invalid, the log valid and the save true on the non-validating belongs_to.
+autosave_association__test_assignment_before_parent_saved_2	ok	Checks nothing stored before the save, then one Apple and client_of = Apple.
+autosave_association__test_assignment_before_either_saved_2	ok	Checks nothing stored before the save, then both rows and client_of = Apple.
+autosave_association__test_store_two_association_with_one_save	weaker	L457/458/461/462 (billing and shipping are the right customers) are left out; the port (a5.rs:125) checks save and two counts, so unset or swapped keys pass.
+autosave_association__test_store_association_in_two_relations_with_one_save	ok	Compares the whole billing and shipping customers and the counts.
+autosave_association__test_store_association_in_two_relations_with_one_save_in_existing_object	ok	Compares the whole customer records and the counts after the second assignment.
+autosave_association__test_store_association_in_two_relations_with_one_save_in_existing_object_with_values	ok	Compares the whole customer records and the counts for the shared customer.
+autosave_association__test_store_association_with_a_polymorphic_relationship	ok	Checks the Tagging count after a create with a polymorphic target.
+autosave_association__test_build_and_then_save_parent_should_not_reload_target	weaker	The port (a5.rs:1578) drops the saved client and only counts 0 statements; that the parent is Apple is never checked, and a new client replaces the stored Client.first.
+autosave_association__test_validation_does_not_validate_stale_association_target	weaker	The port (a5.rs:137) sets only developer_id and never attaches the invalid developer, so it cannot fail when stored invalid parents are validated.
+autosave_association__test_validation_does_not_validate_non_dirty_association_target	weaker	The port (a5.rs:160) validates Graph::of(&squeak) with no mouse attached, so the validation of a stored parent is not exercised.
+autosave_association__test_composite_primary_key_autosave	ok	Checks the order row with the composite key, including the counter.
+autosave_association__test_should_not_load_the_associated_model_2	ok	Checks that saving an untouched tagging sends 0 statements.
+autosave_association__test_invalid_adding_with_nested_attributes	ok	Checks each electron alone (one invalid, one valid) and that the molecule save is refused.
+autosave_association__test_errors_should_be_indexed_when_passed_as_array	ok	Checks the indexed key tuning_pegs[1].pitch and that the key without an index is empty.
+autosave_association__test_errors_should_be_indexed_when_global_flag_is_set	ok	Checks the same indexed keys through the per-graph .index_errors() (the Rails flag is process-wide).
+autosave_association__test_errors_details_should_be_set	ok	Checks the details [{error: :blank}] under electrons.name and the validity of each record.
+autosave_association__test_errors_details_should_be_indexed_when_passed_as_array	ok	Checks the error details under the indexed key and the empty key without an index.
+autosave_association__test_errors_details_with_error_on_base_should_be_indexed_when_passed_as_array	ok	Checks the details, the message and the full message under references[1].base.
+autosave_association__test_indexed_errors_should_be_properly_translated	ok	Checks the translated indexed message through Messages::relation_format.
+autosave_association__test_indexed_errors_on_base_attribute_should_be_properly_translated	ok	All 4 full messages with the translated relation and base are checked.
+autosave_association__test_errors_details_should_be_indexed_when_global_flag_is_set	ok	Checks the indexed details as [{error: :blank}] and the empty details without an index.
+autosave_association__test_valid_adding_with_nested_attributes	ok	Checks valid, saved and the count of 1.
+autosave_association__test_invalid_adding	ok	Checks that the client count is unchanged, the graph invalid and the save refused.
+autosave_association__test_invalid_adding_before_save	ok	Checks that the firm and client counts are both unchanged.
+autosave_association__test_adding_unsavable_association	ok	Checks valid true, then the callback stops the save and nothing is stored.
+autosave_association__test_invalid_adding_with_validate_false	weaker	Rails L859 checks the firm valid WITH the invalid client in the target; the port (a5.rs:377) validates Graph::of(&firm) with nothing attached.
+autosave_association__test_valid_adding_with_validate_false	ok	Rails checks the firm before the attach as well; save, count and total are checked.
+autosave_association__test_circular_autosave_does_not_validate_children	reachable	The probe proves only that a node cannot be moved into itself; Sibling (loco-orm/src/write/graph.rs:451, saved_into :981) lets a user write create(Reader).saved_into(&s).has_many(Reader::children, s.clone()), a record that is its own child.
+autosave_association__test_parent_should_save_children_record_with_foreign_key_validation_set_in_before_save_callback	ok	Checks saved, the relation SQL and the not-empty result with the child added in before_save.
+autosave_association__test_parent_should_not_get_saved_with_duplicate_children_records	missing	a uniqueness failure of a child at save time is not reported on the parent; gap save-time-child-failure
+autosave_association__test_invalid_build	weaker	L943 (clients_of_firm.last == new_client) is left out in a5.rs:406 although Graph::targets (graph.rs:1240) can read it.
+autosave_association__test_adding_before_save	weaker	L957/959/966/970 (target sizes 1 then 2, client.firm == new_firm) are left out in a5.rs:428 although Graph::attached (graph.rs:1118) can read the size.
+autosave_association__test_assign_ids	weaker	L980 (includes second_client) is left out and the port (a5.rs:1299) attaches records, not keys, although Graph::set_ids (graph.rs:913) is that API.
+autosave_association__test_assign_ids_with_belongs_to_cpk_model	ok	Checks empty first, then the ids, the length and the records.
+autosave_association__test_assign_ids_with_cpk_for_two_models	ok	Checks the same for the composite keys of both models.
+autosave_association__test_has_one_cpk_has_one_autosave_with_id	weaker	Rails creates the order WITH the stored book; the port (a5_gaps.rs:219) creates the order alone and then calls assoc(..).set(&book), so the has_one autosave of the create is not exercised.
+autosave_association__test_assign_ids_for_through_a_belongs_to	ok	Checks the count and the whole developer records through contracts (records attached in place of keys).
+autosave_association__test_build_before_save	weaker	L1033/L1037 query counts (0 for the build, 4 for the save) are left out in a5.rs:461.
+autosave_association__test_build_many_before_save	weaker	L1045/L1048 query counts (0 for the build, 5 for the save) are left out in a5.rs:484.
+autosave_association__test_build_via_block_before_save	weaker	L1055/L1059 query counts (0 for the build, 4 for the save) are left out in a5.rs:507.
+autosave_association__test_build_many_via_block_before_save	weaker	L1067/L1074 query counts (0 for the build, 5 for the save) are left out in a5.rs:530.
+autosave_association__test_replace_on_new_object	weaker	L1084 (the clients include "New Client") is left out by a comment in a5.rs:553; only the count of 2 is checked.
+autosave_association__test_replace_on_duplicated_object	weaker	L1093 (the clients include "New Client") is left out by a comment in a5.rs:576, and the duplicate is typed again by hand.
+autosave_association__test_should_not_load_the_associated_model_3	ok	Checks that saving an untouched firm with clients unloaded sends nothing.
+autosave_association__test_autosave_new_record_on_belongs_to_can_be_disabled_per_relationship	ok	Checks that the count grows with autosave and stays for the unautosaved belongs_to.
+autosave_association__test_autosave_new_record_on_has_one_can_be_disabled_per_relationship	ok	Checks that the count grows with autosave and stays for the unautosaved has_one.
+autosave_association__test_autosave_new_record_on_has_many_can_be_disabled_per_relationship	ok	Checks that the count grows with autosave and stays for the unautosaved has_many.
+autosave_association__test_autosave_new_record_with_after_create_callback	ok	Checks that author_id is set by the after-write hook.
+autosave_association__test_autosave_new_record_with_after_create_callback_and_habtm_association	weaker	CategorizedPost (src/ar/assoc/a5.rs:244) has no after_create callback, while the subject of the test is Rails PostWithAfterCreateCallback, which writes the post again from after_create; only the category count of a plain create is checked.
+autosave_association__test_a_marked_for_destruction_record_should_not_be_be_marked_after_reload	ok	Exemption true: the mark is held by the Graph, a record has no flag and a reload returns a fresh value.
+autosave_association__test_should_destroy_a_child_association_as_part_of_the_save_transaction_if_it_was_marked_for_destruction	weaker	Low: L1213/L1218 (marked before and after) and L1219 are left out in autosave_association.rs:172, though Attached::marked_for_destruction (graph.rs:173) can read the flag.
+autosave_association__test_should_skip_validation_on_a_child_association_if_marked_for_destruction	weaker	The port (autosave_association.rs:200) destroys an unchanged VALID ship, so it passes even if a marked record is validated; L1231 is left out.
+autosave_association__test_a_child_marked_for_destruction_should_not_be_destroyed_twice	weaker	Low: the second save (autosave_association.rs:228) has nothing attached, so "not destroyed twice" cannot fail.
+autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_child	ok	Checks the error and that the ship is still stored.
+autosave_association__test_should_save_changed_has_one_changed_object_if_child_is_saved	ok	Checks the stored name.
+autosave_association__test_should_not_save_changed_has_one_unchanged_object_if_child_is_saved	weaker	Rails has the unchanged ship loaded; the port (autosave_association.rs:256) attaches nothing, so no statement for ships is trivially true.
+autosave_association__test_should_destroy_a_parent_association_as_part_of_the_save_transaction_if_it_was_marked_for_destruction	weaker	Low: L1276/1281/1282 (marked flag before and after) are left out in autosave_association.rs:275.
+autosave_association__test_autosave_cpk_association_should_destroy_parent_association_when_marked_for_destruction	ok	Checks saved, the empty order and the deleted row for the composite key.
+autosave_association__test_should_skip_validation_on_a_parent_association_if_marked_for_destruction	weaker	The port (autosave_association.rs:302) destroys an unchanged valid parent, so it passes even if a marked parent is validated; L1306 is left out.
+autosave_association__test_a_parent_marked_for_destruction_should_not_be_destroyed_twice	weaker	Low: the second save (autosave_association.rs:331) has nothing attached, so it cannot fail.
+autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_a_parent	ok	Checks the error and that the pirate is still stored.
+autosave_association__test_should_save_changed_child_objects_if_parent_is_saved	ok	Checks that the three-level save renames the parrot.
+autosave_association__test_should_destroy_has_many_as_part_of_the_save_transaction_if_they_were_marked_for_destruction	weaker	Low: L1348 and the marked checks are left out in autosave_association.rs:342, and the empty birds of the reloaded pirate are not read.
+autosave_association__test_should_not_resave_destroyed_association	ok	Attaches the destroyed bird and checks the relation SQL and the empty result (the known gap for an already deleted child is in D264).
+autosave_association__test_should_skip_validation_on_has_many_if_marked_for_destruction	weaker	The port (autosave_association.rs:382) destroys unchanged valid birds, so it passes even if marked birds are validated; L1377/L1378 are left out.
+autosave_association__test_should_skip_validation_on_has_many_if_destroyed	weaker	Low: after the destroy the port (a5.rs:914) validates a graph with nothing attached, where Rails keeps the destroyed blank bird in the target.
+autosave_association__test_a_child_marked_for_destruction_should_not_be_destroyed_twice_while_saving_has_many	weaker	The port (autosave_association.rs:1024) makes only the first save; the second save of L1400-1404 (no second destroy) is missing.
+autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_has_many	ok	Checks the error and compares both birds whole.
+autosave_association__test_when_new_record_a_child_marked_for_destruction_should_not_affect_other_records_from_saving	weaker	The port (autosave_association.rs:422) attaches two birds and never builds or marks the middle one, so the mark is not exercised.
+autosave_association__test_should_save_new_record_that_has_same_value_as_existing_record_marked_for_destruction_on_field_that_has_unique_index	ok	Checks destroy before insert under a unique index, with 3 rows.
+autosave_association__test_should_run_add_callback_callback_type_s_for_has_many	ok	Checks the exact add log; loco has one callback form (before_add = f), so the Rails method and proc variants are one case.
+autosave_association__test_should_run_remove_callback_callback_type_s_for_has_many	ok	Checks the exact remove log with the id; the Rails method and proc variants are one form in loco.
+autosave_association__test_should_destroy_habtm_as_part_of_the_save_transaction_if_they_were_marked_for_destruction	weaker	L1492 (reload.parrots empty) and L1495 (join rows gone) are left out by a comment in a5.rs:1027, and L1485 is checked with is_empty() in place of the marked flag.
+autosave_association__test_should_skip_validation_on_habtm_if_marked_for_destruction	weaker	L1506/1507/1512 are left out and a5.rs:1071 destroys unchanged valid parrots, so it passes even if marked parrots are validated.
+autosave_association__test_should_skip_validation_on_habtm_if_destroyed	weaker	Low: after the destroy the port (a5.rs:1107) validates a graph with nothing attached.
+autosave_association__test_should_be_valid_on_habtm_if_persisted_and_unchanged	ok	Checks that a new pirate saves with the unchanged invalid parrot.
+autosave_association__test_should_be_invalid_on_habtm_when_any_record_in_the_association_chain_is_invalid_and_was_changed	ok	Checks RecordInvalid and "Treasures is invalid".
+autosave_association__test_should_be_invalid_on_habtm_when_any_record_in_the_association_chain_is_invalid_and_was_changed_with_autosave	ok	Checks the nested message on the autosave relation.
+autosave_association__test_should_be_valid_on_habtm_when_any_record_in_the_association_chain_is_invalid_but_was_not_changed	ok	Checks that the unchanged invalid estimate does not block the save.
+autosave_association__test_a_child_marked_for_destruction_should_not_be_destroyed_twice_while_saving_habtm	weaker	Low: the second save (a5.rs:1600) has nothing attached, so 0 statements is trivial.
+autosave_association__test_should_rollback_destructions_if_an_exception_occurred_while_saving_habtm	ok	Checks the error from the raising callback and that both parrots are still linked.
+autosave_association__test_should_run_add_callback_callback_type_s_for_habtm	ok	Checks the exact habtm add log; the method and proc variants are one form in loco.
+autosave_association__test_should_run_remove_callback_callback_type_s_for_habtm	ok	Checks the exact habtm remove log with the id; the method and proc variants are one form in loco.
+autosave_association__test_should_still_work_without_an_associated_model	ok	Checks the stored catchphrase after the ship is gone.
+autosave_association__test_should_automatically_save_the_associated_model	ok	Checks the stored ship name after the owner save.
+autosave_association__test_changed_for_autosave_should_handle_cycles	ok	Checks the 0/3/0 query counts with the cycle attached.
+autosave_association__test_should_automatically_save_bang_the_associated_model	ok	Checks the stored ship name after the save that raises on failure.
+autosave_association__test_should_automatically_save_bang_the_associated_model_if_it_sets_the_inverse_record	weaker	Low: Rails sets the link from the child (ship.pirate = pirate) and saves the pirate; the port (autosave_association.rs:523) attaches from the pirate, the same as row 116, so the inverse is not exercised.
+autosave_association__test_should_automatically_validate_the_associated_model	ok	Checks the pirate invalid with an error on ship.name.
+autosave_association__test_should_merge_errors_on_the_associated_models_onto_the_parent_even_if_it_is_not_valid	ok	Checks the merged errors on ship.name and on catchphrase.
+autosave_association__test_should_not_ignore_different_error_messages_on_the_same_attribute	weaker	The port (a5.rs:885) validates FormattedShip alone, where Rails reads pirate.errors["ship.name"], so the copy of both messages to the parent is not checked.
+autosave_association__test_should_still_allow_to_bypass_validations_on_the_associated_model	weaker	the port read NULL as an empty text; it compares the stored value now
+autosave_association__test_should_allow_to_bypass_validations_on_associated_models_at_any_depth	weaker	the port read NULL as an empty text; it compares the stored value now
+autosave_association__test_should_still_raise_an_activerecordrecord_invalid_exception_if_we_want_that	ok	Checks the RecordInvalid class.
+autosave_association__test_should_not_save_and_return_false_if_a_callback_cancelled_saving	ok	Checks that the save fails and that no pirate and no ship is added.
+autosave_association__test_should_rollback_any_changes_if_an_exception_occurred_while_saving	ok	Checks the rollback of pirate and ship after the exception.
+autosave_association__test_should_not_load_the_associated_model_4	ok	Checks the query count with the ship not loaded.
+autosave_association__test_mark_for_destruction_is_ignored_without_autosave_true	missing	WRONG RESULT WITHOUT AN ERROR: Rails ignores mark_for_destruction without autosave: true (the ship is invalid); loco check_validity (graph.rs:2235) skips every marked child and Pending::__persist drops a marked draft, whatever the autosave option. The port (autosave_association.rs:634) never marks the part, which hides it.
+autosave_association__test_should_not_saved_for_unchanged_sti_type_on_polymorphic_association	ok	Checks the type "Human", the id and the 2 face saves.
+autosave_association__test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key	missing	a stored child attached to a stored owner is not linked and the save answers Ok; gap graph-links-stored-child
+autosave_association__test_should_not_has_one_through_model	weaker	The port (xf_autosave.rs:218) loads the organization but attaches nothing, and no save raises, so it cannot fail.
+autosave_association__test_should_not_reversed_has_one_through_model	weaker	Low: the port (xf_autosave.rs:432) saves an author with no post, no comment and nothing attached, so it cannot fail; its claim that the Rails target is nil is not confirmed.
+autosave_association__test_should_still_work_without_an_associated_model_2	ok	Checks that the ship name is saved with no pirate.
+autosave_association__test_should_automatically_save_the_associated_model_2	ok	Checks the stored catchphrase of the parent.
+autosave_association__test_should_automatically_save_bang_the_associated_model_2	ok	Checks the stored catchphrase of the parent after the save that raises on failure.
+autosave_association__test_should_automatically_validate_the_associated_model_2	ok	Checks the ship invalid with an error on pirate.catchphrase.
+autosave_association__test_should_merge_errors_on_the_associated_model_onto_the_parent_even_if_it_is_not_valid	ok	Checks the merged errors on name and pirate.catchphrase.
+autosave_association__test_should_still_allow_to_bypass_validations_on_the_associated_model_2	weaker	the port read NULL as an empty text; it compares the stored value now
+autosave_association__test_should_still_raise_an_activerecordrecord_invalid_exception_if_we_want_that_2	ok	Checks the RecordInvalid class.
+autosave_association__test_should_not_save_and_return_false_if_a_callback_cancelled_saving_2	ok	Checks that the save fails and that no ship and no pirate is added.
+autosave_association__test_should_rollback_any_changes_if_an_exception_occurred_while_saving_2	ok	Checks the rollback of ship and pirate after the exception.
+autosave_association__test_should_not_load_the_associated_model_5	ok	Checks the 3 queries.
+autosave_association__test_should_save_with_non_nullable_foreign_keys	ok	Compares the whole post record.
+autosave_association__test_should_save_if_previously_saved	ok	Checks the stored "Savvy?" value.
+autosave_association__test_should_automatically_save_the_associated_models	weaker	Low: Rails runs this for birds and two habtm relations; the port (autosave_association.rs:856) renames birds only, and a habtm child is saved by other code (HabtmKid).
+autosave_association__test_should_automatically_save_bang_the_associated_models	weaker	Low: Rails runs this for birds and two habtm relations; the port (autosave_association.rs:871) checks the sorted names of birds only.
+autosave_association__test_should_update_children_when_autosave_is_true_and_parent_is_new_but_child_is_not	ok	Checks that the parrot is renamed under a new pirate (Rails uses parrots in every class).
+autosave_association__test_should_not_update_children_when_parent_creation_with_no_reason	weaker	the port read NULL as 0; it compares the stored value now
+autosave_association__test_should_automatically_validate_the_associated_models	weaker	Low: the message on name is checked for birds only (autosave_association.rs:886); the errors of a habtm child ("parrots.name") are not.
+autosave_association__test_should_not_use_default_invalid_error_on_associated_models	weaker	Low: L2062 is checked through a catchphrase the port itself makes nil (autosave_association.rs:910), and only for birds, not the two habtm classes.
+autosave_association__test_should_default_invalid_error_from_i18n	weaker	Low: the port (a5_gaps.rs:436) checks the translated message for autosaved_parrots only; Rails also checks birds and parrots.
+autosave_association__test_should_merge_errors_on_the_associated_models_onto_the_parent_even_if_it_is_not_valid_2	weaker	Low: the port (a5.rs:855) uses one bird where Rails has two (one message for both is not shown) and no habtm class.
+autosave_association__test_should_allow_to_bypass_validations_on_the_associated_models_on_update	weaker	Low: the empty stored names are checked for birds only (autosave_association.rs:935), not for habtm children saved without validation.
+autosave_association__test_should_validation_the_associated_models_on_create	weaker	Low: the unchanged count is checked for birds only (autosave_association.rs:971), not for new invalid habtm children.
+autosave_association__test_should_allow_to_bypass_validations_on_the_associated_models_on_create	weaker	Low: the count of 2 is checked for birds only (autosave_association.rs:990), not for new habtm children saved without validation.
+autosave_association__test_should_not_save_and_return_false_if_a_callback_cancelled_saving_in_either_create_or_update	weaker	Low: the cancelled create and update are checked for birds only (autosave_association.rs:1159), not for a habtm child whose callback cancels.
+autosave_association__test_should_rollback_any_changes_if_an_exception_occurred_while_saving_3	weaker	Low: the rollback is checked for birds only (xq_autosave.rs:296), not for the two habtm classes.
+autosave_association__test_should_still_raise_an_activerecordrecord_invalid_exception_if_we_want_that_3	weaker	Low: RecordInvalid is checked for birds only (autosave_association.rs:1011), not for invalid habtm children.
+autosave_association__test_should_not_load_the_associated_models_if_they_were_not_loaded_yet	weaker	For habtm the port (ab.rs:521) filters out the parrots_pirates statements: loco sends 2 SELECTs more than Rails (D1251), so the recorded 5 is made by the test.
+autosave_association__test_should_automatically_validate_associations	ok	Checks the pirate valid, then invalid with an empty bird name.
+autosave_association__test_rollbacks_whole_transaction_and_raises_activerecord_recordinvalid_when_associations_fail_to_save_due_to_uniqueness_validation_failure	missing	the uniqueness failure of a child at save time comes back unnested; gap save-time-child-failure
+autosave_association__test_rollbacks_whole_transaction_when_associations_fail_to_save_due_to_uniqueness_validation_failure	weaker	Low: Rails save returns false and raises nothing; the port (a5.rs:1357) accepts any error through unwrap_err().
+autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context	ok	Checks valid, then invalid in the Conference context with an unchanged held ship.
+autosave_association__test_should_automatically_validate_associations_with_validate_true	ok	Checks the pirate valid, then invalid with an empty ship name.
+autosave_association__test_should_not_automatically_add_validate_associations_without_validate_true	ok	Checks that the empty ship name is let through on non_validated_ship.
+autosave_association__test_should_automatically_validate_associations_with_validate_true_2	ok	Checks the pirate valid, then invalid with an empty parrot name.
+autosave_association__test_should_not_automatically_validate_associations_without_validate_true	ok	Checks that the empty parrot name is let through on non_validated_parrot.
+autosave_association__test_validations_still_fire_on_unchanged_association_with_custom_validation_context_2	ok	Checks the BankLoan context with a held account.
+autosave_association__test_should_automatically_validate_associations_with_validate_true_3	ok	Checks the pirate valid, then invalid with an empty name in the habtm parrots.
+autosave_association__test_should_not_automatically_validate_associations_without_validate_true_2	ok	Checks that the empty name is let through on non_validated_parrots.
+autosave_association__test_should_generate_validation_methods_for_has_many_associations	ok	Exemption true: loco generates no validation method per relation; Graph::validate does it and row 161 checks the behaviour.
+autosave_association__test_should_generate_validation_methods_for_has_one_associations_with_validate_true	ok	Exemption true: no method per has_one relation exists; row 165 checks the behaviour.
+autosave_association__test_should_not_generate_validation_methods_for_has_one_associations_without_validate_true	ok	Checks that the invalid account on a non-validating has_one is let through.
+autosave_association__test_should_generate_validation_methods_for_belongs_to_associations_with_validate_true	ok	Exemption true: no method per belongs_to relation exists; row 167 checks the behaviour (the probe uses Ship for Pirate, harmless).
+autosave_association__test_should_not_generate_validation_methods_for_belongs_to_associations_without_validate_true	ok	Checks that a nameless Firm, which its presence rule makes invalid, is let through on a non-validating belongs_to.
+autosave_association__test_should_generate_validation_methods_for_habtm_associations_with_validate_true	ok	Exemption true: no method per habtm relation exists; row 170 checks the behaviour.
+autosave_association__test_autosave_with_touch_should_not_raise_system_stack_error	ok	Checks that creating the line item with touch and autosave succeeds without recursion.
+autosave_association__test_after_save_callback_with_autosave	ok	Checks the count of 1 and that the callback sees 1.
+autosave_association__test_should_update_children_when_association_redefined_in_subclass	ok	Checks that the name is "Updated".
+autosave_association__test_should_not_raise_error	ok	Checks that the nested polymorphic attachment is saved (the emoji of the value is dropped, not relevant).
+autosave_association__test_should_be_invalid_when_nested_attributes_deletion_breaks_validation	weaker	The port (a5_gaps.rs:597) writes "must have at least two parts" itself from an error kind and uses one list for both L2497 and L2498, so neither the message nor the errors of the ship itself come from the ORM.

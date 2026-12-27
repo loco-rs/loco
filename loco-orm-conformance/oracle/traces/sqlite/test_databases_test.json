@@ -1,0 +1,272 @@
+{
+  "file": "test/cases/test_databases_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/test_databases_test.rb::TestDatabasesTest#test_create_databases_after_fork",
+      "class": "TestDatabasesTest",
+      "name": "test_create_databases_after_fork",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 42,
+          "expected": "test/db/primary.sqlite3_42",
+          "value": "test/db/primary.sqlite3_42",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test/db/primary.sqlite3_42",
+          "value": "test/db/primary.sqlite3_42",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/test_databases_test.rb::TestDatabasesTest#test_create_databases_after_fork_with_replica",
+      "class": "TestDatabasesTest",
+      "name": "test_create_databases_after_fork_with_replica",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 120,
+          "expected": "test/db/primary.sqlite3_42",
+          "value": "test/db/primary.sqlite3_42",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test/db/primary.sqlite3_42",
+          "value": "test/db/primary.sqlite3_42",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test/db/primary.sqlite3_42",
+          "value": "test/db/primary.sqlite3_42",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/test_databases_test.rb::TestDatabasesTest#test_create_databases_skipped_if_parallelize_test_databases_is_false",
+      "class": "TestDatabasesTest",
+      "name": "test_create_databases_skipped_if_parallelize_test_databases_is_false",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "test/db/primary.sqlite3",
+          "value": "test/db/primary.sqlite3",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/test_databases_test.rb::TestDatabasesTest#test_databases_are_created",
+      "class": "TestDatabasesTest",
+      "name": "test_databases_are_created",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 19,
+          "expected": "test/db/primary.sqlite3_2",
+          "value": "test/db/primary.sqlite3_2",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/test_databases_test.rb::TestDatabasesTest#test_order_of_configurations_isnt_changed_by_test_databases",
+      "class": "TestDatabasesTest",
+      "name": "test_order_of_configurations_isnt_changed_by_test_databases",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 94,
+          "expected": [
+            "primary",
+            "replica"
+          ],
+          "value": [
+            "primary",
+            "replica"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 95,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 94,
+          "expected": [
+            "primary",
+            "replica"
+          ],
+          "value": [
+            "primary",
+            "replica"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 2
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

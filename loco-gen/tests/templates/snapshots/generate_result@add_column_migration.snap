@@ -1,6 +1,5 @@
 ---
 source: loco-gen/tests/templates/migration.rs
 expression: collect_messages(&gen_result)
-snapshot_kind: text
 ---
-* Migration `add_name_and_age_to_users` added! You can now apply it with `$ cargo loco db migrate && cargo loco db entities`.
+* Migration `add_name_and_age_to_users` added! Apply it with `$ cargo loco db migrate`.

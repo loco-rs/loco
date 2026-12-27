@@ -25,7 +25,6 @@ use loco_rs::{
         oauth::{self, state::FlowState, Identity, OAuthFailure, OAuthHandler, SignIn},
     },
     config::{Auth, OAuthConfig, OAuthProviderConfig, SessionConfig, SessionStoreKind},
-    controller::AppRoutes,
     prelude::*,
     tests_cfg::db::AppHook,
     TestServer,
@@ -148,6 +147,9 @@ impl OAuthHandler for Handler {
         if identity.login.as_deref() == Some("blocked") {
             return Err(Error::Unauthorized("not on the allowlist".to_string()));
         }
+        if identity.login.as_deref() == Some("broken") {
+            return Err(Error::string("the database is down"));
+        }
         // The session id carries what the test wants to assert on.
         let sign_in = SignIn::new(format!(
             "{}:{}:{}",
@@ -242,11 +244,13 @@ async fn app_full(
         ..Default::default()
     });
 
-    let router = AppRoutes::empty()
-        .add_route(oauth::routes::<Handler>().add("/github/setup", get(setup)))
-        .add_route(Routes::new().add("/me", get(me)).add("/maybe", get(maybe)))
-        .to_router::<AppHook>(ctx.clone(), axum::Router::new())
-        .unwrap();
+    let mut routes = RouteSet::new();
+    routes.get("/auth/github/setup", setup);
+    routes.get("/me", me);
+    routes.get("/maybe", maybe);
+    oauth::routes::<Handler>(&mut routes);
+    let router =
+        loco_rs::boot::build_router::<AppHook>(routes, ctx.clone(), axum::Router::new()).unwrap();
     let server = TestServer::builder().save_cookies().build(router).unwrap();
     App { server, fake, ctx }
 }
@@ -449,6 +453,20 @@ async fn on_sign_in_can_deny() {
 }
 
 #[tokio::test]
+async fn an_error_in_on_sign_in_spends_the_state_too() {
+    let App { server, fake, .. } = app(|_| {}).await;
+    fake.lock().unwrap().login = "broken".to_string();
+    let authorize = location!(server.get("/auth/github").await);
+    let res = server.get(&visit_provider(&authorize).await).await;
+    res.assert_status_internal_server_error();
+    let cleared = res.iter_headers_by_name("set-cookie").any(|cookie| {
+        let cookie = cookie.to_str().unwrap();
+        cookie.contains("oauth") && cookie.contains("Max-Age=0")
+    });
+    assert!(cleared, "{:?}", res.headers());
+}
+
+#[tokio::test]
 async fn unknown_providers_are_not_found_and_app_routes_coexist() {
     let App { server, .. } = app(|_| {}).await;
     server.get("/auth/gitlab").await.assert_status_not_found();
@@ -456,6 +474,65 @@ async fn unknown_providers_are_not_found_and_app_routes_coexist() {
         .get("/auth/github/setup")
         .await
         .assert_text("app setup route");
+}
+
+/// Collects what the app logs.
+#[derive(Clone, Default)]
+struct Logs(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Logs {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Opens the sign-in route with `configure` applied to the provider, and
+/// answers the response body and what was logged.
+async fn start_unconfigured(configure: impl FnOnce(&mut OAuthProviderConfig)) -> (String, String) {
+    let App { server, fake, .. } = app(|o| configure(o.providers.get_mut("github").unwrap())).await;
+    let logs = Logs::default();
+    let writer = logs.clone();
+    let guard = tracing::subscriber::set_default(
+        tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_writer(move || writer.clone())
+            .finish(),
+    );
+    let res = server.get("/auth/github").await;
+    drop(guard);
+    res.assert_status(StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(fake.lock().unwrap().codes.is_empty());
+    let logged = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+    (res.text(), logged)
+}
+
+#[tokio::test]
+async fn a_missing_client_id_is_named_when_sign_in_starts() {
+    let (body, logged) = start_unconfigured(|p| p.client_id = String::new()).await;
+    assert!(
+        logged.contains("auth.oauth.providers.github.client_id is empty"),
+        "{logged}"
+    );
+    assert!(logged.contains("GITHUB_CLIENT_ID"), "{logged}");
+    assert!(!logged.contains(CLIENT_SECRET), "{logged}");
+    assert!(!body.contains(CLIENT_SECRET), "{body}");
+}
+
+#[tokio::test]
+async fn a_missing_client_secret_is_named_when_sign_in_starts() {
+    let (body, logged) = start_unconfigured(|p| p.client_secret = String::new()).await;
+    assert!(
+        logged.contains("auth.oauth.providers.github.client_secret is empty"),
+        "{logged}"
+    );
+    assert!(logged.contains("GITHUB_CLIENT_SECRET"), "{logged}");
+    assert!(!logged.contains(CLIENT_ID), "{logged}");
+    assert!(!body.contains(CLIENT_ID), "{body}");
 }
 
 #[tokio::test]

@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `owner_id` found for struct `Item` in the current scope
+  --> tests/ui/xa_20_has_many_without_inverse.rs:6:12
+   |
+ 6 | pub struct Owner {
+   |            ^^^^^ associated function or constant not found in `Item`
+...
+11 | pub struct Item {
+   | --------------- associated function or constant `owner_id` not found for this struct

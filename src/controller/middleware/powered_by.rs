@@ -9,12 +9,22 @@
 use std::sync::OnceLock;
 
 use axum::{
+    extract::Request,
     http::header::{HeaderName, HeaderValue},
+    response::Response,
     Router as AXRouter,
 };
-use tower_http::set_header::SetResponseHeaderLayer;
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{self, Enter, Step},
+        MiddlewareLayer,
+    },
+    Result,
+};
+
+const X_POWERED_BY: HeaderName = HeaderName::from_static("x-powered-by");
 
 static DEFAULT_IDENT_HEADER_VALUE: OnceLock<HeaderValue> = OnceLock::new();
 
@@ -28,6 +38,9 @@ fn get_default_ident_header_value() -> &'static HeaderValue {
 pub struct Middleware {
     ident: Option<HeaderValue>,
 }
+
+/// The `X-Powered-By` layer, as `stack.remove::<PoweredBy>()` names it.
+pub type PoweredBy = Middleware;
 
 /// Creates a new instance of [`Middleware`] by cloning the [`crate::config::Config`]
 /// configuration.
@@ -75,14 +88,27 @@ impl MiddlewareLayer for Middleware {
         )
     }
 
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        let ident = self.ident.clone();
+        let ident = ident.unwrap_or_else(|| get_default_ident_header_value().clone());
+        Ok(Some(Box::new(SendIdent(ident))))
+    }
+
     /// Applies the middleware to the application by adding the `X-Powered-By`
     /// header to each response.
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(SetResponseHeaderLayer::overriding(
-            HeaderName::from_static("x-powered-by"),
-            self.ident
-                .clone()
-                .unwrap_or_else(|| get_default_ident_header_value().clone()),
-        )))
+        steps::apply(self, app)
+    }
+}
+
+struct SendIdent(HeaderValue);
+
+impl Step for SendIdent {
+    fn enter(&self, _: &mut Request) -> Enter {
+        Enter::Leave(None)
+    }
+
+    fn leave(&self, _: Option<HeaderValue>, response: &mut Response) {
+        response.headers_mut().insert(X_POWERED_BY, self.0.clone());
     }
 }

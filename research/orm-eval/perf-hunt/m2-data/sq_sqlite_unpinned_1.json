@@ -1,0 +1,16 @@
+{
+  "backend": "sqlite",
+  "c10_pluck_100": 385.702318,
+  "c11_find_by_indexed": 102.074359,
+  "c1_nested_includes_3level": 8946.731535,
+  "c2_has_many_through_includes": 1903.4073200000003,
+  "c3_polymorphic_includes": 1815.9284149999999,
+  "c4_scope_join": 520.5555840000001,
+  "c5_insert_all_1k": 1791.6964,
+  "c6_update_all": 90.59975750000001,
+  "c7_delete_all_100": 184.73086,
+  "c8_count": 108.28186500000001,
+  "c9_exists": 86.5721208,
+  "orm": "sqlx 0.9.1 (raw SQL, query_as + FromRow, grouping in Rust)",
+  "unit": "us/op (median of 5 runs); c5 and c7 are per batch (1000 rows / 100 rows)"
+}

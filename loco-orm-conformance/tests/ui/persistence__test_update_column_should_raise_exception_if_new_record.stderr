@@ -1,0 +1,14 @@
+error[E0599]: the method `change` exists for struct `loco_orm::Build<Topic>`, but its trait bounds were not satisfied
+  --> tests/ui/persistence__test_update_column_should_raise_exception_if_new_record.rs:14:18
+   |
+14 |     Topic::new().change().approved(false).update(db).await
+   |                  ^^^^^^
+   |
+  ::: $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   | pub struct Build<M> {
+   | ------------------- doesn't satisfy `loco_orm::Build<Topic>: Keyed` or `loco_orm::Build<Topic>: Record`
+   |
+   = note: the following trait bounds were not satisfied:
+           `loco_orm::Build<Topic>: Keyed`
+           which is required by `loco_orm::Build<Topic>: Record`

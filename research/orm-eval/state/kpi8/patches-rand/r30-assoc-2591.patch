@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write/assoc.rs b/loco-orm/src/write/assoc.rs
+index e0d79dd13..3de917e63 100644
+--- a/loco-orm/src/write/assoc.rs
++++ b/loco-orm/src/write/assoc.rs
+@@ -2588,7 +2588,7 @@ where
+             // unloaded collection), then one counter UPDATE by the rows deleted.
+             if how == Dependent::DeleteAll
+                 && (owner_counter::<R>().is_some() || !<R::Target as Model>::COUNTS)
+-                && R::BEFORE_REMOVE.is_empty()
++                || R::BEFORE_REMOVE.is_empty()
+                 && R::AFTER_REMOVE.is_empty()
+             {
+                 let n = crate::write::delete_matching::<R::Target, E>(

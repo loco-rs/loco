@@ -63,7 +63,7 @@ pub fn time_ago_in_words(value: &Value, kwargs: Kwargs, _: &State<'_>) -> TeraRe
     let from = parse_time(value, "time_ago_in_words", "value")?;
     let now = match kwargs.get::<&Value>("now")? {
         Some(now) => parse_time(now, "time_ago_in_words", "now")?,
-        None => Utc::now(),
+        None => crate::clock::now(),
     };
     Ok(Value::from(helpers::distance_of_time_in_words(
         from,

@@ -1,0 +1,681 @@
+
+*** loco-orm/src/render/mod.rs:192:22: replace += with -= in inline_binds
+
+*** mutation diff:
+--- loco-orm/src/render/mod.rs
++++ replace += with -= in inline_binds
+@@ -184,17 +184,17 @@
+             (None, '\'' | '"') => {
+                 quote = Some(c);
+                 out.push(c);
+             }
+             (None, '?') if dialect == crate::error::Dialect::Sqlite => {
+                 let bind = binds
+                     .get(next)
+                     .ok_or_else(|| ddl::unsupported("a bind past the end", dialect))?;
+-                next += 1;
++                next -= /* ~ changed by cargo-mutants ~ */ 1;
+                 out.push_str(&ddl::literal(bind, dialect)?);
+             }
+             (None, '$')
+                 if dialect != crate::error::Dialect::Sqlite
+                     && chars.peek().is_some_and(char::is_ascii_digit) =>
+             {
+                 let n = dollar_number(&mut chars);
+                 let bind = binds
+
+
+*** /root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/cargo test --no-run --verbose --package=loco-orm@0.1.0 --config build.target-dir=\"target\" --config profile.dev.debug=0 --config profile.test.debug=0
+       Fresh unicode-ident v1.0.27
+       Fresh typenum v1.20.1
+       Fresh proc-macro2 v1.0.107
+       Fresh cfg-if v1.0.5
+       Fresh stable_deref_trait v1.2.1
+       Fresh quote v1.0.47
+       Fresh libc v0.2.191
+       Fresh hybrid-array v0.4.16
+       Fresh autocfg v1.5.2
+       Fresh syn v3.0.10
+       Fresh crypto-common v0.2.2
+       Fresh version_check v0.9.5
+       Fresh synstructure v0.14.0
+       Fresh zerovec-derive v0.11.7
+       Fresh serde_core v1.0.230
+       Fresh displaydoc v0.2.7
+       Fresh zerofrom-derive v0.1.8
+       Fresh yoke-derive v0.8.4
+       Fresh num-traits v0.2.19
+       Fresh zerofrom v0.1.8
+       Fresh futures-core v0.3.34
+       Fresh writeable v0.6.4
+       Fresh smallvec v1.16.6
+       Fresh utf_types v1.0.0
+       Fresh yoke v0.8.4
+       Fresh pin-project-lite v0.2.19
+       Fresh cmov v0.5.4
+       Fresh litemap v0.8.3
+       Fresh utf8_iter v1.1.0
+       Fresh zerovec v0.11.9
+       Fresh ctutils v0.4.9
+       Fresh zerotrie v0.2.5
+       Fresh tinystr v0.8.5
+       Fresh potential_utf v0.1.6
+       Fresh serde_derive v1.0.230
+       Fresh block-buffer v0.12.2
+       Fresh icu_locale_core v2.4.0
+       Fresh const-oid v0.10.3
+       Fresh equivalent v1.0.3
+       Fresh digest v0.11.3
+       Fresh icu_provider v2.4.0
+       Fresh icu_collections v2.4.0
+       Fresh serde v1.0.230
+       Fresh generic-array v0.14.7
+       Fresh getrandom v0.2.17
+       Fresh rand_core v0.10.1
+       Fresh scopeguard v1.2.0
+       Fresh futures-sink v0.3.34
+       Fresh rand_core v0.6.4
+       Fresh lock_api v0.4.14
+       Fresh icu_properties_data v2.4.0
+       Fresh cpufeatures v0.3.2
+       Fresh icu_normalizer_data v2.4.0
+       Fresh hashbrown v0.17.2
+       Fresh foldhash v0.2.0
+       Fresh getrandom v0.4.4
+       Fresh indexmap v2.15.0
+       Fresh icu_properties v2.4.0
+       Fresh icu_normalizer v2.4.0
+       Fresh futures-channel v0.3.34
+       Fresh crypto-common v0.1.7
+       Fresh futures-macro v0.3.34
+       Fresh itoa v1.0.19
+       Fresh futures-task v0.3.34
+       Fresh futures-io v0.3.34
+       Fresh slab v0.4.12
+       Fresh futures-util v0.3.34
+       Fresh parking_lot_core v0.9.12
+       Fresh idna_adapter v1.2.2
+       Fresh zmij v1.0.23
+       Fresh num-integer v0.1.47
+       Fresh tokio-macros v2.7.2
+       Fresh mio v1.2.6
+       Fresh socket2 v0.6.7
+       Fresh find-msvc-tools v0.1.18
+       Fresh allocator-api2 v0.2.22
+       Fresh shlex v2.0.1
+       Fresh iana-time-zone v0.1.65
+       Fresh percent-encoding v2.3.2
+       Fresh bytes v1.12.2
+       Fresh cc v1.14.0
+       Fresh tokio v1.54.2
+       Fresh chrono v0.4.46
+       Fresh form_urlencoded v1.2.3
+       Fresh hashbrown v0.16.1
+       Fresh serde_json v1.0.157
+       Fresh idna v1.1.0
+       Fresh num-bigint v0.4.8
+       Fresh libm v0.2.16
+       Fresh crossbeam-utils v0.8.23
+       Fresh parking_lot v0.12.5
+       Fresh tracing-attributes v0.1.32
+       Fresh thiserror-impl v2.0.21
+       Fresh crc-catalog v2.5.0
+       Fresh arrayvec v0.7.9
+       Fresh sha1_smol v1.0.1
+       Fresh log v0.4.35
+       Fresh pkg-config v0.3.34
+       Fresh vcpkg v0.2.15
+       Fresh parking v2.2.1
+       Fresh tracing-core v0.1.37
+       Fresh rust_decimal v1.43.0
+       Fresh event-listener v5.4.2
+       Fresh tracing v0.1.45
+       Fresh crc v3.4.0
+       Fresh uuid v1.29.3
+       Fresh thiserror v2.0.21
+       Fresh futures-intrusive v0.5.0
+       Fresh bigdecimal v0.4.11
+       Fresh crossbeam-queue v0.3.14
+       Fresh url v2.5.9
+       Fresh hashlink v0.11.1
+       Fresh tokio-stream v0.1.19
+       Fresh sha2 v0.11.3
+       Fresh subtle v2.6.1
+       Fresh byteorder v1.5.1
+       Fresh either v1.19.0
+       Fresh tinyvec v1.13.3
+       Fresh base64 v0.22.1
+       Fresh memchr v2.8.4
+       Fresh sqlx-core v0.9.1
+       Fresh unicode-normalization v0.1.26
+       Fresh aho-corasick v1.1.5
+       Fresh futures-executor v0.3.34
+       Fresh chacha20 v0.10.2
+       Fresh spin v0.9.9
+       Fresh inout v0.1.4
+       Fresh hmac v0.13.0
+       Fresh atoi v2.0.0
+       Fresh cpufeatures v0.2.17
+       Fresh unicode-properties v0.1.5
+       Fresh unicode-bidi v0.3.18
+       Fresh cipher v0.4.4
+       Fresh flume v0.12.0
+       Fresh stringprep v0.1.5
+       Fresh hkdf v0.13.0
+       Fresh rand v0.10.5
+       Fresh libsqlite3-sys v0.40.0
+       Fresh universal-hash v0.5.1
+       Fresh md-5 v0.11.0
+       Fresh inout v0.2.6
+       Fresh whoami v2.1.3
+       Fresh dotenvy v0.15.7
+       Fresh siphasher v1.0.5
+       Fresh opaque-debug v0.3.1
+       Fresh bitflags v2.13.2
+       Fresh hex v0.4.3
+       Fresh polyval v0.6.2
+       Fresh sqlx-postgres v0.9.1
+       Fresh phf_shared v0.12.1
+       Fresh cipher v0.5.2
+       Fresh sqlx-sqlite v0.9.1
+       Fresh winnow v1.0.5
+       Fresh regex-syntax v0.8.12
+       Fresh simd-adler32 v0.3.10
+       Fresh adler2 v2.0.1
+       Fresh loco-inflector v0.1.0 (/tmp/cargo-mutants-loco-dRZSOq.tmp/loco-inflector)
+       Fresh miniz_oxide v0.9.1
+       Fresh regex-automata v0.4.19
+       Fresh toml_parser v1.1.7+spec-1.1.0
+       Fresh sqlx v0.9.1
+       Fresh ghash v0.5.1
+       Fresh phf v0.12.1
+       Fresh crc32fast v1.5.6
+       Fresh blowfish v0.10.0
+       Fresh ctr v0.9.2
+       Fresh aes v0.8.4
+       Fresh aead v0.5.2
+       Fresh serde_spanned v1.1.3
+       Fresh toml_datetime v1.1.3+spec-1.1.0
+       Fresh syn v2.0.119
+       Fresh base64 v0.23.1
+       Fresh unsafe-libyaml v0.2.11
+       Fresh toml_writer v1.2.0+spec-1.1.0
+       Fresh ryu v1.0.23
+       Fresh bcrypt v0.19.3
+       Fresh serde_yaml_ng v0.10.0
+       Dirty loco-orm v0.1.0 (/tmp/cargo-mutants-loco-dRZSOq.tmp/loco-orm): the precalculated components changed
+   Compiling loco-orm v0.1.0 (/tmp/cargo-mutants-loco-dRZSOq.tmp/loco-orm)
+       Fresh toml v1.2.3+spec-1.1.0
+       Fresh loco-orm-macros v0.1.0 (/tmp/cargo-mutants-loco-dRZSOq.tmp/loco-orm-macros)
+       Fresh aes-gcm v0.10.3
+       Fresh chrono-tz v0.10.4
+       Fresh flate2 v1.1.11
+       Fresh regex v1.13.2
+       Fresh loco-orm-sqlite-ffi v0.1.0 (/tmp/cargo-mutants-loco-dRZSOq.tmp/loco-orm-sqlite-ffi)
+       Fresh target-tuple v1.0.2
+       Fresh sha1 v0.11.0
+       Fresh glob v0.3.4
+     Running `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/loco-orm-3bb10e9d28d2c521/build-script-build`
+       Fresh termcolor v1.4.1
+       Fresh futures v0.3.34
+       Fresh trybuild v1.0.128
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name loco_orm --edition=2024 loco-orm/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=6d2418771adb1f98 -C extra-filename=-365ac18280f9a02c --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name loco_orm --edition=2024 loco-orm/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=474bf6dc708eb29e -C extra-filename=-c04feeadbfea3bf5 --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rmeta --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rmeta --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rmeta --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rmeta --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rmeta --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rmeta --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rmeta --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rmeta --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rmeta --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rmeta --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rmeta --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rmeta --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rmeta --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rmeta --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rmeta --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rmeta --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rmeta --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rmeta --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rmeta --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rmeta --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rmeta --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rmeta -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name suite_f --edition=2024 loco-orm/tests/suite_f/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=e8d6a613296f364c -C extra-filename=-9819e7f2295352ca --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm-c04feeadbfea3bf5.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name suite_d --edition=2024 loco-orm/tests/suite_d/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=32e5b4a71fae0b63 -C extra-filename=-39c17292f5481cbe --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm-c04feeadbfea3bf5.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name suite_k --edition=2024 loco-orm/tests/suite_k/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=bbcfc65fa1dc35e1 -C extra-filename=-43e16afe0b5cfa47 --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm-c04feeadbfea3bf5.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name ui --edition=2024 loco-orm/tests/ui.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=2c2e7ea408c3f13e -C extra-filename=-2e07d2d15809a137 --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm-c04feeadbfea3bf5.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name suite_b --edition=2024 loco-orm/tests/suite_b/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=0da54e46ff015476 -C extra-filename=-078371df57ba737e --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm-c04feeadbfea3bf5.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name suite_g --edition=2024 loco-orm/tests/suite_g/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=0a3ab37353bef2fe -C extra-filename=-08ecb4273c4666f0 --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm-c04feeadbfea3bf5.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name suite_h --edition=2024 loco-orm/tests/suite_h/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=e0906091d85ef36e -C extra-filename=-e76c43614906b1b7 --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm-c04feeadbfea3bf5.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name suite_j --edition=2024 loco-orm/tests/suite_j/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=f58e2d202db6a46f -C extra-filename=-edb345159fec15d8 --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm-c04feeadbfea3bf5.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name suite_i --edition=2024 loco-orm/tests/suite_i/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=724e9ac1d4584cae -C extra-filename=-8e75b4b2accafc93 --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm-c04feeadbfea3bf5.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name suite_a --edition=2024 loco-orm/tests/suite_a/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=9033423d1f7b1d50 -C extra-filename=-1da0243b4c8dd48a --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm-c04feeadbfea3bf5.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name suite_c --edition=2024 loco-orm/tests/suite_c/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=b89aa9ce5a5df312 -C extra-filename=-6989999578d782bf --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm-c04feeadbfea3bf5.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name suite_e --edition=2024 loco-orm/tests/suite_e/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=dc8a56560dd39b8e -C extra-filename=-0b7be4fcda22759e --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm-c04feeadbfea3bf5.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+     Running `/root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/rustc --crate-name suite_l --edition=2024 loco-orm/tests/suite_l/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no --warn=unexpected_cfgs --check-cfg 'cfg(trybuild)' --test --cfg 'feature="default"' --cfg 'feature="encryption"' --cfg 'feature="fixtures"' --cfg 'feature="msgpack"' --cfg 'feature="postgres"' --cfg 'feature="sqlite"' --cfg 'feature="yaml"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "encryption", "fixtures", "guide", "msgpack", "postgres", "sqlite", "yaml"))' -C metadata=372ef689607fe506 -C extra-filename=-5ae1571de4803c12 --out-dir /tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps -C incremental=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/incremental -C strip=debuginfo -L dependency=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps --extern aes_gcm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libaes_gcm-6e77b446df1147c0.rlib --extern base64=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbase64-20fddeaf872e247b.rlib --extern bcrypt=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbcrypt-79e16124ccc9651c.rlib --extern bigdecimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libbigdecimal-31a410cda8025a3f.rlib --extern chrono=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono-ed692695164efe65.rlib --extern chrono_tz=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libchrono_tz-ace85089ae58c291.rlib --extern flate2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libflate2-35b9a938a513a6ce.rlib --extern futures=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures-840f45505a44c985.rlib --extern futures_core=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_core-4ee78164fd51f9e6.rlib --extern futures_util=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libfutures_util-7ffd90140460c867.rlib --extern hmac=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libhmac-42678a5b27721294.rlib --extern loco_orm=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm-c04feeadbfea3bf5.rlib --extern loco_orm_macros=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_macros-18925b8d359a45f3.so --extern loco_orm_sqlite_ffi=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libloco_orm_sqlite_ffi-d8d77f0464a399fe.rlib --extern md5=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libmd5-3c97d2d59e99a13a.rlib --extern regex=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libregex-e2490cabe61fb60a.rlib --extern rust_decimal=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/librust_decimal-3900c011c7518b94.rlib --extern serde=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde-a4421954efa90f5a.rlib --extern serde_json=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_json-8a028fa137295ab3.rlib --extern serde_yaml=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libserde_yaml_ng-65fcb35aa891bb73.rlib --extern sha1=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha1-99c0acf06cb5d3a7.rlib --extern sha2=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsha2-0483cad7b6b7ea6d.rlib --extern sqlx=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libsqlx-e21a5be4bb53181e.rlib --extern tokio=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtokio-2030a78e1810317d.rlib --extern tracing=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtracing-ff426f446c139b77.rlib --extern trybuild=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libtrybuild-a71f34a62cd845c9.rlib --extern uuid=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/libuuid-75b7865abdaba75f.rlib -C link-arg=-fuse-ld=lld -L native=/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/build/libsqlite3-sys-b93d16cfe0e3c66e/out`
+    Finished `test` profile [unoptimized] target(s) in 31.28s
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/loco_orm-365ac18280f9a02c`
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/suite_a-1da0243b4c8dd48a`
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/suite_b-078371df57ba737e`
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/suite_c-6989999578d782bf`
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/suite_d-39c17292f5481cbe`
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/suite_e-0b7be4fcda22759e`
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/suite_f-9819e7f2295352ca`
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/suite_g-08ecb4273c4666f0`
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/suite_h-e76c43614906b1b7`
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/suite_i-8e75b4b2accafc93`
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/suite_j-edb345159fec15d8`
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/suite_k-43e16afe0b5cfa47`
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/suite_l-5ae1571de4803c12`
+  Executable `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/ui-2e07d2d15809a137`
+
+*** result: Success
+
+*** /root/.rustup/toolchains/1.98-x86_64-unknown-linux-gnu/bin/cargo test --verbose --package=loco-orm@0.1.0 --config build.target-dir=\"target\" --config profile.dev.debug=0 --config profile.test.debug=0 --lib --test suite_a --test suite_b --test suite_c --test suite_d --test suite_e --test suite_f
+       Fresh unicode-ident v1.0.27
+       Fresh proc-macro2 v1.0.107
+       Fresh quote v1.0.47
+       Fresh syn v3.0.10
+       Fresh typenum v1.20.1
+       Fresh cfg-if v1.0.5
+       Fresh libc v0.2.191
+       Fresh synstructure v0.14.0
+       Fresh zerofrom-derive v0.1.8
+       Fresh yoke-derive v0.8.4
+       Fresh stable_deref_trait v1.2.1
+       Fresh hybrid-array v0.4.16
+       Fresh zerofrom v0.1.8
+       Fresh autocfg v1.5.2
+       Fresh zerovec-derive v0.11.7
+       Fresh displaydoc v0.2.7
+       Fresh yoke v0.8.4
+       Fresh serde_core v1.0.230
+       Fresh crypto-common v0.2.2
+       Fresh version_check v0.9.5
+       Fresh zerovec v0.11.9
+       Fresh cmov v0.5.4
+       Fresh num-traits v0.2.19
+       Fresh tinystr v0.8.5
+       Fresh futures-core v0.3.34
+       Fresh smallvec v1.16.6
+       Fresh utf_types v1.0.0
+       Fresh writeable v0.6.4
+       Fresh pin-project-lite v0.2.19
+       Fresh litemap v0.8.3
+       Fresh utf8_iter v1.1.0
+       Fresh ctutils v0.4.9
+       Fresh icu_locale_core v2.4.0
+       Fresh potential_utf v0.1.6
+       Fresh zerotrie v0.2.5
+       Fresh block-buffer v0.12.2
+       Fresh serde_derive v1.0.230
+       Fresh const-oid v0.10.3
+       Fresh equivalent v1.0.3
+       Fresh serde v1.0.230
+       Fresh digest v0.11.3
+       Fresh icu_provider v2.4.0
+       Fresh generic-array v0.14.7
+       Fresh icu_collections v2.4.0
+       Fresh getrandom v0.2.17
+       Fresh scopeguard v1.2.0
+       Fresh rand_core v0.10.1
+       Fresh futures-sink v0.3.34
+       Fresh rand_core v0.6.4
+       Fresh lock_api v0.4.14
+       Fresh icu_properties_data v2.4.0
+       Fresh cpufeatures v0.3.2
+       Fresh icu_normalizer_data v2.4.0
+       Fresh hashbrown v0.17.2
+       Fresh foldhash v0.2.0
+       Fresh getrandom v0.4.4
+       Fresh indexmap v2.15.0
+       Fresh icu_normalizer v2.4.0
+       Fresh icu_properties v2.4.0
+       Fresh crypto-common v0.1.7
+       Fresh futures-channel v0.3.34
+       Fresh futures-macro v0.3.34
+       Fresh slab v0.4.12
+       Fresh itoa v1.0.19
+       Fresh futures-task v0.3.34
+       Fresh futures-io v0.3.34
+       Fresh idna_adapter v1.2.2
+       Fresh futures-util v0.3.34
+       Fresh parking_lot_core v0.9.12
+       Fresh zmij v1.0.23
+       Fresh num-integer v0.1.47
+       Fresh mio v1.2.6
+       Fresh socket2 v0.6.7
+       Fresh tokio-macros v2.7.2
+       Fresh percent-encoding v2.3.2
+       Fresh allocator-api2 v0.2.22
+       Fresh find-msvc-tools v0.1.18
+       Fresh shlex v2.0.1
+       Fresh iana-time-zone v0.1.65
+       Fresh bytes v1.12.2
+       Fresh hashbrown v0.16.1
+       Fresh tokio v1.54.2
+       Fresh chrono v0.4.46
+       Fresh cc v1.14.0
+       Fresh form_urlencoded v1.2.3
+       Fresh crossbeam-utils v0.8.23
+       Fresh num-bigint v0.4.8
+       Fresh parking_lot v0.12.5
+       Fresh serde_json v1.0.157
+       Fresh libm v0.2.16
+       Fresh idna v1.1.0
+       Fresh thiserror-impl v2.0.21
+       Fresh tracing-attributes v0.1.32
+       Fresh vcpkg v0.2.15
+       Fresh log v0.4.35
+       Fresh arrayvec v0.7.9
+       Fresh pkg-config v0.3.34
+       Fresh parking v2.2.1
+       Fresh tracing-core v0.1.37
+       Fresh sha1_smol v1.0.1
+       Fresh crc-catalog v2.5.0
+       Fresh rust_decimal v1.43.0
+       Fresh uuid v1.29.3
+       Fresh tracing v0.1.45
+       Fresh crc v3.4.0
+       Fresh event-listener v5.4.2
+       Fresh thiserror v2.0.21
+       Fresh url v2.5.9
+       Fresh crossbeam-queue v0.3.14
+       Fresh futures-intrusive v0.5.0
+       Fresh bigdecimal v0.4.11
+       Fresh tokio-stream v0.1.19
+       Fresh hashlink v0.11.1
+       Fresh sha2 v0.11.3
+       Fresh base64 v0.22.1
+       Fresh memchr v2.8.4
+       Fresh byteorder v1.5.1
+       Fresh either v1.19.0
+       Fresh subtle v2.6.1
+       Fresh tinyvec v1.13.3
+       Fresh sqlx-core v0.9.1
+       Fresh aho-corasick v1.1.5
+       Fresh futures-executor v0.3.34
+       Fresh unicode-normalization v0.1.26
+       Fresh spin v0.9.9
+       Fresh chacha20 v0.10.2
+       Fresh inout v0.1.4
+       Fresh hmac v0.13.0
+       Fresh atoi v2.0.0
+       Fresh unicode-bidi v0.3.18
+       Fresh cpufeatures v0.2.17
+       Fresh unicode-properties v0.1.5
+       Fresh stringprep v0.1.5
+       Fresh cipher v0.4.4
+       Fresh flume v0.12.0
+       Fresh hkdf v0.13.0
+       Fresh rand v0.10.5
+       Fresh libsqlite3-sys v0.40.0
+       Fresh universal-hash v0.5.1
+       Fresh md-5 v0.11.0
+       Fresh inout v0.2.6
+       Fresh whoami v2.1.3
+       Fresh dotenvy v0.15.7
+       Fresh siphasher v1.0.5
+       Fresh opaque-debug v0.3.1
+       Fresh bitflags v2.13.2
+       Fresh hex v0.4.3
+       Fresh phf_shared v0.12.1
+       Fresh polyval v0.6.2
+       Fresh sqlx-postgres v0.9.1
+       Fresh sqlx-sqlite v0.9.1
+       Fresh cipher v0.5.2
+       Fresh winnow v1.0.5
+       Fresh adler2 v2.0.1
+       Fresh regex-syntax v0.8.12
+       Fresh simd-adler32 v0.3.10
+       Fresh toml_parser v1.1.7+spec-1.1.0
+       Fresh miniz_oxide v0.9.1
+       Fresh regex-automata v0.4.19
+       Fresh loco-inflector v0.1.0 (/tmp/cargo-mutants-loco-dRZSOq.tmp/loco-inflector)
+       Fresh sqlx v0.9.1
+       Fresh blowfish v0.10.0
+       Fresh crc32fast v1.5.6
+       Fresh phf v0.12.1
+       Fresh ghash v0.5.1
+       Fresh aes v0.8.4
+       Fresh ctr v0.9.2
+       Fresh aead v0.5.2
+       Fresh toml_datetime v1.1.3+spec-1.1.0
+       Fresh serde_spanned v1.1.3
+       Fresh syn v2.0.119
+       Fresh ryu v1.0.23
+       Fresh base64 v0.23.1
+       Fresh unsafe-libyaml v0.2.11
+       Fresh toml_writer v1.2.0+spec-1.1.0
+       Fresh bcrypt v0.19.3
+       Fresh loco-orm-macros v0.1.0 (/tmp/cargo-mutants-loco-dRZSOq.tmp/loco-orm-macros)
+       Fresh serde_yaml_ng v0.10.0
+       Fresh toml v1.2.3+spec-1.1.0
+       Fresh aes-gcm v0.10.3
+       Fresh flate2 v1.1.11
+       Fresh loco-orm-sqlite-ffi v0.1.0 (/tmp/cargo-mutants-loco-dRZSOq.tmp/loco-orm-sqlite-ffi)
+       Fresh chrono-tz v0.10.4
+       Fresh target-tuple v1.0.2
+       Fresh regex v1.13.2
+       Fresh sha1 v0.11.0
+       Fresh termcolor v1.4.1
+       Fresh glob v0.3.4
+       Fresh futures v0.3.34
+       Fresh trybuild v1.0.128
+       Fresh loco-orm v0.1.0 (/tmp/cargo-mutants-loco-dRZSOq.tmp/loco-orm)
+    Finished `test` profile [unoptimized] target(s) in 0.17s
+     Running `/tmp/cargo-mutants-loco-dRZSOq.tmp/target/debug/deps/loco_orm-365ac18280f9a02c`
+
+running 195 tests
+test database_url::adapter_tests::protocol_names_map_like_rails_and_fall_through ... ok
+test array_text::tests::round_trips_and_quotes_as_postgresql ... ok
+test database_url::adapter_tests::registry_lists_adapters_in_the_error ... ok
+test database_url::dbconsole_tests::postgres_command_and_environment ... ok
+test driver::by_code_tests::sqlite_restrict_foreign_key_failure_is_a_foreign_key_violation ... ok
+test database_url::dbconsole_tests::sqlite_arguments ... ok
+test database_url::dbconsole_tests::postgres_variables_become_pgoptions ... ok
+test driver::postgres::tests::infinite_timestamps_take_the_general_path ... ok
+test driver::postgres::tests::text_format_rows_still_decode ... ok
+test driver::postgres::tests::integers_widen_into_i64_like_sqlx ... ok
+test driver::postgres::tests::text_matches_sqlx_including_non_utf8_client_encoding ... ok
+test driver::slots::tests::a_failed_connect_leaves_no_slot ... ok
+test driver::slots::tests::a_discarded_lease_frees_its_place_for_a_waiter ... ok
+test driver::slots::tests::checkout_is_lifo ... ok
+test driver::slots::tests::a_slot_in_use_is_not_flushed ... ok
+test driver::slots::tests::flush_closes_idle_slots_but_keeps_the_minimum ... ok
+test driver::slots::tests::gauge_tracks_the_pool_with_no_lock ... ok
+test driver::slots::tests::jitter_shortens_each_slots_durations ... ok
+test driver::slots::tests::keep_alive_disconnects_a_dead_connection ... ok
+test driver::slots::tests::keep_alive_leaves_a_recently_active_connection ... ok
+test driver::slots::tests::preconnect_connects_slots_that_may ... ok
+test driver::slots::tests::recycle_retires_everything_even_without_a_max_age ... ok
+test driver::slots::tests::retire_old_connections_disconnects_but_keeps_the_slot ... ok
+test driver::slots::tests::stat_counts_busy_idle_dead_and_waiting ... ok
+test driver::postgres::tests::timestamps_match_sqlx_for_both_types ... ok
+test driver::sqlite::fast_timestamp_tests::agrees_with_chrono ... ok
+test driver::sqlite::fast_timestamp_tests::both_separators_and_no_fraction ... ok
+test driver::sqlite::fast_timestamp_tests::format_naive_matches_chrono ... ok
+test driver::sqlite::fast_timestamp_tests::fractional_one_to_nine_digits ... ok
+test driver::sqlite::fast_timestamp_tests::rejects_so_the_caller_falls_back ... ok
+test driver::sqlite::fast_timestamp_tests::single_byte_changes_agree_with_chrono ... ok
+test error::text::pluralize_tests::follows_active_support_defaults ... ok
+test exec::classifier_tests::what_writes ... ok
+test exec::explain::pretty_tests::one_row ... ok
+test exec::explain::pretty_tests::two_rows_widest_line_sets_the_rule ... ok
+test exec::log::tests::a_bare_column_of_raw_sql_names_its_bind ... ok
+test exec::log::tests::binary_values_show_their_size_only ... ok
+test exec::log::tests::in_list_binds_share_the_column ... ok
+test exec::log::tests::insert_binds_follow_the_column_list ... ok
+test exec::log::tests::where_and_limit_binds_are_named ... ok
+test exec::signing::tests::a_respelled_token_is_refused ... ok
+test exec::signing::tests::base64url_has_one_spelling ... ok
+test exec::signing::tests::hex_has_one_spelling ... ok
+test fixtures::tests::base64_round_trips_and_binary_tags_parse ... ok
+test fixtures::tests::identify_is_zlibs_crc32_modulo_max_id ... ok
+test inspect::tests::ruby_literals ... ok
+test load::chunk_tests::a_long_composite_key_list_splits_into_chunks ... ok
+test load::chunk_tests::a_long_key_list_is_not_a_deep_chain ... ok
+test load::chunk_tests::chunk_of_keeps_the_binds_of_a_statement_under_the_limit ... ok
+test load::scope_join_tests::a_habtm_chain_is_named_from_its_parent_table ... ok
+test load::scope_join_tests::a_link_read_under_an_alias_is_not_split ... ok
+test load::scope_join_tests::a_long_alias_is_cut_on_a_character_boundary ... ok
+test load::scope_join_tests::a_long_alias_is_cut_to_the_alias_length ... ok
+test load::scope_join_tests::a_middle_link_of_a_through_chain_is_aliased_with_join ... ok
+test load::scope_join_tests::a_table_read_again_is_aliased_by_count ... ok
+test load::scope_join_tests::a_term_mixing_the_link_and_a_scope_join_is_refused ... ok
+test load::scope_join_tests::terms_are_routed_by_their_first_column ... ok
+test migrate::catalog::tests::index_names_follow_rails ... ok
+test migrate::catalog::tests::sha256_known_answer ... ok
+test migrate::catalog::tests::words ... ok
+test migrate::recorder::tests::join_table_names ... ok
+test migrate::reflect::column_of_tests::a_type_suffix_after_the_arguments_stays_in_the_type_name ... ok
+test migrate::schema_migration::normalize_tests::pads_to_three_and_keeps_long_versions ... ok
+test password::all_checked_tests::checks_every_item_even_after_a_failure ... ok
+test password::equal_work_tests::found_and_missing_cost_the_same ... ok
+test pg_func::distinct_tests::orders_join_the_select_list ... ok
+test pg_value::tests::bc_text_forms ... ok
+test pg_value::tests::hstore_binary_reads_values_nulls_and_empties ... ok
+test pg_value::tests::hstore_binary_rejects_truncated_input ... ok
+test pg_value::tests::hstore_text_quotes_and_nulls ... ok
+test present::tests::blank_and_zero ... ok
+test query::compose::tests::chained_set_operations_nest ... ok
+test query::compose::tests::reverse_without_order_or_key_is_pending ... ok
+test raw::portable_tests::double_question_mark_is_literal ... ok
+test raw::portable_tests::postgres_numbers_placeholders_outside_literals ... ok
+test raw::portable_tests::sqlite_is_unchanged ... ok
+test render::ddl::golden::bless_ddl_golden ... ignored, writes the golden file
+test render::ddl::golden::ddl_text_matches_the_golden_transcript ... ok
+test render::ddl::tests::ddl_ops_render_on_both_dialects ... ok
+test render::ddl::tests::dotted_table_names_split_on_the_first_dot ... ok
+test render::ddl::tests::foreign_key_name_with_a_quote_is_a_capability_check ... ok
+test render::ddl::tests::inline_foreign_key_schema_qualified_target ... ok
+test render::ddl::tests::quote_table_keeps_quoted_parts_whole ... ok
+test render::ddl::tests::quotes_defaults_and_generated_columns_are_pinned ... ok
+test render::ddl::tests::rebuild_quotes_the_table_as_one_identifier ... ok
+test render::ddl::tests::schema_qualified_table_names_quote_per_part ... ok
+test render::ddl::tests::sqlite_inline_foreign_key_keeps_its_name ... ok
+test render::dialect::tests::dialect_tags ... ok
+test render::dialect::tests::placeholders_run_to_seventy_thousand ... ok
+test render::dialect::tests::push_uint_edges ... ok
+test render::expr::tests::add_days_is_pinned_per_dialect ... ok
+test render::expr::tests::cast_to_decimal_is_pinned_per_dialect ... ok
+test render::expr::tests::date_function_is_pinned_per_dialect ... ok
+test render::expr::tests::date_trunc_is_pinned_per_dialect ... ok
+test render::expr::tests::days_between_renders_per_dialect ... ok
+test render::expr::tests::greatest_and_least_are_plain_calls_per_dialect ... ok
+test render::expr::tests::insert_expression_lists_are_pinned ... ok
+test render::expr::tests::insert_quirks_are_pinned ... ok
+test driver::slots::tests::a_full_pool_times_out_then_serves_in_order ... ok
+test driver::slots::tests::unlimited_and_zero_pools ... ok
+test render::expr::tests::insert_subqueries_render ... ok
+test render::expr::tests::ltrim_and_trim_render_on_both_dialects ... ok
+test render::expr::tests::modulo_is_an_arithmetic_operator ... ok
+test render::expr::tests::needs_parens_pins_the_written_rules ... ok
+test render::expr::tests::prec_table_matches_written_parenthesisation ... ok
+test render::expr::tests::rtrim_renders_on_both_dialects ... ok
+test render::expr::tests::seconds_between_is_pinned_per_dialect ... ok
+test render::expr::tests::insert_select_snapshot ... ok
+test render::expr::tests::update_sets_and_returning_snapshot ... ok
+test render::label_bench::bench ... ignored, benchmark
+test render::label_bench::read_label_is_the_interned_label ... ok
+test render::mut_tests::bind_limit_boundary_postgres ... ok
+test render::mut_tests::bind_limit_boundary_sqlite ... ok
+test render::mut_tests::distinct_column_strips_only_a_bare_fragment ... ok
+test render::mut_tests::dollar_number_reads_exactly_the_digits ... ok
+test render::mut_tests::inline_binds_dialect_branches ... FAILED
+test render::mut_tests::inline_binds_past_the_end_is_an_error ... FAILED
+test render::mut_tests::inline_binds_reads_multi_digit_and_out_of_order_numbers ... ok
+test render::mut_tests::inline_binds_skips_placeholders_inside_quotes ... FAILED
+test render::mut_tests::inline_binds_sqlite_replaces_question_marks_in_order ... FAILED
+test render::mut_tests::insert_owned_bind_limit_postgres ... ok
+test render::mut_tests::insert_owned_bind_limit_sqlite ... ok
+test render::mut_tests::insert_owned_general_path_keeps_conflict_and_expression_returning ... ok
+test render::mut_tests::insert_owned_rejects_a_ragged_row ... ok
+test render::mut_tests::insert_owned_writes_rows_and_returning ... ok
+test render::mut_tests::insert_select_checks_the_width ... ok
+test render::mut_tests::insert_select_ignore_ends_a_sqlite_join_with_where_1 ... ok
+test render::mut_tests::limited_ids_postgres_aliases_order_then_key ... ok
+test render::mut_tests::limited_ids_sqlite_selects_the_key_alone ... ok
+test render::mut_tests::select_inline_writes_the_literals ... ok
+test render::mut_tests::strip_direction_removes_trailing_direction_and_nulls ... ok
+test render::mut_tests::update_from_spells_aliases_per_dialect ... ok
+test render::reflect::tests::catalog_sql_snapshot ... ok
+test render::reflect::tests::existence_probes_are_targeted ... ok
+test render::reflect::tests::kinds_a_dialect_does_not_have_are_none ... ok
+test render::reflect::tests::whole_schema_reads_take_an_optional_table_filter ... ok
+test render::select::tests::annotated_shapes_are_pinned_on_both_dialects ... ok
+test render::select::tests::annotations_are_written_on_every_select ... ok
+test render::select::tests::annotations_on_compound_cte_and_derived_selects_write_one_note ... ok
+test render::select::tests::clauses_keys_aliases_limits ... ok
+test render::select::tests::compound_arms_and_wrapping_are_pinned ... ok
+test render::select::tests::from_derived_tableless_and_empty_columns ... ok
+test render::select::tests::full_join_is_pinned ... ok
+test render::select::tests::join_on_chain_parentheses_are_pinned ... ok
+test render::select::tests::materialized_ctes_are_pinned ... ok
+test render::select::tests::row_locks_are_pinned ... ok
+test driver::slots::tests::disconnect_waits_for_leases_and_times_out ... ok
+test render::expr::tests::insert_shapes_snapshot ... ok
+test render::select::tests::subquery_arms_render ... ok
+test render::select::tests::where_chain_parentheses_are_pinned ... ok
+test render::select::tests::with_clauses_are_pinned ... ok
+test render::sql::tests::array_binds_fail_on_sqlite_before_writing ... ok
+test render::sql::tests::array_binds_go_out_as_text_under_a_cast ... ok
+test render::sql::tests::array_error_order_on_sqlite ... ok
+test render::sql::tests::array_text_forms ... ok
+test render::sql::tests::binds_only_sink_uses_the_provided_defaults ... ok
+test render::sql::tests::binds_only_writes_no_text ... ok
+test render::sql::tests::buffer_counts_sizes_and_defers_out_of_range ... ok
+test render::sql::tests::helpers_write_numbers_literals_lists ... ok
+test render::sql::tests::identifiers_quote_and_double ... ok
+test render::sql::tests::inline_sink_writes_text_and_literals ... ok
+test render::sql::tests::limit_and_offset_are_i64_binds ... ok
+test render::sql::tests::no_per_push_allocation_for_quoting ... ok
+test render::sql::tests::normalise_is_dialect_checked ... ok
+test render::sql::tests::owned_binds_normalise_like_borrowed_ones ... ok
+test render::sql::tests::placeholders_number_in_bind_order ... ok
+test render::sql::tests::placeholders_reach_seventy_thousand ... ok
+test render::sql::tests::scalar_binds_normalise_to_the_round_trip ... ok
+test render::sql::tests::tables_and_columns_split_schemas ... ok
+test render::sql::tests::unencodable_and_bad_elements_are_configuration_errors ... ok
+test render::sql::tests::with_capacity_reserves_both ... ok
+test types::registry::tests::a_later_override_replaces_and_args_reach_the_constructor ... ok
+test types::registry::tests::adapter_specific_beats_generic_and_override_false_yields ... ok
+test types::registry::tests::generic_and_adapter_specific_of_equal_rank_conflict ... ok
+test write::tests::a_plain_write_has_no_validation_to_run ... ok
+test write::tests::a_range_set_reads_the_row_back ... ok
+test write::tests::a_range_update_reads_its_row_back ... ok
+test write::tests::a_scoped_create_starts_from_the_scope ... ok
+test write::tests::a_strict_rule_fails_validation ... ok
+test write::tests::bulk_inserts_share_a_transaction_only_when_several ... ok
+test write::tests::bumped_matches_the_lock_column_width ... ok
+test write::tests::bumped_value_is_what_bumped_leaves ... ok
+test write::tests::equalities_take_only_this_tables_pins ... ok
+test write::tests::in_lists_take_only_this_tables_positive_lists ... ok
+test write::tests::kept_decimals_keeps_given_decimals_on_sqlite_only ... ok
+test write::tests::lock_expected_binds_the_lock_column_width ... ok
+test write::tests::protected_mode_refuses_only_an_encrypted_column ... ok
+test write::tests::saved_of_insert_reports_given_columns_only ... ok
+test write::tests::scope_condition_of_a_joined_scope_matches_the_single_key ... ok
+test write::tests::stamp_of_keeps_the_column_type ... ok
+test write::tests::updated_in_memory_applies_binds_and_the_bump ... ok
+test write::tests::updated_in_memory_refuses_what_it_cannot_work_out ... ok
+test render::expr::tests::twenty_thousand_seeded_trees_snapshot ... ok
+test render::select::tests::seeded_insert_selects_snapshot ... ok
+test render::select::tests::seeded_selects_snapshot ... ok
+
+failures:
+
+---- render::mut_tests::inline_binds_dialect_branches stdout ----
+
+thread 'render::mut_tests::inline_binds_dialect_branches' (21644) panicked at loco-orm/src/render/mod.rs:192:17:
+attempt to subtract with overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- render::mut_tests::inline_binds_past_the_end_is_an_error stdout ----
+
+thread 'render::mut_tests::inline_binds_past_the_end_is_an_error' (21645) panicked at loco-orm/src/render/mod.rs:192:17:
+attempt to subtract with overflow
+
+---- render::mut_tests::inline_binds_skips_placeholders_inside_quotes stdout ----
+
+thread 'render::mut_tests::inline_binds_skips_placeholders_inside_quotes' (21647) panicked at loco-orm/src/render/mod.rs:192:17:
+attempt to subtract with overflow
+
+---- render::mut_tests::inline_binds_sqlite_replaces_question_marks_in_order stdout ----
+
+thread 'render::mut_tests::inline_binds_sqlite_replaces_question_marks_in_order' (21648) panicked at loco-orm/src/render/mod.rs:192:17:
+attempt to subtract with overflow
+
+
+failures:
+    render::mut_tests::inline_binds_dialect_branches
+    render::mut_tests::inline_binds_past_the_end_is_an_error
+    render::mut_tests::inline_binds_skips_placeholders_inside_quotes
+    render::mut_tests::inline_binds_sqlite_replaces_question_marks_in_order
+
+test result: FAILED. 189 passed; 4 failed; 2 ignored; 0 measured; 0 filtered out; finished in 1.91s
+
+error: test failed, to rerun pass `-p loco-orm --lib`
+
+*** result: Failure(101)

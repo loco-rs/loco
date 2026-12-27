@@ -1,0 +1,20 @@
+error[E0308]: mismatched types
+ --> tests/ui/adapter_prevent_writes__test_doesnt_error_when_a_select_query_has_encoding_errors.rs:8:26
+  |
+8 |     let _ = raw::execute(b"SELECT '\xC8'");
+  |             ------------ ^^^^^^^^^^^^^^^^ expected `&str`, found `&[u8; 10]`
+  |             |
+  |             arguments to this function are incorrect
+  |
+  = note: expected reference `&str`
+             found reference `&'static [u8; 10]`
+note: function defined here
+ --> $WORKSPACE/loco-orm/src/raw.rs
+  |
+  | pub fn execute(text: &str) -> RawExecute {
+  |        ^^^^^^^
+help: consider removing the leading `b`
+  |
+8 -     let _ = raw::execute(b"SELECT '\xC8'");
+8 +     let _ = raw::execute("SELECT '\xC8'");
+  |

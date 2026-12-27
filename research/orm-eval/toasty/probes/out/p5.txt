@@ -1,0 +1,21 @@
+
+thread 'main' (625) panicked at probes/p5.rs:7:30:
+deferred field not loaded
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+   1: core::panicking::panic_fmt
+   2: core::option::expect_failed
+   3: <core::option::Option<&alloc::boxed::Box<bench_toasty::models::User>>>::expect
+   4: <toasty::schema::deferred::Deferred<bench_toasty::models::User>>::get
+   5: p5::main::{closure#0}
+   6: <tokio::runtime::park::CachedParkThread>::block_on::<p5::main::{closure#0}>::{closure#0}
+   7: <tokio::runtime::park::CachedParkThread>::block_on::<p5::main::{closure#0}>
+   8: <tokio::runtime::context::blocking::BlockingRegionGuard>::block_on::<p5::main::{closure#0}>
+   9: <tokio::runtime::scheduler::multi_thread::MultiThread>::block_on::<p5::main::{closure#0}>::{closure#0}
+  10: tokio::runtime::context::runtime::enter_runtime::<<tokio::runtime::scheduler::multi_thread::MultiThread>::block_on<p5::main::{closure#0}>::{closure#0}, core::result::Result<(), toasty_core::error::Error>>
+  11: <tokio::runtime::scheduler::multi_thread::MultiThread>::block_on::<p5::main::{closure#0}>
+  12: <tokio::runtime::runtime::Runtime>::block_on_inner::<p5::main::{closure#0}>
+  13: <tokio::runtime::runtime::Runtime>::block_on::<p5::main::{closure#0}>
+  14: p5::main
+  15: <fn() -> core::result::Result<(), toasty_core::error::Error> as core::ops::function::FnOnce<()>>::call_once
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.

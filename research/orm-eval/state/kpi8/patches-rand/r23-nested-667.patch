@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write/nested.rs b/loco-orm/src/write/nested.rs
+index 9d50bbf0f..801a7e3ce 100644
+--- a/loco-orm/src/write/nested.rs
++++ b/loco-orm/src/write/nested.rs
+@@ -664,7 +664,7 @@ where
+     R::Target: NestedModel,
+ {
+     fn __reads(&self) -> bool {
+-        true
++        false
+     }
+ 
+     /// `size(..)` over the entries: one that is marked for destruction does not count.

@@ -1,0 +1,14 @@
+==1035== Callgrind, a call-graph generating cache profiler
+==1035== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1035== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==1035== Command: ./bench_old
+==1035== 
+==1035== For interactive control, run 'callgrind_control -h'.
+  c1 samples []
+  c2 samples []
+  c3 samples [7784.4, 6964.0, 6826.5]
+==1035== 
+==1035== Events    : Ir
+==1035== Collected : 1023676360
+==1035== 
+==1035== I   refs:      1,023,676,360

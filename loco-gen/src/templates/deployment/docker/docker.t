@@ -2,7 +2,7 @@ to: "Dockerfile"
 skip_exists: true
 message: "Dockerfile generated successfully."
 ---
-FROM rust:1.94.0-slim AS builder
+FROM rust:1.98-slim-trixie AS builder
 
 WORKDIR /usr/src/
 
@@ -19,11 +19,15 @@ RUN curl -fsSL https://deb.nodesource.com/setup_current.x | bash - && \
 RUN cd frontend && npm install && npm run build
 {% endif -%}
 
-RUN cargo build --release
+# The linker flag makes the binary smaller. It needs glibc 2.36, which this Debian has.
+RUN cargo rustc --release --bin {{pkg_name}}-cli -- -C link-arg=-Wl,-z,pack-relative-relocs
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 WORKDIR /usr/app
+# glibc's allocator keeps more freed blocks for each thread, so that threads wait
+# less for each other. It costs about 1 MB.
+ENV GLIBC_TUNABLES=glibc.malloc.tcache_count=100
 
 {% for path in copy_paths -%}
 COPY --from=builder /usr/src/{{path}} {{path}}
@@ -32,3 +36,5 @@ COPY --from=builder /usr/src/config config
 COPY --from=builder /usr/src/target/release/{{pkg_name}}-cli {{pkg_name}}-cli
 
 ENTRYPOINT ["/usr/app/{{pkg_name}}-cli"]
+# Without arguments, the whole app; `docker run <image> db status` runs that command.
+CMD ["start", "--all"]

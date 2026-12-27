@@ -14,10 +14,10 @@ use serde::{
 ///   jwt:
 ///     secret: <your secret>
 ///     expiration: 604800 # 7 days
-///   # Signed cookies and the cookie session (`auth_session` feature).
+///   # Signed cookies and the cookie session (`auth` feature).
 ///   session:
 ///     secret: <a long random string>
-///   # Sign in with an OAuth2 provider (`auth_oauth` feature).
+///   # Sign in with an OAuth2 provider (`oauth` feature).
 ///   oauth:
 ///     providers:
 ///       github:
@@ -26,25 +26,53 @@ use serde::{
 /// ```
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct Auth {
+    /// How a request may say who it is, tried in order. Default `[session]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strategies: Option<Vec<AuthStrategy>>,
     /// JWT authentication config
     pub jwt: Option<JWT>,
     /// Signed cookies and the cookie-backed session. Read by the
-    /// `auth_session` feature; absent means development defaults.
+    /// `auth` feature; absent means development defaults.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<SessionConfig>,
-    /// `OAuth2` / `OpenID` Connect sign-in providers. Read by the `auth_oauth`
+    /// `OAuth2` / `OpenID` Connect sign-in providers. Read by the `oauth`
     /// feature.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oauth: Option<OAuthConfig>,
 }
 
+/// A way for a request to say who it is, behind the same `CurrentUser`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AuthStrategy {
+    /// The signed session cookie (`auth.session`).
+    Session,
+    /// A JSON web token at `auth.jwt.location`: the `Authorization: Bearer`
+    /// header unless configured.
+    Jwt,
+    /// An API key in the `Authorization: Bearer` header.
+    ApiKey,
+}
+
 /// The secret every signed cookie is keyed off when `auth.session.secret` is
 /// not set.
 ///
-/// Fine on a laptop; `cargo loco doctor --production` reports it, and
-/// a production app refuses to sign or read cookies with it.
+/// Fine on a laptop. A production app does not start with it, and
+/// `cargo loco doctor -e production` reports it.
 pub const DEV_SESSION_SECRET: &str =
     "loco-development-session-secret-do-not-use-in-production-0123456789";
+
+/// Whether `config` leaves `auth.session.secret` unset, empty or at
+/// [`DEV_SESSION_SECRET`].
+#[must_use]
+pub fn uses_default_session_secret(config: &super::Config) -> bool {
+    config
+        .auth
+        .as_ref()
+        .and_then(|a| a.session.as_ref())
+        .and_then(|s| s.secret.as_deref())
+        .is_none_or(|s| s.is_empty() || s == DEV_SESSION_SECRET)
+}
 
 /// Signed cookies and the cookie session, Rails' `secret_key_base` plus its
 /// cookie store.
@@ -53,12 +81,12 @@ pub const DEV_SESSION_SECRET: &str =
 /// auth:
 ///   session:
 ///     # Keys every signed cookie. Use 64+ random characters, e.g.
-///     # `openssl rand -base64 64`, and inject it from the environment.
+///     # `openssl rand -hex 64`, and inject it from the environment.
 ///     secret: <%= get_env(name="SESSION_SECRET") %>
 ///     # All optional:
 ///     cookie_name: loco_session
 ///     max_age: 2592000      # seconds; 30 days (cookie store only)
-///     secure: true          # default: true when `server.host` is https
+///     secure: true          # default: true in production, or when `server.host` is https
 ///     sign_in_path: /login  # where `CurrentUser` sends signed-out browsers
 ///     return_to_param: return_to     # the query parameter carrying the path back
 ///     navigational_formats: [html]   # requests redirected; the rest get 401
@@ -77,11 +105,12 @@ pub const DEV_SESSION_SECRET: &str =
 ///     # `store: redis` only. Defaults to the `cache` section's redis uri.
 ///     redis_uri: redis://127.0.0.1:6379
 /// ```
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 pub struct SessionConfig {
-    /// The key material for signed (and encrypted) cookies. Any length is
-    /// accepted (it is stretched with SHA-512); use at least 32 random
-    /// characters. Defaults to [`DEV_SESSION_SECRET`].
+    /// The key material for signed (and encrypted) cookies, stretched with
+    /// SHA-512. Defaults to [`DEV_SESSION_SECRET`] outside production.
+    /// Production does not start without a random one of at least 32
+    /// characters that the development and test configs do not hold.
     pub secret: Option<String>,
     /// Name of the session cookie. Default `loco_session`.
     pub cookie_name: Option<String>,
@@ -90,8 +119,8 @@ pub struct SessionConfig {
     /// days. Server-side stores use [`ttl`](Self::ttl) instead, and their
     /// session cookie has no `Max-Age`.
     pub max_age: Option<u64>,
-    /// Force the `Secure` cookie flag on or off. Default: on when
-    /// `server.host` starts with `https://`.
+    /// Force the `Secure` cookie flag on or off. Default: on in production,
+    /// and wherever `server.host` starts with `https://`.
     pub secure: Option<bool>,
     /// Where `CurrentUser` redirects a signed-out browser (a request in one
     /// of [`navigational_formats`](Self::navigational_formats)), with
@@ -132,6 +161,13 @@ pub struct SessionConfig {
     pub redis_uri: Option<String>,
 }
 
+/// The secrets do not show.
+impl std::fmt::Debug for SessionConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "SessionConfig", self)
+    }
+}
+
 /// Where [`SessionConfig::store`] keeps the session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -140,9 +176,9 @@ pub enum SessionStoreKind {
     /// from the server.
     #[default]
     Cookie,
-    /// A `loco_sessions` table in the app database (`with-db`).
+    /// A `loco_sessions` table in the app database (`sqlite` or `postgres`).
     Database,
-    /// Redis keys with a TTL (`cache_redis` feature).
+    /// Redis keys with a TTL (`redis` feature).
     Redis,
 }
 
@@ -160,8 +196,7 @@ impl SessionStoreKind {
 /// auth:
 ///   oauth:
 ///     # Public URL of the app, used to build each provider's callback URL
-///     # (`{base_url}/auth/{provider}/callback`). Default: `server.host`
-///     # plus `server.port`.
+///     # (`{base_url}/auth/{provider}/callback`). Default: `server.host`.
 ///     base_url: https://myapp.example.com
 ///     after_sign_in_path: /          # used when the link carried no return_to
 ///     after_sign_out_path: /
@@ -243,14 +278,16 @@ pub enum OAuthTokenAuth {
 
 /// One OAuth provider. Every URL is overridable, for GitHub Enterprise,
 /// self-hosted providers and tests against a fake server.
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 pub struct OAuthProviderConfig {
     /// The preset. Defaults from the provider's name (`github`, `google`);
     /// any other name needs `strategy: generic`.
     pub strategy: Option<OAuthStrategy>,
     /// OAuth client id.
+    #[serde(deserialize_with = "super::null_is_empty")]
     pub client_id: String,
     /// OAuth client secret.
+    #[serde(deserialize_with = "super::null_is_empty")]
     pub client_secret: String,
     /// Scopes to request. Defaults: GitHub `[read:user, user:email]`,
     /// Google and generic `[openid, email, profile]`.
@@ -284,16 +321,31 @@ pub struct OAuthProviderConfig {
     pub token_auth: Option<OAuthTokenAuth>,
 }
 
+/// The secrets do not show.
+impl std::fmt::Debug for OAuthProviderConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "OAuthProviderConfig", self)
+    }
+}
+
 /// JWT configuration structure.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct JWT {
     /// The location(s) where JWT tokens are expected to be found during
     /// authentication. Can be a single location or an array of locations.
     pub location: Option<JWTLocationConfig>,
-    /// The secret key For JWT token
+    /// The secret key for JWT tokens, in base64. Production refuses the same
+    /// ones as for [`SessionConfig::secret`].
     pub secret: String,
     /// The expiration time for authentication tokens
     pub expiration: u64,
+}
+
+/// The secrets do not show.
+impl std::fmt::Debug for JWT {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "JWT", self)
+    }
 }
 
 /// Defines the authentication mechanism for middleware.
@@ -301,7 +353,7 @@ pub struct JWT {
 /// This enum represents various ways to authenticate using JSON Web Tokens
 /// (JWT) within middleware.
 #[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(tag = "from")]
+#[serde(tag = "from", deny_unknown_fields)]
 pub enum JWTLocation {
     /// Authenticate using a Bearer token.
     Bearer,
@@ -374,6 +426,14 @@ mod tests {
 
     fn parse(yaml: &str) -> Result<JWTLocationConfig, serde_yaml::Error> {
         serde_yaml::from_str(yaml)
+    }
+
+    /// What `<%= get_env(name="GITHUB_CLIENT_ID", default="") %>` renders to.
+    #[test]
+    fn an_unset_oauth_client_does_not_stop_the_config() {
+        let config: OAuthProviderConfig =
+            serde_yaml::from_str("client_id: \nclient_secret: \n").expect("a null is empty");
+        assert_eq!((&*config.client_id, &*config.client_secret), ("", ""));
     }
 
     #[test]

@@ -1,0 +1,26 @@
+diff --git a/loco-orm/src/driver/sqlite.rs b/loco-orm/src/driver/sqlite.rs
+index e46456766..71f1bbc61 100644
+--- a/loco-orm/src/driver/sqlite.rs
++++ b/loco-orm/src/driver/sqlite.rs
+@@ -1473,13 +1473,15 @@ fn direct_params<'a>(binds: &'a [Bind]) -> Option<Vec<Param<'a>>> {
+ /// A statement that reads state of its connection (not of the database) must stay on the
+ /// connection sqlx would have given it.
+ fn reads_connection_state(sql: &str) -> bool {
++    const NEEDLES: [&[u8]; 3] = [b"last_insert_rowid", b"changes(", b"total_changes"];
+     let b = sql.as_bytes();
+-    ["last_insert_rowid", "changes(", "total_changes"]
+-        .iter()
+-        .any(|needle| {
+-            let n = needle.as_bytes();
+-            b.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n))
+-        })
++    // One pass: only a position starting with `l`, `c` or `t` can begin a needle.
++    (0..b.len()).any(|i| {
++        matches!(b[i] | 0x20, b'l' | b'c' | b't')
++            && NEEDLES
++                .iter()
++                .any(|n| b.get(i..i + n.len()).is_some_and(|w| w.eq_ignore_ascii_case(n)))
++    })
+ }
+ 
+ /// Set once a read asks for state of the writing connection (`last_insert_rowid()`).

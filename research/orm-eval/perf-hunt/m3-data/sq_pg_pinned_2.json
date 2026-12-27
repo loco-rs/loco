@@ -1,0 +1,16 @@
+{
+  "backend": "postgres",
+  "c10_pluck_100": 128.443485,
+  "c11_find_by_indexed": 83.22572360000001,
+  "c1_nested_includes_3level": 1077.25644,
+  "c2_has_many_through_includes": 783.4508249999999,
+  "c3_polymorphic_includes": 569.9450499999999,
+  "c4_scope_join": 308.347696,
+  "c5_insert_all_1k": 6716.291500000001,
+  "c6_update_all": 208.85333649999998,
+  "c7_delete_all_100": 1395.8304600000001,
+  "c8_count": 435.830136,
+  "c9_exists": 74.29907999999999,
+  "orm": "sqlx 0.9.1 (raw SQL, query_as + FromRow, grouping in Rust)",
+  "unit": "us/op (median of 5 runs); c5 and c7 are per batch (1000 rows / 100 rows)"
+}

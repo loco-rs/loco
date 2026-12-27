@@ -1,0 +1,66 @@
+name: "[loco-new:nightly]"
+
+# Every combination `loco new` offers. A pull request builds a sample of them
+# (`loco-new.yml`), because all of them take hours.
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+env:
+  RUST_TOOLCHAIN: stable
+
+jobs:
+  combinations:
+    # Forks inherit the schedule but not the reason to run it.
+    if: github.repository == 'loco-rs/loco'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # The tests with this in their name, one job for each database.
+        tests: [DBOption__Sqlite, DBOption__Postgres, DBOption__None, a_sign_in_added]
+
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Configure sccache
+        run: |
+          echo "RUSTC_WRAPPER=sccache" >> $GITHUB_ENV
+          echo "SCCACHE_GHA_ENABLED=true" >> $GITHUB_ENV
+
+      - name: Run sccache-cache
+        uses: mozilla-actions/sccache-action@v0.0.11
+
+      - name: Free Disk Space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+
+      - name: Start PostgreSQL and Redis
+        run: |
+          docker run -d -p 6379:6379 redis:7
+          docker run -d -p 5432:5432 -e POSTGRES_USER=loco -e POSTGRES_PASSWORD=loco --name pg postgres:16
+          timeout 60 sh -c 'until docker exec pg pg_isready -h localhost -U loco; do sleep 1; done'
+          echo "LOCO_TEST_POSTGRES_URL=postgres://loco:loco@localhost:5432" >> $GITHUB_ENV
+
+      - name: Run cargo test
+        run: cargo test --all-features --test mod -- --ignored --test-threads 1 ${{ matrix.tests }}
+        working-directory: ./loco-new
+        env:
+          LOCO_DEV_MODE_PATH: ${{ github.workspace }}
+          # NOTE NOTE NOTE: this is for optimizing build and may result in strange behavior
+          CARGO_TARGET_DIR: /tmp/shared-target

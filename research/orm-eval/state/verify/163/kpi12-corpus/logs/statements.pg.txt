@@ -1,0 +1,8 @@
+ok   ST01
+ok   ST02
+ok   ST03
+ok   ST04
+ok   ST05
+ok   ST06
+ok   ST07
+statements: 7 steps, 0 differences

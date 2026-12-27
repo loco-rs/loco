@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace insert_select -> Result<Statement> with Ok(Default::default())
+@@ -132,17 +132,17 @@
+ /// Render an `INSERT … SELECT`: the head and the SELECT are one writer (the SELECT may be
+ /// compound or carry a `WITH`; a count mismatch is a configuration error).
+ pub fn insert_select(
+     table: &'static str,
+     columns: &[&'static str],
+     select: &SelectAst,
+     dialect: Dialect,
+ ) -> Result<Statement> {
+-    dml::insert_select(table, columns, select, dialect)
++    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Render an `INSERT … SELECT … ON CONFLICT DO NOTHING`.
+ pub fn insert_select_ignore(
+     table: &'static str,
+     columns: &[&'static str],
+     select: &SelectAst,
+     dialect: Dialect,

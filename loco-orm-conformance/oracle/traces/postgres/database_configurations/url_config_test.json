@@ -1,0 +1,353 @@
+{
+  "file": "test/cases/database_configurations/url_config_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/database_configurations/url_config_test.rb::ActiveRecord::DatabaseConfigurations::UrlConfigTest#test_database_tasks_parsing",
+      "class": "ActiveRecord::DatabaseConfigurations::UrlConfigTest",
+      "name": "test_database_tasks_parsing",
+      "line": 44,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/url_config_test.rb::ActiveRecord::DatabaseConfigurations::UrlConfigTest#test_query_cache_parsing",
+      "class": "ActiveRecord::DatabaseConfigurations::UrlConfigTest",
+      "name": "test_query_cache_parsing",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 42,
+          "value": 42,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "forever",
+          "value": "forever",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/url_config_test.rb::ActiveRecord::DatabaseConfigurations::UrlConfigTest#test_replica_parsing",
+      "class": "ActiveRecord::DatabaseConfigurations::UrlConfigTest",
+      "name": "test_replica_parsing",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/url_config_test.rb::ActiveRecord::DatabaseConfigurations::UrlConfigTest#test_schema_dump_parsing",
+      "class": "ActiveRecord::DatabaseConfigurations::UrlConfigTest",
+      "name": "test_schema_dump_parsing",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "db/foo_schema.rb",
+          "value": "db/foo_schema.rb",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "schema.rb",
+          "value": "schema.rb",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/url_config_test.rb::ActiveRecord::DatabaseConfigurations::UrlConfigTest#test_seeds_parsing",
+      "class": "ActiveRecord::DatabaseConfigurations::UrlConfigTest",
+      "name": "test_seeds_parsing",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/url_config_test.rb::ActiveRecord::DatabaseConfigurations::UrlConfigTest#test_use_metadata_table_parsing",
+      "class": "ActiveRecord::DatabaseConfigurations::UrlConfigTest",
+      "name": "test_use_metadata_table_parsing",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

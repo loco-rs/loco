@@ -1,0 +1,561 @@
+diff --git a/loco-orm/tests/ui/a3_widen_not_assignable.stderr b/loco-orm/tests/ui/a3_widen_not_assignable.stderr
+index 091aaeaf0..0ffe6cd7e 100644
+--- a/loco-orm/tests/ui/a3_widen_not_assignable.stderr
++++ b/loco-orm/tests/ui/a3_widen_not_assignable.stderr
+@@ -8,14 +8,13 @@ error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `
+   |
+   = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `Expr<(), f64, Nullable>`
+   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+-help: the trait `loco_orm::expr::Operand<X, T>` is conditionally implemented for `Expr<S, U, N>`
++help: the trait `loco_orm::expr::Operand<X, T>` is implemented for `Expr<S, U, N>`
+  --> src/expr.rs
+   |
+   | / impl<X, S, U, T, N> Operand<X, T> for Expr<S, U, N>
+   | | where
+   | |     T: SqlType,
+   | |     U: PromoteTo<T>,
+-  | |        ------------ unsatisfied requirement introduced here: `f64: loco_orm::expr::PromoteTo<i32>`
+   | |     N: Nullability,
+   | |     X: IntoExpr<Type = T>,
+   | |__________________________^
+diff --git a/loco-orm/tests/ui/at_part_key.stderr b/loco-orm/tests/ui/at_part_key.stderr
+index 98dd011b2..9eaa010db 100644
+--- a/loco-orm/tests/ui/at_part_key.stderr
++++ b/loco-orm/tests/ui/at_part_key.stderr
+@@ -7,7 +7,7 @@ error[E0277]: cannot write column `post::__names::id` of `Post`: it has no sette
+   |             required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::col::WriteOk<Post, post::__names::id>` is not implemented for `loco_orm::col::Ro<loco_orm::Id<Post>, NotNull>`
+-help: the trait `loco_orm::write::Assignable` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
++help: the trait `loco_orm::write::Assignable` is implemented for `loco_orm::col::Col<M, L, G, J>`
+  --> src/col.rs
+   |
+   | / impl<M, L, const G: usize, const J: usize> crate::write::Assignable for Col<M, L, G, J>
+@@ -16,9 +16,7 @@ help: the trait `loco_orm::write::Assignable` is conditionally implemented for `
+   | |     L: 'static,
+   | |     M::Cols: Spec<G, J>,
+   | |     <M::Cols as Spec<G, J>>::Is: WriteOk<M, L>,
+-  | |__________________________________-------------^
+-  |                                    |
+-  |                                    unsatisfied requirement introduced here: `<<Post as Model>::Cols as loco_orm::col::Spec<0, 0>>::Is: loco_orm::col::WriteOk<Post, post::__names::id>`
++  | |_______________________________________________^
+   = note: required for `loco_orm::col::Col<Post, post::__names::id, 0, 0>` to implement `loco_orm::write::Assignable`
+ note: required by a bound in `loco_orm::Part::<M>::new`
+  --> src/query/compose.rs
+diff --git a/loco-orm/tests/ui/at_serialized_no_default.stderr b/loco-orm/tests/ui/at_serialized_no_default.stderr
+index c88abbd24..a0f48333f 100644
+--- a/loco-orm/tests/ui/at_serialized_no_default.stderr
++++ b/loco-orm/tests/ui/at_serialized_no_default.stderr
+@@ -4,7 +4,7 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
+ 11 | #[model(table = "topics")]
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
+    |
+-help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
++help: the trait `Column` is implemented for `loco_orm::col::Col<M, L, G, J>`
+   --> src/col.rs
+    |
+    | / impl<M, L, const G: usize, const J: usize> Column for Col<M, L, G, J>
+@@ -13,9 +13,7 @@ help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M,
+    | |     L: 'static,
+    | |     M::Cols: Spec<G, J>,
+    | |     <M::Cols as Spec<G, J>>::Is: ColSpec,
+-   | |__________________________________-------^
+-   |                                    |
+-   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 1>>::Is: loco_orm::col::ColSpec`
++   | |_________________________________________^
+    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+    = note: required for `loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>` to implement `loco_orm::col::ColSpec`
+    = note: required for `((loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>, loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
+@@ -38,7 +36,7 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
+ 11 | #[model(table = "topics")]
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
+    |
+-help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
++help: the trait `Column` is implemented for `loco_orm::col::Col<M, L, G, J>`
+   --> src/col.rs
+    |
+    | / impl<M, L, const G: usize, const J: usize> Column for Col<M, L, G, J>
+@@ -47,9 +45,7 @@ help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M,
+    | |     L: 'static,
+    | |     M::Cols: Spec<G, J>,
+    | |     <M::Cols as Spec<G, J>>::Is: ColSpec,
+-   | |__________________________________-------^
+-   |                                    |
+-   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 1>>::Is: loco_orm::col::ColSpec`
++   | |_________________________________________^
+    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+    = note: required for `loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>` to implement `loco_orm::col::ColSpec`
+    = note: required for `((loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>, loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
+@@ -72,15 +68,13 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
+ 14 |     pub content: Option<Serialized<NoDefault>>,
+    |                         ^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
+    |
+-help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized<T>`
++help: the trait `SqlType` is implemented for `loco_orm::Serialized<T>`
+   --> src/serialized.rs
+    |
+    | / impl<T> SqlType for Serialized<T>
+    | | where
+    | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+-   | |_______________________________________-------____________________________________________^
+-   |                                         |
+-   |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
++   | |__________________________________________________________________________________________^
+    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+ help: consider annotating `NoDefault` with `#[derive(Default)]`
+    |
+@@ -94,15 +88,13 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
+ 14 |     pub content: Option<Serialized<NoDefault>>,
+    |                         ^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
+    |
+-help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized<T>`
++help: the trait `SqlType` is implemented for `loco_orm::Serialized<T>`
+   --> src/serialized.rs
+    |
+    | / impl<T> SqlType for Serialized<T>
+    | | where
+    | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+-   | |_______________________________________-------____________________________________________^
+-   |                                         |
+-   |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
++   | |__________________________________________________________________________________________^
+    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+ note: required by a bound in `loco_orm::types::decode_nullable`
+   --> src/types.rs
+@@ -121,15 +113,13 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
+ 11 | #[model(table = "topics")]
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
+    |
+-help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized<T>`
++help: the trait `SqlType` is implemented for `loco_orm::Serialized<T>`
+   --> src/serialized.rs
+    |
+    | / impl<T> SqlType for Serialized<T>
+    | | where
+    | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+-   | |_______________________________________-------____________________________________________^
+-   |                                         |
+-   |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
++   | |__________________________________________________________________________________________^
+    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ help: consider annotating `NoDefault` with `#[derive(Default)]`
+@@ -147,7 +137,7 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
+ 14 | |     pub content: Option<Serialized<NoDefault>>,
+    | |_______________^ the trait `std::default::Default` is not implemented for `NoDefault`
+    |
+-help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
++help: the trait `Column` is implemented for `loco_orm::col::Col<M, L, G, J>`
+   --> src/col.rs
+    |
+    | / impl<M, L, const G: usize, const J: usize> Column for Col<M, L, G, J>
+@@ -156,9 +146,7 @@ help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M,
+    | |     L: 'static,
+    | |     M::Cols: Spec<G, J>,
+    | |     <M::Cols as Spec<G, J>>::Is: ColSpec,
+-   | |__________________________________-------^
+-   |                                    |
+-   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 1>>::Is: loco_orm::col::ColSpec`
++   | |_________________________________________^
+    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+    = note: required for `loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>` to implement `loco_orm::col::ColSpec`
+    = note: required for `((loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>, loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
+@@ -188,7 +176,7 @@ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfie
+ 14 | |     pub content: Option<Serialized<NoDefault>>,
+    | |_______________^ the trait `std::default::Default` is not implemented for `NoDefault`
+    |
+-help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
++help: the trait `Column` is implemented for `loco_orm::col::Col<M, L, G, J>`
+   --> src/col.rs
+    |
+    | / impl<M, L, const G: usize, const J: usize> Column for Col<M, L, G, J>
+@@ -197,9 +185,7 @@ help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M,
+    | |     L: 'static,
+    | |     M::Cols: Spec<G, J>,
+    | |     <M::Cols as Spec<G, J>>::Is: ColSpec,
+-   | |__________________________________-------^
+-   |                                    |
+-   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 1>>::Is: loco_orm::col::ColSpec`
++   | |_________________________________________^
+    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+    = note: required for `loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>` to implement `loco_orm::col::ColSpec`
+    = note: required for `((loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>, loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
+diff --git a/loco-orm/tests/ui/ax_key_other_model.stderr b/loco-orm/tests/ui/ax_key_other_model.stderr
+index dff9de08e..e02fa9ce7 100644
+--- a/loco-orm/tests/ui/ax_key_other_model.stderr
++++ b/loco-orm/tests/ui/ax_key_other_model.stderr
+@@ -9,8 +9,7 @@ error[E0308]: mismatched types
+    = note: expected struct `loco_orm::Key<Group, _, _>`
+               found struct `loco_orm::Key<Member, Settings, std::option::Option<std::string::String>>`
+ note: method defined here
+-  --> tests/ui/ax_key_other_model.rs:15:1
++  --> src/write/changeset.rs
+    |
+-15 | #[model(table = "groups")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++   |     fn will_save_change_to_key<T: Default, V: PartialEq>(
++   |        ^^^^^^^^^^^^^^^^^^^^^^^
+diff --git a/loco-orm/tests/ui/b7m_set_some_key.stderr b/loco-orm/tests/ui/b7m_set_some_key.stderr
+index 0c1b5cf0a..6c9b1f05b 100644
+--- a/loco-orm/tests/ui/b7m_set_some_key.stderr
++++ b/loco-orm/tests/ui/b7m_set_some_key.stderr
+@@ -7,7 +7,7 @@ error[E0277]: cannot write column `__names::id` of `Post`: it has no setter
+    |                                        required by a bound introduced by this call
+    |
+    = help: the trait `loco_orm::col::WriteOk<Post, __names::id>` is not implemented for `loco_orm::col::Ro<loco_orm::Id<Post>, NotNull>`
+-help: the trait `loco_orm::col::Settable` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
++help: the trait `loco_orm::col::Settable` is implemented for `loco_orm::col::Col<M, L, G, J>`
+   --> src/col.rs
+    |
+    | / impl<M, L, const G: usize, const J: usize> Settable for Col<M, L, G, J>
+@@ -16,9 +16,7 @@ help: the trait `loco_orm::col::Settable` is conditionally implemented for `loco
+    | |     L: 'static,
+    | |     M::Cols: Spec<G, J>,
+    | |     <M::Cols as Spec<G, J>>::Is: WriteOk<M, L>,
+-   | |__________________________________-------------^
+-   |                                    |
+-   |                                    unsatisfied requirement introduced here: `<<Post as Model>::Cols as loco_orm::col::Spec<0, 0>>::Is: loco_orm::col::WriteOk<Post, __names::id>`
++   | |_______________________________________________^
+    = note: required for `loco_orm::col::Col<Post, __names::id, 0, 0>` to implement `loco_orm::col::Settable`
+ note: required by a bound in `PostChanges::<T>::set_some`
+   --> tests/ui/b7m_set_some_key.rs:3:1
+diff --git a/loco-orm/tests/ui/ds_scope_filter_unjoined.stderr b/loco-orm/tests/ui/ds_scope_filter_unjoined.stderr
+index 824ed38da..40827fb5d 100644
+--- a/loco-orm/tests/ui/ds_scope_filter_unjoined.stderr
++++ b/loco-orm/tests/ui/ds_scope_filter_unjoined.stderr
+@@ -11,13 +11,11 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `Autho
+    |
+  8 | pub struct Author {
+    | ^^^^^^^^^^^^^^^^^
+-help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
++help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+   --> src/expr.rs
+    |
+    | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+-   | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-   |               |
+-   |               unsatisfied requirement introduced here: `Author: loco_orm::scope::Within<Post, _>`
++   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: required for `Cond<Author>` to implement `loco_orm::expr::IntoCond<Post, _>`
+ note: required by a bound in `Query::<M, S, L>::filter`
+   --> src/query.rs
+diff --git a/loco-orm/tests/ui/dy_association_changed_foreign_relation.stderr b/loco-orm/tests/ui/dy_association_changed_foreign_relation.stderr
+index 1e49028a0..d57c4b5a4 100644
+--- a/loco-orm/tests/ui/dy_association_changed_foreign_relation.stderr
++++ b/loco-orm/tests/ui/dy_association_changed_foreign_relation.stderr
+@@ -11,9 +11,8 @@ note: expected this to be `Post`
+   |
+   | pub struct Comment {
+   |            ^^^^^^^
+-note: required by a bound in `PostChanges::<OneRow>::association_changed`
+- --> tests/ui/support/models.rs
++note: required by a bound in `association_changed`
++ --> src/write/changeset.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `PostChanges::<OneRow>::association_changed`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |     fn association_changed<R: crate::load::Relation<Source = Self::Model>>(
++  |                                                     ^^^^^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetOne::association_changed`
+diff --git a/loco-orm/tests/ui/dy_rekey_many_rows.stderr b/loco-orm/tests/ui/dy_rekey_many_rows.stderr
+index 6ab66bdb5..204b5d466 100644
+--- a/loco-orm/tests/ui/dy_rekey_many_rows.stderr
++++ b/loco-orm/tests/ui/dy_rekey_many_rows.stderr
+@@ -1,4 +1,4 @@
+-error[E0599]: no method named `rekey` found for struct `PostChanges<ManyRows>` in the current scope
++error[E0599]: the method `rekey` exists for struct `PostChanges<ManyRows>`, but its trait bounds were not satisfied
+  --> tests/ui/dy_rekey_many_rows.rs:5:47
+   |
+ 5 |     let _ = Post::query().all_rows().change().rekey(Id::<Post>::new(1));
+@@ -7,9 +7,19 @@ error[E0599]: no method named `rekey` found for struct `PostChanges<ManyRows>` i
+  ::: tests/ui/support/models.rs
+   |
+   | #[model]
+-  | -------- method `rekey` not found for this struct
++  | -------- method `rekey` not found for this struct because it doesn't satisfy `<_ as ChangeSet>::Rows = OneRow` or `PostChanges<ManyRows>: ChangeSetOne`
+   |
+-help: there is a method `rekey_with` with a similar name
+-  |
+-5 |     let _ = Post::query().all_rows().change().rekey_with(Id::<Post>::new(1));
+-  |                                                    +++++
++  = note: the following trait bounds were not satisfied:
++          `<PostChanges<ManyRows> as ChangeSet>::Rows = OneRow`
++          which is required by `PostChanges<ManyRows>: ChangeSetOne`
++          `<&PostChanges<ManyRows> as ChangeSet>::Rows = OneRow`
++          which is required by `&PostChanges<ManyRows>: ChangeSetOne`
++          `&PostChanges<ManyRows>: ChangeSet`
++          which is required by `&PostChanges<ManyRows>: ChangeSetOne`
++          `<&mut PostChanges<ManyRows> as ChangeSet>::Rows = OneRow`
++          which is required by `&mut PostChanges<ManyRows>: ChangeSetOne`
++          `&mut PostChanges<ManyRows>: ChangeSet`
++          which is required by `&mut PostChanges<ManyRows>: ChangeSetOne`
++  = help: items from traits can only be used if the trait is implemented and in scope
++  = note: the following trait defines an item `rekey`, perhaps you need to implement it:
++          candidate #1: `ChangeSetOne`
+diff --git a/loco-orm/tests/ui/dy_rekey_wrong_key_type.stderr b/loco-orm/tests/ui/dy_rekey_wrong_key_type.stderr
+index e47b95c62..45e717df5 100644
+--- a/loco-orm/tests/ui/dy_rekey_wrong_key_type.stderr
++++ b/loco-orm/tests/ui/dy_rekey_wrong_key_type.stderr
+@@ -14,9 +14,8 @@ help: the trait `From<loco_orm::Id<User>>` is not implemented for `loco_orm::Id<
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `i64`, found `loco_orm::Id<User>`
+   = note: required for `loco_orm::Id<User>` to implement `Into<loco_orm::Id<Post>>`
+-note: required by a bound in `PostChanges::<OneRow>::rekey`
+- --> tests/ui/support/models.rs
++note: required by a bound in `rekey`
++ --> src/write/changeset.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `PostChanges::<OneRow>::rekey`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |     fn rekey(self, key: impl Into<<Self::Model as Keyed>::Key>) -> Self {
++  |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetOne::rekey`
+diff --git a/loco-orm/tests/ui/ep_eager_filter_outside_tree.stderr b/loco-orm/tests/ui/ep_eager_filter_outside_tree.stderr
+index 50a6baa7f..e31764239 100644
+--- a/loco-orm/tests/ui/ep_eager_filter_outside_tree.stderr
++++ b/loco-orm/tests/ui/ep_eager_filter_outside_tree.stderr
+@@ -11,13 +11,11 @@ help: the trait `loco_orm::scope::Within<(Shop, loco_orm::scope::Opt<Item>, loco
+    |
+ 28 | pub struct Note {
+    | ^^^^^^^^^^^^^^^
+-help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
++help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+   --> src/expr.rs
+    |
+    | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+-   | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-   |               |
+-   |               unsatisfied requirement introduced here: `Note: loco_orm::scope::Within<(Shop, loco_orm::scope::Opt<Item>, loco_orm::scope::Opt<Tag>), _>`
++   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: required for `Cond<Note>` to implement `loco_orm::expr::IntoCond<(Shop, loco_orm::scope::Opt<Item>, loco_orm::scope::Opt<Tag>), _>`
+ note: required by a bound in `Query::<M, S, L>::filter`
+   --> src/query.rs
+diff --git a/loco-orm/tests/ui/kq_cascade_belongs_to.stderr b/loco-orm/tests/ui/kq_cascade_belongs_to.stderr
+index a4fd2ea74..637edcfe9 100644
+--- a/loco-orm/tests/ui/kq_cascade_belongs_to.stderr
++++ b/loco-orm/tests/ui/kq_cascade_belongs_to.stderr
+@@ -11,9 +11,9 @@ help: the trait `loco_orm::write::Owns` is not implemented for `kid::owner`
+    |
+  9 | #[model(table = "ui_kids")]
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-note: required by a bound in `KidChanges::<OneRow>::cascade`
+-  --> tests/ui/kq_cascade_belongs_to.rs:9:1
++note: required by a bound in `cascade`
++  --> src/write/changeset.rs
+    |
+- 9 | #[model(table = "ui_kids")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `KidChanges::<OneRow>::cascade`
++   |     fn cascade<R: crate::load::Relation<Source = Self::Model> + super::assoc::Owns>(
++   |                                                                 ^^^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetOne::cascade`
+    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+diff --git a/loco-orm/tests/ui/kq_cascade_through.stderr b/loco-orm/tests/ui/kq_cascade_through.stderr
+index 4dee55bda..1274755cb 100644
+--- a/loco-orm/tests/ui/kq_cascade_through.stderr
++++ b/loco-orm/tests/ui/kq_cascade_through.stderr
+@@ -19,9 +19,9 @@ help: the following other types implement trait `loco_orm::write::Owns`
+ ...
+ 11 | #[model(table = "ui_kids")]
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `kid::grandkids`
+-note: required by a bound in `OwnerChanges::<OneRow>::cascade`
+-  --> tests/ui/kq_cascade_through.rs:4:1
++note: required by a bound in `cascade`
++  --> src/write/changeset.rs
+    |
+- 4 | #[model(table = "ui_owners")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `OwnerChanges::<OneRow>::cascade`
++   |     fn cascade<R: crate::load::Relation<Source = Self::Model> + super::assoc::Owns>(
++   |                                                                 ^^^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetOne::cascade`
+    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+diff --git a/loco-orm/tests/ui/p1_arithmetic_operand.stderr b/loco-orm/tests/ui/p1_arithmetic_operand.stderr
+index fb5bbb62c..0faaac76f 100644
+--- a/loco-orm/tests/ui/p1_arithmetic_operand.stderr
++++ b/loco-orm/tests/ui/p1_arithmetic_operand.stderr
+@@ -5,13 +5,11 @@ error[E0277]: `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` cannot be c
+   |                         ^ expected a number of the same type, or a decimal, `f64` or integer to promote
+   |
+   = help: the trait `loco_orm::expr::ArithRhs<loco_orm::col::Col<Post, post::__names::votes, 0, 4>>` is not implemented for `&str`
+-help: the trait `loco_orm::expr::ArithRhs<X>` is conditionally implemented for `&str`
++help: the trait `loco_orm::expr::ArithRhs<X>` is implemented for `&str`
+  --> src/expr.rs
+   |
+   |               impl<X: IntoExpr<Type = $t>> ArithRhs<X> for $v {
+-  |               ^^^^^^^^^^^^^^^^^---------^^^^^^^^^^^^^^^^^^^^^
+-  |                                |
+-  |                                unsatisfied requirement introduced here: `<loco_orm::col::Col<Post, post::__names::votes, 0, 4> as loco_orm::expr::IntoExpr>::Type == std::string::String`
++  |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ ...
+   | / arith_values! {
+   | |     bool => [bool];
+diff --git a/loco-orm/tests/ui/p3_and_unjoined.stderr b/loco-orm/tests/ui/p3_and_unjoined.stderr
+index b2eed41b8..fd0f227df 100644
+--- a/loco-orm/tests/ui/p3_and_unjoined.stderr
++++ b/loco-orm/tests/ui/p3_and_unjoined.stderr
+@@ -5,13 +5,11 @@ error[E0277]: `(Post, User)` is not part of this query (scope `Post`); join it o
+   |                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this condition or expression reads `(Post, User)`, which the query does not
+   |
+   = help: the trait `loco_orm::scope::Within<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>` is not implemented for `(Post, User)`
+-help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
++help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+  --> src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+-  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-  |               |
+-  |               unsatisfied requirement introduced here: `(Post, User): loco_orm::scope::Within<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>`
++  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Cond<(Post, User)>` to implement `loco_orm::expr::IntoCond<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>`
+ note: required by a bound in `Query::<M, S, L>::filter`
+  --> src/query.rs
+diff --git a/loco-orm/tests/ui/p3_any_scope.stderr b/loco-orm/tests/ui/p3_any_scope.stderr
+index 65d7c5395..6c428212e 100644
+--- a/loco-orm/tests/ui/p3_any_scope.stderr
++++ b/loco-orm/tests/ui/p3_any_scope.stderr
+@@ -11,13 +11,11 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
+   |
+   | pub struct User {
+   | ^^^^^^^^^^^^^^^
+-help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
++help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+  --> src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+-  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-  |               |
+-  |               unsatisfied requirement introduced here: `User: loco_orm::scope::Within<Post, _>`
++  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Cond<User>` to implement `loco_orm::expr::IntoCond<Post, _>`
+ note: required by a bound in `loco_orm::RelationOps::any`
+  --> src/load.rs
+diff --git a/loco-orm/tests/ui/p3_column_pair_unjoined.stderr b/loco-orm/tests/ui/p3_column_pair_unjoined.stderr
+index cda03617b..31b643a57 100644
+--- a/loco-orm/tests/ui/p3_column_pair_unjoined.stderr
++++ b/loco-orm/tests/ui/p3_column_pair_unjoined.stderr
+@@ -5,13 +5,11 @@ error[E0277]: `(Post, User)` is not part of this query (scope `Post`); join it o
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^ this condition or expression reads `(Post, User)`, which the query does not
+   |
+   = help: the trait `loco_orm::scope::Within<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>` is not implemented for `(Post, User)`
+-help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
++help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+  --> src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+-  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-  |               |
+-  |               unsatisfied requirement introduced here: `(Post, User): loco_orm::scope::Within<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>`
++  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Cond<(Post, User)>` to implement `loco_orm::expr::IntoCond<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>`
+ note: required by a bound in `loco_orm::Model::filter`
+  --> src/model.rs
+diff --git a/loco-orm/tests/ui/p3_filter_unjoined.stderr b/loco-orm/tests/ui/p3_filter_unjoined.stderr
+index 0f4d2083e..20be03c6e 100644
+--- a/loco-orm/tests/ui/p3_filter_unjoined.stderr
++++ b/loco-orm/tests/ui/p3_filter_unjoined.stderr
+@@ -11,13 +11,11 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
+   |
+   | pub struct User {
+   | ^^^^^^^^^^^^^^^
+-help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
++help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+  --> src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+-  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-  |               |
+-  |               unsatisfied requirement introduced here: `User: loco_orm::scope::Within<Post, _>`
++  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Cond<User>` to implement `loco_orm::expr::IntoCond<Post, _>`
+ note: required by a bound in `loco_orm::Model::filter`
+  --> src/model.rs
+diff --git a/loco-orm/tests/ui/p3_find_by_unjoined.stderr b/loco-orm/tests/ui/p3_find_by_unjoined.stderr
+index c5618a2f1..b02a9023b 100644
+--- a/loco-orm/tests/ui/p3_find_by_unjoined.stderr
++++ b/loco-orm/tests/ui/p3_find_by_unjoined.stderr
+@@ -11,13 +11,11 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
+   |
+   | pub struct User {
+   | ^^^^^^^^^^^^^^^
+-help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
++help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+  --> src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+-  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-  |               |
+-  |               unsatisfied requirement introduced here: `User: loco_orm::scope::Within<Post, _>`
++  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Cond<User>` to implement `loco_orm::expr::IntoCond<Post, _>`
+ note: required by a bound in `find_by`
+  --> src/model.rs
+@@ -39,13 +37,11 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
+   |
+   | pub struct User {
+   | ^^^^^^^^^^^^^^^
+-help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
++help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+  --> src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+-  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-  |               |
+-  |               unsatisfied requirement introduced here: `User: loco_orm::scope::Within<Post, _>`
++  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Cond<User>` to implement `loco_orm::expr::IntoCond<Post, _>`
+ note: required by a bound in `find_by`
+  --> src/model.rs
+@@ -67,13 +63,11 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
+   |
+   | pub struct User {
+   | ^^^^^^^^^^^^^^^
+-help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
++help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+  --> src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+-  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-  |               |
+-  |               unsatisfied requirement introduced here: `User: loco_orm::scope::Within<Post, _>`
++  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Cond<User>` to implement `loco_orm::expr::IntoCond<Post, _>`
+ note: required by a bound in `find_by`
+  --> src/model.rs
+diff --git a/loco-orm/tests/ui/p3_loaded_filter_scope.stderr b/loco-orm/tests/ui/p3_loaded_filter_scope.stderr
+index 348523a2c..8f7c0bfd4 100644
+--- a/loco-orm/tests/ui/p3_loaded_filter_scope.stderr
++++ b/loco-orm/tests/ui/p3_loaded_filter_scope.stderr
+@@ -11,13 +11,11 @@ help: the trait `loco_orm::scope::Within<Comment, _>` is not implemented for `Po
+   |
+   | pub struct Post {
+   | ^^^^^^^^^^^^^^^
+-help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
++help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+  --> src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+-  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-  |               |
+-  |               unsatisfied requirement introduced here: `Post: loco_orm::scope::Within<Comment, _>`
++  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Cond<Post>` to implement `loco_orm::expr::IntoCond<Comment, _>`
+ note: required by a bound in `loco_orm::RelationOps::filter`
+  --> src/load.rs
+diff --git a/loco-orm/tests/ui/p3_query_filter_unjoined.stderr b/loco-orm/tests/ui/p3_query_filter_unjoined.stderr
+index d4820eaef..fad9d4b11 100644
+--- a/loco-orm/tests/ui/p3_query_filter_unjoined.stderr
++++ b/loco-orm/tests/ui/p3_query_filter_unjoined.stderr
+@@ -11,13 +11,11 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
+   |
+   | pub struct User {
+   | ^^^^^^^^^^^^^^^
+-help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
++help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+  --> src/expr.rs
+   |
+   | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+-  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-  |               |
+-  |               unsatisfied requirement introduced here: `User: loco_orm::scope::Within<Post, _>`
++  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Cond<User>` to implement `loco_orm::expr::IntoCond<Post, _>`
+ note: required by a bound in `Query::<M, S, L>::filter`
+  --> src/query.rs

@@ -1,0 +1,12 @@
+ok   V01
+ok   V02
+ok   V03
+ok   V04
+ok   V05
+ok   V06
+ok   V07
+ok   V08
+ok   V09
+ok   V10
+ok   V11
+validatesx3: 11 steps, 0 differences

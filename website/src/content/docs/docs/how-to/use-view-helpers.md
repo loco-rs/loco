@@ -14,10 +14,11 @@ Loco ships the Rails text helpers. Each one is a Tera filter, available in every
 | `time_ago_in_words(t)` | `t \| time_ago_in_words` | `helpers::time_ago_in_words(t, false)` |
 | `distance_of_time_in_words(a, b)` | `a \| distance_of_time_in_words(to=b)` | `helpers::distance_of_time_in_words(a, b, false)` |
 | `pluralize(n, "person")` | `n \| pluralize(word="person")` | `helpers::pluralize(n, "person", None)` |
+| `post.settings.to_json` | `post.settings \| to_json` | `serde_json::to_string(&post.settings)` |
 | `names.to_sentence` | `names \| to_sentence` | `helpers::to_sentence(&names)` |
 | `22.ordinalize` | `22 \| ordinalize` | `helpers::ordinalize(22)` |
 | `number_with_delimiter(n)` | `n \| number_with_delimiter` | `helpers::number_with_delimiter(n)` |
-| `number_to_human(n)` | `n \| number_to_human` | `helpers::number_to_human(n)` |
+| `number_to_human(n)` | `n \| number_to_human` | `helpers::number_to_human(n)` (an `f64`) |
 
 ## 1. Times
 
@@ -28,7 +29,7 @@ Took {{ job.started_at | distance_of_time_in_words(to=job.finished_at) }}
 
 renders `Posted 3 days ago` and `Took about 2 hours`. Like Rails, the helper does not add "ago" — the template does, so the same filter works for "in 3 days".
 
-The value can be anything a model serializes a time to: an RFC 3339 string (`DateTime<Utc>`, `DateTimeWithTimeZone`), a naive date-time string (read as UTC), a date (midnight UTC), or an integer of Unix seconds. Anything else is a render error that names the filter.
+The value can be anything a model serializes a time to: an RFC 3339 string (`Timestamp`, any `DateTime` with a zone), a naive date-time string (read as UTC), a date (midnight UTC), or an integer of Unix seconds. Anything else is a render error that names the filter.
 
 Keyword arguments:
 

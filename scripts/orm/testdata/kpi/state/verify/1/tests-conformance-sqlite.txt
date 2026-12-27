@@ -1,0 +1,6 @@
+running 3 tests
+test arel::x::arel__x__test_a1 ... ok
+test associations::a::associations__a__test_p1 ... ok
+test associations::a::associations__a__test_p2 ... FAILED
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored

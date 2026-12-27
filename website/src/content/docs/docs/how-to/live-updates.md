@@ -30,6 +30,8 @@ Take `TurboStreamRequest` to learn whether the request came from Turbo. Answer T
 use loco_rs::controller::turbo::{TurboStream, TurboStreamRequest};
 use loco_rs::prelude::*;
 
+use crate::{controllers::posts::PostParams, models::post::Post, views::posts::PostView};
+
 #[debug_handler]
 async fn create(
     State(ctx): State<AppContext>,
@@ -37,7 +39,8 @@ async fn create(
     turbo: TurboStreamRequest,
     Form(params): Form<PostParams>,
 ) -> Result<Response> {
-    let post = posts::Model::create_from(&ctx.db, &params).await?;
+    // `create_from` is your own method on `impl Post`; render through the view, not the model.
+    let post = PostView::new(&Post::create_from(&params).await?);
 
     if turbo.0 {
         let stream = TurboStream::prepend("posts", "")
@@ -108,15 +111,17 @@ Add a route that returns the SSE stream:
 use loco_rs::controller::turbo::Broadcaster;
 
 #[debug_handler]
-async fn posts_stream(State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn posts_stream(State(ctx): State<AppContext>) -> Result<Response> {
     Ok(Broadcaster::from_store(&ctx.shared_store)?
         .sse("posts")
         .into_response())
 }
 
-pub fn routes() -> Routes {
-    Routes::new().prefix("streams").add("/posts", get(posts_stream))
-}
+```
+
+```rust
+// src/routes.rs, in `draw`
+routes.get("/streams/posts", controllers::streams::posts_stream);
 ```
 
 Then add a source element to the page that should receive updates:
@@ -135,30 +140,51 @@ The connection stays open, and the stream sends a keep-alive comment every 15 se
 Anything holding an `AppContext` can broadcast. In a handler, render the fragment with the `ViewEngine` you already extract:
 
 ```rust
+use loco_rs::controller::turbo::{Broadcaster, TurboStream};
+
 let stream = TurboStream::prepend("posts", "")
-    .render(&v, "posts/_post.html", data!({ "post": post }))?;
+    .render(&v, "posts/_post.html", data!({ "post": PostView::new(&post) }))?;
 Broadcaster::from_store(&ctx.shared_store)?.broadcast("posts", stream);
 ```
 
 Model methods and workers have no `ViewEngine` extractor. To render there, put a copy of the view engine in the shared store where you build it, in your view-engine initializer:
 
 ```rust
-async fn after_routes(&self, router: AxumRouter, ctx: &AppContext) -> Result<AxumRouter> {
-    let tera_engine = engines::TeraView::build()?;
-    ctx.shared_store.insert(tera_engine.clone());
-    Ok(router.layer(Extension(ViewEngine::from(tera_engine))))
+use async_trait::async_trait;
+use axum::{Extension, Router as AxumRouter};
+use loco_rs::{
+    app::{AppContext, Initializer},
+    controller::views::{engines, ViewEngine},
+    Result,
+};
+
+pub struct ViewEngineInitializer;
+
+#[async_trait]
+impl Initializer for ViewEngineInitializer {
+    fn name(&self) -> String {
+        "view-engine".to_string()
+    }
+
+    async fn after_routes(&self, router: AxumRouter, ctx: &AppContext) -> Result<AxumRouter> {
+        let tera_engine = engines::TeraView::build()?;
+        ctx.shared_store.insert(tera_engine.clone());
+        Ok(router.layer(Extension(ViewEngine::from(tera_engine))))
+    }
 }
 ```
 
 Then read it back next to the broadcaster:
 
 ```rust
+use loco_rs::controller::views::engines;
+
 let v = ctx
     .shared_store
     .get::<engines::TeraView>()
     .ok_or_else(|| Error::string("no view engine in the shared store"))?;
 let stream = TurboStream::prepend("posts", "")
-    .render(&v, "posts/_post.html", data!({ "post": post }))?;
+    .render(&v, "posts/_post.html", data!({ "post": PostView::new(&post) }))?;
 Broadcaster::from_store(&ctx.shared_store)?.broadcast("posts", stream);
 ```
 
@@ -169,6 +195,8 @@ Or skip the view and pass markup you trust straight to `TurboStream::prepend("po
 A browser that falls more than the buffer size behind gets a `refresh` instead of the messages it missed, so the page reloads its state.
 
 When the server shuts down, the default `Hooks::serve` ends every open stream after `on_shutdown` runs, so connected browsers do not keep the server from stopping. Turbo reconnects when the server is back. If you override `serve`, call `Broadcaster::from_store(&ctx.shared_store)?.shutdown()` in your shutdown path.
+
+A stream may be quiet for as long as it likes; `server.timeouts` does not close it. Every open page is one connection, so count them in if you set `server.max_connections`.
 
 ## Limitations
 

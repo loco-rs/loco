@@ -1,0 +1,17 @@
+error[E0507]: cannot move out of `*relation` which is behind a shared reference
+  --> tests/ui/relations__test_relations_with_cached_arel_can_t_be_mutated_internal_api.rs:13:13
+   |
+13 |     let _ = relation.limit(5);
+   |             ^^^^^^^^ -------- `*relation` moved due to this method call
+   |             |
+   |             move occurs because `*relation` has type `loco_orm::Query<Post>`, which does not implement the `Copy` trait
+   |
+note: `loco_orm::Query::<M, S, L>::limit` takes ownership of the receiver `self`, which moves `*relation`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub const fn limit(mut self, n: u64) -> Self {
+   |                            ^^^^
+help: consider cloning the value if the performance cost is acceptable
+   |
+13 |     let _ = relation.clone().limit(5);
+   |                     ++++++++

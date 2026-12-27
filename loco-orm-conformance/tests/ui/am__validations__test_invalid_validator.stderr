@@ -1,0 +1,5 @@
+error[E0425]: cannot find value `i_dont_exist` in this scope
+ --> tests/ui/am__validations__test_invalid_validator.rs:5:40
+  |
+5 | #[model(primary_key = none, validate = i_dont_exist)]
+  |                                        ^^^^^^^^^^^^ not found in this scope

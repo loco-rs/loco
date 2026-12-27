@@ -1,0 +1,3 @@
+side  errs  codes  file
+test     1  E0277  loco-orm-conformance/crates/ar3/src/../../../src/ar/assoc/t3.rs
+total: 0 impl errors, 1 test errors in 1 files

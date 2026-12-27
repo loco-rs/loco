@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace && with || in drop_unused_left_joins
+@@ -93,17 +93,17 @@
+ /// A `LEFT JOIN` nothing else in the id select names cannot change which ids it returns, so it
+ /// is dropped (Rails keeps it only when a `where`, `order` or `having` reads the joined table).
+ /// The check is textual over the debug form, so it errs towards keeping the join.
+ fn drop_unused_left_joins(ast: &mut SelectAst) {
+     let used = format!("{:?}{:?}{:?}", ast.filter, ast.order, ast.having);
+     let mut kept: Vec<crate::ast::JoinAst> = Vec::new();
+     for (at, join) in ast.joins.iter().enumerate() {
+         let name = join.alias.unwrap_or(join.table);
+-        let plain = join.left && join.source.is_none() && !join.lateral;
++        let plain = join.left || /* ~ changed by cargo-mutants ~ */ join.source.is_none() && !join.lateral;
+         let named = format!("{name:?}");
+         let by_join = ast
+             .joins
+             .iter()
+             .enumerate()
+             .any(|(i, j)| i != at && format!("{:?}", j.on).contains(&named));
+         if !plain || used.contains(&named) || by_join {
+             kept.push(join.clone());

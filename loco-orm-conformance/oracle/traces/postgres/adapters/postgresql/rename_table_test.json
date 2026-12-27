@@ -1,0 +1,429 @@
+{
+  "file": "test/cases/adapters/postgresql/rename_table_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/rename_table_test.rb::PostgresqlRenameTableTest#test_renaming_a_table_also_renames_the_primary_key_index",
+      "class": "PostgresqlRenameTableTest",
+      "name": "test_renaming_a_table_also_renames_the_primary_key_index",
+      "line": 24,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_changes",
+          "at": 27,
+          "expected": {
+            "args": [
+              {
+                "__proc": 50
+              }
+            ],
+            "from": 1,
+            "to": 0
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute_equal",
+              "value": 1
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute_equal",
+              "value": 0
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"before_rename\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"before_rename\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "SELECT 1 FROM \"pg_index\"\n  JOIN \"pg_class\" ON \"pg_index\".\"indexrelid\" = \"pg_class\".\"oid\"\n  WHERE \"pg_class\".\"relname\" = 'before_rename_pkey'\n",
+              "name": null
+            },
+            {
+              "sql": "SELECT 1 FROM \"pg_index\"\n  JOIN \"pg_class\" ON \"pg_index\".\"indexrelid\" = \"pg_class\".\"oid\"\n  WHERE \"pg_class\".\"relname\" = 'after_rename_pkey'\n",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"before_rename\" RENAME TO \"after_rename\"",
+              "name": null
+            },
+            {
+              "sql": "ALTER INDEX \"before_rename_pkey\" RENAME TO \"after_rename_pkey\"",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"public\".\"before_rename_id_seq\" RENAME TO \"after_rename_id_seq\"",
+              "name": null
+            },
+            {
+              "sql": "SELECT 1 FROM \"pg_index\"\n  JOIN \"pg_class\" ON \"pg_index\".\"indexrelid\" = \"pg_class\".\"oid\"\n  WHERE \"pg_class\".\"relname\" = 'after_rename_pkey'\n",
+              "name": null
+            },
+            {
+              "sql": "SELECT 1 FROM \"pg_index\"\n  JOIN \"pg_class\" ON \"pg_index\".\"indexrelid\" = \"pg_class\".\"oid\"\n  WHERE \"pg_class\".\"relname\" = 'before_rename_pkey'\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/rename_table_test.rb::PostgresqlRenameTableTest#test_renaming_a_table_also_renames_the_primary_key_sequence",
+      "class": "PostgresqlRenameTableTest",
+      "name": "test_renaming_a_table_also_renames_the_primary_key_sequence",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "after_rename_id_seq",
+          "value": "after_rename_id_seq",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"before_rename\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"before_rename\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"before_rename\" RENAME TO \"after_rename\"",
+              "name": null
+            },
+            {
+              "sql": "ALTER INDEX \"before_rename_pkey\" RENAME TO \"after_rename_pkey\"",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"public\".\"before_rename_id_seq\" RENAME TO \"after_rename_id_seq\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/rename_table_test.rb::PostgresqlRenameTableTest#test_renaming_a_table_with_uuid_primary_key_and_gen_random_uuid()_default_also_renames_the_primary_key_index",
+      "class": "PostgresqlRenameTableTest",
+      "name": "test_renaming_a_table_with_uuid_primary_key_and_gen_random_uuid()_default_also_renames_the_primary_key_index",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_changes",
+          "at": 43,
+          "expected": {
+            "args": [
+              {
+                "__proc": 50
+              }
+            ],
+            "from": 1,
+            "to": 0
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute_equal",
+              "value": 1
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute_equal",
+              "value": 0
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"before_rename\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"before_rename\" (\"id\" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "SELECT 1 FROM \"pg_index\"\n  JOIN \"pg_class\" ON \"pg_index\".\"indexrelid\" = \"pg_class\".\"oid\"\n  WHERE \"pg_class\".\"relname\" = 'before_rename_pkey'\n",
+              "name": null
+            },
+            {
+              "sql": "SELECT 1 FROM \"pg_index\"\n  JOIN \"pg_class\" ON \"pg_index\".\"indexrelid\" = \"pg_class\".\"oid\"\n  WHERE \"pg_class\".\"relname\" = 'after_rename_pkey'\n",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"before_rename\" RENAME TO \"after_rename\"",
+              "name": null
+            },
+            {
+              "sql": "ALTER INDEX \"before_rename_pkey\" RENAME TO \"after_rename_pkey\"",
+              "name": null
+            },
+            {
+              "sql": "SELECT 1 FROM \"pg_index\"\n  JOIN \"pg_class\" ON \"pg_index\".\"indexrelid\" = \"pg_class\".\"oid\"\n  WHERE \"pg_class\".\"relname\" = 'after_rename_pkey'\n",
+              "name": null
+            },
+            {
+              "sql": "SELECT 1 FROM \"pg_index\"\n  JOIN \"pg_class\" ON \"pg_index\".\"indexrelid\" = \"pg_class\".\"oid\"\n  WHERE \"pg_class\".\"relname\" = 'before_rename_pkey'\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/rename_table_test.rb::PostgresqlRenameTableTest#test_renaming_a_table_with_uuid_primary_key_and_uuid_generate_v4()_default_also_renames_the_primary_key_index",
+      "class": "PostgresqlRenameTableTest",
+      "name": "test_renaming_a_table_with_uuid_primary_key_and_uuid_generate_v4()_default_also_renames_the_primary_key_index",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_changes",
+          "at": 35,
+          "expected": {
+            "args": [
+              {
+                "__proc": 50
+              }
+            ],
+            "from": 1,
+            "to": 0
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute_equal",
+              "value": 1
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute_equal",
+              "value": 0
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"before_rename\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"before_rename\" (\"id\" uuid DEFAULT uuid_generate_v4() NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "SELECT 1 FROM \"pg_index\"\n  JOIN \"pg_class\" ON \"pg_index\".\"indexrelid\" = \"pg_class\".\"oid\"\n  WHERE \"pg_class\".\"relname\" = 'before_rename_pkey'\n",
+              "name": null
+            },
+            {
+              "sql": "SELECT 1 FROM \"pg_index\"\n  JOIN \"pg_class\" ON \"pg_index\".\"indexrelid\" = \"pg_class\".\"oid\"\n  WHERE \"pg_class\".\"relname\" = 'after_rename_pkey'\n",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"before_rename\" RENAME TO \"after_rename\"",
+              "name": null
+            },
+            {
+              "sql": "ALTER INDEX \"before_rename_pkey\" RENAME TO \"after_rename_pkey\"",
+              "name": null
+            },
+            {
+              "sql": "SELECT 1 FROM \"pg_index\"\n  JOIN \"pg_class\" ON \"pg_index\".\"indexrelid\" = \"pg_class\".\"oid\"\n  WHERE \"pg_class\".\"relname\" = 'after_rename_pkey'\n",
+              "name": null
+            },
+            {
+              "sql": "SELECT 1 FROM \"pg_index\"\n  JOIN \"pg_class\" ON \"pg_index\".\"indexrelid\" = \"pg_class\".\"oid\"\n  WHERE \"pg_class\".\"relname\" = 'before_rename_pkey'\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 4
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

@@ -1,0 +1,14 @@
+// transaction_callbacks_test.rb:463: `Topic.after_commit(on: :save)` and
+// `on: "create"` raise `ArgumentError` (":on conditions ... have to be one of [:create, :destroy,
+// :update]"). The `on` filter is a slice of `Op` (`Create`, `Update`, `Delete`), so neither a
+// `save` marker nor a string compiles.
+
+use loco_orm_conformance::ar::assoc::d2::D2Topic;
+use loco_orm_conformance::prelude::*;
+
+fn register(chain: &mut Chain<D2Topic>) {
+    chain.after_commit_on(&[Op::Save], |_, _| ());
+    chain.after_commit_on(&["create"], |_, _| ());
+}
+
+fn main() {}

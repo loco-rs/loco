@@ -1,0 +1,5 @@
+error[E0599]: no method named `sanitize_for_mass_assignment` found for struct `loco_orm::Build<M>` in the current scope
+  --> tests/ui/am__forbidden_attributes_protection__test_forbidden_attributes_cannot_be_used_for_mass_updating.rs:18:26
+   |
+18 |     let _ = Model::new().sanitize_for_mass_assignment(params());
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method not found in `loco_orm::Build<Model>`

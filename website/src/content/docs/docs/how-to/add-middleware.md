@@ -5,13 +5,13 @@ sidebar:
   order: 15
 ---
 
-**Goal:** turn on one of Loco's 16 built-in middlewares, or write your own when none of them fit, and confirm it's actually running.
+**Goal:** turn on one of Loco's built-in middlewares, or write your own when none of them fit, and confirm it's actually running.
 
 This assumes a working app. For the full config-key/knob table for every built-in middleware, see the [Middleware catalog reference](/docs/reference/middleware).
 
 ## 1. Enable a built-in middleware via config
 
-Every middleware lives under `server.middlewares.<key>` in your environment YAML (`config/development.yaml`, `config/production.yaml`, ...). Most are disabled by default; a few (`catch_panic`, `etag`, `logger`, `request_id`, and `fallback` outside `Production`) are enabled unless you write the key at all.
+Every middleware lives under `server.middlewares.<key>` in your environment YAML (`config/development.yaml`, `config/production.yaml`, ...). Some are disabled by default. `catch_panic`, `etag`, `logger`, `request_id`, and `fallback` outside `Production`, are enabled as long as you do not write their key. `secure_headers` and `method_override` are enabled unless you set `enable: false`, and `limit_payload` always applies.
 
 Enable `remote_ip` (useful behind a proxy/load balancer) and `compression`:
 
@@ -24,7 +24,7 @@ server:
       enable: true
 ```
 
-> **Watch out:** for middlewares that are enabled *by default* (e.g. `etag`, `catch_panic`), writing the key at all — even as `{}` — replaces the framework's own default with the struct's own `#[serde(default)]`, which resolves `enable` to `false` unless you set `enable: true` explicitly. Don't add a middleware's key to config unless you also intend to set `enable`.
+> **Watch out:** for `catch_panic`, `etag`, `logger`, `request_id` and `fallback`, writing the key at all — even as `{}` — replaces the framework's own default with the struct's own `#[serde(default)]`, which resolves `enable` to `false` unless you set `enable: true` explicitly. Don't add one of these keys to config unless you also intend to set `enable`. Writing `secure_headers` leaves it on but changes the default preset from `rails` to `github`; set `preset: rails` to keep the headers you had.
 
 ## 2. Verify it's registered
 
@@ -32,25 +32,46 @@ server:
 cargo loco middleware --config
 ```
 
-```sh
-limit_payload          {"body_limit":{"Limit":2000000}}
-cors                   (disabled)
-catch_panic            {"enable":true}
-etag                   {"enable":true}
-remote_ip              {"enable":true,"source":"RightmostXForwardedFor"}
-compression            {"enable":true}
-timeout_request        (disabled)
-static                 (disabled)
-secure_headers         (disabled)
-logger                 {"config":{"enable":true},"environment":"development"}
-request_id             {"enable":true}
-fallback               {"enable":true,"code":200,"file":null,"not_found":null}
-powered_by             {"ident":"loco.rs"}
+```
+ 1. powered_by             {"ident":"loco.rs"}
+ 2. method_override        {"enable":true}
+ 3. fallback               {"enable":true,"code":404,"file":null,"not_found":null}
+ 4. error_pages            {"pages":true}
+ 5. request_id             {"enable":true}
+ 6. logger                 {"config":{"enable":true},"environment":"development"}
+ 7. secure_headers         {"enable":true,"preset":"rails","overrides":null}
+ 8. compression            {"enable":true}
+ 9. remote_ip              {"enable":true,"source":"RightmostXForwardedFor"}
+10. etag                   {"enable":true}
+11. catch_panic            {"enable":true}
+12. limit_payload          {"body_limit":"2000000"}
+    host_authorization     (disabled)
+    respond_to             (disabled)
+    forgery_protection     (disabled)
+    content_security_policy (disabled)
+    spa                    (disabled)
+    static                 (disabled)
+    timeout_request        (disabled)
+    cors                   (disabled)
+    flash                  (disabled)
+    auth_session           (disabled)
 ```
 
-`cargo loco middleware` (without `--config`) prints just the enabled/disabled state.
+This is an app without `auth.session`; with it, `forgery_protection` and `flash` are on too. The enabled ones come first, in the order a request meets them. `cargo loco middleware` (without `--config`) leaves out the configuration.
 
 ## 3. Common examples
+
+Two are set on `server` itself, not under `middlewares`: the allowed hosts (on in production for the host in `server.host`, and in development for local names and addresses) and the Content Security Policy:
+
+```yaml
+server:
+  hosts: [example.com, .example.org]
+  csp:
+    default_src: [self, https]
+    script_src: [self, https]
+```
+
+See [`host_authorization` and `content_security_policy`](/docs/reference/middleware#host_authorization).
 
 Set a request body size limit:
 
@@ -61,7 +82,7 @@ server:
       body_limit: 5mb   # or "disable" to remove the limit entirely
 ```
 
-Turn on CORS (disabled by default — note the field is `expose_headers`, **plural**):
+Turn on CORS (disabled by default; it needs `allow_origins`, and `["*"]` allows any site — note the field is `expose_headers`, **plural**):
 
 ```yaml
 server:
@@ -97,16 +118,19 @@ Then use the extractor for a middleware that exposes one, e.g. `RemoteIP`:
 ```rust
 use loco_rs::prelude::*;
 
+use crate::{models::post::Post, views::posts::PostView};
+
 #[debug_handler]
-pub async fn list(ip: RemoteIP, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn list(ip: RemoteIP) -> Result<Response> {
     tracing::info!(%ip, "handling request");
-    format::json(Entity::find().all(&ctx.db).await?)
+    let posts = Post::query().all().await?;
+    format::json(posts.into_iter().map(|post| PostView::new(&post)).collect::<Vec<_>>())
 }
 ```
 
 ## 4. Apply a middleware to a single route instead of globally
 
-Config-driven middleware always applies to every route in the app. To scope a `tower::Layer` to one controller or route, use `Routes::layer` — see [Add a controller § 7](/docs/how-to/add-controller#7-apply-a-tower-layer-to-just-one-controller-or-route).
+Config-driven middleware always applies to every route in the app. To scope a `tower::Layer` to one controller or route, call `layer(..)` on the route, or in a `scope` — see [Add a controller § 6](/docs/how-to/add-controller#6-apply-a-towerlayer-to-some-routes).
 
 ## 5. Write a custom middleware
 
@@ -121,7 +145,7 @@ pub trait MiddlewareLayer {
 }
 ```
 
-A minimal example that stamps every response with a custom header, config-toggleable like the built-ins:
+A minimal example that stamps the responses of the app's routes with a custom header. `enable` turns it on and off, as in the built-ins:
 
 ```rust
 // src/middlewares/hello.rs
@@ -160,20 +184,18 @@ async fn add_header(mut res: Response) -> Response {
 }
 ```
 
-Register it alongside (or instead of) the default stack by overriding the `middlewares` hook on `App` in `src/app.rs`:
+Add it to the stack in the `middleware` hook of `src/app.rs`:
 
 ```rust
 impl Hooks for App {
     // ...
-    fn middlewares(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>> {
-        let mut mids = middleware::default_middleware_stack(ctx);
-        mids.push(Box::new(middlewares::hello::HelloHeader { enable: true }));
-        mids
+    fn middleware(stack: &mut MiddlewareStack) {
+        stack.push(middlewares::hello::HelloHeader { enable: true });
     }
 }
 ```
 
-Remember the ordering rule: `AppRoutes::to_router` applies this `Vec` one `.layer(...)` call at a time, and each new layer wraps the router as the **outer** layer — so the middleware **last** in the vec is the **first** to see an incoming request (LIFO). Push your custom middleware onto whichever end of the vec matches where it needs to sit relative to `logger`/`catch_panic`/etc. See the [Middleware catalog § stack ordering](/docs/reference/middleware#stack-ordering-build-order-vs-request-order-lifo) for the full explanation and the built-in coding order.
+The stack is ordered outermost first: the first layer sees a request first. `push` adds at the inner end, next to the routes, and `unshift` at the outer end. A pushed layer does not see what a layer outside it answers, such as the page of `fallback` for a path no route takes. To place a layer next to a built-in one, name that one by type: `stack.insert_after::<RequestId>(..)`, `insert_before`, `swap` and `remove`. See the [Middleware catalog](/docs/reference/middleware#editing-the-stack-hooksmiddleware).
 
 ## Verify
 

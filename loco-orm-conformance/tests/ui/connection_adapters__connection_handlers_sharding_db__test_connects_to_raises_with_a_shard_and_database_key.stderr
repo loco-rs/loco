@@ -1,0 +1,18 @@
+error[E0061]: this method takes 3 arguments but 5 arguments were supplied
+  --> tests/ui/connection_adapters__connection_handlers_sharding_db__test_connects_to_raises_with_a_shard_and_database_key.rs:10:21
+   |
+10 |     Registry::new().connect(base, ShardKey::DEFAULT, writing, ShardKey("shard_one"), shard_one)
+   |                     ^^^^^^^                                   ---------------------  --------- unexpected argument #5 of type `loco_orm::Db`
+   |                                                               |
+   |                                                               unexpected argument #4 of type `ShardKey`
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/exec/routing.rs
+   |
+   |     pub fn connect(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
+   |            ^^^^^^^
+help: remove the extra arguments
+   |
+10 -     Registry::new().connect(base, ShardKey::DEFAULT, writing, ShardKey("shard_one"), shard_one)
+10 +     Registry::new().connect(base, ShardKey::DEFAULT, writing)
+   |

@@ -1,14 +1,20 @@
 /// Redis based background job queue provider
 use std::{
     collections::{HashMap, HashSet},
-    sync::Arc,
-    time::Duration,
+    sync::{Arc, LazyLock},
+    time::{Duration, Instant},
 };
 
+use super::unreachable::QueueUnreachable;
+use super::{
+    execution::Execution,
+    process::{self, ProcessId, Processes},
+    JobHandler, JobStatus, NewJob, Queue, QueueProvider,
+};
 pub use super::{Job, JobData, JobId};
-use super::{JobHandler, JobStatus, Queue, QueueProvider};
 use crate::{
-    config::{ReaperConfig, RedisQueueConfig},
+    config::{ReaperConfig, RedisQueueConfig, RedisRetentionConfig, WorkerProcessConfig},
+    error_reporter::ErrorReporter,
     Error, Result,
 };
 use async_trait::async_trait;
@@ -20,13 +26,32 @@ use serde_json::Value as JsonValue;
 use tokio::{task::JoinHandle, time::sleep};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, info, trace};
-use ulid::Ulid;
 
 pub type RedisPool = Client;
 
-const QUEUE_KEY_PREFIX: &str = "queue:";
+/// The jobs this version queues. Workers of 1.x take every job under
+/// [`V1_QUEUE_KEY_PREFIX`] and cannot read the arguments of these, so they are
+/// kept where 1.x does not look.
+const QUEUE_KEY_PREFIX: &str = "ready:";
 const JOB_KEY_PREFIX: &str = "job:";
-const PROCESSING_KEY_PREFIX: &str = "processing:";
+/// The jobs that workers of this version hold.
+const PROCESSING_KEY_PREFIX: &str = "running:";
+/// The jobs 1.x queued. This version runs them too.
+const V1_QUEUE_KEY_PREFIX: &str = "queue:";
+/// The jobs that workers of 1.x hold.
+const V1_PROCESSING_KEY_PREFIX: &str = "processing:";
+const QUEUE_KEY_PREFIXES: [&str; 2] = [QUEUE_KEY_PREFIX, V1_QUEUE_KEY_PREFIX];
+const PROCESSING_KEY_PREFIXES: [&str; 2] = [PROCESSING_KEY_PREFIX, V1_PROCESSING_KEY_PREFIX];
+/// ZSET of worker processes, scored by their last heartbeat in milliseconds.
+const PROCESSES_KEY: &str = "worker:processes";
+/// HASH from a job in progress to the process and queue it was claimed by and from
+/// (see [`claim_value`]).
+const CLAIMS_KEY: &str = "worker:claims";
+/// HASH from a job to how often it was recovered from a dead process.
+const RECOVERIES_KEY: &str = "worker:recoveries";
+/// HASH from a job in progress to when a worker took it, or last said that it still
+/// runs it, in milliseconds of the server's clock.
+const HELD_SINCE_KEY: &str = "worker:held_since";
 
 // Implementation for job creation and serialization
 impl Job {
@@ -43,7 +68,20 @@ impl Job {
             updated_at: Some(now),
             tags: None,
             priority: 0,
+            attempts: 0,
+            error_message: None,
+            backtrace: None,
         }
+    }
+
+    fn of(new: NewJob) -> Self {
+        let mut job = Self::new(new.id_or_new(), new.class, new.args);
+        job.tags = new.tags;
+        job.priority = new.priority.unwrap_or(0);
+        if let Some(run_at) = new.run_at {
+            job.run_at = run_at;
+        }
+        job
     }
 
     // Create JSON format for storing in Redis
@@ -53,12 +91,24 @@ impl Job {
 
     // Parse from JSON format
     fn from_json(json: &str) -> Result<Self> {
-        Ok(serde_json::from_str(json)?)
+        // The error of serde quotes what it cannot read, which can be an argument of the job.
+        serde_json::from_str(json).map_err(|err| {
+            let why = match err.classify() {
+                serde_json::error::Category::Data => "it is not a job of this version",
+                _ => "it is not valid JSON",
+            };
+            let (line, column) = (err.line(), err.column());
+            Error::string(&format!(
+                "cannot read the stored job: {why} (line {line}, column {column})"
+            ))
+        })
     }
 }
 
 pub struct JobRegistry {
     handlers: Arc<HashMap<String, JobHandler>>,
+    errors: Option<ErrorReporter>,
+    wake: process::Wake,
 }
 
 impl JobRegistry {
@@ -67,11 +117,13 @@ impl JobRegistry {
     pub fn new() -> Self {
         Self {
             handlers: Arc::new(HashMap::new()),
+            errors: None,
+            wake: process::Wake::default(),
         }
     }
 
     /// Inserts a pre-erased job handler under `name` (see
-    /// [`super::erase_worker`]).
+    /// `erase_job` in the parent module).
     ///
     /// # Errors
     ///
@@ -83,10 +135,20 @@ impl JobRegistry {
         Ok(())
     }
 
+    /// Sets where failed jobs are reported.
+    pub fn report_failures_to(&mut self, errors: ErrorReporter) {
+        self.errors = Some(errors);
+    }
+
     /// Returns a reference to the job handlers.
     #[must_use]
     pub fn handlers(&self) -> &Arc<HashMap<String, JobHandler>> {
         &self.handlers
+    }
+
+    /// What rouses the workers this registry runs.
+    pub(super) fn wake(&self) -> process::Wake {
+        self.wake.clone()
     }
 
     /// Runs the job handlers with the provided number of workers.
@@ -97,93 +159,243 @@ impl JobRegistry {
         opts: &RunOpts,
         token: &CancellationToken,
         tags: &[String],
+        process: Option<&ProcessId>,
     ) -> Vec<JoinHandle<()>> {
-        let mut jobs = Vec::new();
-        let queues = get_queues(&opts.queues);
-        let interval = opts.poll_interval_sec;
-
-        for idx in 0..opts.num_workers {
-            let handlers = self.handlers.clone();
-            let worker_token = token.clone();
-            let client = client.clone();
-            let queues = queues.clone();
-            let tags = tags.to_owned();
-
-            let job = tokio::spawn(async move {
-                let Some(mut conn) = connect_worker(&client, &worker_token).await else {
-                    return;
+        let waiting = Arc::new(Waiting::default());
+        (0..opts.num_workers)
+            .map(|idx| {
+                let worker = Worker {
+                    idx,
+                    client: client.clone(),
+                    handlers: self.handlers.clone(),
+                    errors: self.errors.clone(),
+                    wake: self.wake.clone(),
+                    waiting: waiting.clone(),
+                    token: token.clone(),
+                    queues: get_queues(&opts.queues),
+                    tags: tags.to_owned(),
+                    process: process.cloned(),
+                    poll_interval: Duration::from_secs(opts.poll_interval_sec.into()),
+                    shutdown_timeout: opts.shutdown_timeout,
+                    heartbeat: process::heartbeat_every(opts.reaper.as_ref()),
+                    keep: opts.retention,
                 };
+                tokio::spawn(worker.run())
+            })
+            .collect()
+    }
+}
 
-                loop {
-                    // Check for cancellation before potentially blocking on dequeue
-                    if worker_token.is_cancelled() {
-                        trace!(worker_num = idx, "cancellation received, stopping worker");
+/// One of the loops that take jobs from the queues and run them.
+struct Worker {
+    idx: u32,
+    client: RedisPool,
+    handlers: Arc<HashMap<String, JobHandler>>,
+    errors: Option<ErrorReporter>,
+    wake: process::Wake,
+    waiting: Arc<Waiting>,
+    token: CancellationToken,
+    queues: Vec<String>,
+    tags: Vec<String>,
+    process: Option<ProcessId>,
+    poll_interval: Duration,
+    shutdown_timeout: Duration,
+    heartbeat: Option<Duration>,
+    keep: RedisRetentionConfig,
+}
+
+impl Worker {
+    async fn run(mut self) {
+        let idx = self.idx;
+        let Some(mut conn) = connect_worker(&self.client, &self.token).await else {
+            return;
+        };
+        let mut claim = None;
+        // What was claimed while the result of the last job was recorded, when it was tried.
+        let mut claimed = None;
+
+        loop {
+            // Check for cancellation before potentially blocking on dequeue. A job claimed already
+            // goes back to the queue when the process deregisters.
+            if self.token.is_cancelled() {
+                trace!(worker_num = idx, "cancellation received, stopping worker");
+                break;
+            }
+            let job = if let Some(job) = claimed.take() {
+                job
+            } else {
+                claim = match &mut self.process {
+                    Some(process) => match process::registered(process, &self.token).await {
+                        Some(id) => Some(id),
+                        None => break,
+                    },
+                    None => None,
+                };
+                self.next(&mut conn, claim.as_deref()).await
+            };
+            let job = match job {
+                Ok(job) => job,
+                Err(err) => {
+                    // A dead socket never heals by being used again: the
+                    // same error recurs on every poll, forever, while the
+                    // worker consumes nothing and still looks alive.
+                    error!(
+                        err = err.to_string(),
+                        "cannot fetch from queue, reconnecting"
+                    );
+                    match connect_worker(&self.client, &self.token).await {
+                        Some(fresh) => conn = fresh,
+                        // Only on shutdown: connect_worker never gives up.
+                        None => break,
+                    }
+                    None
+                }
+            };
+
+            if let Some(job) = job {
+                match self.perform(&conn, job, claim.as_deref()).await {
+                    Ran::Recorded => {}
+                    Ran::AndClaimed(next) => claimed = Some(*next),
+                    Ran::Stopped => break,
+                }
+            } else {
+                tokio::select! {
+                    biased;
+                    () = self.token.cancelled() => {
+                        trace!(worker_num = idx, "cancellation received during sleep, stopping worker");
                         break;
                     }
-
-                    let job_opt = match dequeue_with_conn(&mut conn, &queues, &tags).await {
-                        Ok(t) => t,
-                        Err(err) => {
-                            // A dead socket never heals by being used again: the
-                            // same error recurs on every poll, forever, while the
-                            // worker consumes nothing and still looks alive.
-                            error!(
-                                err = err.to_string(),
-                                "cannot fetch from queue, reconnecting"
-                            );
-                            match connect_worker(&client, &worker_token).await {
-                                Some(fresh) => conn = fresh,
-                                // Only on shutdown: connect_worker never gives up.
-                                None => break,
-                            }
-                            None
-                        }
-                    };
-
-                    if let Some((job, queue_name)) = job_opt {
-                        debug!(job_id = job.id, name = job.name, "working on job");
-                        if let Some(handler) = handlers.get(&job.name) {
-                            match handler(job.id.clone(), job.data.clone()).await {
-                                Ok(()) => {
-                                    if let Err(err) = complete_job_with_conn(
-                                        &mut conn,
-                                        &job.id,
-                                        &queue_name,
-                                        job.interval,
-                                    )
-                                    .await
-                                    {
-                                        error!(err = err.to_string(), job = ?job, "cannot complete job");
-                                    }
-                                }
-                                Err(err) => {
-                                    if let Err(err) =
-                                        fail_job_with_conn(&mut conn, &job.id, &queue_name, &err)
-                                            .await
-                                    {
-                                        error!(err = err.to_string(), job = ?job, "cannot fail job");
-                                    }
-                                }
-                            }
-                        } else {
-                            error!(job = job.name, "no handler found for job");
-                        }
-                    } else {
-                        tokio::select! {
-                            biased;
-                            () = worker_token.cancelled() => {
-                                trace!(worker_num = idx, "cancellation received during sleep, stopping worker");
-                                break;
-                            }
-                            () = sleep(Duration::from_secs(interval.into())) => {}
-                        }
-                    }
+                    () = self.wake.queued() => {}
+                    () = sleep(self.poll_interval) => {}
                 }
-            });
-            jobs.push(job);
+            }
         }
-        jobs
     }
+
+    async fn next(&self, conn: &mut Connection, claim: Option<&str>) -> Result<Option<Claimed>> {
+        claim_next(conn, &self.waiting, &self.queues, &self.tags, claim).await
+    }
+
+    /// Runs a claimed job and records the result.
+    async fn perform(&self, conn: &Connection, claimed: Claimed, claim: Option<&str>) -> Ran {
+        let Claimed {
+            mut job,
+            json,
+            queue,
+        } = claimed;
+        debug!(job_id = job.id, name = job.name, "working on job");
+        let result = if let Some(handler) = self.handlers.get(&job.name) {
+            let run = handler(job.id.clone(), job.data.clone());
+            let run = process::run_with_heartbeat(
+                self.heartbeat,
+                &job.id,
+                || heartbeat(&self.client, &job.id, &queue, claim),
+                run,
+            );
+            let Some(result) =
+                process::run_until_shutdown(run, &self.token, self.shutdown_timeout).await
+            else {
+                tracing::warn!(
+                    job_id = job.id,
+                    name = job.name,
+                    "Job did not finish within the shutdown timeout and was stopped"
+                );
+                return Ran::Stopped;
+            };
+            result
+        } else {
+            Err(super::unregistered(&job.name))
+        };
+        if let Err(err) = &result {
+            Execution {
+                name: &job.name,
+                id: &job.id,
+                // This queue runs a job once.
+                attempt: 1,
+                request_id: crate::jobs::envelope_request_id(&job.data),
+            }
+            .failed(self.errors.as_ref(), err);
+        }
+
+        let unchanged = result.is_ok() && job.interval.is_none();
+        if unchanged {
+            job.status = JobStatus::Completed;
+            job.updated_at = Some(Utc::now());
+        }
+        let (job, json, queue) = (&job, &json, &queue);
+        let first = std::sync::atomic::AtomicBool::new(true);
+        let record = process::persist(&self.token, is_transient, || async {
+            // The connection the worker has may be the reason it failed.
+            let first = first.swap(false, std::sync::atomic::Ordering::Relaxed);
+            let mut conn = if first {
+                conn.clone()
+            } else {
+                get_connection(&self.client).await?
+            };
+            if first
+                && unchanged
+                && complete_unchanged_with_conn(&mut conn, job, json, queue, claim, self.keep)
+                    .await?
+            {
+                return Ok(());
+            }
+            match &result {
+                Ok(()) => {
+                    complete_job_with_conn(
+                        &mut conn,
+                        &job.id,
+                        queue,
+                        job.interval,
+                        claim,
+                        self.keep,
+                    )
+                    .await
+                }
+                Err(err) => {
+                    fail_job_with_conn(&mut conn, &job.id, queue, err, claim, self.keep).await
+                }
+            }
+        });
+        // The next claim goes over the connection with the result. Without a process nobody would
+        // find a job that a stopping worker claimed.
+        let (recorded, ran) = if unchanged && claim.is_some() && !self.token.is_cancelled() {
+            let mut conn = conn.clone();
+            let (recorded, next) = tokio::join!(record, self.next(&mut conn, claim));
+            (recorded, Ran::AndClaimed(Box::new(next)))
+        } else {
+            (record.await, Ran::Recorded)
+        };
+        if let Err(err) = recorded {
+            // Not its arguments: a mail's can hold a sign-in link.
+            error!(err = err.to_string(), job_id = %job.id, job_name = %job.name, "cannot record the result of the job");
+        }
+        ran
+    }
+}
+
+/// What became of a job a worker ran.
+enum Ran {
+    /// The shutdown stopped it. It is still claimed, and goes back to the queue when the process
+    /// deregisters.
+    Stopped,
+    Recorded,
+    /// Its result was recorded, and this came of claiming the next job.
+    AndClaimed(Box<Result<Option<Claimed>>>),
+}
+
+/// Whether a failed command may well succeed when it is repeated.
+fn is_transient(err: &Error) -> bool {
+    let err = QueueUnreachable::of(err).map_or(err, QueueUnreachable::cause);
+    let Error::Redis(err) = err else {
+        return false;
+    };
+    err.is_io_error()
+        || err.is_timeout()
+        || err.is_connection_dropped()
+        || matches!(
+            err.code(),
+            Some("LOADING" | "TRYAGAIN" | "MASTERDOWN" | "READONLY" | "BUSY")
+        )
 }
 
 impl Default for JobRegistry {
@@ -193,7 +405,7 @@ impl Default for JobRegistry {
 }
 
 fn connect(url: &str) -> Result<RedisPool> {
-    let client = Client::open(url.to_string())?;
+    let client = Client::open(url.to_string()).map_err(|err| QueueUnreachable::wrap(url, err))?;
     Ok(client)
 }
 
@@ -287,8 +499,33 @@ async fn get_connection(client: &RedisPool) -> Result<Connection> {
         .set_response_timeout(Some(CLIENT_RESPONSE_TIMEOUT));
     let conn = client
         .get_multiplexed_async_connection_with_config(&config)
-        .await?;
+        .await
+        .map_err(|err| {
+            let at = client.get_connection_info().addr().to_string();
+            QueueUnreachable::wrap(&format!("redis://{at}"), err)
+        })?;
     Ok(conn)
+}
+
+/// The keys that start with one of `prefixes`.
+async fn keys_under(conn: &mut Connection, prefixes: [&str; 2]) -> Result<Vec<String>> {
+    let mut keys = Vec::new();
+    for prefix in prefixes {
+        let found: Vec<String> = redis::cmd("KEYS")
+            .arg(format!("{prefix}*"))
+            .query_async(conn)
+            .await?;
+        keys.extend(found);
+    }
+    Ok(keys)
+}
+
+/// The name of the queue `key` belongs to.
+fn queue_of<'k>(key: &'k str, prefixes: [&str; 2]) -> &'k str {
+    prefixes
+        .iter()
+        .find_map(|prefix| key.strip_prefix(prefix))
+        .unwrap_or(key)
 }
 
 /// Clear tasks
@@ -315,31 +552,73 @@ pub async fn enqueue(
     tags: Option<Vec<String>>,
     priority: Option<i32>,
 ) -> Result<JobId> {
-    let mut conn = get_connection(client).await?;
-    let queue_name = queue.unwrap_or_else(|| "default".to_string());
-    let queue_key = format!("{QUEUE_KEY_PREFIX}{queue_name}");
-
-    // Convert args to JSON
-    let args_json = serde_json::to_value(args)?;
-
-    // Create a job ID using ULID
-    let job_id = Ulid::new().to_string();
-
-    // Create job
-    let mut job = Job::new(job_id.clone(), class, args_json);
+    let args = serde_json::to_value(args)?;
+    let mut job = Job::new(super::new_job_id(), class, args);
     job.tags = tags;
     job.priority = priority.unwrap_or(0);
+    let queue = queue.as_deref().unwrap_or("default");
+    push_with_conn(&mut get_connection(client).await?, &job, queue).await?;
+    Ok(job.id)
+}
 
-    // Serialize job for Redis storage
-    let job_json = job.to_json()?;
+/// Stores `job` and puts it in `queue` (a ZSET, scored by priority).
+async fn push_with_conn(conn: &mut Connection, job: &Job, queue: &str) -> Result<()> {
+    static SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(ENQUEUE_SCRIPT));
+    SCRIPT
+        .key(format!("{JOB_KEY_PREFIX}{}", job.id))
+        .key(format!("{QUEUE_KEY_PREFIX}{queue}"))
+        .arg(job.to_json()?)
+        .arg(&job.id)
+        .arg(calculate_score(job.priority))
+        .invoke_async::<()>(conn)
+        .await?;
+    Ok(())
+}
 
-    // Store job in Redis queue (ZSET, scored by priority) and in its job key.
-    let score = calculate_score(job.priority);
-    let job_key = format!("{JOB_KEY_PREFIX}{}", job.id);
-    let _: () = conn.set(&job_key, &job_json).await?;
-    let _: () = conn.zadd(&queue_key, &job.id, score).await?;
+/// The connection the jobs of a [`RedisQueue`] are queued over. Its callers share
+/// it: their commands go out together, and each gets its own answer.
+#[derive(Default)]
+struct Producer(std::sync::Mutex<Option<(Connection, Instant)>>);
 
-    Ok(job_id)
+/// How long the connection may lie idle before it is opened anew. What is between
+/// the app and a managed Redis may have dropped it without a word, and the first
+/// command would wait [`CLIENT_RESPONSE_TIMEOUT`] to find that out.
+const PRODUCER_IDLE: Duration = Duration::from_secs(30);
+
+impl Producer {
+    fn slot(&self) -> std::sync::MutexGuard<'_, Option<(Connection, Instant)>> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The connection in use, unless it has been idle for too long.
+    fn open(&self) -> Option<Connection> {
+        let mut slot = self.slot();
+        let (conn, used) = slot
+            .as_mut()
+            .filter(|(_, at)| at.elapsed() < PRODUCER_IDLE)?;
+        *used = Instant::now();
+        let conn = conn.clone();
+        drop(slot);
+        Some(conn)
+    }
+
+    async fn push(&self, client: &RedisPool, job: &Job, queue: &str) -> Result<()> {
+        if let Some(mut conn) = self.open() {
+            match push_with_conn(&mut conn, job, queue).await {
+                Err(err) if is_transient(&err) => {
+                    debug!(err = err.to_string(), "reconnecting to queue a job");
+                    self.slot().take();
+                }
+                done => return done,
+            }
+        }
+        let mut conn = get_connection(client).await?;
+        push_with_conn(&mut conn, job, queue).await?;
+        *self.slot() = Some((conn, Instant::now()));
+        Ok(())
+    }
 }
 
 /// Enqueue multiple jobs in a single atomic pipeline operation.
@@ -374,7 +653,7 @@ pub async fn enqueue_batch(
     let mut pipe = redis::pipe();
     pipe.atomic();
     for (args_json, priority) in jobs {
-        let job_id = Ulid::new().to_string();
+        let job_id = super::new_job_id();
         let mut job = Job::new(job_id, class.clone(), args_json);
         job.tags = tags.clone();
         job.priority = priority.unwrap_or(0);
@@ -396,143 +675,708 @@ pub async fn enqueue_batch(
 /// ordering across the full `i32` range (a combined priority+timestamp score
 /// would lose precision). The score is negated so that a plain ascending
 /// `ZRANGE` yields the highest-priority jobs first. Timestamp/id tie-breaking
-/// for equal priorities is handled explicitly in `dequeue_with_conn`.
+/// for equal priorities is handled explicitly in [`look`].
 fn calculate_score(priority: i32) -> f64 {
     -f64::from(priority)
 }
 
+/// Claims a job for the process in `ARGV[2]` and returns it, unless another worker
+/// took it. The answer is -1 when the process is no longer registered: nobody would
+/// recover its jobs.
+///
+/// From `KEYS[7]` and `ARGV[4]` on, each key is a queue with the highest score to
+/// count up to and how many jobs the caller knows there. More than that are jobs
+/// that go first, and the answer is 0.
 const ACQUIRE_JOB_SCRIPT: &str = r"
 local queue_key = KEYS[1]
 local processing_key = KEYS[2]
 local job_id = ARGV[1]
+local process = ARGV[2]
 
-local score = redis.call('ZSCORE', queue_key, job_id)
-if score then
-    redis.call('ZREM', queue_key, job_id)
-    redis.call('SADD', processing_key, job_id)
-    return score
-else
+if process ~= '' and not redis.call('ZSCORE', KEYS[3], process) then
+    return -1
+end
+for i = 7, #KEYS do
+    local arg = 4 + (i - 7) * 2
+    if redis.call('ZCOUNT', KEYS[i], '-inf', ARGV[arg]) > tonumber(ARGV[arg + 1]) then
+        return 0
+    end
+end
+if redis.call('ZREM', queue_key, job_id) == 0 then
     return nil
 end
+local job = redis.call('GET', KEYS[5])
+if not job then
+    return nil
+end
+redis.call('SADD', processing_key, job_id)
+local now = redis.call('TIME')
+redis.call('HSET', KEYS[6], job_id, string.format('%.0f', now[1] * 1000 + math.floor(now[2] / 1000)))
+if process ~= '' then
+    redis.call('HSET', KEYS[4], job_id, ARGV[3])
+end
+return job
 ";
 
-async fn dequeue_with_conn(
+/// Stores a job and queues it. A job that is stored already is left alone, so
+/// repeating the call after a lost answer does not queue it twice.
+const ENQUEUE_SCRIPT: &str = r"
+if redis.call('SET', KEYS[1], ARGV[1], 'NX') then
+    redis.call('ZADD', KEYS[2], ARGV[3], ARGV[2])
+end
+return 1
+";
+
+/// Ends a job's time with a worker, in one step: stores the job, takes it out of
+/// the processing set and puts it back in the queue when it has a score. Does
+/// nothing and returns 0 when the job is no longer held under the given claim or
+/// since `ARGV[7]` (`-` for a time that is not known), or 2 when it is not stored as
+/// `ARGV[6]`, where these are given. `ARGV[8]` is how many seconds to keep the job:
+/// `0` deletes it, and nothing keeps it for good.
+const RELEASE_JOB_SCRIPT: &str = r"
+local job_id = ARGV[1]
+local claim = ARGV[2]
+local job_json = ARGV[3]
+local score = ARGV[4]
+local recoveries = ARGV[5]
+local unchanged = ARGV[6]
+local since = ARGV[7]
+local seconds = ARGV[8]
+
+if claim ~= '' and redis.call('HGET', KEYS[2], job_id) ~= claim then
+    return 0
+end
+if since ~= '' then
+    if (redis.call('HGET', KEYS[7], job_id) or '-') ~= since then
+        return 0
+    end
+    if redis.call('SISMEMBER', KEYS[1], job_id) + redis.call('SISMEMBER', KEYS[6], job_id) == 0 then
+        return 0
+    end
+end
+if unchanged ~= '' and redis.call('GET', KEYS[4]) ~= unchanged then
+    return 2
+end
+redis.call('SREM', KEYS[1], job_id)
+redis.call('SREM', KEYS[6], job_id)
+redis.call('HDEL', KEYS[2], job_id)
+redis.call('HDEL', KEYS[7], job_id)
+if recoveries == 'count' then
+    redis.call('HINCRBY', KEYS[3], job_id, 1)
+elseif recoveries == 'reset' then
+    redis.call('HDEL', KEYS[3], job_id)
+end
+if job_json ~= '' then
+    if seconds == '0' then
+        redis.call('DEL', KEYS[4])
+    elseif seconds ~= '' then
+        redis.call('SET', KEYS[4], job_json, 'EX', seconds)
+    else
+        redis.call('SET', KEYS[4], job_json)
+    end
+    if score ~= '' then
+        redis.call('ZADD', KEYS[5], score, job_id)
+    end
+end
+return 1
+";
+
+/// Removes the processes without a heartbeat since `ARGV[1]`, and returns the id,
+/// claim and recoveries of each job whose process is gone.
+const FIND_ORPHANS_SCRIPT: &str = r"
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
+local claims = redis.call('HGETALL', KEYS[2])
+local orphans = {}
+for i = 1, #claims, 2 do
+    local process = string.match(claims[i + 1], '^[^:]*')
+    if not redis.call('ZSCORE', KEYS[1], process) then
+        orphans[#orphans + 1] = {
+            claims[i], claims[i + 1], redis.call('HGET', KEYS[3], claims[i]) or '0'
+        }
+    end
+end
+return orphans
+";
+
+/// What [`CLAIMS_KEY`] holds for a job taken by `process` from `queue`.
+fn claim_value(process: &str, queue: &str) -> String {
+    format!("{process}:{queue}")
+}
+
+/// What becomes of the count of a job's recoveries when it leaves its worker.
+#[derive(Clone, Copy, Default)]
+enum Recoveries {
+    #[default]
+    Keep,
+    Count,
+    Reset,
+}
+
+/// How a job leaves its worker. Empty values are not looked at.
+#[derive(Clone, Copy, Default)]
+struct Release<'a> {
+    /// The claim the job must still be held under.
+    claim: &'a str,
+    /// When the worker took it: the value in [`HELD_SINCE_KEY`], or [`NOT_KNOWN`].
+    since: &'a str,
+    /// The job must still be stored as this.
+    unchanged: &'a str,
+    recoveries: Recoveries,
+    /// How long a job that is finished now is kept.
+    keep: RedisRetentionConfig,
+}
+
+/// A [`Release::since`] of a job without a value, such as one that 1.x holds.
+const NOT_KNOWN: &str = "-";
+
+#[derive(PartialEq, Eq)]
+enum Released {
+    Yes,
+    NotHeld,
+    Changed,
+}
+
+/// Runs [`RELEASE_JOB_SCRIPT`]. `job` is stored, and queued when its status says
+/// so; `None` only drops the traces of a job that was deleted.
+async fn release(
     conn: &mut Connection,
-    queues: &[String],
-    tags: &[String],
-) -> Result<Option<(Job, String)>> {
+    id: &str,
+    queue_name: &str,
+    job: Option<&Job>,
+    how: Release<'_>,
+) -> Result<Released> {
+    static SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(RELEASE_JOB_SCRIPT));
+    let score = job
+        .filter(|job| job.status == JobStatus::Queued)
+        .map(|job| calculate_score(job.priority).to_string());
+    let seconds = job.and_then(|job| how.keep.seconds(&job.status));
+    let released: i64 = SCRIPT
+        .key(format!("{PROCESSING_KEY_PREFIX}{queue_name}"))
+        .key(CLAIMS_KEY)
+        .key(RECOVERIES_KEY)
+        .key(format!("{JOB_KEY_PREFIX}{id}"))
+        .key(format!("{QUEUE_KEY_PREFIX}{queue_name}"))
+        .key(format!("{V1_PROCESSING_KEY_PREFIX}{queue_name}"))
+        .key(HELD_SINCE_KEY)
+        .arg(id)
+        .arg(how.claim)
+        .arg(job.map(Job::to_json).transpose()?.unwrap_or_default())
+        .arg(score.unwrap_or_default())
+        .arg(match how.recoveries {
+            Recoveries::Keep => "keep",
+            Recoveries::Count => "count",
+            Recoveries::Reset => "reset",
+        })
+        .arg(how.unchanged)
+        .arg(how.since)
+        .arg(seconds.map_or_else(String::new, |seconds| seconds.to_string()))
+        .invoke_async(conn)
+        .await?;
+    Ok(match released {
+        1 => Released::Yes,
+        2 => Released::Changed,
+        _ => Released::NotHeld,
+    })
+}
+
+/// The server's clock in milliseconds: the clocks of the workers may differ.
+async fn server_time(conn: &mut Connection) -> Result<i64> {
+    let (seconds, micros): (i64, i64) = redis::cmd("TIME").query_async(conn).await?;
+    Ok(seconds * 1000 + micros / 1000)
+}
+
+/// Says that the worker still runs the job, unless it no longer holds it.
+async fn heartbeat(client: &RedisPool, id: &str, queue: &str, process: Option<&str>) -> Result<()> {
+    let mut conn = get_connection(client).await?;
+    let now = server_time(&mut conn).await?;
+    let beats = Script::new(
+        r"
+        if ARGV[2] ~= '' and redis.call('HGET', KEYS[2], ARGV[1]) ~= ARGV[2] then return 0 end
+        if redis.call('SISMEMBER', KEYS[3], ARGV[1]) == 0 then return 0 end
+        redis.call('HSET', KEYS[1], ARGV[1], ARGV[3])
+        return 1
+        ",
+    );
+    beats
+        .key(HELD_SINCE_KEY)
+        .key(CLAIMS_KEY)
+        .key(format!("{PROCESSING_KEY_PREFIX}{queue}"))
+        .arg(id)
+        .arg(process.map_or_else(String::new, |process| claim_value(process, queue)))
+        .arg(now)
+        .invoke_async::<()>(&mut conn)
+        .await?;
+    Ok(())
+}
+
+/// The stored job, or `None` when it was deleted or cannot be read.
+async fn load_job(conn: &mut Connection, id: &str) -> Result<Option<Job>> {
+    let json: Option<String> = conn.get(format!("{JOB_KEY_PREFIX}{id}")).await?;
+    Ok(json.and_then(|json| Job::from_json(&json).ok()))
+}
+
+/// The [`Processes`] of a Redis queue.
+#[derive(Clone)]
+struct RedisProcesses {
+    client: RedisPool,
+    keep: RedisRetentionConfig,
+}
+
+impl Processes for RedisProcesses {
+    async fn register(&self, id: &str) -> Result<()> {
+        let mut conn = get_connection(&self.client).await?;
+        let now = server_time(&mut conn).await?;
+        let _: () = conn.zadd(PROCESSES_KEY, id, now).await?;
+        Ok(())
+    }
+
+    async fn beat(&self, id: &str) -> Result<bool> {
+        let mut conn = get_connection(&self.client).await?;
+        let now = server_time(&mut conn).await?;
+        let beats = Script::new(
+            r"
+            if not redis.call('ZSCORE', KEYS[1], ARGV[1]) then return 0 end
+            redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])
+            return 1
+            ",
+        );
+        let updated: i64 = beats
+            .key(PROCESSES_KEY)
+            .arg(id)
+            .arg(now)
+            .invoke_async(&mut conn)
+            .await?;
+        Ok(updated == 1)
+    }
+
+    async fn recover(&self, config: &WorkerProcessConfig) -> Result<u64> {
+        let mut conn = get_connection(&self.client).await?;
+        let threshold = i64::try_from(config.alive_threshold_seconds)
+            .unwrap_or(i64::MAX)
+            .saturating_mul(1000);
+        let dead_since = server_time(&mut conn).await?.saturating_sub(threshold);
+        let orphans: Vec<(String, String, u32)> = Script::new(FIND_ORPHANS_SCRIPT)
+            .key(PROCESSES_KEY)
+            .key(CLAIMS_KEY)
+            .key(RECOVERIES_KEY)
+            .arg(dead_since)
+            .invoke_async(&mut conn)
+            .await?;
+
+        let mut recovered = 0;
+        for (id, claim, recoveries) in orphans {
+            let queue = claim.split_once(':').map_or("default", |(_, queue)| queue);
+            let mut job = load_job(&mut conn, &id).await?;
+            let given_up = recoveries >= config.max_recoveries;
+            if let Some(job) = &mut job {
+                if given_up {
+                    mark_given_up(job, config.max_recoveries);
+                } else {
+                    job.status = JobStatus::Queued;
+                    job.updated_at = Some(Utc::now());
+                }
+            }
+            let count = if given_up || job.is_none() {
+                Recoveries::Reset
+            } else {
+                Recoveries::Count
+            };
+            // Another process may recover the same job; the claim lets one through.
+            let how = Release {
+                claim: &claim,
+                recoveries: count,
+                keep: self.keep,
+                ..Release::default()
+            };
+            if release(&mut conn, &id, queue, job.as_ref(), how).await? == Released::Yes {
+                recovered += 1;
+            }
+        }
+        Ok(recovered)
+    }
+
+    async fn deregister(&self, id: &str) -> Result<u64> {
+        let mut conn = get_connection(&self.client).await?;
+        // First, so that nothing is claimed under this id any more.
+        let _: () = conn.zrem(PROCESSES_KEY, id).await?;
+        let claims: HashMap<String, String> = conn.hgetall(CLAIMS_KEY).await?;
+        let mut released = 0;
+        for (job_id, claim) in claims {
+            let Some((_, queue)) = claim.split_once(':').filter(|(process, _)| *process == id)
+            else {
+                continue;
+            };
+            let mut job = load_job(&mut conn, &job_id).await?;
+            if let Some(job) = &mut job {
+                job.status = JobStatus::Queued;
+                job.updated_at = Some(Utc::now());
+            }
+            let how = Release {
+                claim: &claim,
+                ..Release::default()
+            };
+            if release(&mut conn, &job_id, queue, job.as_ref(), how).await? == Released::Yes {
+                released += 1;
+            }
+        }
+        Ok(released)
+    }
+}
+
+/// Fails a job whose workers keep dying.
+fn mark_given_up(job: &mut Job, recoveries: u32) {
+    let message = process::gave_up_message(recoveries);
+    error!(
+        job = job.name,
+        job_id = job.id,
+        request_id = crate::jobs::envelope_request_id(&job.data),
+        error = message,
+        "Job failed"
+    );
+    mark_failed(job, message, None);
+}
+
+/// Records a failure on `job`. The arguments stay, with the error alongside them,
+/// as on the SQL backends (`task_data = task_data || {error}`).
+fn mark_failed(job: &mut Job, message: String, backtrace: Option<String>) {
+    if let Some(obj) = job.data.as_object_mut() {
+        obj.insert("error".to_string(), message.clone().into());
+    } else {
+        job.data = serde_json::json!({ "args": job.data, "error": message });
+    }
+    job.error_message = Some(message);
+    job.backtrace = backtrace;
+    job.status = JobStatus::Failed;
+    job.updated_at = Some(Utc::now());
+}
+
+/// A job a worker has claimed.
+struct Claimed {
+    job: Job,
+    /// The job as it is stored.
+    json: String,
+    queue: String,
+}
+
+/// The jobs that were next when the queue was last looked through. The workers of
+/// a process share them, so that a look serves as many claims as it found jobs.
+#[derive(Default)]
+struct Waiting(tokio::sync::Mutex<Look>);
+
+/// How long the jobs of a [`Look`] are handed out.
+const LOOK_AGE: Duration = Duration::from_secs(1);
+
+#[derive(Default)]
+struct Look {
+    /// The queue the jobs are in.
+    queue: String,
+    /// The jobs that may run, the next one first.
+    jobs: std::collections::VecDeque<Candidate>,
+    /// The queues that go before `queue`, with the number of jobs in them that this
+    /// process may not run now.
+    before: Vec<(String, usize)>,
+    /// Those jobs in `queue`: their keys and scores.
+    passed_over: Vec<(String, f64)>,
+    /// The jobs handed out that may still be in the queue.
+    in_hand: Arc<std::sync::Mutex<Vec<(String, f64)>>>,
+    /// When to look again.
+    until: Option<Instant>,
+}
+
+struct Candidate {
+    /// The key of the queue it is in.
+    key: String,
+    id: String,
+    score: f64,
+    priority: i32,
+    run_at: chrono::DateTime<Utc>,
+}
+
+/// A queue key, the highest score to count up to and the jobs known to be there.
+type Guard = (String, String, usize);
+
+/// A [`Candidate`] while a worker claims it.
+struct InHand {
+    candidate: Candidate,
+    all: Arc<std::sync::Mutex<Vec<(String, f64)>>>,
+}
+
+impl Drop for InHand {
+    fn drop(&mut self) {
+        let mut all = self
+            .all
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mine = |(key, score): &(String, f64)| {
+            *key == self.candidate.key && score.total_cmp(&self.candidate.score).is_eq()
+        };
+        if let Some(at) = all.iter().position(mine) {
+            all.swap_remove(at);
+        }
+    }
+}
+
+impl Look {
+    /// The next job, and for each queue key the jobs known to go before it.
+    fn next(&mut self) -> Option<(InHand, Vec<Guard>)> {
+        let candidate = self.jobs.pop_front()?;
+        let mut known: Vec<_> = self
+            .before
+            .iter()
+            .map(|(key, jobs)| (key.clone(), "+inf".to_string(), *jobs))
+            .collect();
+        let mut in_hand = self
+            .in_hand
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for prefix in QUEUE_KEY_PREFIXES {
+            let key = format!("{prefix}{}", self.queue);
+            let jobs = self
+                .passed_over
+                .iter()
+                .chain(in_hand.iter())
+                .filter(|(of, score)| *of == key && *score < candidate.score)
+                .count();
+            known.push((key, format!("({}", candidate.score), jobs));
+        }
+        in_hand.push((candidate.key.clone(), candidate.score));
+        drop(in_hand);
+        let all = self.in_hand.clone();
+        Some((InHand { candidate, all }, known))
+    }
+}
+
+/// Whether a worker with `tags` may take `job`: an untagged one takes only untagged
+/// jobs, a tagged one those with one of its tags.
+fn may_take(job: &Job, tags: &[String]) -> bool {
+    let job_tags = job.tags.as_deref().unwrap_or_default();
+    if tags.is_empty() {
+        job_tags.is_empty()
+    } else {
+        job_tags.iter().any(|tag| tags.contains(tag))
+    }
+}
+
+/// Looks through the queues for jobs that may run, up to the first queue with one.
+async fn look(conn: &mut Connection, queues: &[String], tags: &[String]) -> Result<Look> {
     // Paging bounds for scanning the priority-ordered queue.
     const BATCH_SIZE: isize = 50;
     const MAX_SEARCH: isize = 1000;
 
-    if queues.is_empty() {
-        return Ok(None);
-    }
-
-    let script = Script::new(ACQUIRE_JOB_SCRIPT);
-
+    let mut until = Instant::now() + LOOK_AGE;
+    let mut before = Vec::new();
     for queue_name in queues {
-        let queue_key = format!("{QUEUE_KEY_PREFIX}{queue_name}");
-        let processing_key = format!("{PROCESSING_KEY_PREFIX}{queue_name}");
+        let mut jobs = Vec::new();
+        let mut passed_over: Vec<(String, f64)> = Vec::new();
+        for prefix in QUEUE_KEY_PREFIXES {
+            let queue_key = format!("{prefix}{queue_name}");
+            let mut offset = 0;
+            while offset < MAX_SEARCH {
+                let found: Vec<(String, f64)> = conn
+                    .zrange_withscores(&queue_key, offset, offset + BATCH_SIZE - 1)
+                    .await?;
+                if found.is_empty() {
+                    break;
+                }
 
-        // Page through the queue (ordered by ZSET score = priority) collecting
-        // jobs whose tags match the worker's tag filter.
-        let mut offset = 0;
-        let mut candidates: Vec<(String, Job)> = Vec::new();
-        while offset < MAX_SEARCH {
-            let job_ids: Vec<String> = conn
-                .zrange(&queue_key, offset, offset + BATCH_SIZE - 1)
-                .await?;
-            if job_ids.is_empty() {
-                break;
-            }
+                // Batch-fetch job data to minimize round trips.
+                let mut pipe = redis::pipe();
+                for (job_id, _) in &found {
+                    pipe.get(format!("{JOB_KEY_PREFIX}{job_id}"));
+                }
+                let job_jsons: Vec<Option<String>> = pipe.query_async(conn).await?;
 
-            // Batch-fetch job data to minimize round trips.
-            let mut pipe = redis::pipe();
-            for job_id in &job_ids {
-                pipe.get(format!("{JOB_KEY_PREFIX}{job_id}"));
-            }
-            let job_jsons: Vec<Option<String>> = pipe.query_async(conn).await?;
-
-            for (job_id, job_json_opt) in job_ids.iter().zip(job_jsons) {
-                if let Some(json) = job_json_opt {
+                let last = found.len() < BATCH_SIZE.unsigned_abs();
+                for ((id, score), json) in found.into_iter().zip(job_jsons) {
+                    let Some(json) = json else {
+                        error!(job_id = id, queue = queue_name, "Job data not found.");
+                        // Job ID exists in the queue but its data is gone: clean up.
+                        let _: () = conn.zrem(&queue_key, &id).await?;
+                        continue;
+                    };
                     match Job::from_json(&json) {
+                        Ok(job) if !may_take(&job, tags) => {
+                            trace!(
+                                job_id = id,
+                                job_tags = ?job.tags,
+                                worker_tags = ?tags,
+                                "Job doesn't match tag criteria, skipping"
+                            );
+                        }
                         Ok(job) => {
-                            let should_process = if tags.is_empty() {
-                                job.tags.is_none() || job.tags.as_ref().is_none_or(Vec::is_empty)
-                            } else {
-                                job.tags.as_ref().is_some_and(|job_tags| {
-                                    job_tags.iter().any(|tag| tags.contains(tag))
-                                })
+                            // Not yet due (e.g. an interval-rescheduled job): mirror the SQL
+                            // backends' `run_at <= NOW()` filter so it isn't re-run before its
+                            // scheduled time.
+                            let Ok(wait) = (job.run_at - Utc::now()).to_std() else {
+                                jobs.push(Candidate {
+                                    key: queue_key.clone(),
+                                    id,
+                                    score,
+                                    priority: job.priority,
+                                    run_at: job.run_at,
+                                });
+                                continue;
                             };
-
-                            if !should_process {
-                                trace!(
-                                    job_id = job_id,
-                                    job_tags = ?job.tags,
-                                    worker_tags = ?tags,
-                                    "Job doesn't match tag criteria, skipping"
-                                );
-                            } else if job.run_at > Utc::now() {
-                                // Not yet due (e.g. an interval-rescheduled job):
-                                // mirror the SQL backends' `run_at <= NOW()` filter
-                                // so it isn't re-run before its scheduled time.
-                                trace!(
-                                    job_id = job_id,
-                                    run_at = ?job.run_at,
-                                    "Job not due yet, skipping"
-                                );
-                            } else {
-                                candidates.push((job_id.clone(), job));
+                            trace!(job_id = id, run_at = ?job.run_at, "Job not due yet, skipping");
+                            if wait < LOOK_AGE {
+                                until = until.min(Instant::now() + wait);
                             }
                         }
+                        // Skip corrupted jobs during the scan; don't remove them here, to avoid
+                        // data loss on transient issues.
                         Err(err) => {
                             error!(
                                 err = err.to_string(),
-                                job_id = job_id,
+                                job_id = id,
                                 "Failed to parse job JSON"
                             );
-                            // Skip corrupted jobs during the scan; don't remove
-                            // them here, to avoid data loss on transient issues.
                         }
                     }
-                } else {
-                    error!(job_id = job_id, queue = queue_name, "Job data not found.");
-                    // Job ID exists in the queue but its data is gone: clean up.
-                    let _: () = conn.zrem(&queue_key, job_id).await?;
+                    passed_over.push((queue_key.clone(), score));
                 }
+                if last {
+                    break;
+                }
+                offset += BATCH_SIZE;
             }
-            offset += BATCH_SIZE;
         }
 
+        if jobs.is_empty() {
+            for prefix in QUEUE_KEY_PREFIXES {
+                let key = format!("{prefix}{queue_name}");
+                let mut jobs = passed_over.iter().filter(|(of, _)| *of == key).count();
+                if jobs >= MAX_SEARCH.unsigned_abs() {
+                    jobs = conn.zcard(&key).await?;
+                }
+                before.push((key, jobs));
+            }
+            continue;
+        }
         // Deterministic ordering:
         // 1. Higher priority first.
         // 2. Earlier `run_at` first for equal priority.
         // 3. Smaller id first as a final deterministic tiebreaker.
-        candidates.sort_by(|(id_a, job_a), (id_b, job_b)| {
-            job_b
-                .priority
-                .cmp(&job_a.priority)
-                .then_with(|| job_a.run_at.cmp(&job_b.run_at))
-                .then_with(|| id_a.cmp(id_b))
+        jobs.sort_by(|a, b| {
+            b.priority
+                .cmp(&a.priority)
+                .then_with(|| a.run_at.cmp(&b.run_at))
+                .then_with(|| a.id.cmp(&b.id))
         });
+        return Ok(Look {
+            queue: queue_name.clone(),
+            jobs: jobs.into(),
+            before,
+            passed_over,
+            in_hand: Arc::default(),
+            until: Some(until),
+        });
+    }
+    Ok(Look::default())
+}
 
-        for (job_id, job) in candidates {
-            // Atomically claim the job: move it from the queue ZSET to the
-            // processing set. Returns None if another worker took it first.
-            let result: Option<f64> = script
-                .key(&queue_key)
-                .key(&processing_key)
-                .arg(&job_id)
-                .invoke_async(conn)
-                .await?;
+/// Claims the next job for `process`: moves it from the queue ZSET to the processing
+/// set. `None` when no job may run.
+async fn claim_next(
+    conn: &mut Connection,
+    waiting: &Waiting,
+    queues: &[String],
+    tags: &[String],
+    process: Option<&str>,
+) -> Result<Option<Claimed>> {
+    static SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(ACQUIRE_JOB_SCRIPT));
 
-            if result.is_some() {
-                return Ok(Some((job, queue_name.clone())));
+    // Jobs that go first may be added as fast as they are looked for.
+    let mut overtaken = 0;
+    loop {
+        let mut next = waiting.0.lock().await;
+        if next.jobs.is_empty() || next.until.is_none_or(|until| until <= Instant::now()) {
+            *next = look(conn, queues, tags).await?;
+        }
+        let Some((in_hand, known)) = next.next() else {
+            return Ok(None);
+        };
+        let queue = next.queue.clone();
+        let of = next.in_hand.clone();
+        drop(next);
+
+        let Candidate { key, id, .. } = &in_hand.candidate;
+        let mut claim = SCRIPT.prepare_invoke();
+        claim
+            .key(key)
+            .key(format!("{PROCESSING_KEY_PREFIX}{queue}"))
+            .key(PROCESSES_KEY)
+            .key(CLAIMS_KEY)
+            .key(format!("{JOB_KEY_PREFIX}{id}"))
+            .key(HELD_SINCE_KEY)
+            .arg(id)
+            .arg(process.unwrap_or_default())
+            .arg(process.map_or_else(String::new, |id| claim_value(id, &queue)));
+        if overtaken < 3 {
+            for (key, up_to, jobs) in known {
+                claim.key(key).arg(up_to).arg(jobs);
             }
         }
+        let json = match claim.invoke_async::<redis::Value>(conn).await? {
+            redis::Value::Nil => continue,
+            redis::Value::Int(-1) => return Ok(None),
+            redis::Value::Int(_) => {
+                overtaken += 1;
+                let mut next = waiting.0.lock().await;
+                // Unless another worker has looked again.
+                if Arc::ptr_eq(&next.in_hand, &of) {
+                    next.jobs.clear();
+                }
+                drop(next);
+                continue;
+            }
+            json => redis::from_redis_value::<String>(json).map_err(redis::RedisError::from)?,
+        };
+        let job = Job::from_json(&json)?;
+        // The job may have run since the look, and wait for its next time.
+        if job.run_at > Utc::now() || !may_take(&job, tags) {
+            let claim = process.map_or_else(String::new, |process| claim_value(process, &queue));
+            let mut job = job;
+            job.status = JobStatus::Queued;
+            let how = Release {
+                claim: &claim,
+                ..Release::default()
+            };
+            release(conn, &job.id, &queue, Some(&job), how).await?;
+            continue;
+        }
+        return Ok(Some(Claimed { job, json, queue }));
     }
-    Ok(None)
+}
+
+/// Stores the completed `job`, in one step, if it is still stored as `json`. `false` when it is not.
+async fn complete_unchanged_with_conn(
+    conn: &mut Connection,
+    job: &Job,
+    json: &str,
+    queue_name: &str,
+    process: Option<&str>,
+    keep: RedisRetentionConfig,
+) -> Result<bool> {
+    let claim = process.map_or_else(String::new, |process| claim_value(process, queue_name));
+    let how = Release {
+        claim: &claim,
+        unchanged: json,
+        recoveries: Recoveries::Reset,
+        keep,
+        ..Release::default()
+    };
+    let released = release(conn, &job.id, queue_name, Some(job), how).await?;
+    if released == Released::NotHeld {
+        not_held(&job.id);
+    }
+    Ok(released != Released::Changed)
+}
+
+fn not_held(id: &JobId) {
+    tracing::warn!(
+        job_id = %id,
+        "this worker no longer holds the job, so its result is not recorded"
+    );
 }
 
 async fn complete_job_with_conn(
@@ -540,34 +1384,20 @@ async fn complete_job_with_conn(
     id: &JobId,
     queue_name: &str,
     interval_ms: Option<i64>,
+    process: Option<&str>,
+    keep: RedisRetentionConfig,
 ) -> Result<()> {
-    let job_key = format!("{JOB_KEY_PREFIX}{id}");
-    let processing_key = format!("{PROCESSING_KEY_PREFIX}{queue_name}");
-
-    let job_json: Option<String> = conn.get(&job_key).await?;
-    if let Some(json) = job_json
-        && let Ok(mut job) = Job::from_json(&json)
-    {
+    let mut job = load_job(conn, id).await?;
+    if let Some(job) = &mut job {
         if let Some(interval) = interval_ms {
             job.run_at = Utc::now() + chrono::Duration::milliseconds(interval);
             job.status = JobStatus::Queued;
-            let new_json = job.to_json()?;
-            let queue_key = format!("{QUEUE_KEY_PREFIX}{queue_name}");
-            let score = calculate_score(job.priority);
-            let _: () = redis::pipe()
-                .set(&job_key, &new_json)
-                .zadd(&queue_key, id, score)
-                .query_async(conn)
-                .await?;
         } else {
             job.status = JobStatus::Completed;
             job.updated_at = Some(Utc::now());
-            let updated_json = job.to_json()?;
-            let _: () = conn.set(&job_key, &updated_json).await?;
         }
-        let _: () = conn.srem(&processing_key, id).await?;
     }
-    Ok(())
+    finish_with_conn(conn, id, queue_name, job.as_ref(), process, keep).await
 }
 
 async fn fail_job_with_conn(
@@ -575,31 +1405,36 @@ async fn fail_job_with_conn(
     id: &JobId,
     queue_name: &str,
     error: &crate::Error,
+    process: Option<&str>,
+    keep: RedisRetentionConfig,
 ) -> Result<()> {
-    let job_key = format!("{JOB_KEY_PREFIX}{id}");
-    let processing_key = format!("{PROCESSING_KEY_PREFIX}{queue_name}");
-
-    let job_json: Option<String> = conn.get(&job_key).await?;
-    if let Some(json) = job_json
-        && let Ok(mut job) = Job::from_json(&json)
-    {
-        // Preserve the original task arguments and attach the error alongside
-        // them, mirroring the SQL backends (`task_data = task_data || {error}`)
-        // instead of overwriting the args with the error payload.
-        if let Some(obj) = job.data.as_object_mut() {
-            obj.insert(
-                "error".to_string(),
-                serde_json::Value::String(error.to_string()),
-            );
-        } else {
-            job.data = serde_json::json!({ "args": job.data, "error": error.to_string() });
-        }
-        job.status = JobStatus::Failed;
-        job.updated_at = Some(Utc::now());
-        let updated_json = job.to_json()?;
-        let _: () = conn.set(&job_key, &updated_json).await?;
+    let mut job = load_job(conn, id).await?;
+    if let Some(job) = &mut job {
+        let (message, backtrace) = super::error_parts(error);
+        mark_failed(job, message, backtrace);
     }
-    let _: () = conn.srem(&processing_key, id).await?;
+    finish_with_conn(conn, id, queue_name, job.as_ref(), process, keep).await
+}
+
+/// Stores the result of a run, if `process` still holds the job.
+async fn finish_with_conn(
+    conn: &mut Connection,
+    id: &JobId,
+    queue_name: &str,
+    job: Option<&Job>,
+    process: Option<&str>,
+    keep: RedisRetentionConfig,
+) -> Result<()> {
+    let claim = process.map_or_else(String::new, |process| claim_value(process, queue_name));
+    let how = Release {
+        claim: &claim,
+        recoveries: Recoveries::Reset,
+        keep,
+        ..Release::default()
+    };
+    if release(conn, id, queue_name, job, how).await? != Released::Yes {
+        not_held(id);
+    }
     Ok(())
 }
 
@@ -639,11 +1474,7 @@ pub async fn get_jobs(
 ) -> Result<Vec<Job>> {
     let mut conn = get_connection(client).await?;
 
-    let processing_pattern = format!("{PROCESSING_KEY_PREFIX}*");
-    let processing_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&processing_pattern)
-        .query_async(&mut conn)
-        .await?;
+    let processing_keys = keys_under(&mut conn, PROCESSING_KEY_PREFIXES).await?;
 
     let mut in_progress: HashSet<String> = HashSet::new();
     for processing_key in processing_keys {
@@ -680,6 +1511,24 @@ pub async fn get_jobs(
     Ok(jobs)
 }
 
+/// The job with `id`, if there is one, read by its key.
+async fn find_job(client: &RedisPool, id: &str) -> Result<Option<Job>> {
+    let mut conn = get_connection(client).await?;
+    let json: Option<String> = conn.get(format!("{JOB_KEY_PREFIX}{id}")).await?;
+    let Some(mut job) = json.and_then(|json| Job::from_json(&json).ok()) else {
+        return Ok(None);
+    };
+    if job.status == JobStatus::Queued {
+        // The processing set is named after the queue the job was taken from.
+        for key in keys_under(&mut conn, PROCESSING_KEY_PREFIXES).await? {
+            if conn.sismember(&key, id).await? {
+                job.status = JobStatus::Processing;
+            }
+        }
+    }
+    Ok(Some(job))
+}
+
 // Helper function to check if a job matches the filter criteria
 fn should_include_job(job: &Job, status: Option<&Vec<JobStatus>>, age_days: Option<i64>) -> bool {
     if let Some(status_list) = status
@@ -711,18 +1560,10 @@ pub async fn clear_by_status(client: &RedisPool, status: Vec<JobStatus>) -> Resu
     let mut conn = get_connection(client).await?;
 
     // Get all queue keys
-    let queue_pattern = format!("{QUEUE_KEY_PREFIX}*");
-    let queue_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&queue_pattern)
-        .query_async(&mut conn)
-        .await?;
+    let queue_keys = keys_under(&mut conn, QUEUE_KEY_PREFIXES).await?;
 
     // Get all processing keys
-    let processing_pattern = format!("{PROCESSING_KEY_PREFIX}*");
-    let processing_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&processing_pattern)
-        .query_async(&mut conn)
-        .await?;
+    let processing_keys = keys_under(&mut conn, PROCESSING_KEY_PREFIXES).await?;
 
     // Get all job keys
     let job_pattern = format!("{JOB_KEY_PREFIX}*");
@@ -800,18 +1641,10 @@ pub async fn clear_jobs_older_than(
     let cutoff_date = Utc::now() - chrono::Duration::days(age_days);
 
     // Get all queue keys
-    let queue_pattern = format!("{QUEUE_KEY_PREFIX}*");
-    let queue_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&queue_pattern)
-        .query_async(&mut conn)
-        .await?;
+    let queue_keys = keys_under(&mut conn, QUEUE_KEY_PREFIXES).await?;
 
     // Get all processing keys
-    let processing_pattern = format!("{PROCESSING_KEY_PREFIX}*");
-    let processing_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&processing_pattern)
-        .query_async(&mut conn)
-        .await?;
+    let processing_keys = keys_under(&mut conn, PROCESSING_KEY_PREFIXES).await?;
 
     // Get all job keys
     let job_pattern = format!("{JOB_KEY_PREFIX}*");
@@ -888,11 +1721,8 @@ pub async fn clear_jobs_older_than(
 /// in no queue and no processing set, so retrying it means writing the status
 /// back and re-adding the id to a queue ZSET.
 ///
-/// It goes to `default`. The queue a job was submitted to is not recoverable:
-/// `Job` carries no queue field, and the only record of the association — the
-/// id's membership in that queue's ZSET — is what `fail_job` removed. Retrying
-/// onto `default` is therefore a real behaviour change for a multi-queue setup,
-/// and the CLI says so.
+/// A [`crate::jobs::Job`] goes back to the queue it names. A worker's job
+/// does not record its queue and goes to `default`.
 ///
 /// # Errors
 ///
@@ -914,7 +1744,7 @@ pub async fn retry_failed(client: &RedisPool, id: Option<&str>) -> Result<u64> {
         job.updated_at = Some(Utc::now());
 
         let job_key = format!("{JOB_KEY_PREFIX}{}", job.id);
-        let queue_key = format!("{QUEUE_KEY_PREFIX}default");
+        let queue_key = format!("{QUEUE_KEY_PREFIX}{}", job.queue_name());
         let _: () = conn.set(&job_key, job.to_json()?).await?;
         let _: () = conn
             .zadd(&queue_key, &job.id, calculate_score(job.priority))
@@ -926,63 +1756,95 @@ pub async fn retry_failed(client: &RedisPool, id: Option<&str>) -> Result<u64> {
     Ok(retried)
 }
 
-/// Requeues failed or stalled jobs that are older than a specified number of minutes.
+/// Puts jobs back in their queue that a worker took more than `age_minutes` ago,
+/// or, while a reaper is configured, has not said since that it still runs.
 ///
-/// This function finds jobs in processing sets that have been there for longer than
-/// `age_minutes` and moves them back to their respective queues. This is useful for
-/// recovering from job failures or worker crashes.
+/// 1.x did not record when it took a job. The age of one that it holds counts from
+/// when it was queued, so stop its workers first.
 ///
 /// # Errors
 ///
 /// This function will return an error if it fails to interact with Redis
 pub async fn requeue(client: &RedisPool, age_minutes: &i64) -> Result<()> {
+    requeue_stale(client, *age_minutes, None).await
+}
+
+/// What a round of the reaper needs besides the age.
+#[derive(Clone, Copy)]
+struct Reaping {
+    /// How often a job may be requeued before it is failed.
+    max_recoveries: u32,
+    keep: RedisRetentionConfig,
+}
+
+/// [`requeue`], or a round of the reaper: that fails jobs that have been requeued too
+/// often, and does not know whether 1.x is still at work on what it holds, so the age
+/// of these counts from when it found them.
+async fn requeue_stale(
+    client: &RedisPool,
+    age_minutes: i64,
+    reaping: Option<Reaping>,
+) -> Result<()> {
     let mut conn = get_connection(client).await?;
-    let cutoff_time = Utc::now() - chrono::Duration::minutes(*age_minutes);
+    let cutoff_time = Utc::now() - chrono::Duration::minutes(age_minutes);
+    let now = server_time(&mut conn).await?;
+    let held_until = now.saturating_sub(age_minutes.saturating_mul(60_000));
     let mut requeued_counts: HashMap<String, usize> = HashMap::new();
+    let mut held = HashSet::new();
 
-    // Get all processing set keys
-    let processing_pattern = format!("{PROCESSING_KEY_PREFIX}*");
-    let processing_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&processing_pattern)
-        .query_async(&mut conn)
-        .await?;
-
-    // Process each processing set
-    for processing_key in processing_keys {
-        // Extract queue name from processing key
-        let queue_name = processing_key
-            .trim_start_matches(PROCESSING_KEY_PREFIX)
-            .to_string();
-        let queue_key = format!("{QUEUE_KEY_PREFIX}{queue_name}");
-
-        // Get all jobs in the processing set
+    for processing_key in keys_under(&mut conn, PROCESSING_KEY_PREFIXES).await? {
+        let queue_name = queue_of(&processing_key, PROCESSING_KEY_PREFIXES).to_string();
         let job_ids: Vec<String> = conn.smembers(&processing_key).await?;
 
-        // Check each job in the processing set
         for job_id in job_ids {
-            let job_key = format!("{JOB_KEY_PREFIX}{job_id}");
-            let job_json: Option<String> = conn.get(&job_key).await?;
-            if let Some(json) = job_json
-                && let Ok(mut job) = Job::from_json(&json)
-            {
-                let should_requeue = if let Some(updated_at) = job.updated_at {
-                    updated_at < cutoff_time
-                } else if let Some(created_at) = job.created_at {
-                    created_at < cutoff_time
-                } else {
+            let since: Option<String> = conn.hget(HELD_SINCE_KEY, &job_id).await?;
+            let Some(mut job) = load_job(&mut conn, &job_id).await? else {
+                continue;
+            };
+            let stale = match (&since, reaping) {
+                (Some(since), _) => since.parse::<i64>().is_ok_and(|since| since <= held_until),
+                (None, None) => job
+                    .updated_at
+                    .or(job.created_at)
+                    .is_some_and(|at| at < cutoff_time),
+                (None, Some(_)) => {
+                    let _: () = conn.hset_nx(HELD_SINCE_KEY, &job_id, now).await?;
                     false
-                };
-                if should_requeue {
-                    job.status = JobStatus::Queued;
-                    job.updated_at = Some(Utc::now());
-                    let updated_json = job.to_json()?;
-                    let score = calculate_score(job.priority);
-                    let _: () = conn.srem(&processing_key, &job_id).await?;
-                    let _: () = conn.set(&job_key, &updated_json).await?;
-                    let _: () = conn.zadd(&queue_key, &job_id, score).await?;
-                    *requeued_counts.entry(queue_name.clone()).or_insert(0) += 1;
                 }
+            };
+            held.insert(job_id.clone());
+            if !stale {
+                continue;
             }
+            let mut how = Release {
+                // Its worker may have finished it, or said that it runs, since the look.
+                since: since.as_deref().unwrap_or(NOT_KNOWN),
+                recoveries: Recoveries::Count,
+                ..Release::default()
+            };
+            let recoveries: Option<u32> = conn.hget(RECOVERIES_KEY, &job_id).await?;
+            if let Some(reaping) = reaping
+                && recoveries.unwrap_or(0) >= reaping.max_recoveries
+            {
+                mark_given_up(&mut job, reaping.max_recoveries);
+                how.recoveries = Recoveries::Reset;
+                how.keep = reaping.keep;
+                release(&mut conn, &job_id, &queue_name, Some(&job), how).await?;
+                continue;
+            }
+            job.status = JobStatus::Queued;
+            job.updated_at = Some(Utc::now());
+            if release(&mut conn, &job_id, &queue_name, Some(&job), how).await? == Released::Yes {
+                *requeued_counts.entry(queue_name.clone()).or_insert(0) += 1;
+            }
+        }
+    }
+
+    if reaping.is_some() {
+        // 1.x does not remove what was recorded above when it finishes a job.
+        let recorded: Vec<String> = conn.hkeys(HELD_SINCE_KEY).await?;
+        for id in recorded.iter().filter(|id| !held.contains(*id)) {
+            let _: () = conn.hdel(HELD_SINCE_KEY, id).await?;
         }
     }
 
@@ -1035,19 +1897,20 @@ pub async fn requeue(client: &RedisPool, age_minutes: &i64) -> Result<()> {
 /// This function updates the status of jobs that match the provided `job_name`
 /// from [`JobStatus::Queued`] to [`JobStatus::Cancelled`]. Jobs are searched for in all queue keys,
 /// and only those that are currently in the [`JobStatus::Queued`] state will be affected.
+/// `keep` says how long the cancelled jobs are kept.
 ///
 /// # Errors
 ///
 /// This function will return an error if it fails
-pub async fn cancel_jobs_by_name(client: &RedisPool, job_name: &str) -> Result<()> {
+pub async fn cancel_jobs_by_name(
+    client: &RedisPool,
+    job_name: &str,
+    keep: &RedisRetentionConfig,
+) -> Result<()> {
     let mut conn = get_connection(client).await?;
 
     // Get all queue keys
-    let queue_pattern = format!("{QUEUE_KEY_PREFIX}*");
-    let queue_keys: Vec<String> = redis::cmd("KEYS")
-        .arg(&queue_pattern)
-        .query_async(&mut conn)
-        .await?;
+    let queue_keys = keys_under(&mut conn, QUEUE_KEY_PREFIXES).await?;
 
     // Process each queue
     for queue_key in queue_keys {
@@ -1065,16 +1928,84 @@ pub async fn cancel_jobs_by_name(client: &RedisPool, job_name: &str) -> Result<(
                 job.updated_at = Some(Utc::now());
                 let updated_json = job.to_json()?;
                 let _: () = conn.zrem(&queue_key, &job_id).await?;
-                let _: () = conn.set(&job_key, &updated_json).await?;
-                let cancelled_key = format!(
-                    "cancelled:{}",
-                    queue_key.trim_start_matches(QUEUE_KEY_PREFIX)
-                );
-                let _: () = conn.sadd(&cancelled_key, &job_id).await?;
+                let _: () = match keep.seconds(&job.status) {
+                    Some(0) => conn.del(&job_key).await?,
+                    Some(seconds) => conn.set_ex(&job_key, &updated_json, seconds).await?,
+                    None => conn.set(&job_key, &updated_json).await?,
+                };
             }
         }
     }
     Ok(())
+}
+
+/// Has the finished jobs that are kept for good expire as `keep` says: 1.x stored them
+/// so. The age counts from when a job finished, and one that is past it is deleted.
+///
+/// # Errors
+///
+/// This function will return an error if it fails
+pub async fn expire_finished(client: &RedisPool, keep: &RedisRetentionConfig) -> Result<()> {
+    let set_expiry = Script::new(
+        r"
+        if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+        return redis.call('EXPIRE', KEYS[1], ARGV[2])
+        ",
+    );
+    let mut conn = get_connection(client).await?;
+    let mut cursor = 0_u64;
+    loop {
+        let (next, keys): (u64, Vec<String>) = redis::cmd("SCAN")
+            .arg(cursor)
+            .arg("MATCH")
+            .arg(format!("{JOB_KEY_PREFIX}*"))
+            .arg("COUNT")
+            .arg(500)
+            .query_async(&mut conn)
+            .await?;
+        let mut pipe = redis::pipe();
+        for key in &keys {
+            pipe.ttl(key);
+        }
+        let seconds_left: Vec<i64> = if keys.is_empty() {
+            Vec::new()
+        } else {
+            pipe.query_async(&mut conn).await?
+        };
+        for (key, _) in keys
+            .iter()
+            .zip(seconds_left)
+            .filter(|(_, left)| *left == -1)
+        {
+            // An app may have keys of its own here, and not every one is a text.
+            let Ok(Some(json)) = conn.get::<_, Option<String>>(key).await else {
+                continue;
+            };
+            let Ok(job) = Job::from_json(&json) else {
+                continue;
+            };
+            let (Some(seconds), Some(finished)) =
+                (keep.seconds(&job.status), job.updated_at.or(job.created_at))
+            else {
+                continue;
+            };
+            // `EXPIRE` with no time left deletes the key.
+            let left = i64::try_from(seconds)
+                .unwrap_or(i64::MAX)
+                .saturating_sub((Utc::now() - finished).num_seconds())
+                .max(0);
+            set_expiry
+                .key(key)
+                .arg(json)
+                .arg(left)
+                .invoke_async::<()>(&mut conn)
+                .await?;
+        }
+        cursor = next;
+        if cursor == 0 {
+            return Ok(());
+        }
+    }
 }
 
 pub const DEFAULT_QUEUES: &[&str] = &["default", "mailer", "notifications"];
@@ -1101,6 +2032,12 @@ pub struct RunOpts {
     /// Opt-in visibility-timeout reaper settings, populated from the queue
     /// config. `None` disables the reaper (default, backward-compatible).
     pub reaper: Option<ReaperConfig>,
+    /// How long finished jobs are kept.
+    pub retention: RedisRetentionConfig,
+    /// How dead worker processes are found.
+    pub process: WorkerProcessConfig,
+    /// How long running jobs may take to finish once the worker is told to stop.
+    pub shutdown_timeout: Duration,
 }
 
 /// Redis [`QueueProvider`]: holds the client, job registry, run options and
@@ -1111,6 +2048,20 @@ pub struct RedisQueue {
     pub registry: Arc<tokio::sync::Mutex<JobRegistry>>,
     pub run_opts: RunOpts,
     pub token: CancellationToken,
+    /// Rouses the workers of `registry`.
+    wake: process::Wake,
+    producer: Producer,
+}
+
+impl RedisQueue {
+    async fn push(&self, new: NewJob) -> Result<JobId> {
+        let queue = new.queue.clone();
+        let job = Job::of(new);
+        self.producer
+            .push(&self.client, &job, queue.as_deref().unwrap_or("default"))
+            .await?;
+        Ok(job.id)
+    }
 }
 
 #[async_trait]
@@ -1123,9 +2074,32 @@ impl QueueProvider for RedisQueue {
         tags: Option<Vec<String>>,
         priority: Option<i32>,
     ) -> Result<Option<String>> {
-        Ok(Some(
-            enqueue(&self.client, class, queue, args, tags, priority).await?,
-        ))
+        let job = NewJob {
+            queue,
+            tags,
+            priority,
+            ..NewJob::new(class, args)
+        };
+        self.push(job).await.map(Some)
+    }
+
+    async fn enqueue_at(
+        &self,
+        class: String,
+        queue: Option<String>,
+        args: JsonValue,
+        tags: Option<Vec<String>>,
+        priority: Option<i32>,
+        run_at: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Option<String>> {
+        let job = NewJob {
+            queue,
+            tags,
+            priority,
+            run_at: Some(run_at),
+            ..NewJob::new(class, args)
+        };
+        self.push(job).await.map(Some)
     }
 
     async fn enqueue_batch(
@@ -1138,6 +2112,53 @@ impl QueueProvider for RedisQueue {
         enqueue_batch(&self.client, class, queue, jobs, tags).await
     }
 
+    fn prepare(&self, job: &mut NewJob) -> Result<()> {
+        if job.unique_key.is_some() {
+            return Err(Error::string(&format!(
+                "{} does not support unique jobs (worker `{}`)",
+                self.describe(),
+                job.class
+            )));
+        }
+        job.id = Some(job.id_or_new());
+        Ok(())
+    }
+
+    fn jobs_added(&self, count: usize, _tags: Option<&[String]>) {
+        self.wake.jobs(count);
+    }
+
+    async fn enqueue_deferred(&self, jobs: Vec<NewJob>) -> Result<()> {
+        if jobs.len() == 1 {
+            for job in jobs {
+                self.push(job).await?;
+            }
+            return Ok(());
+        }
+        let mut conn = get_connection(&self.client).await?;
+        let mut pipe = redis::pipe();
+        pipe.atomic();
+        for new in jobs {
+            let queue = new.queue.clone();
+            let queue = queue.as_deref().unwrap_or("default");
+            let job = Job::of(new);
+            pipe.set(format!("{JOB_KEY_PREFIX}{}", job.id), job.to_json()?)
+                .ignore();
+            pipe.zadd(
+                format!("{QUEUE_KEY_PREFIX}{queue}"),
+                &job.id,
+                calculate_score(job.priority),
+            )
+            .ignore();
+        }
+        pipe.query_async::<()>(&mut conn).await?;
+        Ok(())
+    }
+
+    async fn report_failures_to(&self, errors: crate::error_reporter::ErrorReporter) {
+        self.registry.lock().await.report_failures_to(errors);
+    }
+
     async fn register_handler(&self, name: String, handler: JobHandler) -> Result<()> {
         let mut registry = self.registry.lock().await;
         registry.insert_handler(name, handler)
@@ -1147,13 +2168,17 @@ impl QueueProvider for RedisQueue {
         if let Some(reaper) = self.run_opts.reaper.clone() {
             let pool = self.client.clone();
             let token = self.token.clone();
+            let reaping = Some(Reaping {
+                max_recoveries: self.run_opts.process.max_recoveries,
+                keep: self.run_opts.retention,
+            });
             tokio::spawn(async move {
                 let interval = std::time::Duration::from_secs(reaper.interval_seconds);
                 loop {
                     tokio::select! {
                         () = token.cancelled() => break,
                         () = tokio::time::sleep(interval) => {
-                            if let Err(err) = requeue(&pool, &reaper.age_minutes).await {
+                            if let Err(err) = requeue_stale(&pool, reaper.age_minutes, reaping).await {
                                 tracing::error!(error = %err, "reaper: failed to requeue stale jobs");
                             }
                         }
@@ -1161,13 +2186,31 @@ impl QueueProvider for RedisQueue {
                 }
             });
         }
-        let handles = self.registry.lock().await.run(
-            &self.client,
-            &self.run_opts,
-            &self.token.clone(),
-            &tags,
-        );
-        super::process_worker_handles(handles).await
+        let (client, keep) = (self.client.clone(), self.run_opts.retention);
+        let expiring = tokio::spawn(async move {
+            if let Err(err) = expire_finished(&client, &keep).await {
+                error!(error = %err, "failed to have the finished jobs of 1.x expire");
+            }
+        });
+        let registry = self.registry.clone().lock_owned().await;
+        let start = move |token: &CancellationToken, process| {
+            registry.run(&self.client, &self.run_opts, token, &tags, Some(&process))
+        };
+        let client = self.client.clone();
+        let done = process::supervise(
+            RedisProcesses {
+                client: self.client.clone(),
+                keep,
+            },
+            move || Ok(RedisProcesses { client, keep }),
+            &self.run_opts.process,
+            self.run_opts.shutdown_timeout,
+            &self.token,
+            start,
+        )
+        .await;
+        expiring.abort();
+        done
     }
 
     async fn setup(&self) -> Result<()> {
@@ -1190,8 +2233,12 @@ impl QueueProvider for RedisQueue {
         get_jobs(&self.client, status, age_days).await
     }
 
+    async fn get_job(&self, id: &str) -> Result<Option<Job>> {
+        find_job(&self.client, id).await
+    }
+
     async fn cancel_jobs_by_name(&self, name: &str) -> Result<()> {
-        cancel_jobs_by_name(&self.client, name).await
+        cancel_jobs_by_name(&self.client, name, &self.run_opts.retention).await
     }
 
     async fn clear_by_status(&self, status: Vec<JobStatus>) -> Result<()> {
@@ -1228,7 +2275,8 @@ impl QueueProvider for RedisQueue {
 /// from config. Factored out of [`create_provider`] so tests can inspect the
 /// resulting `run_opts` without needing to downcast the opaque [`Queue`].
 #[allow(clippy::unused_async)]
-async fn build_provider(qcfg: &RedisQueueConfig) -> Result<RedisQueue> {
+async fn build_provider(qcfg: &RedisQueueConfig, shutdown_timeout: Duration) -> Result<RedisQueue> {
+    process::check(&qcfg.process)?;
     let client = connect(&qcfg.uri)?;
     let registry = JobRegistry::new();
     let token = CancellationToken::new();
@@ -1237,6 +2285,9 @@ async fn build_provider(qcfg: &RedisQueueConfig) -> Result<RedisQueue> {
         poll_interval_sec: 1,
         queues: qcfg.queues.clone(),
         reaper: qcfg.reaper.clone(),
+        retention: qcfg.retention,
+        process: qcfg.process.clone(),
+        shutdown_timeout,
     };
     debug!(
         queues = ?qcfg.queues,
@@ -1245,27 +2296,63 @@ async fn build_provider(qcfg: &RedisQueueConfig) -> Result<RedisQueue> {
     );
     Ok(RedisQueue {
         client,
+        wake: registry.wake(),
+        producer: Producer::default(),
         registry: Arc::new(tokio::sync::Mutex::new(registry)),
         run_opts,
         token,
     })
 }
 
-/// Create this provider
+/// Create this provider. `shutdown_timeout` is how long running jobs may take to
+/// finish once the worker is told to stop; the app passes its config's
+/// `shutdown_timeout`.
 ///
 /// # Errors
 ///
 /// This function will return an error if it fails
-pub async fn create_provider(qcfg: &RedisQueueConfig) -> Result<Queue> {
-    Ok(Queue::from_provider(Arc::new(build_provider(qcfg).await?)))
+pub async fn create_provider(qcfg: &RedisQueueConfig, shutdown_timeout: Duration) -> Result<Queue> {
+    Ok(Queue::from_provider(Arc::new(
+        build_provider(qcfg, shutdown_timeout).await?,
+    )))
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
-    use crate::{bgworker::BackgroundWorker, tests_cfg::redis::setup_redis_container};
+
+    const KEEP: RedisRetentionConfig = RedisRetentionConfig::DEFAULT;
+    const REAPING: Option<Reaping> = Some(Reaping {
+        max_recoveries: 3,
+        keep: KEEP,
+    });
+
+    /// Claims with a look of its own.
+    async fn dequeue_with_conn(
+        conn: &mut Connection,
+        queues: &[String],
+        tags: &[String],
+        process: Option<&str>,
+    ) -> Result<Option<(Job, String)>> {
+        let claimed = claim_next(conn, &Waiting::default(), queues, tags, process).await?;
+        Ok(claimed.map(|claimed| (claimed.job, claimed.queue)))
+    }
+
+    use crate::{
+        jobs::Json,
+        tests_cfg::redis::{setup_redis_container, TestRedis},
+    };
     use chrono::Utc;
-    use testcontainers::{ContainerAsync, GenericImage};
+
+    /// A worker keeps trying to record a job's result while Redis is away.
+    #[tokio::test]
+    async fn a_refused_connection_is_transient() {
+        let client = connect("redis://127.0.0.1:9").unwrap();
+        let Err(err) = get_connection(&client).await else {
+            panic!("nothing listens on port 9");
+        };
+        assert!(is_transient(&err), "{err}");
+    }
 
     /// Every queue the built-in workers enqueue on is polled without being
     /// listed in `queue.queues`, or its jobs would sit unread.
@@ -1330,7 +2417,59 @@ mod tests {
         );
     }
 
-    async fn setup_redis() -> (RedisPool, ContainerAsync<GenericImage>) {
+    /// Moves the last heartbeat of every worker process `seconds` back.
+    pub(in crate::bgworker) async fn age_heartbeats(url: &str, seconds: i64) {
+        let client = connect(url).expect("connect to redis");
+        let mut conn = get_connection(&client).await.unwrap();
+        let ids: Vec<String> = conn.zrange(PROCESSES_KEY, 0, -1).await.unwrap();
+        for id in ids {
+            let _: f64 = conn
+                .zincr(PROCESSES_KEY, id, -seconds * 1000)
+                .await
+                .unwrap();
+        }
+    }
+
+    /// The jobs a worker or `jobs requeue` of 1.x would touch: those under the
+    /// key prefixes it reads.
+    pub(in crate::bgworker) async fn seen_by_1_x(url: &str) -> usize {
+        let client = connect(url).expect("connect to redis");
+        let mut conn = get_connection(&client).await.unwrap();
+        let mut seen = 0;
+        for pattern in ["queue:*", "processing:*"] {
+            let keys: Vec<String> = redis::cmd("KEYS")
+                .arg(pattern)
+                .query_async(&mut conn)
+                .await
+                .unwrap();
+            seen += keys.len();
+        }
+        seen
+    }
+
+    /// Adds a job as 1.x stores it, held by a worker when `held`.
+    pub(in crate::bgworker) async fn add_as_1_x(url: &str, id: &str, held: bool) {
+        let client = connect(url).expect("connect to redis");
+        let mut conn = get_connection(&client).await.unwrap();
+        let mut job = Job::new(
+            id.to_string(),
+            "Job".to_string(),
+            serde_json::json!({"n": 1}),
+        );
+        job.created_at = Some(Utc::now() - chrono::Duration::hours(1));
+        job.updated_at = job.created_at;
+        let _: () = conn
+            .set(format!("job:{id}"), job.to_json().unwrap())
+            .await
+            .unwrap();
+        if held {
+            let _: () = conn.sadd("processing:default", id).await.unwrap();
+        } else {
+            let _: () = conn.zadd("queue:default", id, 0).await.unwrap();
+        }
+    }
+
+    async fn setup_redis() -> (RedisPool, TestRedis) {
         let (redis_url, container) = setup_redis_container().await;
         let client = connect(&redis_url).expect("connect to redis");
         (client, container)
@@ -1358,6 +2497,9 @@ mod tests {
                 updated_at: Some(now - chrono::Duration::days(15)),
                 tags: None,
                 priority: 0,
+                attempts: 0,
+                error_message: None,
+                backtrace: None,
             };
 
             let mut conn = get_connection(client).await?;
@@ -1391,6 +2533,70 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn enqueue_at_future_job_is_not_dequeued_until_due() {
+        let (client, _container) = setup_redis().await;
+        assert!(clear(&client).await.is_ok());
+        let provider = RedisQueue {
+            client: client.clone(),
+            wake: process::Wake::default(),
+            producer: Producer::default(),
+            registry: Arc::new(tokio::sync::Mutex::new(JobRegistry::new())),
+            run_opts: RunOpts {
+                num_workers: 1,
+                poll_interval_sec: 1,
+                queues: None,
+                reaper: None,
+                retention: KEEP,
+                process: WorkerProcessConfig::default(),
+                shutdown_timeout: std::time::Duration::from_secs(5),
+            },
+            token: CancellationToken::new(),
+        };
+
+        let due = Utc::now() + chrono::Duration::seconds(2);
+        provider
+            .enqueue_at(
+                "DelayedJob".to_string(),
+                None,
+                serde_json::json!({}),
+                None,
+                None,
+                due,
+            )
+            .await
+            .expect("enqueue_at");
+
+        let queues = vec!["default".to_string()];
+        let mut conn = get_test_connection(&client).await;
+        assert!(
+            dequeue_with_conn(&mut conn, &queues, &[], None)
+                .await
+                .expect("dequeue")
+                .is_none(),
+            "a job scheduled for the future must not be dequeued early"
+        );
+        let jobs = get_all_jobs(&client).await;
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs[0].run_at, due);
+
+        provider
+            .enqueue_at(
+                "PastJob".to_string(),
+                None,
+                serde_json::json!({}),
+                None,
+                None,
+                Utc::now() - chrono::Duration::seconds(1),
+            )
+            .await
+            .expect("enqueue_at in the past");
+        assert!(dequeue_with_conn(&mut conn, &queues, &[], None)
+            .await
+            .expect("dequeue")
+            .is_some());
+    }
+
+    #[tokio::test]
     async fn test_can_dequeue_redis() {
         let (client, _container) = setup_redis().await;
         redis_seed_data(&client).await.expect("seed data");
@@ -1398,7 +2604,7 @@ mod tests {
         // Dequeue job
         let queues = vec!["default".to_string()];
         let mut conn = get_test_connection(&client).await;
-        let job_opt = dequeue_with_conn(&mut conn, &queues, &[])
+        let job_opt = dequeue_with_conn(&mut conn, &queues, &[], None)
             .await
             .expect("dequeue");
 
@@ -1485,7 +2691,7 @@ mod tests {
 
         // Test dequeue from mailer queue
         let queues = vec!["mailer".to_string()];
-        let _job_opt = dequeue_with_conn(&mut conn, &queues, &[])
+        let _job_opt = dequeue_with_conn(&mut conn, &queues, &[], None)
             .await
             .expect("dequeue");
 
@@ -1532,7 +2738,7 @@ mod tests {
 
         let queues = vec!["default".to_string()];
         for expected_user in [2, 1, 3] {
-            let (job, _) = dequeue_with_conn(&mut conn, &queues, &[])
+            let (job, _) = dequeue_with_conn(&mut conn, &queues, &[], None)
                 .await
                 .expect("dequeue")
                 .expect("a batched job must be dequeueable");
@@ -1541,11 +2747,11 @@ mod tests {
                 Some(&serde_json::json!(expected_user)),
                 "batched jobs must be dequeued by priority"
             );
-            complete_job_with_conn(&mut conn, &job.id, "default", None)
+            complete_job_with_conn(&mut conn, &job.id, "default", None, None, KEEP)
                 .await
                 .expect("complete job");
         }
-        assert!(dequeue_with_conn(&mut conn, &queues, &[])
+        assert!(dequeue_with_conn(&mut conn, &queues, &[], None)
             .await
             .expect("dequeue")
             .is_none());
@@ -1587,20 +2793,20 @@ mod tests {
         // worker carrying the tag must.
         let queues = vec!["mailer".to_string()];
         assert!(
-            dequeue_with_conn(&mut conn, &queues, &[])
+            dequeue_with_conn(&mut conn, &queues, &[], None)
                 .await
                 .expect("dequeue")
                 .is_none(),
             "an untagged worker must not see tagged jobs"
         );
         for _ in 0..2 {
-            let (job, _) = dequeue_with_conn(&mut conn, &queues, &["email".to_string()])
+            let (job, _) = dequeue_with_conn(&mut conn, &queues, &["email".to_string()], None)
                 .await
                 .expect("dequeue")
                 .expect("a tagged batched job must be dequeueable by a matching worker");
             assert!(ids.contains(&job.id));
             assert_eq!(job.tags, Some(vec!["email".to_string()]));
-            complete_job_with_conn(&mut conn, &job.id, "mailer", None)
+            complete_job_with_conn(&mut conn, &job.id, "mailer", None, None, KEEP)
                 .await
                 .expect("complete job");
         }
@@ -1621,15 +2827,17 @@ mod tests {
         // Dequeue job
         let queues = vec!["default".to_string()];
         let mut conn = get_test_connection(&client).await;
-        let job_opt = dequeue_with_conn(&mut conn, &queues, &[])
+        let job_opt = dequeue_with_conn(&mut conn, &queues, &[], None)
             .await
             .expect("dequeue");
         let (job, queue) = job_opt.unwrap();
 
         // Complete job
-        assert!(complete_job_with_conn(&mut conn, &job.id, &queue, None)
-            .await
-            .is_ok());
+        assert!(
+            complete_job_with_conn(&mut conn, &job.id, &queue, None, None, KEEP)
+                .await
+                .is_ok()
+        );
 
         // Verify job is not in processing set
         let processing_key = format!("{PROCESSING_KEY_PREFIX}{queue}");
@@ -1665,14 +2873,14 @@ mod tests {
         // Dequeue job
         let queues = vec!["default".to_string()];
         let mut conn = get_test_connection(&client).await;
-        let job_opt = dequeue_with_conn(&mut conn, &queues, &[])
+        let job_opt = dequeue_with_conn(&mut conn, &queues, &[], None)
             .await
             .expect("dequeue");
         let (job, queue) = job_opt.unwrap();
 
         // Complete job with interval to reschedule
         assert!(
-            complete_job_with_conn(&mut conn, &job.id, &queue, Some(1000))
+            complete_job_with_conn(&mut conn, &job.id, &queue, Some(1000), None, KEEP)
                 .await
                 .is_ok()
         );
@@ -1710,16 +2918,18 @@ mod tests {
         // Dequeue job
         let queues = vec!["default".to_string()];
         let mut conn = get_test_connection(&client).await;
-        let job_opt = dequeue_with_conn(&mut conn, &queues, &[])
+        let job_opt = dequeue_with_conn(&mut conn, &queues, &[], None)
             .await
             .expect("dequeue");
         let (job, queue) = job_opt.unwrap();
 
         // Fail job
         let error = Error::string("test failure");
-        assert!(fail_job_with_conn(&mut conn, &job.id, &queue, &error)
-            .await
-            .is_ok());
+        assert!(
+            fail_job_with_conn(&mut conn, &job.id, &queue, &error, None, KEEP)
+                .await
+                .is_ok()
+        );
 
         // Verify job is not in processing set
         let processing_key = format!("{PROCESSING_KEY_PREFIX}{queue}");
@@ -1762,13 +2972,20 @@ mod tests {
         .expect("enqueue");
 
         let mut conn = get_test_connection(&client).await;
-        let (job, queue) = dequeue_with_conn(&mut conn, &["default".to_string()], &[])
+        let (job, queue) = dequeue_with_conn(&mut conn, &["default".to_string()], &[], None)
             .await
             .expect("dequeue")
             .expect("a job to dequeue");
-        fail_job_with_conn(&mut conn, &job.id, &queue, &Error::string("test failure"))
-            .await
-            .expect("fail the job");
+        fail_job_with_conn(
+            &mut conn,
+            &job.id,
+            &queue,
+            &Error::string("test failure"),
+            None,
+            KEEP,
+        )
+        .await
+        .expect("fail the job");
 
         let failed = get_jobs(&client, Some(&vec![JobStatus::Failed]), None)
             .await
@@ -1794,13 +3011,20 @@ mod tests {
         .expect("enqueue");
 
         let mut conn = get_test_connection(&client).await;
-        let (job, queue) = dequeue_with_conn(&mut conn, &["default".to_string()], &[])
+        let (job, queue) = dequeue_with_conn(&mut conn, &["default".to_string()], &[], None)
             .await
             .expect("dequeue")
             .expect("a job to dequeue");
-        fail_job_with_conn(&mut conn, &job.id, &queue, &Error::string("test failure"))
-            .await
-            .expect("fail the job");
+        fail_job_with_conn(
+            &mut conn,
+            &job.id,
+            &queue,
+            &Error::string("test failure"),
+            None,
+            KEEP,
+        )
+        .await
+        .expect("fail the job");
 
         assert_eq!(retry_failed(&client, None).await.expect("retry"), 1);
         assert!(get_jobs(&client, Some(&vec![JobStatus::Failed]), None)
@@ -1810,7 +3034,7 @@ mod tests {
 
         // Queued is not enough: the id must be back in a queue ZSET, or no
         // worker will ever see it again.
-        let (again, _) = dequeue_with_conn(&mut conn, &["default".to_string()], &[])
+        let (again, _) = dequeue_with_conn(&mut conn, &["default".to_string()], &[], None)
             .await
             .expect("dequeue")
             .expect("the retried job is dequeueable");
@@ -1887,21 +3111,24 @@ mod tests {
         let mut registry = JobRegistry::new();
 
         // Create a mock worker
-        struct TestWorker;
-        #[async_trait::async_trait]
-        impl BackgroundWorker<String> for TestWorker {
-            fn build(_ctx: &crate::app::AppContext) -> Self {
-                Self
-            }
+        struct TestJob;
+        impl crate::jobs::Job for TestJob {
+            type Args = Json<String>;
 
-            async fn perform(&self, args: String) -> crate::Result<()> {
+            async fn perform(
+                _ctx: &crate::app::AppContext,
+                Json(args): Json<String>,
+            ) -> crate::Result<()> {
                 assert_eq!(args, "test args");
                 Ok(())
             }
         }
 
         // Register worker
-        let handler = crate::bgworker::erase_worker(TestWorker);
+        let handler = crate::bgworker::erase_job::<TestJob>(
+            crate::tests_cfg::app::get_app_context().await,
+            crate::bgworker::JobScope::default(),
+        );
         assert!(registry
             .insert_handler("TestJob".to_string(), handler)
             .is_ok());
@@ -1920,10 +3147,13 @@ mod tests {
             poll_interval_sec: 1,
             queues: None,
             reaper: None,
+            retention: KEEP,
+            process: WorkerProcessConfig::default(),
+            shutdown_timeout: std::time::Duration::from_secs(5),
         };
 
         let token = CancellationToken::new();
-        let worker_handles = registry.run(&client, &opts, &token, &[] as &[String]);
+        let worker_handles = registry.run(&client, &opts, &token, &[] as &[String], None);
 
         // Allow some time for job processing
         tokio::time::sleep(Duration::from_secs(2)).await;
@@ -1982,7 +3212,7 @@ mod tests {
         // Test dequeue with tag1 filter
         let queues = vec!["default".to_string()];
         let mut conn = get_test_connection(&client).await;
-        let job_opt = dequeue_with_conn(&mut conn, &queues, &["tag1".to_string()])
+        let job_opt = dequeue_with_conn(&mut conn, &queues, &["tag1".to_string()], None)
             .await
             .expect("dequeue with tag1");
 
@@ -2076,6 +3306,9 @@ mod tests {
             updated_at: Some(Utc::now() - chrono::Duration::days(15)),
             tags: None,
             priority: 0,
+            attempts: 0,
+            error_message: None,
+            backtrace: None,
         };
 
         // Create an old completed job (older than 10 days)
@@ -2090,6 +3323,9 @@ mod tests {
             updated_at: Some(Utc::now() - chrono::Duration::days(15)),
             tags: None,
             priority: 0,
+            attempts: 0,
+            error_message: None,
+            backtrace: None,
         };
 
         // Store both jobs directly
@@ -2201,7 +3437,7 @@ mod tests {
 
         let queues = vec!["default".to_string()];
         for expected_index in [1, 2, 3, 4, 5] {
-            let (job, _) = dequeue_with_conn(&mut conn, &queues, &[])
+            let (job, _) = dequeue_with_conn(&mut conn, &queues, &[], None)
                 .await
                 .expect("dequeue failed")
                 .expect("expected a job");
@@ -2209,12 +3445,12 @@ mod tests {
                 job.data.get("index"),
                 Some(&serde_json::json!(expected_index))
             );
-            complete_job_with_conn(&mut conn, &job.id, "default", None)
+            complete_job_with_conn(&mut conn, &job.id, "default", None, None, KEEP)
                 .await
                 .expect("complete job");
         }
 
-        let job_opt = dequeue_with_conn(&mut conn, &queues, &[])
+        let job_opt = dequeue_with_conn(&mut conn, &queues, &[], None)
             .await
             .expect("dequeue failed");
         assert!(job_opt.is_none());
@@ -2295,17 +3531,17 @@ mod tests {
         let mut conn = get_test_connection(&client).await;
 
         // Zero priority is dequeued before the negative one.
-        let (job, _) = dequeue_with_conn(&mut conn, &queues, &[])
+        let (job, _) = dequeue_with_conn(&mut conn, &queues, &[], None)
             .await
             .expect("dequeue failed")
             .expect("expected a job");
         assert_eq!(job.priority, 0);
         assert_eq!(job.name, "ZeroPriorityJob");
-        complete_job_with_conn(&mut conn, &job.id, "default", None)
+        complete_job_with_conn(&mut conn, &job.id, "default", None, None, KEEP)
             .await
             .expect("complete job");
 
-        let (job, _) = dequeue_with_conn(&mut conn, &queues, &[])
+        let (job, _) = dequeue_with_conn(&mut conn, &queues, &[], None)
             .await
             .expect("dequeue failed")
             .expect("expected a job");
@@ -2352,11 +3588,235 @@ mod tests {
         let _: () = conn.zadd(&queue_key, "job2", score2).await.unwrap();
 
         let queues = vec!["default".to_string()];
-        let (job, _) = dequeue_with_conn(&mut conn, &queues, &[])
+        let (job, _) = dequeue_with_conn(&mut conn, &queues, &[], None)
             .await
             .expect("dequeue")
             .expect("should have dequeued the untagged job");
         assert_eq!(job.id, "job2", "Should have picked job2");
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_job_queued_with_perform_later_runs_on_redis() {
+        let (redis_url, _container) = setup_redis_container().await;
+        let qcfg = RedisQueueConfig {
+            uri: redis_url,
+            dangerously_flush: false,
+            queues: Some(vec!["mailers".to_string()]),
+            num_workers: 1,
+            reaper: None,
+            retention: KEEP,
+            process: crate::config::WorkerProcessConfig::default(),
+        };
+        let queue = create_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .unwrap();
+        crate::jobs::record_tests::runs_jobs_on(Arc::new(queue), "on redis", false).await;
+    }
+
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_job_without_a_handler_fails_on_redis() {
+        let (redis_url, _container) = setup_redis_container().await;
+        let qcfg = RedisQueueConfig {
+            uri: redis_url,
+            dangerously_flush: false,
+            queues: None,
+            num_workers: 1,
+            reaper: None,
+            retention: KEEP,
+            process: crate::config::WorkerProcessConfig::default(),
+        };
+        let before = create_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .unwrap();
+        let after = create_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .unwrap();
+        crate::jobs::record_tests::fails_until_registered(
+            Arc::new(before),
+            Arc::new(after),
+            "on redis",
+        )
+        .await;
+    }
+
+    /// What a [`GuardedJob`] does with its secret.
+    #[derive(serde::Serialize, serde::Deserialize)]
+    enum Guarded {
+        Succeeds,
+        /// With the secret in its error.
+        Fails,
+        /// And leaves this Redis unable to record that.
+        SpoilsItsRecord(String),
+    }
+
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct Guard {
+        token: String,
+        guarded: Guarded,
+    }
+
+    struct GuardedJob;
+
+    impl crate::jobs::Job for GuardedJob {
+        type Args = crate::jobs::Json<Guard>;
+
+        async fn perform(
+            _ctx: &crate::app::AppContext,
+            crate::jobs::Json(guard): Self::Args,
+        ) -> Result<()> {
+            match guard.guarded {
+                Guarded::Succeeds => Ok(()),
+                Guarded::Fails => Err(Error::string(&format!("refused {}", guard.token))),
+                Guarded::SpoilsItsRecord(url) => {
+                    let mut conn = get_connection(&connect(&url)?).await?;
+                    let _: () = conn.set(CLAIMS_KEY, "not a hash").await?;
+                    Ok(())
+                }
+            }
+        }
+    }
+
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct Number {
+        token: u32,
+    }
+
+    /// Cannot read what [`GuardedJob`] is queued with.
+    struct NumberJob;
+
+    impl crate::jobs::Job for NumberJob {
+        type Args = crate::jobs::Json<Number>;
+
+        async fn perform(_ctx: &crate::app::AppContext, _args: Self::Args) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn no_secret_of_a_job_is_logged_at_any_level() {
+        const SECRET: &str = "marked-4f1c9e";
+
+        #[derive(Clone, Default)]
+        struct Log(Arc<std::sync::Mutex<Vec<u8>>>);
+
+        impl std::io::Write for Log {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        impl Log {
+            fn text(&self) -> String {
+                String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+            }
+
+            async fn wait_for(&self, message: &str, times: usize) {
+                for _ in 0..2000 {
+                    if self.text().matches(message).count() >= times {
+                        return;
+                    }
+                    sleep(Duration::from_millis(10)).await;
+                }
+                panic!("`{message}` is not logged {times} times:\n{}", self.text());
+            }
+        }
+
+        let (url, _container) = setup_redis_container().await;
+        let config = serde_json::json!({ "uri": url, "num_workers": 1 });
+        let config: RedisQueueConfig = serde_json::from_value(config).unwrap();
+        let log = Log::default();
+        let writer = log.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_max_level(tracing::Level::TRACE)
+            .with_writer(move || writer.clone())
+            .finish();
+        let _guard = tracing::subscriber::set_default(subscriber);
+
+        let mut ctx = crate::tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = crate::config::WorkerMode::BackgroundQueue;
+        let queue = create_provider(&config, Duration::from_secs(5))
+            .await
+            .unwrap();
+        let queue = Arc::new(queue);
+        ctx.queue_provider = Some(queue.clone());
+        queue.register_job::<GuardedJob>(&ctx).await.unwrap();
+        queue.register_job::<NumberJob>(&ctx).await.unwrap();
+        let mut conn = get_test_connection(&connect(&url).unwrap()).await;
+
+        // What is stored is no job, or not all of one.
+        for (id, stored) in [
+            ("text", format!("\"{SECRET}\"")),
+            (
+                "cut",
+                format!("{{\"id\":\"cut\",\"data\":{{\"token\":\"{SECRET}\""),
+            ),
+            (
+                "status",
+                format!("{{\"id\":\"status\",\"name\":\"Job\",\"status\":\"{SECRET}\"}}"),
+            ),
+        ] {
+            let _: () = conn.set(format!("job:{id}"), stored).await.unwrap();
+            let _: () = conn.zadd("queue:default", id, 0).await.unwrap();
+        }
+        let guarded = |guarded| {
+            crate::jobs::Json(Guard {
+                token: SECRET.to_string(),
+                guarded,
+            })
+        };
+        for how in [Guarded::Succeeds, Guarded::Fails] {
+            use crate::jobs::Job as _;
+            GuardedJob::perform_later(&ctx, &guarded(how))
+                .await
+                .unwrap();
+        }
+        let other = serde_json::json!({
+            "job_class": "NumberJob",
+            "queue_name": "default",
+            "arguments": { "token": SECRET },
+        });
+        queue
+            .enqueue("NumberJob".to_string(), None, other, None, None)
+            .await
+            .unwrap();
+        let worker = tokio::spawn({
+            let queue = queue.clone();
+            async move { queue.run(Vec::new()).await }
+        });
+        log.wait_for("Job failed", 2).await;
+        log.wait_for("Failed to parse job JSON", 3).await;
+        // The result of the last one may not be recorded yet.
+        for _ in 0..1000 {
+            if queue.retry_failed(None).await.unwrap() > 0 {
+                break;
+            }
+            sleep(Duration::from_millis(10)).await;
+        }
+        log.wait_for("Retried failed jobs", 1).await;
+        log.wait_for("Job failed", 3).await;
+        {
+            use crate::jobs::Job as _;
+            GuardedJob::perform_later(&ctx, &guarded(Guarded::SpoilsItsRecord(url.clone())))
+                .await
+                .unwrap();
+        }
+        log.wait_for("cannot record the result of the job", 1).await;
+        let _: () = conn.del(CLAIMS_KEY).await.unwrap();
+        queue.shutdown().unwrap();
+        worker.await.unwrap().unwrap();
+
+        log.wait_for("working on job", 5).await;
+        let text = log.text();
+        let shown: Vec<_> = text.lines().filter(|line| line.contains(SECRET)).collect();
+        assert!(shown.is_empty(), "{shown:#?}");
     }
 
     // `Client::open` does not eagerly connect, so these wiring tests don't
@@ -2368,13 +3828,17 @@ mod tests {
             dangerously_flush: false,
             queues: None,
             num_workers: 1,
+            process: crate::config::WorkerProcessConfig::default(),
             reaper: Some(ReaperConfig {
                 age_minutes: 5,
                 interval_seconds: 30,
             }),
+            retention: KEEP,
         };
 
-        let provider = build_provider(&qcfg).await.expect("build provider");
+        let provider = build_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .expect("build provider");
         let reaper = provider
             .run_opts
             .reaper
@@ -2391,9 +3855,554 @@ mod tests {
             queues: None,
             num_workers: 1,
             reaper: None,
+            retention: KEEP,
+            process: crate::config::WorkerProcessConfig::default(),
         };
 
-        let provider = build_provider(&qcfg).await.expect("build provider");
+        let provider = build_provider(&qcfg, std::time::Duration::from_secs(5))
+            .await
+            .expect("build provider");
         assert!(provider.run_opts.reaper.is_none());
+    }
+
+    fn queue_at(client: &RedisPool) -> RedisQueue {
+        let config = serde_json::json!({ "uri": "redis://unused" });
+        let config: RedisQueueConfig = serde_json::from_value(config).unwrap();
+        let registry = JobRegistry::new();
+        RedisQueue {
+            client: client.clone(),
+            wake: registry.wake(),
+            producer: Producer::default(),
+            registry: Arc::new(tokio::sync::Mutex::new(registry)),
+            run_opts: RunOpts {
+                num_workers: 1,
+                poll_interval_sec: 1,
+                queues: None,
+                reaper: None,
+                retention: KEEP,
+                process: config.process,
+                shutdown_timeout: Duration::from_secs(5),
+            },
+            token: CancellationToken::new(),
+        }
+    }
+
+    async fn add(queue: &RedisQueue, name: &str, priority: i32) -> String {
+        let name = name.to_string();
+        queue
+            .enqueue(name, None, JsonValue::Null, None, Some(priority))
+            .await
+            .unwrap()
+            .unwrap()
+    }
+
+    /// A number `INFO <section>` reports under `name`; 0 when it does not.
+    async fn info(conn: &mut Connection, section: &str, name: &str) -> u64 {
+        let info: String = redis::cmd("INFO")
+            .arg(section)
+            .query_async(conn)
+            .await
+            .unwrap();
+        info.lines()
+            .find_map(|line| line.strip_prefix(name))
+            .map_or(0, |rest| {
+                let digits = rest
+                    .trim_start_matches([':', '='])
+                    .trim_start_matches("calls=");
+                let end = digits
+                    .find(|c: char| !c.is_ascii_digit())
+                    .unwrap_or(digits.len());
+                digits[..end].parse().unwrap()
+            })
+    }
+
+    #[tokio::test]
+    async fn jobs_are_queued_over_one_connection_that_is_replaced_when_lost() {
+        let (client, _container) = setup_redis().await;
+        let queue = queue_at(&client);
+        let mut conn = get_test_connection(&client).await;
+        let connections = "total_connections_received";
+        let before = info(&mut conn, "stats", connections).await;
+        for _ in 0..10 {
+            add(&queue, "Job", 0).await;
+        }
+        assert_eq!(info(&mut conn, "stats", connections).await - before, 1);
+
+        // What a restart of the server or an idle timeout leaves behind.
+        redis::cmd("CLIENT")
+            .arg("KILL")
+            .arg("TYPE")
+            .arg("normal")
+            .query_async::<()>(&mut conn)
+            .await
+            .unwrap();
+        add(&queue, "Job", 0).await;
+        let mut conn = get_test_connection(&client).await;
+        let queued: usize = conn.zcard("ready:default").await.unwrap();
+        assert_eq!(queued, 11);
+    }
+
+    #[tokio::test]
+    async fn queueing_a_job_again_after_a_lost_answer_does_nothing() {
+        let (client, _container) = setup_redis().await;
+        let mut conn = get_test_connection(&client).await;
+        let job = Job::new("01J".to_string(), "Job".to_string(), JsonValue::Null);
+        push_with_conn(&mut conn, &job, "default").await.unwrap();
+        // A worker was quicker than the second try.
+        let queues = ["default".to_string()];
+        let claimed = dequeue_with_conn(&mut conn, &queues, &[], None).await;
+        assert!(claimed.unwrap().is_some());
+        push_with_conn(&mut conn, &job, "default").await.unwrap();
+        let queued: usize = conn.zcard("ready:default").await.unwrap();
+        assert_eq!(queued, 0);
+    }
+
+    #[tokio::test]
+    async fn the_next_job_is_claimed_along_with_the_result_of_the_last_one() {
+        let (client, _container) = setup_redis().await;
+        let queue = queue_at(&client);
+        let conn = get_test_connection(&client).await;
+        let me = RedisProcesses {
+            client: client.clone(),
+            keep: KEEP,
+        };
+        me.register("me").await.unwrap();
+        for name in ["Good", "Bad", "Good"] {
+            add(&queue, name, 0).await;
+        }
+        let good: JobHandler = Box::new(|_, _| Box::pin(async { Ok(()) }));
+        let bad: JobHandler = Box::new(|_, _| Box::pin(async { Err(Error::string("no")) }));
+        let handlers = [("Good".to_string(), good), ("Bad".to_string(), bad)];
+        let worker = Worker {
+            idx: 0,
+            client: client.clone(),
+            handlers: Arc::new(handlers.into()),
+            errors: None,
+            wake: process::Wake::default(),
+            waiting: Arc::default(),
+            token: CancellationToken::new(),
+            queues: vec!["default".to_string()],
+            tags: Vec::new(),
+            process: None,
+            poll_interval: Duration::from_secs(1),
+            shutdown_timeout: Duration::from_secs(1),
+            heartbeat: None,
+            keep: KEEP,
+        };
+        let status = |id: String| {
+            let client = client.clone();
+            async move { find_job(&client, &id).await.unwrap().unwrap().status }
+        };
+
+        let first = worker.next(&mut conn.clone(), Some("me")).await;
+        let first = first.unwrap().unwrap();
+        let id = first.job.id.clone();
+        let Ran::AndClaimed(second) = worker.perform(&conn, first, Some("me")).await else {
+            panic!("the next job is not claimed");
+        };
+        let second = second.unwrap().unwrap();
+        assert_eq!(status(id).await, JobStatus::Completed);
+        assert_eq!(second.job.name, "Bad");
+        let id = second.job.id.clone();
+        assert_eq!(status(id.clone()).await, JobStatus::Processing);
+        let claims: HashMap<String, String> = conn.clone().hgetall(CLAIMS_KEY).await.unwrap();
+        assert_eq!(claims.keys().collect::<Vec<_>>(), [&id]);
+
+        // A failed job is recorded on its own.
+        let ran = worker.perform(&conn, second, Some("me")).await;
+        assert!(matches!(ran, Ran::Recorded));
+        assert_eq!(status(id).await, JobStatus::Failed);
+
+        // Nothing is claimed that nobody would recover, or that a stopping worker would not run.
+        let third = worker.next(&mut conn.clone(), Some("me")).await;
+        let third = third.unwrap().unwrap();
+        worker.token.cancel();
+        let ran = worker.perform(&conn, third, Some("me")).await;
+        assert!(matches!(ran, Ran::Recorded | Ran::Stopped));
+    }
+
+    #[tokio::test]
+    async fn a_look_through_the_queue_serves_the_jobs_it_found() {
+        let (client, _container) = setup_redis().await;
+        let queue = queue_at(&client);
+        let mut conn = get_test_connection(&client).await;
+        let mut added = Vec::new();
+        for _ in 0..100 {
+            added.push(add(&queue, "Job", 0).await);
+        }
+        let waiting = Waiting::default();
+        let queues = ["default".to_string()];
+        let mut claimed = Vec::new();
+        for _ in 0..100 {
+            let next = claim_next(&mut conn, &waiting, &queues, &[], None).await;
+            claimed.push(next.unwrap().unwrap().job.id);
+        }
+        added.sort();
+        claimed.sort();
+        assert_eq!(claimed, added);
+        // A look at each of three pages of both prefixes at most, and some more when a second
+        // has gone by. There were four for every job.
+        let looks = info(&mut conn, "commandstats", "cmdstat_zrange:").await;
+        assert!(looks < 50, "{looks}");
+    }
+
+    #[tokio::test]
+    async fn a_job_queued_since_the_look_still_goes_first_when_it_should() {
+        let (client, _container) = setup_redis().await;
+        let queue = queue_at(&client);
+        let mut conn = get_test_connection(&client).await;
+        let waiting = Waiting::default();
+        let queues = ["urgent".to_string(), "default".to_string()];
+        let next = async |conn: &mut Connection| {
+            claim_next(conn, &waiting, &queues, &[], None)
+                .await
+                .unwrap()
+                .map(|claimed| claimed.job.name)
+        };
+        // Known to every look, and in the way of none.
+        let later = Utc::now() + chrono::Duration::hours(1);
+        for of in ["urgent", "default"] {
+            let (of, name) = (Some(of.to_string()), "later".to_string());
+            queue
+                .enqueue_at(name, of, JsonValue::Null, None, Some(100), later)
+                .await
+                .unwrap();
+        }
+        for _ in 0..4 {
+            add(&queue, "usual", 0).await;
+        }
+        assert_eq!(next(&mut conn).await.unwrap(), "usual");
+        add(&queue, "raised", 5).await;
+        assert_eq!(next(&mut conn).await.unwrap(), "raised");
+        assert_eq!(next(&mut conn).await.unwrap(), "usual");
+        let (of, name) = (Some("urgent".to_string()), "urgent".to_string());
+        queue
+            .enqueue(name, of, JsonValue::Null, None, None)
+            .await
+            .unwrap();
+        assert_eq!(next(&mut conn).await.unwrap(), "urgent");
+        assert_eq!(next(&mut conn).await.unwrap(), "usual");
+        assert_eq!(next(&mut conn).await.unwrap(), "usual");
+        assert_eq!(next(&mut conn).await, None);
+    }
+
+    #[tokio::test]
+    async fn a_process_that_is_not_registered_gets_no_job() {
+        let (client, _container) = setup_redis().await;
+        let queue = queue_at(&client);
+        let mut conn = get_test_connection(&client).await;
+        add(&queue, "Job", 0).await;
+        let (waiting, queues) = (Waiting::default(), ["default".to_string()]);
+        let next = claim_next(&mut conn, &waiting, &queues, &[], Some("gone"));
+        let next = tokio::time::timeout(Duration::from_secs(5), next).await;
+        assert!(next.expect("does not try forever").unwrap().is_none());
+        let queued: usize = conn.zcard("ready:default").await.unwrap();
+        assert_eq!(queued, 1);
+    }
+
+    /// More jobs than one look goes through wait for their time in the queue before.
+    #[tokio::test]
+    async fn many_delayed_jobs_do_not_spend_a_look_on_every_job() {
+        let (client, _container) = setup_redis().await;
+        let queue = queue_at(&client);
+        let mut conn = get_test_connection(&client).await;
+        let later = Utc::now() + chrono::Duration::hours(1);
+        let delayed = (0..1100)
+            .map(|_| NewJob {
+                queue: Some("urgent".to_string()),
+                run_at: Some(later),
+                ..NewJob::new("later".to_string(), JsonValue::Null)
+            })
+            .collect();
+        queue.enqueue_deferred(delayed).await.unwrap();
+        for _ in 0..50 {
+            add(&queue, "Job", 0).await;
+        }
+        let waiting = Waiting::default();
+        let queues = ["urgent".to_string(), "default".to_string()];
+        for _ in 0..50 {
+            let next = claim_next(&mut conn, &waiting, &queues, &[], None).await;
+            assert_eq!(next.unwrap().unwrap().job.name, "Job");
+        }
+        // One look takes 23 pages.
+        let pages = info(&mut conn, "commandstats", "cmdstat_zrange:").await;
+        assert!(pages < 200, "{pages}");
+    }
+
+    #[tokio::test]
+    async fn a_job_put_off_since_the_look_waits_for_its_time() {
+        let (client, _container) = setup_redis().await;
+        let queue = queue_at(&client);
+        let mut conn = get_test_connection(&client).await;
+        let waiting = Waiting::default();
+        let queues = ["default".to_string()];
+        add(&queue, "first", 0).await;
+        add(&queue, "second", 0).await;
+        let first = claim_next(&mut conn, &waiting, &queues, &[], None).await;
+        // Both came in the same millisecond, so either can go first.
+        let taken = first.unwrap().unwrap().job;
+        // Another process ran it, and it runs again in an hour.
+        let mut job = queue
+            .get_jobs(None, None)
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|job| job.id != taken.id)
+            .unwrap();
+        job.run_at = Utc::now() + chrono::Duration::hours(1);
+        let key = format!("{JOB_KEY_PREFIX}{}", job.id);
+        let _: () = conn.set(&key, job.to_json().unwrap()).await.unwrap();
+        let next = claim_next(&mut conn, &waiting, &queues, &[], None).await;
+        assert!(next.unwrap().is_none());
+        let queued: usize = conn.zcard("ready:default").await.unwrap();
+        assert_eq!(queued, 1);
+        let held: Vec<String> = conn.smembers("running:default").await.unwrap();
+        assert_eq!(held, [taken.id]);
+    }
+
+    async fn expiry(conn: &mut Connection, id: &str) -> i64 {
+        conn.ttl(format!("{JOB_KEY_PREFIX}{id}")).await.unwrap()
+    }
+
+    /// Queues a job that has waited for an hour.
+    async fn add_an_old_one(conn: &mut Connection, id: &str) {
+        let mut job = Job::new(id.to_string(), "Job".to_string(), JsonValue::Null);
+        job.run_at -= chrono::Duration::hours(1);
+        job.created_at = Some(job.run_at);
+        job.updated_at = Some(job.run_at);
+        push_with_conn(conn, &job, "default").await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_time_a_job_waited_does_not_make_it_stale() {
+        let (client, _container) = setup_redis().await;
+        let mut conn = get_test_connection(&client).await;
+        let queues = ["default".to_string()];
+        add_an_old_one(&mut conn, "waited").await;
+        let taken = dequeue_with_conn(&mut conn, &queues, &[], None).await;
+        assert!(taken.unwrap().is_some());
+        requeue(&client, &30).await.unwrap();
+        let held: Vec<String> = conn.smembers("running:default").await.unwrap();
+        assert_eq!(held, ["waited"]);
+    }
+
+    #[tokio::test]
+    async fn the_reaper_does_not_take_a_job_of_1_x_it_just_found() {
+        let (url, _container) = setup_redis_container().await;
+        let client = connect(&url).unwrap();
+        let mut conn = get_test_connection(&client).await;
+        add_as_1_x(&url, "theirs", true).await;
+        requeue_stale(&client, 30, REAPING).await.unwrap();
+        let held: Vec<String> = conn.smembers("processing:default").await.unwrap();
+        assert_eq!(held, ["theirs"]);
+    }
+
+    #[tokio::test]
+    async fn finished_jobs_expire() {
+        let (client, _container) = setup_redis().await;
+        let queue = queue_at(&client);
+        let mut conn = get_test_connection(&client).await;
+        let day = 24 * 60 * 60;
+
+        let run = Arc::new(tokio::sync::Mutex::new(JobRegistry::new()));
+        let ok: JobHandler = Box::new(|_, _| Box::pin(async { Ok(()) }));
+        run.lock()
+            .await
+            .insert_handler("fine".to_string(), ok)
+            .unwrap();
+        let queue = RedisQueue {
+            registry: run,
+            ..queue
+        };
+        let cancelled = add(&queue, "cancelled", 0).await;
+        queue.cancel_jobs_by_name("cancelled").await.unwrap();
+        assert!((1..=day).contains(&expiry(&mut conn, &cancelled).await));
+
+        let fine = add(&queue, "fine", 0).await;
+        // No job is registered under this name.
+        let failed = add(&queue, "unknown", 0).await;
+        assert_eq!(expiry(&mut conn, &fine).await, -1, "it has yet to run");
+        let workers =
+            queue
+                .registry
+                .lock()
+                .await
+                .run(&client, &queue.run_opts, &queue.token, &[], None);
+        for _ in 0..100 {
+            if expiry(&mut conn, &fine).await > 0 && expiry(&mut conn, &failed).await > 0 {
+                break;
+            }
+            sleep(Duration::from_millis(50)).await;
+        }
+        queue.token.cancel();
+        for worker in workers {
+            worker.await.unwrap();
+        }
+        assert!((1..=day).contains(&expiry(&mut conn, &fine).await));
+        assert!((day..=180 * day).contains(&expiry(&mut conn, &failed).await));
+
+        // A failed job that waits again does not expire.
+        assert_eq!(queue.retry_failed(Some(&failed)).await.unwrap(), 1);
+        assert_eq!(expiry(&mut conn, &failed).await, -1);
+    }
+
+    /// Moves the time every job was taken `minutes` back.
+    async fn age_holds(conn: &mut Connection, minutes: i64) {
+        let held: HashMap<String, i64> = conn.hgetall(HELD_SINCE_KEY).await.unwrap();
+        for id in held.keys() {
+            let _: i64 = conn
+                .hincr(HELD_SINCE_KEY, id, -minutes * 60_000)
+                .await
+                .unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn the_age_of_a_running_job_counts_from_its_last_heartbeat() {
+        let (client, _container) = setup_redis().await;
+        let mut conn = get_test_connection(&client).await;
+        let queues = ["default".to_string()];
+        let held = async |conn: &mut Connection| {
+            conn.sismember::<_, _, bool>("running:default", "job")
+                .await
+                .unwrap()
+        };
+        add_an_old_one(&mut conn, "job").await;
+        let taken = dequeue_with_conn(&mut conn, &queues, &[], None).await;
+        assert!(taken.unwrap().is_some());
+        age_holds(&mut conn, 60).await;
+        let done = process::run_with_heartbeat(
+            Some(Duration::from_millis(50)),
+            "job",
+            || heartbeat(&client, "job", "default", None),
+            async {
+                sleep(Duration::from_millis(200)).await;
+                Ok(())
+            },
+        );
+        done.await.unwrap();
+        requeue_stale(&client, 30, REAPING).await.unwrap();
+        assert!(held(&mut conn).await);
+
+        age_holds(&mut conn, 60).await;
+        requeue_stale(&client, 30, REAPING).await.unwrap();
+        assert!(!held(&mut conn).await);
+        // The next worker's hold starts anew, and one that lost the job says nothing.
+        heartbeat(&client, "job", "default", None).await.unwrap();
+        assert!(!conn
+            .hexists::<_, _, bool>(HELD_SINCE_KEY, "job")
+            .await
+            .unwrap());
+        let taken = dequeue_with_conn(&mut conn, &queues, &[], None).await;
+        assert!(taken.unwrap().is_some());
+        requeue_stale(&client, 30, REAPING).await.unwrap();
+        assert!(held(&mut conn).await);
+    }
+
+    #[tokio::test]
+    async fn a_job_that_ends_while_it_is_looked_at_is_not_requeued() {
+        let (client, _container) = setup_redis().await;
+        let mut conn = get_test_connection(&client).await;
+        add_an_old_one(&mut conn, "job").await;
+        let queues = ["default".to_string()];
+        let taken = dequeue_with_conn(&mut conn, &queues, &[], None).await;
+        let (mut job, queue) = taken.unwrap().unwrap();
+        let since: String = conn.hget(HELD_SINCE_KEY, "job").await.unwrap();
+        complete_job_with_conn(&mut conn, &job.id, &queue, None, None, KEEP)
+            .await
+            .unwrap();
+        for since in [since.as_str(), NOT_KNOWN] {
+            job.status = JobStatus::Queued;
+            let how = Release {
+                since,
+                ..Release::default()
+            };
+            let released = release(&mut conn, "job", &queue, Some(&job), how).await;
+            assert!(released.unwrap() == Released::NotHeld);
+        }
+        let stored = load_job(&mut conn, "job").await.unwrap().unwrap();
+        assert_eq!(stored.status, JobStatus::Completed);
+    }
+
+    #[tokio::test]
+    async fn the_reaper_takes_a_job_of_1_x_some_time_after_it_found_it() {
+        let (url, _container) = setup_redis_container().await;
+        let client = connect(&url).unwrap();
+        let mut conn = get_test_connection(&client).await;
+        add_as_1_x(&url, "stuck", true).await;
+        add_as_1_x(&url, "done", true).await;
+        requeue_stale(&client, 30, REAPING).await.unwrap();
+        age_holds(&mut conn, 60).await;
+        // 1.x finishes a job without a word on when it took it.
+        let _: () = conn.srem("processing:default", "done").await.unwrap();
+        requeue_stale(&client, 30, REAPING).await.unwrap();
+        let queued: Vec<String> = conn.zrange("ready:default", 0, -1).await.unwrap();
+        assert_eq!(queued, ["stuck"]);
+        assert!(!conn.exists::<_, bool>(HELD_SINCE_KEY).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn the_finished_jobs_of_1_x_expire_too() {
+        let (client, _container) = setup_redis().await;
+        let mut conn = get_test_connection(&client).await;
+        let day = 24 * 60 * 60;
+        let ages = [
+            ("fresh", JobStatus::Completed, 0),
+            ("old", JobStatus::Completed, 2),
+            ("failed", JobStatus::Failed, 2),
+            ("waits", JobStatus::Queued, 400),
+        ];
+        for (id, status, days) in ages {
+            let mut job = Job::new(id.to_string(), "Job".to_string(), JsonValue::Null);
+            job.status = status;
+            job.updated_at = Some(Utc::now() - chrono::Duration::days(days));
+            let _: () = conn
+                .set(format!("job:{id}"), job.to_json().unwrap())
+                .await
+                .unwrap();
+        }
+        // An app's own.
+        let _: () = conn.sadd("job:listing", 1).await.unwrap();
+        let _: () = conn.set("job:text", "mine").await.unwrap();
+
+        expire_finished(&client, &KEEP).await.unwrap();
+        assert!((day - 60..=day).contains(&expiry(&mut conn, "fresh").await));
+        assert_eq!(expiry(&mut conn, "old").await, -2, "it is deleted");
+        assert!((177 * day..=178 * day).contains(&expiry(&mut conn, "failed").await));
+        for id in ["waits", "listing", "text"] {
+            assert_eq!(expiry(&mut conn, id).await, -1, "{id}");
+        }
+    }
+
+    #[tokio::test]
+    async fn how_long_finished_jobs_are_kept_is_configured() {
+        let config = |retention: JsonValue| -> RedisRetentionConfig {
+            serde_json::from_value(retention).unwrap()
+        };
+        let day = 24 * 60 * 60;
+        let keep = config(serde_json::json!({ "completed_days": 0, "failed_days": null }));
+        assert_eq!(keep.seconds(&JobStatus::Completed), Some(0));
+        assert_eq!(keep.seconds(&JobStatus::Cancelled), Some(day));
+        assert_eq!(keep.seconds(&JobStatus::Failed), None);
+        assert_eq!(keep.seconds(&JobStatus::Queued), None);
+        assert_eq!(keep.seconds(&JobStatus::Processing), None);
+
+        let (client, _container) = setup_redis().await;
+        let mut conn = get_test_connection(&client).await;
+        let queues = ["default".to_string()];
+        add_an_old_one(&mut conn, "job").await;
+        let taken = dequeue_with_conn(&mut conn, &queues, &[], None).await;
+        assert!(taken.unwrap().is_some());
+        let id = "job".to_string();
+        complete_job_with_conn(&mut conn, &id, "default", None, None, keep)
+            .await
+            .unwrap();
+        assert_eq!(expiry(&mut conn, "job").await, -2, "it is deleted");
+        let error = Error::string("no ink");
+        add_an_old_one(&mut conn, "job").await;
+        fail_job_with_conn(&mut conn, &id, "default", &error, None, keep)
+            .await
+            .unwrap();
+        assert_eq!(expiry(&mut conn, "job").await, -1, "it is kept");
     }
 }

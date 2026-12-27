@@ -1,0 +1,11 @@
+error[E0599]: no variant, associated function, or constant named `Save` found for enum `loco_orm_conformance::prelude::Op` in the current scope
+  --> tests/ui/callbacks_transaction_callbacks__test_after_commit_callbacks_should_validate_on_condition.rs:10:33
+   |
+10 |     chain.after_commit_on(&[Op::Save], |_, _| ());
+   |                                 ^^^^ variant, associated function, or constant not found in `loco_orm_conformance::prelude::Op`
+
+error[E0308]: mismatched types
+  --> tests/ui/callbacks_transaction_callbacks__test_after_commit_callbacks_should_validate_on_condition.rs:11:29
+   |
+11 |     chain.after_commit_on(&["create"], |_, _| ());
+   |                             ^^^^^^^^ expected `Op`, found `&str`

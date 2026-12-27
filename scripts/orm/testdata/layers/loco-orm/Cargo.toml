@@ -1,0 +1,6 @@
+[package]
+name = "loco-orm"
+
+[dependencies]
+sea-query = "1"
+axum = "0.8"

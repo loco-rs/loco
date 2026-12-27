@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/query/merge.rs b/loco-orm/src/query/merge.rs
+index 34c912ecd..279ec6dd9 100644
+--- a/loco-orm/src/query/merge.rs
++++ b/loco-orm/src/query/merge.rs
+@@ -285,7 +285,7 @@ fn incompatible(left: &SelectAst, right: &SelectAst) -> Vec<&'static str> {
+         left.group_by == right.group_by,
+         !left.group_by.is_empty() && right.group_by.is_empty(),
+     );
+-    check("limit", left.limit == right.limit, false);
++    check("limit", left.limit != right.limit, false);
+     check("offset", left.offset == right.offset, false);
+     check("distinct", left.distinct == right.distinct, false);
+     check("lock", left.lock == right.lock, false);

@@ -1,0 +1,5148 @@
+{
+  "file": "test/cases/counter_cache_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_active_counter_cache",
+      "class": "CounterCacheTest",
+      "name": "test_active_counter_cache",
+      "line": 494,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 499,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `cars` (`wheels_owned_at`, `created_at`, `updated_at`, `lock_version`) VALUES ('2026-12-02 17:16:17.484620', '2026-12-02 17:16:17.484557', '2026-12-02 17:16:17.484557', 0)",
+              "name": "Car Create"
+            },
+            {
+              "sql": "INSERT INTO `tires` (`car_id`) VALUES (6)",
+              "name": "Tire Create"
+            },
+            {
+              "sql": "UPDATE `cars` SET `cars`.`custom_tires_count` = COALESCE(`cars`.`custom_tires_count`, 0) + 1, `cars`.`lock_version` = COALESCE(`cars`.`lock_version`, 0) + 1 WHERE `cars`.`id` = 6",
+              "name": "Car Update All"
+            },
+            {
+              "sql": "INSERT INTO `tires` (`car_id`) VALUES (6)",
+              "name": "Tire Create"
+            },
+            {
+              "sql": "UPDATE `cars` SET `cars`.`custom_tires_count` = COALESCE(`cars`.`custom_tires_count`, 0) + 1, `cars`.`lock_version` = COALESCE(`cars`.`lock_version`, 0) + 1 WHERE `cars`.`id` = 6",
+              "name": "Car Update All"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 502,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `cars`.* FROM `cars` WHERE `cars`.`id` = 6 LIMIT 1",
+              "name": "Car Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 509,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM `tires` WHERE `tires`.`car_id` = 6",
+              "name": "Tire Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_counter_cache_column?",
+      "class": "CounterCacheTest",
+      "name": "test_counter_cache_column?",
+      "line": 472,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 473,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        },
+        {
+          "line": 474,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_counter_caches_are_updated_in_memory_when_the_default_value_is_nil",
+      "class": "CounterCacheTest",
+      "name": "test_counter_caches_are_updated_in_memory_when_the_default_value_is_nil",
+      "line": 303,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 308,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `cars` (`wheels_owned_at`, `created_at`, `updated_at`, `lock_version`) VALUES ('2026-12-02 17:16:16.736703', '2026-12-02 17:16:16.736543', '2026-12-02 17:16:16.736543', 0)",
+              "name": "Car Create"
+            },
+            {
+              "sql": "INSERT INTO `engines` (`car_id`) VALUES (3)",
+              "name": "Engine Create"
+            },
+            {
+              "sql": "UPDATE `cars` SET `cars`.`engines_count` = COALESCE(`cars`.`engines_count`, 0) + 1, `cars`.`lock_version` = COALESCE(`cars`.`lock_version`, 0) + 1 WHERE `cars`.`id` = 3",
+              "name": "Car Update All"
+            },
+            {
+              "sql": "INSERT INTO `engines` (`car_id`) VALUES (3)",
+              "name": "Engine Create"
+            },
+            {
+              "sql": "UPDATE `cars` SET `cars`.`engines_count` = COALESCE(`cars`.`engines_count`, 0) + 1, `cars`.`lock_version` = COALESCE(`cars`.`lock_version`, 0) + 1 WHERE `cars`.`id` = 3",
+              "name": "Car Update All"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 309,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `cars`.* FROM `cars` WHERE `cars`.`id` = 3 LIMIT 1",
+              "name": "Car Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_counters_are_updated_both_in_memory_and_in_the_database_on_create",
+      "class": "CounterCacheTest",
+      "name": "test_counters_are_updated_both_in_memory_and_in_the_database_on_create",
+      "line": 294,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 299,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `cars` (`engines_count`, `wheels_owned_at`, `created_at`, `updated_at`, `lock_version`) VALUES (0, '2026-12-02 17:16:16.912453', '2026-12-02 17:16:16.912365', '2026-12-02 17:16:16.912365', 0)",
+              "name": "Car Create"
+            },
+            {
+              "sql": "INSERT INTO `engines` (`car_id`) VALUES (4)",
+              "name": "Engine Create"
+            },
+            {
+              "sql": "UPDATE `cars` SET `cars`.`engines_count` = COALESCE(`cars`.`engines_count`, 0) + 1, `cars`.`lock_version` = COALESCE(`cars`.`lock_version`, 0) + 1 WHERE `cars`.`id` = 4",
+              "name": "Car Update All"
+            },
+            {
+              "sql": "INSERT INTO `engines` (`car_id`) VALUES (4)",
+              "name": "Engine Create"
+            },
+            {
+              "sql": "UPDATE `cars` SET `cars`.`engines_count` = COALESCE(`cars`.`engines_count`, 0) + 1, `cars`.`lock_version` = COALESCE(`cars`.`lock_version`, 0) + 1 WHERE `cars`.`id` = 4",
+              "name": "Car Update All"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 300,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `cars`.* FROM `cars` WHERE `cars`.`id` = 4 LIMIT 1",
+              "name": "Car Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_decrement_counter",
+      "class": "CounterCacheTest",
+      "name": "test_decrement_counter",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "@topic.reload.replies_count",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) - 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_decrement_counter_by_specific_amount",
+      "class": "CounterCacheTest",
+      "name": "test_decrement_counter_by_specific_amount",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "@topic.reload.replies_count",
+              -2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": -1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) - 2 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_decrement_counter_for_cpk_model",
+      "class": "CounterCacheTest",
+      "name": "test_decrement_counter_for_cpk_model",
+      "line": 79,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 81
+              },
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` ORDER BY `cpk_orders`.`shop_id` ASC, `cpk_orders`.`id` ASC LIMIT 1",
+              "name": "Cpk::Order Load"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 LIMIT 1",
+              "name": "Cpk::Order Load"
+            },
+            {
+              "sql": "UPDATE `cpk_orders` SET `cpk_orders`.`books_count` = COALESCE(`cpk_orders`.`books_count`, 0) - 1 WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940",
+              "name": "Cpk::Order Update All"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 LIMIT 1",
+              "name": "Cpk::Order Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_decrement_counters_with_touch:_%i(_updated_at_written_on_)",
+      "class": "CounterCacheTest",
+      "name": "test_decrement_counters_with_touch:_%i(_updated_at_written_on_)",
+      "line": 466,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 467,
+          "value": "2026-12-02T17:11:17.434736Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.435994Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.434736', `topics`.`written_on` = '2026-12-02 17:11:17.434736' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) - 1, `topics`.`updated_at` = '2026-12-02 17:16:17.435994', `topics`.`written_on` = '2026-12-02 17:16:17.435994' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 522,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "at": 467,
+          "value": "2026-12-02T17:11:17.434736Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.435994Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_decrement_counters_with_touch:_:written_on",
+      "class": "CounterCacheTest",
+      "name": "test_decrement_counters_with_touch:_:written_on",
+      "line": 429,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 430,
+          "value": "2026-12-02T17:11:17.571262Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.572400Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.571262', `topics`.`written_on` = '2026-12-02 17:11:17.571262' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) - 1, `topics`.`updated_at` = '2026-12-02 17:16:17.572400', `topics`.`written_on` = '2026-12-02 17:16:17.572400' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 522,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "at": 430,
+          "value": "2026-12-02T17:11:17.571262Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.572400Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_decrement_counters_with_touch:_true",
+      "class": "CounterCacheTest",
+      "name": "test_decrement_counters_with_touch:_true",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 393,
+          "value": "2026-12-02T17:11:17.554550Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.555559Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.554550' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) - 1, `topics`.`updated_at` = '2026-12-02 17:16:17.555559' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_inactive_counter_cache",
+      "class": "CounterCacheTest",
+      "name": "test_inactive_counter_cache",
+      "line": 477,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 482,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `cars` (`wheels_owned_at`, `created_at`, `updated_at`, `lock_version`) VALUES ('2026-12-02 17:16:17.003967', '2026-12-02 17:16:17.003904', '2026-12-02 17:16:17.003904', 0)",
+              "name": "Car Create"
+            },
+            {
+              "sql": "INSERT INTO `bulbs` (`car_id`, `name`) VALUES (5, 'defaulty')",
+              "name": "Bulb Create"
+            },
+            {
+              "sql": "UPDATE `cars` SET `cars`.`bulbs_count` = COALESCE(`cars`.`bulbs_count`, 0) + 1, `cars`.`lock_version` = COALESCE(`cars`.`lock_version`, 0) + 1, `cars`.`updated_at` = '2026-12-02 17:16:17.007097' WHERE `cars`.`id` = 5",
+              "name": "Car Update All"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `bulbs` WHERE `bulbs`.`car_id` = 5",
+              "name": "Bulb Count"
+            },
+            {
+              "sql": "INSERT INTO `bulbs` (`car_id`, `name`) VALUES (5, 'defaulty')",
+              "name": "Bulb Create"
+            },
+            {
+              "sql": "UPDATE `cars` SET `cars`.`bulbs_count` = COALESCE(`cars`.`bulbs_count`, 0) + 1, `cars`.`lock_version` = COALESCE(`cars`.`lock_version`, 0) + 1, `cars`.`updated_at` = '2026-12-02 17:16:17.009875' WHERE `cars`.`id` = 5",
+              "name": "Car Update All"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `bulbs` WHERE `bulbs`.`car_id` = 5",
+              "name": "Bulb Count"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 485,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              5
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 5
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `cars`.* FROM `cars` WHERE `cars`.`id` = 5 LIMIT 1",
+              "name": "Car Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `bulbs` WHERE `bulbs`.`name` = 'defaulty' AND `bulbs`.`car_id` = 5",
+              "name": "Bulb Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `bulbs` WHERE `bulbs`.`name` = 'defaulty' AND `bulbs`.`car_id` = 5",
+              "name": "Bulb Count"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM `bulbs` WHERE `bulbs`.`name` = 'defaulty' AND `bulbs`.`car_id` = 5 LIMIT 1",
+              "name": "Bulb Exists?"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM `bulbs` WHERE `bulbs`.`name` = 'defaulty' AND `bulbs`.`car_id` = 5 LIMIT 1",
+              "name": "Bulb Exists?"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM `bulbs` WHERE `bulbs`.`name` = 'defaulty' AND `bulbs`.`car_id` = 5 LIMIT 1",
+              "name": "Bulb Exists?"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_increment_counter",
+      "class": "CounterCacheTest",
+      "name": "test_increment_counter",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "@topic.reload.replies_count"
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_increment_counter_by_specific_amount",
+      "class": "CounterCacheTest",
+      "name": "test_increment_counter_by_specific_amount",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 48
+              },
+              2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 3
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 2 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_increment_counter_for_cpk_model",
+      "class": "CounterCacheTest",
+      "name": "test_increment_counter_for_cpk_model",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 55
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` ORDER BY `cpk_orders`.`shop_id` ASC, `cpk_orders`.`id` ASC LIMIT 1",
+              "name": "Cpk::Order Load"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 LIMIT 1",
+              "name": "Cpk::Order Load"
+            },
+            {
+              "sql": "UPDATE `cpk_orders` SET `cpk_orders`.`books_count` = COALESCE(`cpk_orders`.`books_count`, 0) + 1 WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940",
+              "name": "Cpk::Order Update All"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 LIMIT 1",
+              "name": "Cpk::Order Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_increment_counter_for_multiple_cpk_model_records",
+      "class": "CounterCacheTest",
+      "name": "test_increment_counter_for_multiple_cpk_model_records",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              [
+                {
+                  "__proc": 62,
+                  "lambda": true
+                },
+                {
+                  "__proc": 62,
+                  "lambda": true
+                }
+              ]
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` ORDER BY `cpk_orders`.`shop_id` ASC, `cpk_orders`.`id` ASC LIMIT 2",
+              "name": "Cpk::Order Load"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 LIMIT 1",
+              "name": "Cpk::Order Load"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 481490118 AND `cpk_orders`.`id` = 962980236 LIMIT 1",
+              "name": "Cpk::Order Load"
+            },
+            {
+              "sql": "UPDATE `cpk_orders` SET `cpk_orders`.`books_count` = COALESCE(`cpk_orders`.`books_count`, 0) + 1 WHERE (`cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 OR `cpk_orders`.`shop_id` = 481490118 AND `cpk_orders`.`id` = 962980236)",
+              "name": "Cpk::Order Update All"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 LIMIT 1",
+              "name": "Cpk::Order Load"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 481490118 AND `cpk_orders`.`id` = 962980236 LIMIT 1",
+              "name": "Cpk::Order Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_increment_counters_with_touch:_%i(_updated_at_written_on_)",
+      "class": "CounterCacheTest",
+      "name": "test_increment_counters_with_touch:_%i(_updated_at_written_on_)",
+      "line": 460,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 461,
+          "value": "2026-12-02T17:11:17.503015Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.504018Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.503015', `topics`.`written_on` = '2026-12-02 17:11:17.503015' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1, `topics`.`updated_at` = '2026-12-02 17:16:17.504018', `topics`.`written_on` = '2026-12-02 17:16:17.504018' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 522,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "at": 461,
+          "value": "2026-12-02T17:11:17.503015Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.504018Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_increment_counters_with_touch:_:written_on",
+      "class": "CounterCacheTest",
+      "name": "test_increment_counters_with_touch:_:written_on",
+      "line": 423,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 424,
+          "value": "2026-12-02T17:11:17.469183Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.470374Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.469183', `topics`.`written_on` = '2026-12-02 17:11:17.469183' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1, `topics`.`updated_at` = '2026-12-02 17:16:17.470374', `topics`.`written_on` = '2026-12-02 17:16:17.470374' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 522,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "at": 424,
+          "value": "2026-12-02T17:11:17.469183Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.470374Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_increment_counters_with_touch:_true",
+      "class": "CounterCacheTest",
+      "name": "test_increment_counters_with_touch:_true",
+      "line": 386,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 387,
+          "value": "2026-12-02T17:11:17.216513Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.217555Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.216513' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1, `topics`.`updated_at` = '2026-12-02 17:16:17.217555' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_removing_association_updates_counter",
+      "class": "CounterCacheTest",
+      "name": "test_removing_association_updates_counter",
+      "line": 324,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 328,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 328
+              },
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `people`.* FROM `people` WHERE `people`.`id` = 1 LIMIT 1",
+              "name": "Person Load"
+            },
+            {
+              "sql": "SELECT `cars`.* FROM `cars` WHERE `cars`.`id` = 1 LIMIT 1",
+              "name": "Car Load"
+            },
+            {
+              "sql": "SELECT `people`.* FROM `people` WHERE `people`.`id` = 1 LIMIT 1",
+              "name": "Person Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `bulbs`.* FROM `bulbs` WHERE `bulbs`.`name` = 'defaulty' AND `bulbs`.`car_id` = 1",
+              "name": "FunkyBulb Load"
+            },
+            {
+              "sql": "SELECT `bulbs`.* FROM `bulbs` WHERE `bulbs`.`name` = 'defaulty' AND `bulbs`.`car_id` = 1",
+              "name": "FailedBulb Load"
+            },
+            {
+              "sql": "SELECT `engines`.* FROM `engines` WHERE `engines`.`car_id` = 1",
+              "name": "Engine Load"
+            },
+            {
+              "sql": "SELECT `wheels`.* FROM `wheels` WHERE `wheels`.`wheelable_id` = 1 AND `wheels`.`wheelable_type` = 'Car'",
+              "name": "Wheel Load"
+            },
+            {
+              "sql": "DELETE FROM `cars` WHERE `cars`.`id` = 1 AND `cars`.`lock_version` = 0",
+              "name": "Car Destroy"
+            },
+            {
+              "sql": "UPDATE `people` SET `people`.`cars_count` = COALESCE(`people`.`cars_count`, 0) - 1, `people`.`lock_version` = COALESCE(`people`.`lock_version`, 0) + 1 WHERE `people`.`id` = 1",
+              "name": "Person Update All"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `people`.* FROM `people` WHERE `people`.`id` = 1 LIMIT 1",
+              "name": "Person Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counter_of_has_many_:through_association",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counter_of_has_many_:through_association",
+      "line": 268,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 273,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "subscriber.reload.books_count",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `subscribers`.* FROM `subscribers` WHERE `subscribers`.`nick` = 'webster132' LIMIT 1",
+              "name": "Subscriber Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `subscribers`.`nick` AS `subscribers_nick` FROM `subscribers` INNER JOIN `subscriptions` ON `subscriptions`.`subscriber_id` = `subscribers`.`nick` INNER JOIN `books` ON `books`.`author_visibility` = 0 AND `books`.`id` = `subscriptions`.`book_id` WHERE `subscribers`.`nick` = 'webster132' GROUP BY `subscribers`.`nick`",
+              "name": "Subscriber Count"
+            },
+            {
+              "sql": "UPDATE `subscribers` SET `subscribers`.`books_count` = 2 WHERE `subscribers`.`nick` = 'webster132'",
+              "name": "Subscriber Update All"
+            },
+            {
+              "sql": "UPDATE `subscribers` SET `subscribers`.`books_count` = COALESCE(`subscribers`.`books_count`, 0) + 1 WHERE `subscribers`.`nick` = 'webster132'",
+              "name": "Subscriber Update All"
+            },
+            {
+              "sql": "SELECT `subscribers`.* FROM `subscribers` WHERE `subscribers`.`nick` = 'webster132' LIMIT 1",
+              "name": "Subscriber Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `subscribers`.`nick` AS `subscribers_nick` FROM `subscribers` INNER JOIN `subscriptions` ON `subscriptions`.`subscriber_id` = `subscribers`.`nick` INNER JOIN `books` ON `books`.`author_visibility` = 0 AND `books`.`id` = `subscriptions`.`book_id` WHERE `subscribers`.`nick` = 'webster132' GROUP BY `subscribers`.`nick`",
+              "name": "Subscriber Count"
+            },
+            {
+              "sql": "UPDATE `subscribers` SET `subscribers`.`books_count` = 2 WHERE `subscribers`.`nick` = 'webster132'",
+              "name": "Subscriber Update All"
+            },
+            {
+              "sql": "SELECT `subscribers`.* FROM `subscribers` WHERE `subscribers`.`nick` = 'webster132' LIMIT 1",
+              "name": "Subscriber Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counter_performs_query_for_correct_counter_with_touch:_true",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counter_performs_query_for_correct_counter_with_touch:_true",
+      "line": 182,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1, `topics`.`updated_at` = '2026-12-02 17:16:17.393183' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counter_skips_query_for_correct_counter",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counter_skips_query_for_correct_counter",
+      "line": 172,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 177,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counter_with_belongs_to_which_has_class_name",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counter_with_belongs_to_which_has_class_name",
+      "line": 148,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `cars`.* FROM `cars` WHERE `cars`.`id` = 1 LIMIT 1",
+              "name": "Car Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `cars`.`id` AS `cars_id` FROM `cars` INNER JOIN `engines` ON `engines`.`car_id` = `cars`.`id` WHERE `cars`.`id` = 1 GROUP BY `cars`.`id`",
+              "name": "Car Count"
+            },
+            {
+              "sql": "UPDATE `cars` SET `cars`.`engines_count` = 0, `cars`.`lock_version` = COALESCE(`cars`.`lock_version`, 0) + 1 WHERE `cars`.`id` = 1",
+              "name": "Car Update All"
+            }
+          ]
+        },
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `cars`.`id` AS `cars_id` FROM `cars` INNER JOIN `wheels` ON `wheels`.`wheelable_type` = 'Car' AND `wheels`.`wheelable_id` = `cars`.`id` WHERE `cars`.`id` = 1 GROUP BY `cars`.`id`",
+              "name": "Car Count"
+            },
+            {
+              "sql": "UPDATE `cars` SET `cars`.`wheels_count` = 0, `cars`.`lock_version` = COALESCE(`cars`.`lock_version`, 0) + 1 WHERE `cars`.`id` = 1",
+              "name": "Car Update All"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counter_works_with_select_declared_on_association",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counter_works_with_select_declared_on_association",
+      "line": 285,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 289,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "special.reload.replies_count",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `topics` (`title`, `author_email_address`, `written_on`, `type`, `created_at`, `updated_at`) VALUES ('Special', 'test@test.com', '2026-12-02 17:16:17.256353', 'SpecialTopic', '2026-12-02 17:16:17.256264', '2026-12-02 17:16:17.256264')",
+              "name": "SpecialTopic Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1 WHERE `topics`.`type` = 'SpecialTopic' AND `topics`.`id` = 6",
+              "name": "SpecialTopic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`type` = 'SpecialTopic' AND `topics`.`id` = 6 LIMIT 1",
+              "name": "SpecialTopic Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `lightweight_special_replies_topics` ON `lightweight_special_replies_topics`.`parent_id` = `topics`.`id` AND `lightweight_special_replies_topics`.`type` = 'SpecialReply' WHERE `topics`.`type` = 'SpecialTopic' AND `topics`.`id` = 6 GROUP BY `topics`.`id`",
+              "name": "SpecialTopic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 0 WHERE `topics`.`type` = 'SpecialTopic' AND `topics`.`id` = 6",
+              "name": "SpecialTopic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`type` = 'SpecialTopic' AND `topics`.`id` = 6 LIMIT 1",
+              "name": "SpecialTopic Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counters",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counters",
+      "line": 86,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "@topic.reload.replies_count",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counters_by_counter_name",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counters_by_counter_name",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "@topic.reload.replies_count",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counters_for_cpk_model",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counters_for_cpk_model",
+      "line": 192,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 198
+              },
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` ORDER BY `cpk_orders`.`shop_id` ASC, `cpk_orders`.`id` ASC LIMIT 1",
+              "name": "Cpk::Order Load"
+            },
+            {
+              "sql": "UPDATE `cpk_orders` SET `cpk_orders`.`books_count` = COALESCE(`cpk_orders`.`books_count`, 0) + 1 WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940",
+              "name": "Cpk::Order Update All"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 LIMIT 1",
+              "name": "Cpk::Order Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `cpk_orders`.`shop_id` AS `cpk_orders_shop_id`, `cpk_orders`.`id` AS `cpk_orders_id` FROM `cpk_orders` INNER JOIN `cpk_books` ON `cpk_books`.`shop_id` = `cpk_orders`.`shop_id` AND `cpk_books`.`order_id` = `cpk_orders`.`id` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 GROUP BY `cpk_orders`.`shop_id`, `cpk_orders`.`id`",
+              "name": "Cpk::Order Count"
+            },
+            {
+              "sql": "UPDATE `cpk_orders` SET `cpk_orders`.`books_count` = 1 WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940",
+              "name": "Cpk::Order Update All"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 LIMIT 1",
+              "name": "Cpk::Order Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counters_for_cpk_model_with_string_ids",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counters_for_cpk_model_with_string_ids",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 LIMIT 1",
+              "name": "Cpk::Order Load"
+            }
+          ]
+        },
+        {
+          "line": 210,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 210
+              },
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE `cpk_orders` SET `cpk_orders`.`books_count` = COALESCE(`cpk_orders`.`books_count`, 0) + 1 WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940",
+              "name": "Cpk::Order Update All"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 LIMIT 1",
+              "name": "Cpk::Order Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `cpk_orders`.`shop_id` AS `cpk_orders_shop_id`, `cpk_orders`.`id` AS `cpk_orders_id` FROM `cpk_orders` INNER JOIN `cpk_books` ON `cpk_books`.`shop_id` = `cpk_orders`.`shop_id` AND `cpk_books`.`order_id` = `cpk_orders`.`id` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 GROUP BY `cpk_orders`.`shop_id`, `cpk_orders`.`id`",
+              "name": "Cpk::Order Count"
+            },
+            {
+              "sql": "UPDATE `cpk_orders` SET `cpk_orders`.`books_count` = 1 WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940",
+              "name": "Cpk::Order Update All"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 LIMIT 1",
+              "name": "Cpk::Order Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counters_for_multiple_records",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counters_for_multiple_records",
+      "line": 106,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              [
+                "t1.reload.replies_count",
+                "t2.reload.replies_count"
+              ],
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 2 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1 WHERE `topics`.`id` IN (1, 2)",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') AND `topics`.`id` = 2 LIMIT 1",
+              "name": "Reply Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` IN (1, 2) GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 0 WHERE `topics`.`id` = 2",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') AND `topics`.`id` = 2 LIMIT 1",
+              "name": "Reply Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counters_with_modularized_and_camelized_classnames",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counters_with_modularized_and_camelized_classnames",
+      "line": 139,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "special.reload.replies_count",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `topics` (`title`, `author_email_address`, `written_on`, `type`, `created_at`, `updated_at`) VALUES ('Special', 'test@test.com', '2026-12-02 17:16:17.305023', 'SpecialTopic', '2026-12-02 17:16:17.304994', '2026-12-02 17:16:17.304994')",
+              "name": "SpecialTopic Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1 WHERE `topics`.`type` = 'SpecialTopic' AND `topics`.`id` = 7",
+              "name": "SpecialTopic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`type` = 'SpecialTopic' AND `topics`.`id` = 7 LIMIT 1",
+              "name": "SpecialTopic Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `special_replies_topics` ON `special_replies_topics`.`parent_id` = `topics`.`id` AND `special_replies_topics`.`type` = 'SpecialReply' WHERE `topics`.`type` = 'SpecialTopic' AND `topics`.`id` = 7 GROUP BY `topics`.`id`",
+              "name": "SpecialTopic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 0 WHERE `topics`.`type` = 'SpecialTopic' AND `topics`.`id` = 7",
+              "name": "SpecialTopic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`type` = 'SpecialTopic' AND `topics`.`id` = 7 LIMIT 1",
+              "name": "SpecialTopic Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counters_with_string_argument",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counters_with_string_argument",
+      "line": 122,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "@topic.reload.replies_count",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counters_with_string_id",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counters_with_string_id",
+      "line": 130,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        },
+        {
+          "line": 134,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "@topic.reload.replies_count",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counters_with_touch:_%i(_updated_at_written_on_)",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counters_with_touch:_%i(_updated_at_written_on_)",
+      "line": 447,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 448,
+          "value": "2026-12-02T17:11:17.208327Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.210657Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.208327', `topics`.`written_on` = '2026-12-02 17:11:17.208327' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1, `topics`.`updated_at` = '2026-12-02 17:16:17.210657', `topics`.`written_on` = '2026-12-02 17:16:17.210657' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 522,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "at": 448,
+          "value": "2026-12-02T17:11:17.208327Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.210657Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counters_with_touch:_:written_on",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counters_with_touch:_:written_on",
+      "line": 410,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 411,
+          "value": "2026-12-02T17:11:17.235346Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.238522Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.235346', `topics`.`written_on` = '2026-12-02 17:11:17.235346' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1, `topics`.`updated_at` = '2026-12-02 17:16:17.238522', `topics`.`written_on` = '2026-12-02 17:16:17.238522' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 522,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "at": 411,
+          "value": "2026-12-02T17:11:17.235346Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.238522Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_counters_with_touch:_true",
+      "class": "CounterCacheTest",
+      "name": "test_reset_counters_with_touch:_true",
+      "line": 373,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 374,
+          "value": "2026-12-02T17:11:16.836182Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:16.838920Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:16.836182' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1, `topics`.`updated_at` = '2026-12-02 17:16:16.838920' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_multiple_counters",
+      "class": "CounterCacheTest",
+      "name": "test_reset_multiple_counters",
+      "line": 115,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              [
+                "@topic.reload.replies_count",
+                "@topic.reload.unique_replies_count"
+              ],
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1, `topics`.`unique_replies_count` = COALESCE(`topics`.`unique_replies_count`, 0) + 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `unique_replies_topics` ON `unique_replies_topics`.`parent_id` = `topics`.`id` AND `unique_replies_topics`.`type` IN ('UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1, `topics`.`unique_replies_count` = 0 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_multiple_counters_with_touch:_%i(_updated_at_written_on_)",
+      "class": "CounterCacheTest",
+      "name": "test_reset_multiple_counters_with_touch:_%i(_updated_at_written_on_)",
+      "line": 453,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 454,
+          "value": "2026-12-02T17:11:16.926993Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:16.936281Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:16.926993', `topics`.`written_on` = '2026-12-02 17:11:16.926993' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1, `topics`.`unique_replies_count` = COALESCE(`topics`.`unique_replies_count`, 0) + 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `unique_replies_topics` ON `unique_replies_topics`.`parent_id` = `topics`.`id` AND `unique_replies_topics`.`type` IN ('UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1, `topics`.`unique_replies_count` = 0, `topics`.`updated_at` = '2026-12-02 17:16:16.936281', `topics`.`written_on` = '2026-12-02 17:16:16.936281' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 522,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "at": 454,
+          "value": "2026-12-02T17:11:16.926993Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:16.936281Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_multiple_counters_with_touch:_:written_on",
+      "class": "CounterCacheTest",
+      "name": "test_reset_multiple_counters_with_touch:_:written_on",
+      "line": 416,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 417,
+          "value": "2026-12-02T17:11:17.602481Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.611452Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.602481', `topics`.`written_on` = '2026-12-02 17:11:17.602481' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1, `topics`.`unique_replies_count` = COALESCE(`topics`.`unique_replies_count`, 0) + 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `unique_replies_topics` ON `unique_replies_topics`.`parent_id` = `topics`.`id` AND `unique_replies_topics`.`type` IN ('UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1, `topics`.`unique_replies_count` = 0, `topics`.`updated_at` = '2026-12-02 17:16:17.611452', `topics`.`written_on` = '2026-12-02 17:16:17.611452' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 522,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "at": 417,
+          "value": "2026-12-02T17:11:17.602481Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.611452Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_multiple_counters_with_touch:_true",
+      "class": "CounterCacheTest",
+      "name": "test_reset_multiple_counters_with_touch:_true",
+      "line": 379,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 380,
+          "value": "2026-12-02T17:11:16.848149Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:16.851168Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:16.848149' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 1, `topics`.`unique_replies_count` = COALESCE(`topics`.`unique_replies_count`, 0) + 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `replies_topics` ON `replies_topics`.`parent_id` = `topics`.`id` AND `replies_topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `topics`.`id` AS `topics_id` FROM `topics` INNER JOIN `topics` `unique_replies_topics` ON `unique_replies_topics`.`parent_id` = `topics`.`id` AND `unique_replies_topics`.`type` IN ('UniqueReply', 'SillyUniqueReply') WHERE `topics`.`id` = 1 GROUP BY `topics`.`id`",
+              "name": "Topic Count"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = 1, `topics`.`unique_replies_count` = 0, `topics`.`updated_at` = '2026-12-02 17:16:16.851168' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_the_right_counter_if_two_have_the_same_class_name",
+      "class": "CounterCacheTest",
+      "name": "test_reset_the_right_counter_if_two_have_the_same_class_name",
+      "line": 158,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "david.reload.bred_dogs_count",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `dog_lovers`.* FROM `dog_lovers` WHERE `dog_lovers`.`id` = 1 LIMIT 1",
+              "name": "DogLover Load"
+            },
+            {
+              "sql": "UPDATE `dog_lovers` SET `dog_lovers`.`bred_dogs_count` = COALESCE(`dog_lovers`.`bred_dogs_count`, 0) + 1 WHERE `dog_lovers`.`id` = 1",
+              "name": "DogLover Update All"
+            },
+            {
+              "sql": "UPDATE `dog_lovers` SET `dog_lovers`.`trained_dogs_count` = COALESCE(`dog_lovers`.`trained_dogs_count`, 0) + 1 WHERE `dog_lovers`.`id` = 1",
+              "name": "DogLover Update All"
+            },
+            {
+              "sql": "SELECT `dog_lovers`.* FROM `dog_lovers` WHERE `dog_lovers`.`id` = 1 LIMIT 1",
+              "name": "DogLover Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `dog_lovers`.`id` AS `dog_lovers_id` FROM `dog_lovers` INNER JOIN `dogs` ON `dogs`.`breeder_id` = `dog_lovers`.`id` WHERE `dog_lovers`.`id` = 1 GROUP BY `dog_lovers`.`id`",
+              "name": "DogLover Count"
+            },
+            {
+              "sql": "UPDATE `dog_lovers` SET `dog_lovers`.`bred_dogs_count` = 0 WHERE `dog_lovers`.`id` = 1",
+              "name": "DogLover Update All"
+            },
+            {
+              "sql": "SELECT `dog_lovers`.* FROM `dog_lovers` WHERE `dog_lovers`.`id` = 1 LIMIT 1",
+              "name": "DogLover Load"
+            }
+          ]
+        },
+        {
+          "line": 167,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "david.reload.trained_dogs_count",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `dog_lovers`.* FROM `dog_lovers` WHERE `dog_lovers`.`id` = 1 LIMIT 1",
+              "name": "DogLover Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `dog_lovers`.`id` AS `dog_lovers_id` FROM `dog_lovers` INNER JOIN `dogs` ON `dogs`.`trainer_id` = `dog_lovers`.`id` WHERE `dog_lovers`.`id` = 1 GROUP BY `dog_lovers`.`id`",
+              "name": "DogLover Count"
+            },
+            {
+              "sql": "UPDATE `dog_lovers` SET `dog_lovers`.`trained_dogs_count` = 1 WHERE `dog_lovers`.`id` = 1",
+              "name": "DogLover Update All"
+            },
+            {
+              "sql": "SELECT `dog_lovers`.* FROM `dog_lovers` WHERE `dog_lovers`.`id` = 1 LIMIT 1",
+              "name": "DogLover Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_reset_the_right_counter_if_two_have_the_same_foreign_key",
+      "class": "CounterCacheTest",
+      "name": "test_reset_the_right_counter_if_two_have_the_same_foreign_key",
+      "line": 261,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `people`.* FROM `people` WHERE `people`.`id` = 1 LIMIT 1",
+              "name": "Person Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) AS `count_all`, `people`.`id` AS `people_id` FROM `people` INNER JOIN `friendships` ON `friendships`.`friend_id` = `people`.`id` WHERE `people`.`id` = 1 GROUP BY `people`.`id`",
+              "name": "Person Count"
+            },
+            {
+              "sql": "UPDATE `people` SET `people`.`friends_too_count` = 1, `people`.`lock_version` = COALESCE(`people`.`lock_version`, 0) + 1 WHERE `people`.`id` = 1",
+              "name": "Person Update All"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name",
+      "class": "CounterCacheTest",
+      "name": "test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name",
+      "line": 278,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 279,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "'Topic' has no association called 'undefined_count'"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        },
+        {
+          "line": 282,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "'Topic' has no association called 'undefined_count'",
+          "value": "'Topic' has no association called 'undefined_count'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_counter_for_decrement",
+      "class": "CounterCacheTest",
+      "name": "test_update_counter_for_decrement",
+      "line": 225,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 226,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "@topic.reload.replies_count",
+              -3
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": -2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) - 3 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_counter_for_decrement_for_cpk_model",
+      "class": "CounterCacheTest",
+      "name": "test_update_counter_for_decrement_for_cpk_model",
+      "line": 245,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 247,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 247
+              },
+              -3
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": -2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` ORDER BY `cpk_orders`.`shop_id` ASC, `cpk_orders`.`id` ASC LIMIT 1",
+              "name": "Cpk::Order Load"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 LIMIT 1",
+              "name": "Cpk::Order Load"
+            },
+            {
+              "sql": "UPDATE `cpk_orders` SET `cpk_orders`.`books_count` = COALESCE(`cpk_orders`.`books_count`, 0) - 3 WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940",
+              "name": "Cpk::Order Update All"
+            },
+            {
+              "sql": "SELECT `cpk_orders`.* FROM `cpk_orders` WHERE `cpk_orders`.`shop_id` = 37647470 AND `cpk_orders`.`id` = 75294940 LIMIT 1",
+              "name": "Cpk::Order Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_counter_with_initial_null_value",
+      "class": "CounterCacheTest",
+      "name": "test_update_counter_with_initial_null_value",
+      "line": 216,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 218,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `categories`.* FROM `categories` WHERE `categories`.`id` = 1 LIMIT 1",
+              "name": "Category Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `categorizations` WHERE `categorizations`.`category_id` = 1",
+              "name": "Categorization Count"
+            }
+          ]
+        },
+        {
+          "line": 219,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 222,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM `categorizations` WHERE `categorizations`.`category_id` = 1",
+              "name": "Categorization Count"
+            },
+            {
+              "sql": "UPDATE `categories` SET `categories`.`categorizations_count` = COALESCE(`categories`.`categorizations_count`, 0) + 2 WHERE `categories`.`id` = 1",
+              "name": "Category Update All"
+            },
+            {
+              "sql": "SELECT `categories`.* FROM `categories` WHERE `categories`.`id` = 1 LIMIT 1",
+              "name": "Category Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_counters_doesn't_touch_timestamps_by_default",
+      "class": "CounterCacheTest",
+      "name": "test_update_counters_doesn't_touch_timestamps_by_default",
+      "line": 333,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 339,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-02T17:11:17.152057Z",
+          "value": "2026-12-02T17:11:17.152057Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.152057' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) - 1 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_counters_doesn't_touch_timestamps_with_touch:_[]",
+      "class": "CounterCacheTest",
+      "name": "test_update_counters_doesn't_touch_timestamps_with_touch:_[]",
+      "line": 342,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 348,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2026-12-02T17:11:16.798456Z",
+          "value": "2026-12-02T17:11:16.798456Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:16.798456' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) - 1, `topics`.`updated_at` = '2026-12-02 17:16:16.803088' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_counters_in_a_polymorphic_relationship",
+      "class": "CounterCacheTest",
+      "name": "test_update_counters_in_a_polymorphic_relationship",
+      "line": 312,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 315,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "aircraft.reload.wheels_count"
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `aircraft` VALUES ()",
+              "name": "Aircraft Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `aircraft`.* FROM `aircraft` WHERE `aircraft`.`id` = 1 LIMIT 1",
+              "name": "Aircraft Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `wheels` VALUES ()",
+              "name": "Wheel Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE `wheels` SET `wheels`.`wheelable_type` = 'Aircraft', `wheels`.`wheelable_id` = 1 WHERE `wheels`.`id` = 1",
+              "name": "Wheel Update"
+            },
+            {
+              "sql": "UPDATE `aircraft` SET `aircraft`.`wheels_count` = COALESCE(`aircraft`.`wheels_count`, 0) + 1, `aircraft`.`wheels_owned_at` = '2026-12-02 17:16:17.106046' WHERE `aircraft`.`id` = 1",
+              "name": "Aircraft Update All"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `aircraft`.* FROM `aircraft` WHERE `aircraft`.`id` = 1 LIMIT 1",
+              "name": "Aircraft Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "aircraft.reload.wheels_count",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `aircraft`.* FROM `aircraft` WHERE `aircraft`.`id` = 1 LIMIT 1",
+              "name": "Aircraft Load"
+            },
+            {
+              "sql": "SELECT `wheels`.* FROM `wheels` WHERE `wheels`.`wheelable_id` = 1 AND `wheels`.`wheelable_type` = 'Aircraft' ORDER BY `wheels`.`id` ASC LIMIT 1",
+              "name": "Wheel Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM `wheels` WHERE `wheels`.`id` = 1",
+              "name": "Wheel Destroy"
+            },
+            {
+              "sql": "UPDATE `aircraft` SET `aircraft`.`wheels_count` = COALESCE(`aircraft`.`wheels_count`, 0) - 1, `aircraft`.`wheels_owned_at` = '2026-12-02 17:16:17.127495' WHERE `aircraft`.`id` = 1",
+              "name": "Aircraft Update All"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `aircraft`.* FROM `aircraft` WHERE `aircraft`.`id` = 1 LIMIT 1",
+              "name": "Aircraft Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_counters_of_multiple_records",
+      "class": "CounterCacheTest",
+      "name": "test_update_counters_of_multiple_records",
+      "line": 231,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 234,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              [
+                "t1.reload.replies_count",
+                "t2.reload.replies_count"
+              ],
+              2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 3
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT @@FOREIGN_KEY_CHECKS",
+              "name": null
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 0",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM `books`;\nDELETE FROM `cars`;\nDELETE FROM `categories`;\nDELETE FROM `categorizations`;\nDELETE FROM `cpk_books`;\nDELETE FROM `cpk_orders`;\nDELETE FROM `dog_lovers`;\nDELETE FROM `dogs`;\nDELETE FROM `friendships`;\nDELETE FROM `people`;\nDELETE FROM `subscribers`;\nDELETE FROM `subscriptions`;\nDELETE FROM `topics`;\nINSERT INTO `books` (`id`, `author_id`, `format`, `format_record_id`, `format_record_type`, `name`, `status`, `last_read`, `nullable_status`, `language`, `author_visibility`, `illustrator_visibility`, `font_size`, `difficulty`, `rating`, `cover`, `symbol_status`, `isbn`, `external_id`, `original_name`, `published_on`, `boolean_status`, `tags_count`, `created_at`, `updated_at`, `updated_on`) VALUES (1, 1, 'paperback', DEFAULT, DEFAULT, 'Agile Web Development with Rails', 2, 3, DEFAULT, 0, 0, 0, 1, 1, DEFAULT, 'soft', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, TRUE, DEFAULT, '2026-12-02 17:16:16.587675', '2026-12-02 17:16:16.587675', '2026-12-02'), (2, 1, 'ebook', DEFAULT, DEFAULT, 'Ruby for Rails', 0, 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:16:16.587675', '2026-12-02 17:16:16.587675', '2026-12-02'), (3, 1, 'hardcover', DEFAULT, DEFAULT, 'Domain-Driven Design', 2, NULL, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:16:16.587675', '2026-12-02 17:16:16.587675', '2026-12-02'), (4, 1, DEFAULT, DEFAULT, DEFAULT, 'Thoughtleadering', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:16:16.587675', '2026-12-02 17:16:16.587675', '2026-12-02');\nINSERT INTO `cars` (`id`, `person_id`, `name`, `engines_count`, `wheels_count`, `wheels_owned_at`, `bulbs_count`, `custom_tires_count`, `lock_version`, `created_at`, `updated_at`) VALUES (1, 1, 'honda', 0, DEFAULT, DEFAULT, 0, 0, DEFAULT, '2026-12-02 17:16:16.595846', '2026-12-02 17:16:16.595846'), (2, 2, 'zyke', 0, DEFAULT, DEFAULT, 0, 0, DEFAULT, '2026-12-02 17:16:16.595846', '2026-12-02 17:16:16.595846');\nINSERT INTO `categories` (`id`, `name`, `type`, `categorizations_count`) VALUES (1, 'General', 'Category', DEFAULT), (2, 'Technology', 'Category', DEFAULT), (3, 'Special category', 'SpecialCategory', DEFAULT), (4, 'Cooking', 'Category', DEFAULT), (100, 'A special category in a subdir file', 'SpecialCategory', DEFAULT), (101, 'Another special category', 'SpecialCategory', DEFAULT), (102, 'A special category in an arbitrarily named subsubdir file', 'SpecialCategory', DEFAULT);\nINSERT INTO `categorizations` (`id`, `category_id`, `named_category_name`, `post_id`, `author_id`, `special`) VALUES (1, 1, DEFAULT, 1, 1, DEFAULT), (2, 3, DEFAULT, 2, 2, DEFAULT), (3, 1, DEFAULT, 2, 2, DEFAULT), (4, 2, DEFAULT, 8, 3, DEFAULT);\nINSERT INTO `cpk_books` (`author_id`, `id`, `title`, `revision`, `order_id`, `shop_id`) VALUES (550090038, 342015473, 'The first book', 1, DEFAULT, DEFAULT), (550090038, 385957113, 'The second book', 1, DEFAULT, DEFAULT), (1022722978, 720976425, 'Ruby on Rails', 1, 75294940, 37647470), (737290635, 400839447, 'Generated author\\'s book', 1, DEFAULT, DEFAULT);\nINSERT INTO `cpk_orders` (`id`, `shop_id`, `status`, `books_count`, `created_at`, `updated_at`) VALUES (885633525, 979687674, 'paid', DEFAULT, '2026-12-02 17:16:16.609202', '2026-12-02 17:16:16.609202'), (115020421, 594381122, 'paid', DEFAULT, '2026-12-02 17:16:16.609202', '2026-12-02 17:16:16.609202'), (962980236, 481490118, 'cancelled', DEFAULT, '2026-12-02 17:16:16.609202', '2026-12-02 17:16:16.609202'), (75294940, 37647470, 'paid', 1, '2026-12-02 17:16:16.609202', '2026-12-02 17:16:16.609202');\nINSERT INTO `dog_lovers` (`id`, `trained_dogs_count`, `bred_dogs_count`, `dogs_count`) VALUES (1, 1, 0, DEFAULT), (2, DEFAULT, DEFAULT, 1);\nINSERT INTO `dogs` (`id`, `trainer_id`, `dog_lover_id`) VALUES (1, 1, 2);\nINSERT INTO `friendships` (`id`, `friend_id`, `follower_id`) VALUES (1, 1, 2);\nINSERT INTO `people` (`id`, `first_name`, `primary_contact_id`, `gender`, `number1_fan_id`, `lock_version`, `comments`, `followers_count`, `friends_too_count`, `best_friend_id`, `best_friend_of_id`, `insures`, `born_at`, `cars_count`, `created_at`, `updated_at`) VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-02 17:16:16.623073', '2026-12-02 17:16:16.623073'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-02 17:16:16.623073', '2026-12-02 17:16:16.623073'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:16:16.623073', '2026-12-02 17:16:16.623073');\nINSERT INTO `subscribers` (`nick`, `name`, `id`, `books_count`, `update_count`) VALUES ('alterself', 'Luke Holden', DEFAULT, DEFAULT, DEFAULT), ('webster132', 'David Heinemeier Hansson', DEFAULT, DEFAULT, DEFAULT), ('swistak', 'Marcin Raczkowski', DEFAULT, DEFAULT, DEFAULT);\nINSERT INTO `subscriptions` (`id`, `subscriber_id`, `book_id`) VALUES (1, 'webster132', 1), (2, 'webster132', 2), (3, 'alterself', 1);\nINSERT INTO `topics` (`id`, `title`, `author_name`, `author_email_address`, `written_on`, `bonus_time`, `last_read`, `content`, `important`, `binary_content`, `approved`, `replies_count`, `unique_replies_count`, `parent_id`, `parent_title`, `type`, `group`, `created_at`, `updated_at`) VALUES (1, 'The First Topic', 'David', 'david@loudthinking.com', '2003-07-16 14:28:11.223300', '14:28:00', '2004-04-15', '--- Have a nice day\\n...\\n', DEFAULT, DEFAULT, FALSE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:16:16.643115', '2026-12-02 17:16:16.643115'), (2, 'The Second Topic of the day', 'Mary', DEFAULT, '2004-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Have a nice day\\n...\\n', DEFAULT, DEFAULT, TRUE, 0, DEFAULT, 1, DEFAULT, 'Reply', DEFAULT, '2026-12-02 17:16:16.643115', '2026-12-02 17:16:16.643115'), (3, 'The Third Topic of the day', 'Carl', DEFAULT, '2012-08-12 20:24:22.129346', DEFAULT, DEFAULT, '--- I\\'m a troll\\n...\\n', DEFAULT, DEFAULT, TRUE, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:16:16.643115', '2026-12-02 17:16:16.643115'), (4, 'The Fourth Topic of the day', 'Carl', DEFAULT, '2006-07-15 14:28:00.009900', DEFAULT, DEFAULT, '--- Why not?\\n...\\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, 3, DEFAULT, 'Reply', DEFAULT, '2026-12-02 17:16:16.643115', '2026-12-02 17:16:16.643115'), (5, 'The Fifth Topic of the day', 'Jason', DEFAULT, '2013-07-13 11:11:00.009900', DEFAULT, DEFAULT, '--- Omakase\\n...\\n', DEFAULT, DEFAULT, TRUE, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:16:16.643115', '2026-12-02 17:16:16.643115')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 2 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') AND `topics`.`id` = 2 LIMIT 1",
+              "name": "Reply Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 2 WHERE `topics`.`id` IN (1, 2)",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') AND `topics`.`id` = 2 LIMIT 1",
+              "name": "Reply Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 27
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_counters_of_multiple_records_with_touch:_true",
+      "class": "CounterCacheTest",
+      "name": "test_update_counters_of_multiple_records_with_touch:_true",
+      "line": 357,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 361,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "at": 360,
+          "expected": {
+            "args": [
+              [
+                "t1.reload.replies_count",
+                "t2.reload.replies_count"
+              ],
+              2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 3
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 2 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.197824' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') AND `topics`.`id` = 2 LIMIT 1",
+              "name": "Reply Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 2, `topics`.`updated_at` = '2026-12-02 17:16:17.201067' WHERE `topics`.`id` IN (1, 2)",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`type` IN ('Reply', 'SpecialReply', 'WrongReply', 'UniqueReply', 'SillyUniqueReply') AND `topics`.`id` = 2 LIMIT 1",
+              "name": "Reply Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 360,
+          "value": "2026-12-02T17:11:17.197824Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.201067Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_counters_with_touch:_%i(_updated_at_written_on_)",
+      "class": "CounterCacheTest",
+      "name": "test_update_counters_with_touch:_%i(_updated_at_written_on_)",
+      "line": 435,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 436,
+          "value": "2026-12-02T17:11:17.030978Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.032008Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.030978', `topics`.`written_on` = '2026-12-02 17:11:17.030978' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) - 1, `topics`.`updated_at` = '2026-12-02 17:16:17.032008', `topics`.`written_on` = '2026-12-02 17:16:17.032008' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 522,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "at": 436,
+          "value": "2026-12-02T17:11:17.030978Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.032008Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_counters_with_touch:_:written_on",
+      "class": "CounterCacheTest",
+      "name": "test_update_counters_with_touch:_:written_on",
+      "line": 398,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 399,
+          "value": "2026-12-02T17:11:16.885266Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:16.886399Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:16.885266', `topics`.`written_on` = '2026-12-02 17:11:16.885266' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) - 1, `topics`.`updated_at` = '2026-12-02 17:16:16.886399', `topics`.`written_on` = '2026-12-02 17:16:16.886399' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 522,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "at": 399,
+          "value": "2026-12-02T17:11:16.885266Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:16.886399Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_counters_with_touch:_true",
+      "class": "CounterCacheTest",
+      "name": "test_update_counters_with_touch:_true",
+      "line": 351,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 352,
+          "value": "2026-12-02T17:11:17.336750Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.337724Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.336750' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) - 1, `topics`.`updated_at` = '2026-12-02 17:16:17.337724' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_multiple_counters",
+      "class": "CounterCacheTest",
+      "name": "test_update_multiple_counters",
+      "line": 239,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 240,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              [
+                "@topic.reload.replies_count",
+                "@topic.reload.unique_replies_count"
+              ],
+              2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 3
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 2, `topics`.`unique_replies_count` = COALESCE(`topics`.`unique_replies_count`, 0) + 2 WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_multiple_counters_with_touch:_%i(_updated_at_written_on_)",
+      "class": "CounterCacheTest",
+      "name": "test_update_multiple_counters_with_touch:_%i(_updated_at_written_on_)",
+      "line": 441,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 442,
+          "value": "2026-12-02T17:11:17.055881Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.056845Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.055881', `topics`.`written_on` = '2026-12-02 17:11:17.055881' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 2, `topics`.`unique_replies_count` = COALESCE(`topics`.`unique_replies_count`, 0) + 2, `topics`.`updated_at` = '2026-12-02 17:16:17.056845', `topics`.`written_on` = '2026-12-02 17:16:17.056845' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 522,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "at": 442,
+          "value": "2026-12-02T17:11:17.055881Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.056845Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_multiple_counters_with_touch:_:written_on",
+      "class": "CounterCacheTest",
+      "name": "test_update_multiple_counters_with_touch:_:written_on",
+      "line": 404,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 405,
+          "value": "2026-12-02T17:11:17.448463Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.449727Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.448463', `topics`.`written_on` = '2026-12-02 17:11:17.448463' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 2, `topics`.`unique_replies_count` = COALESCE(`topics`.`unique_replies_count`, 0) + 2, `topics`.`updated_at` = '2026-12-02 17:16:17.449727', `topics`.`written_on` = '2026-12-02 17:16:17.449727' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 522,
+          "occurrence": 1,
+          "kind": "assert_operator",
+          "at": 405,
+          "value": "2026-12-02T17:11:17.448463Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.449727Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_multiple_counters_with_touch:_true",
+      "class": "CounterCacheTest",
+      "name": "test_update_multiple_counters_with_touch:_true",
+      "line": 367,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "at": 368,
+          "value": "2026-12-02T17:11:17.159076Z",
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            "2026-12-02T17:16:17.161896Z"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`updated_at` = '2026-12-02 17:11:17.159076' WHERE `topics`.`id` = 1",
+              "name": "Topic Update"
+            },
+            {
+              "sql": "UPDATE `topics` SET `topics`.`replies_count` = COALESCE(`topics`.`replies_count`, 0) + 2, `topics`.`unique_replies_count` = COALESCE(`topics`.`unique_replies_count`, 0) + 2, `topics`.`updated_at` = '2026-12-02 17:16:17.161896' WHERE `topics`.`id` = 1",
+              "name": "Topic Update All"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value",
+            "expected[1]"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/counter_cache_test.rb::CounterCacheTest#test_update_other_counters_on_parent_destroy",
+      "class": "CounterCacheTest",
+      "name": "test_update_other_counters_on_parent_destroy",
+      "line": 252,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 256,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "joanna.reload.dogs_count",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `topics`.* FROM `topics` WHERE `topics`.`id` = 1 LIMIT 1",
+              "name": "Topic Load"
+            },
+            {
+              "sql": "SELECT `dog_lovers`.* FROM `dog_lovers` WHERE `dog_lovers`.`id` = 1 LIMIT 1",
+              "name": "DogLover Load"
+            },
+            {
+              "sql": "SELECT `dog_lovers`.* FROM `dog_lovers` WHERE `dog_lovers`.`id` = 2 LIMIT 1",
+              "name": "DogLover Load"
+            },
+            {
+              "sql": "SELECT `dog_lovers`.* FROM `dog_lovers` WHERE `dog_lovers`.`id` = 2 LIMIT 1",
+              "name": "DogLover Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `dogs`.* FROM `dogs` WHERE `dogs`.`trainer_id` = 1",
+              "name": "Dog Load"
+            },
+            {
+              "sql": "DELETE FROM `dogs` WHERE `dogs`.`id` = 1",
+              "name": "Dog Destroy"
+            },
+            {
+              "sql": "UPDATE `dog_lovers` SET `dog_lovers`.`dogs_count` = COALESCE(`dog_lovers`.`dogs_count`, 0) - 1 WHERE `dog_lovers`.`id` = 2",
+              "name": "DogLover Update All"
+            },
+            {
+              "sql": "DELETE FROM `dog_lovers` WHERE `dog_lovers`.`id` = 1",
+              "name": "DogLover Destroy"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `dog_lovers`.* FROM `dog_lovers` WHERE `dog_lovers`.`id` = 2 LIMIT 1",
+              "name": "DogLover Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

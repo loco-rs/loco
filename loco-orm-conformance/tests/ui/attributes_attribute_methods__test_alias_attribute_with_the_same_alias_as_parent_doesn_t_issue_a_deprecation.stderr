@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `deprecator` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_alias_attribute_with_the_same_alias_as_parent_doesn_t_issue_a_deprecation.rs:13:20
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `deprecator` not found for this struct
+...
+13 |     let _ = Topic::deprecator();
+   |                    ^^^^^^^^^^ associated function or constant not found in `Topic`

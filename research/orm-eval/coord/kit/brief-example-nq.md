@@ -1,0 +1,23 @@
+Read research/orm-eval/coord/remote-common.md, research/orm-eval/coord/unit-common.md and research/orm-eval/coord/UNIT-CHECKS.md, then do this brief (it is not in your checkout):
+
+You are Sonnet port-and-build unit NQ: association reads that Rails guarantees in memory. Your decision is D264 (guide section `## 145.`). Write research/orm-eval/state/decisions/D264.md and a `| D264 |` row in DECISIONS.md. Branch: claude/orm-unit-nq. You start from 74ed2ef4 (verify 70 green).
+
+Your rows are every known_gap stub (grep `gap("<slug>")` in loco-orm-conformance/tests) with these slugs, about 51 rows:
+- no-queries-type-guaranteed (8 remaining; EP already ported eager test_duplicate_middle_objects L264, leave it): the recorded value is Rails' assert_no_queries around a loaded accessor. PORT each: wrap the accessor in `capture(..)` and check the recorded inner value (0 statements) on its oracle key, as EP did for has_many_through L126 and eager L264 (see associations/has_many_through and eager tests). Each row needs its own models (Club/Membership/Member, Author.comments_with_include, Car incl_engines/tires, Book/Post author preloader): define them the way the existing ar/*.rs harness models are defined.
+- association-target-memory (20): audit each against its Rails test. Port every row whose recorded value is a persisted or outcome value (Graph::attached / through, as AU did for 3). If ≥5 rows need the same missing API (e.g. reading an unsaved target built on a stored owner), build it. Otherwise keep the gap with the exact missing API named; na(R17) only with a SPEC §12 row cited.
+- inverse-of-polymorphic (5): build `inverse_of` for `as =` has_one/has_many (inverse set on loaded targets) and the morph_to side per candidate model; port what that covers; gap the residue precisely.
+- relation-unloaded-sql (8): port via check_relation_sql plus honest entries in manifest/sql-equivalences.toml; gap only rows whose Rails SQL has no typed equivalent.
+- association-scope (4), association-scope-link (3), collection-proxy (3): port via a named intermediate relation with its own scope where the typed form is equal; batched reads (find_each) over related() are port; a per-hop scope (HopScope) if it is a small extension; otherwise honest gap with the type-level reason.
+First send the coordinator a one-line plan per slug (port / build X / honest gap) after reading the stubs, then build.
+
+Builds go the usual way: design note in D264.md first, a feature test file loco-orm/tests/nq_features.rs on SQLite and Postgres, trybuild probes for what must not compile, a SPEC row, guide text under your own section only with a test that runs it.
+
+Excluded by design (never build): implicit lazy loading, dynamic finders / method_missing, ambient connection, dyn Any, string column names. sqlx only in loco-orm/src/driver/. No sea-query/sea-orm. Protected files (oracle/TRACES.sha256, oracle/schema, mappings.toml, reasons.toml, scripts/orm/*) are not yours: ask the coordinator.
+
+Open framework work in other units (do NOT reimplement; gap with the slug and say so): HY D260 (result objects, reflection options, required belongs_to), MI D262 (STI, touch, write SQL), SC D246 (scopes), MS D247 (merge/select), EP D248 (eager/preload), VI D249 (validations), KQ D251 (composite keys), AW D252 (association writes, counters, callbacks), AT D254 (attributes), BM D255 (serialization, misc).
+
+Coordinator base moves often: `git fetch origin claude/zen-cerf-rrf4oa && git merge FETCH_HEAD` (never rebase), and once more right before your final verify.
+
+Test strength (reviews reject otherwise): every value Rails asserts checked through the oracle as the value itself with its type, each on its own key (D182 nested keys inside blocks); never fold two values into a sentinel; SQL rows compare the relation's own statement with only honest equivalence reasons; no self-comparison; reload before asserting writes; no constant-true checks; no `.is_ok()`/`is_err()` standing in for a value; no `let _` / bare `x.unwrap();` discarding an asserted value; no `matches!(.. | ..)`; one distinct body per Rails test; explicit order on implicit-order reads; never hard-code in the test the value you then check. oracle_lint rejects assert!/assert_eq! in conformance tests.
+
+Workflow: iterate with `scripts/orm/verify.sh unit --through V4 --only <bins>` (and `cargo test -p loco-orm --test nq_features` for framework work); run ONE full unit verify (no --only) per round; push BEFORE that verify and send the coordinator the SHA so review runs in parallel; then send the summary line + KPI 4. Do NOT run crate-wide `cargo fmt`. Verify with CARGO_BUILD_JOBS=1. Never commit conflict markers. Report with send_message @parent.

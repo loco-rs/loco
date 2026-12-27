@@ -1,0 +1,961 @@
+{
+  "file": "test/cases/explain_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_collecting_queries_for_explain",
+      "class": "ExplainTest",
+      "name": "test_collecting_queries_for_explain",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT",
+          "value": "SELECT `cars`.* FROM `cars` WHERE `cars`.`name` = 'honda'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `cars`.* FROM `cars` WHERE `cars`.`name` = 'honda'",
+              "name": "Car Load"
+            }
+          ]
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "honda",
+          "value": "SELECT `cars`.* FROM `cars` WHERE `cars`.`name` = 'honda'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 51
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_exec_explain_with_binds",
+      "class": "ExplainTest",
+      "name": "test_exec_explain_with_binds",
+      "line": 139,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 144,
+          "expected": "EXPLAIN foo [[\"wadus\", 1]]\nquery plan foo\n\nEXPLAIN bar [[\"chaflan\", 2]]\nquery plan bar\n",
+          "value": "EXPLAIN foo [[\"wadus\", 1]]\nquery plan foo\n\nEXPLAIN bar [[\"chaflan\", 2]]\nquery plan bar\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_exec_explain_with_no_binds",
+      "class": "ExplainTest",
+      "name": "test_exec_explain_with_no_binds",
+      "line": 128,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 133,
+          "expected": "EXPLAIN foo\nquery plan foo\nEXPLAIN bar\nquery plan bar",
+          "value": "EXPLAIN foo\nquery plan foo\nEXPLAIN bar\nquery plan bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain",
+      "class": "ExplainTest",
+      "name": "test_relation_explain",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN SELECT `cars`.* FROM `cars` WHERE `cars`.`name` = 'honda'\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------------+\n| id | select_type | table | partitions | type | possible_keys | key  | key_len | ref  | rows | filtered | Extra       |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------------+\n|  1 | SIMPLE      | cars  | NULL       | ALL  | NULL          | NULL | NULL    | NULL |    2 |     50.0 | Using where |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT @@FOREIGN_KEY_CHECKS",
+              "name": null
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 0",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM `cars`;\nINSERT INTO `cars` (`id`, `person_id`, `name`, `engines_count`, `wheels_count`, `wheels_owned_at`, `bulbs_count`, `custom_tires_count`, `lock_version`, `created_at`, `updated_at`) VALUES (1, 1, 'honda', 0, DEFAULT, DEFAULT, 0, 0, DEFAULT, '2026-12-02 17:17:07.142615', '2026-12-02 17:17:07.142615'), (2, 2, 'zyke', 0, DEFAULT, DEFAULT, 0, 0, DEFAULT, '2026-12-02 17:17:07.142615', '2026-12-02 17:17:07.142615')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `cars`.* FROM `cars` WHERE `cars`.`name` = 'honda'",
+              "name": "Car Load"
+            },
+            {
+              "sql": "EXPLAIN SELECT `cars`.* FROM `cars` WHERE `cars`.`name` = 'honda'",
+              "name": "EXPLAIN"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_average",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_average",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN SELECT AVG(`cars`.`id`) FROM `cars`\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n| id | select_type | table | partitions | type  | possible_keys | key                     | key_len | ref  | rows | filtered | Extra       |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n|  1 | SIMPLE      | cars  | NULL       | index | NULL          | index_cars_on_person_id | 9       | NULL |    2 |    100.0 | Using index |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT AVG(`cars`.`id`) FROM `cars`",
+              "name": "Car Average"
+            },
+            {
+              "sql": "SELECT AVG(`cars`.`id`) FROM `cars`",
+              "name": "Car Average"
+            },
+            {
+              "sql": "EXPLAIN SELECT AVG(`cars`.`id`) FROM `cars`",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT AVG(`cars`.`id`) FROM `cars`",
+          "value": "EXPLAIN SELECT AVG(`cars`.`id`) FROM `cars`\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n| id | select_type | table | partitions | type  | possible_keys | key                     | key_len | ref  | rows | filtered | Extra       |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n|  1 | SIMPLE      | cars  | NULL       | index | NULL          | index_cars_on_person_id | 9       | NULL |    2 |    100.0 | Using index |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_count",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_count",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN SELECT COUNT(*) FROM `cars`\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n| id | select_type | table | partitions | type  | possible_keys | key                     | key_len | ref  | rows | filtered | Extra       |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n|  1 | SIMPLE      | cars  | NULL       | index | NULL          | index_cars_on_person_id | 9       | NULL |    2 |    100.0 | Using index |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `cars`",
+              "name": "Car Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `cars`",
+              "name": "Car Count"
+            },
+            {
+              "sql": "EXPLAIN SELECT COUNT(*) FROM `cars`",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT COUNT(*) FROM `cars`",
+          "value": "EXPLAIN SELECT COUNT(*) FROM `cars`\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n| id | select_type | table | partitions | type  | possible_keys | key                     | key_len | ref  | rows | filtered | Extra       |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n|  1 | SIMPLE      | cars  | NULL       | index | NULL          | index_cars_on_person_id | 9       | NULL |    2 |    100.0 | Using index |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_count_and_argument",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_count_and_argument",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN SELECT COUNT(`cars`.`id`) FROM `cars`\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n| id | select_type | table | partitions | type  | possible_keys | key                     | key_len | ref  | rows | filtered | Extra       |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n|  1 | SIMPLE      | cars  | NULL       | index | NULL          | index_cars_on_person_id | 9       | NULL |    2 |    100.0 | Using index |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(`cars`.`id`) FROM `cars`",
+              "name": "Car Count"
+            },
+            {
+              "sql": "SELECT COUNT(`cars`.`id`) FROM `cars`",
+              "name": "Car Count"
+            },
+            {
+              "sql": "EXPLAIN SELECT COUNT(`cars`.`id`) FROM `cars`",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT COUNT(`cars`.`id`) FROM `cars`",
+          "value": "EXPLAIN SELECT COUNT(`cars`.`id`) FROM `cars`\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n| id | select_type | table | partitions | type  | possible_keys | key                     | key_len | ref  | rows | filtered | Extra       |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n|  1 | SIMPLE      | cars  | NULL       | index | NULL          | index_cars_on_person_id | 9       | NULL |    2 |    100.0 | Using index |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_first",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_first",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN SELECT `cars`.* FROM `cars` ORDER BY `cars`.`id` ASC LIMIT 1\n+----+-------------+-------+------------+-------+---------------+---------+---------+------+------+----------+-------+\n| id | select_type | table | partitions | type  | possible_keys | key     | key_len | ref  | rows | filtered | Extra |\n+----+-------------+-------+------------+-------+---------------+---------+---------+------+------+----------+-------+\n|  1 | SIMPLE      | cars  | NULL       | index | NULL          | PRIMARY | 8       | NULL |    1 |    100.0 | NULL  |\n+----+-------------+-------+------------+-------+---------------+---------+---------+------+------+----------+-------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `cars`.* FROM `cars` ORDER BY `cars`.`id` ASC LIMIT 1",
+              "name": "Car Load"
+            },
+            {
+              "sql": "SELECT `cars`.* FROM `cars` ORDER BY `cars`.`id` ASC LIMIT 1",
+              "name": "Car Load"
+            },
+            {
+              "sql": "EXPLAIN SELECT `cars`.* FROM `cars` ORDER BY `cars`.`id` ASC LIMIT 1",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT `cars`.* FROM `cars` ORDER BY `cars`.`id` ASC ",
+          "value": "EXPLAIN SELECT `cars`.* FROM `cars` ORDER BY `cars`.`id` ASC LIMIT 1\n+----+-------------+-------+------------+-------+---------------+---------+---------+------+------+----------+-------+\n| id | select_type | table | partitions | type  | possible_keys | key     | key_len | ref  | rows | filtered | Extra |\n+----+-------------+-------+------------+-------+---------------+---------+---------+------+------+----------+-------+\n|  1 | SIMPLE      | cars  | NULL       | index | NULL          | PRIMARY | 8       | NULL |    1 |    100.0 | NULL  |\n+----+-------------+-------+------------+-------+---------------+---------+---------+------+------+----------+-------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_last",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_last",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN SELECT `cars`.* FROM `cars` ORDER BY `cars`.`id` DESC LIMIT 1\n+----+-------------+-------+------------+-------+---------------+---------+---------+------+------+----------+---------------------+\n| id | select_type | table | partitions | type  | possible_keys | key     | key_len | ref  | rows | filtered | Extra               |\n+----+-------------+-------+------------+-------+---------------+---------+---------+------+------+----------+---------------------+\n|  1 | SIMPLE      | cars  | NULL       | index | NULL          | PRIMARY | 8       | NULL |    1 |    100.0 | Backward index scan |\n+----+-------------+-------+------------+-------+---------------+---------+---------+------+------+----------+---------------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `cars`.* FROM `cars` ORDER BY `cars`.`id` DESC LIMIT 1",
+              "name": "Car Load"
+            },
+            {
+              "sql": "SELECT `cars`.* FROM `cars` ORDER BY `cars`.`id` DESC LIMIT 1",
+              "name": "Car Load"
+            },
+            {
+              "sql": "EXPLAIN SELECT `cars`.* FROM `cars` ORDER BY `cars`.`id` DESC LIMIT 1",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT `cars`.* FROM `cars` ORDER BY `cars`.`id` DESC ",
+          "value": "EXPLAIN SELECT `cars`.* FROM `cars` ORDER BY `cars`.`id` DESC LIMIT 1\n+----+-------------+-------+------------+-------+---------------+---------+---------+------+------+----------+---------------------+\n| id | select_type | table | partitions | type  | possible_keys | key     | key_len | ref  | rows | filtered | Extra               |\n+----+-------------+-------+------------+-------+---------------+---------+---------+------+------+----------+---------------------+\n|  1 | SIMPLE      | cars  | NULL       | index | NULL          | PRIMARY | 8       | NULL |    1 |    100.0 | Backward index scan |\n+----+-------------+-------+------------+-------+---------------+---------+---------+------+------+----------+---------------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_maximum",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_maximum",
+      "line": 74,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN SELECT MAX(`cars`.`id`) FROM `cars`\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+------------------------------+\n| id | select_type | table | partitions | type | possible_keys | key  | key_len | ref  | rows | filtered | Extra                        |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+------------------------------+\n|  1 | SIMPLE      | NULL  | NULL       | NULL | NULL          | NULL | NULL    | NULL | NULL | NULL     | Select tables optimized away |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+------------------------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT MAX(`cars`.`id`) FROM `cars`",
+              "name": "Car Maximum"
+            },
+            {
+              "sql": "SELECT MAX(`cars`.`id`) FROM `cars`",
+              "name": "Car Maximum"
+            },
+            {
+              "sql": "EXPLAIN SELECT MAX(`cars`.`id`) FROM `cars`",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT MAX(`cars`.`id`) FROM `cars`",
+          "value": "EXPLAIN SELECT MAX(`cars`.`id`) FROM `cars`\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+------------------------------+\n| id | select_type | table | partitions | type | possible_keys | key  | key_len | ref  | rows | filtered | Extra                        |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+------------------------------+\n|  1 | SIMPLE      | NULL  | NULL       | NULL | NULL          | NULL | NULL    | NULL | NULL | NULL     | Select tables optimized away |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+------------------------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_minimum",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_minimum",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN SELECT MIN(`cars`.`id`) FROM `cars`\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+------------------------------+\n| id | select_type | table | partitions | type | possible_keys | key  | key_len | ref  | rows | filtered | Extra                        |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+------------------------------+\n|  1 | SIMPLE      | NULL  | NULL       | NULL | NULL          | NULL | NULL    | NULL | NULL | NULL     | Select tables optimized away |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+------------------------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT MIN(`cars`.`id`) FROM `cars`",
+              "name": "Car Minimum"
+            },
+            {
+              "sql": "SELECT MIN(`cars`.`id`) FROM `cars`",
+              "name": "Car Minimum"
+            },
+            {
+              "sql": "EXPLAIN SELECT MIN(`cars`.`id`) FROM `cars`",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT MIN(`cars`.`id`) FROM `cars`",
+          "value": "EXPLAIN SELECT MIN(`cars`.`id`) FROM `cars`\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+------------------------------+\n| id | select_type | table | partitions | type | possible_keys | key  | key_len | ref  | rows | filtered | Extra                        |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+------------------------------+\n|  1 | SIMPLE      | NULL  | NULL       | NULL | NULL          | NULL | NULL    | NULL | NULL | NULL     | Select tables optimized away |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+------------------------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_pluck",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_pluck",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN SELECT `cars`.* FROM `cars`\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------+\n| id | select_type | table | partitions | type | possible_keys | key  | key_len | ref  | rows | filtered | Extra |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------+\n|  1 | SIMPLE      | cars  | NULL       | ALL  | NULL          | NULL | NULL    | NULL |    2 |    100.0 | NULL  |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `cars`.* FROM `cars`",
+              "name": "Car Pluck"
+            },
+            {
+              "sql": "SELECT `cars`.* FROM `cars`",
+              "name": "Car Pluck"
+            },
+            {
+              "sql": "EXPLAIN SELECT `cars`.* FROM `cars`",
+              "name": "EXPLAIN"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT `cars`.* FROM `cars`",
+          "value": "EXPLAIN SELECT `cars`.* FROM `cars`\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------+\n| id | select_type | table | partitions | type | possible_keys | key  | key_len | ref  | rows | filtered | Extra |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------+\n|  1 | SIMPLE      | cars  | NULL       | ALL  | NULL          | NULL | NULL    | NULL |    2 |    100.0 | NULL  |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_pluck_with_args",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_pluck_with_args",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN SELECT `cars`.`id`, `cars`.`name` FROM `cars`\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------+\n| id | select_type | table | partitions | type | possible_keys | key  | key_len | ref  | rows | filtered | Extra |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------+\n|  1 | SIMPLE      | cars  | NULL       | ALL  | NULL          | NULL | NULL    | NULL |    2 |    100.0 | NULL  |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `cars`.`id`, `cars`.`name` FROM `cars`",
+              "name": "Car Pluck"
+            },
+            {
+              "sql": "SELECT `cars`.`id`, `cars`.`name` FROM `cars`",
+              "name": "Car Pluck"
+            },
+            {
+              "sql": "EXPLAIN SELECT `cars`.`id`, `cars`.`name` FROM `cars`",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT `cars`.`id`, `cars`.`name` FROM `cars`",
+          "value": "EXPLAIN SELECT `cars`.`id`, `cars`.`name` FROM `cars`\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------+\n| id | select_type | table | partitions | type | possible_keys | key  | key_len | ref  | rows | filtered | Extra |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------+\n|  1 | SIMPLE      | cars  | NULL       | ALL  | NULL          | NULL | NULL    | NULL |    2 |    100.0 | NULL  |\n+----+-------------+-------+------------+------+---------------+------+---------+------+------+----------+-------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/explain_test.rb::ExplainTest#test_relation_explain_with_sum",
+      "class": "ExplainTest",
+      "name": "test_relation_explain_with_sum",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "^EXPLAIN"
+          },
+          "value": "EXPLAIN SELECT SUM(`cars`.`id`) FROM `cars`\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n| id | select_type | table | partitions | type  | possible_keys | key                     | key_len | ref  | rows | filtered | Extra       |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n|  1 | SIMPLE      | cars  | NULL       | index | NULL          | index_cars_on_person_id | 9       | NULL |    2 |    100.0 | Using index |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT SUM(`cars`.`id`) FROM `cars`",
+              "name": "Car Sum"
+            },
+            {
+              "sql": "SELECT SUM(`cars`.`id`) FROM `cars`",
+              "name": "Car Sum"
+            },
+            {
+              "sql": "EXPLAIN SELECT SUM(`cars`.`id`) FROM `cars`",
+              "name": "EXPLAIN"
+            }
+          ]
+        },
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "SELECT SUM(`cars`.`id`) FROM `cars`",
+          "value": "EXPLAIN SELECT SUM(`cars`.`id`) FROM `cars`\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n| id | select_type | table | partitions | type  | possible_keys | key                     | key_len | ref  | rows | filtered | Extra       |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n|  1 | SIMPLE      | cars  | NULL       | index | NULL          | index_cars_on_person_id | 9       | NULL |    2 |    100.0 | Using index |\n+----+-------------+-------+------------+-------+---------------+-------------------------+---------+------+------+----------+-------------+\n1 row in set (0.00 sec)\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

@@ -1,0 +1,16 @@
+<form action="/posts{% if item %}/{{ item.id }}{% endif %}" method="post">
+  {% if item %}<input type="hidden" name="_method" value="patch">{% endif %}
+  <div>
+    {% set value = old(name="title", default=item?.title | default(value="")) %}
+    <label for="title">Title</label>
+    <input id="title" name="title" type="text" value="{{ value }}" required>
+    {% for message in field_errors(name="title") %}<p role="alert">{{ message }}</p>{% endfor %}
+  </div>
+  <div>
+    {% set value = old(name="content", default=item?.content | default(value="")) %}
+    <label for="content">Content</label>
+    <textarea id="content" name="content">{{ value }}</textarea>
+    {% for message in field_errors(name="content") %}<p role="alert">{{ message }}</p>{% endfor %}
+  </div>
+  <button type="submit">Save</button>
+</form>

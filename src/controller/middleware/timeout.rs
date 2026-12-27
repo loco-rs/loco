@@ -12,11 +12,19 @@
 use std::time::Duration;
 
 use axum::http::StatusCode;
-use axum::Router as AXRouter;
+use axum::{extract::Request, response::Response, Router as AXRouter};
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use tower_http::timeout::TimeoutLayer;
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{self, Next, Step},
+        MiddlewareLayer,
+    },
+    Result,
+};
 
 /// Timeout middleware configuration
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -53,15 +61,27 @@ impl MiddlewareLayer for TimeOut {
         serde_json::to_value(self)
     }
 
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        Ok(Some(Box::new(Limit(TimeoutLayer::with_status_code(
+            StatusCode::REQUEST_TIMEOUT,
+            Duration::from_millis(self.timeout),
+        )))))
+    }
+
     /// Applies the timeout middleware to the application router.
     ///
     /// This method wraps the provided [`AXRouter`] in a [`TimeoutLayer`],
     /// ensuring that requests exceeding the specified timeout duration will
     /// be interrupted.
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(TimeoutLayer::with_status_code(
-            StatusCode::REQUEST_TIMEOUT,
-            Duration::from_millis(self.timeout),
-        )))
+        steps::apply(self, app)
+    }
+}
+
+struct Limit(TimeoutLayer);
+
+impl Step for Limit {
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(steps::through(&self.0, req, next))
     }
 }

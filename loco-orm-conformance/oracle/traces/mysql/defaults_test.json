@@ -1,0 +1,1076 @@
+{
+  "file": "test/cases/defaults_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/defaults_test.rb::DefaultNumbersTest#test_default_decimal_number",
+      "class": "DefaultNumbersTest",
+      "name": "test_default_decimal_number",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "2.78"
+          },
+          "value": {
+            "__decimal": "2.78"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `default_numbers` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `positive_integer` int DEFAULT 7, `negative_integer` int DEFAULT -5, `decimal_number` decimal(5,2) DEFAULT 2.78)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2.78",
+          "value": "2.78",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultNumbersTest#test_default_negative_integer",
+      "class": "DefaultNumbersTest",
+      "name": "test_default_negative_integer",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": -5,
+          "value": -5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `default_numbers` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `positive_integer` int DEFAULT 7, `negative_integer` int DEFAULT -5, `decimal_number` decimal(5,2) DEFAULT 2.78)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "-5",
+          "value": "-5",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultNumbersTest#test_default_positive_integer",
+      "class": "DefaultNumbersTest",
+      "name": "test_default_positive_integer",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 7,
+          "value": 7,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `default_numbers` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `positive_integer` int DEFAULT 7, `negative_integer` int DEFAULT -5, `decimal_number` decimal(5,2) DEFAULT 2.78)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "7",
+          "value": "7",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultStringsTest#test_default_strings",
+      "class": "DefaultStringsTest",
+      "name": "test_default_strings",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Smith",
+          "value": "Smith",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `default_strings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `string_col` varchar(255) DEFAULT 'Smith', `string_col_with_quotes` varchar(255) DEFAULT 'O\\'Connor')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultStringsTest#test_default_strings_containing_single_quotes",
+      "class": "DefaultStringsTest",
+      "name": "test_default_strings_containing_single_quotes",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "O'Connor",
+          "value": "O'Connor",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `default_strings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `string_col` varchar(255) DEFAULT 'Smith', `string_col_with_quotes` varchar(255) DEFAULT 'O\\'Connor')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultTest#test_nil_defaults_for_not_null_columns",
+      "class": "DefaultTest",
+      "name": "test_nil_defaults_for_not_null_columns",
+      "line": 9,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 10,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 10,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 12,
+          "occurrence": 1,
+          "kind": "refute",
+          "at": 10,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 1,
+          "kind": "refute",
+          "at": 10,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 12,
+          "occurrence": 2,
+          "kind": "refute",
+          "at": 10,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 2,
+          "kind": "refute",
+          "at": 10,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultsTestWithoutTransactionalFixtures#test_mysql_not_null_defaults_non_strict",
+      "class": "DefaultsTestWithoutTransactionalFixtures",
+      "name": "test_mysql_not_null_defaults_non_strict",
+      "line": 256,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 260,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 257,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_mysql_not_null_defaults` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `non_null_integer` int NOT NULL, `non_null_string` varchar(255) NOT NULL, `non_null_text` text NOT NULL, `non_null_blob` blob NOT NULL)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 261,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 257,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 262,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 257,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 257,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 268,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 257,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `test_mysql_not_null_defaults` VALUES ()",
+              "name": "#<Class:0x00007fc8a2ffbff0> Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `test_mysql_not_null_defaults`.* FROM `test_mysql_not_null_defaults` WHERE `test_mysql_not_null_defaults`.`id` = 1 LIMIT 1",
+              "name": " Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 269,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 257,
+          "expected": "",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 270,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 257,
+          "expected": "",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 271,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 257,
+          "expected": "",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/defaults_test.rb::DefaultsTestWithoutTransactionalFixtures#test_mysql_not_null_defaults_strict",
+      "class": "DefaultsTestWithoutTransactionalFixtures",
+      "name": "test_mysql_not_null_defaults_strict",
+      "line": 276,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 280,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 277,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_mysql_not_null_defaults` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `non_null_integer` int NOT NULL, `non_null_string` varchar(255) NOT NULL, `non_null_text` text NOT NULL, `non_null_blob` blob NOT NULL)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 281,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 277,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 282,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 277,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 283,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 277,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 285,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 277,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::NotNullViolation"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::NotNullViolation",
+            "message": "Trilogy::ProtocolError: 1364: Field 'non_null_integer' doesn't have a default value (trilogy_query_recv)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `test_mysql_not_null_defaults` VALUES ()",
+              "name": "#<Class:0x00007fc8a30fc1c0> Create"
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/defaults_test.rb::MysqlDefaultExpressionTest#test_schema_dump_datetime_includes_default_expression",
+      "class": "MysqlDefaultExpressionTest",
+      "name": "test_schema_dump_datetime_includes_default_expression",
+      "line": 185,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.datetime\\s+\"modified_datetime\",\\s+precision: nil,\\s+default: -> { \"CURRENT_TIMESTAMP(?:\\(\\))?\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"datetime_defaults\", charset: \"utf8mb4\", collation: \"utf8mb4_unicode_ci\", force: :cascade do |t|\n    t.datetime \"modified_datetime\", precision: nil, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"precise_datetime\", default: -> { \"CURRENT_TIMESTAMP(6)\" }\n    t.datetime \"updated_datetime\", default: -> { \"CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 874
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/defaults_test.rb::MysqlDefaultExpressionTest#test_schema_dump_datetime_includes_precise_default_expression",
+      "class": "MysqlDefaultExpressionTest",
+      "name": "test_schema_dump_datetime_includes_precise_default_expression",
+      "line": 190,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 192,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.datetime\\s+\"precise_datetime\",\\s+default: -> { \"CURRENT_TIMESTAMP\\(6\\)\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"datetime_defaults\", charset: \"utf8mb4\", collation: \"utf8mb4_unicode_ci\", force: :cascade do |t|\n    t.datetime \"modified_datetime\", precision: nil, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"precise_datetime\", default: -> { \"CURRENT_TIMESTAMP(6)\" }\n    t.datetime \"updated_datetime\", default: -> { \"CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 962
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/defaults_test.rb::MysqlDefaultExpressionTest#test_schema_dump_datetime_includes_precise_default_expression_with_on_update",
+      "class": "MysqlDefaultExpressionTest",
+      "name": "test_schema_dump_datetime_includes_precise_default_expression_with_on_update",
+      "line": 195,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 197,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.datetime\\s+\"updated_datetime\",\\s+default: -> { \"CURRENT_TIMESTAMP\\(6\\) ON UPDATE CURRENT_TIMESTAMP\\(6\\)\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"datetime_defaults\", charset: \"utf8mb4\", collation: \"utf8mb4_unicode_ci\", force: :cascade do |t|\n    t.datetime \"modified_datetime\", precision: nil, default: -> { \"CURRENT_TIMESTAMP\" }\n    t.datetime \"precise_datetime\", default: -> { \"CURRENT_TIMESTAMP(6)\" }\n    t.datetime \"updated_datetime\", default: -> { \"CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1036
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/defaults_test.rb::MysqlDefaultExpressionTest#test_schema_dump_includes_default_expression",
+      "class": "MysqlDefaultExpressionTest",
+      "name": "test_schema_dump_includes_default_expression",
+      "line": 174,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 176,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.binary\\s+\"uuid\",\\s+limit: 36,\\s+default: -> { \"\\(?uuid\\(\\)\\)?\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"defaults\", charset: \"utf8mb4\", collation: \"utf8mb4_unicode_ci\", force: :cascade do |t|\n    t.date \"fixed_date\", default: \"2004-01-01\"\n    t.datetime \"fixed_time\", default: \"2004-01-01 00:00:00\"\n    t.string \"char1\", limit: 1, default: \"Y\"\n    t.string \"char2\", limit: 50, default: \"a varchar field\"\n    t.binary \"uuid\", limit: 36, default: -> { \"(uuid())\" }\n    t.string \"char2_concatenated\", default: -> { \"(concat(`char2`,_utf8mb4'-'))\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1077
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 10
+    },
+    {
+      "id": "test/cases/defaults_test.rb::MysqlDefaultExpressionTest#test_schema_dump_includes_default_expression_with_single_quotes_reflected_correctly",
+      "class": "MysqlDefaultExpressionTest",
+      "name": "test_schema_dump_includes_default_expression_with_single_quotes_reflected_correctly",
+      "line": 179,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"char2_concatenated\",\\s+default: -> { \"\\(?concat\\(`char2`,(_utf8mb4)?'-'\\)\\)?\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"defaults\", charset: \"utf8mb4\", collation: \"utf8mb4_unicode_ci\", force: :cascade do |t|\n    t.date \"fixed_date\", default: \"2004-01-01\"\n    t.datetime \"fixed_time\", default: \"2004-01-01 00:00:00\"\n    t.string \"char1\", limit: 1, default: \"Y\"\n    t.string \"char2\", limit: 50, default: \"a varchar field\"\n    t.binary \"uuid\", limit: 36, default: -> { \"(uuid())\" }\n    t.string \"char2_concatenated\", default: -> { \"(concat(`char2`,_utf8mb4'-'))\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1136
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 10
+    },
+    {
+      "id": "test/cases/defaults_test.rb::MysqlDefaultExpressionTest#test_schema_dump_timestamp_includes_default_expression",
+      "class": "MysqlDefaultExpressionTest",
+      "name": "test_schema_dump_timestamp_includes_default_expression",
+      "line": 200,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 202,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.timestamp\\s+\"modified_timestamp\",\\s+default: -> { \"CURRENT_TIMESTAMP(?:\\(\\))?\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"timestamp_defaults\", charset: \"utf8mb4\", collation: \"utf8mb4_unicode_ci\", force: :cascade do |t|\n    t.timestamp \"nullable_timestamp\"\n    t.timestamp \"modified_timestamp\", default: -> { \"CURRENT_TIMESTAMP\" }\n    t.timestamp \"precise_timestamp\", default: -> { \"CURRENT_TIMESTAMP(6)\" }\n    t.timestamp \"updated_timestamp\", default: -> { \"CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 912
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/defaults_test.rb::MysqlDefaultExpressionTest#test_schema_dump_timestamp_includes_precise_default_expression",
+      "class": "MysqlDefaultExpressionTest",
+      "name": "test_schema_dump_timestamp_includes_precise_default_expression",
+      "line": 205,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 207,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.timestamp\\s+\"precise_timestamp\",.+default: -> { \"CURRENT_TIMESTAMP\\(6\\)\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"timestamp_defaults\", charset: \"utf8mb4\", collation: \"utf8mb4_unicode_ci\", force: :cascade do |t|\n    t.timestamp \"nullable_timestamp\"\n    t.timestamp \"modified_timestamp\", default: -> { \"CURRENT_TIMESTAMP\" }\n    t.timestamp \"precise_timestamp\", default: -> { \"CURRENT_TIMESTAMP(6)\" }\n    t.timestamp \"updated_timestamp\", default: -> { \"CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 986
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/defaults_test.rb::MysqlDefaultExpressionTest#test_schema_dump_timestamp_includes_precise_default_expression_with_on_update",
+      "class": "MysqlDefaultExpressionTest",
+      "name": "test_schema_dump_timestamp_includes_precise_default_expression_with_on_update",
+      "line": 210,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 212,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.timestamp\\s+\"updated_timestamp\",.+default: -> { \"CURRENT_TIMESTAMP\\(6\\) ON UPDATE CURRENT_TIMESTAMP\\(6\\)\" }"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"timestamp_defaults\", charset: \"utf8mb4\", collation: \"utf8mb4_unicode_ci\", force: :cascade do |t|\n    t.timestamp \"nullable_timestamp\"\n    t.timestamp \"modified_timestamp\", default: -> { \"CURRENT_TIMESTAMP\" }\n    t.timestamp \"precise_timestamp\", default: -> { \"CURRENT_TIMESTAMP(6)\" }\n    t.timestamp \"updated_timestamp\", default: -> { \"CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1062
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    },
+    {
+      "id": "test/cases/defaults_test.rb::MysqlDefaultExpressionTest#test_schema_dump_timestamp_without_default_expression",
+      "class": "MysqlDefaultExpressionTest",
+      "name": "test_schema_dump_timestamp_without_default_expression",
+      "line": 215,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.timestamp\\s+\"nullable_timestamp\"$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"timestamp_defaults\", charset: \"utf8mb4\", collation: \"utf8mb4_unicode_ci\", force: :cascade do |t|\n    t.timestamp \"nullable_timestamp\"\n    t.timestamp \"modified_timestamp\", default: -> { \"CURRENT_TIMESTAMP\" }\n    t.timestamp \"precise_timestamp\", default: -> { \"CURRENT_TIMESTAMP(6)\" }\n    t.timestamp \"updated_timestamp\", default: -> { \"CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 875
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 9
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

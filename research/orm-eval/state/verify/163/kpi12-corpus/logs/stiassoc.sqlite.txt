@@ -1,0 +1,8 @@
+ok   S01
+ok   S02
+ok   S03
+ok   S04
+ok   S05
+ok   S06
+ok   S07
+stiassoc: 7 steps, 0 differences

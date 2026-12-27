@@ -1,0 +1,23 @@
+error[E0277]: `(Post, User)` is not part of this query (scope `Post`); join it or use a relation condition
+ --> tests/ui/p3_column_pair_unjoined.rs:5:26
+  |
+5 |     let _ = Post::filter(Post::user_id.eq(User::id));
+  |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^ this condition or expression reads `(Post, User)`, which the query does not
+  |
+  = help: the trait `loco_orm::scope::Within<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>` is not implemented for `(Post, User)`
+help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
+ --> src/expr.rs
+  |
+  | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |               |
+  |               unsatisfied requirement introduced here: `(Post, User): loco_orm::scope::Within<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>`
+  = note: required for `Cond<(Post, User)>` to implement `loco_orm::expr::IntoCond<Post, loco_orm::scope::Both<loco_orm::scope::Same, _>>`
+note: required by a bound in `loco_orm::Model::filter`
+ --> src/model.rs
+  |
+  |     fn filter<C, I>(condition: C) -> Query<Self, Self::QueryScope, Self::DefaultLoads>
+  |        ------ required by a bound in this associated function
+  |     where
+  |         C: IntoCond<Self::QueryScope, I>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Model::filter`

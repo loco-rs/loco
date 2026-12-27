@@ -1,0 +1,4 @@
+vendor/
+.bundle/
+scratch/
+*.log

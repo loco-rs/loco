@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/query.rs b/loco-orm/src/query.rs
+index 2ab26a1ca..b26a4c91d 100644
+--- a/loco-orm/src/query.rs
++++ b/loco-orm/src/query.rs
+@@ -2770,7 +2770,7 @@ impl<S, T> Select<S, T> {
+         }
+         // `group(:status).count` is a `Count`; every other projection is a `pluck`.
+         self.ast.kind =
+-            if !self.ast.group_by.is_empty() && self.ast.columns.iter().any(Node::is_aggregate) {
++            if self.ast.group_by.is_empty() && self.ast.columns.iter().any(Node::is_aggregate) {
+                 crate::ast::StatementKind::Count
+             } else {
+                 crate::ast::StatementKind::Pluck

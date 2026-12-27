@@ -1,0 +1,395 @@
+{
+  "file": "test/cases/arel/nodes/sql_literal_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/sql_literal_test.rb::Arel::Nodes::SqlLiteralTest::addition#test_0001_generates a Fragments node",
+      "class": "Arel::Nodes::SqlLiteralTest::addition",
+      "name": "test_0001_generates a Fragments node",
+      "line": 75,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 79,
+          "at": 79,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::Fragments"
+          },
+          "value": {
+            "__class": "Arel::Nodes::Fragments"
+          },
+          "subject": {
+            "__node": "Arel::Nodes::Fragments",
+            "sql": {
+              "postgresql": {
+                "sql": "SELECT * FROM users"
+              },
+              "mysql": {
+                "sql": "SELECT * FROM users"
+              },
+              "sqlite": {
+                "sql": "SELECT * FROM users"
+              }
+            }
+          },
+          "observed": "node_sql",
+          "passed": true
+        },
+        {
+          "line": 80,
+          "at": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "SELECT *",
+            "FROM users"
+          ],
+          "value": [
+            "SELECT *",
+            "FROM users"
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sql_literal_test.rb::Arel::Nodes::SqlLiteralTest::addition#test_0002_fails if joined with something that is not an Arel node",
+      "class": "Arel::Nodes::SqlLiteralTest::addition",
+      "name": "test_0002_fails if joined with something that is not an Arel node",
+      "line": 83,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "raises": [
+        {
+          "occurrence": 0,
+          "line": 85,
+          "at": 85,
+          "expected": [
+            "ArgumentError"
+          ],
+          "error": "ArgumentError",
+          "message": "Expected Arel node"
+        }
+      ],
+      "assertions": [
+        {
+          "line": 85,
+          "at": 85,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sql_literal_test.rb::Arel::Nodes::SqlLiteralTest::count#test_0001_makes a count node",
+      "class": "Arel::Nodes::SqlLiteralTest::count",
+      "name": "test_0001_makes a count node",
+      "line": 25,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 14,
+          "at": 27,
+          "node": "Arel::Nodes::Count",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(*)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(*)"
+            },
+            "mysql": {
+              "sql": "COUNT(*)"
+            },
+            "sqlite": {
+              "sql": "COUNT(*)"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(*)",
+          "value": "COUNT(*)",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sql_literal_test.rb::Arel::Nodes::SqlLiteralTest::count#test_0002_makes a distinct node",
+      "class": "Arel::Nodes::SqlLiteralTest::count",
+      "name": "test_0002_makes a distinct node",
+      "line": 30,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 14,
+          "at": 32,
+          "node": "Arel::Nodes::Count",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "COUNT(DISTINCT *)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "COUNT(DISTINCT *)"
+            },
+            "mysql": {
+              "sql": "COUNT(DISTINCT *)"
+            },
+            "sqlite": {
+              "sql": "COUNT(DISTINCT *)"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 32,
+          "at": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "COUNT(DISTINCT *)",
+          "value": "COUNT(DISTINCT *)",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sql_literal_test.rb::Arel::Nodes::SqlLiteralTest::equality#test_0001_makes an equality node",
+      "class": "Arel::Nodes::SqlLiteralTest::equality",
+      "name": "test_0001_makes an equality node",
+      "line": 37,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 14,
+          "at": 39,
+          "node": "Arel::Nodes::Equality",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "foo = 1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "foo = 1"
+            },
+            "mysql": {
+              "sql": "foo = 1"
+            },
+            "sqlite": {
+              "sql": "foo = 1"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 39,
+          "at": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo = 1",
+          "value": "foo = 1",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sql_literal_test.rb::Arel::Nodes::SqlLiteralTest::equality#test_0002_is equal with equal contents",
+      "class": "Arel::Nodes::SqlLiteralTest::equality",
+      "name": "test_0002_is equal with equal contents",
+      "line": 42,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 44,
+          "at": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sql_literal_test.rb::Arel::Nodes::SqlLiteralTest::equality#test_0003_is not equal with different contents",
+      "class": "Arel::Nodes::SqlLiteralTest::equality",
+      "name": "test_0003_is not equal with different contents",
+      "line": 47,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 49,
+          "at": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sql_literal_test.rb::Arel::Nodes::SqlLiteralTest::grouped \"and\" equality#test_0001_makes a grouping node with an and node",
+      "class": "Arel::Nodes::SqlLiteralTest::grouped \"and\" equality",
+      "name": "test_0001_makes a grouping node with an and node",
+      "line": 61,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 14,
+          "at": 63,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(foo = 1 AND foo = 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(foo = 1 AND foo = 2)"
+            },
+            "mysql": {
+              "sql": "(foo = 1 AND foo = 2)"
+            },
+            "sqlite": {
+              "sql": "(foo = 1 AND foo = 2)"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 63,
+          "at": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(foo = 1 AND foo = 2)",
+          "value": "(foo = 1 AND foo = 2)",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sql_literal_test.rb::Arel::Nodes::SqlLiteralTest::grouped \"or\" equality#test_0001_makes a grouping node with an or node",
+      "class": "Arel::Nodes::SqlLiteralTest::grouped \"or\" equality",
+      "name": "test_0001_makes a grouping node with an or node",
+      "line": 54,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 14,
+          "at": 56,
+          "node": "Arel::Nodes::Grouping",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "(foo = 1 OR foo = 2)"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "(foo = 1 OR foo = 2)"
+            },
+            "mysql": {
+              "sql": "(foo = 1 OR foo = 2)"
+            },
+            "sqlite": {
+              "sql": "(foo = 1 OR foo = 2)"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 56,
+          "at": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(foo = 1 OR foo = 2)",
+          "value": "(foo = 1 OR foo = 2)",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sql_literal_test.rb::Arel::Nodes::SqlLiteralTest::serialization#test_0001_serializes into YAML",
+      "class": "Arel::Nodes::SqlLiteralTest::serialization",
+      "name": "test_0001_serializes into YAML",
+      "line": 68,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 70,
+          "at": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/sql_literal_test.rb::Arel::Nodes::SqlLiteralTest::sql#test_0001_makes a sql literal node",
+      "class": "Arel::Nodes::SqlLiteralTest::sql",
+      "name": "test_0001_makes a sql literal node",
+      "line": 18,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 20,
+          "at": 20,
+          "occurrence": 0,
+          "kind": "assert_kind_of",
+          "expected": {
+            "__class": "Arel::Nodes::SqlLiteral"
+          },
+          "value": {
+            "__class": "Arel::Nodes::SqlLiteral"
+          },
+          "subject": "foo",
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

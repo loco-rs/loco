@@ -1,0 +1,478 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+warning: unused import: `TextEncryptor`
+  --> loco-orm/src/encryption.rs:38:74
+   |
+38 | use crate::crypto::{ContentCodec, ContentEncryptor, JsonSerializer, Res, TextEncryptor, Zlib};
+   |                                                                          ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm` (lib) generated 1 warning
+warning: field `2` is never read
+   --> loco-orm/tests/qgen_kpi14d.rs:113:33
+    |
+113 |     RemoveCheck(String, String, String, String),
+    |     -----------                 ^^^^^^
+    |     |
+    |     field in this variant
+    |
+    = note: `Step` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+    |
+113 -     RemoveCheck(String, String, String, String),
+113 +     RemoveCheck(String, String, (), String),
+    |
+
+warning: `loco-orm` (test "qgen_kpi14d") generated 1 warning
+warning: `loco-orm` (lib test) generated 1 warning (1 duplicate)
+    Finished `test` profile [unoptimized] target(s) in 1.27s
+     Running unittests src/lib.rs (target/debug/deps/loco_orm-f9d2f162264ddc95)
+
+running 105 tests
+test driver::by_code_tests::sqlite_restrict_foreign_key_failure_is_a_foreign_key_violation ... ok
+test exec::explain::pretty_tests::one_row ... ok
+test error::pluralize_tests::follows_active_support_defaults ... ok
+test exec::log::tests::in_list_binds_share_the_column ... ok
+test exec::log::tests::insert_binds_follow_the_column_list ... ok
+test exec::log::tests::where_and_limit_binds_are_named ... ok
+test exec::explain::pretty_tests::two_rows_widest_line_sets_the_rule ... ok
+test exec::log::tests::binary_values_show_their_size_only ... ok
+test exec::signing::tests::a_respelled_token_is_refused ... ok
+test fixtures::tests::identify_is_zlibs_crc32_modulo_max_id ... ok
+test exec::signing::tests::base64url_has_one_spelling ... ok
+test load::chunk_tests::a_long_composite_key_list_splits_into_chunks ... ok
+test exec::classifier_tests::what_writes ... ok
+test exec::signing::tests::hex_has_one_spelling ... ok
+test load::scope_join_tests::a_link_read_under_an_alias_is_not_split ... ok
+test load::scope_join_tests::a_long_alias_is_cut_on_a_character_boundary ... ok
+test load::scope_join_tests::a_long_alias_is_cut_to_the_alias_length ... ok
+test load::scope_join_tests::a_middle_link_of_a_through_chain_is_aliased_with_join ... ok
+test load::scope_join_tests::a_table_read_again_is_aliased_by_count ... ok
+test load::scope_join_tests::a_term_mixing_the_link_and_a_scope_join_is_refused ... ok
+test load::scope_join_tests::terms_are_routed_by_their_first_column ... ok
+test migrate::catalog::tests::index_names_follow_rails ... ok
+test migrate::catalog::tests::sha256_known_answer ... ok
+test migrate::catalog::tests::words ... ok
+test migrate::recorder::tests::join_table_names ... ok
+test migrate::reflect::column_of_tests::a_type_suffix_after_the_arguments_stays_in_the_type_name ... ok
+test password::all_checked_tests::checks_every_item_even_after_a_failure ... ok
+test load::chunk_tests::a_long_key_list_is_not_a_deep_chain ... ok
+test load::chunk_tests::chunk_of_keeps_the_binds_of_a_statement_under_the_limit ... ok
+test pg_value::tests::bc_text_forms ... ok
+test load::scope_join_tests::a_habtm_chain_is_named_from_its_parent_table ... ok
+test pg_value::tests::hstore_binary_rejects_truncated_input ... ok
+test pg_value::tests::hstore_binary_reads_values_nulls_and_empties ... ok
+test pg_value::tests::hstore_text_quotes_and_nulls ... ok
+test query::compose::tests::chained_set_operations_nest ... ok
+test raw::portable_tests::double_question_mark_is_literal ... ok
+test raw::portable_tests::postgres_numbers_placeholders_outside_literals ... ok
+test raw::portable_tests::sqlite_is_unchanged ... ok
+test render::ddl::tests::ddl_ops_render_on_both_dialects ... ok
+test render::ddl::tests::dotted_table_names_split_on_the_first_dot ... ok
+test query::compose::tests::reverse_without_order_or_key_is_pending ... ok
+test present::tests::blank_and_zero ... ok
+test render::ddl::tests::foreign_key_name_with_a_quote_is_a_capability_check ... ok
+test render::ddl::tests::quotes_defaults_and_generated_columns_are_pinned ... ok
+test render::ddl::tests::rebuild_quotes_the_table_as_one_identifier ... ok
+test render::ddl::tests::schema_qualified_table_names_quote_per_part ... ok
+test render::ddl::tests::sqlite_inline_foreign_key_name_is_dropped ... ok
+test render::dialect::tests::dialect_tags ... ok
+test render::ddl::tests::quote_table_keeps_quoted_parts_whole ... ok
+test render::ddl::tests::inline_foreign_key_schema_qualified_target ... ok
+test password::equal_work_tests::found_and_missing_cost_the_same ... ok
+test render::expr::tests::cast_to_decimal_is_pinned_per_dialect ... ok
+test render::expr::tests::date_function_is_pinned_per_dialect ... ok
+test render::expr::tests::date_trunc_is_pinned_per_dialect ... ok
+test render::expr::tests::days_between_renders_per_dialect ... ok
+test render::expr::tests::greatest_and_least_are_plain_calls_per_dialect ... ok
+test render::dialect::tests::push_uint_edges ... ok
+test render::expr::tests::add_days_is_pinned_per_dialect ... ok
+test render::expr::tests::insert_expression_lists_are_pinned ... ok
+test render::expr::tests::insert_quirks_are_pinned ... ok
+test render::expr::tests::insert_subqueries_render ... ok
+test render::expr::tests::ltrim_and_trim_render_on_both_dialects ... ok
+test render::expr::tests::modulo_is_an_arithmetic_operator ... ok
+test render::expr::tests::needs_parens_pins_the_written_rules ... ok
+test render::dialect::tests::placeholders_run_to_seventy_thousand ... ok
+test render::expr::tests::rtrim_renders_on_both_dialects ... ok
+test render::expr::tests::seconds_between_is_pinned_per_dialect ... ok
+test render::expr::tests::prec_table_matches_written_parenthesisation ... ok
+test render::expr::tests::insert_select_snapshot ... ok
+test render::expr::tests::update_sets_and_returning_snapshot ... ok
+test render::reflect::tests::existence_probes_are_targeted ... ok
+test render::reflect::tests::catalog_sql_snapshot ... ok
+test render::reflect::tests::kinds_a_dialect_does_not_have_are_none ... ok
+test render::reflect::tests::whole_schema_reads_take_an_optional_table_filter ... ok
+test render::select::tests::annotations_are_written_on_every_select ... ok
+test render::select::tests::annotated_shapes_are_pinned_on_both_dialects ... ok
+test render::select::tests::annotations_on_compound_cte_and_derived_selects_write_one_note ... ok
+test render::select::tests::clauses_keys_aliases_limits ... ok
+test render::select::tests::from_derived_tableless_and_empty_columns ... ok
+test render::select::tests::compound_arms_and_wrapping_are_pinned ... ok
+test render::select::tests::full_join_is_pinned ... ok
+test render::select::tests::join_on_chain_parentheses_are_pinned ... ok
+test render::select::tests::row_locks_are_pinned ... ok
+test render::select::tests::materialized_ctes_are_pinned ... ok
+test render::expr::tests::twenty_thousand_seeded_trees_snapshot ... ok
+test render::select::tests::subquery_arms_render ... ok
+test render::select::tests::where_chain_parentheses_are_pinned ... ok
+test render::select::tests::with_clauses_are_pinned ... ok
+test render::sql::tests::array_binds_fail_on_sqlite_before_writing ... ok
+test render::sql::tests::array_binds_go_out_as_text_under_a_cast ... ok
+test render::sql::tests::array_error_order_on_sqlite ... ok
+test render::sql::tests::binds_only_writes_no_text ... ok
+test render::sql::tests::helpers_write_numbers_literals_lists ... ok
+test render::sql::tests::identifiers_quote_and_double ... ok
+test render::sql::tests::limit_and_offset_are_i64_binds ... ok
+test render::sql::tests::no_per_push_allocation_for_quoting ... ok
+test render::sql::tests::placeholders_number_in_bind_order ... ok
+test render::sql::tests::placeholders_reach_seventy_thousand ... ok
+test render::sql::tests::scalar_binds_normalise_to_the_round_trip ... ok
+test render::sql::tests::tables_and_columns_split_schemas ... ok
+test render::sql::tests::unencodable_and_bad_elements_are_configuration_errors ... ok
+test render::sql::tests::with_capacity_reserves_both ... ok
+test render::expr::tests::insert_shapes_snapshot ... ok
+test render::select::tests::seeded_insert_selects_snapshot ... ok
+test render::select::tests::seeded_selects_snapshot ... ok
+
+test result: ok. 105 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.76s
+
+     Running tests/a1_features.rs (target/debug/deps/a1_features-698abbcb1ab08ae2)
+
+running 3 tests
+test snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/a2_features.rs (target/debug/deps/a2_features-40e47426402183f2)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/a3_features.rs (target/debug/deps/a3_features-61196cbcc20a0d6b)
+
+running 3 tests
+test widening_snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/a4_features.rs (target/debug/deps/a4_features-2fe1990b521a7f7a)
+
+running 6 tests
+test insert_select_refuses_a_column_named_twice ... ok
+test insert_select_of_the_empty_set_sends_nothing ... ok
+test insert_select_snapshots ... ok
+test json_contains_snapshots ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/ab_features.rs (target/debug/deps/ab_features-b33011c118912c39)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/ag_change_column.rs (target/debug/deps/ag_change_column-9b702b24f1bbef8a)
+
+running 6 tests
+test array_columns_take_array_defaults_and_cannot_be_cast_blindly ... ok
+test change_column_swaps_a_uuid_default_function ... ok
+test using_replaces_the_default_cast ... ok
+test string_to_array_on_an_empty_table ... ok
+test string_to_timestamp_keeps_the_values ... ok
+test using_back_drives_the_revert ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/ag_decimal_aggregate.rs (target/debug/deps/ag_decimal_aggregate-79908017ebcddd3e)
+
+running 1 test
+test having_sum_compares_numerically ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/ag_features.rs (target/debug/deps/ag_features-9ab1a7944ee6a504)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/ag_nested_callbacks.rs (target/debug/deps/ag_nested_callbacks-425a41d1215b633f)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/ag_params_composite_id.rs (target/debug/deps/ag_params_composite_id-37013997c174739d)
+
+running 1 test
+test params_carry_the_key_once_and_the_other_columns ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ag_unsaved_owner.rs (target/debug/deps/ag_unsaved_owner-54bf9a985ae4975d)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/ah_filter_inherit.rs (target/debug/deps/ah_filter_inherit-0822ef39c2a4e590)
+
+running 2 tests
+test inherited_filters_redact_debug ... ok
+test subclasses_get_their_parents_defaults ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ah_pg_buckets.rs (target/debug/deps/ah_pg_buckets-cda2c2144b4e1d1a)
+
+running 3 tests
+test sqlite_refuses_tsvector ... ok
+test tsvector_column_round_trips ... ok
+test domain_column_acts_like_its_base_type ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/ah_pg_two_row.rs (target/debug/deps/ah_pg_two_row-db16f5f41cd6aeb7)
+
+running 3 tests
+test oid_column_round_trips_beyond_i32 ... ok
+test add_and_validate_constraints_are_invertible ... ok
+test reset_and_set_pk_sequence ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/ar_grouping.rs (target/debug/deps/ar_grouping-4a0e5937d1077977)
+
+running 3 tests
+test snapshots ... ok
+test sqlite_is_unsupported ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/ar_is_scope.rs (target/debug/deps/ar_is_scope-6d05832407c09fa5)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/ar_keyset.rs (target/debug/deps/ar_keyset-073ba8cbc41eb54e)
+
+running 3 tests
+test snapshots ... ok
+test the_primary_key_is_required ... ok
+test keyset_walks_equal_the_ordered_list ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/ar_loaded_parts.rs (target/debug/deps/ar_loaded_parts-cdeb45f937fd4151)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/ar_select_loads.rs (target/debug/deps/ar_select_loads-5166203547eb2909)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/at_features.rs (target/debug/deps/at_features-073627edc226e71a)
+
+running 11 tests
+test a_part_names_columns_of_its_own_model ... ok
+test guide_compose_from_runs_the_converter ... ok
+test compose_in_update_all ... ok
+test guide_compose_none_writes_null ... ok
+test guide_a_converter_may_answer_nil_and_nil_runs_none ... ok
+test guide_present_on_a_create_shape ... ok
+test guide_predicate_of_a_computed_column ... ok
+test values_answer_without_a_model ... ok
+test guide_present_with_booleans_and_after_a_round_trip ... ok
+test guide_compose_writes_every_mapped_column ... ok
+test guide_predicates_by_type ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+
+     Running tests/at_features_b.rs (target/debug/deps/at_features_b-ab7aa81c5787d707)
+
+running 8 tests
+test a_value_that_spells_the_mask_is_not_a_masked_value ... ok
+test guide_default_filter_attributes ... ok
+test a_new_record_has_no_key_changes_until_the_document_is_set ... ok
+test guide_name_patterns_and_rewrites ... ok
+test guide_store_key_changes ... ok
+test key_was_is_none_when_the_store_column_is_unchanged ... ok
+test guide_model_filter_attributes ... ok
+test guide_store_saved_key_changes ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/at_features_c.rs (target/debug/deps/at_features_c-28ca94aa7cd6cb8f)
+
+running 4 tests
+test guide_the_json_text_null_and_a_blank_blob_read_as_the_default ... ok
+test guide_a_document_of_another_type_is_an_error ... ok
+test guide_null_reads_as_the_default ... ok
+test guide_a_document_is_written_as_the_document ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests/at_float_enum.rs (target/debug/deps/at_float_enum-3b4b03c8d86f3276)
+
+running 3 tests
+test a_float_reads_back_as_the_variant_that_stores_it ... ok
+test a_variant_is_its_stored_float ... ok
+test it_binds_as_a_double ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/au_features.rs (target/debug/deps/au_features-3f5e5cdf0d3766c5)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/aw_features.rs (target/debug/deps/aw_features-7594bc20d4482666)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/b2_features.rs (target/debug/deps/b2_features-21093fd63abe1f8e)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/b7e_features.rs (target/debug/deps/b7e_features-d21d70fc35ac6c96)
+
+running 7 tests
+test aggregate_sql ... ok
+test nested_alias_names_the_loaded_type ... ok
+test create_and_drop_database_sqlite ... ok
+test db_debug_hides_password ... ok
+test sqlite ... ok
+test create_and_drop_database_postgres ... ok
+test postgres ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+
+     Running tests/b7m_features.rs (target/debug/deps/b7m_features-77e48d47425765b8)
+
+running 3 tests
+test validators_by_themselves ... ok
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/b7p_features.rs (target/debug/deps/b7p_features-6724da837944da13)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/b7s_features.rs (target/debug/deps/b7s_features-cafda81ad221e2e2)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+
+     Running tests/b7w_features.rs (target/debug/deps/b7w_features-734b63378db7e761)
+
+running 2 tests
+test sqlite ... ok
+test postgres ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+
+     Running tests/be_fault_telemetry.rs (target/debug/deps/be_fault_telemetry-ce273161c2859b67)
+
+running 7 tests
+test pg_exhausted_pool_refuses_insert_many_typed_and_stores_nothing ... FAILED
+test pg_unique_violation_in_a_later_chunk_leaves_no_rows ... FAILED
+test pg_connection_cut_mid_insert_many_is_typed_and_leaves_no_rows ... FAILED
+test pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing ... FAILED
+test pg_upsert_many_cancelled_by_the_server_is_typed ... FAILED
+test sqlite_unique_violation_in_a_later_chunk_leaves_no_rows ... ok
+test pg_dropped_insert_many_future_leaves_no_rows ... ok
+
+failures:
+
+---- pg_exhausted_pool_refuses_insert_many_typed_and_stores_nothing stdout ----
+
+thread 'pg_exhausted_pool_refuses_insert_many_typed_and_stores_nothing' (28956) panicked at loco-orm/tests/be_fault_telemetry.rs:73:42:
+called `Result::unwrap()` on an `Err` value: Database(DatabaseError { code: Some("42P07"), message: "relation \"kt_readings\" already exists", dialect: Postgres, statement: Some("CREATE TABLE kt_readings (id bigserial PRIMARY KEY, device_id bigint NOT NULL, metric varchar(30) NOT NULL, recorded_at timestamptz NOT NULL, payload jsonb, UNIQUE (device_id, metric, recorded_at))") })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- pg_unique_violation_in_a_later_chunk_leaves_no_rows stdout ----
+
+thread 'pg_unique_violation_in_a_later_chunk_leaves_no_rows' (28957) panicked at loco-orm/tests/be_fault_telemetry.rs:73:42:
+called `Result::unwrap()` on an `Err` value: Database(DatabaseError { code: Some("42P07"), message: "relation \"kt_readings\" already exists", dialect: Postgres, statement: Some("CREATE TABLE kt_readings (id bigserial PRIMARY KEY, device_id bigint NOT NULL, metric varchar(30) NOT NULL, recorded_at timestamptz NOT NULL, payload jsonb, UNIQUE (device_id, metric, recorded_at))") })
+
+---- pg_connection_cut_mid_insert_many_is_typed_and_leaves_no_rows stdout ----
+
+thread 'pg_connection_cut_mid_insert_many_is_typed_and_leaves_no_rows' (28954) panicked at loco-orm/tests/be_fault_telemetry.rs:73:42:
+called `Result::unwrap()` on an `Err` value: Database(DatabaseError { code: Some("42P07"), message: "relation \"kt_readings\" already exists", dialect: Postgres, statement: Some("CREATE TABLE kt_readings (id bigserial PRIMARY KEY, device_id bigint NOT NULL, metric varchar(30) NOT NULL, recorded_at timestamptz NOT NULL, payload jsonb, UNIQUE (device_id, metric, recorded_at))") })
+
+---- pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing stdout ----
+
+thread 'pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing' (28986) panicked at loco-orm/tests/be_fault_telemetry.rs:316:14:
+called `Result::unwrap()` on an `Err` value: Database(DatabaseError { code: Some("42P01"), message: "relation \"kt_devices\" does not exist", dialect: Postgres, statement: Some("SELECT serial, name FROM kt_devices ORDER BY serial") })
+
+---- pg_upsert_many_cancelled_by_the_server_is_typed stdout ----
+
+thread 'pg_upsert_many_cancelled_by_the_server_is_typed' (28978) panicked at loco-orm/tests/be_fault_telemetry.rs:73:42:
+called `Result::unwrap()` on an `Err` value: Database(DatabaseError { code: Some("42P07"), message: "relation \"kt_readings\" already exists", dialect: Postgres, statement: Some("CREATE TABLE kt_readings (id bigserial PRIMARY KEY, device_id bigint NOT NULL, metric varchar(30) NOT NULL, recorded_at timestamptz NOT NULL, payload jsonb, UNIQUE (device_id, metric, recorded_at))") })
+
+
+failures:
+    pg_connection_cut_mid_insert_many_is_typed_and_leaves_no_rows
+    pg_exhausted_pool_refuses_insert_many_typed_and_stores_nothing
+    pg_unique_violation_in_a_later_chunk_leaves_no_rows
+    pg_upsert_many_cancelled_by_the_server_is_typed
+    pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing
+
+test result: FAILED. 2 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.33s
+
+error: test failed, to rerun pass `-p loco-orm --test be_fault_telemetry`

@@ -1,0 +1,8 @@
+error[E0599]: no method named `method_missing` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_method_missing_define_methods_on_the_fly_in_a_thread_safe_way.rs:13:11
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `method_missing` not found for this struct
+...
+13 |     topic.method_missing("title");
+   |           ^^^^^^^^^^^^^^ method not found in `Topic`

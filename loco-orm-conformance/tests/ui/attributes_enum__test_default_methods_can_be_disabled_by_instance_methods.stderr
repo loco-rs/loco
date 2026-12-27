@@ -1,0 +1,11 @@
+error[E0599]: no method named `is_proposed` found for reference `&Book` in the current scope
+  --> tests/ui/attributes_enum__test_default_methods_can_be_disabled_by_instance_methods.rs:21:18
+   |
+21 |     let _ = book.is_proposed();
+   |                  ^^^^^^^^^^^ method not found in `&Book`
+
+error[E0599]: no method named `set_proposed` found for reference `&Book` in the current scope
+  --> tests/ui/attributes_enum__test_default_methods_can_be_disabled_by_instance_methods.rs:22:18
+   |
+22 |     let _ = book.set_proposed();
+   |                  ^^^^^^^^^^^^ method not found in `&Book`

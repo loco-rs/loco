@@ -10,79 +10,55 @@ fn can_generate() {
     settings.set_snapshot_suffix("mailer");
     let _guard = settings.bind_to_scope();
 
-    let component = Component::Mailer {
-        name: "reset_password".to_string(),
-    };
-
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
-        .add_empty("src/mailers/mod.rs")
+        .add("src/lib.rs", "pub mod app;\n")
         .create()
         .unwrap();
-
     let rrgen = RRgen::with_working_dir(&tree_fs.root);
+    let mailer = |name: &str, actions: &[&str]| {
+        generate(
+            &rrgen,
+            Component::Mailer {
+                name: name.to_string(),
+                actions: actions.iter().map(ToString::to_string).collect(),
+            },
+            &AppInfo {
+                app_name: "tester".to_string(),
+                working_dir: tree_fs.root.clone(),
+            },
+        )
+    };
 
-    let gen_result = generate(
-        &rrgen,
-        component,
-        &AppInfo {
-            app_name: "tester".to_string(),
-            working_dir: tree_fs.root.clone(),
-        },
-    )
-    .expect("Generation failed");
-
+    let result = mailer("UserMailer", &["welcome", "PasswordReset"]).expect("Generation failed");
     assert_eq!(
-        collect_messages(&gen_result),
-        r"* A mailer `ResetPassword` was added successfully.
-"
+        collect_messages(&result),
+        "* Mailer `UserMailer` added in `src/mailers/user_mailer.rs`.\n"
     );
-
-    let mailer_path = tree_fs.root.join("src").join("mailers");
-
+    let read = |path: &str| {
+        fs::read_to_string(tree_fs.root.join(path)).unwrap_or_else(|_| panic!("{path} missing"))
+    };
     for (name, path) in [
-        (
-            "generate[mailer_mod_rs]",
-            mailer_path.join("reset_password.rs"),
-        ),
-        ("inject[mailer_mod_rs]", mailer_path.join("mod.rs")),
-        (
-            "generate[subject_t_file]",
-            mailer_path
-                .join("reset_password")
-                .join("welcome")
-                .join("subject.t"),
-        ),
-        (
-            "generate[text_t_file]",
-            mailer_path
-                .join("reset_password")
-                .join("welcome")
-                .join("text.t"),
-        ),
-        (
-            "generate[html_t_file]",
-            mailer_path
-                .join("reset_password")
-                .join("welcome")
-                .join("html.t"),
-        ),
-        (
-            "generate[shared_base_t_file]",
-            mailer_path.join("shared").join("base.t"),
-        ),
-        (
-            "generate[shared_subject_t_file]",
-            mailer_path.join("shared").join("subject.t"),
-        ),
-        (
-            "generate[shared_text_t_file]",
-            mailer_path.join("shared").join("text.t"),
-        ),
+        ("mailer", "src/mailers/user_mailer.rs"),
+        ("html", "assets/views/user_mailer/welcome.html.tera"),
+        ("text", "assets/views/user_mailer/password_reset.text.tera"),
+        ("layout_html", "assets/views/layouts/mailer.html.tera"),
+        ("layout_text", "assets/views/layouts/mailer.text.tera"),
     ] {
-        assert_snapshot!(
-            name,
-            fs::read_to_string(path).unwrap_or_else(|_| panic!("{name} missing"))
-        );
+        assert_snapshot!(name, read(path));
     }
+
+    // Without an action there is a mailer and no mail, as in Rails.
+    mailer("invoice", &[]).expect("Generation failed");
+    assert_snapshot!(
+        "mailer_without_actions",
+        read("src/mailers/invoice_mailer.rs")
+    );
+    assert_eq!(
+        read("src/mailers/mod.rs").trim(),
+        "pub mod user_mailer;\npub mod invoice_mailer;"
+    );
+    assert_eq!(read("src/lib.rs"), "pub mod app;\npub mod mailers;\n");
+
+    assert!(mailer("order", &["type"]).is_err());
 }

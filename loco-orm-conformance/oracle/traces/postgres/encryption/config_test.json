@@ -1,0 +1,71 @@
+{
+  "file": "test/cases/encryption/config_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/config_test.rb::ActiveRecord::Encryption::ConfigTest#test_required_keys_will_raise_a_config_error_when_accessed_but_not_set",
+      "class": "ActiveRecord::Encryption::ConfigTest",
+      "name": "test_required_keys_will_raise_a_config_error_when_accessed_but_not_set",
+      "line": 10,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Configuration"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Configuration",
+            "message": "Missing Active Record encryption credential: active_record_encryption.primary_key"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": "some key",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

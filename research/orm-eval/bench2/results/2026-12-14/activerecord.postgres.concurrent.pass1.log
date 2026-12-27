@@ -1,0 +1,3 @@
+  threads=1: 31554 ops in 5.0s = 6310 ops/s
+  threads=8: 12036 ops in 5.01s = 2405 ops/s
+  threads=32: 10287 ops in 5.02s = 2050 ops/s

@@ -1,0 +1,20 @@
+warning: unused variable: `morph`
+    --> loco-orm-macros/src/lib.rs:6384:37
+     |
+6384 |             if let FieldKind::Morph(morph) = &field.kind {
+     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm-macros` (lib test) generated 1 warning (run `cargo fix --lib -p loco-orm-macros --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized] target(s) in 0.17s
+     Running unittests src/lib.rs (target/debug/deps/loco_orm_macros-53e0fd8b3bad0f21)
+
+running 4 tests
+test tests::hooks_keyword_names_callbacks ... ok
+test tests::migrations_takes_a_crate_path ... ok
+test tests::db_enum_takes_a_crate_path ... ok
+test tests::crate_path_replaces_every_loco_orm ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

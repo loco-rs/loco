@@ -1,0 +1,5 @@
+error: migration version 20260101000001 is used twice: `m20260101_000001_create_posts` and `m20260101_000001_create_tags`
+ --> tests/ui/w4_duplicate_version.rs:4:58
+  |
+4 |     loco_orm::migrations![m20260101_000001_create_posts, m20260101_000001_create_tags];
+  |                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,3080 @@
+{
+ "violations": [
+  {
+   "rule": "dyn-any",
+   "item": "loco_orm::encryption::Encryptor::compressor_id",
+   "detail": "TypeId"
+  },
+  {
+   "rule": "str-name",
+   "item": "loco_orm::error::ValidationErrors::import",
+   "detail": "column: Option<&str>"
+  },
+  {
+   "rule": "str-name",
+   "item": "loco_orm::exec::Cached::truncate",
+   "detail": "table: &str"
+  },
+  {
+   "rule": "str-name",
+   "item": "loco_orm::exec::Cached::truncate_tables",
+   "detail": "tables: &[&str]"
+  },
+  {
+   "rule": "str-name",
+   "item": "loco_orm::exec::Db::column_names",
+   "detail": "table: &str"
+  },
+  {
+   "rule": "str-name",
+   "item": "loco_orm::exec::Db::columns_hash",
+   "detail": "table: &str"
+  },
+  {
+   "rule": "str-name",
+   "item": "loco_orm::exec::Db::columns_hash_cached",
+   "detail": "table: &str"
+  },
+  {
+   "rule": "str-name",
+   "item": "loco_orm::exec::Db::reset_column_information",
+   "detail": "table: &str"
+  },
+  {
+   "rule": "str-name",
+   "item": "loco_orm::fixtures::Fixtures::raw_value",
+   "detail": "column: &str"
+  },
+  {
+   "rule": "str-name",
+   "item": "loco_orm::query::QueryValues.table",
+   "detail": "table: Option<&str>"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::array_text::ArrayText",
+   "detail": "`ArrayText` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::array_text::ArrayText::with_delimiter",
+   "detail": "`with_delimiter` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::array_text::ArrayValue",
+   "detail": "`ArrayValue` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::coded::JsonEscaped",
+   "detail": "`JsonEscaped` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::coded::JsonText",
+   "detail": "`JsonText` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::coded::Yaml",
+   "detail": "`Yaml` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::BoxFuture",
+   "detail": "`BoxFuture` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::ConnectionInfo",
+   "detail": "`ConnectionInfo` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::ConnectionPoolStat",
+   "detail": "`ConnectionPoolStat` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::LeasedConnection",
+   "detail": "`LeasedConnection` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::LeasedConnection::commit_transaction",
+   "detail": "`commit_transaction` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::LeasedConnection::connected",
+   "detail": "`connected` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::LeasedConnection::in_use",
+   "detail": "`in_use` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::LeasedConnection::rollback_transaction",
+   "detail": "`rollback_transaction` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::Maintainable",
+   "detail": "`Maintainable` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::Maintainable::keep_alive",
+   "detail": "`keep_alive` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::Maintainable::maintainable",
+   "detail": "`maintainable` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::Maintainable::reap",
+   "detail": "`reap` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::Maintainable::retire_old_connections",
+   "detail": "`retire_old_connections` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::Maintenance",
+   "detail": "`Maintenance` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PermanentCheckout",
+   "detail": "`PermanentCheckout` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolConnection",
+   "detail": "`PoolConnection` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolConnection::abandon",
+   "detail": "`abandon` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolConnection::allow_preconnect",
+   "detail": "`allow_preconnect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolConnection::backend_pid",
+   "detail": "`backend_pid` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolConnection::connected",
+   "detail": "`connected` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle",
+   "detail": "`PoolHandle` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::activate",
+   "detail": "`activate` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::activated",
+   "detail": "`activated` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::active_connection",
+   "detail": "`active_connection` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::automatic_reconnect",
+   "detail": "`automatic_reconnect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::checkin",
+   "detail": "`checkin` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::checkout",
+   "detail": "`checkout` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::checkout_within",
+   "detail": "`checkout_within` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::clear_reloadable_connections",
+   "detail": "`clear_reloadable_connections` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::clear_reloadable_connections_all",
+   "detail": "`clear_reloadable_connections_all` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::connected",
+   "detail": "`connected` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::discard",
+   "detail": "`discard` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::disconnect_all",
+   "detail": "`disconnect_all` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::env_name",
+   "detail": "`env_name` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::flush_all",
+   "detail": "`flush_all` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::keep_alive",
+   "detail": "`keep_alive` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::lease_connection",
+   "detail": "`lease_connection` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::maintainable",
+   "detail": "`maintainable` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::mark_requires_reloading",
+   "detail": "`mark_requires_reloading` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::permanent_lease",
+   "detail": "`permanent_lease` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::pin_connection",
+   "detail": "`pin_connection` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::reap",
+   "detail": "`reap` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::reaper_frequency",
+   "detail": "`reaper_frequency` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::recycle",
+   "detail": "`recycle` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::release_connection",
+   "detail": "`release_connection` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::remove_connection",
+   "detail": "`remove_connection` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::retire_old_connections",
+   "detail": "`retire_old_connections` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::sequential_maintenance",
+   "detail": "`sequential_maintenance` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_after_checkout",
+   "detail": "`set_after_checkout` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_automatic_reconnect",
+   "detail": "`set_automatic_reconnect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_before_checkin",
+   "detail": "`set_before_checkin` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_before_connect",
+   "detail": "`set_before_connect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_checkout_timeout",
+   "detail": "`set_checkout_timeout` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_clock",
+   "detail": "`set_clock` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_connected_since",
+   "detail": "`set_connected_since` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_error_reporter",
+   "detail": "`set_error_reporter` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_identity",
+   "detail": "`set_identity` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_idle_since",
+   "detail": "`set_idle_since` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_last_activity",
+   "detail": "`set_last_activity` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_max_connections",
+   "detail": "`set_max_connections` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_on_disconnect",
+   "detail": "`set_on_disconnect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::set_pool_jitter",
+   "detail": "`set_pool_jitter` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::unpin_connection",
+   "detail": "`unpin_connection` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::PoolHandle::with_connection_preventing_permanent",
+   "detail": "`with_connection_preventing_permanent` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::Reaper",
+   "detail": "`Reaper` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::Reaper::discard_pool",
+   "detail": "`discard_pool` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::Reaper::frequency",
+   "detail": "`frequency` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::ReaperThread",
+   "detail": "`ReaperThread` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::ReaperThread::alive",
+   "detail": "`alive` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::RemovedConnection",
+   "detail": "`RemovedConnection` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::RemovedConnection::in_use",
+   "detail": "`in_use` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::permanent_connection_checkout",
+   "detail": "`permanent_connection_checkout` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::connection_pool::set_permanent_connection_checkout",
+   "detail": "`set_permanent_connection_checkout` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::crypto::EncryptionError::decrypting",
+   "detail": "`decrypting` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::crypto::Key::derive_from_with",
+   "detail": "`derive_from_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::AdapterRegistry",
+   "detail": "`AdapterRegistry` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::Adapters::adapter_name",
+   "detail": "`adapter_name` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::ConfigsFor",
+   "detail": "`ConfigsFor` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::CustomConfig",
+   "detail": "`CustomConfig` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::DatabaseConfigs::configs_for",
+   "detail": "`configs_for` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::DatabaseConfigs::configurations",
+   "detail": "`configurations` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::DatabaseConfigs::default_env",
+   "detail": "`default_env` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::DatabaseConfigs::find_db_config",
+   "detail": "`find_db_config` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::DatabaseConfigs::named_hidden",
+   "detail": "`named_hidden` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::DatabaseConfigs::register_handler",
+   "detail": "`register_handler` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::DatabaseConfigs::rename_databases",
+   "detail": "`rename_databases` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::DatabaseUrl::database_name",
+   "detail": "`database_name` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::DatabaseUrl::parse_any",
+   "detail": "`parse_any` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::DatabaseUrl::set_database_name",
+   "detail": "`set_database_name` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::DbConsoleCommand",
+   "detail": "`DbConsoleCommand` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::DbConsoleOptions",
+   "detail": "`DbConsoleOptions` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::EnvConfig",
+   "detail": "`EnvConfig` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::EnvConfig::dbconsole",
+   "detail": "`dbconsole` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::EnvConfig::runs_database_tasks",
+   "detail": "`runs_database_tasks` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::TestDatabases",
+   "detail": "`TestDatabases` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::TestDatabases::after_fork",
+   "detail": "`after_fork` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::database_url::TestDatabases::create_and_load_schema",
+   "detail": "`create_and_load_schema` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::encryption::Encrypted::unique_forms",
+   "detail": "`unique_forms` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::encryption::EncryptedDocument",
+   "detail": "`EncryptedDocument` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::encryption::Encryptor::compressor_id",
+   "detail": "`compressor_id` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::encryption::Encryptor::try_with_compressor",
+   "detail": "`try_with_compressor` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::encryption::auto_filtered_parameters",
+   "detail": "`auto_filtered_parameters` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::AssignmentError",
+   "detail": "`AssignmentError` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::BulkMethod",
+   "detail": "`BulkMethod` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::Deprecation",
+   "detail": "`Deprecation` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::Error::connection_not_defined_text",
+   "detail": "`connection_not_defined_text` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::Error::connection_pool",
+   "detail": "`connection_pool` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::Error::in_pool",
+   "detail": "`in_pool` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::Error::not_found_where",
+   "detail": "`not_found_where` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::MultiparameterErrors",
+   "detail": "`MultiparameterErrors` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::MultiparameterErrors::into_error",
+   "detail": "`into_error` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::ValidationErrors::added_message",
+   "detail": "`added_message` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::ValidationErrors::delete_kind",
+   "detail": "`delete_kind` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::ValidationErrors::details_valued",
+   "detail": "`details_valued` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::ValidationErrors::full_messages_for",
+   "detail": "`full_messages_for` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::ValidationErrors::mark_last_explicit",
+   "detail": "`mark_last_explicit` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::ValidationErrors::of_kind",
+   "detail": "`of_kind` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::ValidationErrors::with_last_value",
+   "detail": "`with_last_value` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::error::Warning",
+   "detail": "`Warning` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::CacheGroup",
+   "detail": "`CacheGroup` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Cached::in_group",
+   "detail": "`in_group` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Cached::max_size",
+   "detail": "`max_size` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Cached::shares_cache_with",
+   "detail": "`shares_cache_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Cached::with_setting",
+   "detail": "`with_setting` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::CachedColumn",
+   "detail": "`CachedColumn` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::CallbackPhase",
+   "detail": "`CallbackPhase` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::ConnectEvent",
+   "detail": "`ConnectEvent` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::ConnectOptions::advisory_locks",
+   "detail": "`advisory_locks` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::ConnectOptions::configure_connection",
+   "detail": "`configure_connection` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::ConnectOptions::lazily_load_schema_cache",
+   "detail": "`lazily_load_schema_cache` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::ConnectOptions::lazy_pool",
+   "detail": "`lazy_pool` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::ConnectOptions::pool_identity",
+   "detail": "`pool_identity` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::ConnectOptions::query_cache",
+   "detail": "`query_cache` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::ConnectOptions::schema_search_path_sql",
+   "detail": "`schema_search_path_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::ConnectOptions::slot_keepalive",
+   "detail": "`slot_keepalive` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::ConnectOptions::unlimited_connections",
+   "detail": "`unlimited_connections` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Connection::begin_transaction",
+   "detail": "`begin_transaction` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Connection::commit_transaction",
+   "detail": "`commit_transaction` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Connection::is_active",
+   "detail": "`is_active` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Connection::materialize_transactions",
+   "detail": "`materialize_transactions` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Connection::raw_transaction_open",
+   "detail": "`raw_transaction_open` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Connection::reconnect",
+   "detail": "`reconnect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Connection::reconnect_restoring_transactions",
+   "detail": "`reconnect_restoring_transactions` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Connection::rollback_transaction",
+   "detail": "`rollback_transaction` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Connection::set_last_activity_ago",
+   "detail": "`set_last_activity_ago` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Connection::set_session_auth",
+   "detail": "`set_session_auth` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Connection::transaction_open",
+   "detail": "`transaction_open` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::DatabaseSelector::last_write",
+   "detail": "`last_write` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::DatabaseSelector::reads_from_primary",
+   "detail": "`reads_from_primary` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::acquire_role",
+   "detail": "`acquire_role` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::advisory_locks_enabled",
+   "detail": "`advisory_locks_enabled` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::columns_hash_cached",
+   "detail": "`columns_hash_cached` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::connection_pool",
+   "detail": "`connection_pool` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::foreign_keys_enabled",
+   "detail": "`foreign_keys_enabled` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::lease_slot",
+   "detail": "`lease_slot` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::on_statement_fallible",
+   "detail": "`on_statement_fallible` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::pool_id",
+   "detail": "`pool_id` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::query_cache",
+   "detail": "`query_cache` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::query_cache_setting",
+   "detail": "`query_cache_setting` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::reset_callbacks",
+   "detail": "`reset_callbacks` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::routed_by",
+   "detail": "`routed_by` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::schema_cache_loaded",
+   "detail": "`schema_cache_loaded` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::schema_cache_size",
+   "detail": "`schema_cache_size` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::schema_cache_version",
+   "detail": "`schema_cache_version` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::set_callback",
+   "detail": "`set_callback` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::subscribed",
+   "detail": "`subscribed` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::supports_extensions",
+   "detail": "`supports_extensions` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::with_executor",
+   "detail": "`with_executor` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Db::with_raw_connection",
+   "detail": "`with_raw_connection` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Executor::transaction_isolation",
+   "detail": "`transaction_isolation` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Executor::transaction_uuid",
+   "detail": "`transaction_uuid` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::ExplainOptions::timing",
+   "detail": "`timing` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::MessageVerifiers::default_signed_id_verifier",
+   "detail": "`default_signed_id_verifier` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::MessageVerifiers::signed_id_for",
+   "detail": "`signed_id_for` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::QueryCacheSetting",
+   "detail": "`QueryCacheSetting` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::abstract_class",
+   "detail": "`abstract_class` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::application_record_class",
+   "detail": "`application_record_class` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::cache_group",
+   "detail": "`cache_group` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::connect_named",
+   "detail": "`connect_named` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::connect_writing_only",
+   "detail": "`connect_writing_only` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::connected",
+   "detail": "`connected` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::connection_specification_name",
+   "detail": "`connection_specification_name` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::default_shard",
+   "detail": "`default_shard` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::disconnect_all",
+   "detail": "`disconnect_all` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::on_connect",
+   "detail": "`on_connect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::pool_ids",
+   "detail": "`pool_ids` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::primary_abstract_class",
+   "detail": "`primary_abstract_class` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::primary_class",
+   "detail": "`primary_class` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::reading_role",
+   "detail": "`reading_role` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::remove_connection_pool",
+   "detail": "`remove_connection_pool` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::retrieve_connection_pool",
+   "detail": "`retrieve_connection_pool` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::route_all_shards",
+   "detail": "`route_all_shards` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::setup_shared_connection_pool",
+   "detail": "`setup_shared_connection_pool` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::shard_keys",
+   "detail": "`shard_keys` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::with_config",
+   "detail": "`with_config` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::with_default_roles",
+   "detail": "`with_default_roles` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::with_default_shard",
+   "detail": "`with_default_shard` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Registry::writing_role",
+   "detail": "`writing_role` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Resolver",
+   "detail": "`Resolver` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Resolver::read_from_primary",
+   "detail": "`read_from_primary` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Resolver::update_context",
+   "detail": "`update_context` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::RoleConfig",
+   "detail": "`RoleConfig` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Routed::db_config",
+   "detail": "`db_config` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Routed::pool_id",
+   "detail": "`pool_id` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Scope::shard_swapping_prohibited",
+   "detail": "`shard_swapping_prohibited` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::SelectorContext",
+   "detail": "`SelectorContext` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::SelectorContext::last_write",
+   "detail": "`last_write` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::SelectorContext::update_last_write",
+   "detail": "`update_last_write` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Session",
+   "detail": "`Session` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Session::convert_time_to_timestamp",
+   "detail": "`convert_time_to_timestamp` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Session::convert_timestamp_to_time",
+   "detail": "`convert_timestamp_to_time` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::SessionStore",
+   "detail": "`SessionStore` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::SessionStore::last_write",
+   "detail": "`last_write` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::SessionStore::set_last_write",
+   "detail": "`set_last_write` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::ShardSelector",
+   "detail": "`ShardSelector` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::SignedFamily",
+   "detail": "`SignedFamily` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::SignedFamily::base_name",
+   "detail": "`base_name` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::SignedFamily::is_base",
+   "detail": "`is_base` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::SignedFamily::name_of",
+   "detail": "`name_of` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::SqlLogEntry",
+   "detail": "`SqlLogEntry` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::StatementEvent::connection_pool",
+   "detail": "`connection_pool` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::StatementEvent::type_casted_binds",
+   "detail": "`type_casted_binds` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::StrictLoadingEvent",
+   "detail": "`StrictLoadingEvent` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Transaction::is_invalidated",
+   "detail": "`is_invalidated` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Transaction::uuid_if_computed",
+   "detail": "`uuid_if_computed` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::Transaction::with_raw_connection",
+   "detail": "`with_raw_connection` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::benchmark",
+   "detail": "`benchmark` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::disable_prepared_statements",
+   "detail": "`disable_prepared_statements` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::exec_explain_with",
+   "detail": "`exec_explain_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::format_sql_log",
+   "detail": "`format_sql_log` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::redact_url",
+   "detail": "`redact_url` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::set_disable_prepared_statements",
+   "detail": "`set_disable_prepared_statements` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::set_strict_strings_by_default",
+   "detail": "`set_strict_strings_by_default` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::set_verbose_query_logs",
+   "detail": "`set_verbose_query_logs` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::sql_log_lines",
+   "detail": "`sql_log_lines` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::sql_log_lines_here",
+   "detail": "`sql_log_lines_here` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::strict_strings_by_default",
+   "detail": "`strict_strings_by_default` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::exec::verbose_query_logs",
+   "detail": "`verbose_query_logs` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::ArrayFuncs",
+   "detail": "`ArrayFuncs` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::ArrayFuncs::array_append",
+   "detail": "`array_append` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::ArrayFuncs::array_cat",
+   "detail": "`array_cat` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::ArrayFuncs::array_prepend",
+   "detail": "`array_prepend` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::ArrayFuncs::array_remove",
+   "detail": "`array_remove` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::ArrayFuncs::cardinality",
+   "detail": "`cardinality` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::Compare::in_list_nullable",
+   "detail": "`in_list_nullable` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::Compare::in_values",
+   "detail": "`in_values` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::Compare::not_in_range",
+   "detail": "`not_in_range` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::Compare::not_in_values",
+   "detail": "`not_in_values` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::Cond::to_dot",
+   "detail": "`to_dot` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::Expr::to_dot",
+   "detail": "`to_dot` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::typed_as",
+   "detail": "`typed_as` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::expr::unqualified_column",
+   "detail": "`unqualified_column` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::fixtures::CompositeFixtureKey",
+   "detail": "`CompositeFixtureKey` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::fixtures::CompositeFixtureKey::from_parts",
+   "detail": "`from_parts` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::fixtures::FixtureRow",
+   "detail": "`FixtureRow` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::fixtures::Fixtures::composite_key",
+   "detail": "`composite_key` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::fixtures::Fixtures::config_model_class",
+   "detail": "`config_model_class` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::fixtures::Fixtures::encrypted_document",
+   "detail": "`encrypted_document` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::fixtures::Fixtures::enum_names_bool",
+   "detail": "`enum_names_bool` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::fixtures::Fixtures::enum_names_nullable",
+   "detail": "`enum_names_nullable` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::fixtures::Fixtures::get_composite",
+   "detail": "`get_composite` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::fixtures::Fixtures::raw_value",
+   "detail": "`raw_value` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::fixtures::all_table_names",
+   "detail": "`all_table_names` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::inspect::Inspect",
+   "detail": "`Inspect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::inspect::Inspect::inspect_attribute",
+   "detail": "`inspect_attribute` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::inspect::Inspect::inspect_override",
+   "detail": "`inspect_override` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::inspect::InspectList",
+   "detail": "`InspectList` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::inspect::big_decimal",
+   "detail": "`big_decimal` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::inspect::relation_pretty_print",
+   "detail": "`relation_pretty_print` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::integrity::disable_referential_integrity_pinned",
+   "detail": "`disable_referential_integrity_pinned` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::key_provider::DerivedSecretKeyProvider::with_digest",
+   "detail": "`with_digest` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::key_provider::DeterministicKeyProvider::with_digest",
+   "detail": "`with_digest` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::load::CollectionMark",
+   "detail": "`CollectionMark` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::load::CountAlias",
+   "detail": "`CountAlias` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::load::LooseMark",
+   "detail": "`LooseMark` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::load::before_add_count",
+   "detail": "`before_add_count` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::load::klass_of",
+   "detail": "`klass_of` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::messages::Messages::full_messages_for",
+   "detail": "`full_messages_for` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::AdapterTask",
+   "detail": "`AdapterTask` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::AdapterTask::drop_db",
+   "detail": "`drop_db` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::AdapterTask::structure_load",
+   "detail": "`structure_load` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::AdvisoryLock",
+   "detail": "`AdvisoryLock` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::CachedIndex",
+   "detail": "`CachedIndex` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::ColumnBuilder::no_default",
+   "detail": "`no_default` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::adapter_collation",
+   "detail": "`adapter_collation` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::charset_with",
+   "detail": "`charset_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::check_schema_file",
+   "detail": "`check_schema_file` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::collation_with",
+   "detail": "`collation_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::create_current",
+   "detail": "`create_current` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::current_environments",
+   "detail": "`current_environments` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::drop_current",
+   "detail": "`drop_current` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::drop_with",
+   "detail": "`drop_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::purge_all",
+   "detail": "`purge_all` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::purge_current",
+   "detail": "`purge_current` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::purge_with",
+   "detail": "`purge_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::structure_load",
+   "detail": "`structure_load` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::truncate_current",
+   "detail": "`truncate_current` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DatabaseTasks::version_check",
+   "detail": "`version_check` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DbConfig::database_tasks",
+   "detail": "`database_tasks` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DbConfig::with_database_tasks",
+   "detail": "`with_database_tasks` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DbConfig::with_seeds",
+   "detail": "`with_seeds` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::DumpSchemas",
+   "detail": "`DumpSchemas` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::EnvConfigs",
+   "detail": "`EnvConfigs` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::EnvConfigs::for_env",
+   "detail": "`for_env` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::IndexBuilder::order_all",
+   "detail": "`order_all` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::QueryCacheSetting",
+   "detail": "`QueryCacheSetting` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::SchemaCache",
+   "detail": "`SchemaCache` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::SchemaCache::clear_data_source_cache",
+   "detail": "`clear_data_source_cache` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::SchemaCache::columns_hash_cached",
+   "detail": "`columns_hash_cached` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::SchemaCache::fetch_cast_type",
+   "detail": "`fetch_cast_type` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::SchemaCache::ignored_table",
+   "detail": "`ignored_table` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::SchemaMigration::delete_version",
+   "detail": "`delete_version` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::SchemaMigration::version_exists",
+   "detail": "`version_exists` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::TaskFuture",
+   "detail": "`TaskFuture` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::normalize_migration_number",
+   "detail": "`normalize_migration_number` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::prelude::Schema::compat_level",
+   "detail": "`compat_level` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::range_schema_literal",
+   "detail": "`range_schema_literal` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::DbColumn::rails_sql_type",
+   "detail": "`rails_sql_type` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::DbColumn::rails_type",
+   "detail": "`rails_type` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::DbView",
+   "detail": "`DbView` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::PgType",
+   "detail": "`PgType` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::PgType::delimiter",
+   "detail": "`delimiter` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::PgType::serialize_integer_array",
+   "detail": "`serialize_integer_array` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::PgType::serialize_integer_range",
+   "detail": "`serialize_integer_range` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::PgTypeKind",
+   "detail": "`PgTypeKind` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::SchemaReader::check_coded_columns",
+   "detail": "`check_coded_columns` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::SchemaReader::client_min_messages",
+   "detail": "`client_min_messages` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::SchemaReader::columns_if_exists",
+   "detail": "`columns_if_exists` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::SchemaReader::current_schema",
+   "detail": "`current_schema` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::SchemaReader::database_version",
+   "detail": "`database_version` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::SchemaReader::default_sequence_name",
+   "detail": "`default_sequence_name` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::SchemaReader::pg_type",
+   "detail": "`pg_type` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::SchemaReader::schema_exists",
+   "detail": "`schema_exists` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::SchemaReader::sequence_name",
+   "detail": "`sequence_name` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::SchemaReader::sequence_name_of",
+   "detail": "`sequence_name_of` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::SchemaReader::serial_sequence",
+   "detail": "`serial_sequence` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::SchemaReader::view_definitions",
+   "detail": "`view_definitions` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::rails_type_of",
+   "detail": "`rails_type_of` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::sqlite_cast_decimal",
+   "detail": "`sqlite_cast_decimal` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::sqlite_lookup_limit",
+   "detail": "`sqlite_lookup_limit` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::reflect::sqlite_lookup_type",
+   "detail": "`sqlite_lookup_type` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::migrate::type_to_sql",
+   "detail": "`type_to_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::AbstractModel",
+   "detail": "`AbstractModel` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::AbstractModel::abstract_class",
+   "detail": "`abstract_class` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Base::abstract_class",
+   "detail": "`abstract_class` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::ByKey",
+   "detail": "`ByKey` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Instantiable",
+   "detail": "`Instantiable` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Instantiable::instantiate",
+   "detail": "`instantiate` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Keyed::find_present",
+   "detail": "`find_present` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Model::abstract_class",
+   "detail": "`abstract_class` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Model::attribute_inspect",
+   "detail": "`attribute_inspect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Model::attributes_for_inspect",
+   "detail": "`attributes_for_inspect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Model::declared_query_constraints",
+   "detail": "`declared_query_constraints` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Model::delete_by",
+   "detail": "`delete_by` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Model::destroy_by",
+   "detail": "`destroy_by` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Model::fourth",
+   "detail": "`fourth` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Model::full_inspect",
+   "detail": "`full_inspect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Model::inspect_class",
+   "detail": "`inspect_class` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Model::set_attributes_for_inspect",
+   "detail": "`set_attributes_for_inspect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Model::set_attributes_for_inspect_all",
+   "detail": "`set_attributes_for_inspect_all` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Model::take_n",
+   "detail": "`take_n` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Model::where_attribute",
+   "detail": "`where_attribute` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::NPlusOneRecord",
+   "detail": "`NPlusOneRecord` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Record::decrement_now",
+   "detail": "`decrement_now` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Record::destroy_with",
+   "detail": "`destroy_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Record::increment_now",
+   "detail": "`increment_now` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Record::into_change",
+   "detail": "`into_change` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::Record::toggle_now",
+   "detail": "`toggle_now` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::bind_is_blank",
+   "detail": "`bind_is_blank` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::model::instantiate",
+   "detail": "`instantiate` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::msgpack::wire::MessagePackRecord",
+   "detail": "`MessagePackRecord` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::msgpack::wire::MessagePackRecord::dump_as",
+   "detail": "`dump_as` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::msgpack::wire::MessagePackRecord::extension_types",
+   "detail": "`extension_types` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::msgpack::wire::RailsYaml",
+   "detail": "`RailsYaml` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::msgpack::wire::RailsYaml::dump_binds",
+   "detail": "`dump_binds` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::msgpack::wire::RailsYaml::load_binds",
+   "detail": "`load_binds` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::multiparameter::Parts",
+   "detail": "`Parts` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::multiparameter::Stamp",
+   "detail": "`Stamp` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::multiparameter::Stamp::is_utc",
+   "detail": "`is_utc` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::multiparameter::assign_composed",
+   "detail": "`assign_composed` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::multiparameter::assign_date",
+   "detail": "`assign_date` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::multiparameter::assign_datetime",
+   "detail": "`assign_datetime` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::multiparameter::assign_time",
+   "detail": "`assign_time` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::multiparameter::positional",
+   "detail": "`positional` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::multiparameter::time_of_day",
+   "detail": "`time_of_day` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::multiparameter::zoned",
+   "detail": "`zoned` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::password::PasswordInput",
+   "detail": "`PasswordInput` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::password::validate_password",
+   "detail": "`validate_password` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::pool_settings::AsyncExecutors",
+   "detail": "`AsyncExecutors` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::pool_settings::AsyncExecutors::executor_for",
+   "detail": "`executor_for` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::pool_settings::AsyncExecutors::set_global_concurrency",
+   "detail": "`set_global_concurrency` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::pool_settings::AsyncQueryExecutor",
+   "detail": "`AsyncQueryExecutor` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::pool_settings::FallbackPolicy",
+   "detail": "`FallbackPolicy` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::pool_settings::ThreadPool",
+   "detail": "`ThreadPool` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::ExtensionSet",
+   "detail": "`ExtensionSet` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Grouped::group_values",
+   "detail": "`group_values` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::OrNew::persisted",
+   "detail": "`persisted` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Partial::full_inspect",
+   "detail": "`full_inspect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Partial::instantiate",
+   "detail": "`instantiate` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::average_async",
+   "detail": "`average_async` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::create_with_values",
+   "detail": "`create_with_values` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::delete_all_dot",
+   "detail": "`delete_all_dot` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::delete_by",
+   "detail": "`delete_by` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::destroy_by",
+   "detail": "`destroy_by` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::first_or_fail",
+   "detail": "`first_or_fail` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::first_or_initialize_with",
+   "detail": "`first_or_initialize_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::fourth",
+   "detail": "`fourth` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::group_records",
+   "detail": "`group_records` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::ids_async",
+   "detail": "`ids_async` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::insert_dot",
+   "detail": "`insert_dot` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::is_empty_scope",
+   "detail": "`is_empty_scope` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::last_or_fail",
+   "detail": "`last_or_fail` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::limit_value",
+   "detail": "`limit_value` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::maximum_async",
+   "detail": "`maximum_async` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::merge_with",
+   "detail": "`merge_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::minimum_async",
+   "detail": "`minimum_async` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::offset_value",
+   "detail": "`offset_value` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::order_values",
+   "detail": "`order_values` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::scope_opt",
+   "detail": "`scope_opt` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::scoping_all_queries",
+   "detail": "`scoping_all_queries` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::source_text",
+   "detail": "`source_text` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::sum_async",
+   "detail": "`sum_async` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::take_n",
+   "detail": "`take_n` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::to_dot",
+   "detail": "`to_dot` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::try_update",
+   "detail": "`try_update` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::unscope_default_of",
+   "detail": "`unscope_default_of` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::update_all_dot",
+   "detail": "`update_all_dot` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::where_values_in",
+   "detail": "`where_values_in` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Query::with_seeded",
+   "detail": "`with_seeded` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::QueryValues",
+   "detail": "`QueryValues` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::ReadAs",
+   "detail": "`ReadAs` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::ReadAsAttribute",
+   "detail": "`ReadAsAttribute` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::ReadAsAttribute::read_as",
+   "detail": "`read_as` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Scoped::scoping_with",
+   "detail": "`scoping_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Select::first_async",
+   "detail": "`first_async` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Select::select_values",
+   "detail": "`select_values` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Select::to_cte",
+   "detail": "`to_cte` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Select::to_dot",
+   "detail": "`to_dot` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Select::with_related",
+   "detail": "`with_related` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Select::with_text_cte_recursive",
+   "detail": "`with_text_cte_recursive` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::Select::with_text_cte_sql",
+   "detail": "`with_text_cte_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::collectors::BindCollector",
+   "detail": "`BindCollector` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::collectors::Retryable",
+   "detail": "`Retryable` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::collectors::Retryable::set_retryable",
+   "detail": "`set_retryable` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::collectors::SqlString",
+   "detail": "`SqlString` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query::collectors::substitute_binds",
+   "detail": "`substitute_binds` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query_assertions::Captured",
+   "detail": "`Captured` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query_assertions::QueryMatch",
+   "detail": "`QueryMatch` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query_assertions::assert_any_queries",
+   "detail": "`assert_any_queries` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query_assertions::capture_queries",
+   "detail": "`capture_queries` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query_assertions::check_queries_count",
+   "detail": "`check_queries_count` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query_assertions::check_queries_match",
+   "detail": "`check_queries_match` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::query_logs::ConnectionId",
+   "detail": "`ConnectionId` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::Fragments",
+   "detail": "`Fragments` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::InsertValue::abstract_bool",
+   "detail": "`abstract_bool` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::ListItem",
+   "detail": "`ListItem` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawCompound",
+   "detail": "`RawCompound` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawCond::bind_items",
+   "detail": "`bind_items` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawCond::bind_list",
+   "detail": "`bind_list` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawCond::bind_named",
+   "detail": "`bind_named` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawCond::bind_named_list",
+   "detail": "`bind_named_list` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawCond::bind_named_null",
+   "detail": "`bind_named_null` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawCond::bind_named_sql",
+   "detail": "`bind_named_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawCond::bind_sql",
+   "detail": "`bind_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawCond::sanitized",
+   "detail": "`sanitized` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawDelete",
+   "detail": "`RawDelete` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawDelete::where_sql",
+   "detail": "`where_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawInsert::id_value_of",
+   "detail": "`id_value_of` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawInsert::returning_primary_key",
+   "detail": "`returning_primary_key` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawInsert::run_value",
+   "detail": "`run_value` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawInsertValues",
+   "detail": "`RawInsertValues` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawSelect",
+   "detail": "`RawSelect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawSelect::distinct_on_sql",
+   "detail": "`distinct_on_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawSelect::from_sql",
+   "detail": "`from_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawSelect::group_sql",
+   "detail": "`group_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawSelect::having_sql",
+   "detail": "`having_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawSelect::order_sql",
+   "detail": "`order_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawSelect::set_projections",
+   "detail": "`set_projections` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawSelect::to_sql_for",
+   "detail": "`to_sql_for` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawSelect::try_to_sql_for",
+   "detail": "`try_to_sql_for` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawSelect::where_sql",
+   "detail": "`where_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawUpdate",
+   "detail": "`RawUpdate` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawUpdate::key_sql",
+   "detail": "`key_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawUpdate::order_sql",
+   "detail": "`order_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawUpdate::try_to_sql",
+   "detail": "`try_to_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::RawUpdate::where_sql",
+   "detail": "`where_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::ResultSet::declared_type",
+   "detail": "`declared_type` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::ResultSet::declared_type_at",
+   "detail": "`declared_type_at` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::delete_from",
+   "detail": "`delete_from` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::extract_table_ref_from_insert_sql",
+   "detail": "`extract_table_ref_from_insert_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::quoting::QualifiedName",
+   "detail": "`QualifiedName` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::quoting::abstract_quote_string",
+   "detail": "`abstract_quote_string` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::quoting::abstract_quote_text",
+   "detail": "`abstract_quote_text` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::quoting::native_database_types",
+   "detail": "`native_database_types` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::quoting::valid_type",
+   "detail": "`valid_type` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::raw::select_text",
+   "detail": "`select_text` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::serializable::Serializable::include_root",
+   "detail": "`include_root` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::serializable::timestamp_opt",
+   "detail": "`timestamp_opt` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::sql::Cte",
+   "detail": "`Cte` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::sql::Cte::relation_sql",
+   "detail": "`relation_sql` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::sql::Cte::to_cte",
+   "detail": "`to_cte` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::structure::dump_command",
+   "detail": "`dump_command` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::cast::Casted",
+   "detail": "`Casted` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::cast::Casted::assembled",
+   "detail": "`assembled` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::cast::Casted::before_type_cast",
+   "detail": "`before_type_cast` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::cast::Casted::came_from_user",
+   "detail": "`came_from_user` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::cast::Casted::from_database",
+   "detail": "`from_database` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::cast::Casted::from_user",
+   "detail": "`from_user` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::cast::Casted::into_value",
+   "detail": "`into_value` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::cast::RangeError",
+   "detail": "`RangeError` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::cast::integer_for_write",
+   "detail": "`integer_for_write` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::cast::integer_serialize",
+   "detail": "`integer_serialize` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::cast::unsigned_integer_serialize",
+   "detail": "`unsigned_integer_serialize` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::registry::Options::force_override",
+   "detail": "`force_override` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::registry::Options::no_override",
+   "detail": "`no_override` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::registry::TypeRegistry",
+   "detail": "`TypeRegistry` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::registry::TypeRegistry::add_modifier",
+   "detail": "`add_modifier` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::registry::TypeRegistry::lookup_for",
+   "detail": "`lookup_for` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::registry::TypeRegistry::lookup_kw",
+   "detail": "`lookup_kw` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::registry::adapter_name",
+   "detail": "`adapter_name` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::type_map::HashLookupTypeMap",
+   "detail": "`HashLookupTypeMap` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::type_map::HashLookupTypeMap::fetch",
+   "detail": "`fetch` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::type_map::HashLookupTypeMap::register_with",
+   "detail": "`register_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::type_map::Matcher",
+   "detail": "`Matcher` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::type_map::TypeMap",
+   "detail": "`TypeMap` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::type_map::TypeMap::fetch",
+   "detail": "`fetch` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::type_map::TypeMap::register_with",
+   "detail": "`register_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::types::type_map::TypeMap::with_parent",
+   "detail": "`with_parent` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::validate::Validator::persisted",
+   "detail": "`persisted` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::warnings::WarningAction",
+   "detail": "`WarningAction` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::warnings::WarningPolicy",
+   "detail": "`WarningPolicy` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::warnings::WarningPolicy::ignore_code",
+   "detail": "`ignore_code` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::warnings::WarningPolicy::ignore_message",
+   "detail": "`ignore_message` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::warnings::forget_unknown_oids",
+   "detail": "`forget_unknown_oids` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Attached::persisted",
+   "detail": "`persisted` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::ChangeSet",
+   "detail": "`ChangeSet` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::ChangeSetMany",
+   "detail": "`ChangeSetMany` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::ChangeSetMany::touch_all_columns",
+   "detail": "`touch_all_columns` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::ChangeSetOne",
+   "detail": "`ChangeSetOne` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::ChangeSetOne::association_changed_on",
+   "detail": "`association_changed_on` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Collection::contains_built",
+   "detail": "`contains_built` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Collection::ids_with_built",
+   "detail": "`ids_with_built` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Collection::last_entry",
+   "detail": "`last_entry` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Collection::replace_in_memory",
+   "detail": "`replace_in_memory` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Collection::save_built",
+   "detail": "`save_built` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Collection::stale_target",
+   "detail": "`stale_target` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Entry::is_built",
+   "detail": "`is_built` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Graph::assigned_link",
+   "detail": "`assigned_link` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Graph::habtm_loaded",
+   "detail": "`habtm_loaded` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Graph::inverse_loaded",
+   "detail": "`inverse_loaded` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Graph::inverse_size",
+   "detail": "`inverse_size` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Graph::morph_target",
+   "detail": "`morph_target` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Graph::nested_morph",
+   "detail": "`nested_morph` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Graph::saved_into",
+   "detail": "`saved_into` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Graph::through_one",
+   "detail": "`through_one` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Graph::through_parent",
+   "detail": "`through_parent` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Graph::through_targets",
+   "detail": "`through_targets` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::HasOneOf::set_tracked",
+   "detail": "`set_tracked` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::JoinHooks",
+   "detail": "`JoinHooks` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::LoadedTarget",
+   "detail": "`LoadedTarget` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::ScopedMany",
+   "detail": "`ScopedMany` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Shared",
+   "detail": "`Shared` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Sibling",
+   "detail": "`Sibling` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::TargetMember",
+   "detail": "`TargetMember` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::ThroughManyOf::build_through",
+   "detail": "`build_through` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Unsaved::attribute_inspect",
+   "detail": "`attribute_inspect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Unsaved::full_inspect",
+   "detail": "`full_inspect` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::Unsaved::primary_key_values_present",
+   "detail": "`primary_key_values_present` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::callbacks::AfterWrite",
+   "detail": "`AfterWrite` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::callbacks::Chain::after_find_with",
+   "detail": "`after_find_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::callbacks::Chain::after_initialize_with",
+   "detail": "`after_initialize_with` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::callbacks::Chain::around_create_or_skip",
+   "detail": "`around_create_or_skip` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::callbacks::Chain::around_destroy_or_skip",
+   "detail": "`around_destroy_or_skip` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::callbacks::Chain::around_update_or_skip",
+   "detail": "`around_update_or_skip` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::dirty::Saved::association_previously_changed_on",
+   "detail": "`association_previously_changed_on` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::dirty::Saved::nested_target",
+   "detail": "`nested_target` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::run_dependent_async",
+   "detail": "`run_dependent_async` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::run_dependent_async_ensuring",
+   "detail": "`run_dependent_async_ensuring` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::tracked::AttributeHandler",
+   "detail": "`AttributeHandler` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::tracked::AttributeMethods",
+   "detail": "`AttributeMethods` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::tracked::AttributeMethods::affix",
+   "detail": "`affix` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::tracked::AttributeMethods::responds_to",
+   "detail": "`responds_to` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::tracked::Tracked",
+   "detail": "`Tracked` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::tracked::Tracked::attribute_changed",
+   "detail": "`attribute_changed` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::tracked::Tracked::changed_attributes",
+   "detail": "`changed_attributes` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::tracked::Tracked::changes_applied",
+   "detail": "`changes_applied` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::write::tracked::Tracked::normalize_changed_in_place",
+   "detail": "`normalize_changed_in_place` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::zone::TimeWithZone::in_time_zone",
+   "detail": "`in_time_zone` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::zone::TimeWithZone::offset_hours",
+   "detail": "`offset_hours` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::zone::TimeZone::parse_range",
+   "detail": "`parse_range` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::zone::TimeZone::parse_time_of_day",
+   "detail": "`parse_time_of_day` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::zone::Zoned",
+   "detail": "`Zoned` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::zone::ZonedRange",
+   "detail": "`ZonedRange` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::zone::ZonedTimeOfDayAttr",
+   "detail": "`ZonedTimeOfDayAttr` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::zone::ZonedTsRangeAttr",
+   "detail": "`ZonedTsRangeAttr` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::zone::ZonedTsRangesAttr",
+   "detail": "`ZonedTsRangesAttr` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::zone::ZonedTstzRangeAttr",
+   "detail": "`ZonedTstzRangeAttr` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::zone::ZonedTstzRangesAttr",
+   "detail": "`ZonedTstzRangesAttr` is not named in the guide"
+  },
+  {
+   "rule": "unguided",
+   "item": "loco_orm::zone::with_zone_sync",
+   "detail": "`with_zone_sync` is not named in the guide"
+  }
+ ],
+ "verbs_checked": false
+}

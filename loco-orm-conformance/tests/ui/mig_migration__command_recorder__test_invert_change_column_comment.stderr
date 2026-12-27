@@ -1,0 +1,27 @@
+error[E0061]: this method takes 4 arguments but 3 arguments were supplied
+  --> tests/ui/mig_migration__command_recorder__test_invert_change_column_comment.rs:10:7
+   |
+10 |     s.change_column_comment("table", "column", "comment");
+   |       ^^^^^^^^^^^^^^^^^^^^^------------------------------ argument #4 of type `Option<&str>` is missing
+   |
+note: expected `Option<&str>`, found `&str`
+  --> tests/ui/mig_migration__command_recorder__test_invert_change_column_comment.rs:10:48
+   |
+10 |     s.change_column_comment("table", "column", "comment");
+   |                                                ^^^^^^^^^
+   = note:   expected enum `Option<&str>`
+           found reference `&'static str`
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+   |
+   |     pub fn change_column_comment(
+   |            ^^^^^^^^^^^^^^^^^^^^^
+help: try wrapping the expression in `Some`
+   |
+10 |     s.change_column_comment("table", "column", Some("comment"));
+   |                                                +++++         +
+help: provide the argument
+   |
+10 -     s.change_column_comment("table", "column", "comment");
+10 +     s.change_column_comment("table", "column", /* Option<&str> */, /* Option<&str> */);
+   |

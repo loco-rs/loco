@@ -9,10 +9,8 @@ use sha2::{Digest, Sha256};
 /// How long a user has to finish at the provider: 10 minutes.
 pub const STATE_TTL_SECONDS: u64 = 600;
 
-const MAX_RETURN_TO: usize = 2048;
-
 /// What the start of the flow leaves for the callback.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlowState {
     /// The `state` sent to the provider.
     pub state: String,
@@ -28,6 +26,17 @@ pub struct FlowState {
     /// The sign-in link asked to be remembered.
     #[serde(default)]
     pub remember: bool,
+}
+
+/// What signs in or proves who asks does not show.
+impl std::fmt::Debug for FlowState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FlowState")
+            .field("return_to", &self.return_to)
+            .field("referer", &self.referer)
+            .field("remember", &self.remember)
+            .finish_non_exhaustive()
+    }
 }
 
 impl FlowState {
@@ -56,6 +65,8 @@ impl FlowState {
         self.verifier.as_deref().map(pkce_challenge)
     }
 }
+
+pub use crate::auth::session::safe_return_to;
 
 /// The default state cookie prefix; `auth.oauth.state_cookie_name` replaces
 /// it.
@@ -86,22 +97,6 @@ pub fn random_token() -> String {
 #[must_use]
 pub fn pkce_challenge(verifier: &str) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
-}
-
-/// `value` if it is a path on this site, else `None`.
-///
-/// Accepts only absolute paths. Rejects `//evil.example` and `/\evil.example`
-/// (both protocol-relative to browsers), any backslash, control characters,
-/// and anything with a scheme — so a crafted sign-in link cannot bounce the
-/// user to another site after they authenticate (open redirect).
-#[must_use]
-pub fn safe_return_to(value: &str) -> Option<String> {
-    let ok = value.starts_with('/')
-        && !value.starts_with("//")
-        && value.len() <= MAX_RETURN_TO
-        && !value.contains('\\')
-        && !value.chars().any(char::is_control);
-    ok.then(|| value.to_string())
 }
 
 #[cfg(test)]

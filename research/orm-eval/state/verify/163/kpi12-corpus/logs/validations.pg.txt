@@ -1,0 +1,17 @@
+ok   VL01
+ok   VL02
+ok   VL03
+ok   VL04
+ok   VL05
+ok   VL06
+ok   VL07
+ok   VL08
+ok   VL09
+ok   VL10
+ok   VL11
+ok   VL12
+ok   VL13
+ok   VL14
+ok   VL15
+ok   VL16
+validations: 16 steps, 0 differences

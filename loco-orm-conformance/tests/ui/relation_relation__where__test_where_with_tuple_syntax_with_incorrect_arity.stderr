@@ -1,0 +1,15 @@
+error[E0271]: type mismatch resolving `<[{integer}; 1] as IntoIterator>::Item == (i64, i64)`
+  --> tests/ui/relation_relation__where__test_where_with_tuple_syntax_with_incorrect_arity.rs:28:54
+   |
+28 |     Book::filter((Book::author_id, Book::id).in_list([1]))
+   |                                              ------- ^^^ expected `(i64, i64)`, found integer
+   |                                              |
+   |                                              required by a bound introduced by this call
+   |
+   = note: expected tuple `(i64, i64)`
+               found type `{integer}`
+note: required by a bound in `loco_orm::RowCompare::in_list`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   |     fn in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
+   |                                ^^^^^^^^^^^^^^^^^^^ required by this bound in `RowCompare::in_list`

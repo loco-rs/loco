@@ -1,0 +1,32 @@
+error[E0277]: the trait bound `{integer}: DateTimeLikeValue` is not satisfied
+   --> probes/p7t.rs:6:86
+    |
+  6 |     let _ = dense::posts::Entity::find().filter(dense::posts::COLUMN.published_at.gt(5));
+    |                                                                                   -- ^ the trait `DateTimeLikeValue` is not implemented for `{integer}`
+    |                                                                                   |
+    |                                                                                   required by a bound introduced by this call
+    |
+    = help: the following other types implement trait `DateTimeLikeValue`:
+              NaiveDateTime
+              OffsetDateTime
+              PlainDateTime
+              sea_orm::sea_query::prelude::DateTime<FixedOffset>
+              sea_orm::sea_query::prelude::DateTime<Local>
+              sea_orm::sea_query::prelude::DateTime<Utc>
+note: required by a bound in `entity::column::types::with_datetime::<impl DateTimeLikeColumn<E>>::gt`
+   --> /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sea-orm-2.0.4/src/entity/column/types.rs:123:34
+    |
+123 |                 V: Into<Value> + $value_ty,
+    |                                  ^^^^^^^^^ required by this bound in `entity::column::types::with_datetime::<impl DateTimeLikeColumn<E>>::gt`
+    |
+   ::: /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sea-orm-2.0.4/src/entity/column/types/with_datetime.rs:87:20
+    |
+ 87 |     bind_oper!(pub gt, gt, trait DateTimeLikeValue);
+    |     -----------------------------------------------
+    |     |              |
+    |     |              required by a bound in this associated function
+    |     in this macro invocation
+    = note: this error originates in the macro `bind_oper` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+For more information about this error, try `rustc --explain E0277`.
+error: could not compile `seaorm-bench` (example "p7t") due to 1 previous error

@@ -1,0 +1,13 @@
+error[E0599]: the method `clear` exists for struct `BelongsToOf<'_, post::user>`, but its trait bounds were not satisfied
+ --> tests/ui/ht_replica_belongs_to_clear.rs:5:36
+  |
+5 |     let _ = post.assoc(Post::user).clear(&db.replica()).await;
+  |                                    ^^^^^ method cannot be called on `BelongsToOf<'_, post::user>` due to unsatisfied trait bounds
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | #[model]
+  | -------- doesn't satisfy `<_ as Relation>::Card = OptionalOne`
+  |
+  = note: the following trait bounds were not satisfied:
+          `<post::user as Relation>::Card = loco_orm::load::OptionalOne`

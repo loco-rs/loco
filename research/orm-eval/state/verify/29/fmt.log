@@ -1,0 +1,1053 @@
+Diff in /home/user/loco/loco-orm/src/error.rs:244:
+ 
+     /// `(name, message)` pairs in the order they were recorded.
+     pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
+[31m-        self.errors
+[m[31m-            .iter()
+[m[31m-            .map(|(f, _, m)| (f.as_str(), m.as_str()))
+[m[32m+        self.errors.iter().map(|(f, _, m)| (f.as_str(), m.as_str()))
+[m     }
+ }
+ 
+Diff in /home/user/loco/loco-orm/src/lib.rs:107:
+     };
+     pub use crate::upsert::{Bulk, Single, Upsert};
+     pub use crate::write::{
+[31m-        count_parent, insert, insert_only, run_dependent, touch_parent, validate_new, SKIP_VALIDATION, Changes, Dependent, InsertMany, ManyRows, NewRow, OneRow, Set,
+[m[31m-        Unset,
+[m[32m+        count_parent, insert, insert_only, run_dependent, touch_parent, validate_new, Changes,
+[m[32m+        Dependent, InsertMany, ManyRows, NewRow, OneRow, Set, Unset, SKIP_VALIDATION,
+[m     };
+     pub use std::future::Future;
+ }
+Diff in /home/user/loco/loco-orm/src/load.rs:517:
+ fn subquery<R: Relation>(filter: Option<Node>) -> SelectAst {
+     // TODO(spec §4.4): a self-referential relation needs an alias here.
+     let (mut ast, first) = chain_select::<R>(Vec::new());
+[31m-    let source = R::hops().first().map(|hop| Node::column(hop.from_table, hop.from_col));
+[m[32m+    let source = R::hops()
+[m[32m+        .first()
+[m[32m+        .map(|hop| Node::column(hop.from_table, hop.from_col));
+[m     if let Some(source) = source {
+         ast.and_filter(first.binary(BinOp::Eq, source));
+     }
+Diff in /home/user/loco/loco-orm/src/model.rs:128:
+ 
+     /// Run the `dependent` options of the relations, before the record's own `DELETE`.
+     #[doc(hidden)]
+[31m-    fn __dependents<E: Executor>(
+[m[31m-        &self,
+[m[31m-        _db: &E,
+[m[31m-    ) -> impl Future<Output = Result<()>> + Send {
+[m[32m+    fn __dependents<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
+[m         async { Ok(()) }
+     }
+ 
+Diff in /home/user/loco/loco-orm/src/query/alias.rs:129:
+     }
+ 
+     /// `LEFT JOIN` along a relation, from an aliased table, under an alias.
+[31m-    pub fn left_join_alias_from<F, A, R, I>(
+[m[31m-        mut self,
+[m[31m-        _relation: R,
+[m[31m-    ) -> Query<M, S::Plus<Opt<A>>, L>
+[m[32m+    pub fn left_join_alias_from<F, A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<A>>, L>
+[m     where
+         F: TableAlias<Model = R::Source>,
+         A: TableAlias<Model = R::Target>,
+Diff in /home/user/loco/loco-orm/src/query.rs:274:
+         R::Source: Within<S, I>,
+         S: Scope,
+     {
+[31m-        self.ast.joins.extend(crate::load::forward_joins::<R>(false));
+[m[32m+        self.ast
+[m[32m+            .joins
+[m[32m+            .extend(crate::load::forward_joins::<R>(false));
+[m         self.rescope()
+     }
+ 
+Diff in /home/user/loco/loco-orm/src/upsert.rs:352:
+     ) -> crate::error::Result<Vec<InsertAst>> {
+         let mut rows = Self::deduplicated(self.rows.clone(), &self.target);
+         crate::write::check_rows::<M>(&mut rows)?;
+[31m-        Ok(plan_statements::<M>(rows, now, limit, returning, &|columns, explicit| {
+[m[31m-            Some(self.conflict(columns, explicit, now))
+[m[31m-        }))
+[m[32m+        Ok(plan_statements::<M>(
+[m[32m+            rows,
+[m[32m+            now,
+[m[32m+            limit,
+[m[32m+            returning,
+[m[32m+            &|columns, explicit| Some(self.conflict(columns, explicit, now)),
+[m[32m+        ))
+[m     }
+ }
+ 
+Diff in /home/user/loco/loco-orm/src/validate.rs:51:
+ /// `presence`: not NULL, not blank.
+ #[must_use]
+ pub fn presence<T: Blank>(value: Option<&T>) -> Option<ErrorKind> {
+[31m-    value.is_none_or(Blank::is_blank).then_some(ErrorKind::Blank)
+[m[32m+    value
+[m[32m+        .is_none_or(Blank::is_blank)
+[m[32m+        .then_some(ErrorKind::Blank)
+[m }
+ 
+ /// `absence`: NULL or blank.
+Diff in /home/user/loco/loco-orm/src/validate.rs:94:
+             count: bound.to_string(),
+         });
+     }
+[31m-    max.filter(|b| v > *b).map(|bound| ErrorKind::LessThanOrEqualTo {
+[m[31m-        count: bound.to_string(),
+[m[31m-    })
+[m[32m+    max.filter(|b| v > *b)
+[m[32m+        .map(|bound| ErrorKind::LessThanOrEqualTo {
+[m[32m+            count: bound.to_string(),
+[m[32m+        })
+[m }
+ 
+ /// `inclusion(list)`; a NULL value passes.
+Diff in /home/user/loco/loco-orm/src/write.rs:137:
+ /// Whether a create with these values passes the model's `#[validate]` rules (Rails
+ /// `valid?` on a new record); rules that need a query (`unique`) are not run.
+ #[doc(hidden)]
+[31m-pub fn validate_new<M: Model>(given: &[(&'static str, Bind)]) -> Result<(), crate::error::ValidationErrors> {
+[m[32m+pub fn validate_new<M: Model>(
+[m[32m+    given: &[(&'static str, Bind)],
+[m[32m+) -> Result<(), crate::error::ValidationErrors> {
+[m     let mut values: Vec<_> = given
+         .iter()
+         .filter(|(name, _)| *name != SKIP_VALIDATION)
+Diff in /home/user/loco/loco-orm/src/write.rs:342:
+                     dialect: db.dialect(),
+                 });
+             };
+[31m-            let mut filter = Node::column(hop.to_table, hop.to_col)
+[m[31m-                .binary(BinOp::Eq, Node::Bind(key.to_bind()));
+[m[32m+            let mut filter =
+[m[32m+                Node::column(hop.to_table, hop.to_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
+[m             if let Some((table, column, stored)) = hop.extra {
+                 filter = filter.and(
+                     Node::column(table, column)
+Diff in /home/user/loco/loco-orm/src/write.rs:558:
+         let conflict = self.ignore_conflicts;
+         let mut rows = self.rows;
+         check_rows::<M>(&mut rows)?;
+[31m-        Ok(plan_statements::<M>(rows, now, limit, returning, &|_, _| {
+[m[31m-            conflict.then(crate::ast::ConflictAst::ignore)
+[m[31m-        }))
+[m[32m+        Ok(plan_statements::<M>(
+[m[32m+            rows,
+[m[32m+            now,
+[m[32m+            limit,
+[m[32m+            returning,
+[m[32m+            &|_, _| conflict.then(crate::ast::ConflictAst::ignore),
+[m[32m+        ))
+[m     }
+ 
+     /// Insert the rows and return how many were inserted. No rows, no statement.
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:244:
+     );
+ }
+ 
+[31m-
+[m #[test]
+ fn snapshots() {
+     let cases: Vec<(&str, Box<dyn Fn(Dialect) -> Result<String>>, &str, &str)> = vec![
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:251:
+         (
+             "through join",
+[31m-            Box::new(|d| Author::query().join(Author::comments).select(Author::name).to_sql(d)),
+[m[32m+            Box::new(|d| {
+[m[32m+                Author::query()
+[m[32m+                    .join(Author::comments)
+[m[32m+                    .select(Author::name)
+[m[32m+                    .to_sql(d)
+[m[32m+            }),
+[m             r#"SELECT "a1_authors"."name" FROM "a1_authors" INNER JOIN "a1_posts" ON "a1_posts"."author_id" = "a1_authors"."id" INNER JOIN "a1_comments" ON "a1_comments"."commentable_id" = "a1_posts"."id" AND "a1_comments"."commentable_type" = ?"#,
+             r#"SELECT "a1_authors"."name" FROM "a1_authors" INNER JOIN "a1_posts" ON "a1_posts"."author_id" = "a1_authors"."id" INNER JOIN "a1_comments" ON "a1_comments"."commentable_id" = "a1_posts"."id" AND "a1_comments"."commentable_type" = $1"#,
+         ),
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:268:
+         ),
+         (
+             "has_one through left join",
+[31m-            Box::new(|d| Author::query().left_join(Author::badge).select(Author::name).to_sql(d)),
+[m[32m+            Box::new(|d| {
+[m[32m+                Author::query()
+[m[32m+                    .left_join(Author::badge)
+[m[32m+                    .select(Author::name)
+[m[32m+                    .to_sql(d)
+[m[32m+            }),
+[m             r#"SELECT "a1_authors"."name" FROM "a1_authors" LEFT JOIN "a1_profiles" ON "a1_profiles"."author_id" = "a1_authors"."id" LEFT JOIN "a1_badges" ON "a1_badges"."profile_id" = "a1_profiles"."id""#,
+             r#"SELECT "a1_authors"."name" FROM "a1_authors" LEFT JOIN "a1_profiles" ON "a1_profiles"."author_id" = "a1_authors"."id" LEFT JOIN "a1_badges" ON "a1_badges"."profile_id" = "a1_profiles"."id""#,
+         ),
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:285:
+         ),
+         (
+             "as join",
+[31m-            Box::new(|d| Photo::query().join(Photo::comments).select(Photo::url).to_sql(d)),
+[m[32m+            Box::new(|d| {
+[m[32m+                Photo::query()
+[m[32m+                    .join(Photo::comments)
+[m[32m+                    .select(Photo::url)
+[m[32m+                    .to_sql(d)
+[m[32m+            }),
+[m             r#"SELECT "a1_photos"."url" FROM "a1_photos" INNER JOIN "a1_comments" ON "a1_comments"."commentable_id" = "a1_photos"."id" AND "a1_comments"."commentable_type" = ?"#,
+             r#"SELECT "a1_photos"."url" FROM "a1_photos" INNER JOIN "a1_comments" ON "a1_comments"."commentable_id" = "a1_photos"."id" AND "a1_comments"."commentable_type" = $1"#,
+         ),
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:372:
+     let rust = Tag::new().name("rust").create(db).await?;
+     let orm = Tag::new().name("orm").create(db).await?;
+     for (post, tag) in [(&p1, &rust), (&p1, &orm), (&p2, &rust), (&p3, &orm)] {
+[31m-        Tagging::new().post_id(post.id).tag_id(tag.id).create(db).await?;
+[m[32m+        Tagging::new()
+[m[32m+            .post_id(post.id)
+[m[32m+            .tag_id(tag.id)
+[m[32m+            .create(db)
+[m[32m+            .await?;
+[m     }
+     let photo = Photo::new().url("/1.jpg").create(db).await?;
+     for (author, body, on) in [
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:393:
+         .bio("hi")
+         .create(db)
+         .await?;
+[31m-    Badge::new().profile_id(profile.id).label("gold").create(db).await?;
+[m[32m+    Badge::new()
+[m[32m+        .profile_id(profile.id)
+[m[32m+        .label("gold")
+[m[32m+        .create(db)
+[m[32m+        .await?;
+[m     // The counter cache followed the three inserts.
+     let ann = Author::find(ann.id, db).await?;
+     Ok(Seed {
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:430:
+     // `source_type`: what a polymorphic source reaches, per target model.
+     let photos = s.ann.related(Author::commented_photos).all(db).await?;
+     assert_eq!(names(&photos, |p| &p.url), ["/1.jpg"]);
+[31m-    assert!(s.bob.related(Author::commented_photos).all(db).await?.is_empty());
+[m[32m+    assert!(s
+[m[32m+        .bob
+[m[32m+        .related(Author::commented_photos)
+[m[32m+        .all(db)
+[m[32m+        .await?
+[m[32m+        .is_empty());
+[m     let posts = s.bob.related(Author::commented_posts).all(db).await?;
+     assert_eq!(names(&posts, |p| &p.title), ["P1", "P2"]);
+     let posts = s.ann.related(Author::commented_posts).all(db).await?;
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:453:
+     let by = |cond| Author::query().filter(cond).order_by(Author::id);
+     let who = |authors: Vec<Author>| authors.into_iter().map(|a| a.name).collect::<Vec<_>>();
+     assert_eq!(
+[31m-        who(by(Author::comments.any(Comment::body.eq("c3"))).all(db).await?),
+[m[32m+        who(by(Author::comments.any(Comment::body.eq("c3")))
+[m[32m+            .all(db)
+[m[32m+            .await?),
+[m         ["ann"]
+     );
+     assert_eq!(who(by(Author::comments.missing()).all(db).await?), ["bob"]);
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:545:
+         .order_by(Author::id)
+         .all(db)
+         .await?;
+[31m-    assert_eq!(names(authors[0].comments(), |c| &c.body), ["c1", "c2", "c3"]);
+[m[32m+    assert_eq!(
+[m[32m+        names(authors[0].comments(), |c| &c.body),
+[m[32m+        ["c1", "c2", "c3"]
+[m[32m+    );
+[m     assert!(authors[1].comments().is_empty());
+     assert_eq!(authors[0].tags().len(), 4);
+     assert_eq!(authors[0].badge().map(|b| b.label.as_str()), Some("gold"));
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:559:
+         .all(db)
+         .await?;
+     assert_eq!(
+[31m-        posts[0].tags().iter().map(|t| t.name.as_str()).collect::<Vec<_>>(),
+[m[32m+        posts[0]
+[m[32m+            .tags()
+[m[32m+            .iter()
+[m[32m+            .map(|t| t.name.as_str())
+[m[32m+            .collect::<Vec<_>>(),
+[m         ["orm", "rust"]
+     );
+     assert_eq!(posts[0].comments().len(), 2);
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:652:
+ 
+     // delete: each comment is destroyed on its own.
+     s.photo.clone().delete(db).await?;
+[31m-    assert_eq!(
+[m[31m-        names(&Comment::query().all(db).await?, |c| &c.body),
+[m[31m-        ["c3"]
+[m[31m-    );
+[m[32m+    assert_eq!(names(&Comment::query().all(db).await?, |c| &c.body), ["c3"]);
+[m 
+     // delete cascades through delete, which runs the post's own dependents; nullify clears
+     // the profile's key without deleting it.
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:662:
+     Author::find(s.ann.id, db).await?.delete(db).await?;
+[31m-    assert_eq!(Post::filter(Post::author_id.eq(s.ann.id)).count(db).await?, 0);
+[m[32m+    assert_eq!(
+[m[32m+        Post::filter(Post::author_id.eq(s.ann.id)).count(db).await?,
+[m[32m+        0
+[m[32m+    );
+[m     assert_eq!(Comment::query().count(db).await?, 0);
+[31m-    let profile = Profile::query().first(db).await?.expect("the profile stays");
+[m[32m+    let profile = Profile::query()
+[m[32m+        .first(db)
+[m[32m+        .await?
+[m[32m+        .expect("the profile stays");
+[m     assert_eq!(profile.author_id, None);
+     // The posts' taggings went with them, so nothing restricts the tag any more.
+     let tag = Tag::query().first(db).await?.expect("a tag");
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:672:
+ 
+ async fn aliases(db: &Db) -> Result<()> {
+     let ceo = Employee::new().name("ceo").create(db).await?;
+[31m-    let lead = Employee::new().name("lead").manager_id(Some(ceo.id)).create(db).await?;
+[m[31m-    Employee::new().name("dev").manager_id(Some(lead.id)).create(db).await?;
+[m[32m+    let lead = Employee::new()
+[m[32m+        .name("lead")
+[m[32m+        .manager_id(Some(ceo.id))
+[m[32m+        .create(db)
+[m[32m+        .await?;
+[m[32m+    Employee::new()
+[m[32m+        .name("dev")
+[m[32m+        .manager_id(Some(lead.id))
+[m[32m+        .create(db)
+[m[32m+        .await?;
+[m 
+     let rows: Vec<(String, String)> = Employee::query()
+         .join_alias::<Manager, _, _>(Employee::manager)
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:683:
+         .await?;
+     assert_eq!(
+         rows,
+[31m-        [("lead".to_owned(), "ceo".to_owned()), ("dev".to_owned(), "lead".to_owned())]
+[m[32m+        [
+[m[32m+            ("lead".to_owned(), "ceo".to_owned()),
+[m[32m+            ("dev".to_owned(), "lead".to_owned())
+[m[32m+        ]
+[m     );
+     // The aliased side filters like any column.
+     let under_ceo: Vec<String> = Employee::query()
+Diff in /home/user/loco/loco-orm/tests/a1_features.rs:753:
+     let db = Db::connect(&url).await?;
+     every_check(&db, Dialect::Postgres).await?;
+     for table in TABLES {
+[31m-        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
+[m[32m+        raw::execute(&format!("DROP TABLE {table}"))
+[m[32m+            .run(&db)
+[m[32m+            .await?;
+[m     }
+     Ok(())
+ }
+Diff in /home/user/loco/loco-orm/tests/w2e_validations.rs:107:
+     );
+     assert_eq!(kinds(&bad, Post::state), vec![ErrorKind::Inclusion]);
+     assert_eq!(kinds(&bad, Post::internal), vec![ErrorKind::Present]);
+[31m-    let custom = Post::new().title("fine").slug("admin").create(db).await.unwrap_err();
+[m[32m+    let custom = Post::new()
+[m[32m+        .title("fine")
+[m[32m+        .slug("admin")
+[m[32m+        .create(db)
+[m[32m+        .await
+[m[32m+        .unwrap_err();
+[m     assert_eq!(kinds(&custom, Post::slug), vec![ErrorKind::Custom]);
+ 
+     // A failed create sent nothing.
+Diff in /home/user/loco/loco-orm/tests/w2e_validations.rs:119:
+     // An update checks the columns it sets, not the ones it leaves.
+     let kept = ok.change().slug("fine-slug").update(db).await?;
+     assert_eq!(kept.slug.as_deref(), Some("fine-slug"));
+[31m-    let broken = kept.clone().change().rating(0).update(db).await.unwrap_err();
+[m[32m+    let broken = kept
+[m[32m+        .clone()
+[m[32m+        .change()
+[m[32m+        .rating(0)
+[m[32m+        .update(db)
+[m[32m+        .await
+[m[32m+        .unwrap_err();
+[m     assert_eq!(
+         kinds(&broken, Post::rating),
+         vec![ErrorKind::GreaterThanOrEqualTo { count: "1".into() }]
+Diff in /home/user/loco/loco-orm/tests/w2e_validations.rs:127:
+     let stored = Post::find(kept.id, db).await?;
+     assert_eq!(stored.rating, None);
+     assert!(stored.clone().change().rating(0).validate().is_err());
+[31m-    stored.change().rating(0).skip_validation().update(db).await?;
+[m[32m+    stored
+[m[32m+        .change()
+[m[32m+        .rating(0)
+[m[32m+        .skip_validation()
+[m[32m+        .update(db)
+[m[32m+        .await?;
+[m 
+     // Bulk inserts check every row before the first statement.
+     let rows = [Post::new().title("good"), Post::new().title("x")];
+Diff in /home/user/loco/loco-orm-conformance/src/ar.rs:544:
+             if let Some(attrs) = v["attributes"].as_object_mut() {
+                 if attrs.contains_key("credit_limit") {
+                     // `accounts` has a 64-character column SQLite cannot name here.
+[31m-                    let width = if crate::oracle::Dialect::current() == crate::oracle::Dialect::Postgres { 63 } else { 64 };
+[m[32m+                    let width =
+[m[32m+                        if crate::oracle::Dialect::current() == crate::oracle::Dialect::Postgres {
+[m[32m+                            63
+[m[32m+                        } else {
+[m[32m+                            64
+[m[32m+                        };
+[m                     attrs.insert("a".repeat(width), serde_json::Value::Null);
+                     return v;
+                 }
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:46:
+ async fn invoiced(tx: &Transaction<'_>) -> (LineItem, Invoice) {
+     let item = LineItem::new().create(tx).await.unwrap();
+     let invoice = Invoice::new().balance(0).create(tx).await.unwrap();
+[31m-    let item = item.change().invoice_id(invoice.id).update(tx).await.unwrap();
+[m[32m+    let item = item
+[m[32m+        .change()
+[m[32m+        .invoice_id(invoice.id)
+[m[32m+        .update(tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m     (item, invoice)
+ }
+ 
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:60:
+         c.related(Client::firm).limit(1).all(&tx).await
+     })
+     .await;
+[31m-    let no_order = sql.statements.iter().all(|s| !s.to_lowercase().contains("order by"));
+[m[32m+    let no_order = sql
+[m[32m+        .statements
+[m[32m+        .iter()
+[m[32m+        .all(|s| !s.to_lowercase().contains("order by"));
+[m     check("L101", &no_order);
+ }
+ 
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:71:
+     let citibank = Account::new().credit_limit(10).create(&tx).await.unwrap();
+     // `citibank.create_firm(name: "Apple")`: the firm, then the key on the account.
+     let apple = Company::new().name("Apple").create(&tx).await.unwrap();
+[31m-    let citibank = citibank.change().firm_id(apple.id).update(&tx).await.unwrap();
+[m[32m+    let citibank = citibank
+[m[32m+        .change()
+[m[32m+        .firm_id(apple.id)
+[m[32m+        .update(&tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m     let firm = citibank.related(Account::firm).first(&tx).await.unwrap();
+     check("L338", &firm.as_ref().map(AsRails));
+     let citibank = Account::find(citibank.id, &tx).await.unwrap();
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:80:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_creating_the_belonging_object_from_new_record() {
+[m[32m+async fn associations__belongs_to_associations__test_creating_the_belonging_object_from_new_record()
+[m[32m+{
+[m     let cx = Cx::new(FIXTURES).await;
+     let tx = cx.tx().await;
+     // `Account.new(..)` is not stored until `save`: the firm is created first.
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:122:
+     let first = Company::find(1, &tx).await.unwrap();
+     let microsoft = Client::find(3, &tx).await.unwrap();
+     let firm = microsoft.related(Client::firm).first(&tx).await.unwrap();
+[31m-    check("L557", &(first.name == firm.as_ref().and_then(|f| f.name.clone())).then(|| first.name.clone()).flatten());
+[m[32m+    check(
+[m[32m+        "L557",
+[m[32m+        &(first.name == firm.as_ref().and_then(|f| f.name.clone()))
+[m[32m+            .then(|| first.name.clone())
+[m[32m+            .flatten(),
+[m[32m+    );
+[m     check("L558", &firm.as_ref().map(AsRails));
+ }
+ 
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:134:
+     let first = Company::find(1, &tx).await.unwrap();
+     let microsoft = Client::find(3, &tx).await.unwrap();
+     let firm = microsoft.related(Client::firm).first(&tx).await.unwrap();
+[31m-    check("L562", &(first.name == firm.as_ref().and_then(|f| f.name.clone())).then(|| first.name.clone()).flatten());
+[m[32m+    check(
+[m[32m+        "L562",
+[m[32m+        &(first.name == firm.as_ref().and_then(|f| f.name.clone()))
+[m[32m+            .then(|| first.name.clone())
+[m[32m+            .flatten(),
+[m[32m+    );
+[m     check("L563", &firm.as_ref().map(AsRails));
+ }
+ 
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:144:
+     let tx = cx.tx().await;
+     let ship = Ship::new().name("Countless").create(&tx).await.unwrap();
+     let before = Ship::find(ship.id, &tx).await.unwrap().treasures_count;
+[31m-    Treasure::new().name("Gold").ship_id(ship.id).create(&tx).await.unwrap();
+[m[32m+    Treasure::new()
+[m[32m+        .name("Gold")
+[m[32m+        .ship_id(ship.id)
+[m[32m+        .create(&tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m     let after = Ship::find(ship.id, &tx).await.unwrap().treasures_count;
+     check("L612", &(after.unwrap_or(0) - before.unwrap_or(0)));
+     let treasure = Treasure::query()
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:188:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_empty_update() {
+[m[32m+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_empty_update()
+[m[32m+{
+[m     let cx = Cx::new(FIXTURES).await;
+     let tx = cx.tx().await;
+     let (item, _) = invoiced(&tx).await;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:206:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent() {
+[m[32m+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent(
+[m[32m+) {
+[m     // loco-orm still sends the parent `UPDATE` when the parent row is gone; Rails sends none.
+     if gap("touch-relation") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:224:
+     let cx = Cx::new(FIXTURES).await;
+     let tx = cx.tx().await;
+     let post = Post::query().first(&tx).await.unwrap().unwrap();
+[31m-    let authors = Author::query().order_by(Author::id).limit(2).all(&tx).await.unwrap();
+[m[32m+    let authors = Author::query()
+[m[32m+        .order_by(Author::id)
+[m[32m+        .limit(2)
+[m[32m+        .all(&tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m     check("L1072", &authors.first());
+     check("L1073", &authors.get(1));
+     let id = post.id;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:231:
+[31m-    post.change().author_id(authors[1].id).update(&tx).await.unwrap();
+[m[32m+    post.change()
+[m[32m+        .author_id(authors[1].id)
+[m[32m+        .update(&tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m     let post = Post::find(id, &tx).await.unwrap();
+     check("L1086", &post.author_id);
+ }
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:239:
+     let tx = cx.tx().await;
+     let c = client("Client Company", &tx).await;
+     // `client.create_firm { |f| f.name = .. }`: the block sets the same attribute.
+[31m-    let firm = Company::new().name("Agency Company").create(&tx).await.unwrap();
+[m[32m+    let firm = Company::new()
+[m[32m+        .name("Agency Company")
+[m[32m+        .create(&tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m     c.change().client_of(firm.id).update(&tx).await.unwrap();
+     check("L1517", &firm.name);
+ }
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:249:
+     let cx = Cx::new(FIXTURES).await;
+     let tx = cx.tx().await;
+     let c = client("Client Company", &tx).await;
+[31m-    let firm = Company::new().name("Agency Company").create(&tx).await.unwrap();
+[m[32m+    let firm = Company::new()
+[m[32m+        .name("Agency Company")
+[m[32m+        .create(&tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m     c.change().client_of(firm.id).update(&tx).await.unwrap();
+     check("L1524", &firm.name);
+ }
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:256:
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association() {
+[m[32m+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association()
+[m[32m+{
+[m     let cx = Cx::new(FIXTURES).await;
+     let tx = cx.tx().await;
+     let c = client("fuu", &tx).await;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:265:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_2() {
+[m[32m+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_2(
+[m[32m+) {
+[m     let cx = Cx::new(FIXTURES).await;
+     let tx = cx.tx().await;
+     let c = client("fuu", &tx).await;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:279:
+     let cx = Cx::new(FIXTURES).await;
+     let tx = cx.tx().await;
+     let record = RecordRow::new().create(&tx).await.unwrap();
+[31m-    ColumnRow::new().record_id(record.id).create(&tx).await.unwrap();
+[m[32m+    ColumnRow::new()
+[m[32m+        .record_id(record.id)
+[m[32m+        .create(&tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m     check("L1667", &ColumnRow::query().count(&tx).await.unwrap());
+ }
+ 
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:287:
+ async fn associations__belongs_to_associations__test_reflect_the_most_recent_change() {
+     let cx = Cx::new(FIXTURES).await;
+     let tx = cx.tx().await;
+[31m-    let authors = Author::query().order_by(Author::id).limit(2).all(&tx).await.unwrap();
+[m[32m+    let authors = Author::query()
+[m[32m+        .order_by(Author::id)
+[m[32m+        .limit(2)
+[m[32m+        .all(&tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m     // `post.author = author1; post.author_id = author2.id`: the last write is the key.
+     let post = Post::new()
+         .title("foo")
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:297:
+         .await;
+     check("L1650", &post.is_ok());
+     let post = post.unwrap();
+[31m-    check("L1651", &post.author_id.map(|id| id == authors[1].id).and(Some(authors[1].id)));
+[m[32m+    check(
+[m[32m+        "L1651",
+[m[32m+        &post
+[m[32m+            .author_id
+[m[32m+            .map(|id| id == authors[1].id)
+[m[32m+            .and(Some(authors[1].id)),
+[m[32m+    );
+[m }
+ 
+ #[tokio::test]
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:325:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_empty_array() {
+[m[32m+async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_empty_array(
+[m[32m+) {
+[m     // Rails L70: relation-through
+     if gap("relation-through") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:349:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_belongs_to_with_primary_key_joins_on_correct_column() {
+[m[32m+async fn associations__belongs_to_associations__test_belongs_to_with_primary_key_joins_on_correct_column(
+[m[32m+) {
+[m     // Rails L109: relation-through
+     if gap("relation-through") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:405:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_creating_the_belonging_object_with_primary_key() {
+[m[32m+async fn associations__belongs_to_associations__test_creating_the_belonging_object_with_primary_key(
+[m[32m+) {
+[m     // Rails L353: relation-through
+     if gap("relation-through") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:445:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_belongs_to_counter_with_assigning_new_object() {
+[m[32m+async fn associations__belongs_to_associations__test_belongs_to_counter_with_assigning_new_object()
+[m[32m+{
+[m     // Rails L653: relation-through
+     if gap("relation-through") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:469:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_belongs_to_reassign_with_namespaced_models_and_counters() {
+[m[32m+async fn associations__belongs_to_associations__test_belongs_to_reassign_with_namespaced_models_and_counters(
+[m[32m+) {
+[m     // Rails L742: relation-through
+     if gap("relation-through") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:501:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_without_updated_at_attributes() {
+[m[32m+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_without_updated_at_attributes(
+[m[32m+) {
+[m     // Rails L844: touch-relation
+     if gap("touch-relation") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:509:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_removed_parent() {
+[m[32m+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_removed_parent(
+[m[32m+) {
+[m     // Rails L857: touch-relation
+     if gap("touch-relation") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:517:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent() {
+[m[32m+async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent(
+[m[32m+) {
+[m     // Rails L895: touch-relation
+     if gap("touch-relation") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:557:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_polymorphic_setting_foreign_key_after_nil_target_loaded() {
+[m[32m+async fn associations__belongs_to_associations__test_polymorphic_setting_foreign_key_after_nil_target_loaded(
+[m[32m+) {
+[m     // Rails L961: association-state
+     if gap("association-state") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:573:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_dont_find_target_when_saving_foreign_key_after_stale_association_loaded() {
+[m[32m+async fn associations__belongs_to_associations__test_dont_find_target_when_saving_foreign_key_after_stale_association_loaded(
+[m[32m+) {
+[m     // Rails L975: association-state
+     if gap("association-state") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:621:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_dependent_delete_and_destroy_with_belongs_to() {
+[m[32m+async fn associations__belongs_to_associations__test_dependent_delete_and_destroy_with_belongs_to()
+[m[32m+{
+[m     // Rails L1214: relation-through
+     if gap("relation-through") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:629:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_destroying_child_with_unloaded_parent_and_foreign_key_and_touch_is_possible_with_has_many_inversing() {
+[m[32m+async fn associations__belongs_to_associations__test_destroying_child_with_unloaded_parent_and_foreign_key_and_touch_is_possible_with_has_many_inversing(
+[m[32m+) {
+[m     // Rails L1334: touch-relation
+     if gap("touch-relation") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:653:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner() {
+[m[32m+async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner(
+[m[32m+) {
+[m     // Rails L1541: association-state
+     if gap("association-state") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:661:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_self_referential_belongs_to_with_counter_cache_assigning_nil() {
+[m[32m+async fn associations__belongs_to_associations__test_self_referential_belongs_to_with_counter_cache_assigning_nil(
+[m[32m+) {
+[m     // Rails L1566: relation-through
+     if gap("relation-through") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:685:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_destroying_polymorphic_child_with_unloaded_parent_and_touch_is_possible_with_has_many_inversing() {
+[m[32m+async fn associations__belongs_to_associations__test_destroying_polymorphic_child_with_unloaded_parent_and_touch_is_possible_with_has_many_inversing(
+[m[32m+) {
+[m     // Rails L1611: relation-through
+     if gap("relation-through") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:701:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__belongs_to_associations__test_multiple_counter_cache_with_after_create_update() {
+[m[32m+async fn associations__belongs_to_associations__test_multiple_counter_cache_with_after_create_update(
+[m[32m+) {
+[m     // Rails L1670: relation-through
+     if gap("relation-through") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__has_one_associations.rs:41:
+         firm.related(Company::account).limit(1).all(&tx).await
+     })
+     .await;
+[31m-    let no_order = sql.statements.iter().all(|s| !s.to_lowercase().contains("order by"));
+[m[32m+    let no_order = sql
+[m[32m+        .statements
+[m[32m+        .iter()
+[m[32m+        .all(|s| !s.to_lowercase().contains("order by"));
+[m     check("L57", &no_order);
+ }
+ 
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__has_one_associations.rs:57:
+ async fn associations__has_one_associations__test_create_association() {
+     let cx = Cx::new(FIXTURES).await;
+     let tx = cx.tx().await;
+[31m-    let firm = Company::new().type_("Firm").name("GlobalMegaCorp").create(&tx).await.unwrap();
+[m[31m-    Account::new().firm_id(firm.id).credit_limit(1000).create(&tx).await.unwrap();
+[m[32m+    let firm = Company::new()
+[m[32m+        .type_("Firm")
+[m[32m+        .name("GlobalMegaCorp")
+[m[32m+        .create(&tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m[32m+    Account::new()
+[m[32m+        .firm_id(firm.id)
+[m[32m+        .credit_limit(1000)
+[m[32m+        .create(&tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m     let firm = Company::find(firm.id, &tx).await.unwrap();
+     let found = firm.related(Company::account).first(&tx).await.unwrap();
+     check("L371", &found.as_ref().map(AsRails));
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__has_one_associations.rs:68:
+ async fn associations__has_one_associations__test_create_association_with_bang() {
+     let cx = Cx::new(FIXTURES).await;
+     let tx = cx.tx().await;
+[31m-    let firm = Company::new().type_("Firm").name("GlobalMegaCorp").create(&tx).await.unwrap();
+[m[31m-    Account::new().firm_id(firm.id).credit_limit(1000).create(&tx).await.unwrap();
+[m[32m+    let firm = Company::new()
+[m[32m+        .type_("Firm")
+[m[32m+        .name("GlobalMegaCorp")
+[m[32m+        .create(&tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m[32m+    Account::new()
+[m[32m+        .firm_id(firm.id)
+[m[32m+        .credit_limit(1000)
+[m[32m+        .create(&tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m     let firm = Company::find(firm.id, &tx).await.unwrap();
+     let found = firm.related(Company::account).first(&tx).await.unwrap();
+     check("L390", &found.as_ref().map(AsRails));
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__has_one_associations.rs:132:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__has_one_associations__test_dependence_with_missing_association_and_nullify() {
+[m[32m+async fn associations__has_one_associations__test_dependence_with_missing_association_and_nullify()
+[m[32m+{
+[m     // Rails L501: relation-through
+     if gap("relation-through") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__has_one_associations.rs:156:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed() {
+[m[32m+async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed(
+[m[32m+) {
+[m     // Rails L822: touch-relation
+     if gap("touch-relation") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__has_one_associations.rs:196:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__has_one_associations__test_has_one_double_belongs_to_destroys_both_from_either_end() {
+[m[32m+async fn associations__has_one_associations__test_has_one_double_belongs_to_destroys_both_from_either_end(
+[m[32m+) {
+[m     // Rails L859: relation-through
+     if gap("relation-through") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__has_one_associations.rs:212:
+ }
+ 
+ #[tokio::test]
+[31m-async fn associations__has_one_associations__test_association_enum_works_properly_with_nested_join() {
+[m[32m+async fn associations__has_one_associations__test_association_enum_works_properly_with_nested_join()
+[m[32m+{
+[m     // Rails L908: nested-join
+     if gap("nested-join") {
+         return;
+Diff in /home/user/loco/loco-orm-conformance/tests/validations/validations.rs:68:
+     check("L128", &WrongReply::new().create(&tx).await.is_ok());
+     check(
+         "L129",
+[31m-        &WrongReply::new().skip_validation().create(&tx).await.is_ok(),
+[m[32m+        &WrongReply::new()
+[m[32m+            .skip_validation()
+[m[32m+            .create(&tx)
+[m[32m+            .await
+[m[32m+            .is_ok(),
+[m     );
+ }
+ 
+Diff in /home/user/loco/loco-orm-conformance/tests/validations/validations__absence_validation.rs:11:
+     let _tx = cx.tx().await;
+     // `validates_absence_of :name`: a new human without a name is valid, with one it is not.
+     check("L16", &AbsentNameHuman::new().validate().is_ok());
+[31m-    check("L17", &AbsentNameHuman::new().name("Alex").validate().is_err());
+[m[32m+    check(
+[m[32m+        "L17",
+[m[32m+        &AbsentNameHuman::new().name("Alex").validate().is_err(),
+[m[32m+    );
+[m }
+ 
+Diff in /home/user/loco/loco-orm-conformance/tests/validations/validations__association_validation.rs:7:
+ const FIXTURES: &[&str] = &["humans", "interests"];
+ 
+ #[tokio::test]
+[31m-async fn validations__association_validation__test_validates_presence_of_belongs_to_association_existing_parent()
+[m[31m-{
+[m[32m+async fn validations__association_validation__test_validates_presence_of_belongs_to_association_existing_parent(
+[m[32m+) {
+[m     let cx = Cx::new(FIXTURES).await;
+     let tx = cx.tx().await;
+     // `human.interests.build(topic: "Airplanes")` carries the parent's key; the belongs_to
+Diff in /home/user/loco/loco-orm-conformance/tests/validations/validations__association_validation.rs:15:
+     // is present when its key is.
+     let human = Human::new().name("John").create(&tx).await.unwrap();
+[31m-    let interest = HumanInterest::new().topic("Airplanes").human_id(*human.id.get() as i32);
+[m[32m+    let interest = HumanInterest::new()
+[m[32m+        .topic("Airplanes")
+[m[32m+        .human_id(*human.id.get() as i32);
+[m     check("L96", &interest.validate().is_ok());
+ }
+ 
+Diff in /home/user/loco/loco-orm-conformance/tests/validations/validations__presence_validation.rs:11:
+     let _tx = cx.tx().await;
+     // `Boy.validates_presence_of(:name)`: invalid without a name, valid once it is set.
+     check("L18", &PresentNameHuman::new().validate().is_err());
+[31m-    check("L21", &PresentNameHuman::new().name("Alex").validate().is_ok());
+[m[32m+    check(
+[m[32m+        "L21",
+[m[32m+        &PresentNameHuman::new().name("Alex").validate().is_ok(),
+[m[32m+    );
+[m }
+ 
+Diff in /home/user/loco/loco-orm-macros/src/lib.rs:370:
+ 
+ fn option_ident(key: &Ident, value: Expr) -> Result<Ident> {
+     match value {
+[31m-        Expr::Path(path) if path.path.get_ident().is_some() => {
+[m[31m-            Ok(path.path.get_ident().cloned().unwrap_or_else(|| key.clone()))
+[m[31m-        }
+[m[32m+        Expr::Path(path) if path.path.get_ident().is_some() => Ok(path
+[m[32m+            .path
+[m[32m+            .get_ident()
+[m[32m+            .cloned()
+[m[32m+            .unwrap_or_else(|| key.clone())),
+[m         other => Err(Error::new(
+             other.span(),
+             format!("`{key}` takes a name: write `{key} = name`"),
+Diff in /home/user/loco/loco-orm-macros/src/lib.rs:428:
+             "as" if has => decl.morph_as = Some(option_ident(&key, value)?),
+             "dependent" if has => {
+                 let how = option_ident(&key, value)?;
+[31m-                if !["delete", "delete_all", "nullify", "restrict"].contains(&how.to_string().as_str()) {
+[m[32m+                if !["delete", "delete_all", "nullify", "restrict"]
+[m[32m+                    .contains(&how.to_string().as_str())
+[m[32m+                {
+[m                     return Err(Error::new(
+                         how.span(),
+                         "`dependent` is `delete` (each row through its own delete), `delete_all` \
+Diff in /home/user/loco/loco-orm-macros/src/lib.rs:487:
+             "`as` names the polymorphic field, which fixes both columns; drop `foreign_key`",
+         ));
+     }
+[31m-    if decl.morph_as.is_some()
+[m[31m-        && decl.dependent.as_ref().is_some_and(|d| d == "nullify")
+[m[31m-    {
+[m[32m+    if decl.morph_as.is_some() && decl.dependent.as_ref().is_some_and(|d| d == "nullify") {
+[m         return Err(Error::new(
+             decl.name.span(),
+             "`dependent = nullify` cannot clear a polymorphic reference (its columns are not nullable)",
+Diff in /home/user/loco/loco-orm-macros/src/lib.rs:576:
+             .get_ident()
+             .map(std::string::ToString::to_string)
+             .unwrap_or_default();
+[31m-        let add = quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
+[m[32m+        let add =
+[m[32m+            quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
+[m         let rule = match (name.as_str(), &meta) {
+             ("presence" | "absence", Meta::Path(_) | Meta::List(_)) => {
+                 // `presence(message = "Empty")` overrides the default text, as Rails' `message:`.
+Diff in /home/user/loco/loco-orm-macros/src/lib.rs:589:
+                             Meta::NameValue(pair) if pair.path.is_ident("message") => {
+                                 message = Some(string_value(&pair.value)?);
+                             }
+[31m-                            _ => return Err(Error::new(pair.span(), "expected `message = \"..\"`")),
+[m[32m+                            _ => {
+[m[32m+                                return Err(Error::new(pair.span(), "expected `message = \"..\"`"))
+[m[32m+                            }
+[m                         }
+                     }
+                 }
+Diff in /home/user/loco/loco-orm-macros/src/lib.rs:610:
+             }
+             ("length", Meta::List(list)) => {
+                 let mut bounds = [quote!(None), quote!(None), quote!(None)];
+[31m-                let pairs = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+[m[32m+                let pairs =
+[m[32m+                    list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+[m                 for pair in pairs {
+                     let Meta::NameValue(pair) = &pair else {
+[31m-                        return Err(Error::new(pair.span(), "expected `min = n`, `max = n` or `is = n`"));
+[m[32m+                        return Err(Error::new(
+[m[32m+                            pair.span(),
+[m[32m+                            "expected `min = n`, `max = n` or `is = n`",
+[m[32m+                        ));
+[m                     };
+                     let value = &pair.value;
+                     let at = if pair.path.is_ident("min") {
+Diff in /home/user/loco/loco-orm-macros/src/lib.rs:632:
+             }
+             ("range", Meta::List(list)) => {
+                 let mut bounds = [quote!(None), quote!(None)];
+[31m-                let pairs = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+[m[32m+                let pairs =
+[m[32m+                    list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+[m                 for pair in pairs {
+                     let Meta::NameValue(pair) = &pair else {
+                         return Err(Error::new(pair.span(), "expected `min = v` or `max = v`"));
+Diff in /home/user/loco/loco-orm-macros/src/lib.rs:1398:
+                 }
+             }
+         });
+[31m-        let write_kind = if self.hooks
+[m[31m-            || !touching.is_empty()
+[m[31m-            || !counting.is_empty()
+[m[31m-            || !dependents.is_empty()
+[m[31m-        {
+[m[31m-            quote!(#p::MultiStatement)
+[m[31m-        } else {
+[m[31m-            quote!(#p::SingleStatement)
+[m[31m-        };
+[m[32m+        let write_kind =
+[m[32m+            if self.hooks || !touching.is_empty() || !counting.is_empty() || !dependents.is_empty()
+[m[32m+            {
+[m[32m+                quote!(#p::MultiStatement)
+[m[32m+            } else {
+[m[32m+                quote!(#p::SingleStatement)
+[m[32m+            };
+[m         let touches = (!touching.is_empty()).then(|| {
+             quote! {
+                 const TOUCHES: bool = true;
+Diff in /home/user/loco/loco-orm-macros/src/lib.rs:1720:
+                     .source
+                     .clone()
+                     .unwrap_or_else(|| match relation.kind {
+[31m-                        RelationKind::HasMany => format_ident!("{}", singular(&name.unraw().to_string())),
+[m[32m+                        RelationKind::HasMany => {
+[m[32m+                            format_ident!("{}", singular(&name.unraw().to_string()))
+[m[32m+                        }
+[m                         _ => name.clone(),
+                     });
+                 let through_ty = quote!(<#through as #p::Relation>);

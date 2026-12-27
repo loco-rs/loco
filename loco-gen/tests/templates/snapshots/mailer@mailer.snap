@@ -1,0 +1,44 @@
+---
+source: loco-gen/tests/templates/mailer.rs
+expression: read(path)
+---
+use loco_rs::prelude::*;
+use serde::Serialize;
+
+pub struct UserMailer;
+
+impl Mailer for UserMailer {}
+
+/// What the `welcome` templates see (`assets/views/user_mailer/`).
+#[derive(Debug, Serialize)]
+pub struct Welcome {
+    pub greeting: String,
+}
+
+/// What the `password_reset` templates see (`assets/views/user_mailer/`).
+#[derive(Debug, Serialize)]
+pub struct PasswordReset {
+    pub greeting: String,
+}
+
+impl UserMailer {
+    /// Send it with `UserMailer::welcome(&user.email).deliver_later(&ctx).await?`.
+    pub fn welcome(to: &str) -> Mail<Welcome> {
+        let locals = Welcome {
+            greeting: "Hi".to_string(),
+        };
+        Self::mail("welcome", locals)
+            .to(to)
+            .subject("Welcome")
+    }
+
+    /// Send it with `UserMailer::password_reset(&user.email).deliver_later(&ctx).await?`.
+    pub fn password_reset(to: &str) -> Mail<PasswordReset> {
+        let locals = PasswordReset {
+            greeting: "Hi".to_string(),
+        };
+        Self::mail("password_reset", locals)
+            .to(to)
+            .subject("Password Reset")
+    }
+}

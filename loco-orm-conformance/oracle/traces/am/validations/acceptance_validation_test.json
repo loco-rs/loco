@@ -1,0 +1,683 @@
+{
+  "file": "test/cases/validations/acceptance_validation_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations/acceptance_validation_test.rb::AcceptanceValidationTest#test_eula",
+      "class": "AcceptanceValidationTest",
+      "name": "test_eula",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "AcceptanceValidationTest::TestClass",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "eula",
+                  "type": {
+                    "__sym": "accepted"
+                  },
+                  "message": "must be abided",
+                  "full_message": "Eula must be abided"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "must be abided"
+          ],
+          "value": [
+            "must be abided"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "AcceptanceValidationTest::TestClass",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/acceptance_validation_test.rb::AcceptanceValidationTest#test_lazy_attribute_module_included_only_once",
+      "class": "AcceptanceValidationTest",
+      "name": "test_lazy_attribute_module_included_only_once",
+      "line": 94,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 96
+              },
+              2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 17
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/acceptance_validation_test.rb::AcceptanceValidationTest#test_lazy_attributes_module_included_again_if_needed",
+      "class": "AcceptanceValidationTest",
+      "name": "test_lazy_attributes_module_included_again_if_needed",
+      "line": 108,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 110
+              },
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 16
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              {
+                "__proc": 115
+              },
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 17
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/acceptance_validation_test.rb::AcceptanceValidationTest#test_lazy_attributes_respond_to?",
+      "class": "AcceptanceValidationTest",
+      "name": "test_lazy_attributes_respond_to?",
+      "line": 121,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 128,
+          "occurrence": 1,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/acceptance_validation_test.rb::AcceptanceValidationTest#test_terms_of_service_agreement",
+      "class": "AcceptanceValidationTest",
+      "name": "test_terms_of_service_agreement",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "AcceptanceValidationTest::TestClass",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "terms_of_service",
+                  "type": {
+                    "__sym": "accepted"
+                  },
+                  "message": "must be accepted",
+                  "full_message": "Terms of service must be accepted"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "must be accepted"
+          ],
+          "value": [
+            "must be accepted"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "AcceptanceValidationTest::TestClass",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/acceptance_validation_test.rb::AcceptanceValidationTest#test_terms_of_service_agreement_no_acceptance",
+      "class": "AcceptanceValidationTest",
+      "name": "test_terms_of_service_agreement_no_acceptance",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "AcceptanceValidationTest::TestClass",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/acceptance_validation_test.rb::AcceptanceValidationTest#test_terms_of_service_agreement_with_accept_value",
+      "class": "AcceptanceValidationTest",
+      "name": "test_terms_of_service_agreement_with_accept_value",
+      "line": 46,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "AcceptanceValidationTest::TestClass",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "terms_of_service",
+                  "type": {
+                    "__sym": "accepted"
+                  },
+                  "message": "must be accepted",
+                  "full_message": "Terms of service must be accepted"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "must be accepted"
+          ],
+          "value": [
+            "must be accepted"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "AcceptanceValidationTest::TestClass",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/acceptance_validation_test.rb::AcceptanceValidationTest#test_terms_of_service_agreement_with_multiple_accept_values",
+      "class": "AcceptanceValidationTest",
+      "name": "test_terms_of_service_agreement_with_multiple_accept_values",
+      "line": 58,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "AcceptanceValidationTest::TestClass",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "terms_of_service",
+                  "type": {
+                    "__sym": "accepted"
+                  },
+                  "message": "must be accepted",
+                  "full_message": "Terms of service must be accepted"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "must be accepted"
+          ],
+          "value": [
+            "must be accepted"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "AcceptanceValidationTest::TestClass",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "AcceptanceValidationTest::TestClass",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/acceptance_validation_test.rb::AcceptanceValidationTest#test_validates_acceptance_of_for_ruby_class",
+      "class": "AcceptanceValidationTest",
+      "name": "test_validates_acceptance_of_for_ruby_class",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "AcceptanceValidationTest::TestClass",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "karma",
+                  "type": {
+                    "__sym": "accepted"
+                  },
+                  "message": "must be accepted",
+                  "full_message": "Karma must be accepted"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "must be accepted"
+          ],
+          "value": [
+            "must be accepted"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "AcceptanceValidationTest::TestClass",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/acceptance_validation_test.rb::AcceptanceValidationTest#test_validates_acceptance_of_true",
+      "class": "AcceptanceValidationTest",
+      "name": "test_validates_acceptance_of_true",
+      "line": 87,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "AcceptanceValidationTest::TestClass",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

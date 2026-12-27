@@ -1,0 +1,4 @@
+{
+  "set": "admin/randomly_named_b0",
+  "error": "ActiveRecord::StatementInvalid: Could not find table 'admin_randomly_named_b0'"
+}

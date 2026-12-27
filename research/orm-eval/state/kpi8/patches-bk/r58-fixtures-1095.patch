@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..c2b44d9b1 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -1092,7 +1092,7 @@ impl TableSet {
+                 };
+                 given.insert(column.name, Bind::I64(value));
+             } else if self.record_timestamps
+-                && (self.created.contains(&column.name) || self.updated.contains(&column.name))
++                && (self.created.contains(&column.name) && self.updated.contains(&column.name))
+             {
+                 given.insert(column.name, Bind::Timestamp(now));
+             }

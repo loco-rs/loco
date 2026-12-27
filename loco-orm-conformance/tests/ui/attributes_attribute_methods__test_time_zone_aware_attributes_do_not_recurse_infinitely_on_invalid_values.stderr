@@ -1,0 +1,67 @@
+error[E0277]: column `loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>` is `chrono::naive::time::NaiveTime` and NOT NULL; it cannot take `Vec<i64>`
+  --> tests/ui/attributes_attribute_methods__test_time_zone_aware_attributes_do_not_recurse_infinitely_on_invalid_values.rs:13:30
+   |
+13 |     let _ = Topic::new().set(Topic::bonus_time, Vec::<i64>::new());
+   |                          --- ^^^^^^^^^^^^^^^^^ expected a `chrono::naive::time::NaiveTime` value
+   |                          |
+   |                          required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>, chrono::naive::time::NaiveTime>` is not implemented for `Vec<i64>`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+             `Vec<&str>` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
+             `Vec<Box2D>` implements `loco_orm::expr::Value<X, Vec<Box2D>>`
+             `Vec<Option<T>>` implements `loco_orm::expr::Value<X, Vec<Option<T>>>`
+             `Vec<PgInterval>` implements `loco_orm::expr::Value<X, Vec<PgInterval>>`
+             `Vec<PgRange<T>>` implements `loco_orm::expr::Value<X, Vec<PgRange<T>>>`
+             `Vec<T>` implements `loco_orm::expr::Value<X, Vec<T>>`
+             `Vec<Vec<T>>` implements `loco_orm::expr::Value<X, Vec<Vec<T>>>`
+             `Vec<loco_orm::pg::Cidr>` implements `loco_orm::expr::Value<X, Vec<loco_orm::pg::Cidr>>`
+           and $N others
+   = note: required for `Vec<i64>` to implement `loco_orm::expr::Assign<loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>, loco_orm::expr::Plain>`
+   = note: required for `Vec<i64>` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>, Nullable, loco_orm::expr::Plain>`
+   = note: required for `loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>` to implement `loco_orm::write::SetKey<Topic, Vec<i64>, (loco_orm::expr::Plain,)>`
+note: required by a bound in `loco_orm::Build::<M>::set`
+  --> $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+   |            --- required by a bound in this associated function
+   |     where
+   |         K: SetKey<M, V, W>,
+   |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`
+
+error[E0277]: column `loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>` is `chrono::naive::time::NaiveTime` and NOT NULL; it cannot take `i64`
+  --> tests/ui/attributes_attribute_methods__test_time_zone_aware_attributes_do_not_recurse_infinitely_on_invalid_values.rs:14:30
+   |
+14 |     let _ = Topic::new().set(Topic::bonus_time, 1_798_019_348_i64);
+   |                          --- ^^^^^^^^^^^^^^^^^ expected a `chrono::naive::time::NaiveTime` value
+   |                          |
+   |                          required by a bound introduced by this call
+   |
+help: the trait `Value<loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>, chrono::naive::time::NaiveTime>` is not implemented for `i64`
+      but trait `Value<loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>, i64>` is implemented for it
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   |               impl<X> Value<X, $t> for $v {
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | / values! {
+   | |     bool => [bool];
+   | |     i16 => [i16];
+   | |     i32 => [i32];
+...  |
+   | |     serde_json::Value => [serde_json::Value];
+   | | }
+   | |_- in this macro invocation
+   = help: for that trait implementation, expected `i64`, found `chrono::naive::time::NaiveTime`
+   = note: required for `i64` to implement `loco_orm::expr::Assign<loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>, loco_orm::expr::Plain>`
+   = note: required for `i64` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>, Nullable, loco_orm::expr::Plain>`
+   = note: required for `loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>` to implement `loco_orm::write::SetKey<Topic, i64, (loco_orm::expr::Plain,)>`
+note: required by a bound in `loco_orm::Build::<M>::set`
+  --> $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+   |            --- required by a bound in this associated function
+   |     where
+   |         K: SetKey<M, V, W>,
+   |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`
+   = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

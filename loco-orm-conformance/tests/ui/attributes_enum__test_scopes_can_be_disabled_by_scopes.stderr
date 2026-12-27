@@ -1,0 +1,13 @@
+error[E0599]: no associated function or constant named `proposed` found for struct `Book` in the current scope
+  --> tests/ui/attributes_enum__test_scopes_can_be_disabled_by_scopes.rs:20:19
+   |
+13 | pub struct Book {
+   | --------------- associated function or constant `proposed` not found for this struct
+...
+20 |     let _ = Book::proposed();
+   |                   ^^^^^^^^ associated function or constant not found in `Book`
+   |
+help: there is a method `is_proposed` with a similar name
+   |
+20 |     let _ = Book::is_proposed();
+   |                   +++

@@ -1,18 +1,9 @@
 //! Migration-name inference.
 //!
-//! Inflection convention (workspace-wide): **`cruet` is used only for
-//! pluralization/singularization** (`to_plural`/`to_singular`), and **`heck` is
-//! used for all case conversion** (snake/Pascal/UpperCamel). The two are NOT
-//! interchangeable and must not be "consolidated" onto one crate: their casing
-//! rules differ on acronyms and digits — e.g. `i32`→`i_32`, `f64`→`f_64`,
-//! `HTTPServer`→`Httpserver` under `cruet` vs `i32`/`f64`/`HttpServer` under
-//! `heck` — which would corrupt generated type names and identifiers.
-//!
-//! The one exception is right here: `guess_migration_type` normalizes the raw
-//! migration *command* name with `cruet`'s snake-casing before splitting it into
-//! `create`/`add`/`to`/... keyword parts. This is deliberate and load-bearing —
-//! it is tuned to the tokens this parser matches; do not swap it for `heck`.
-use cruet::{case::snake::to_snake_case, Inflector};
+//! A name is split into words by `heck`, as every other name a generator takes,
+//! so digits stay with their word: `Item01s` is the table `item01s`.
+use crate::inflect::Inflect;
+use heck::ToSnakeCase;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum MigrationType {
@@ -69,42 +60,74 @@ fn infer_rename(parts: &[&str]) -> MigrationType {
     }
 }
 
+/// `create_join_table_<a>_and_<b>`.
+fn infer_join_table(names: &[&str]) -> MigrationType {
+    let Some(and) = names.iter().position(|&part| part == "and") else {
+        return MigrationType::Empty;
+    };
+    let (first, second) = (&names[..and], &names[and + 1..]);
+    if first.is_empty() || second.is_empty() {
+        return MigrationType::Empty;
+    }
+    MigrationType::CreateJoinTable {
+        table_a: first.join("_").to_singular(),
+        table_b: second.join("_").to_singular(),
+    }
+}
+
+/// A join table migration that names its two tables in the arguments, as in
+/// Rails: `CreateJoinTablePostTag post tag`. Returns them and the fields left,
+/// or `None` when the first two arguments are not the tables of the name.
+pub fn join_table_from_fields<'a>(
+    migration_name: &str,
+    fields: &'a [(String, String)],
+) -> Option<(MigrationType, &'a [(String, String)])> {
+    let name = migration_name.to_snake_case().replace("_and_", "_");
+    let named = name.strip_prefix("create_join_table_")?.to_singular();
+    let ([a, b], rest) = fields.split_first_chunk::<2>()?;
+    // A table has no type; Rails lets an index option follow it.
+    let table = |(name, spec): &(String, String)| {
+        ["", "index", "uniq"]
+            .contains(&spec.as_str())
+            .then(|| name.to_snake_case().to_singular())
+    };
+    let (table_a, table_b) = (table(a)?, table(b)?);
+    // `PostTag` and `PostsTags`, in either order.
+    let is_named =
+        |x: &str, y: &str| named == format!("{x}_{y}") || named == format!("{}_{y}", x.to_plural());
+    (is_named(&table_a, &table_b) || is_named(&table_b, &table_a))
+        .then_some((MigrationType::CreateJoinTable { table_a, table_b }, rest))
+}
+
 pub fn guess_migration_type(migration_name: &str) -> MigrationType {
-    let normalized_name = to_snake_case(migration_name);
+    let normalized_name = migration_name.to_snake_case();
     let parts: Vec<&str> = normalized_name.split('_').collect();
 
+    let table = |words: &[&str]| words.join("_").to_plural();
     match parts.as_slice() {
-        ["create", table_name] => MigrationType::CreateTable {
-            table: table_name.to_plural(),
+        ["create", "join", "table", names @ ..] => infer_join_table(names),
+        ["create", names @ ..] if !names.is_empty() => MigrationType::CreateTable {
+            table: table(names),
         },
-        ["add", _reference_name, "ref", "to", table_name] => MigrationType::AddReference {
-            table: table_name.to_plural(),
+        // The table is what follows the last `to`, as in Rails.
+        ["add", rest @ ..] => match rest.iter().rposition(|&part| part == "to") {
+            Some(to) if to > 0 && to + 1 < rest.len() => {
+                let table = table(&rest[to + 1..]);
+                if to > 1 && rest[to - 1] == "ref" {
+                    MigrationType::AddReference { table }
+                } else {
+                    MigrationType::AddColumns { table }
+                }
+            }
+            _ => MigrationType::Empty,
         },
-        ["add", _column_names @ .., "to", table_name] => MigrationType::AddColumns {
-            table: table_name.to_plural(),
-        },
-        ["remove", _column_names @ .., "from", table_name] => MigrationType::RemoveColumns {
-            table: table_name.to_plural(),
+        ["remove", rest @ ..] => match rest.iter().position(|&part| part == "from") {
+            Some(from) if from > 0 && from + 1 < rest.len() => MigrationType::RemoveColumns {
+                table: table(&rest[from + 1..]),
+            },
+            _ => MigrationType::Empty,
         },
         ["rename", rest @ ..] => infer_rename(rest),
-        ["create", "join", "table", parts @ ..] => parts
-            .iter()
-            .position(|&part| part == "and")
-            .map_or(MigrationType::Empty, |and_index| {
-                let first_parts = &parts[..and_index];
-                let second_parts = &parts[and_index + 1..];
-
-                if first_parts.is_empty() || second_parts.is_empty() {
-                    return MigrationType::Empty;
-                }
-
-                let table_a = first_parts.join("_");
-                let table_b = second_parts.join("_");
-
-                let table_a = table_a.to_singular();
-                let table_b = table_b.to_singular();
-                MigrationType::CreateJoinTable { table_a, table_b }
-            }),
         _ => MigrationType::Empty,
     }
 }
@@ -121,6 +144,32 @@ mod tests {
                 table: "users".to_string(),
             }
         );
+    }
+
+    #[test]
+    fn a_table_of_several_words_or_with_digits_is_read_as_rails_reads_it() {
+        let table = |name: &str| match guess_migration_type(name) {
+            MigrationType::CreateTable { table } => format!("create {table}"),
+            MigrationType::AddColumns { table } => format!("add {table}"),
+            MigrationType::RemoveColumns { table } => format!("remove {table}"),
+            MigrationType::AddReference { table } => format!("ref {table}"),
+            other => format!("{other:?}"),
+        };
+        assert_eq!(table("CreateItem01s"), "create item01s");
+        assert_eq!(table("CreateUserProfiles"), "create user_profiles");
+        assert_eq!(table("AddLine2ToItem01s"), "add item01s");
+        assert_eq!(table("AddHowToToUserProfiles"), "add user_profiles");
+        assert_eq!(table("RemoveAgeFromUserProfiles"), "remove user_profiles");
+        assert_eq!(table("AddUserProfileRefToBlogPosts"), "ref blog_posts");
+        for name in [
+            "Create",
+            "AddToPosts",
+            "AddTitleTo",
+            "RemoveFromPosts",
+            "RemoveTitleFrom",
+        ] {
+            assert_eq!(table(name), "Empty", "{name}");
+        }
     }
 
     #[test]
@@ -265,6 +314,48 @@ mod tests {
         assert_eq!(
             guess_migration_type("CreateJoinTableUsersGroups"),
             MigrationType::Empty
+        );
+    }
+
+    #[test]
+    fn a_join_table_takes_its_tables_from_the_arguments() {
+        let fields = |args: &[(&str, &str)]| -> Vec<(String, String)> {
+            args.iter()
+                .map(|(n, s)| ((*n).to_string(), (*s).to_string()))
+                .collect()
+        };
+        let join = |a: &str, b: &str| MigrationType::CreateJoinTable {
+            table_a: a.to_string(),
+            table_b: b.to_string(),
+        };
+
+        let args = fields(&[("post", ""), ("tag", ""), ("position", "int")]);
+        for name in [
+            "CreateJoinTablePostTag",
+            "CreateJoinTablePostsTags",
+            "CreateJoinTablePostsAndTags",
+            "create_join_table_tag_post",
+        ] {
+            let (kind, rest) = join_table_from_fields(name, &args).expect(name);
+            assert_eq!(kind, join("post", "tag"), "{name}");
+            assert_eq!(rest, &args[2..], "{name}");
+        }
+        let args = fields(&[("user_profiles", ""), ("badge", "uniq")]);
+        assert_eq!(
+            join_table_from_fields("CreateJoinTableUserProfilesBadges", &args).map(|(k, _)| k),
+            Some(join("user_profile", "badge"))
+        );
+
+        // Columns of the join table, not its tables.
+        let args = fields(&[("role", ""), ("note", "")]);
+        assert_eq!(
+            join_table_from_fields("CreateJoinTableUsersAndGroups", &args),
+            None
+        );
+        let args = fields(&[("post", "string"), ("tag", "")]);
+        assert_eq!(
+            join_table_from_fields("CreateJoinTablePostTag", &args),
+            None
         );
     }
 

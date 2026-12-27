@@ -1,0 +1,51 @@
+[package]
+name = "bench-toasty"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+# Path dependency on the clone (HEAD 02c8619, version string 0.11.0 but
+# contains [Unreleased] changes past the crates.io 0.11.0 release).
+toasty = { path = "/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/toasty/crates/toasty", features = ["sqlite", "jiff", "migration"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+toasty-driver-sqlite = { path = "/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/toasty/crates/toasty-driver-sqlite" }
+jiff = "0.2"
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["registry"] }
+
+[[bin]]
+name = "bench-toasty"
+path = "src/main.rs"
+
+[[bin]]
+name = "bench"
+path = "src/bin/bench.rs"
+
+[[example]]
+name = "p1"
+path = "probes/p1.rs"
+[[example]]
+name = "p2"
+path = "probes/p2.rs"
+[[example]]
+name = "p3"
+path = "probes/p3.rs"
+[[example]]
+name = "p4"
+path = "probes/p4.rs"
+[[example]]
+name = "p5"
+path = "probes/p5.rs"
+[[example]]
+name = "p6"
+path = "probes/p6.rs"
+[[example]]
+name = "p7"
+path = "probes/p7.rs"
+[[example]]
+name = "p6b"
+path = "probes/p6b.rs"

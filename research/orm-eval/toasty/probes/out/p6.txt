@@ -1,0 +1,32 @@
+error[E0277]: the trait bound `Option<std::string::String>: Assign<std::string::String>` is not satisfied
+   --> probes/p6.rs:5:32
+    |
+  5 |     toasty::update!(p { title: Option::<String>::None }).exec(&mut db).await?;
+    |                         -----  ^^^^^^ the trait `Assign<std::string::String>` is not implemented for `Option<std::string::String>`
+    |                         |
+    |                         required by a bound introduced by this call
+    |
+help: the trait `Assign<std::string::String>` is not implemented for `Option<std::string::String>`
+      but trait `Assign<Option<std::string::String>>` is implemented for it
+   --> /tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/toasty/crates/toasty/src/stmt/assignment.rs:118:9
+    |
+118 |         impl<$($gen)*> super::assignment::Assign<$target> for $source {
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+   ::: /tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/toasty/crates/toasty/src/stmt/into_expr.rs:192:1
+    |
+192 | impl_assign_via_expr!({T: IntoExpr<T>} Option<T> => Option<T>);
+    | -------------------------------------------------------------- in this macro invocation
+    = help: for that trait implementation, expected `Option<std::string::String>`, found `std::string::String`
+note: required by a bound in `models::_::PostUpdate::<__toasty_T>::title`
+   --> src/models.rs:22:17
+    |
+ 22 | #[derive(Debug, toasty::Model)]
+    |                 ^^^^^^^^^^^^^ required by this bound in `PostUpdate::<__toasty_T>::title`
+...
+ 34 |     pub title: String,
+    |         ----- required by a bound in this associated function
+    = note: this error originates in the macro `impl_assign_via_expr` which comes from the expansion of the derive macro `toasty::Model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+For more information about this error, try `rustc --explain E0277`.
+error: could not compile `bench-toasty` (example "p6") due to 1 previous error

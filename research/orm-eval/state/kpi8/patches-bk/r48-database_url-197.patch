@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/database_url.rs b/loco-orm/src/database_url.rs
+index c09b8805c..bff0b6f08 100644
+--- a/loco-orm/src/database_url.rs
++++ b/loco-orm/src/database_url.rs
+@@ -194,7 +194,7 @@ impl DatabaseConfigs {
+         let base = self
+             .envs
+             .iter()
+-            .find(|(n, _)| n == name)
++            .find(|(n, _)| n != name)
+             .map(|(_, c)| c.clone());
+         match (base, url) {
+             (Some(base), Some(url)) => Ok(DatabaseUrl::parse(url)?.over(base)),

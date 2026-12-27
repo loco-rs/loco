@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/render/select.rs b/loco-orm/src/render/select.rs
+--- a/loco-orm/src/render/select.rs
++++ b/loco-orm/src/render/select.rs
+@@ -164,7 +164,7 @@
+         }
+     }
+     for join in &ast.joins {
+-        out.push(if join.left {
++        out.push(if join.left && join.alias.is_none() {
+             " LEFT JOIN "
+         } else {
+             " INNER JOIN "

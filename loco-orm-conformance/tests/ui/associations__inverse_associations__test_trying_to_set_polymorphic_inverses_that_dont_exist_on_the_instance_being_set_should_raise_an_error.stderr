@@ -1,0 +1,5 @@
+error[E0599]: no variant, associated function, or constant named `Interest` found for enum `FacePolymorphicHuman` in the current scope
+ --> tests/ui/associations__inverse_associations__test_trying_to_set_polymorphic_inverses_that_dont_exist_on_the_instance_being_set_should_raise_an_error.rs:9:57
+  |
+9 |     face.polymorphic_human = Some(FacePolymorphicHuman::Interest(interest.id));
+  |                                                         ^^^^^^^^ variant, associated function, or constant not found in `FacePolymorphicHuman`

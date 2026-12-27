@@ -1,0 +1,4 @@
+{
+  "set": "bad_posts",
+  "error": "ActiveRecord::StatementInvalid: Could not find table 'bad_posts'"
+}

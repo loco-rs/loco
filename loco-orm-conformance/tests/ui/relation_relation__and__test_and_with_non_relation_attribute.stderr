@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/relation_relation__and__test_and_with_non_relation_attribute.rs:21:23
+   |
+21 |     Post::query().and(("id", 123))
+   |                   --- ^^^^^^^^^^^ expected `Query<Post, _, _>`, found `(&str, {integer})`
+   |                   |
+   |                   arguments to this method are incorrect
+   |
+   = note: expected struct `loco_orm::Query<Post, _, _>`
+               found tuple `(&str, {integer})`
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query/merge.rs
+   |
+   |     pub fn and<S2, L2>(self, other: Query<M, S2, L2>) -> Self {
+   |            ^^^

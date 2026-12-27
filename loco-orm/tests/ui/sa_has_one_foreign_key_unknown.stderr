@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `inexistent_foreign_key` found for struct `Account` in the current scope
+  --> tests/ui/sa_has_one_foreign_key_unknown.rs:7:43
+   |
+ 7 | #[has_one(account: Account, foreign_key = inexistent_foreign_key)]
+   |                                           ^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Account`
+...
+13 | pub struct Account {
+   | ------------------ associated function or constant `inexistent_foreign_key` not found for this struct

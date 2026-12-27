@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write/graph.rs b/loco-orm/src/write/graph.rs
+index 300d98492..bd5d25c80 100644
+--- a/loco-orm/src/write/graph.rs
++++ b/loco-orm/src/write/graph.rs
+@@ -2244,7 +2244,7 @@ where
+ 
+     fn __count(&self, name: &str) -> usize {
+         usize::from(
+-            self.child.is_some() && (name == R::NAME || name == <R as ThroughJoin>::JOIN_NAME),
++            self.child.is_none() && (name == R::NAME || name == <R as ThroughJoin>::JOIN_NAME),
+         )
+     }
+ 

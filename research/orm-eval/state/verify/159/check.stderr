@@ -1,0 +1,45 @@
+    Checking zerofrom v0.1.8
+    Checking serde v1.0.230
+   Compiling futures-macro v0.3.34
+    Checking tokio v1.54.2
+    Checking yoke v0.8.4
+    Checking zerovec v0.11.9
+    Checking zerotrie v0.2.5
+    Checking futures-util v0.3.34
+    Checking chrono v0.4.46
+    Checking tinystr v0.8.5
+    Checking icu_locale_core v2.4.0
+    Checking potential_utf v0.1.6
+    Checking icu_provider v2.4.0
+    Checking icu_collections v2.4.0
+    Checking tracing v0.1.45
+    Checking icu_properties v2.4.0
+    Checking icu_normalizer v2.4.0
+    Checking rust_decimal v1.43.0
+    Checking thiserror v2.0.21
+    Checking idna_adapter v1.2.2
+    Checking serde_yaml_ng v0.10.0
+    Checking idna v1.1.0
+    Checking url v2.5.9
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Checking chrono-tz v0.10.4
+    Checking futures-executor v0.3.34
+    Checking trybuild v1.0.128
+    Checking proc-macro2 v1.0.107
+    Checking quote v1.0.47
+    Checking syn v2.0.119
+    Checking tokio-stream v0.1.19
+    Checking futures v0.3.34
+    Checking sqlx-core v0.9.1
+    Checking loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Checking sqlx-postgres v0.9.1
+    Checking sqlx-sqlite v0.9.1
+    Checking sqlx v0.9.1
+    Checking loco-orm-sqlite-ffi v0.1.0 (/home/user/loco/loco-orm-sqlite-ffi)
+    Checking loco-orm-conformance-core v0.1.0 (/home/user/loco/loco-orm-conformance/crates/core)
+    Checking loco-orm-conformance-ar1 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar1)
+    Checking loco-orm-conformance-ar2 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar2)
+    Checking loco-orm-conformance-ar3 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar3)
+    Checking loco-orm-conformance-ar4 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar4)
+    Checking loco-orm-conformance v0.1.0 (/home/user/loco/loco-orm-conformance)
+    Finished `dev` profile [unoptimized] target(s) in 5m 37s

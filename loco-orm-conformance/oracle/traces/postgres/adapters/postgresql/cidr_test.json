@@ -1,0 +1,209 @@
+{
+  "file": "test/cases/adapters/postgresql/cidr_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/cidr_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::CidrTest#test_casting_does_nothing_with_non-IPAddr_objects",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::CidrTest",
+      "name": "test_casting_does_nothing_with_non-IPAddr_objects",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/cidr_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::CidrTest#test_changed?_with_nil_values",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::CidrTest",
+      "name": "test_changed?_with_nil_values",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/cidr_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::CidrTest#test_type_casting_IPAddr_for_database",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::CidrTest",
+      "name": "test_type_casting_IPAddr_for_database",
+      "line": 10,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "255.0.0.0/8",
+          "value": "255.0.0.0/8",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "127.0.0.1/32",
+          "value": "127.0.0.1/32",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

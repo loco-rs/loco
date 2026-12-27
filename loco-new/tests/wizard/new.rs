@@ -19,23 +19,6 @@ use loco::{
     OS,
 };
 
-// #[cfg(feature = "test-wizard")]
-// #[rstest::rstest]
-// fn test_all_combinations(
-//     #[values(DBOption::None, DBOption::Sqlite)] db: DBOption,
-//     #[values(
-//         BackgroundOption::Async,
-//         BackgroundOption::Queue,
-//         BackgroundOption::Blocking,
-//         BackgroundOption::None
-//     )]
-//     background: BackgroundOption,
-//     #[values(AssetsOption::Serverside, AssetsOption::Clientside,
-// AssetsOption::None)]     asset: AssetsOption,
-// ) {
-//     test_combination(db, background, asset, true);
-// }
-
 // when running locally set LOCO_DEV_MODE_PATH=<to local loco path>
 #[rstest::rstest]
 // Serialized: every combo builds into one shared CARGO_TARGET_DIR (see
@@ -58,6 +41,9 @@ use loco::{
     AssetsOption::Clientside,
     BackgroundOption::QueueSqlite
 )]
+// Inertia pages, without and with a database
+#[case(DBOption::None, AssetsOption::Inertia, BackgroundOption::Async)]
+#[case(DBOption::Sqlite, AssetsOption::Inertia, BackgroundOption::Async)]
 fn test_starter_combinations(
     #[case] db: DBOption,
     #[case] asset: AssetsOption,
@@ -82,23 +68,45 @@ fn test_embedded_assets_serverside_builds() {
     );
 }
 
-/// Guarantees one combination at a time, whatever the attributes expand to.
-///
-/// Every combination builds an app named `test-loco-template` with a
-/// `migration v0.1.0` beside it into one shared `CARGO_TARGET_DIR`, so two
-/// combinations running at once write the same artifact filenames. `#[serial]`
-/// is supposed to prevent that, but it is propagated onto rstest's generated
-/// cases by attribute expansion — and it demonstrably did not hold: a matrix
-/// run caught app `E9B4V` running `Compiling migration v0.1.0` in the middle of
-/// app `MJHmN`'s doctest phase, and that doctest then died on
-/// `extern location for migration does not exist` because its rlib had been
-/// replaced underneath it. The case passes alone.
-///
-/// An explicit lock does not care how the attributes expanded. Poisoning is
-/// ignored on purpose: a panicking combination has already failed and reported,
-/// and turning that into a cascade of poisoned-lock failures in every later
-/// combination would bury the one real error.
-static ONE_COMBINATION_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// Cargo warns on every build about a profile that names a package the app does
+/// not have.
+#[rstest::rstest]
+#[case(DBOption::None)]
+#[case(DBOption::Sqlite)]
+#[case(DBOption::Postgres)]
+fn every_profile_names_a_package_of_the_app(#[case] db: DBOption) {
+    let dir = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+    let selections = wizard::Selections {
+        db,
+        background: BackgroundOption::Async,
+        asset: AssetsOption::None,
+    };
+    let mut settings = settings::Settings::from_wizard("profiles", &selections, OS::default());
+    if std::env::var_os("LOCO_DEV_MODE_PATH").is_none() {
+        settings.loco_version_text = format!(
+            r#"version="*", path="{}""#,
+            concat!(env!("CARGO_MANIFEST_DIR"), "/..").replace('\\', "/")
+        );
+    }
+    let files = FileSystem::new(&PathBuf::from("base_template"), &dir.root);
+    Generator::new(Arc::new(files), settings).run().unwrap();
+
+    // The plan of the build, warnings included, without building.
+    let plan = cmd!("cargo", "build", "--unit-graph", "-Zunstable-options")
+        .dir(&dir.root)
+        .env("RUSTC_BOOTSTRAP", "1")
+        .stdout_null()
+        .stderr_capture()
+        .unchecked()
+        .run()
+        .unwrap();
+    let messages = String::from_utf8_lossy(&plan.stderr);
+    assert!(plan.status.success(), "{messages}");
+    assert!(
+        !messages.contains("did not match any packages"),
+        "{messages}"
+    );
+}
 
 fn test_combination(
     db: DBOption,
@@ -107,9 +115,7 @@ fn test_combination(
     test_generator: bool,
     embedded_assets: bool,
 ) {
-    let _serialized = ONE_COMBINATION_AT_A_TIME
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _serialized = super::one_at_a_time();
 
     let test_dir = tree_fs::TreeBuilder::default().drop(true);
 
@@ -132,33 +138,31 @@ fn test_combination(
         settings::Settings::from_wizard("test-loco-template", &wizard_selection, OS::default())
     };
 
+    // Resolve `loco-rs` from this checkout unless the caller points elsewhere
+    // with `LOCO_DEV_MODE_PATH`, so a run never falls back to crates.io.
+    let mut settings = settings;
+    if std::env::var_os("LOCO_DEV_MODE_PATH").is_none() {
+        settings.loco_version_text = format!(
+            r#"version="*", path="{}""#,
+            concat!(env!("CARGO_MANIFEST_DIR"), "/..").replace('\\', "/")
+        );
+    }
+
     let res = Generator::new(Arc::new(executor), settings.clone()).run();
     assert!(res.is_ok());
 
     let mut env_map: HashMap<_, _> = std::env::vars().collect();
     env_map.insert("RUSTFLAGS".into(), "-D warnings".into());
+    // This repository raises it for its own tests; an app has the default.
+    env_map.remove("RUST_MIN_STACK");
     env_map.insert("DB_CONNECT_TIMEOUT".into(), "2000".into());
     env_map.insert("DB_IDLE_TIMEOUT".into(), "2000".into());
-    // Build every generated app into ONE shared, persistent target dir instead
-    // of a fresh multi-GB `target/` inside each (ephemeral) tree_fs dir. This
-    // keeps the dependency build cache warm across combos (loco-rs is compiled
-    // once, not per-combo) and — crucially — means an aborted/killed run leaks
-    // only small source temp dirs, never gigabytes of build artifacts. The
-    // combos run sequentially, so the shared target dir sees no concurrent use.
-    //
-    // Exception: `embedded_assets` locates the application by walking up from
-    // `OUT_DIR` to a directory named `target`, so a relocated target dir makes
-    // it embed nothing. That combo builds in-tree instead — see
-    // `build/embedded_assets.rs::find_app_directory`.
-    if !embedded_assets {
-        let shared_target = std::env::temp_dir().join("loco-new-wizard-target");
-        env_map.insert(
-            "CARGO_TARGET_DIR".into(),
-            shared_target.to_string_lossy().into_owned(),
-        );
-    } else {
-        env_map.remove("CARGO_TARGET_DIR");
-    }
+    env_map.insert("CARGO_INCREMENTAL".into(), "0".into());
+    env_map.insert("CARGO_PROFILE_DEV_DEBUG".into(), "0".into());
+    env_map.insert(
+        "CARGO_TARGET_DIR".into(),
+        super::shared_target().to_string_lossy().into_owned(),
+    );
 
     let test_dir_root = test_dir.root.clone();
     let tester = Tester {
@@ -173,6 +177,12 @@ fn test_combination(
     tester
         .run_test()
         .expect("run test after create new project");
+
+    // The skill files that describe the app are templates here and written from
+    // the compiled app by `cargo loco skills`: both have to say the same.
+    tester
+        .run_skills_check()
+        .expect("the shipped skill files describe the new project");
 
     // Compiling is not the same as running. Boot the app and make it answer.
     //
@@ -195,11 +205,13 @@ fn test_combination(
                 ("DATABASE_URL", &db_url),
                 ("QUEUE_URL", &queue_url),
                 ("REDIS_URL", "redis://127.0.0.1"),
-                ("JWT_SECRET", "test-secret-not-a-real-one"),
-                ("HOST", "http://127.0.0.1"),
+                ("JWT_SECRET", "Zk3v9QmT1xR7cW5pLb8nHs2yUd6fGj4a"),
+                ("SESSION_SECRET", "Vq8dN2rXe5tYh7uJk1mCz9wBs4gLp6fA"),
+                ("HOST", "https://example.com"),
                 ("MAILER_HOST", "localhost"),
                 ("MAILER_USER", "test"),
                 ("MAILER_PASSWORD", "test"),
+                ("SUPPORT_EMAIL", "support@example.com"),
             ],
             &[],
         );
@@ -215,8 +227,8 @@ fn test_combination(
         // Generate Scheduler
         tester.run_generate(&vec!["scheduler"]);
 
-        // Generate Worker (background workers are always enabled)
-        tester.run_generate(&vec!["worker", "cleanup"]);
+        // Generate a job (background jobs are always enabled)
+        tester.run_generate(&vec!["job", "cleanup"]);
 
         if settings.mailer {
             // Generate Mailer
@@ -300,41 +312,67 @@ fn test_combination(
             // returned 401 while claiming 200), and a paginated page envelope
             // (the tutorial showed a bare array).
             if asset != AssetsOption::Clientside {
-                tester.run_boot(
-                    "development",
-                    &[],
-                    &[
+                let routes = if asset == AssetsOption::Inertia {
+                    // A visitor is sent to sign in; the public pages answer
+                    // with the page object in the HTML.
+                    [
+                        RouteCheck {
+                            path: "/movies_apis",
+                            accept: "text/html",
+                            status: 303,
+                            body_contains: &[],
+                        },
+                        RouteCheck {
+                            path: "/public_notes",
+                            accept: "text/html",
+                            status: 200,
+                            // `/` is escaped in the page object.
+                            body_contains: &[
+                                r#""component":"public_notes\/Index""#,
+                                "\"results\"",
+                                "\"total_items\"",
+                            ],
+                        },
+                    ]
+                } else {
+                    [
                         RouteCheck {
                             path: "/api/movies_apis",
+                            accept: "*/*",
                             status: 401,
                             body_contains: &[],
                         },
                         RouteCheck {
                             path: "/api/public_notes",
+                            accept: "*/*",
                             status: 200,
                             body_contains: &[
-                                "\"items\"",
+                                "\"results\"",
+                                "\"pagination\"",
                                 "\"page\"",
                                 "\"page_size\"",
                                 "\"total_pages\"",
                                 "\"total_items\"",
                             ],
                         },
-                    ],
-                );
+                    ]
+                };
+                tester.run_boot("development", &[], &routes);
             }
         }
     }
 }
 
-#[test]
-fn embedded_assets_with_clientside_is_rejected() {
+#[rstest::rstest]
+fn embedded_assets_with_a_frontend_is_rejected(
+    #[values(AssetsOption::Clientside, AssetsOption::Inertia)] asset: AssetsOption,
+) {
     let sel = wizard::Selections {
         db: DBOption::None,
         background: BackgroundOption::Async,
-        asset: AssetsOption::Clientside,
+        asset,
     };
-    // embedded requested with clientside must be an error
+    // embedded requested with a frontend must be an error
     assert!(settings::Settings::from_wizard_checked(
         "x",
         &sel,
@@ -353,7 +391,7 @@ fn embedded_assets_serverside_enables_feature() {
     };
     let s = settings::Settings::from_wizard_checked("x", &sel, OS::default(), true)
         .expect("serverside+embedded is valid");
-    assert!(s.features.names.contains(&"embedded_assets".to_string()));
+    assert!(s.features.names.contains(&"embedded-assets".to_string()));
 }
 
 // Regression: a fully flag-driven (non-interactive) `loco new ... --assets
@@ -481,12 +519,12 @@ fn process_is_alive(pid: u32) -> bool {
 /// client and TLS stack; "did this return 200 over loopback" needs neither.
 /// The body comes back raw — callers only ever substring-match it, so response
 /// framing (`content-length` or chunked) does not have to be interpreted.
-fn http_get(port: u16, path: &str) -> std::io::Result<(u16, String)> {
+fn http_get(port: u16, path: &str, accept: &str) -> std::io::Result<(u16, String)> {
     let mut stream = TcpStream::connect(("127.0.0.1", port))?;
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
     write!(
         stream,
-        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nAccept: {accept}\r\nConnection: close\r\n\r\n"
     )?;
 
     let mut response = Vec::new();
@@ -510,13 +548,15 @@ fn http_get(port: u16, path: &str) -> std::io::Result<(u16, String)> {
 }
 
 fn http_status(port: u16, path: &str) -> std::io::Result<u16> {
-    http_get(port, path).map(|(status, _)| status)
+    http_get(port, path, "*/*").map(|(status, _)| status)
 }
 
-/// One assertion about a booted app's HTTP surface: the path to request, the
+/// One assertion about a booted app's HTTP surface: the request, the
 /// status it must answer, and substrings its body must contain.
 struct RouteCheck<'a> {
     path: &'a str,
+    /// The `Accept` header: a browser asks for `text/html`.
+    accept: &'a str,
     status: u16,
     body_contains: &'a [&'a str],
 }
@@ -528,6 +568,12 @@ struct Tester {
 
 impl Tester {
     fn run_clippy(&self) -> Result<Output, std::io::Error> {
+        // What the app's own CI and the agent skill ask for: no warning at all,
+        // unknown lints of an older toolchain included.
+        cmd!("cargo", "clippy", "--all-targets", "--", "-D", "warnings")
+            .full_env(&self.env_map)
+            .dir(&self.dir)
+            .run()?;
         cmd!(
             "cargo",
             "clippy",
@@ -547,6 +593,13 @@ impl Tester {
         // .stderr_null()
         .dir(&self.dir)
         .run()
+    }
+
+    fn run_skills_check(&self) -> Result<Output, std::io::Error> {
+        cmd!("cargo", "loco", "skills", "--check")
+            .full_env(&self.env_map)
+            .dir(&self.dir)
+            .run()
     }
 
     fn run_test(&self) -> Result<Output, std::io::Error> {
@@ -666,7 +719,7 @@ impl Tester {
 
         let route_results: Vec<_> = routes
             .iter()
-            .map(|check| (check, http_get(port, check.path)))
+            .map(|check| (check, http_get(port, check.path, check.accept)))
             .collect();
 
         let _ = server.kill();

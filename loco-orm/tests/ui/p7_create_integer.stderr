@@ -1,0 +1,25 @@
+error[E0277]: column `post::__names::created_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>` and NOT NULL; it cannot take `{integer}`
+ --> tests/ui/p7_create_integer.rs:5:29
+  |
+5 |     let _ = Post::new().set(Post::created_at, 5);
+  |                         --- ^^^^^^^^^^^^^^^^ expected a `chrono::datetime::DateTime<chrono::offset::utc::Utc>` value
+  |                         |
+  |                         required by a bound introduced by this call
+  |
+  = help: the trait `loco_orm::expr::Value<post::__names::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
+  = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+            `f32` implements `loco_orm::expr::Value<X, f32>`
+            `f64` implements `loco_orm::expr::Value<X, f64>`
+            `i16` implements `loco_orm::expr::Value<X, i16>`
+            `i32` implements `loco_orm::expr::Value<X, i32>`
+            `i64` implements `loco_orm::expr::Value<X, i64>`
+  = note: required for `{integer}` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<Post, post::__names::created_at, 0, 6>, NotNull, ()>`
+  = note: required for `loco_orm::col::Col<Post, post::__names::created_at, 0, 6>` to implement `loco_orm::write::SetKey<Post, {integer}, ((),)>`
+note: required by a bound in `loco_orm::Build::<M>::set`
+ --> src/write/build.rs
+  |
+  |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+  |            --- required by a bound in this associated function
+  |     where
+  |         K: SetKey<M, V, W>,
+  |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`

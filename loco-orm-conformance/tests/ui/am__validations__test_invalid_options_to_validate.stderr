@@ -1,0 +1,5 @@
+error: `#[model(validate(..))]` takes `with = f`, `on = ..`, `when = ..` and `unless = ..`
+ --> tests/ui/am__validations__test_invalid_options_to_validate.rs:5:57
+  |
+5 | #[model(primary_key = none, validate(with = title_rule, presence = true))]
+  |                                                         ^^^^^^^^

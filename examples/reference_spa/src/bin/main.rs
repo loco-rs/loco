@@ -1,8 +1,6 @@
-use loco_rs::cli;
-use migration::Migrator;
-use reference_spa::app::App;
+use reference_spa::app;
 
 #[tokio::main]
 async fn main() -> loco_rs::Result<()> {
-    cli::main::<App, Migrator>().await
+    app::main().await
 }

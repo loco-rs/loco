@@ -1,0 +1,21 @@
+source = "activerecord/test/cases/associations/a_test.rb"
+area = "associations"
+scope = "in"
+
+[[test]]
+id = "associations__a__test_p1"
+src = "associations/a_test.rb:3"
+area = "associations"
+status = "port"
+
+[[test]]
+id = "associations__a__test_p2"
+src = "associations/a_test.rb:6"
+area = "associations"
+status = "port"
+
+[[test]]
+id = "associations__a__test_u1"
+src = "associations/a_test.rb:9"
+area = "associations"
+status = "untriaged"

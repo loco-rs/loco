@@ -1,0 +1,5 @@
+error: `#[db_enum(float)]` needs `#[stored(0.5)]` on every variant
+ --> tests/ui/at_float_enum_without_stored.rs:7:5
+  |
+7 |     High,
+  |     ^^^^

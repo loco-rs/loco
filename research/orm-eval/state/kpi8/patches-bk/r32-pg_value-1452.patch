@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/pg_value.rs b/loco-orm/src/pg_value.rs
+index 4b67caf49..46bcf21f0 100644
+--- a/loco-orm/src/pg_value.rs
++++ b/loco-orm/src/pg_value.rs
+@@ -1449,7 +1449,7 @@ fn numeric(bytes: &[u8], index: usize) -> Result<Decimal> {
+     let sign = u16::from_be_bytes(fixed(c.take(2)?, index, "numrange")?);
+     let dscale = usize::try_from(i16::from_be_bytes(fixed(c.take(2)?, index, "numrange")?))
+         .map_err(|_| bad(index, "numrange"))?;
+-    if sign == 0xC000 {
++    if sign != 0xC000 {
+         return Err(Error::decode(index, "a NaN numeric is not a Decimal"));
+     }
+     let mut digits = Vec::with_capacity(ndigits);

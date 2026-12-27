@@ -1,0 +1,170 @@
+    Updating crates.io index
+     Locking 697 packages to latest Rust 1.94 compatible versions
+      Adding argon2 v0.5.3 (available: v0.6.0)
+      Adding axum-extra v0.10.3 (available: v0.12.6)
+      Adding axum-test v17.3.0 (available: v21.1.0)
+      Adding base64 v0.22.1 (available: v0.23.1)
+      Adding generic-array v0.14.7 (available: v0.14.9)
+      Adding hmac v0.12.1 (available: v0.13.0)
+      Adding matchit v0.8.4 (available: v0.8.6)
+      Adding notify v8.2.2 (available: v9.0.0)
+      Adding opendal v0.58.2 (available: v0.59.5)
+      Adding rand v0.9.5 (available: v0.10.4)
+      Adding requestty v0.5.0 (available: v0.7.0)
+      Adding reqwest v0.12.28 (available: v0.13.5)
+      Adding rstest v0.26.1 (available: v0.29.1)
+      Adding scraper v0.25.0 (available: v0.29.0)
+      Adding serial_test v3.5.0 (available: v4.0.1)
+      Adding sha2 v0.10.9 (available: v0.11.3)
+      Adding syn v2.0.119 (available: v3.0.10)
+      Adding tabled v0.21.0 (available: v0.22.0)
+      Adding testcontainers v0.27.3 (available: v0.28.0)
+      Adding tower-http v0.6.11 (available: v0.7.1)
+      Adding ulid v1.2.1 (available: v3.0.0)
+      Adding validator v0.20.0 (available: v0.21.0)
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+    Checking stable_deref_trait v1.2.1
+   Compiling libc v0.2.191
+   Compiling serde_core v1.0.229
+    Checking cfg-if v1.0.5
+    Checking typenum v1.20.1
+    Checking hybrid-array v0.4.15
+   Compiling syn v3.0.10
+    Checking smallvec v1.16.6
+    Checking writeable v0.6.4
+    Checking utf_types v1.0.0
+   Compiling autocfg v1.5.1
+    Checking litemap v0.8.3
+   Compiling num-traits v0.2.19
+    Checking utf8_iter v1.1.0
+    Checking pin-project-lite v0.2.19
+   Compiling icu_normalizer_data v2.4.0
+   Compiling icu_properties_data v2.4.0
+    Checking cmov v0.5.4
+    Checking futures-core v0.3.34
+    Checking ctutils v0.4.8
+    Checking block-buffer v0.12.1
+    Checking crypto-common v0.2.2
+   Compiling serde v1.0.229
+   Compiling zmij v1.0.23
+    Checking memchr v2.8.3
+    Checking scopeguard v1.2.0
+    Checking lock_api v0.4.14
+    Checking digest v0.11.3
+   Compiling serde_json v1.0.154
+   Compiling parking_lot_core v0.9.12
+    Checking futures-sink v0.3.34
+   Compiling syn v2.0.119
+   Compiling crossbeam-utils v0.8.23
+    Checking equivalent v1.0.3
+   Compiling rust_decimal v1.43.0
+    Checking itoa v1.0.19
+    Checking cpufeatures v0.3.1
+    Checking mio v1.2.5
+   Compiling synstructure v0.14.0
+    Checking socket2 v0.6.5
+    Checking once_cell v1.21.4
+    Checking futures-task v0.3.34
+    Checking foldhash v0.2.0
+    Checking slab v0.4.12
+    Checking allocator-api2 v0.2.22
+    Checking futures-io v0.3.34
+    Checking bytes v1.12.2
+    Checking arrayvec v0.7.9
+   Compiling thiserror v2.0.21
+    Checking percent-encoding v2.3.2
+   Compiling find-msvc-tools v0.1.17
+    Checking iana-time-zone v0.1.65
+   Compiling shlex v2.0.1
+    Checking chrono v0.4.45
+   Compiling cc v1.13.0
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+    Checking zerofrom v0.1.8
+   Compiling zerovec-derive v0.11.7
+   Compiling displaydoc v0.2.7
+    Checking yoke v0.8.4
+   Compiling serde_derive v1.0.229
+   Compiling tokio-macros v2.7.2
+    Checking zerovec v0.11.9
+    Checking zerotrie v0.2.5
+   Compiling tracing-attributes v0.1.31
+    Checking tokio v1.54.1
+    Checking tinystr v0.8.5
+    Checking icu_locale_core v2.4.0
+    Checking potential_utf v0.1.6
+    Checking icu_collections v2.4.0
+    Checking icu_provider v2.4.0
+    Checking icu_properties v2.4.0
+    Checking icu_normalizer v2.4.0
+   Compiling thiserror-impl v2.0.21
+    Checking idna_adapter v1.2.2
+    Checking idna v1.1.0
+    Checking form_urlencoded v1.2.3
+    Checking hashbrown v0.16.1
+    Checking futures-util v0.3.34
+    Checking tracing-core v0.1.36
+    Checking parking_lot v0.12.5
+    Checking rand_core v0.10.1
+    Checking hashbrown v0.17.2
+   Compiling pkg-config v0.3.34
+    Checking parking v2.2.1
+   Compiling vcpkg v0.2.15
+    Checking crc-catalog v2.5.0
+    Checking log v0.4.35
+    Checking uuid v1.29.3
+   Compiling getrandom v0.4.3
+    Checking tracing v0.1.44
+    Checking crc v3.4.0
+    Checking tokio-stream v0.1.19
+   Compiling libsqlite3-sys v0.40.0
+    Checking event-listener v5.4.2
+    Checking indexmap v2.14.2
+    Checking crossbeam-queue v0.3.14
+    Checking futures-intrusive v0.5.0
+    Checking hashlink v0.11.1
+    Checking url v2.5.9
+    Checking sha2 v0.11.3
+    Checking either v1.19.0
+    Checking tinyvec v1.13.3
+    Checking base64 v0.22.1
+    Checking sqlx-core v0.9.1
+    Checking chacha20 v0.10.2
+    Checking unicode-normalization v0.1.26
+    Checking atoi v2.0.0
+    Checking futures-channel v0.3.34
+    Checking hmac v0.13.0
+    Checking spin v0.9.9
+    Checking unicode-bidi v0.3.18
+    Checking unicode-properties v0.1.5
+    Checking flume v0.12.0
+    Checking hkdf v0.13.0
+    Checking rand v0.10.4
+    Checking stringprep v0.1.5
+    Checking futures-executor v0.3.34
+    Checking md-5 v0.11.0
+    Checking whoami v2.1.3
+    Checking winnow v1.0.5
+    Checking byteorder v1.5.1
+    Checking bitflags v2.13.2
+    Checking hex v0.4.3
+    Checking dotenvy v0.15.7
+    Checking toml_parser v1.1.7+spec-1.1.0
+    Checking toml_datetime v1.1.3+spec-1.1.0
+    Checking sqlx-postgres v0.9.1
+    Checking serde_spanned v1.1.3
+    Checking toml_writer v1.2.0+spec-1.1.0
+   Compiling target-tuple v1.0.2
+    Checking toml v1.2.3+spec-1.1.0
+    Checking sea-query v1.0.2
+   Compiling loco-orm-macros v0.1.0 (/home/user/verify-wt/loco-orm-macros)
+    Checking termcolor v1.4.1
+    Checking glob v0.3.4
+    Checking trybuild v1.0.126
+    Checking sqlx-sqlite v0.9.1
+    Checking sqlx v0.9.1
+    Checking loco-orm v0.1.0 (/home/user/verify-wt/loco-orm)
+    Checking loco-orm-conformance v0.1.0 (/home/user/verify-wt/loco-orm-conformance)
+    Finished `dev` profile [unoptimized] target(s) in 1m 30s

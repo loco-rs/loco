@@ -1,0 +1,18 @@
+error[E0599]: the method `destroy` exists for struct `loco_orm::Build<Client>`, but its trait bounds were not satisfied
+  --> tests/ui/persistence_persistence__test_delete_new_record.rs:13:67
+   |
+13 |     Client::new().set(Client::name, Some("37signals".to_owned())).destroy(db).await
+   |                                                                   ^^^^^^^ method cannot be called on `loco_orm::Build<Client>` due to unsatisfied trait bounds
+   |
+  ::: $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   | pub struct Build<M> {
+   | ------------------- doesn't satisfy `loco_orm::Build<Client>: Keyed` or `loco_orm::Build<Client>: Record`
+   |
+   = note: the following trait bounds were not satisfied:
+           `loco_orm::Build<Client>: Keyed`
+           which is required by `loco_orm::Build<Client>: Record`
+           `&loco_orm::Build<Client>: Keyed`
+           which is required by `&loco_orm::Build<Client>: Record`
+           `&mut loco_orm::Build<Client>: Keyed`
+           which is required by `&mut loco_orm::Build<Client>: Record`

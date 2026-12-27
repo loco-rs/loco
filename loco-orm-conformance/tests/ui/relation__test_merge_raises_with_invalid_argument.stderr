@@ -1,0 +1,23 @@
+error[E0277]: `bool` cannot be merged into this query
+ --> tests/ui/relation__test_merge_raises_with_invalid_argument.rs:8:33
+  |
+8 |     let _ = Post::query().merge(true);
+  |                           ----- ^^^^ expected a query over the same model
+  |                           |
+  |                           required by a bound introduced by this call
+  |
+  = help: the trait `loco_orm::query::merge::MergedInto<loco_orm_conformance::ar::assoc::r1::Post, loco_orm_conformance::ar::assoc::r1::Post, ()>` is not implemented for `bool`
+  = note: `merge` takes a `Query` or a `ReadonlyQuery`; `merge_joined` takes a query over a joined model
+help: the following other types implement trait `loco_orm::query::merge::MergedInto<M, S, L>`
+ --> $WORKSPACE/loco-orm/src/query/merge.rs
+  |
+  | impl<M: Model, S, L: LoadJoin<L2>, S2, L2> MergedInto<M, S, L> for Query<M, S2, L2> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Query<M, S2, L2>`
+...
+  | impl<M: Model, S, L: LoadJoin<L2>, S2, L2> MergedInto<M, S, L> for ReadonlyQuery<M, S2, L2> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::query::readonly::ReadonlyQuery<M, S2, L2>`
+note: required by a bound in `loco_orm::query::merge::<impl Query<M, S, L>>::merge`
+ --> $WORKSPACE/loco-orm/src/query/merge.rs
+  |
+  |     pub fn merge<O: MergedInto<M, S, L>>(self, other: O) -> O::Out {
+  |                     ^^^^^^^^^^^^^^^^^^^ required by this bound in `loco_orm::query::merge::<impl Query<M, S, L>>::merge`

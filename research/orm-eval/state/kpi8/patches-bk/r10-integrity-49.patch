@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/integrity.rs b/loco-orm/src/integrity.rs
+index 7f7225716..436c6cb06 100644
+--- a/loco-orm/src/integrity.rs
++++ b/loco-orm/src/integrity.rs
+@@ -46,7 +46,7 @@ where
+                         .await?;
+                 }
+             } else {
+-                switched = false;
++                switched = true;
+             }
+         }
+         Dialect::Sqlite => {

@@ -23,25 +23,29 @@ export function List() {
         <thead>
           <tr>
             <th>Title</th>
+            <th>Content</th>
             <th>Status</th>
             <th>Price</th>
+            <th>Published at</th>
             <th>Actions</th>
           </tr>
         </thead>
         <tbody>
-          {data?.items.map((post) => (
-            <tr key={post.id}>
+          {data?.results.map((item) => (
+            <tr key={item.id}>
               <td>
-                <Link to={`/posts/${post.id}`}>{post.title}</Link>
+                <Link to={`/posts/${item.id}`}>{item.title}</Link>
               </td>
-              <td>{post.status}</td>
-              <td>{post.price}</td>
+              <td>{item.content}</td>
+              <td>{item.status}</td>
+              <td>{item.price}</td>
+              <td>{item.published_at}</td>
               <td>
-                <Link to={`/posts/${post.id}/edit`}>Edit</Link>{" "}
+                <Link to={`/posts/${item.id}/edit`}>Edit</Link>{" "}
                 <button
                   type="button"
                   disabled={removePost.isPending}
-                  onClick={() => removePost.mutate(post.id)}
+                  onClick={() => removePost.mutate(item.id)}
                 >
                   Delete
                 </button>

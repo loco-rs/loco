@@ -5,7 +5,7 @@
 // Only authors with an entry in the `authors` collection get a page here —
 // `getStaticPaths` iterates that collection, so slugs referenced by posts
 // but with no author file (e.g. `antonio-souza` on deploy-aws.md) never
-// get a page. That matches the blog byline (Task 2), which renders those
+// get a page. That matches the blog byline, which renders those
 // as plain, unlinked text for the same reason.
 import { getCollection, render } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';

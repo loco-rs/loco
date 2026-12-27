@@ -1,0 +1,5 @@
+error: `on(..)` takes `prefix = true | "text"`, `suffix = true | "text"`, `scopes = false` and `instance_methods = false`
+ --> tests/ui/attributes_enum__test_default_is_invalid_in_the_new_api.rs:6:33
+  |
+6 | #[db_enum(int, on(Book::status, _default = "published"))]
+  |                                 ^^^^^^^^

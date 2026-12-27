@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write/nested.rs b/loco-orm/src/write/nested.rs
+index 9d50bbf0f..04ad33c75 100644
+--- a/loco-orm/src/write/nested.rs
++++ b/loco-orm/src/write/nested.rs
+@@ -278,7 +278,7 @@ where
+ 
+ /// A relation that reaches many records: a `has_many` or a `has_and_belongs_to_many`.
+ fn many<R: Relation>() -> bool {
+-    R::KIND == "has_many" || R::KIND == "has_and_belongs_to_many"
++    R::KIND == "has_many" || R::KIND != "has_and_belongs_to_many"
+ }
+ 
+ /// The join table of a `has_and_belongs_to_many` and the owner's key: its target rows are

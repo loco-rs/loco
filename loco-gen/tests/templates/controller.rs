@@ -1,4 +1,4 @@
-use super::utils::APP_ROUTS;
+use super::utils::ROUTES_RS;
 use insta::assert_snapshot;
 use loco_gen::RRgen;
 use loco_gen::{collect_messages, generate, AppInfo, Component};
@@ -21,7 +21,7 @@ fn can_generate() {
         .drop(true)
         .add_empty("src/controllers/mod.rs")
         .add_empty("tests/requests/mod.rs")
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .create()
         .unwrap();
 
@@ -49,9 +49,9 @@ fn can_generate() {
         fs::read_to_string(controllers_path.join("mod.rs")).expect("mod.rs injection failed")
     );
     assert_snapshot!(
-        "inject[app_rs]",
-        fs::read_to_string(tree_fs.root.join("src").join("app.rs"))
-            .expect("app.rs injection failed")
+        "inject[routes_rs]",
+        fs::read_to_string(tree_fs.root.join("src").join("routes.rs"))
+            .expect("routes.rs injection failed")
     );
 
     let test_controllers_path = tree_fs.root.join("tests").join("requests");
@@ -65,58 +65,57 @@ fn can_generate() {
     );
 }
 
-/// A generated controller is public by default -- it has no model behind it
-/// yet, so there is nothing to protect. `--auth` is the opt-in, the mirror of
-/// the scaffold's `--no-auth`, and it has to reach both the handlers and the
-/// generated request test: a test that still asserts 200 against a route that
-/// now answers 401 fails the moment it is generated.
+/// In an app with authentication a generated controller's routes need a
+/// signed-in user, and its request test says so. `--no-auth` opens them.
 #[test]
-fn the_auth_flag_protects_every_generated_handler_and_its_test() {
-    let tree_fs = tree_fs::TreeBuilder::default()
-        .drop(true)
-        .add_empty("src/controllers/mod.rs")
-        .add_empty("tests/requests/mod.rs")
-        .add("src/app.rs", APP_ROUTS)
-        .create()
-        .unwrap();
+fn a_controller_is_behind_the_apps_sign_in() {
+    let generate_in = |signed_in: bool, auth: bool| {
+        let mut tree = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add_empty("src/controllers/mod.rs")
+            .add_empty("tests/requests/mod.rs")
+            .add("src/routes.rs", ROUTES_RS);
+        if signed_in {
+            tree = tree
+                .add_empty("src/models/user.rs")
+                .add_empty("src/models/session.rs");
+        }
+        let tree = tree.create().unwrap();
+        generate(
+            &RRgen::with_working_dir(&tree.root),
+            Component::Controller {
+                name: "movie".to_string(),
+                actions: vec!["list".to_string()],
+                auth,
+            },
+            &AppInfo {
+                app_name: "tester".to_string(),
+                working_dir: tree.root.clone(),
+            },
+        )
+        .expect("Generation failed");
+        let read = |path: &str| fs::read_to_string(tree.root.join(path)).unwrap();
+        (read("src/routes.rs"), read("tests/requests/movie.rs"))
+    };
 
-    let rrgen = RRgen::with_working_dir(&tree_fs.root);
-
-    generate(
-        &rrgen,
-        Component::Controller {
-            name: "movie".to_string(),
-            actions: vec!["list".to_string()],
-            auth: true,
-        },
-        &AppInfo {
-            app_name: "tester".to_string(),
-            working_dir: tree_fs.root.clone(),
-        },
-    )
-    .expect("Generation failed");
-
-    let controller = fs::read_to_string(tree_fs.root.join("src/controllers/movie.rs"))
-        .expect("controller file missing");
     // `index` plus the one requested action.
+    let (routes, test) = generate_in(true, true);
+    assert!(!routes.contains("allow_unauthenticated"), "{routes}");
     assert_eq!(
-        controller.matches("_auth: auth::JWT,").count(),
+        test.matches("assert_status_unauthorized").count(),
         2,
-        "`--auth` should protect every handler, including `index`:\n{controller}"
+        "{test}"
     );
+    assert!(!test.contains("assert_status_ok"), "{test}");
 
-    let test = fs::read_to_string(tree_fs.root.join("tests/requests/movie.rs"))
-        .expect("test file missing");
-    assert!(
-        !test.contains("200"),
-        "the generated test must not assert 200 against a route that now requires a \
-         JWT:\n{test}"
-    );
-    assert_eq!(
-        test.matches("401").count(),
-        2,
-        "both generated tests should assert the route is protected:\n{test}"
-    );
+    let (routes, test) = generate_in(true, false);
+    assert!(routes.contains("allow_unauthenticated"), "{routes}");
+    assert_eq!(test.matches("assert_status_ok").count(), 2, "{test}");
+
+    // Nothing to sign in to: the routes are public either way.
+    let (routes, test) = generate_in(false, true);
+    assert!(!routes.contains("allow_unauthenticated"), "{routes}");
+    assert_eq!(test.matches("assert_status_ok").count(), 2, "{test}");
 }
 
 /// Actions are wired to the verb their name implies.
@@ -141,7 +140,7 @@ fn actions_are_wired_to_the_verb_their_name_implies() {
         .drop(true)
         .add_empty("src/controllers/mod.rs")
         .add_empty("tests/requests/mod.rs")
-        .add("src/app.rs", APP_ROUTS)
+        .add("src/routes.rs", ROUTES_RS)
         .create()
         .unwrap();
 
@@ -158,33 +157,89 @@ fn actions_are_wired_to_the_verb_their_name_implies() {
 
     let controller = fs::read_to_string(tree_fs.root.join("src/controllers/movie.rs"))
         .expect("controller file missing");
+    let routes = fs::read_to_string(tree_fs.root.join("src/routes.rs")).expect("routes file");
 
-    for (action, verb) in [
-        ("index", "get"),
-        ("show", "get"),
-        ("create", "post"),
-        ("update", "put"),
-        ("delete", "delete"),
-        ("destroy", "delete"),
+    for (action, verb, path) in [
+        ("show", "get", "/{id}"),
+        ("create", "post", "/"),
+        ("update", "put", "/{id}"),
+        ("delete", "delete", "/{id}"),
+        ("destroy", "delete", "/{id}"),
         // An action we do not recognise stays a read rather than guessing.
-        ("publish", "get"),
+        ("publish", "get", "/publish"),
     ] {
         assert!(
-            controller.contains(&format!(".add(\"{action}\", {verb}({action}))")),
-            "`{action}` should be wired as `{verb}`:\n{controller}"
+            routes.contains(&format!(
+                "api.{verb}(\"{path}\", controllers::movie::{action});"
+            )),
+            "`{action}` should be drawn as `{verb} {path}`:\n{routes}"
         );
     }
+    // `index` was requested and is always generated: exactly one handler.
+    assert_eq!(
+        controller.matches("pub async fn index(").count(),
+        1,
+        "{controller}"
+    );
+    assert!(
+        routes.contains("routes.scope(\"/api/movies\", |api| {"),
+        "{routes}"
+    );
+    assert!(
+        controller.contains("Path(_id): Path<i64>, State(_ctx)"),
+        "member actions take the id:\n{controller}"
+    );
 
     // The generated test has to exercise the route as it is actually wired,
     // otherwise it re-encodes whatever the template got wrong.
     let test = fs::read_to_string(tree_fs.root.join("tests/requests/movie.rs"))
         .expect("test file missing");
+    for (verb, path) in [
+        ("post", "/api/movies"),
+        ("get", "/api/movies/1"),
+        ("put", "/api/movies/1"),
+        ("delete", "/api/movies/1"),
+        ("get", "/api/movies/publish"),
+    ] {
+        assert!(
+            test.contains(&format!("request.{verb}(\"{path}\")")),
+            "the generated test should `{verb} {path}`:\n{test}"
+        );
+    }
+}
+
+/// The message names every route drawn, so that a `publish` drawn as a GET is
+/// seen at once, and says where to change it.
+#[test]
+fn the_message_names_the_routes() {
+    let tree = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add_empty("src/controllers/mod.rs")
+        .add_empty("tests/requests/mod.rs")
+        .add("src/routes.rs", ROUTES_RS)
+        .create()
+        .unwrap();
+    let result = generate(
+        &RRgen::with_working_dir(&tree.root),
+        Component::Controller {
+            name: "post".to_string(),
+            actions: ["create", "show", "publish"]
+                .map(ToString::to_string)
+                .to_vec(),
+            auth: true,
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree.root.clone(),
+        },
+    )
+    .unwrap();
+    let messages = collect_messages(&result);
     assert!(
-        test.contains("request.post(\"/api/movies/create\")"),
-        "the generated test should POST to a POST route:\n{test}"
-    );
-    assert!(
-        test.contains("request.delete(\"/api/movies/delete\")"),
-        "the generated test should DELETE a DELETE route:\n{test}"
+        messages.contains(
+            "It answers GET /api/posts, POST /api/posts, GET /api/posts/{id}, \
+             GET /api/posts/publish. Change a verb or a path in `src/routes.rs`."
+        ),
+        "{messages}"
     );
 }

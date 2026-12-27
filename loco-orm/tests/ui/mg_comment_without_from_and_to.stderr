@@ -1,0 +1,27 @@
+error[E0061]: this method takes 4 arguments but 3 arguments were supplied
+ --> tests/ui/mg_comment_without_from_and_to.rs:7:7
+  |
+7 |     s.change_column_comment("table", "column", "comment");
+  |       ^^^^^^^^^^^^^^^^^^^^^------------------------------ argument #4 of type `Option<&str>` is missing
+  |
+note: expected `Option<&str>`, found `&str`
+ --> tests/ui/mg_comment_without_from_and_to.rs:7:48
+  |
+7 |     s.change_column_comment("table", "column", "comment");
+  |                                                ^^^^^^^^^
+  = note:   expected enum `Option<&str>`
+          found reference `&'static str`
+note: method defined here
+ --> src/migrate/schema.rs
+  |
+  |     pub fn change_column_comment(
+  |            ^^^^^^^^^^^^^^^^^^^^^
+help: try wrapping the expression in `Some`
+  |
+7 |     s.change_column_comment("table", "column", Some("comment"));
+  |                                                +++++         +
+help: provide the argument
+  |
+7 -     s.change_column_comment("table", "column", "comment");
+7 +     s.change_column_comment("table", "column", /* Option<&str> */, /* Option<&str> */);
+  |

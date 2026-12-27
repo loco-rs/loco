@@ -1,0 +1,5 @@
+error[E0594]: cannot assign to data in a `&` reference
+  --> tests/ui/associations__inverse_associations__test_parent_instance_should_be_shared_with_replaced_via_accessor_children.rs:10:5
+   |
+10 |     child.human().unwrap().name = None;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign

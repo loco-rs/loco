@@ -32,15 +32,12 @@ fn test_queue_sqlite_without_db_includes_db_sqlite_feature() {
         &["dependencies", "loco-rs", "features"],
         &[
             toml::Value::String("cli".into()),
-            toml::Value::String("generators".into()),
-            toml::Value::String("compression".into()),
-            toml::Value::String("worker".into()),
-            toml::Value::String("db-sqlite".into()),
+            toml::Value::String("sqlite".into()),
         ],
     );
 }
 
-// `db-postgres` is its own feature now, so a db-less app with a Postgres queue
+// `postgres` is its own feature, so a db-less app with a Postgres queue
 // has to ask for it or `queue.kind: Postgres` fails to parse at boot.
 #[test]
 fn test_queue_postgres_without_db_includes_db_postgres_feature() {
@@ -66,10 +63,7 @@ fn test_queue_postgres_without_db_includes_db_postgres_feature() {
         &["dependencies", "loco-rs", "features"],
         &[
             toml::Value::String("cli".into()),
-            toml::Value::String("generators".into()),
-            toml::Value::String("compression".into()),
-            toml::Value::String("worker".into()),
-            toml::Value::String("db-postgres".into()),
+            toml::Value::String("postgres".into()),
         ],
     );
 }
@@ -232,7 +226,7 @@ fn test_src_lib_rs(
     let content =
         std::fs::read_to_string(generator.path("src/lib.rs")).expect("could not open file");
 
-    assertion::string::assert_line_regex(&content, "(?m)^pub mod workers;$");
+    assertion::string::assert_line_regex(&content, "(?m)^pub mod jobs;$");
 }
 
 #[rstest]
@@ -251,11 +245,11 @@ fn test_tests_mod_rs(
     let content =
         std::fs::read_to_string(generator.path("tests/mod.rs")).expect("could not open file");
 
-    assertion::string::assert_line_regex(&content, "(?m)^mod workers;$");
+    assertion::string::assert_line_regex(&content, "(?m)^mod jobs;$");
 }
 
-/// The Postgres queue shares `DATABASE_URL` with the database, so its default
-/// must name the same database: `<app>_development` / `<app>_test`, not a
+/// The Postgres queue of a Postgres app shares `DATABASE_URL` with the database;
+/// any other app names it with `QUEUE_URL`. The default is the app's own name: `<app>_development` / `<app>_test`, not a
 /// hardcoded `loco_development` that a fresh app never creates.
 #[rstest]
 fn postgres_queue_uri_defaults_to_the_apps_database(
@@ -284,7 +278,18 @@ fn postgres_queue_uri_defaults_to_the_apps_database(
         "queue.uri default should be {expected}: {queue_uri}"
     );
 
-    if db == DBOption::Postgres {
+    let variable = if db == DBOption::Postgres {
+        "DATABASE_URL"
+    } else {
+        "QUEUE_URL"
+    };
+    assert!(
+        queue_uri.contains(&format!("name=\"{variable}\"")),
+        "queue.uri reads {variable}: {queue_uri}"
+    );
+
+    // An app whose only database is the queue's opens that one.
+    if db != DBOption::Sqlite {
         let db_uri = assertion::yaml::get_value_at_path(&content, &["database", "uri"])
             .and_then(serde_yaml::Value::as_str)
             .expect("database.uri");

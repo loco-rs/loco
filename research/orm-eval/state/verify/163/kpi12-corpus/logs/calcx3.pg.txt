@@ -1,0 +1,7 @@
+ok   E01
+ok   E02
+ok   E03
+ok   E04
+ok   E05
+ok   E06
+calcx3: 6 steps, 0 differences

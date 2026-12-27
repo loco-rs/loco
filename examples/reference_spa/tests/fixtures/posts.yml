@@ -1,0 +1,13 @@
+# Rows every test starts with: https://loco.rs/docs/how-to/model-tests
+one:
+  title: one
+  content: one
+  status: "draft"
+  price: "0.0002"
+  published_at: "2024-03-02T12:30:00Z"
+two:
+  title: two
+  content: two
+  status: "published"
+  price: "0.0003"
+  published_at: "2024-03-03T12:30:00Z"

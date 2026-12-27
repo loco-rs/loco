@@ -18,7 +18,7 @@ describe('slides data', () => {
     const plain = stripTags(CODE.controller.html);
     expect(plain).toContain('articles::Model::latest');
     expect(plain).toContain('ArticleResponse');
-    expect(plain).toContain('Routes::new()');
+    expect(plain).toContain('RouteSet');
   });
   it('stripTags removes span markup but keeps code text', () => {
     expect(stripTags('<span class="k">use</span> loco;')).toBe('use loco;');

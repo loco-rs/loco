@@ -1,0 +1,13 @@
+error[E0507]: cannot move out of `*options` which is behind a shared reference
+  --> tests/ui/am__serializers__json_serialization__test_serializable_hash_should_not_modify_options_passed_in_argument.rs:14:13
+   |
+14 |     let _ = options.only(Contact::name).serializable_hash();
+   |             ^^^^^^^ ------------------- `*options` moved due to this method call
+   |             |
+   |             move occurs because `*options` has type `loco_orm::Serializable<'_, Contact, Contact>`, which does not implement the `Copy` trait
+   |
+note: `loco_orm::Serializable::<'a, T, M>::only` takes ownership of the receiver `self`, which moves `*options`
+  --> $WORKSPACE/loco-orm/src/serializable.rs
+   |
+   |     pub fn only<C: Column<Model = M>>(mut self, column: C) -> Self {
+   |                                           ^^^^

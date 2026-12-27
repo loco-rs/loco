@@ -1,0 +1,15 @@
+error[E0061]: this function takes 1 argument but 0 arguments were supplied
+ --> tests/ui/be_sqlite_no_db.rs:6:13
+  |
+6 |     let _ = ConnectOptions::new();
+  |             ^^^^^^^^^^^^^^^^^^^-- argument #1 is missing
+  |
+note: associated function defined here
+ --> src/exec.rs
+  |
+  |     pub fn new(url: impl Into<String>) -> Self {
+  |            ^^^
+help: provide the argument
+  |
+6 |     let _ = ConnectOptions::new(/* url */);
+  |                                 +++++++++

@@ -1,0 +1,1602 @@
+[
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace update -> Result<Statement> with Ok(Default::default())\n@@ -134,17 +134,17 @@\n \n /// Render an `INSERT` the caller no longer needs: row values move into the statement.\n pub(crate) fn insert_owned(ast: InsertAst, dialect: Dialect) -> Result<Statement> {\n     dml::insert_owned(ast, dialect)\n }\n \n /// Render an `UPDATE`.\n pub fn update(ast: &UpdateAst, dialect: Dialect) -> Result<Statement> {\n-    dml::update(ast, dialect)\n+    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Render an `UPDATE .. FROM` over joins.\n pub fn update_from(ast: &UpdateFromAst, dialect: Dialect) -> Result<Statement> {\n     dml::update_from(ast, dialect)\n }\n \n /// Render a `DELETE`.\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "update",
+      "return_type": "-> Result<Statement>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 143
+        },
+        "start": {
+          "column": 1,
+          "line": 140
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:142:5: replace update -> Result<Statement> with Ok(Default::default())",
+    "package": "loco-orm",
+    "replacement": "Ok(Default::default())",
+    "span": {
+      "end": {
+        "column": 30,
+        "line": 142
+      },
+      "start": {
+        "column": 5,
+        "line": 142
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace || with && in drop_unused_left_joins\n@@ -100,17 +100,17 @@\n         let name = join.alias.unwrap_or(join.table);\n         let plain = join.left && join.source.is_none() && !join.lateral;\n         let named = format!(\"{name:?}\");\n         let by_join = ast\n             .joins\n             .iter()\n             .enumerate()\n             .any(|(i, j)| i != at && format!(\"{:?}\", j.on).contains(&named));\n-        if !plain || used.contains(&named) || by_join {\n+        if !plain && /* ~ changed by cargo-mutants ~ */ used.contains(&named) || by_join {\n             kept.push(join.clone());\n         }\n     }\n     ast.joins = kept;\n }\n \n /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).\n pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Result<String> {\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "drop_unused_left_joins",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 113
+        },
+        "start": {
+          "column": 1,
+          "line": 93
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:108:19: replace || with && in drop_unused_left_joins",
+    "package": "loco-orm",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 21,
+        "line": 108
+      },
+      "start": {
+        "column": 19,
+        "line": 108
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace != with == in inline_binds\n@@ -211,17 +211,17 @@\n             (None, '?') if dialect == crate::error::Dialect::Sqlite => {\n                 let bind = binds\n                     .get(next)\n                     .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n                 next += 1;\n                 out.push_str(&ddl::literal(bind, dialect)?);\n             }\n             (None, '$')\n-                if dialect != crate::error::Dialect::Sqlite\n+                if dialect == /* ~ changed by cargo-mutants ~ */ crate::error::Dialect::Sqlite\n                     && chars.peek().is_some_and(char::is_ascii_digit) =>\n             {\n                 let n = dollar_number(&mut chars);\n                 let bind = binds\n                     .get(n.wrapping_sub(1))\n                     .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n                 out.push_str(&ddl::literal(bind, dialect)?);\n             }\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:219:28: replace != with == in inline_binds",
+    "package": "loco-orm",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 30,
+        "line": 219
+      },
+      "start": {
+        "column": 28,
+        "line": 219
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ delete ! in drop_unused_left_joins\n@@ -100,17 +100,17 @@\n         let name = join.alias.unwrap_or(join.table);\n         let plain = join.left && join.source.is_none() && !join.lateral;\n         let named = format!(\"{name:?}\");\n         let by_join = ast\n             .joins\n             .iter()\n             .enumerate()\n             .any(|(i, j)| i != at && format!(\"{:?}\", j.on).contains(&named));\n-        if !plain || used.contains(&named) || by_join {\n+        if  /* ~ changed by cargo-mutants ~ */plain || used.contains(&named) || by_join {\n             kept.push(join.clone());\n         }\n     }\n     ast.joins = kept;\n }\n \n /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).\n pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Result<String> {\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "drop_unused_left_joins",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 113
+        },
+        "start": {
+          "column": 1,
+          "line": 93
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "loco-orm/src/render/mod.rs:108:12: delete ! in drop_unused_left_joins",
+    "package": "loco-orm",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 13,
+        "line": 108
+      },
+      "start": {
+        "column": 12,
+        "line": 108
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace + with - in dollar_number\n@@ -177,17 +177,17 @@\n /// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.\n ///\n /// # Errors\n /// A value with no literal form; the caller then sends the statement as it was.\n /// The digits after a `$` placeholder as a number; the iterator stops after them.\n fn dollar_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> usize {\n     let mut n = 0usize;\n     while let Some(d) = chars.peek().and_then(|d| d.to_digit(10)) {\n-        n = n * 10 + d as usize;\n+        n = n * 10 - /* ~ changed by cargo-mutants ~ */ d as usize;\n         chars.next();\n     }\n     n\n }\n \n pub(crate) fn inline_binds(\n     sql: &str,\n     binds: &[crate::types::Bind],\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "dollar_number",
+      "return_type": "-> usize",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 189
+        },
+        "start": {
+          "column": 1,
+          "line": 176
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:185:20: replace + with - in dollar_number",
+    "package": "loco-orm",
+    "replacement": "-",
+    "span": {
+      "end": {
+        "column": 21,
+        "line": 185
+      },
+      "start": {
+        "column": 20,
+        "line": 185
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace select_inline -> Result<String> with Ok(\"xyzzy\".into())\n@@ -109,17 +109,17 @@\n             kept.push(join.clone());\n         }\n     }\n     ast.joins = kept;\n }\n \n /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).\n pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Result<String> {\n-    select::select_inline(ast, dialect)\n+    Ok(\"xyzzy\".into()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// A raw fragment's text with its binds written in place as literals and no parentheses\n /// (Rails `sanitize_sql_array`).\n pub fn sanitize_fragment(\n     text: &str,\n     binds: &[crate::types::Bind],\n     dialect: Dialect,\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "select_inline",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 118
+        },
+        "start": {
+          "column": 1,
+          "line": 115
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:117:5: replace select_inline -> Result<String> with Ok(\"xyzzy\".into())",
+    "package": "loco-orm",
+    "replacement": "Ok(\"xyzzy\".into())",
+    "span": {
+      "end": {
+        "column": 40,
+        "line": 117
+      },
+      "start": {
+        "column": 5,
+        "line": 117
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace == with != in inline_binds\n@@ -194,17 +194,17 @@\n     dialect: crate::error::Dialect,\n ) -> Result<String> {\n     let mut out = String::with_capacity(sql.len() + 16);\n     let mut quote: Option<char> = None;\n     let mut chars = sql.chars().peekable();\n     let mut next = 0;\n     while let Some(c) = chars.next() {\n         match (quote, c) {\n-            (Some(q), c) if c == q => {\n+            (Some(q), c) if c != /* ~ changed by cargo-mutants ~ */ q => {\n                 quote = None;\n                 out.push(c);\n             }\n             (Some(_), c) => out.push(c),\n             (None, '\\'' | '\"') => {\n                 quote = Some(c);\n                 out.push(c);\n             }\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:202:31: replace == with != in inline_binds",
+    "package": "loco-orm",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 33,
+        "line": 202
+      },
+      "start": {
+        "column": 31,
+        "line": 202
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace && with || in read_label\n@@ -41,17 +41,17 @@\n     thread_local! {\n         static SEEN: std::cell::RefCell<Vec<(usize, usize, &'static Label)>> = const { std::cell::RefCell::new(Vec::new()) };\n     }\n     let key = (model.as_ptr() as usize, model.len());\n     let hit = SEEN.try_with(|seen| {\n         let mut seen = seen.borrow_mut();\n         if let Some(l) = seen\n             .iter()\n-            .find(|(p, n, l)| (*p, *n) == key && l.kind == kind && l.retryable == retryable)\n+            .find(|(p, n, l)| (*p, *n) == key || /* ~ changed by cargo-mutants ~ */ l.kind == kind && l.retryable == retryable)\n         {\n             return l.2;\n         }\n         let l = Label::with_retry(model, kind, retryable);\n         seen.push((key.0, key.1, l));\n         l\n     });\n     hit.unwrap_or_else(|_| Label::with_retry(model, kind, retryable))\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "read_label",
+      "return_type": "-> &'static crate::ast::Label",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 58
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:49:47: replace && with || in read_label",
+    "package": "loco-orm",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 49,
+        "line": 49
+      },
+      "start": {
+        "column": 47,
+        "line": 49
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace match guard dialect == crate::error::Dialect::Sqlite with true in inline_binds\n@@ -203,17 +203,17 @@\n                 quote = None;\n                 out.push(c);\n             }\n             (Some(_), c) => out.push(c),\n             (None, '\\'' | '\"') => {\n                 quote = Some(c);\n                 out.push(c);\n             }\n-            (None, '?') if dialect == crate::error::Dialect::Sqlite => {\n+            (None, '?') if true /* ~ changed by cargo-mutants ~ */ => {\n                 let bind = binds\n                     .get(next)\n                     .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n                 next += 1;\n                 out.push_str(&ddl::literal(bind, dialect)?);\n             }\n             (None, '$')\n                 if dialect != crate::error::Dialect::Sqlite\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "MatchArmGuard",
+    "name": "loco-orm/src/render/mod.rs:211:28: replace match guard dialect == crate::error::Dialect::Sqlite with true in inline_binds",
+    "package": "loco-orm",
+    "replacement": "true",
+    "span": {
+      "end": {
+        "column": 68,
+        "line": 211
+      },
+      "start": {
+        "column": 28,
+        "line": 211
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace * with + in dollar_number\n@@ -177,17 +177,17 @@\n /// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.\n ///\n /// # Errors\n /// A value with no literal form; the caller then sends the statement as it was.\n /// The digits after a `$` placeholder as a number; the iterator stops after them.\n fn dollar_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> usize {\n     let mut n = 0usize;\n     while let Some(d) = chars.peek().and_then(|d| d.to_digit(10)) {\n-        n = n * 10 + d as usize;\n+        n = n + /* ~ changed by cargo-mutants ~ */ 10 + d as usize;\n         chars.next();\n     }\n     n\n }\n \n pub(crate) fn inline_binds(\n     sql: &str,\n     binds: &[crate::types::Bind],\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "dollar_number",
+      "return_type": "-> usize",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 189
+        },
+        "start": {
+          "column": 1,
+          "line": 176
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:185:15: replace * with + in dollar_number",
+    "package": "loco-orm",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 16,
+        "line": 185
+      },
+      "start": {
+        "column": 15,
+        "line": 185
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace += with -= in inline_binds\n@@ -207,17 +207,17 @@\n             (None, '\\'' | '\"') => {\n                 quote = Some(c);\n                 out.push(c);\n             }\n             (None, '?') if dialect == crate::error::Dialect::Sqlite => {\n                 let bind = binds\n                     .get(next)\n                     .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n-                next += 1;\n+                next -= /* ~ changed by cargo-mutants ~ */ 1;\n                 out.push_str(&ddl::literal(bind, dialect)?);\n             }\n             (None, '$')\n                 if dialect != crate::error::Dialect::Sqlite\n                     && chars.peek().is_some_and(char::is_ascii_digit) =>\n             {\n                 let n = dollar_number(&mut chars);\n                 let bind = binds\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:215:22: replace += with -= in inline_binds",
+    "package": "loco-orm",
+    "replacement": "-=",
+    "span": {
+      "end": {
+        "column": 24,
+        "line": 215
+      },
+      "start": {
+        "column": 22,
+        "line": 215
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace inline_binds -> Result<String> with Ok(\"xyzzy\".into())\n@@ -188,52 +188,17 @@\n     n\n }\n \n pub(crate) fn inline_binds(\n     sql: &str,\n     binds: &[crate::types::Bind],\n     dialect: crate::error::Dialect,\n ) -> Result<String> {\n-    let mut out = String::with_capacity(sql.len() + 16);\n-    let mut quote: Option<char> = None;\n-    let mut chars = sql.chars().peekable();\n-    let mut next = 0;\n-    while let Some(c) = chars.next() {\n-        match (quote, c) {\n-            (Some(q), c) if c == q => {\n-                quote = None;\n-                out.push(c);\n-            }\n-            (Some(_), c) => out.push(c),\n-            (None, '\\'' | '\"') => {\n-                quote = Some(c);\n-                out.push(c);\n-            }\n-            (None, '?') if dialect == crate::error::Dialect::Sqlite => {\n-                let bind = binds\n-                    .get(next)\n-                    .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n-                next += 1;\n-                out.push_str(&ddl::literal(bind, dialect)?);\n-            }\n-            (None, '$')\n-                if dialect != crate::error::Dialect::Sqlite\n-                    && chars.peek().is_some_and(char::is_ascii_digit) =>\n-            {\n-                let n = dollar_number(&mut chars);\n-                let bind = binds\n-                    .get(n.wrapping_sub(1))\n-                    .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n-                out.push_str(&ddl::literal(bind, dialect)?);\n-            }\n-            (None, c) => out.push(c),\n-        }\n-    }\n-    Ok(out)\n+    Ok(\"xyzzy\".into()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Rails `columns_for_distinct` for one order term: a raw text term has its trailing `ASC` / `DESC` and\n /// `NULLS FIRST|LAST` removed (the select list of a `DISTINCT` cannot carry them).\n fn distinct_column(order: &crate::ast::OrderAst) -> crate::ast::Node {\n     use crate::ast::Node;\n     match &order.expr {\n         Node::Fragment {\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:196:5: replace inline_binds -> Result<String> with Ok(\"xyzzy\".into())",
+    "package": "loco-orm",
+    "replacement": "Ok(\"xyzzy\".into())",
+    "span": {
+      "end": {
+        "column": 12,
+        "line": 231
+      },
+      "start": {
+        "column": 5,
+        "line": 196
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace drop_unused_left_joins with ()\n@@ -89,32 +89,17 @@\n     drop_unused_left_joins(&mut inner);\n     Ok((select(&inner, dialect)?, key_at))\n }\n \n /// A `LEFT JOIN` nothing else in the id select names cannot change which ids it returns, so it\n /// is dropped (Rails keeps it only when a `where`, `order` or `having` reads the joined table).\n /// The check is textual over the debug form, so it errs towards keeping the join.\n fn drop_unused_left_joins(ast: &mut SelectAst) {\n-    let used = format!(\"{:?}{:?}{:?}\", ast.filter, ast.order, ast.having);\n-    let mut kept: Vec<crate::ast::JoinAst> = Vec::new();\n-    for (at, join) in ast.joins.iter().enumerate() {\n-        let name = join.alias.unwrap_or(join.table);\n-        let plain = join.left && join.source.is_none() && !join.lateral;\n-        let named = format!(\"{name:?}\");\n-        let by_join = ast\n-            .joins\n-            .iter()\n-            .enumerate()\n-            .any(|(i, j)| i != at && format!(\"{:?}\", j.on).contains(&named));\n-        if !plain || used.contains(&named) || by_join {\n-            kept.push(join.clone());\n-        }\n-    }\n-    ast.joins = kept;\n+    () /* ~ changed by cargo-mutants ~ */\n }\n \n /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).\n pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Result<String> {\n     select::select_inline(ast, dialect)\n }\n \n /// A raw fragment's text with its binds written in place as literals and no parentheses\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "drop_unused_left_joins",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 113
+        },
+        "start": {
+          "column": 1,
+          "line": 93
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:97:5: replace drop_unused_left_joins with ()",
+    "package": "loco-orm",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 22,
+        "line": 112
+      },
+      "start": {
+        "column": 5,
+        "line": 97
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace delete -> Result<Statement> with Ok(Default::default())\n@@ -144,17 +144,17 @@\n \n /// Render an `UPDATE .. FROM` over joins.\n pub fn update_from(ast: &UpdateFromAst, dialect: Dialect) -> Result<Statement> {\n     dml::update_from(ast, dialect)\n }\n \n /// Render a `DELETE`.\n pub fn delete(ast: &DeleteAst, dialect: Dialect) -> Result<Statement> {\n-    dml::delete(ast, dialect)\n+    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Render an `INSERT … SELECT`: the head and the SELECT are one writer (the SELECT may be\n /// compound or carry a `WITH`; a count mismatch is a configuration error).\n pub fn insert_select(\n     table: &'static str,\n     columns: &[&'static str],\n     select: &SelectAst,\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "delete",
+      "return_type": "-> Result<Statement>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 153
+        },
+        "start": {
+          "column": 1,
+          "line": 150
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:152:5: replace delete -> Result<Statement> with Ok(Default::default())",
+    "package": "loco-orm",
+    "replacement": "Ok(Default::default())",
+    "span": {
+      "end": {
+        "column": 30,
+        "line": 152
+      },
+      "start": {
+        "column": 5,
+        "line": 152
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace sanitize_fragment -> Result<String> with Ok(String::new())\n@@ -119,17 +119,17 @@\n \n /// A raw fragment's text with its binds written in place as literals and no parentheses\n /// (Rails `sanitize_sql_array`).\n pub fn sanitize_fragment(\n     text: &str,\n     binds: &[crate::types::Bind],\n     dialect: Dialect,\n ) -> Result<String> {\n-    expr::sanitize_fragment(text, binds, dialect)\n+    Ok(String::new()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Render an `INSERT … RETURNING`.\n pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {\n     dml::insert(ast, dialect)\n }\n \n /// Render an `INSERT` the caller no longer needs: row values move into the statement.\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "sanitize_fragment",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 128
+        },
+        "start": {
+          "column": 1,
+          "line": 120
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:127:5: replace sanitize_fragment -> Result<String> with Ok(String::new())",
+    "package": "loco-orm",
+    "replacement": "Ok(String::new())",
+    "span": {
+      "end": {
+        "column": 50,
+        "line": 127
+      },
+      "start": {
+        "column": 5,
+        "line": 127
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace && with || in drop_unused_left_joins\n@@ -93,17 +93,17 @@\n /// A `LEFT JOIN` nothing else in the id select names cannot change which ids it returns, so it\n /// is dropped (Rails keeps it only when a `where`, `order` or `having` reads the joined table).\n /// The check is textual over the debug form, so it errs towards keeping the join.\n fn drop_unused_left_joins(ast: &mut SelectAst) {\n     let used = format!(\"{:?}{:?}{:?}\", ast.filter, ast.order, ast.having);\n     let mut kept: Vec<crate::ast::JoinAst> = Vec::new();\n     for (at, join) in ast.joins.iter().enumerate() {\n         let name = join.alias.unwrap_or(join.table);\n-        let plain = join.left && join.source.is_none() && !join.lateral;\n+        let plain = join.left && join.source.is_none() || /* ~ changed by cargo-mutants ~ */ !join.lateral;\n         let named = format!(\"{name:?}\");\n         let by_join = ast\n             .joins\n             .iter()\n             .enumerate()\n             .any(|(i, j)| i != at && format!(\"{:?}\", j.on).contains(&named));\n         if !plain || used.contains(&named) || by_join {\n             kept.push(join.clone());\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "drop_unused_left_joins",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 113
+        },
+        "start": {
+          "column": 1,
+          "line": 93
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:101:56: replace && with || in drop_unused_left_joins",
+    "package": "loco-orm",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 58,
+        "line": 101
+      },
+      "start": {
+        "column": 56,
+        "line": 101
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace select -> Result<Statement> with Ok(Default::default())\n@@ -17,21 +17,17 @@\n mod snap;\n pub(crate) mod sql;\n \n use crate::ast::{DeleteAst, InsertAst, SelectAst, Statement, UpdateAst, UpdateFromAst};\n use crate::error::{Dialect, Result};\n \n /// Render a `SELECT`.\n pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {\n-    let mut statement = select::select(ast, dialect)?;\n-    statement.label = ast\n-        .model\n-        .map(|m| read_label(m, ast.kind, retry::select(ast)));\n-    Ok(statement)\n+    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// [`crate::ast::Label::with_retry`] without its global lock on the hot read path: each thread keeps the labels it has\n /// seen (a handful per app: one per model and kind), found by the model name's address, so a read takes no mutex and\n /// hashes nothing. A miss falls back to the interned, shared label.\n fn read_label(\n     model: &'static str,\n     kind: crate::ast::StatementKind,\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "select",
+      "return_type": "-> Result<Statement>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 30
+        },
+        "start": {
+          "column": 1,
+          "line": 23
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:25:5: replace select -> Result<Statement> with Ok(Default::default())",
+    "package": "loco-orm",
+    "replacement": "Ok(Default::default())",
+    "span": {
+      "end": {
+        "column": 18,
+        "line": 29
+      },
+      "start": {
+        "column": 5,
+        "line": 25
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace == with != in inline_binds\n@@ -203,17 +203,17 @@\n                 quote = None;\n                 out.push(c);\n             }\n             (Some(_), c) => out.push(c),\n             (None, '\\'' | '\"') => {\n                 quote = Some(c);\n                 out.push(c);\n             }\n-            (None, '?') if dialect == crate::error::Dialect::Sqlite => {\n+            (None, '?') if dialect != /* ~ changed by cargo-mutants ~ */ crate::error::Dialect::Sqlite => {\n                 let bind = binds\n                     .get(next)\n                     .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n                 next += 1;\n                 out.push_str(&ddl::literal(bind, dialect)?);\n             }\n             (None, '$')\n                 if dialect != crate::error::Dialect::Sqlite\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:211:36: replace == with != in inline_binds",
+    "package": "loco-orm",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 38,
+        "line": 211
+      },
+      "start": {
+        "column": 36,
+        "line": 211
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace sanitize_fragment -> Result<String> with Ok(\"xyzzy\".into())\n@@ -119,17 +119,17 @@\n \n /// A raw fragment's text with its binds written in place as literals and no parentheses\n /// (Rails `sanitize_sql_array`).\n pub fn sanitize_fragment(\n     text: &str,\n     binds: &[crate::types::Bind],\n     dialect: Dialect,\n ) -> Result<String> {\n-    expr::sanitize_fragment(text, binds, dialect)\n+    Ok(\"xyzzy\".into()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Render an `INSERT … RETURNING`.\n pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {\n     dml::insert(ast, dialect)\n }\n \n /// Render an `INSERT` the caller no longer needs: row values move into the statement.\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "sanitize_fragment",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 128
+        },
+        "start": {
+          "column": 1,
+          "line": 120
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:127:5: replace sanitize_fragment -> Result<String> with Ok(\"xyzzy\".into())",
+    "package": "loco-orm",
+    "replacement": "Ok(\"xyzzy\".into())",
+    "span": {
+      "end": {
+        "column": 50,
+        "line": 127
+      },
+      "start": {
+        "column": 5,
+        "line": 127
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace == with != in read_label\n@@ -41,17 +41,17 @@\n     thread_local! {\n         static SEEN: std::cell::RefCell<Vec<(usize, usize, &'static Label)>> = const { std::cell::RefCell::new(Vec::new()) };\n     }\n     let key = (model.as_ptr() as usize, model.len());\n     let hit = SEEN.try_with(|seen| {\n         let mut seen = seen.borrow_mut();\n         if let Some(l) = seen\n             .iter()\n-            .find(|(p, n, l)| (*p, *n) == key && l.kind == kind && l.retryable == retryable)\n+            .find(|(p, n, l)| (*p, *n) == key && l.kind == kind && l.retryable != /* ~ changed by cargo-mutants ~ */ retryable)\n         {\n             return l.2;\n         }\n         let l = Label::with_retry(model, kind, retryable);\n         seen.push((key.0, key.1, l));\n         l\n     });\n     hit.unwrap_or_else(|_| Label::with_retry(model, kind, retryable))\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "read_label",
+      "return_type": "-> &'static crate::ast::Label",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 58
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:49:80: replace == with != in read_label",
+    "package": "loco-orm",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 82,
+        "line": 49
+      },
+      "start": {
+        "column": 80,
+        "line": 49
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace select_inline -> Result<String> with Ok(String::new())\n@@ -109,17 +109,17 @@\n             kept.push(join.clone());\n         }\n     }\n     ast.joins = kept;\n }\n \n /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).\n pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Result<String> {\n-    select::select_inline(ast, dialect)\n+    Ok(String::new()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// A raw fragment's text with its binds written in place as literals and no parentheses\n /// (Rails `sanitize_sql_array`).\n pub fn sanitize_fragment(\n     text: &str,\n     binds: &[crate::types::Bind],\n     dialect: Dialect,\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "select_inline",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 118
+        },
+        "start": {
+          "column": 1,
+          "line": 115
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:117:5: replace select_inline -> Result<String> with Ok(String::new())",
+    "package": "loco-orm",
+    "replacement": "Ok(String::new())",
+    "span": {
+      "end": {
+        "column": 40,
+        "line": 117
+      },
+      "start": {
+        "column": 5,
+        "line": 117
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace insert_select -> Result<Statement> with Ok(Default::default())\n@@ -155,17 +155,17 @@\n /// Render an `INSERT … SELECT`: the head and the SELECT are one writer (the SELECT may be\n /// compound or carry a `WITH`; a count mismatch is a configuration error).\n pub fn insert_select(\n     table: &'static str,\n     columns: &[&'static str],\n     select: &SelectAst,\n     dialect: Dialect,\n ) -> Result<Statement> {\n-    dml::insert_select(table, columns, select, dialect)\n+    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Render an `INSERT … SELECT … ON CONFLICT DO NOTHING`.\n pub fn insert_select_ignore(\n     table: &'static str,\n     columns: &[&'static str],\n     select: &SelectAst,\n     dialect: Dialect,\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "insert_select",
+      "return_type": "-> Result<Statement>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 164
+        },
+        "start": {
+          "column": 1,
+          "line": 155
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:163:5: replace insert_select -> Result<Statement> with Ok(Default::default())",
+    "package": "loco-orm",
+    "replacement": "Ok(Default::default())",
+    "span": {
+      "end": {
+        "column": 56,
+        "line": 163
+      },
+      "start": {
+        "column": 5,
+        "line": 163
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace || with && in drop_unused_left_joins\n@@ -100,17 +100,17 @@\n         let name = join.alias.unwrap_or(join.table);\n         let plain = join.left && join.source.is_none() && !join.lateral;\n         let named = format!(\"{name:?}\");\n         let by_join = ast\n             .joins\n             .iter()\n             .enumerate()\n             .any(|(i, j)| i != at && format!(\"{:?}\", j.on).contains(&named));\n-        if !plain || used.contains(&named) || by_join {\n+        if !plain || used.contains(&named) && /* ~ changed by cargo-mutants ~ */ by_join {\n             kept.push(join.clone());\n         }\n     }\n     ast.joins = kept;\n }\n \n /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).\n pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Result<String> {\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "drop_unused_left_joins",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 113
+        },
+        "start": {
+          "column": 1,
+          "line": 93
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:108:44: replace || with && in drop_unused_left_joins",
+    "package": "loco-orm",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 46,
+        "line": 108
+      },
+      "start": {
+        "column": 44,
+        "line": 108
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace && with || in drop_unused_left_joins\n@@ -99,17 +99,17 @@\n     for (at, join) in ast.joins.iter().enumerate() {\n         let name = join.alias.unwrap_or(join.table);\n         let plain = join.left && join.source.is_none() && !join.lateral;\n         let named = format!(\"{name:?}\");\n         let by_join = ast\n             .joins\n             .iter()\n             .enumerate()\n-            .any(|(i, j)| i != at && format!(\"{:?}\", j.on).contains(&named));\n+            .any(|(i, j)| i != at || /* ~ changed by cargo-mutants ~ */ format!(\"{:?}\", j.on).contains(&named));\n         if !plain || used.contains(&named) || by_join {\n             kept.push(join.clone());\n         }\n     }\n     ast.joins = kept;\n }\n \n /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "drop_unused_left_joins",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 113
+        },
+        "start": {
+          "column": 1,
+          "line": 93
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:107:35: replace && with || in drop_unused_left_joins",
+    "package": "loco-orm",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 37,
+        "line": 107
+      },
+      "start": {
+        "column": 35,
+        "line": 107
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace limited_ids -> Result<(Statement, usize)> with Ok((Default::default(), 1))\n@@ -60,39 +60,17 @@\n /// Rails' limited-ids select (`eager_load` under a limit): `DISTINCT`, the key alone on SQLite, or\n /// each order expression `AS alias_N` ahead of the key on Postgres (which requires an `ORDER BY`\n /// expression in a `DISTINCT` select list). Returns the statement and the key's column position.\n pub fn limited_ids(\n     ast: &SelectAst,\n     key: crate::ast::Node,\n     dialect: Dialect,\n ) -> Result<(Statement, usize)> {\n-    use crate::ast::Node;\n-    const ALIASES: [&str; 8] = [\n-        \"alias_0\", \"alias_1\", \"alias_2\", \"alias_3\", \"alias_4\", \"alias_5\", \"alias_6\", \"alias_7\",\n-    ];\n-    let mut inner = ast.clone();\n-    let (columns, key_at) = if dialect == Dialect::Postgres {\n-        let mut columns: Vec<Node> = inner\n-            .order\n-            .iter()\n-            .zip(ALIASES)\n-            .map(|(o, a)| Node::Aliased(Box::new(distinct_column(o)), a))\n-            .collect();\n-        let at = columns.len();\n-        columns.push(key);\n-        (columns, at)\n-    } else {\n-        (vec![key], 0)\n-    };\n-    inner.columns = columns;\n-    inner.group_by = Vec::new();\n-    inner.distinct = true;\n-    drop_unused_left_joins(&mut inner);\n-    Ok((select(&inner, dialect)?, key_at))\n+    Ok((Default::default(), 1)) /* ~ changed by cargo-mutants ~ */\n }\n \n /// A `LEFT JOIN` nothing else in the id select names cannot change which ids it returns, so it\n /// is dropped (Rails keeps it only when a `where`, `order` or `having` reads the joined table).\n /// The check is textual over the debug form, so it errs towards keeping the join.\n fn drop_unused_left_joins(ast: &mut SelectAst) {\n     let used = format!(\"{:?}{:?}{:?}\", ast.filter, ast.order, ast.having);\n     let mut kept: Vec<crate::ast::JoinAst> = Vec::new();\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "limited_ids",
+      "return_type": "-> Result<(Statement, usize)>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 91
+        },
+        "start": {
+          "column": 1,
+          "line": 60
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:68:5: replace limited_ids -> Result<(Statement, usize)> with Ok((Default::default(), 1))",
+    "package": "loco-orm",
+    "replacement": "Ok((Default::default(), 1))",
+    "span": {
+      "end": {
+        "column": 43,
+        "line": 90
+      },
+      "start": {
+        "column": 5,
+        "line": 68
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace && with || in drop_unused_left_joins\n@@ -93,17 +93,17 @@\n /// A `LEFT JOIN` nothing else in the id select names cannot change which ids it returns, so it\n /// is dropped (Rails keeps it only when a `where`, `order` or `having` reads the joined table).\n /// The check is textual over the debug form, so it errs towards keeping the join.\n fn drop_unused_left_joins(ast: &mut SelectAst) {\n     let used = format!(\"{:?}{:?}{:?}\", ast.filter, ast.order, ast.having);\n     let mut kept: Vec<crate::ast::JoinAst> = Vec::new();\n     for (at, join) in ast.joins.iter().enumerate() {\n         let name = join.alias.unwrap_or(join.table);\n-        let plain = join.left && join.source.is_none() && !join.lateral;\n+        let plain = join.left || /* ~ changed by cargo-mutants ~ */ join.source.is_none() && !join.lateral;\n         let named = format!(\"{name:?}\");\n         let by_join = ast\n             .joins\n             .iter()\n             .enumerate()\n             .any(|(i, j)| i != at && format!(\"{:?}\", j.on).contains(&named));\n         if !plain || used.contains(&named) || by_join {\n             kept.push(join.clone());\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "drop_unused_left_joins",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 113
+        },
+        "start": {
+          "column": 1,
+          "line": 93
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:101:31: replace && with || in drop_unused_left_joins",
+    "package": "loco-orm",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 33,
+        "line": 101
+      },
+      "start": {
+        "column": 31,
+        "line": 101
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace insert -> Result<Statement> with Ok(Default::default())\n@@ -124,17 +124,17 @@\n     binds: &[crate::types::Bind],\n     dialect: Dialect,\n ) -> Result<String> {\n     expr::sanitize_fragment(text, binds, dialect)\n }\n \n /// Render an `INSERT … RETURNING`.\n pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {\n-    dml::insert(ast, dialect)\n+    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Render an `INSERT` the caller no longer needs: row values move into the statement.\n pub(crate) fn insert_owned(ast: InsertAst, dialect: Dialect) -> Result<Statement> {\n     dml::insert_owned(ast, dialect)\n }\n \n /// Render an `UPDATE`.\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "insert",
+      "return_type": "-> Result<Statement>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 133
+        },
+        "start": {
+          "column": 1,
+          "line": 130
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:132:5: replace insert -> Result<Statement> with Ok(Default::default())",
+    "package": "loco-orm",
+    "replacement": "Ok(Default::default())",
+    "span": {
+      "end": {
+        "column": 30,
+        "line": 132
+      },
+      "start": {
+        "column": 5,
+        "line": 132
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace && with || in read_label\n@@ -41,17 +41,17 @@\n     thread_local! {\n         static SEEN: std::cell::RefCell<Vec<(usize, usize, &'static Label)>> = const { std::cell::RefCell::new(Vec::new()) };\n     }\n     let key = (model.as_ptr() as usize, model.len());\n     let hit = SEEN.try_with(|seen| {\n         let mut seen = seen.borrow_mut();\n         if let Some(l) = seen\n             .iter()\n-            .find(|(p, n, l)| (*p, *n) == key && l.kind == kind && l.retryable == retryable)\n+            .find(|(p, n, l)| (*p, *n) == key && l.kind == kind || /* ~ changed by cargo-mutants ~ */ l.retryable == retryable)\n         {\n             return l.2;\n         }\n         let l = Label::with_retry(model, kind, retryable);\n         seen.push((key.0, key.1, l));\n         l\n     });\n     hit.unwrap_or_else(|_| Label::with_retry(model, kind, retryable))\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "read_label",
+      "return_type": "-> &'static crate::ast::Label",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 58
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:49:65: replace && with || in read_label",
+    "package": "loco-orm",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 67,
+        "line": 49
+      },
+      "start": {
+        "column": 65,
+        "line": 49
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace dollar_number -> usize with 1\n@@ -175,22 +175,17 @@\n \n /// Write each bind into `sql` as a literal where its placeholder stands (`?` on SQLite, `$n` on\n /// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.\n ///\n /// # Errors\n /// A value with no literal form; the caller then sends the statement as it was.\n /// The digits after a `$` placeholder as a number; the iterator stops after them.\n fn dollar_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> usize {\n-    let mut n = 0usize;\n-    while let Some(d) = chars.peek().and_then(|d| d.to_digit(10)) {\n-        n = n * 10 + d as usize;\n-        chars.next();\n-    }\n-    n\n+    1 /* ~ changed by cargo-mutants ~ */\n }\n \n pub(crate) fn inline_binds(\n     sql: &str,\n     binds: &[crate::types::Bind],\n     dialect: crate::error::Dialect,\n ) -> Result<String> {\n     let mut out = String::with_capacity(sql.len() + 16);\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "dollar_number",
+      "return_type": "-> usize",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 189
+        },
+        "start": {
+          "column": 1,
+          "line": 176
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:183:5: replace dollar_number -> usize with 1",
+    "package": "loco-orm",
+    "replacement": "1",
+    "span": {
+      "end": {
+        "column": 6,
+        "line": 188
+      },
+      "start": {
+        "column": 5,
+        "line": 183
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace + with * in dollar_number\n@@ -177,17 +177,17 @@\n /// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.\n ///\n /// # Errors\n /// A value with no literal form; the caller then sends the statement as it was.\n /// The digits after a `$` placeholder as a number; the iterator stops after them.\n fn dollar_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> usize {\n     let mut n = 0usize;\n     while let Some(d) = chars.peek().and_then(|d| d.to_digit(10)) {\n-        n = n * 10 + d as usize;\n+        n = n * 10 * /* ~ changed by cargo-mutants ~ */ d as usize;\n         chars.next();\n     }\n     n\n }\n \n pub(crate) fn inline_binds(\n     sql: &str,\n     binds: &[crate::types::Bind],\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "dollar_number",
+      "return_type": "-> usize",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 189
+        },
+        "start": {
+          "column": 1,
+          "line": 176
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:185:20: replace + with * in dollar_number",
+    "package": "loco-orm",
+    "replacement": "*",
+    "span": {
+      "end": {
+        "column": 21,
+        "line": 185
+      },
+      "start": {
+        "column": 20,
+        "line": 185
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace insert_select_ignore -> Result<Statement> with Ok(Default::default())\n@@ -165,17 +165,17 @@\n \n /// Render an `INSERT … SELECT … ON CONFLICT DO NOTHING`.\n pub fn insert_select_ignore(\n     table: &'static str,\n     columns: &[&'static str],\n     select: &SelectAst,\n     dialect: Dialect,\n ) -> Result<Statement> {\n-    dml::insert_select_with(table, columns, select, true, dialect)\n+    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Write each bind into `sql` as a literal where its placeholder stands (`?` on SQLite, `$n` on\n /// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.\n ///\n /// # Errors\n /// A value with no literal form; the caller then sends the statement as it was.\n /// The digits after a `$` placeholder as a number; the iterator stops after them.\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "insert_select_ignore",
+      "return_type": "-> Result<Statement>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 174
+        },
+        "start": {
+          "column": 1,
+          "line": 166
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:173:5: replace insert_select_ignore -> Result<Statement> with Ok(Default::default())",
+    "package": "loco-orm",
+    "replacement": "Ok(Default::default())",
+    "span": {
+      "end": {
+        "column": 67,
+        "line": 173
+      },
+      "start": {
+        "column": 5,
+        "line": 173
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ delete ! in drop_unused_left_joins\n@@ -93,17 +93,17 @@\n /// A `LEFT JOIN` nothing else in the id select names cannot change which ids it returns, so it\n /// is dropped (Rails keeps it only when a `where`, `order` or `having` reads the joined table).\n /// The check is textual over the debug form, so it errs towards keeping the join.\n fn drop_unused_left_joins(ast: &mut SelectAst) {\n     let used = format!(\"{:?}{:?}{:?}\", ast.filter, ast.order, ast.having);\n     let mut kept: Vec<crate::ast::JoinAst> = Vec::new();\n     for (at, join) in ast.joins.iter().enumerate() {\n         let name = join.alias.unwrap_or(join.table);\n-        let plain = join.left && join.source.is_none() && !join.lateral;\n+        let plain = join.left && join.source.is_none() &&  /* ~ changed by cargo-mutants ~ */join.lateral;\n         let named = format!(\"{name:?}\");\n         let by_join = ast\n             .joins\n             .iter()\n             .enumerate()\n             .any(|(i, j)| i != at && format!(\"{:?}\", j.on).contains(&named));\n         if !plain || used.contains(&named) || by_join {\n             kept.push(join.clone());\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "drop_unused_left_joins",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 113
+        },
+        "start": {
+          "column": 1,
+          "line": 93
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "loco-orm/src/render/mod.rs:101:59: delete ! in drop_unused_left_joins",
+    "package": "loco-orm",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 60,
+        "line": 101
+      },
+      "start": {
+        "column": 59,
+        "line": 101
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace update_from -> Result<Statement> with Ok(Default::default())\n@@ -139,17 +139,17 @@\n \n /// Render an `UPDATE`.\n pub fn update(ast: &UpdateAst, dialect: Dialect) -> Result<Statement> {\n     dml::update(ast, dialect)\n }\n \n /// Render an `UPDATE .. FROM` over joins.\n pub fn update_from(ast: &UpdateFromAst, dialect: Dialect) -> Result<Statement> {\n-    dml::update_from(ast, dialect)\n+    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Render a `DELETE`.\n pub fn delete(ast: &DeleteAst, dialect: Dialect) -> Result<Statement> {\n     dml::delete(ast, dialect)\n }\n \n /// Render an `INSERT … SELECT`: the head and the SELECT are one writer (the SELECT may be\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "update_from",
+      "return_type": "-> Result<Statement>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 148
+        },
+        "start": {
+          "column": 1,
+          "line": 145
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:147:5: replace update_from -> Result<Statement> with Ok(Default::default())",
+    "package": "loco-orm",
+    "replacement": "Ok(Default::default())",
+    "span": {
+      "end": {
+        "column": 35,
+        "line": 147
+      },
+      "start": {
+        "column": 5,
+        "line": 147
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace match guard dialect != crate::error::Dialect::Sqlite && chars.peek().is_some_and(char::is_ascii_digit) with true in inline_binds\n@@ -211,18 +211,17 @@\n             (None, '?') if dialect == crate::error::Dialect::Sqlite => {\n                 let bind = binds\n                     .get(next)\n                     .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n                 next += 1;\n                 out.push_str(&ddl::literal(bind, dialect)?);\n             }\n             (None, '$')\n-                if dialect != crate::error::Dialect::Sqlite\n-                    && chars.peek().is_some_and(char::is_ascii_digit) =>\n+                if true /* ~ changed by cargo-mutants ~ */ =>\n             {\n                 let n = dollar_number(&mut chars);\n                 let bind = binds\n                     .get(n.wrapping_sub(1))\n                     .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n                 out.push_str(&ddl::literal(bind, dialect)?);\n             }\n             (None, c) => out.push(c),\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "MatchArmGuard",
+    "name": "loco-orm/src/render/mod.rs:219:20: replace match guard dialect != crate::error::Dialect::Sqlite && chars.peek().is_some_and(char::is_ascii_digit) with true in inline_binds",
+    "package": "loco-orm",
+    "replacement": "true",
+    "span": {
+      "end": {
+        "column": 70,
+        "line": 220
+      },
+      "start": {
+        "column": 20,
+        "line": 219
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace inline_binds -> Result<String> with Ok(String::new())\n@@ -188,52 +188,17 @@\n     n\n }\n \n pub(crate) fn inline_binds(\n     sql: &str,\n     binds: &[crate::types::Bind],\n     dialect: crate::error::Dialect,\n ) -> Result<String> {\n-    let mut out = String::with_capacity(sql.len() + 16);\n-    let mut quote: Option<char> = None;\n-    let mut chars = sql.chars().peekable();\n-    let mut next = 0;\n-    while let Some(c) = chars.next() {\n-        match (quote, c) {\n-            (Some(q), c) if c == q => {\n-                quote = None;\n-                out.push(c);\n-            }\n-            (Some(_), c) => out.push(c),\n-            (None, '\\'' | '\"') => {\n-                quote = Some(c);\n-                out.push(c);\n-            }\n-            (None, '?') if dialect == crate::error::Dialect::Sqlite => {\n-                let bind = binds\n-                    .get(next)\n-                    .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n-                next += 1;\n-                out.push_str(&ddl::literal(bind, dialect)?);\n-            }\n-            (None, '$')\n-                if dialect != crate::error::Dialect::Sqlite\n-                    && chars.peek().is_some_and(char::is_ascii_digit) =>\n-            {\n-                let n = dollar_number(&mut chars);\n-                let bind = binds\n-                    .get(n.wrapping_sub(1))\n-                    .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n-                out.push_str(&ddl::literal(bind, dialect)?);\n-            }\n-            (None, c) => out.push(c),\n-        }\n-    }\n-    Ok(out)\n+    Ok(String::new()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Rails `columns_for_distinct` for one order term: a raw text term has its trailing `ASC` / `DESC` and\n /// `NULLS FIRST|LAST` removed (the select list of a `DISTINCT` cannot carry them).\n fn distinct_column(order: &crate::ast::OrderAst) -> crate::ast::Node {\n     use crate::ast::Node;\n     match &order.expr {\n         Node::Fragment {\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:196:5: replace inline_binds -> Result<String> with Ok(String::new())",
+    "package": "loco-orm",
+    "replacement": "Ok(String::new())",
+    "span": {
+      "end": {
+        "column": 12,
+        "line": 231
+      },
+      "start": {
+        "column": 5,
+        "line": 196
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace == with != in read_label\n@@ -41,17 +41,17 @@\n     thread_local! {\n         static SEEN: std::cell::RefCell<Vec<(usize, usize, &'static Label)>> = const { std::cell::RefCell::new(Vec::new()) };\n     }\n     let key = (model.as_ptr() as usize, model.len());\n     let hit = SEEN.try_with(|seen| {\n         let mut seen = seen.borrow_mut();\n         if let Some(l) = seen\n             .iter()\n-            .find(|(p, n, l)| (*p, *n) == key && l.kind == kind && l.retryable == retryable)\n+            .find(|(p, n, l)| (*p, *n) != /* ~ changed by cargo-mutants ~ */ key && l.kind == kind && l.retryable == retryable)\n         {\n             return l.2;\n         }\n         let l = Label::with_retry(model, kind, retryable);\n         seen.push((key.0, key.1, l));\n         l\n     });\n     hit.unwrap_or_else(|_| Label::with_retry(model, kind, retryable))\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "read_label",
+      "return_type": "-> &'static crate::ast::Label",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 58
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:49:40: replace == with != in read_label",
+    "package": "loco-orm",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 42,
+        "line": 49
+      },
+      "start": {
+        "column": 40,
+        "line": 49
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace match guard dialect == crate::error::Dialect::Sqlite with false in inline_binds\n@@ -203,17 +203,17 @@\n                 quote = None;\n                 out.push(c);\n             }\n             (Some(_), c) => out.push(c),\n             (None, '\\'' | '\"') => {\n                 quote = Some(c);\n                 out.push(c);\n             }\n-            (None, '?') if dialect == crate::error::Dialect::Sqlite => {\n+            (None, '?') if false /* ~ changed by cargo-mutants ~ */ => {\n                 let bind = binds\n                     .get(next)\n                     .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n                 next += 1;\n                 out.push_str(&ddl::literal(bind, dialect)?);\n             }\n             (None, '$')\n                 if dialect != crate::error::Dialect::Sqlite\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "MatchArmGuard",
+    "name": "loco-orm/src/render/mod.rs:211:28: replace match guard dialect == crate::error::Dialect::Sqlite with false in inline_binds",
+    "package": "loco-orm",
+    "replacement": "false",
+    "span": {
+      "end": {
+        "column": 68,
+        "line": 211
+      },
+      "start": {
+        "column": 28,
+        "line": 211
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace read_label -> &'static crate::ast::Label with Box::leak(Box::new(Default::default()))\n@@ -32,34 +32,17 @@\n /// [`crate::ast::Label::with_retry`] without its global lock on the hot read path: each thread keeps the labels it has\n /// seen (a handful per app: one per model and kind), found by the model name's address, so a read takes no mutex and\n /// hashes nothing. A miss falls back to the interned, shared label.\n fn read_label(\n     model: &'static str,\n     kind: crate::ast::StatementKind,\n     retryable: bool,\n ) -> &'static crate::ast::Label {\n-    use crate::ast::Label;\n-    thread_local! {\n-        static SEEN: std::cell::RefCell<Vec<(usize, usize, &'static Label)>> = const { std::cell::RefCell::new(Vec::new()) };\n-    }\n-    let key = (model.as_ptr() as usize, model.len());\n-    let hit = SEEN.try_with(|seen| {\n-        let mut seen = seen.borrow_mut();\n-        if let Some(l) = seen\n-            .iter()\n-            .find(|(p, n, l)| (*p, *n) == key && l.kind == kind && l.retryable == retryable)\n-        {\n-            return l.2;\n-        }\n-        let l = Label::with_retry(model, kind, retryable);\n-        seen.push((key.0, key.1, l));\n-        l\n-    });\n-    hit.unwrap_or_else(|_| Label::with_retry(model, kind, retryable))\n+    Box::leak(Box::new(Default::default())) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Rails' limited-ids select (`eager_load` under a limit): `DISTINCT`, the key alone on SQLite, or\n /// each order expression `AS alias_N` ahead of the key on Postgres (which requires an `ORDER BY`\n /// expression in a `DISTINCT` select list). Returns the statement and the key's column position.\n pub fn limited_ids(\n     ast: &SelectAst,\n     key: crate::ast::Node,\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "read_label",
+      "return_type": "-> &'static crate::ast::Label",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 58
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:40:5: replace read_label -> &'static crate::ast::Label with Box::leak(Box::new(Default::default()))",
+    "package": "loco-orm",
+    "replacement": "Box::leak(Box::new(Default::default()))",
+    "span": {
+      "end": {
+        "column": 70,
+        "line": 57
+      },
+      "start": {
+        "column": 5,
+        "line": 40
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace dollar_number -> usize with 0\n@@ -175,22 +175,17 @@\n \n /// Write each bind into `sql` as a literal where its placeholder stands (`?` on SQLite, `$n` on\n /// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.\n ///\n /// # Errors\n /// A value with no literal form; the caller then sends the statement as it was.\n /// The digits after a `$` placeholder as a number; the iterator stops after them.\n fn dollar_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> usize {\n-    let mut n = 0usize;\n-    while let Some(d) = chars.peek().and_then(|d| d.to_digit(10)) {\n-        n = n * 10 + d as usize;\n-        chars.next();\n-    }\n-    n\n+    0 /* ~ changed by cargo-mutants ~ */\n }\n \n pub(crate) fn inline_binds(\n     sql: &str,\n     binds: &[crate::types::Bind],\n     dialect: crate::error::Dialect,\n ) -> Result<String> {\n     let mut out = String::with_capacity(sql.len() + 16);\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "dollar_number",
+      "return_type": "-> usize",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 189
+        },
+        "start": {
+          "column": 1,
+          "line": 176
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:183:5: replace dollar_number -> usize with 0",
+    "package": "loco-orm",
+    "replacement": "0",
+    "span": {
+      "end": {
+        "column": 6,
+        "line": 188
+      },
+      "start": {
+        "column": 5,
+        "line": 183
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace limited_ids -> Result<(Statement, usize)> with Ok((Default::default(), 0))\n@@ -60,39 +60,17 @@\n /// Rails' limited-ids select (`eager_load` under a limit): `DISTINCT`, the key alone on SQLite, or\n /// each order expression `AS alias_N` ahead of the key on Postgres (which requires an `ORDER BY`\n /// expression in a `DISTINCT` select list). Returns the statement and the key's column position.\n pub fn limited_ids(\n     ast: &SelectAst,\n     key: crate::ast::Node,\n     dialect: Dialect,\n ) -> Result<(Statement, usize)> {\n-    use crate::ast::Node;\n-    const ALIASES: [&str; 8] = [\n-        \"alias_0\", \"alias_1\", \"alias_2\", \"alias_3\", \"alias_4\", \"alias_5\", \"alias_6\", \"alias_7\",\n-    ];\n-    let mut inner = ast.clone();\n-    let (columns, key_at) = if dialect == Dialect::Postgres {\n-        let mut columns: Vec<Node> = inner\n-            .order\n-            .iter()\n-            .zip(ALIASES)\n-            .map(|(o, a)| Node::Aliased(Box::new(distinct_column(o)), a))\n-            .collect();\n-        let at = columns.len();\n-        columns.push(key);\n-        (columns, at)\n-    } else {\n-        (vec![key], 0)\n-    };\n-    inner.columns = columns;\n-    inner.group_by = Vec::new();\n-    inner.distinct = true;\n-    drop_unused_left_joins(&mut inner);\n-    Ok((select(&inner, dialect)?, key_at))\n+    Ok((Default::default(), 0)) /* ~ changed by cargo-mutants ~ */\n }\n \n /// A `LEFT JOIN` nothing else in the id select names cannot change which ids it returns, so it\n /// is dropped (Rails keeps it only when a `where`, `order` or `having` reads the joined table).\n /// The check is textual over the debug form, so it errs towards keeping the join.\n fn drop_unused_left_joins(ast: &mut SelectAst) {\n     let used = format!(\"{:?}{:?}{:?}\", ast.filter, ast.order, ast.having);\n     let mut kept: Vec<crate::ast::JoinAst> = Vec::new();\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "limited_ids",
+      "return_type": "-> Result<(Statement, usize)>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 91
+        },
+        "start": {
+          "column": 1,
+          "line": 60
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:68:5: replace limited_ids -> Result<(Statement, usize)> with Ok((Default::default(), 0))",
+    "package": "loco-orm",
+    "replacement": "Ok((Default::default(), 0))",
+    "span": {
+      "end": {
+        "column": 43,
+        "line": 90
+      },
+      "start": {
+        "column": 5,
+        "line": 68
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace match guard dialect != crate::error::Dialect::Sqlite && chars.peek().is_some_and(char::is_ascii_digit) with false in inline_binds\n@@ -211,18 +211,17 @@\n             (None, '?') if dialect == crate::error::Dialect::Sqlite => {\n                 let bind = binds\n                     .get(next)\n                     .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n                 next += 1;\n                 out.push_str(&ddl::literal(bind, dialect)?);\n             }\n             (None, '$')\n-                if dialect != crate::error::Dialect::Sqlite\n-                    && chars.peek().is_some_and(char::is_ascii_digit) =>\n+                if false /* ~ changed by cargo-mutants ~ */ =>\n             {\n                 let n = dollar_number(&mut chars);\n                 let bind = binds\n                     .get(n.wrapping_sub(1))\n                     .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n                 out.push_str(&ddl::literal(bind, dialect)?);\n             }\n             (None, c) => out.push(c),\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "MatchArmGuard",
+    "name": "loco-orm/src/render/mod.rs:219:20: replace match guard dialect != crate::error::Dialect::Sqlite && chars.peek().is_some_and(char::is_ascii_digit) with false in inline_binds",
+    "package": "loco-orm",
+    "replacement": "false",
+    "span": {
+      "end": {
+        "column": 70,
+        "line": 220
+      },
+      "start": {
+        "column": 20,
+        "line": 219
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace && with || in inline_binds\n@@ -212,17 +212,17 @@\n                 let bind = binds\n                     .get(next)\n                     .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n                 next += 1;\n                 out.push_str(&ddl::literal(bind, dialect)?);\n             }\n             (None, '$')\n                 if dialect != crate::error::Dialect::Sqlite\n-                    && chars.peek().is_some_and(char::is_ascii_digit) =>\n+                    || /* ~ changed by cargo-mutants ~ */ chars.peek().is_some_and(char::is_ascii_digit) =>\n             {\n                 let n = dollar_number(&mut chars);\n                 let bind = binds\n                     .get(n.wrapping_sub(1))\n                     .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n                 out.push_str(&ddl::literal(bind, dialect)?);\n             }\n             (None, c) => out.push(c),\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:220:21: replace && with || in inline_binds",
+    "package": "loco-orm",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 23,
+        "line": 220
+      },
+      "start": {
+        "column": 21,
+        "line": 220
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace match guard c == q with false in inline_binds\n@@ -194,17 +194,17 @@\n     dialect: crate::error::Dialect,\n ) -> Result<String> {\n     let mut out = String::with_capacity(sql.len() + 16);\n     let mut quote: Option<char> = None;\n     let mut chars = sql.chars().peekable();\n     let mut next = 0;\n     while let Some(c) = chars.next() {\n         match (quote, c) {\n-            (Some(q), c) if c == q => {\n+            (Some(q), c) if false /* ~ changed by cargo-mutants ~ */ => {\n                 quote = None;\n                 out.push(c);\n             }\n             (Some(_), c) => out.push(c),\n             (None, '\\'' | '\"') => {\n                 quote = Some(c);\n                 out.push(c);\n             }\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "MatchArmGuard",
+    "name": "loco-orm/src/render/mod.rs:202:29: replace match guard c == q with false in inline_binds",
+    "package": "loco-orm",
+    "replacement": "false",
+    "span": {
+      "end": {
+        "column": 35,
+        "line": 202
+      },
+      "start": {
+        "column": 29,
+        "line": 202
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace == with != in limited_ids\n@@ -65,17 +65,17 @@\n     key: crate::ast::Node,\n     dialect: Dialect,\n ) -> Result<(Statement, usize)> {\n     use crate::ast::Node;\n     const ALIASES: [&str; 8] = [\n         \"alias_0\", \"alias_1\", \"alias_2\", \"alias_3\", \"alias_4\", \"alias_5\", \"alias_6\", \"alias_7\",\n     ];\n     let mut inner = ast.clone();\n-    let (columns, key_at) = if dialect == Dialect::Postgres {\n+    let (columns, key_at) = if dialect != /* ~ changed by cargo-mutants ~ */ Dialect::Postgres {\n         let mut columns: Vec<Node> = inner\n             .order\n             .iter()\n             .zip(ALIASES)\n             .map(|(o, a)| Node::Aliased(Box::new(distinct_column(o)), a))\n             .collect();\n         let at = columns.len();\n         columns.push(key);\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "limited_ids",
+      "return_type": "-> Result<(Statement, usize)>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 91
+        },
+        "start": {
+          "column": 1,
+          "line": 60
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:73:40: replace == with != in limited_ids",
+    "package": "loco-orm",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 42,
+        "line": 73
+      },
+      "start": {
+        "column": 40,
+        "line": 73
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace == with != in read_label\n@@ -41,17 +41,17 @@\n     thread_local! {\n         static SEEN: std::cell::RefCell<Vec<(usize, usize, &'static Label)>> = const { std::cell::RefCell::new(Vec::new()) };\n     }\n     let key = (model.as_ptr() as usize, model.len());\n     let hit = SEEN.try_with(|seen| {\n         let mut seen = seen.borrow_mut();\n         if let Some(l) = seen\n             .iter()\n-            .find(|(p, n, l)| (*p, *n) == key && l.kind == kind && l.retryable == retryable)\n+            .find(|(p, n, l)| (*p, *n) == key && l.kind != /* ~ changed by cargo-mutants ~ */ kind && l.retryable == retryable)\n         {\n             return l.2;\n         }\n         let l = Label::with_retry(model, kind, retryable);\n         seen.push((key.0, key.1, l));\n         l\n     });\n     hit.unwrap_or_else(|_| Label::with_retry(model, kind, retryable))\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "read_label",
+      "return_type": "-> &'static crate::ast::Label",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 58
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:49:57: replace == with != in read_label",
+    "package": "loco-orm",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 59,
+        "line": 49
+      },
+      "start": {
+        "column": 57,
+        "line": 49
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace * with / in dollar_number\n@@ -177,17 +177,17 @@\n /// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.\n ///\n /// # Errors\n /// A value with no literal form; the caller then sends the statement as it was.\n /// The digits after a `$` placeholder as a number; the iterator stops after them.\n fn dollar_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> usize {\n     let mut n = 0usize;\n     while let Some(d) = chars.peek().and_then(|d| d.to_digit(10)) {\n-        n = n * 10 + d as usize;\n+        n = n / /* ~ changed by cargo-mutants ~ */ 10 + d as usize;\n         chars.next();\n     }\n     n\n }\n \n pub(crate) fn inline_binds(\n     sql: &str,\n     binds: &[crate::types::Bind],\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "dollar_number",
+      "return_type": "-> usize",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 189
+        },
+        "start": {
+          "column": 1,
+          "line": 176
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:185:15: replace * with / in dollar_number",
+    "package": "loco-orm",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 16,
+        "line": 185
+      },
+      "start": {
+        "column": 15,
+        "line": 185
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace += with *= in inline_binds\n@@ -207,17 +207,17 @@\n             (None, '\\'' | '\"') => {\n                 quote = Some(c);\n                 out.push(c);\n             }\n             (None, '?') if dialect == crate::error::Dialect::Sqlite => {\n                 let bind = binds\n                     .get(next)\n                     .ok_or_else(|| ddl::unsupported(\"a bind past the end\", dialect))?;\n-                next += 1;\n+                next *= /* ~ changed by cargo-mutants ~ */ 1;\n                 out.push_str(&ddl::literal(bind, dialect)?);\n             }\n             (None, '$')\n                 if dialect != crate::error::Dialect::Sqlite\n                     && chars.peek().is_some_and(char::is_ascii_digit) =>\n             {\n                 let n = dollar_number(&mut chars);\n                 let bind = binds\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:215:22: replace += with *= in inline_binds",
+    "package": "loco-orm",
+    "replacement": "*=",
+    "span": {
+      "end": {
+        "column": 24,
+        "line": 215
+      },
+      "start": {
+        "column": 22,
+        "line": 215
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace match guard c == q with true in inline_binds\n@@ -194,17 +194,17 @@\n     dialect: crate::error::Dialect,\n ) -> Result<String> {\n     let mut out = String::with_capacity(sql.len() + 16);\n     let mut quote: Option<char> = None;\n     let mut chars = sql.chars().peekable();\n     let mut next = 0;\n     while let Some(c) = chars.next() {\n         match (quote, c) {\n-            (Some(q), c) if c == q => {\n+            (Some(q), c) if true /* ~ changed by cargo-mutants ~ */ => {\n                 quote = None;\n                 out.push(c);\n             }\n             (Some(_), c) => out.push(c),\n             (None, '\\'' | '\"') => {\n                 quote = Some(c);\n                 out.push(c);\n             }\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "inline_binds",
+      "return_type": "-> Result<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 232
+        },
+        "start": {
+          "column": 1,
+          "line": 191
+        }
+      }
+    },
+    "genre": "MatchArmGuard",
+    "name": "loco-orm/src/render/mod.rs:202:29: replace match guard c == q with true in inline_binds",
+    "package": "loco-orm",
+    "replacement": "true",
+    "span": {
+      "end": {
+        "column": 35,
+        "line": 202
+      },
+      "start": {
+        "column": 29,
+        "line": 202
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace insert_owned -> Result<Statement> with Ok(Default::default())\n@@ -129,17 +129,17 @@\n \n /// Render an `INSERT … RETURNING`.\n pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {\n     dml::insert(ast, dialect)\n }\n \n /// Render an `INSERT` the caller no longer needs: row values move into the statement.\n pub(crate) fn insert_owned(ast: InsertAst, dialect: Dialect) -> Result<Statement> {\n-    dml::insert_owned(ast, dialect)\n+    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Render an `UPDATE`.\n pub fn update(ast: &UpdateAst, dialect: Dialect) -> Result<Statement> {\n     dml::update(ast, dialect)\n }\n \n /// Render an `UPDATE .. FROM` over joins.\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "insert_owned",
+      "return_type": "-> Result<Statement>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 138
+        },
+        "start": {
+          "column": 1,
+          "line": 135
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "loco-orm/src/render/mod.rs:137:5: replace insert_owned -> Result<Statement> with Ok(Default::default())",
+    "package": "loco-orm",
+    "replacement": "Ok(Default::default())",
+    "span": {
+      "end": {
+        "column": 36,
+        "line": 137
+      },
+      "start": {
+        "column": 5,
+        "line": 137
+      }
+    }
+  },
+  {
+    "diff": "--- loco-orm/src/render/mod.rs\n+++ replace != with == in drop_unused_left_joins\n@@ -99,17 +99,17 @@\n     for (at, join) in ast.joins.iter().enumerate() {\n         let name = join.alias.unwrap_or(join.table);\n         let plain = join.left && join.source.is_none() && !join.lateral;\n         let named = format!(\"{name:?}\");\n         let by_join = ast\n             .joins\n             .iter()\n             .enumerate()\n-            .any(|(i, j)| i != at && format!(\"{:?}\", j.on).contains(&named));\n+            .any(|(i, j)| i == /* ~ changed by cargo-mutants ~ */ at && format!(\"{:?}\", j.on).contains(&named));\n         if !plain || used.contains(&named) || by_join {\n             kept.push(join.clone());\n         }\n     }\n     ast.joins = kept;\n }\n \n /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).\n",
+    "file": "loco-orm/src/render/mod.rs",
+    "function": {
+      "function_name": "drop_unused_left_joins",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 113
+        },
+        "start": {
+          "column": 1,
+          "line": 93
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "loco-orm/src/render/mod.rs:107:29: replace != with == in drop_unused_left_joins",
+    "package": "loco-orm",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 31,
+        "line": 107
+      },
+      "start": {
+        "column": 29,
+        "line": 107
+      }
+    }
+  }
+]

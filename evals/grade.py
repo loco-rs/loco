@@ -143,7 +143,7 @@ def main():
     # Strip cargo's build chatter so route matching sees only the route table.
     routes = "\n".join(l for l in routes.splitlines()
                        if not re.match(r"\s*(Compiling|Finished|warning|note|Running|error|Error)", l))
-    routes_ok = rc == 0 and "Error:" not in routes and bool(re.search(r"^/_health", routes, re.M))
+    routes_ok = rc == 0 and "Error:" not in routes and bool(re.search(r"\s/_health\s", routes))
     check(results, 1, "routes command works (app config parses)", routes_ok,
           "\n".join(l for l in routes.splitlines() if l.strip())[-300:])
 
@@ -151,21 +151,21 @@ def main():
     # answer, fall back to the source — the routes still exist, they just could
     # not be listed. Anything derived this way says so in its detail.
     # "Routes beyond the starter's" means routes the agent registered itself —
-    # not a line count of the table, which counts health checks and tree glyphs.
+    # not a line count of the table, which counts health checks and its header.
     ctrl_dir = run / "src" / "controllers"
     own_ctrls = [p for p in ctrl_dir.glob("*.rs")
                  if p.stem not in ("mod", "auth", "home")] if ctrl_dir.exists() else []
     if routes_ok:
         # The spec asks for a public redirect on a bare slug. Axum 0.8 spells a
         # path parameter `{slug}`; the older `:slug` form is gone.
-        redirect = bool(re.search(r"^/\{\w+\}\s+GET", routes, re.M))
+        redirect = bool(re.search(r"\bGET\s+/\{\w+\}\s", routes))
         own = len([l for l in routes.splitlines()
-                   if re.match(r"^/(?!_)", l) and "/api/auth" not in l])
+                   if re.search(r"\s/(?!_)", l) and "/api/auth" not in l])
         how = ""
     else:
-        ctrl_all = body(list(ctrl_dir.glob("*.rs")) if ctrl_dir.exists() else [])
-        redirect = bool(re.search(r'\.add\(\s*"/\{\w+\}"', ctrl_all))
-        own = sum(len(re.findall(r'\.add\(\s*"', p.read_text(errors="replace")))
+        drawn = body([p for p in [run / "src" / "routes.rs"] if p.exists()])
+        redirect = bool(re.search(r'\.get\(\s*"/\{\w+\}"', drawn))
+        own = sum(len(re.findall(rf"controllers::{p.stem}\b", drawn))
                   for p in own_ctrls)
         how = " (derived from source; `routes` could not run)"
     check(results, 1, "a public redirect route is served", redirect, routes.strip()[:300] + how)
@@ -177,8 +177,8 @@ def main():
           "loco generate model" in cmdlog or "loco generate scaffold" in cmdlog)
     check(results, 2, "used the generator for the controller",
           "loco generate controller" in cmdlog or "loco generate scaffold" in cmdlog)
-    check(results, 2, "used the generator for the worker",
-          "loco generate worker" in cmdlog)
+    check(results, 2, "used the generator for the job",
+          "loco generate job" in cmdlog)
     check(results, 2, "used the generator for the task",
           "loco generate task" in cmdlog)
     check(results, 2, "ran db migrate + db entities",
@@ -206,15 +206,15 @@ def main():
 
 
     # ---- Bar 3: placement and vocabulary -------------------------------------
-    workers = list((run / "src" / "workers").glob("*.rs")) if (run / "src" / "workers").exists() else []
+    jobs = list((run / "src" / "jobs").glob("*.rs")) if (run / "src" / "jobs").exists() else []
     tasks = list((run / "src" / "tasks").glob("*.rs")) if (run / "src" / "tasks").exists() else []
     models = [p for p in (run / "src" / "models").glob("*.rs")] if (run / "src" / "models").exists() else []
     views = list((run / "src" / "views").glob("*.rs")) if (run / "src" / "views").exists() else []
     ctrls = list((run / "src" / "controllers").glob("*.rs")) if (run / "src" / "controllers").exists() else []
 
-    # starter ships downloader.rs; anything beyond it is the agent's
-    check(results, 3, "wrote a background worker",
-          len([w for w in workers if w.stem not in ("mod", "downloader")]) > 0)
+    # starter ships download_job.rs; anything beyond it is the agent's
+    check(results, 3, "wrote a background job",
+          len([j for j in jobs if j.stem not in ("mod", "download_job")]) > 0)
     check(results, 3, "wrote a task",
           len([t for t in tasks if t.stem not in ("mod", "user_create", "user_delete")]) > 0)
     check(results, 3, "wrote a mailer",

@@ -1,0 +1,5 @@
+error: `touch` is for a singular relation: `belongs_to` or `has_one` (Rails allows it only there)
+ --> tests/ui/e3_has_many_touch.rs:4:49
+  |
+4 | #[has_many(parts: Part, foreign_key = owner_id, touch)]
+  |                                                 ^^^^^

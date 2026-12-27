@@ -10,13 +10,13 @@
     "recipes/endpoint.md",
     "recipes/cache.md",
     "api-index.md",
-    "sea-orm-index.md"
+    "orm-index.md"
   ],
   "produce": [
     "src/controllers/stats.rs"
   ],
   "append": [
-    "src/models/users.rs"
+    "src/models/user.rs"
   ],
   "app_flags": [
     "--db",

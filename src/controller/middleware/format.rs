@@ -8,15 +8,16 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::Error;
+use crate::{controller::RouteInfo, Error};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct Format(pub RespondTo);
 
 /// The format a request asked for.
 ///
-/// Read from `Content-Type`, then `Accept`. A middleware can decide it
-/// instead by inserting a `RespondTo` into the request extensions, which is
+/// Read from the route's `format` default
+/// (`route.defaults([("format", "json")])`), then `Content-Type`, then
+/// `Accept`. A middleware can decide it instead by inserting a `RespondTo` into the request extensions, which is
 /// how [`respond_to`](super::respond_to) marks `/posts/1.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub enum RespondTo {
@@ -58,7 +59,22 @@ fn respond_to_of(parts: &Parts) -> RespondTo {
         .extensions
         .get::<RespondTo>()
         .cloned()
+        .or_else(|| {
+            RouteInfo::of(parts)?
+                .default_param("format")
+                .map(named_format)
+        })
         .unwrap_or_else(|| get_respond_to(&parts.headers))
+}
+
+/// A route's `format` default: `"json"`, `"html"`, `"xml"`.
+fn named_format(name: &str) -> RespondTo {
+    match name {
+        "json" => RespondTo::Json,
+        "html" => RespondTo::Html,
+        "xml" => RespondTo::Xml,
+        other => RespondTo::Other(other.to_string()),
+    }
 }
 
 impl<S> FromRequestParts<S> for Format
@@ -69,7 +85,6 @@ where
 
     // Header inspection only — see `extractor/auth.rs` for why the `async fn`
     // shape stays anyway.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Error> {
         Ok(Self(respond_to_of(parts)))
     }
@@ -82,7 +97,6 @@ where
     type Rejection = Error;
 
     // As above.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Error> {
         Ok(respond_to_of(parts))
     }

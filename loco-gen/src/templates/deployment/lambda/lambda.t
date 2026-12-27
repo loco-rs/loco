@@ -1,6 +1,6 @@
 to: "src/bin/lambda.rs"
 skip_exists: true
-message: "Lambda entrypoint + cargo-lambda config generated. Deploy in two commands: `cargo lambda build --release --arm64 --output-format zip` then `cargo lambda deploy --enable-function-url` (prints a live HTTPS URL)."
+message: "Lambda entrypoint + cargo-lambda config generated. Deploy in two commands: `cargo lambda build --release --arm64 --output-format zip` then `cargo lambda deploy --enable-function-url --binary-name lambda {{pkg_name}}` (prints a live HTTPS URL)."
 injections:
 - into: "Cargo.toml"
   after: "\\[dependencies\\]"
@@ -35,33 +35,27 @@ injections:
 // separate always-on target (ECS/EC2) or drive them from SQS/EventBridge.
 //
 // Deploy (see https://www.cargo-lambda.info) — config lives in Cargo.toml
-// [package.metadata.lambda], so these need no extra flags:
+// [package.metadata.lambda], except which of the two
+// binaries to deploy, and the function's name:
 //   cargo lambda build --release --arm64 --output-format zip
-//   cargo lambda deploy --enable-function-url
+//   cargo lambda deploy --enable-function-url --binary-name lambda {{pkg_name}}
 // `deploy` creates the function, an execution role, and a public Function URL,
 // then prints the HTTPS endpoint. Set secrets with `--env-var KEY=VALUE`.
 //
-// Keep migrations out of the request path: run `cargo loco db migrate` from CI
+// Keep migrations out of the request path: run `cargo loco db migrate --write` from CI
 // or a one-off task, and set the runtime environment (via `LOCO_ENV`) to a
 // config whose `database` does not auto-migrate on boot.
 use lambda_http::{run, Error};
 use loco_rs::app::Hooks;
 use loco_rs::boot::{create_app, StartMode};
 use loco_rs::environment::{resolve_from_env, Environment};
-{%- if db %}
-use migration::Migrator;
-{%- endif %}
 use {{pkg_name}}::app::App;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
     let environment: Environment = resolve_from_env().into();
     let config = App::load_config(&environment).await?;
-    {%- if db %}
-    let boot = create_app::<App, Migrator>(StartMode::ServerOnly, &environment, config).await?;
-    {%- else %}
     let boot = create_app::<App>(StartMode::ServerOnly, &environment, config).await?;
-    {%- endif %}
     let router = boot
         .router
         .expect("ServerOnly boot always builds a router");

@@ -127,9 +127,24 @@ impl Provider {
     ///
     /// # Errors
     ///
-    /// When the strategy cannot be inferred from `name`, or a generic provider
-    /// lacks an endpoint.
+    /// When `client_id` or `client_secret` is empty, the strategy cannot be
+    /// inferred from `name`, or a generic provider lacks an endpoint.
+    #[allow(clippy::too_many_lines)]
     pub fn resolve(name: &str, config: &OAuthProviderConfig) -> Result<Self, String> {
+        for (setting, value) in [
+            ("client_id", &config.client_id),
+            ("client_secret", &config.client_secret),
+        ] {
+            if value.trim().is_empty() {
+                return Err(format!(
+                    "OAuth sign-in with {name} is not set up: auth.oauth.providers.{name}.{setting} \
+                     is empty. Set the environment variable that config/<env>.yaml reads it from \
+                     ({}_{} in a generated config)",
+                    name.to_uppercase(),
+                    setting.to_uppercase(),
+                ));
+            }
+        }
         let strategy = match config.strategy {
             Some(s) => s,
             None => match name {
@@ -280,7 +295,7 @@ fn client() -> &'static reqwest::Client {
 }
 
 /// The token endpoint's answer.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Tokens {
     /// Access token.
     pub access_token: String,
@@ -290,6 +305,15 @@ pub struct Tokens {
     pub expires_in: Option<i64>,
     /// Granted scopes.
     pub scope: Option<String>,
+}
+
+/// What signs in or proves who asks does not show.
+impl std::fmt::Debug for Tokens {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tokens")
+            .field("expires_in", &self.expires_in)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Reads a token response body. GitHub answers form-encoded unless asked for
@@ -408,7 +432,13 @@ pub async fn fetch_identity(provider: &Provider, tokens: Tokens) -> Result<Ident
             .ok(),
         _ => None,
     };
-    normalize(provider, profile, emails.as_ref(), tokens, Utc::now())
+    normalize(
+        provider,
+        profile,
+        emails.as_ref(),
+        tokens,
+        crate::clock::now(),
+    )
 }
 
 fn text(value: &Value, keys: &[&str]) -> Option<String> {
@@ -515,6 +545,16 @@ mod tests {
         }
     }
 
+    /// `raw` keeps the provider's key order when serde_json's `preserve_order` is on
+    /// (loco-orm turns it on) and sorts it when it is off. Sort it here so the
+    /// snapshot does not depend on the feature set.
+    fn sorted_raw(mut id: Identity) -> Identity {
+        if let Value::Object(map) = &mut id.raw {
+            map.sort_keys();
+        }
+        id
+    }
+
     fn tokens() -> Tokens {
         Tokens {
             access_token: "gho_token".to_string(),
@@ -591,6 +631,33 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_credential_names_the_setting_and_the_variable() {
+        for (id, secret, setting, var) in [
+            ("", "s3cret", "client_id", "GITHUB_CLIENT_ID"),
+            ("cid-1", " ", "client_secret", "GITHUB_CLIENT_SECRET"),
+        ] {
+            let error = Provider::resolve(
+                "github",
+                &OAuthProviderConfig {
+                    client_id: id.to_string(),
+                    client_secret: secret.to_string(),
+                    ..Default::default()
+                },
+            )
+            .unwrap_err();
+            assert!(
+                error.contains(&format!("auth.oauth.providers.github.{setting} ")),
+                "{error}"
+            );
+            assert!(error.contains(&format!("({var} ")), "{error}");
+            assert!(
+                !error.contains("s3cret") && !error.contains("cid-1"),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
     fn authorize_url_carries_state_pkce_and_extra_params() {
         let mut c = config(None);
         c.authorize_params
@@ -650,7 +717,9 @@ mod tests {
             {"email": "old@example.com", "primary": false, "verified": true},
             {"email": "octo@example.com", "primary": true, "verified": true}
         ]);
-        assert_debug_snapshot!(normalize(&p, profile, Some(&emails), tokens(), now()).unwrap());
+        assert_debug_snapshot!(sorted_raw(
+            normalize(&p, profile, Some(&emails), tokens(), now()).unwrap()
+        ));
     }
 
     #[test]
@@ -675,7 +744,9 @@ mod tests {
             "sub": "1100", "name": "Ada Lovelace", "email": "ada@example.com",
             "email_verified": true, "picture": "https://lh3.example/photo.jpg"
         });
-        assert_debug_snapshot!(normalize(&p, profile, None, tokens(), now()).unwrap());
+        assert_debug_snapshot!(sorted_raw(
+            normalize(&p, profile, None, tokens(), now()).unwrap()
+        ));
     }
 
     #[test]
@@ -707,5 +778,28 @@ mod tests {
         let id = normalize(&p, json!({"sub": "1"}), None, tokens(), now()).unwrap();
         let shown = format!("{id:?}");
         assert!(!shown.contains("gho_token") && !shown.contains("\"refresh\""));
+        let shown = format!("{:?}", tokens());
+        assert!(!shown.contains("gho_token") && !shown.contains("\"refresh\""));
+        let flow = super::super::state::FlowState {
+            state: "state-1".to_string(),
+            verifier: Some("verifier-1".to_string()),
+            return_to: Some("/home".to_string()),
+            referer: None,
+            remember: false,
+        };
+        let shown = format!("{flow:?}");
+        assert!(shown.contains("/home") && !shown.contains("state-1"));
+        assert!(!shown.contains("verifier-1"), "{shown}");
+        let back = super::super::CallbackParams {
+            code: Some("code-1".to_string()),
+            state: Some("state-1".to_string()),
+            error: Some("denied".to_string()),
+            error_description: None,
+        };
+        let shown = format!("{back:?}");
+        assert!(
+            shown.contains("denied") && !shown.contains("-1\""),
+            "{shown}"
+        );
     }
 }

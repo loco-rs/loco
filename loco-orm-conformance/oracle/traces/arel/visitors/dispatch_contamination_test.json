@@ -1,0 +1,146 @@
+{
+  "file": "test/cases/arel/visitors/dispatch_contamination_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/visitors/dispatch_contamination_test.rb::Arel::Visitors::DispatchContaminationTest#test_0001_dispatches properly after failing upwards",
+      "class": "Arel::Visitors::DispatchContaminationTest",
+      "name": "test_0001_dispatches properly after failing upwards",
+      "line": 47,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 49,
+          "at": 49,
+          "node": "Arel::Nodes::Union",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "( TRUE UNION FALSE )"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "( TRUE UNION FALSE )"
+            },
+            "mysql": {
+              "sql": "( TRUE UNION FALSE )"
+            },
+            "sqlite": {
+              "sql": "( TRUE UNION FALSE )"
+            }
+          }
+        },
+        {
+          "occurrence": 1,
+          "line": 59,
+          "at": 59,
+          "node": "Arel::Nodes::Union",
+          "own": {
+            "visitor": "Arel::Visitors::ToSql",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "( TRUE UNION FALSE )"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "( TRUE UNION FALSE )"
+            },
+            "mysql": {
+              "sql": "( TRUE UNION FALSE )"
+            },
+            "sqlite": {
+              "sql": "( TRUE UNION FALSE )"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 49,
+          "at": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "( TRUE UNION FALSE )",
+          "value": "( TRUE UNION FALSE )",
+          "passed": true
+        },
+        {
+          "line": 59,
+          "at": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "( TRUE UNION FALSE )",
+          "value": "( TRUE UNION FALSE )",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/dispatch_contamination_test.rb::Arel::Visitors::DispatchContaminationTest#test_0002_is threadsafe when implementing superclass fallback",
+      "class": "Arel::Visitors::DispatchContaminationTest",
+      "name": "test_0002_is threadsafe when implementing superclass fallback",
+      "line": 62,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 71,
+          "at": 71,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 42,
+          "value": 42,
+          "passed": true
+        },
+        {
+          "line": 74,
+          "at": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 42,
+          "value": 42,
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

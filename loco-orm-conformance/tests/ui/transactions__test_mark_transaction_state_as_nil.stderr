@@ -1,0 +1,16 @@
+error[E0382]: borrow of moved value: `transaction`
+  --> tests/ui/transactions__test_mark_transaction_state_as_nil.rs:11:31
+   |
+ 8 |     let transaction = db.begin().await.unwrap();
+   |         ----------- move occurs because `transaction` has type `loco_orm::Transaction<'_>`, which does not implement the `Copy` trait
+ 9 |     let handle = transaction.handle();
+10 |     transaction.commit().await.unwrap();
+   |                 -------- `transaction` moved due to this method call
+11 |     let _: TransactionState = transaction.state();
+   |                               ^^^^^^^^^^^ value borrowed here after move
+   |
+note: `loco_orm::Transaction::<'_>::commit` takes ownership of the receiver `self`, which moves `transaction`
+  --> $WORKSPACE/loco-orm/src/exec.rs
+   |
+   |     pub async fn commit(self) -> Result<()> {
+   |                         ^^^^

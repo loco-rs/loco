@@ -1,0 +1,2590 @@
+{
+  "file": "test/cases/associations/inner_join_association_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_calculate_honors_implicit_inner_joins",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_calculate_honors_implicit_inner_joins",
+      "line": 164,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 166,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `authors`.* FROM `authors`",
+              "name": "Author Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `posts` WHERE `posts`.`author_id` = 1",
+              "name": "Post Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `posts` WHERE `posts`.`author_id` = 2",
+              "name": "Post Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `posts` WHERE `posts`.`author_id` = 3",
+              "name": "Post Count"
+            },
+            {
+              "sql": "SELECT COUNT(`authors`.`id`) FROM `authors` INNER JOIN `posts` ON `posts`.`author_id` = `authors`.`id`",
+              "name": "Author Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_calculate_honors_implicit_inner_joins_and_distinct_and_conditions",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_calculate_honors_implicit_inner_joins_and_distinct_and_conditions",
+      "line": 169,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `authors`.* FROM `authors`",
+              "name": "Author Load"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`author_id` = 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`author_id` = 2",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`author_id` = 3",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SELECT COUNT(DISTINCT `authors`.`id`) FROM `authors` INNER JOIN `posts` ON `posts`.`author_id` = `authors`.`id` WHERE (posts.title like 'Welcome%')",
+              "name": "Author Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_construct_finder_sql_applies_aliases_tables_on_association_conditions",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_construct_finder_sql_applies_aliases_tables_on_association_conditions",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "author_address_id": 1,
+              "author_address_extra_id": 2,
+              "organization_id": "No Such Agency",
+              "owned_essay_id": "A Modest Proposal",
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "author_address_id": 1,
+              "author_address_extra_id": 2,
+              "organization_id": "No Such Agency",
+              "owned_essay_id": "A Modest Proposal",
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `authors`.* FROM `authors` INNER JOIN `posts` ON `posts`.`title` = 'So I was thinking' AND `posts`.`author_id` = `authors`.`id` INNER JOIN `posts` `welcome_posts_authors` ON `welcome_posts_authors`.`title` = 'Welcome to the weblog' AND `welcome_posts_authors`.`author_id` = `authors`.`id` ORDER BY `authors`.`id` ASC LIMIT 1",
+              "name": "Author Load"
+            },
+            {
+              "sql": "SELECT `authors`.* FROM `authors` WHERE `authors`.`id` = 1 LIMIT 1",
+              "name": "Author Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__opaque": "MatchData"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 474
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "agents_people_2"
+          },
+          "value": "SELECT `people`.* FROM `people` INNER JOIN `people` `agents_people` ON `agents_people`.`primary_contact_id` = `people`.`id` INNER JOIN `people` `agents_people_2` ON `agents_people_2`.`primary_contact_id` = `agents_people`.`id`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 145
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "INNER JOIN"
+          },
+          "value": "SELECT `people`.* FROM `people` INNER JOIN `people` `agents_people` ON `agents_people`.`primary_contact_id` = `people`.`id` INNER JOIN `people` `agents_people_2` ON `agents_people_2`.`primary_contact_id` = `agents_people`.`id`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 32
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "agents_people_4"
+          },
+          "value": "SELECT `people`.* FROM `people` INNER JOIN `people` `agents_people` ON `agents_people`.`primary_contact_id` = `people`.`id` INNER JOIN `people` `agents_people_2` ON `agents_people_2`.`primary_contact_id` = `agents_people`.`id`",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "agents_people_4",
+                "options": 1
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "LEFT OUTER JOIN"
+          },
+          "value": "SELECT `people`.* FROM `people` INNER JOIN `people` `agents_people` ON `agents_people`.`primary_contact_id` = `people`.`id` INNER JOIN `people` `agents_people_2` ON `agents_people_2`.`primary_contact_id` = `agents_people`.`id`",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "LEFT OUTER JOIN",
+                "options": 1
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_queries_match",
+          "expected": {
+            "args": [
+              {
+                "__regexp": "agents_people_2"
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": {
+                "__relation": "Person",
+                "unloaded_sql": "SELECT `people`.* FROM `people` INNER JOIN `people` `agents_people_2` ON `agents_people_2`.`primary_contact_id` = `people`.`id` INNER JOIN `people` `agents_people` ON `agents_people`.`primary_contact_id` = `agents_people_2`.`id` AND `agents_people`.`id` > `agents_people_2`.`id`"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `people`.* FROM `people` WHERE `people`.`id` = 3 LIMIT 1",
+              "name": "Person Load"
+            },
+            {
+              "sql": "SELECT `people`.* FROM `people` INNER JOIN `people` `agents_people_2` ON `agents_people_2`.`primary_contact_id` = `people`.`id` INNER JOIN `people` `agents_people` ON `agents_people`.`primary_contact_id` = `agents_people_2`.`id` AND `agents_people`.`id` > `agents_people_2`.`id`",
+              "name": "Person Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_construct_finder_sql_does_not_table_name_collide_with_string_joins",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_construct_finder_sql_does_not_table_name_collide_with_string_joins",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_queries_match",
+          "expected": {
+            "args": [
+              {
+                "__regexp": "agents_people_2"
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": {
+                "__relation": "Person",
+                "unloaded_sql": "SELECT `people`.* FROM `people` INNER JOIN `people` `agents_people_2` ON `agents_people_2`.`primary_contact_id` = `people`.`id` JOIN people agents_people ON agents_people.primary_contact_id = agents_people_2.id AND agents_people.id > agents_people_2.id"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `people`.* FROM `people` WHERE `people`.`id` = 3 LIMIT 1",
+              "name": "Person Load"
+            },
+            {
+              "sql": "SELECT `people`.* FROM `people` INNER JOIN `people` `agents_people_2` ON `agents_people_2`.`primary_contact_id` = `people`.`id` JOIN people agents_people ON agents_people.primary_contact_id = agents_people_2.id AND agents_people.id > agents_people_2.id",
+              "name": "Person Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_construct_finder_sql_ignores_empty_joins_array",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_construct_finder_sql_ignores_empty_joins_array",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "JOIN"
+          },
+          "value": "SELECT `authors`.* FROM `authors`",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "JOIN",
+                "options": 1
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_construct_finder_sql_ignores_empty_joins_hash",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_construct_finder_sql_ignores_empty_joins_hash",
+      "line": 104,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "JOIN"
+          },
+          "value": "SELECT `authors`.* FROM `authors`",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "JOIN",
+                "options": 1
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_count_honors_implicit_inner_joins",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_count_honors_implicit_inner_joins",
+      "line": 159,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 161,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `authors`.* FROM `authors`",
+              "name": "Author Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `posts` WHERE `posts`.`author_id` = 1",
+              "name": "Post Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `posts` WHERE `posts`.`author_id` = 2",
+              "name": "Post Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `posts` WHERE `posts`.`author_id` = 3",
+              "name": "Post Count"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `authors` INNER JOIN `posts` ON `posts`.`author_id` = `authors`.`id`",
+              "name": "Author Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_deduplicate_joins",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_deduplicate_joins",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Author",
+              "attributes": {
+                "id": 1,
+                "name": "David",
+                "author_address_id": 1,
+                "author_address_extra_id": 2,
+                "organization_id": "No Such Agency",
+                "owned_essay_id": "A Modest Proposal",
+                "published_author_id": null
+              }
+            }
+          ],
+          "value": {
+            "__relation": "Author",
+            "records": [
+              {
+                "__record": "Author",
+                "attributes": {
+                  "id": 1,
+                  "name": "David",
+                  "author_address_id": 1,
+                  "author_address_extra_id": 2,
+                  "organization_id": "No Such Agency",
+                  "owned_essay_id": "A Modest Proposal",
+                  "published_author_id": null
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `authors`.* FROM `authors` WHERE `authors`.`id` = 1 LIMIT 1",
+              "name": "Author Load"
+            },
+            {
+              "sql": "SELECT `authors`.* FROM `authors` INNER JOIN `posts` ON `posts`.`author_id` = `authors`.`id` INNER JOIN `author_addresses` ON `author_addresses`.`id` = `authors`.`author_address_id` WHERE `posts`.`type` = 'SpecialPost'",
+              "name": "Author Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_eager_load_with_arel_joins",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_eager_load_with_arel_joins",
+      "line": 95,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(DISTINCT `people`.`id`) FROM `people` LEFT OUTER JOIN `people` `agents_people_2` ON `agents_people_2`.`primary_contact_id` = `people`.`id` LEFT OUTER JOIN `people` `agents_people` ON `agents_people`.`primary_contact_id` = `agents_people_2`.`id` AND `agents_people`.`id` > `agents_people_2`.`id`",
+              "name": "Person Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_eager_load_with_string_joins",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_eager_load_with_string_joins",
+      "line": 87,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(DISTINCT `people`.`id`) FROM `people` LEFT OUTER JOIN `people` `agents_people_2` ON `agents_people_2`.`primary_contact_id` = `people`.`id` LEFT JOIN people agents_people ON agents_people.primary_contact_id = agents_people_2.id AND agents_people.id > agents_people_2.id",
+              "name": "Person Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_find_with_conditions_on_reflection",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_find_with_conditions_on_reflection",
+      "line": 184,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 185,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "value": {
+            "__relation": "Comment",
+            "unloaded_sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`post_id` = 1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            }
+          ]
+        },
+        {
+          "line": 186,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "empty?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM `posts` INNER JOIN `comments` ON `comments`.`post_id` = `posts`.`id` AND (comments.id < 0) WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Exists?"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_find_with_conditions_on_through_reflection",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_find_with_conditions_on_through_reflection",
+      "line": 189,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 190,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "value": {
+            "__relation": "Tag",
+            "unloaded_sql": "SELECT `tags`.* FROM `tags` INNER JOIN `taggings` ON `tags`.`id` = `taggings`.`tag_id` WHERE `taggings`.`taggable_id` = 1 AND `taggings`.`taggable_type` = 'Post'"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM `tags` INNER JOIN `taggings` ON `tags`.`id` = `taggings`.`tag_id` WHERE `taggings`.`taggable_id` = 1 AND `taggings`.`taggable_type` = 'Post' LIMIT 1",
+              "name": "Tag Exists?"
+            }
+          ]
+        },
+        {
+          "line": 191,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT `posts`.* FROM `posts` INNER JOIN `taggings` ON `taggings`.`taggable_type` = 'Post' AND `taggings`.`taggable_id` = `posts`.`id` INNER JOIN `tags` ON `tags`.`name` = 'Misc' AND `tags`.`id` = `taggings`.`tag_id` WHERE `posts`.`id` = 1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM `posts` INNER JOIN `taggings` ON `taggings`.`taggable_type` = 'Post' AND `taggings`.`taggable_id` = `posts`.`id` INNER JOIN `tags` ON `tags`.`name` = 'Misc' AND `tags`.`id` = `taggings`.`tag_id` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Exists?"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_find_with_implicit_inner_joins_does_not_set_associations",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_find_with_implicit_inner_joins_does_not_set_associations",
+      "line": 153,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT authors.* FROM `authors` INNER JOIN `posts` ON `posts`.`author_id` = `authors`.`id`",
+              "name": "Author Load"
+            }
+          ]
+        },
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_find_with_implicit_inner_joins_honors_readonly_false",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_find_with_implicit_inner_joins_honors_readonly_false",
+      "line": 147,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `authors`.* FROM `authors` INNER JOIN `posts` ON `posts`.`author_id` = `authors`.`id`",
+              "name": "Author Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_find_with_implicit_inner_joins_honors_readonly_with_select",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_find_with_implicit_inner_joins_honors_readonly_with_select",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT authors.* FROM `authors` INNER JOIN `posts` ON `posts`.`author_id` = `authors`.`id`",
+              "name": "Author Load"
+            }
+          ]
+        },
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_find_with_implicit_inner_joins_without_select_does_not_imply_readonly",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_find_with_implicit_inner_joins_without_select_does_not_imply_readonly",
+      "line": 135,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM `authors` INNER JOIN `posts` ON `posts`.`author_id` = `authors`.`id` LIMIT 1",
+              "name": "Author Exists?"
+            }
+          ]
+        },
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `authors`.* FROM `authors` INNER JOIN `posts` ON `posts`.`author_id` = `authors`.`id`",
+              "name": "Author Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_find_with_sti_join",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_find_with_sti_join",
+      "line": 175,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT `posts`.* FROM `posts` INNER JOIN `comments` ON `comments`.`deleted_at` IS NULL AND `comments`.`post_id` = `posts`.`id` AND `comments`.`type` IN ('SpecialComment', 'SubSpecialComment') WHERE `posts`.`id` = 4 AND `comments`.`type` = 'Comment'"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 4 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM `posts` INNER JOIN `comments` ON `comments`.`deleted_at` IS NULL AND `comments`.`post_id` = `posts`.`id` AND `comments`.`type` IN ('SpecialComment', 'SubSpecialComment') WHERE `posts`.`id` = 4 AND `comments`.`type` = 'Comment' LIMIT 1",
+              "name": "Post Exists?"
+            }
+          ]
+        },
+        {
+          "line": 180,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT `posts`.* FROM `posts` INNER JOIN `comments` ON `comments`.`deleted_at` IS NULL AND `comments`.`post_id` = `posts`.`id` AND `comments`.`type` IN ('SpecialComment', 'SubSpecialComment') WHERE `posts`.`id` = 4 AND `comments`.`type` = 'SpecialComment'"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM `posts` INNER JOIN `comments` ON `comments`.`deleted_at` IS NULL AND `comments`.`post_id` = `posts`.`id` AND `comments`.`type` IN ('SpecialComment', 'SubSpecialComment') WHERE `posts`.`id` = 4 AND `comments`.`type` = 'SpecialComment' LIMIT 1",
+              "name": "Post Exists?"
+            }
+          ]
+        },
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "value": {
+            "__relation": "Post",
+            "unloaded_sql": "SELECT `posts`.* FROM `posts` INNER JOIN `comments` ON `comments`.`deleted_at` IS NULL AND `comments`.`post_id` = `posts`.`id` AND `comments`.`type` IN ('SpecialComment', 'SubSpecialComment') WHERE `posts`.`id` = 4 AND `comments`.`type` = 'SubSpecialComment'"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM `posts` INNER JOIN `comments` ON `comments`.`deleted_at` IS NULL AND `comments`.`post_id` = `posts`.`id` AND `comments`.`type` IN ('SpecialComment', 'SubSpecialComment') WHERE `posts`.`id` = 4 AND `comments`.`type` = 'SubSpecialComment' LIMIT 1",
+              "name": "Post Exists?"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_inner_joins_includes_all_nested_associations",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_inner_joins_includes_all_nested_associations",
+      "line": 238,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 241,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "`friendships`\\.`friend_id`"
+          },
+          "value": "SELECT `friendships`.* FROM `friendships` INNER JOIN `people` ON `people`.`id` = `friendships`.`friend_id` INNER JOIN `references` ON `references`.`favorite` = TRUE AND `references`.`person_id` = `people`.`id` INNER JOIN `jobs` ON `jobs`.`id` = `references`.`job_id` INNER JOIN `people` `followers_friendships_join` ON `followers_friendships_join`.`id` = `friendships`.`follower_id` INNER JOIN `references` `favorite_references_friendships_join` ON `favorite_references_friendships_join`.`favorite` = TRUE AND `favorite_references_friendships_join`.`person_id` = `followers_friendships_join`.`id` INNER JOIN `jobs` `follower_favorite_reference_jobs_friendships` ON `follower_favorite_reference_jobs_friendships`.`id` = `favorite_references_friendships_join`.`job_id`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 81
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `friendships`.* FROM `friendships` INNER JOIN `people` ON `people`.`id` = `friendships`.`friend_id` INNER JOIN `references` ON `references`.`favorite` = TRUE AND `references`.`person_id` = `people`.`id` INNER JOIN `jobs` ON `jobs`.`id` = `references`.`job_id` INNER JOIN `people` `followers_friendships_join` ON `followers_friendships_join`.`id` = `friendships`.`follower_id` INNER JOIN `references` `favorite_references_friendships_join` ON `favorite_references_friendships_join`.`favorite` = TRUE AND `favorite_references_friendships_join`.`person_id` = `followers_friendships_join`.`id` INNER JOIN `jobs` `follower_favorite_reference_jobs_friendships` ON `follower_favorite_reference_jobs_friendships`.`id` = `favorite_references_friendships_join`.`job_id`",
+              "name": "Friendship Load"
+            }
+          ]
+        },
+        {
+          "line": 242,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "`friendships`\\.`follower_id`"
+          },
+          "value": "SELECT `friendships`.* FROM `friendships` INNER JOIN `people` ON `people`.`id` = `friendships`.`friend_id` INNER JOIN `references` ON `references`.`favorite` = TRUE AND `references`.`person_id` = `people`.`id` INNER JOIN `jobs` ON `jobs`.`id` = `references`.`job_id` INNER JOIN `people` `followers_friendships_join` ON `followers_friendships_join`.`id` = `friendships`.`follower_id` INNER JOIN `references` `favorite_references_friendships_join` ON `favorite_references_friendships_join`.`favorite` = TRUE AND `favorite_references_friendships_join`.`person_id` = `followers_friendships_join`.`id` INNER JOIN `jobs` `follower_favorite_reference_jobs_friendships` ON `follower_favorite_reference_jobs_friendships`.`id` = `favorite_references_friendships_join`.`job_id`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 355
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_join_association_conditions_support_string_and_arel_expressions",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_join_association_conditions_support_string_and_arel_expressions",
+      "line": 120,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `authors` INNER JOIN `posts` ON `posts`.`title` = 'Welcome to the weblog' AND `posts`.`legacy_comments_count` = 1 AND `posts`.`author_id` = `authors`.`id`",
+              "name": "Author Count"
+            }
+          ]
+        },
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM `authors` INNER JOIN `posts` ON `posts`.`title` = 'Welcome to the weblog' AND `posts`.`author_id` = `authors`.`id` AND (legacy_comments_count > 0)",
+              "name": "Author Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_join_conditions_added_to_join_clause",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_join_conditions_added_to_join_clause",
+      "line": 114,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "writer_type.*?=.*?Author"
+          },
+          "value": "SELECT `authors`.* FROM `authors` INNER JOIN `essays` ON `essays`.`writer_type` = 'Author' AND `essays`.`writer_id` = `authors`.`name`",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 67
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "WHERE"
+          },
+          "value": "SELECT `authors`.* FROM `authors` INNER JOIN `essays` ON `essays`.`writer_type` = 'Author' AND `essays`.`writer_id` = `authors`.`name`",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "WHERE",
+                "options": 1
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_join_conditions_allow_nil_associations",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_join_conditions_allow_nil_associations",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(DISTINCT `authors`.`id`) FROM `authors` LEFT OUTER JOIN `essays` ON `essays`.`writer_type` = 'Author' AND `essays`.`writer_id` = `authors`.`name` WHERE `essays`.`id` IS NULL",
+              "name": "Author Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_join_with_reserved_word",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_join_with_reserved_word",
+      "line": 130,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Post::CategoryPost",
+              "attributes": {
+                "id": 914695174,
+                "category_id": 2,
+                "post_id": 1
+              }
+            }
+          ],
+          "value": {
+            "__relation": "Post::CategoryPost",
+            "records": [
+              {
+                "__record": "Post::CategoryPost",
+                "attributes": {
+                  "id": 914695174,
+                  "category_id": 2,
+                  "post_id": 1
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `categories_posts`.* FROM `categories_posts` WHERE `categories_posts`.`id` = 914695174 LIMIT 1",
+              "name": "Post::CategoryPost Load"
+            },
+            {
+              "sql": "SELECT `categories`.* FROM `categories` WHERE `categories`.`id` = 2 LIMIT 1",
+              "name": "Category Load"
+            },
+            {
+              "sql": "SELECT `categories_posts`.* FROM `categories_posts` INNER JOIN `categories` `group` ON `group`.`id` = `categories_posts`.`category_id` WHERE `group`.`id` = 2",
+              "name": "Post::CategoryPost Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_joins_a_belongs_to_association_with_a_composite_foreign_key",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_joins_a_belongs_to_association_with_a_composite_foreign_key",
+      "line": 221,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 225,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "value": [
+            {
+              "__record": "Comment",
+              "attributes": {
+                "id": 1,
+                "post_id": 1,
+                "body": "Thank you for the welcome",
+                "type": "Comment",
+                "label": "default",
+                "tags_count": 0,
+                "children_count": 0,
+                "parent_id": null,
+                "author_type": null,
+                "author_id": null,
+                "resource_id": null,
+                "resource_type": null,
+                "origin_id": null,
+                "origin_type": null,
+                "developer_id": null,
+                "updated_at": "2026-12-02T17:14:24.101741Z",
+                "deleted_at": null,
+                "comments": null,
+                "company": null
+              }
+            },
+            {
+              "__record": "Comment",
+              "attributes": {
+                "id": 2,
+                "post_id": 1,
+                "body": "Thank you again for the welcome",
+                "type": "Comment",
+                "label": "default",
+                "tags_count": 0,
+                "children_count": 0,
+                "parent_id": 1,
+                "author_type": null,
+                "author_id": null,
+                "resource_id": null,
+                "resource_type": null,
+                "origin_id": null,
+                "origin_type": null,
+                "developer_id": null,
+                "updated_at": "2026-12-02T17:14:24.101741Z",
+                "deleted_at": null,
+                "comments": null,
+                "company": null
+              }
+            },
+            {
+              "__record": "SpecialComment",
+              "attributes": {
+                "id": 3,
+                "post_id": 2,
+                "body": "Don't think too hard",
+                "type": "SpecialComment",
+                "label": "default",
+                "tags_count": 0,
+                "children_count": 0,
+                "parent_id": null,
+                "author_type": null,
+                "author_id": null,
+                "resource_id": null,
+                "resource_type": null,
+                "origin_id": null,
+                "origin_type": null,
+                "developer_id": null,
+                "updated_at": "2026-12-02T17:14:24.101741Z",
+                "deleted_at": null,
+                "comments": null,
+                "company": null
+              }
+            },
+            {
+              "__record": "VerySpecialComment",
+              "attributes": {
+                "id": 5,
+                "post_id": 4,
+                "body": "Very Special type",
+                "type": "VerySpecialComment",
+                "label": "default",
+                "tags_count": 0,
+                "children_count": 0,
+                "parent_id": null,
+                "author_type": null,
+                "author_id": null,
+                "resource_id": null,
+                "resource_type": null,
+                "origin_id": null,
+                "origin_type": null,
+                "developer_id": null,
+                "updated_at": "2026-12-02T17:14:24.101741Z",
+                "deleted_at": null,
+                "comments": null,
+                "company": null
+              }
+            },
+            {
+              "__record": "SpecialComment",
+              "attributes": {
+                "id": 6,
+                "post_id": 4,
+                "body": "Special type",
+                "type": "SpecialComment",
+                "label": "default",
+                "tags_count": 0,
+                "children_count": 0,
+                "parent_id": null,
+                "author_type": null,
+                "author_id": null,
+                "resource_id": null,
+                "resource_type": null,
+                "origin_id": null,
+                "origin_type": null,
+                "developer_id": null,
+                "updated_at": "2026-12-02T17:14:24.101741Z",
+                "deleted_at": null,
+                "comments": null,
+                "company": null
+              }
+            },
+            {
+              "__record": "SpecialComment",
+              "attributes": {
+                "id": 7,
+                "post_id": 4,
+                "body": "Special type 2",
+                "type": "SpecialComment",
+                "label": "default",
+                "tags_count": 0,
+                "children_count": 0,
+                "parent_id": null,
+                "author_type": null,
+                "author_id": null,
+                "resource_id": null,
+                "resource_type": null,
+                "origin_id": null,
+                "origin_type": null,
+                "developer_id": null,
+                "updated_at": "2026-12-02T17:14:24.101741Z",
+                "deleted_at": null,
+                "comments": null,
+                "company": null
+              }
+            },
+            {
+              "__record": "Comment",
+              "attributes": {
+                "id": 8,
+                "post_id": 4,
+                "body": "Normal type",
+                "type": "Comment",
+                "label": "default",
+                "tags_count": 0,
+                "children_count": 0,
+                "parent_id": null,
+                "author_type": null,
+                "author_id": null,
+                "resource_id": null,
+                "resource_type": null,
+                "origin_id": null,
+                "origin_type": null,
+                "developer_id": null,
+                "updated_at": "2026-12-02T17:14:24.101741Z",
+                "deleted_at": null,
+                "comments": null,
+                "company": null
+              }
+            },
+            {
+              "__record": "Comment",
+              "attributes": {
+                "id": 9,
+                "post_id": 5,
+                "body": "Normal type",
+                "type": "Comment",
+                "label": "default",
+                "tags_count": 0,
+                "children_count": 0,
+                "parent_id": null,
+                "author_type": null,
+                "author_id": null,
+                "resource_id": null,
+                "resource_type": null,
+                "origin_id": null,
+                "origin_type": null,
+                "developer_id": null,
+                "updated_at": "2026-12-02T17:14:24.101741Z",
+                "deleted_at": null,
+                "comments": null,
+                "company": null
+              }
+            },
+            {
+              "__record": "SpecialComment",
+              "attributes": {
+                "id": 10,
+                "post_id": 5,
+                "body": "Special Type",
+                "type": "SpecialComment",
+                "label": "default",
+                "tags_count": 0,
+                "children_count": 0,
+                "parent_id": null,
+                "author_type": null,
+                "author_id": null,
+                "resource_id": null,
+                "resource_type": null,
+                "origin_id": null,
+                "origin_type": null,
+                "developer_id": null,
+                "updated_at": "2026-12-02T17:14:24.101741Z",
+                "deleted_at": null,
+                "comments": null,
+                "company": null
+              }
+            },
+            {
+              "__record": "SpecialComment",
+              "attributes": {
+                "id": 11,
+                "post_id": 7,
+                "body": "go wild",
+                "type": "SpecialComment",
+                "label": "default",
+                "tags_count": 0,
+                "children_count": 0,
+                "parent_id": null,
+                "author_type": null,
+                "author_id": null,
+                "resource_id": null,
+                "resource_type": null,
+                "origin_id": null,
+                "origin_type": null,
+                "developer_id": null,
+                "updated_at": "2026-12-02T17:14:24.101741Z",
+                "deleted_at": null,
+                "comments": null,
+                "company": null
+              }
+            },
+            {
+              "__record": "SubSpecialComment",
+              "attributes": {
+                "id": 12,
+                "post_id": 4,
+                "body": "Sub special comment",
+                "type": "SubSpecialComment",
+                "label": "default",
+                "tags_count": 0,
+                "children_count": 0,
+                "parent_id": null,
+                "author_type": null,
+                "author_id": null,
+                "resource_id": null,
+                "resource_type": null,
+                "origin_id": null,
+                "origin_type": null,
+                "developer_id": null,
+                "updated_at": "2026-12-02T17:14:24.101741Z",
+                "deleted_at": null,
+                "comments": null,
+                "company": null
+              }
+            },
+            {
+              "__record": "Comment",
+              "attributes": {
+                "id": 13,
+                "post_id": 5,
+                "body": "afrase",
+                "type": "Comment",
+                "label": "default",
+                "tags_count": 0,
+                "children_count": 0,
+                "parent_id": null,
+                "author_type": null,
+                "author_id": null,
+                "resource_id": null,
+                "resource_type": null,
+                "origin_id": null,
+                "origin_type": null,
+                "developer_id": null,
+                "updated_at": "2026-12-02T17:14:24.101741Z",
+                "deleted_at": null,
+                "comments": null,
+                "company": 15
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `sharded_comments`.* FROM `sharded_comments` INNER JOIN `sharded_blog_posts` `blog_post` ON `blog_post`.`blog_id` = `sharded_comments`.`blog_id` AND `blog_post`.`id` = `sharded_comments`.`blog_post_id` WHERE `blog_post`.`title` = 'My first post in my Blog1!'",
+              "name": "Sharded::Comment Load"
+            },
+            {
+              "sql": "SELECT `sharded_blog_posts`.* FROM `sharded_blog_posts` WHERE `sharded_blog_posts`.`id` = 357271355 LIMIT 1",
+              "name": "Sharded::BlogPost Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 1 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 2 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 3 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 5 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 6 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 7 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 8 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 9 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 10 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 11 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 12 LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`id` = 13 LIMIT 1",
+              "name": "Comment Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value[0].attributes.updated_at",
+            "value[1].attributes.updated_at",
+            "value[2].attributes.updated_at",
+            "value[3].attributes.updated_at",
+            "value[4].attributes.updated_at",
+            "value[5].attributes.updated_at",
+            "value[6].attributes.updated_at",
+            "value[7].attributes.updated_at",
+            "value[8].attributes.updated_at",
+            "value[9].attributes.updated_at",
+            "value[10].attributes.updated_at",
+            "value[11].attributes.updated_at"
+          ]
+        },
+        {
+          "line": 226,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Sharded::Comment",
+              "attributes": {
+                "id": 798232039,
+                "body": "I really enjoyed the post!",
+                "blog_post_id": 357271355,
+                "blog_id": 969142904
+              }
+            },
+            {
+              "__record": "Sharded::Comment",
+              "attributes": {
+                "id": 940407687,
+                "body": "Wow!",
+                "blog_post_id": 357271355,
+                "blog_id": 969142904
+              }
+            },
+            {
+              "__record": "Sharded::Comment",
+              "attributes": {
+                "id": 1015521921,
+                "body": "Your first blog post is great!",
+                "blog_post_id": 357271355,
+                "blog_id": 969142904
+              }
+            }
+          ],
+          "value": [
+            {
+              "__record": "Sharded::Comment",
+              "attributes": {
+                "id": 798232039,
+                "body": "I really enjoyed the post!",
+                "blog_post_id": 357271355,
+                "blog_id": 969142904
+              }
+            },
+            {
+              "__record": "Sharded::Comment",
+              "attributes": {
+                "id": 940407687,
+                "body": "Wow!",
+                "blog_post_id": 357271355,
+                "blog_id": 969142904
+              }
+            },
+            {
+              "__record": "Sharded::Comment",
+              "attributes": {
+                "id": 1015521921,
+                "body": "Your first blog post is great!",
+                "blog_post_id": 357271355,
+                "blog_id": 969142904
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `sharded_comments`.* FROM `sharded_comments` WHERE `sharded_comments`.`blog_id` = 969142904 AND `sharded_comments`.`blog_post_id` = 357271355",
+              "name": "Sharded::Comment Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_joins_a_has_many_association_with_a_composite_foreign_key",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_joins_a_has_many_association_with_a_composite_foreign_key",
+      "line": 229,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 234,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "value": [
+            {
+              "__record": "Sharded::BlogPost",
+              "attributes": {
+                "id": 357271355,
+                "title": "My first post in my Blog1!",
+                "parent_type": null,
+                "parent_id": null,
+                "blog_id": 969142904,
+                "revision": null
+              }
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `sharded_blog_posts`.* FROM `sharded_blog_posts` INNER JOIN `sharded_comments` `comments` ON `comments`.`blog_id` = `sharded_blog_posts`.`blog_id` AND `comments`.`blog_post_id` = `sharded_blog_posts`.`id` WHERE `comments`.`body` = 'Your first blog post is great!'",
+              "name": "Sharded::BlogPost Load"
+            },
+            {
+              "sql": "SELECT `sharded_comments`.* FROM `sharded_comments` WHERE `sharded_comments`.`id` = 1015521921 LIMIT 1",
+              "name": "Sharded::Comment Load"
+            }
+          ]
+        },
+        {
+          "line": 235,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Sharded::BlogPost",
+            "attributes": {
+              "id": 357271355,
+              "title": "My first post in my Blog1!",
+              "parent_type": null,
+              "parent_id": null,
+              "blog_id": 969142904,
+              "revision": null
+            }
+          },
+          "value": {
+            "__record": "Sharded::BlogPost",
+            "attributes": {
+              "id": 357271355,
+              "title": "My first post in my Blog1!",
+              "parent_type": null,
+              "parent_id": null,
+              "blog_id": 969142904,
+              "revision": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `sharded_blog_posts`.* FROM `sharded_blog_posts` WHERE `sharded_blog_posts`.`blog_id` = 969142904 AND `sharded_blog_posts`.`id` = 357271355 LIMIT 1",
+              "name": "Sharded::BlogPost Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_the_correct_records_are_loaded_when_including_an_aliased_association",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_the_correct_records_are_loaded_when_including_an_aliased_association",
+      "line": 211,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT @@FOREIGN_KEY_CHECKS",
+              "name": null
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 0",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM `author_addresses`;\nDELETE FROM `authors`;\nDELETE FROM `categories`;\nDELETE FROM `categories_posts`;\nDELETE FROM `categorizations`;\nDELETE FROM `comments`;\nDELETE FROM `essays`;\nDELETE FROM `people`;\nDELETE FROM `posts`;\nDELETE FROM `sharded_blog_posts`;\nDELETE FROM `sharded_comments`;\nDELETE FROM `taggings`;\nDELETE FROM `tags`;\nINSERT INTO `author_addresses` (`id`) VALUES (1), (2), (3), (4);\nINSERT INTO `authors` (`id`, `name`, `author_address_id`, `author_address_extra_id`, `organization_id`, `owned_essay_id`, `published_author_id`) VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', DEFAULT), (2, 'Mary', 3, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (3, 'Bob', 4, DEFAULT, DEFAULT, DEFAULT, DEFAULT);\nINSERT INTO `categories` (`id`, `name`, `type`, `categorizations_count`) VALUES (1, 'General', 'Category', DEFAULT), (2, 'Technology', 'Category', DEFAULT), (3, 'Special category', 'SpecialCategory', DEFAULT), (4, 'Cooking', 'Category', DEFAULT), (100, 'A special category in a subdir file', 'SpecialCategory', DEFAULT), (101, 'Another special category', 'SpecialCategory', DEFAULT), (102, 'A special category in an arbitrarily named subsubdir file', 'SpecialCategory', DEFAULT);\nINSERT INTO `categories_posts` (`id`, `category_id`, `post_id`) VALUES (116116680, 1, 1), (914695174, 2, 1), (671642312, 1, 2), (505726964, 1, 6), (55898198, 3, 6), (981562825, 1, 4), (813908934, 1, 8), (125928616, 4, 8);\nINSERT INTO `categorizations` (`id`, `category_id`, `named_category_name`, `post_id`, `author_id`, `special`) VALUES (1, 1, DEFAULT, 1, 1, DEFAULT), (2, 3, DEFAULT, 2, 2, DEFAULT), (3, 1, DEFAULT, 2, 2, DEFAULT), (4, 2, DEFAULT, 8, 3, DEFAULT);\nINSERT INTO `comments` (`id`, `post_id`, `body`, `type`, `label`, `tags_count`, `children_count`, `parent_id`, `author_type`, `author_id`, `resource_id`, `resource_type`, `origin_id`, `origin_type`, `developer_id`, `updated_at`, `deleted_at`, `comments`, `company`) VALUES (1, 1, 'Thank you for the welcome', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:24.101741', DEFAULT, DEFAULT, DEFAULT), (2, 1, 'Thank you again for the welcome', 'Comment', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:24.101741', DEFAULT, DEFAULT, DEFAULT), (3, 2, 'Don\\'t think too hard', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:24.101741', DEFAULT, DEFAULT, DEFAULT), (5, 4, 'Very Special type', 'VerySpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:24.101741', DEFAULT, DEFAULT, DEFAULT), (6, 4, 'Special type', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:24.101741', DEFAULT, DEFAULT, DEFAULT), (7, 4, 'Special type 2', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:24.101741', DEFAULT, DEFAULT, DEFAULT), (8, 4, 'Normal type', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:24.101741', DEFAULT, DEFAULT, DEFAULT), (9, 5, 'Normal type', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:24.101741', DEFAULT, DEFAULT, DEFAULT), (10, 5, 'Special Type', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:24.101741', DEFAULT, DEFAULT, DEFAULT), (11, 7, 'go wild', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:24.101741', DEFAULT, DEFAULT, DEFAULT), (12, 4, 'Sub special comment', 'SubSpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:24.101741', DEFAULT, DEFAULT, DEFAULT), (13, 5, 'afrase', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:24.101741', DEFAULT, DEFAULT, 15);\nINSERT INTO `essays` (`id`, `type`, `name`, `writer_id`, `writer_type`, `category_id`, `author_id`, `book_id`) VALUES (868201481, DEFAULT, 'A Modest Proposal', 'David', 'Author', 'General', 'David', DEFAULT), (921819970, DEFAULT, 'Stay Home', 'Mary', 'Author', DEFAULT, DEFAULT, DEFAULT), (606697136, DEFAULT, 'Connecting The Dots', 'Steve', 'Human', DEFAULT, DEFAULT, DEFAULT);\nINSERT INTO `people` (`id`, `first_name`, `primary_contact_id`, `gender`, `number1_fan_id`, `lock_version`, `comments`, `followers_count`, `friends_too_count`, `best_friend_id`, `best_friend_of_id`, `insures`, `born_at`, `cars_count`, `created_at`, `updated_at`) VALUES (1, 'Michael', 2, 'M', 3, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-02 17:14:24.108439', '2026-12-02 17:14:24.108439'), (2, 'David', 3, 'M', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, 1, '2026-12-02 17:14:24.108439', '2026-12-02 17:14:24.108439'), (3, 'Susan', 2, 'F', 1, DEFAULT, DEFAULT, 1, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:24.108439', '2026-12-02 17:14:24.108439');\nINSERT INTO `posts` (`id`, `author_id`, `title`, `body`, `type`, `legacy_comments_count`, `taggings_with_delete_all_count`, `taggings_with_destroy_count`, `tags_count`, `indestructible_tags_count`, `tags_with_destroy_count`, `tags_with_nullify_count`, `deleted_at`) VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (3, 0, 'I don\\'t have any comments', 'I just don\\'t want to', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (4, 1, 'sti comments', 'hello', 'Post', 5, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (5, 1, 'sti me', 'hello', 'StiPost', 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (6, 1, 'habtm sti test', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (7, 2, 'eager loading with OR\\'d conditions', 'hello', 'Post', 1, DEFAULT, DEFAULT, 3, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (8, 3, 'misc post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (9, 2, 'misc post by mary', 'hullo', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (10, 3, 'other post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (11, 2, 'other post by mary', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT);\nINSERT INTO `sharded_blog_posts` (`id`, `title`, `parent_type`, `parent_id`, `blog_id`, `revision`) VALUES (357271355, 'My first post in my Blog1!', DEFAULT, DEFAULT, 969142904, DEFAULT), (756811794, 'This is my second post in my Blog1!', DEFAULT, DEFAULT, 969142904, DEFAULT), (1055755181, 'My first post in my Blog2!', DEFAULT, DEFAULT, 308674288, DEFAULT);\nINSERT INTO `sharded_comments` (`id`, `body`, `blog_post_id`, `blog_id`) VALUES (798232039, 'I really enjoyed the post!', 357271355, 969142904), (940407687, 'Wow!', 357271355, 969142904), (1015521921, 'Your first blog post is great!', 357271355, 969142904), (70386037, 'I really enjoyed the post!', 1055755181, 308674288);\nINSERT INTO `taggings` (`id`, `tag_id`, `super_tag_id`, `taggable_type`, `taggable_id`, `comment`, `type`) VALUES (1, 1, 2, 'Post', 1, DEFAULT, DEFAULT), (2, 1, DEFAULT, 'Post', 2, DEFAULT, DEFAULT), (3, 1, DEFAULT, 'FakeModel', 1, DEFAULT, DEFAULT), (4, 1, DEFAULT, 'Item', 1, DEFAULT, DEFAULT), (5, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (6, 2, DEFAULT, 'Post', 8, DEFAULT, DEFAULT), (7, 2, DEFAULT, 'Post', 9, DEFAULT, DEFAULT), (8, 3, DEFAULT, 'Post', 8, 'first', DEFAULT), (9, 3, DEFAULT, 'Post', 8, 'second', DEFAULT), (10, 3, DEFAULT, 'Post', 10, 'first', DEFAULT), (11, 3, DEFAULT, 'Post', 11, 'first', DEFAULT), (12, DEFAULT, DEFAULT, 'Rating', 2, DEFAULT, DEFAULT), (13, DEFAULT, DEFAULT, 'Rating', 1, DEFAULT, DEFAULT);\nINSERT INTO `tags` (`id`, `name`, `taggings_count`) VALUES (1, 'General', DEFAULT), (2, 'Misc', DEFAULT), (3, 'Blue', DEFAULT)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `authors` (`name`) VALUES ('Jon')",
+              "name": "Author Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `categories` (`name`) VALUES ('Not Special')",
+              "name": "Category Create"
+            },
+            {
+              "sql": "INSERT INTO `categorizations` (`category_id`, `author_id`) VALUES (103, 4)",
+              "name": "Categorization Create"
+            },
+            {
+              "sql": "UPDATE `categories` SET `categories`.`categorizations_count` = COALESCE(`categories`.`categorizations_count`, 0) + 1 WHERE `categories`.`id` = 103",
+              "name": "Category Update All"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `categories` (`name`) VALUES ('Special')",
+              "name": "Category Create"
+            },
+            {
+              "sql": "INSERT INTO `categorizations` (`category_id`, `author_id`, `special`) VALUES (104, 4, TRUE)",
+              "name": "SpecialCategorization Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `categories`.`id` AS t0_r0, `categories`.`name` AS t0_r1, `categories`.`type` AS t0_r2, `categories`.`categorizations_count` AS t0_r3, `special_categorizations_categories`.`id` AS t1_r0, `special_categorizations_categories`.`category_id` AS t1_r1, `special_categorizations_categories`.`named_category_name` AS t1_r2, `special_categorizations_categories`.`post_id` AS t1_r3, `special_categorizations_categories`.`author_id` AS t1_r4, `special_categorizations_categories`.`special` AS t1_r5 FROM `categories` INNER JOIN `categorizations` ON `categories`.`id` = `categorizations`.`category_id` LEFT OUTER JOIN `categorizations` `special_categorizations_categories` ON `special_categorizations_categories`.`special` = TRUE AND `special_categorizations_categories`.`category_id` = `categories`.`id` WHERE `categorizations`.`author_id` = 4 ORDER BY `categories`.`name` ASC",
+              "name": "Category Eager Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 218,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 28
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_the_default_scope_of_the_target_is_applied_when_joining_associations",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_the_default_scope_of_the_target_is_applied_when_joining_associations",
+      "line": 194,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Author",
+              "attributes": {
+                "id": 5,
+                "name": "Jon",
+                "author_address_id": null,
+                "author_address_extra_id": null,
+                "organization_id": null,
+                "owned_essay_id": null,
+                "published_author_id": null
+              }
+            }
+          ],
+          "value": {
+            "__relation": "Author",
+            "records": [
+              {
+                "__record": "Author",
+                "attributes": {
+                  "id": 5,
+                  "name": "Jon",
+                  "author_address_id": null,
+                  "author_address_extra_id": null,
+                  "organization_id": null,
+                  "owned_essay_id": null,
+                  "published_author_id": null
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `authors` (`name`) VALUES ('Jon')",
+              "name": "Author Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `categorizations` (`author_id`) VALUES (5)",
+              "name": "Categorization Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `categorizations` (`author_id`, `special`) VALUES (5, TRUE)",
+              "name": "Categorization Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `authors`.* FROM `authors` INNER JOIN `categorizations` ON `categorizations`.`special` = TRUE AND `categorizations`.`author_id` = `authors`.`id` WHERE `authors`.`id` = 5",
+              "name": "Author Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected[0].attributes.id",
+            "value.records[0].attributes.id"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_the_default_scope_of_the_target_is_correctly_aliased_when_joining_associations",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_the_default_scope_of_the_target_is_correctly_aliased_when_joining_associations",
+      "line": 202,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 208,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `authors` (`name`) VALUES ('Jon')",
+              "name": "Author Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `categories` (`name`) VALUES ('Not Special')",
+              "name": "Category Create"
+            },
+            {
+              "sql": "INSERT INTO `categorizations` (`category_id`, `author_id`) VALUES (105, 6)",
+              "name": "Categorization Create"
+            },
+            {
+              "sql": "UPDATE `categories` SET `categories`.`categorizations_count` = COALESCE(`categories`.`categorizations_count`, 0) + 1 WHERE `categories`.`id` = 105",
+              "name": "Category Update All"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `categories` (`name`) VALUES ('Special')",
+              "name": "Category Create"
+            },
+            {
+              "sql": "INSERT INTO `categorizations` (`category_id`, `author_id`, `special`) VALUES (106, 6, TRUE)",
+              "name": "SpecialCategorization Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `categories`.`id` AS t0_r0, `categories`.`name` AS t0_r1, `categories`.`type` AS t0_r2, `categories`.`categorizations_count` AS t0_r3, `special_categorizations_categories`.`id` AS t1_r0, `special_categorizations_categories`.`category_id` AS t1_r1, `special_categorizations_categories`.`named_category_name` AS t1_r2, `special_categorizations_categories`.`post_id` AS t1_r3, `special_categorizations_categories`.`author_id` AS t1_r4, `special_categorizations_categories`.`special` AS t1_r5 FROM `categories` INNER JOIN `categorizations` ON `categories`.`id` = `categorizations`.`category_id` LEFT OUTER JOIN `categorizations` `special_categorizations_categories` ON `special_categorizations_categories`.`special` = TRUE AND `special_categorizations_categories`.`category_id` = `categories`.`id` WHERE `categorizations`.`author_id` = 6",
+              "name": "Category Eager Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/inner_join_association_test.rb::InnerJoinAssociationTest#test_user_supplied_joins_order_should_be_preserved",
+      "class": "InnerJoinAssociationTest",
+      "name": "test_user_supplied_joins_order_should_be_preserved",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__record": "Person",
+              "attributes": {
+                "id": 3,
+                "first_name": "Susan",
+                "primary_contact_id": 2,
+                "gender": "F",
+                "number1_fan_id": 1,
+                "lock_version": 0,
+                "comments": null,
+                "followers_count": 1,
+                "friends_too_count": 1,
+                "best_friend_id": null,
+                "best_friend_of_id": null,
+                "insures": 0,
+                "born_at": null,
+                "cars_count": 0,
+                "created_at": "2026-12-02T17:14:24.108439Z",
+                "updated_at": "2026-12-02T17:14:24.108439Z"
+              }
+            }
+          ],
+          "value": {
+            "__relation": "Person",
+            "records": [
+              {
+                "__record": "Person",
+                "attributes": {
+                  "id": 3,
+                  "first_name": "Susan",
+                  "primary_contact_id": 2,
+                  "gender": "F",
+                  "number1_fan_id": 1,
+                  "lock_version": 0,
+                  "comments": null,
+                  "followers_count": 1,
+                  "friends_too_count": 1,
+                  "best_friend_id": null,
+                  "best_friend_of_id": null,
+                  "insures": 0,
+                  "born_at": null,
+                  "cars_count": 0,
+                  "created_at": "2026-12-02T17:14:24.108439Z",
+                  "updated_at": "2026-12-02T17:14:24.108439Z"
+                }
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `people`.* FROM `people` WHERE `people`.`id` = 3 LIMIT 1",
+              "name": "Person Load"
+            },
+            {
+              "sql": "SELECT `people`.* FROM `people` JOIN people agents_people_2 ON agents_people_2.primary_contact_id = people.id INNER JOIN `people` `agents_people` ON `agents_people`.`primary_contact_id` = `agents_people_2`.`id` AND `agents_people`.`id` > `agents_people_2`.`id`",
+              "name": "Person Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected[0].attributes.created_at",
+            "expected[0].attributes.updated_at",
+            "value.records[0].attributes.created_at",
+            "value.records[0].attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

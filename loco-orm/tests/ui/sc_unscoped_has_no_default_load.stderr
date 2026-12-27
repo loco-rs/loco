@@ -1,0 +1,8 @@
+error[E0599]: no method named `comments` found for struct `Post` in the current scope
+  --> tests/ui/sc_unscoped_has_no_default_load.rs:19:17
+   |
+ 5 | pub struct Post {
+   | --------------- method `comments` not found for this struct
+...
+19 |     Ok(posts[0].comments().len())
+   |                 ^^^^^^^^ method not found in `Post`

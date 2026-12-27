@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/model.rs b/loco-orm/src/model.rs
+--- a/loco-orm/src/model.rs
++++ b/loco-orm/src/model.rs
+@@ -440,7 +440,7 @@
+ 
+     /// The number of rows.
+     fn count<E: Executor>(db: &E) -> impl Future<Output = Result<i64>> + Send {
+-        async move { crate::query::count_rows::<E>(Query::<Self>::new().into_ast(), db).await }
++        async move { crate::query::count_rows::<E>(Query::<Self>::raw().into_ast(), db).await }
+     }
+ }
+ 

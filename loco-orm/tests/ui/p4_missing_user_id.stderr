@@ -1,0 +1,5 @@
+error[E0063]: missing field `user_id` in initializer of `NewPost`
+ --> tests/ui/p4_missing_user_id.rs:5:26
+  |
+5 |     let _ = Post::create(NewPost { title: "t".into(), body: None, votes: None, published_at: None }).on(db).await;
+  |                          ^^^^^^^ missing `user_id`

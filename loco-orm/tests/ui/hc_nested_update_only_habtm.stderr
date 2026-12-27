@@ -1,0 +1,5 @@
+error: `update_only` is for a `has_one` or `belongs_to`: a collection has no single record to update
+ --> tests/ui/hc_nested_update_only_habtm.rs:5:74
+  |
+5 | #[has_and_belongs_to_many(members: Member, join_table = "crews_members", nested(update_only))]
+  |                                                                          ^^^^^^

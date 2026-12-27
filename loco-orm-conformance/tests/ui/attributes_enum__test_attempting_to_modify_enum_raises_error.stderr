@@ -1,0 +1,21 @@
+error[E0594]: cannot assign to data in a `&` reference
+  --> tests/ui/attributes_enum__test_attempting_to_modify_enum_raises_error.rs:16:5
+   |
+16 |     <Status as EnumLabels>::LABELS[0] = "bad_enum";
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign
+   |
+  ::: $WORKSPACE/loco-orm/src/types.rs
+   |
+   |     const LABELS: &'static [&'static str];
+   |     ------------------------------------- this `const` cannot be written to
+
+error[E0594]: cannot assign to data in a `&` reference
+  --> tests/ui/attributes_enum__test_attempting_to_modify_enum_raises_error.rs:17:5
+   |
+17 |     <Status as DbIntEnum>::VALUES[0] = 40;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign
+   |
+  ::: $WORKSPACE/loco-orm/src/types.rs
+   |
+   |     const VALUES: &'static [i32];
+   |     ---------------------------- this `const` cannot be written to

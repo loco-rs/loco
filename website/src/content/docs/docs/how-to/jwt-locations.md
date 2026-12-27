@@ -5,9 +5,9 @@ sidebar:
   order: 42
 ---
 
-Goal: control where the `JWT` and `JWTWithUser<T>` extractors look for the token in an incoming request — the `Authorization` header (default), a query string parameter, a cookie, or a fallback list of several.
+Goal: control where the `jwt` strategy looks for the token in an incoming request — the `Authorization` header (default), a query string parameter, a cookie, or a fallback list of several.
 
-This setting is `auth.jwt.location` in your config file. It applies only to the JWT extractors (`auth::JWT`, `auth::JWTWithUser<T>`); it has **no effect** on `auth::ApiToken<T>`, which always reads a `Bearer` header regardless of this config — see [Protect a route with an API key](/docs/how-to/api-key-auth#3-send-the-key-as-a-bearer-token).
+This setting is `auth.jwt.location` in your config file. It applies to the `jwt` entry of `auth.strategies`, which `CurrentUser` and `RequireAuthentication` read; it has **no effect** on the `api_key` entry, which always reads a `Bearer` header — see [Protect a route with an API key](/docs/how-to/api-key-auth).
 
 If you haven't set up JWT auth yet, start with [Protect a route with JWT](/docs/how-to/jwt-auth); this page only covers the `location` key.
 
@@ -72,7 +72,7 @@ curl 'http://127.0.0.1:5150/api/protected' --cookie 'auth_token=<TOKEN>'
 
 ## Multiple locations (tried in order)
 
-Set `location` to a YAML list instead of a single map. Loco tries each location in the order listed and uses the first one that yields a token — useful when, say, browser clients send a cookie but API clients send a Bearer header:
+Set `location` to a YAML list instead of a single map. Loco tries each location in the order listed and uses the first one that holds a token, valid or not — useful when, say, browser clients send a cookie but API clients send a Bearer header:
 
 ```yaml
 auth:
@@ -108,6 +108,6 @@ Each should succeed independently; a request with no token in any of the three s
 
 ## Related
 
-- [Protect a route with JWT](/docs/how-to/jwt-auth) — the extractors this setting controls, and how to generate tokens.
+- [Protect a route with JWT](/docs/how-to/jwt-auth) — the strategy this setting controls, and how to generate tokens.
 - [Protect a route with an API key](/docs/how-to/api-key-auth) — a separate, always-Bearer-header mechanism this setting does not affect.
 - [Configuration reference](/docs/reference/configuration#auth) — the full `auth.jwt` key table, including `JWTLocation`/`JWTLocationConfig` shapes.

@@ -1,0 +1,15 @@
+error[E0277]: the select returns `(std::string::String, i64)`, but `(loco_orm::Id<User>, i64)` is needed here
+  --> tests/ui/w1_cte_wrong_shape.rs:14:33
+   |
+14 |     let _ = Query::<Tally>::cte(Post::query().select((Post::title, count())));
+   |             ------------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ returns `(std::string::String, i64)`, not `(loco_orm::Id<User>, i64)`
+   |             |
+   |             required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::query::SameRows<(loco_orm::Id<User>, i64)>` is not implemented for `(std::string::String, i64)`
+   = note: both sides of a set operation, and a CTE or derived table against its model, must return the same row type
+note: required by a bound in `query::compose::<impl loco_orm::Query<M>>::cte`
+  --> src/query/compose.rs
+   |
+   |     pub fn cte<S, R: SameRows<M::Row>>(select: Select<S, R>) -> Self {
+   |                      ^^^^^^^^^^^^^^^^ required by this bound in `query::compose::<impl Query<M>>::cte`

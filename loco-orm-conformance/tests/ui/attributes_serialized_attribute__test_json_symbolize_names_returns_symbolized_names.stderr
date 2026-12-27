@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `load_symbolized` found for struct `loco_orm::Json<T>` in the current scope
+  --> tests/ui/attributes_serialized_attribute__test_json_symbolize_names_returns_symbolized_names.rs:14:40
+   |
+14 |     let _ = Json::<serde_json::Value>::load_symbolized("{}");
+   |                                        ^^^^^^^^^^^^^^^ associated function or constant not found in `loco_orm::Json<serde_json::Value>`

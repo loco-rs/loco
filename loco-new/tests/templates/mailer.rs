@@ -38,7 +38,7 @@ fn test_config_file_with_mailer(
     assertion::yaml::assert_path_key_count(&content, &["mailer", "smtp"], 4);
     assertion::yaml::assert_path_value_eq_bool(&content, &["mailer", "smtp", "enable"], true);
     assertion::yaml::assert_path_value_eq_int(&content, &["mailer", "smtp", "port"], 1025);
-    assertion::yaml::assert_path_value_eq_bool(&content, &["mailer", "smtp", "secure"], false);
+    assertion::yaml::assert_path_value_eq_string(&content, &["mailer", "smtp", "tls"], "none");
     // The host is resolved from the environment at BOOT, not baked in at
     // generation time — so the generated config must still carry the template.
     // (It is written with the YAML-safe `<% %>` delimiters, which is why the

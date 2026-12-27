@@ -1,0 +1,32 @@
+loaded? false
+
+thread 'main' (30918) panicked at probes/p5.rs:14:24:
+Post::user isn't loaded; add `.with(Post::user)` to the query
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+   1: core::panicking::panic_fmt
+   2: laravel::model::loaded::not_loaded
+   3: <laravel::model::loaded::BelongsTo<laravel_bench::models::User> as core::ops::deref::Deref>::deref
+   4: p5::main::{closure#0}::{closure#0}::{closure#0}::<i32>
+   5: <tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p5::main::{closure#0}::{closure#0}::{closure#0}<i32>> as core::future::future::Future>::poll::{closure#0}
+   6: <tokio::task::task_local::LocalKey<laravel::context::Context>>::scope_inner::<<tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p5::main::{closure#0}::{closure#0}::{closure#0}<i32>> as core::future::future::Future>::poll::{closure#0}, core::option::Option<core::task::poll::Poll<()>>>
+   7: <tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p5::main::{closure#0}::{closure#0}::{closure#0}<i32>> as core::future::future::Future>::poll
+   8: <tokio::task::task_local::TaskLocalFuture<core::option::Option<laravel::db::callbacks::Scope>, tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p5::main::{closure#0}::{closure#0}::{closure#0}<i32>>> as core::future::future::Future>::poll::{closure#0}
+   9: <tokio::task::task_local::LocalKey<core::option::Option<laravel::db::callbacks::Scope>>>::scope_inner::<<tokio::task::task_local::TaskLocalFuture<core::option::Option<laravel::db::callbacks::Scope>, tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p5::main::{closure#0}::{closure#0}::{closure#0}<i32>>> as core::future::future::Future>::poll::{closure#0}, core::option::Option<core::task::poll::Poll<()>>>
+  10: <tokio::task::task_local::TaskLocalFuture<core::option::Option<laravel::db::callbacks::Scope>, tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p5::main::{closure#0}::{closure#0}::{closure#0}<i32>>> as core::future::future::Future>::poll
+  11: <tokio::task::task_local::TaskLocalFuture<laravel::db::defaults::Defaults, tokio::task::task_local::TaskLocalFuture<core::option::Option<laravel::db::callbacks::Scope>, tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p5::main::{closure#0}::{closure#0}::{closure#0}<i32>>>> as core::future::future::Future>::poll::{closure#0}
+  12: <tokio::task::task_local::LocalKey<laravel::db::defaults::Defaults>>::scope_inner::<<tokio::task::task_local::TaskLocalFuture<laravel::db::defaults::Defaults, tokio::task::task_local::TaskLocalFuture<core::option::Option<laravel::db::callbacks::Scope>, tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p5::main::{closure#0}::{closure#0}::{closure#0}<i32>>>> as core::future::future::Future>::poll::{closure#0}, core::option::Option<core::task::poll::Poll<()>>>
+  13: <tokio::task::task_local::TaskLocalFuture<laravel::db::defaults::Defaults, tokio::task::task_local::TaskLocalFuture<core::option::Option<laravel::db::callbacks::Scope>, tokio::task::task_local::TaskLocalFuture<laravel::context::Context, p5::main::{closure#0}::{closure#0}::{closure#0}<i32>>>> as core::future::future::Future>::poll
+  14: <laravel::foundation::Application>::scope::<(), p5::main::{closure#0}::{closure#0}>::{closure#0}
+  15: p5::main::{closure#0}
+  16: <tokio::runtime::park::CachedParkThread>::block_on::<p5::main::{closure#0}>::{closure#0}
+  17: <tokio::runtime::park::CachedParkThread>::block_on::<p5::main::{closure#0}>
+  18: <tokio::runtime::context::blocking::BlockingRegionGuard>::block_on::<p5::main::{closure#0}>
+  19: <tokio::runtime::scheduler::multi_thread::MultiThread>::block_on::<p5::main::{closure#0}>::{closure#0}
+  20: tokio::runtime::context::runtime::enter_runtime::<<tokio::runtime::scheduler::multi_thread::MultiThread>::block_on<p5::main::{closure#0}>::{closure#0}, ()>
+  21: <tokio::runtime::scheduler::multi_thread::MultiThread>::block_on::<p5::main::{closure#0}>
+  22: <tokio::runtime::runtime::Runtime>::block_on_inner::<p5::main::{closure#0}>
+  23: <tokio::runtime::runtime::Runtime>::block_on::<p5::main::{closure#0}>
+  24: p5::main
+  25: <fn() as core::ops::function::FnOnce<()>>::call_once
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.

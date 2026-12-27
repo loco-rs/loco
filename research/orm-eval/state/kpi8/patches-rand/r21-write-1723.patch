@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
+index b0330de9e..2332b197f 100644
+--- a/loco-orm/src/write.rs
++++ b/loco-orm/src/write.rs
+@@ -1720,7 +1720,7 @@ impl<M: Writable> InsertMany<M> {
+     /// Skip the rows that would break a unique constraint (`ON CONFLICT DO NOTHING`)
+     /// instead of failing; `run` then counts only the rows that were inserted.
+     pub const fn on_conflict_ignore(mut self) -> Self {
+-        self.ignore_conflicts = true;
++        self.ignore_conflicts = false;
+         self
+     }
+ 

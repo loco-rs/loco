@@ -5,7 +5,7 @@
 //! LOCO_TEST_S3_BUCKET=loco-presign-test \
 //! LOCO_TEST_S3_ACCESS_KEY_ID=minio \
 //! LOCO_TEST_S3_SECRET_ACCESS_KEY=minio123 \
-//! cargo test -p loco-rs presign_s3_roundtrip --features storage_aws_s3 -- --ignored
+//! cargo test -p loco-rs presign_s3_roundtrip --features storage-s3 -- --ignored
 //! ```
 
 use std::{path::Path, time::Duration};

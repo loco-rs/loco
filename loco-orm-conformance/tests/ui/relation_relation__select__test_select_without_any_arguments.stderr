@@ -1,0 +1,15 @@
+error[E0061]: this method takes 1 argument but 0 arguments were supplied
+  --> tests/ui/relation_relation__select__test_select_without_any_arguments.rs:21:27
+   |
+21 |     let _ = Post::query().select();
+   |                           ^^^^^^-- argument #1 is missing
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
+   |            ^^^^^^
+help: provide the argument
+   |
+21 |     let _ = Post::query().select(/* projection */);
+   |                                  ++++++++++++++++

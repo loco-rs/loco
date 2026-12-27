@@ -11,10 +11,20 @@
 //! request action to enforce the payload limit correctly. Without this, the
 //! middleware will not function as intended.
 
-use axum::Router as AXRouter;
+use axum::{
+    extract::{DefaultBodyLimit, Request},
+    Router as AXRouter,
+};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{self, Enter, Step},
+        MiddlewareLayer,
+    },
+    Result,
+};
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 pub enum DefaultBodyLimitKind {
@@ -22,7 +32,7 @@ pub enum DefaultBodyLimitKind {
     Limit(usize),
 }
 
-/// Serialize symmetrically with [`deserialize_body_limit`]: emit `"disable"` or
+/// Serialize symmetrically with `deserialize_body_limit`: emit `"disable"` or
 /// a byte-count string (rather than the derived `{"Limit": N}`/`"Disable"`), so
 /// a serialized config round-trips back through the custom deserializer.
 impl Serialize for DefaultBodyLimitKind {
@@ -90,14 +100,26 @@ impl MiddlewareLayer for LimitPayload {
         serde_json::to_value(self)
     }
 
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        let limit = match self.body_limit {
+            DefaultBodyLimitKind::Disable => DefaultBodyLimit::disable(),
+            DefaultBodyLimitKind::Limit(limit) => DefaultBodyLimit::max(limit),
+        };
+        Ok(Some(Box::new(Limit(limit))))
+    }
+
     /// Applies the payload limit middleware to the application router by adding
     /// a `DefaultBodyLimit` layer.
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        let body_limit_layer = match self.body_limit {
-            DefaultBodyLimitKind::Disable => axum::extract::DefaultBodyLimit::disable(),
-            DefaultBodyLimitKind::Limit(limit) => axum::extract::DefaultBodyLimit::max(limit),
-        };
+        steps::apply(self, app)
+    }
+}
 
-        Ok(app.layer(body_limit_layer))
+struct Limit(DefaultBodyLimit);
+
+impl Step for Limit {
+    fn enter(&self, req: &mut Request) -> Enter {
+        self.0.apply(req);
+        Enter::Pass
     }
 }

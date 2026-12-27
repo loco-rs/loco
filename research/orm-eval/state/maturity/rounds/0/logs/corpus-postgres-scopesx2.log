@@ -1,0 +1,18 @@
+exit codes loco=101 ar=0
+
+thread 'main' (19772) panicked at loco-orm-corpus/apps/scopesx2/src/steps.rs:75:10:
+called `Result::unwrap()` on an `Err` value: Database(DatabaseError { code: Some("42P10"), message: "for SELECT DISTINCT, ORDER BY expressions must appear in select list", dialect: Postgres, statement: Some("SELECT DISTINCT \"authors\".\"name\" FROM \"authors\" INNER JOIN \"posts\" ON \"posts\".\"author_id\" = \"authors\".\"id\" WHERE \"posts\".\"status\" = $1 AND \"posts\".\"price\" <= $2 ORDER BY \"posts\".\"position\" ASC, \"authors\".\"name\" ASC"), connection_pool: Some(94160228842224) })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+ok   X01
+ok   X02
+ok   X03
+ok   X04
+DIFF X05
+  loco: None
+  ar:   {"joined":["ann","bob"],"subquery":["ann","bob"]}
+DIFF X06
+  loco: None
+  ar:   {"ann":["b","c","a"],"bob":["e","d","f"],"cy":[]}
+scopesx2: 6 steps, 3 differences

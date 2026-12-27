@@ -1,0 +1,36 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling thiserror v2.0.21
+   Compiling quote v1.0.47
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling synstructure v0.14.0
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+    Checking zerofrom v0.1.8
+   Compiling displaydoc v0.2.7
+    Checking yoke v0.8.4
+   Compiling serde_derive v1.0.229
+    Checking zerovec v0.11.9
+    Checking potential_utf v0.1.6
+    Checking tinystr v0.8.5
+    Checking zerotrie v0.2.5
+    Checking icu_locale_core v2.4.0
+    Checking icu_collections v2.4.0
+   Compiling thiserror-impl v2.0.21
+    Checking icu_provider v2.4.0
+   Compiling tracing-attributes v0.1.31
+    Checking icu_properties v2.4.0
+    Checking icu_normalizer v2.4.0
+    Checking tracing v0.1.44
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Checking idna_adapter v1.2.2
+    Checking idna v1.1.0
+    Checking serde v1.0.229
+    Checking url v2.5.9
+    Checking sqlx-core v0.9.1
+    Checking sqlx-postgres v0.9.1
+    Checking sqlx-sqlite v0.9.1
+    Checking sqlx v0.9.1
+ Documenting loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Finished `dev` profile [unoptimized] target(s) in 12.73s

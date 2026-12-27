@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..33c85f843 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -529,7 +529,7 @@ impl Fixtures {
+                     ) else {
+                         continue;
+                     };
+-                    if !mine.contains(&bare.as_str()) {
++                    if mine.contains(&bare.as_str()) {
+                         continue;
+                     }
+                     let join = child

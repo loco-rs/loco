@@ -1,0 +1,11 @@
+
+impl User {
+    /// Counts every registered user.
+    ///
+    /// # Errors
+    ///
+    /// When the query fails.
+    pub async fn count_all() -> orm::Result<i64> {
+        Self::query().count().await
+    }
+}

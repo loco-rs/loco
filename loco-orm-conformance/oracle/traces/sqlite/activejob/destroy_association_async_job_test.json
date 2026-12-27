@@ -1,0 +1,345 @@
+{
+  "file": "test/activejob/destroy_association_async_job_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/activejob/destroy_association_async_job_test.rb::DestroyAssociationAsyncJobTest#test_belongs_to_dependent_destroy_async_requires_destroy_association_async_job",
+      "class": "DestroyAssociationAsyncJobTest",
+      "name": "test_belongs_to_dependent_destroy_async_requires_destroy_association_async_job",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConfigurationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConfigurationError",
+            "message": "A valid destroy_association_async_job is required to use `dependent: :destroy_async` on associations"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "destroy_association_async_job"
+          },
+          "value": "A valid destroy_association_async_job is required to use `dependent: :destroy_async` on associations",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_job_test.rb::DestroyAssociationAsyncJobTest#test_destroy_association_async_job_error_shows_a_missing_parent_job_class,_as_if_ActiveJob_were_missing",
+      "class": "DestroyAssociationAsyncJobTest",
+      "name": "test_destroy_association_async_job_error_shows_a_missing_parent_job_class,_as_if_ActiveJob_were_missing",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NameError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NameError",
+            "message": "Unable to load destroy_association_async_job: uninitialized constant PretendActiveJobIsNotPresent"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "destroy_association_async_job: uninitialized constant PretendActiveJobIsNotPresent"
+          },
+          "value": "Unable to load destroy_association_async_job: uninitialized constant PretendActiveJobIsNotPresent",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 15
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_job_test.rb::DestroyAssociationAsyncJobTest#test_destroy_association_async_job_requires_valid_job_class",
+      "class": "DestroyAssociationAsyncJobTest",
+      "name": "test_destroy_association_async_job_requires_valid_job_class",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NameError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NameError",
+            "message": "Unable to load destroy_association_async_job: uninitialized constant UndefinedConstantJob"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "destroy_association_async_job: uninitialized constant UndefinedConstantJob"
+          },
+          "value": "Unable to load destroy_association_async_job: uninitialized constant UndefinedConstantJob",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 15
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_job_test.rb::DestroyAssociationAsyncJobTest#test_has_many_dependent_destroy_async_requires_destroy_association_async_job",
+      "class": "DestroyAssociationAsyncJobTest",
+      "name": "test_has_many_dependent_destroy_async_requires_destroy_association_async_job",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConfigurationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConfigurationError",
+            "message": "A valid destroy_association_async_job is required to use `dependent: :destroy_async` on associations"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "destroy_association_async_job"
+          },
+          "value": "A valid destroy_association_async_job is required to use `dependent: :destroy_async` on associations",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/activejob/destroy_association_async_job_test.rb::DestroyAssociationAsyncJobTest#test_has_one_dependent_destroy_async_requires_destroy_association_async_job",
+      "class": "DestroyAssociationAsyncJobTest",
+      "name": "test_has_one_dependent_destroy_async_requires_destroy_association_async_job",
+      "line": 49,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ConfigurationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ConfigurationError",
+            "message": "A valid destroy_association_async_job is required to use `dependent: :destroy_async` on associations"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "destroy_association_async_job"
+          },
+          "value": "A valid destroy_association_async_job is required to use `dependent: :destroy_async` on associations",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 8
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

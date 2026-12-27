@@ -1,0 +1,18 @@
+error[E0271]: type mismatch resolving `<Stray as Valid>::Model == Reviewed`
+  --> tests/ui/vi_valid_wrong_model.rs:28:33
+   |
+28 |     let _ = Post::notes.holding(&held);
+   |                         ------- ^^^^^ type mismatch resolving `<Stray as Valid>::Model == Reviewed`
+   |                         |
+   |                         required by a bound introduced by this call
+   |
+note: expected this to be `Reviewed`
+  --> tests/ui/vi_valid_wrong_model.rs:20:18
+   |
+20 |     type Model = Post;
+   |                  ^^^^
+note: required by a bound in `holding`
+  --> src/validate.rs
+   |
+   |     fn holding<T: Valid<Model = Self::Target>>(self, items: &[T]) -> Children<'_, Self, T> {
+   |                         ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Holding::holding`

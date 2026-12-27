@@ -1,0 +1,14 @@
+error[E0599]: no associated function or constant named `set_table_name` found for struct `Joke` in the current scope
+  --> tests/ui/statement_cache__test_find_by_does_not_use_statement_cache_if_table_name_is_changed.rs:12:11
+   |
+ 6 | pub struct Joke {
+   | --------------- associated function or constant `set_table_name` not found for this struct
+...
+12 |     Joke::set_table_name("birds");
+   |           ^^^^^^^^^^^^^^ associated function or constant not found in `Joke`
+   |
+help: there is an associated function `sti_name` with a similar name
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn sti_name() -> String {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^

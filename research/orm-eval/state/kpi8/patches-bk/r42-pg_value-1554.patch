@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/pg_value.rs b/loco-orm/src/pg_value.rs
+index 4b67caf49..7ccb892cd 100644
+--- a/loco-orm/src/pg_value.rs
++++ b/loco-orm/src/pg_value.rs
+@@ -1551,7 +1551,7 @@ impl<T: RangeBound> SqlType for PgRange<T> {
+                 Bound::Excluded(value)
+             })
+         };
+-        let lower = side(true, flags & 0x02 != 0, flags & 0x08 != 0)?;
++        let lower = side(true, flags & 0x02 != 0, flags & 0x08 == 0)?;
+         let upper = side(true, flags & 0x04 != 0, flags & 0x10 != 0)?;
+         c.done()?;
+         Ok(Some(Self::Bounded { lower, upper }))

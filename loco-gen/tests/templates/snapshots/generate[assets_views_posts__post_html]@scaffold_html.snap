@@ -1,0 +1,24 @@
+---
+source: loco-gen/tests/templates/scaffold.rs
+expression: read(file)
+---
+<dl>
+  <dt>Title</dt>
+  <dd>{{ item.title }}</dd>
+  <dt>Status</dt>
+  <dd>{{ item.status }}</dd>
+  <dt>Views</dt>
+  <dd>{{ item.views }}</dd>
+  <dt>Live</dt>
+  <dd>{% if item.live %}Yes{% else %}No{% endif %}</dd>
+  <dt>Published at</dt>
+  <dd>{{ item.published_at }}</dd>
+  <dt>Meta</dt>
+  <dd>{{ item.meta }}</dd>
+  <dt>User id</dt>
+  <dd>{{ item.user_id }}</dd>
+  <dt>Created at</dt>
+  <dd>{{ item.created_at }}</dd>
+  <dt>Updated at</dt>
+  <dd>{{ item.updated_at }}</dd>
+</dl>

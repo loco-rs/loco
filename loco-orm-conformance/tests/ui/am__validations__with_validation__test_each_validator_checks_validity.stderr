@@ -1,0 +1,11 @@
+error[E0080]: evaluation panicked: boom!
+  --> tests/ui/am__validations__with_validation__test_each_validator_checks_validity.rs:18:41
+   |
+18 | const CHECKED: ValidatorCheckValidity = ValidatorCheckValidity::new();
+   |                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `CHECKED` failed inside this call
+   |
+note: inside `ValidatorCheckValidity::new`
+  --> tests/ui/am__validations__with_validation__test_each_validator_checks_validity.rs:10:9
+   |
+10 |         panic!("boom!")
+   |         ^^^^^^^^^^^^^^^ the failure occurred here

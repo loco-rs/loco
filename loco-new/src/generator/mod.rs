@@ -3,16 +3,14 @@
 
 use std::path::Path;
 pub mod executer;
+pub mod operations;
 pub mod template;
 use std::sync::Arc;
 
-use include_dir::{include_dir, Dir};
 use rhai::{export_module, exported_module, Engine, Scope};
 
 use crate::wizard::AssetsOption;
-use crate::{settings, OS};
-
-static APP_TEMPLATE: Dir<'_> = include_dir!("base_template");
+use crate::{settings, BASE_TEMPLATE, OS};
 
 /// Extracts a default template to a temporary directory for use by the
 /// application.
@@ -22,7 +20,7 @@ static APP_TEMPLATE: Dir<'_> = include_dir!("base_template");
 pub fn extract_default_template() -> std::io::Result<tree_fs::Tree> {
     let generator_tmp_folder = tree_fs::TreeBuilder::default().create()?;
 
-    APP_TEMPLATE.extract(&generator_tmp_folder.root)?;
+    BASE_TEMPLATE.extract(&generator_tmp_folder.root)?;
     Ok(generator_tmp_folder)
 }
 
@@ -79,14 +77,15 @@ impl Generator {
             .register_fn("copy_dirs", Self::copy_dirs)
             .register_fn("copy_dir_to", Self::copy_dir_to)
             .register_fn("copy_template", Self::copy_template)
-            .register_fn("copy_template_dir", Self::copy_template_dir);
+            .register_fn("copy_template_to", Self::copy_template_to)
+            .register_fn("copy_template_dir", Self::copy_template_dir)
+            .register_fn("authentication", Self::authentication);
 
         let settings_dynamic = rhai::Dynamic::from(self.settings.clone());
 
         let mut scope = Scope::new();
         scope.set_value("settings", settings_dynamic);
         scope.push("gen", self.clone());
-        // TODO:: move it as part of the settings?
         scope.push("db", self.settings.db.is_some());
         scope.push("background", self.settings.background.is_some());
         scope.push("initializers", self.settings.initializers.is_some());
@@ -95,6 +94,18 @@ impl Generator {
 
         engine.run_with_scope(&mut scope, script)?;
         Ok(())
+    }
+
+    /// Adds sign-in to the app written so far, as `cargo loco generate
+    /// authentication` does.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the generator fails.
+    pub fn authentication(&mut self, app_name: &str) -> Result<(), Box<rhai::EvalAltResult>> {
+        self.executer
+            .authentication(app_name)
+            .map_err(|err| Box::new(rhai::EvalAltResult::from(err.to_string())))
     }
 
     /// Copies a single file from the specified path.
@@ -235,6 +246,28 @@ impl Generator {
             })
     }
 
+    /// Renders the template file `from` and writes the result to `to`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the template cannot be rendered or written.
+    pub fn copy_template_to(
+        &mut self,
+        from: &str,
+        to: &str,
+    ) -> Result<(), Box<rhai::EvalAltResult>> {
+        let span = tracing::info_span!("copy_template_to", from, to);
+        let _guard = span.enter();
+        self.executer
+            .copy_template_to(Path::new(from), Path::new(to), &self.settings)
+            .map_err(|err| {
+                Box::new(rhai::EvalAltResult::ErrorSystem(
+                    "copy_template_to".to_string(),
+                    err.into(),
+                ))
+            })
+    }
+
     /// Copies an entire template directory from the specified path, applying
     /// settings.
     ///
@@ -265,6 +298,12 @@ mod rhai_settings_extensions {
     #[rhai_fn(global, get = "is_client_side", pure)]
     pub const fn is_client_side(rendering_method: &mut settings::Asset) -> bool {
         matches!(rendering_method.kind, AssetsOption::Clientside)
+    }
+
+    /// Checks if the rendering method is set to Inertia.
+    #[rhai_fn(global, get = "is_inertia", pure)]
+    pub const fn is_inertia(rendering_method: &mut settings::Asset) -> bool {
+        matches!(rendering_method.kind, AssetsOption::Inertia)
     }
 
     /// Checks if the rendering method is set to server-side rendering.

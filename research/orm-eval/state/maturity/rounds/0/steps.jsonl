@@ -1,0 +1,11 @@
+{"step":1,"instrument":"corpus","dialect":"sqlite","status":"fail","rc":1,"seconds":410,"units":181}
+{"step":1,"instrument":"corpus","dialect":"postgres","status":"fail","rc":1,"seconds":561,"units":181}
+{"step":1,"instrument":"corpus-data-seeds","dialect":"all","status":"missing","rc":0,"seconds":0,"units":0}
+{"step":2,"instrument":"qgen","dialect":"sqlite","status":"missing","rc":0,"seconds":0,"units":0}
+{"step":2,"instrument":"qgen","dialect":"postgres","status":"missing","rc":0,"seconds":0,"units":0}
+{"step":3,"instrument":"fault","dialect":"sqlite","status":"missing","rc":0,"seconds":0,"units":0}
+{"step":3,"instrument":"fault","dialect":"postgres","status":"missing","rc":0,"seconds":0,"units":0}
+{"step":4,"instrument":"edge","dialect":"sqlite","status":"missing","rc":0,"seconds":0,"units":0}
+{"step":4,"instrument":"edge","dialect":"postgres","status":"missing","rc":0,"seconds":0,"units":0}
+{"step":5,"instrument":"novelty-none","dialect":"all","status":"missing","rc":0,"seconds":0,"units":0}
+{"step":7,"instrument":"curve","dialect":"all","status":"pass","rc":0,"seconds":0,"units":0}

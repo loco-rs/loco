@@ -1,0 +1,7 @@
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Checking loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Finished `dev` profile [unoptimized] target(s) in 7.85s
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Checking loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Checking loco-orm-conformance v0.1.0 (/home/user/loco/loco-orm-conformance)
+    Finished `dev` profile [unoptimized] target(s) in 22.43s

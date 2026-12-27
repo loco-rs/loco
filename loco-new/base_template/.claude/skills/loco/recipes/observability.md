@@ -1,0 +1,86 @@
+# Logs, errors and production writes
+
+Look before you guess: the app records what each request did.
+
+## The request log
+
+`logger.format: rails` (development) prints one block per request: handler,
+filtered params, each statement with the line that ran it, jobs enqueued,
+status, timings. `format: json` (production) is one object per line. At level
+`info` in production it has the count and time of the statements (`queries`,
+`db_ms`), not their text or bound values; `RUST_LOG=info,loco_rs::sql=debug`
+adds them.
+
+In development, `cargo loco start` also writes `log/development.jsonl`:
+
+```sh
+cargo loco logs --since 5m                # 90s, 5m, 2h, 1d
+cargo loco logs --level error --json
+```
+
+Production writes no file: it logs to standard output, which Docker, Kamal or
+systemd keeps. Pipe that in, do not parse it by hand:
+
+```sh
+docker logs myapp 2>&1 | cargo loco logs --file - --since 5m --json
+```
+
+A server error in development answers with the raising line, the queries and
+the request (JSON clients: a `debug` member). `errors.debug_page: false` turns
+it off.
+
+Do not log each request or statement by hand, and do not add a request-logging
+middleware: both are built in.
+
+## Tags and traces
+
+- `database.query_log_tags: true` ends each statement with
+  `/*action:show,controller:posts*/` (or `job:..`).
+  `database.query_log_request_id: true` adds `request_id:5b0c..` and turns
+  prepared statements off, which makes queries slower.
+- From a request to its jobs: a job keeps the id of the request that queued it.
+  It is on every line the job logs (`job`, `job_id`, `request_id`), in the tags
+  of its SQL with `query_log_request_id`, and in `cargo loco jobs show <id>` and `cargo loco jobs list --json`.
+- Spans: `process_action.controller`, `sql.orm`, `deliver.mailer`. On with
+  `format: rails`, else `logger.spans: true`. `perform.job` is always on. Add an
+  exporter layer in `Hooks::log_layers`.
+
+## Reporting errors
+
+A server error reports itself. So does every failed run of a job, an error or a
+panic, next to one `Job failed` line (`job`, `job_id`, `attempt`,
+`request_id`). For one you rescue:
+
+```rust
+if let Err(err) = charge(&post).await {
+    ctx.errors.report(&err, loco_rs::context!(post_id = post.id));
+}
+```
+
+Destinations implement `loco_rs::error_reporter::ErrorSink` (`name`, `report`),
+are added with `ctx.errors.register(..)` in `Hooks::after_context`, and are
+switched on by name in `errors.sinks` (`[log]` when unset).
+
+## Strict loading
+
+`database.strict_loading_by_default: true` (or
+`#[model(strict_loading_by_default)]`, or `.strict_loading()` on a query) makes a
+lazy read of an association's rows an error, for a single record too. Load with
+`includes(..)`; `count`, `exists`, `find`, `sum` and a query built on the
+association (`.filter(..)`, `.order(..)`, `.limit(..)`) still run. Off by default; set
+it the same in `development.yaml` and `test.yaml`, or a green test hides a
+development 500.
+
+## Production writes
+
+In production, a command that changes something (`db`, `jobs`, `task <name>`,
+`credentials edit`, `runner`, `scheduler --config <file>`, and `eval`/`console`
+that are to write) needs `--write` and `LOCO_ACTOR=<who runs it>`; without them it exits 3. It is first
+recorded in `log/audit.jsonl` (or the file in `LOCO_AUDIT_LOG`), and does not run
+if that fails. Never add `--write` to a command the user has not asked you to run
+against production. A `start` that applies migrations (`database.auto_migrate`)
+needs no flag, and is recorded there too, with their names in `changes`.
+
+`eval` and `console` without `--write` read only: the database refuses writes,
+`app` sends only GET, HEAD and OPTIONS, and mail, jobs, `ctx.storage` and
+`ctx.cache` are left alone. A handler's own code outside `ctx` is not contained.

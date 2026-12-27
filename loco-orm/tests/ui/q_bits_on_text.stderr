@@ -1,0 +1,52 @@
+error[E0599]: the method `bit_and` exists for struct `loco_orm::col::Col<Post, post::__names::title, 0, 2>`, but its trait bounds were not satisfied
+ --> tests/ui/q_bits_on_text.rs:5:25
+  |
+5 |     let _ = Post::title.bit_and(1);
+  |                         ^^^^^^^ method cannot be called due to unsatisfied trait bounds
+  |
+ ::: src/col.rs
+  |
+  | pub struct Col<M, L, const G: usize, const J: usize>(PhantomData<fn() -> (M, L)>);
+  | ---------------------------------------------------- doesn't satisfy `_: BitOps`, `_: Bits`, `_: MacOps` or `_: NetFuncs`
+  |
+  = note: the following trait bounds were not satisfied:
+          `std::string::String: loco_orm::expr::Integer`
+          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Bits`
+          `std::string::String: loco_orm::pg::BitType`
+          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: BitOps`
+          `std::string::String: loco_orm::pg::MacType`
+          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: MacOps`
+          `std::string::String: loco_orm::pg::NetType`
+          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetFuncs`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Bits`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Bits`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: BitOps`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: BitOps`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: MacOps`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: MacOps`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetFuncs`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetFuncs`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Bits`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Bits`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: BitOps`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: BitOps`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: MacOps`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: MacOps`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetFuncs`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetFuncs`

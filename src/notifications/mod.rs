@@ -54,8 +54,9 @@ use serde_json::{json, Value};
 
 use crate::{
     app::AppContext,
-    bgworker::{BackgroundWorker, Queue, RetryPolicy},
+    bgworker::{Permanent, Queue, RetryPolicy},
     config::{Notifications, WorkerMode},
+    jobs::{Job, Json},
     Error, Result,
 };
 
@@ -133,6 +134,11 @@ pub struct Report {
 /// A notification type. Implement it on a `Serialize` struct holding the
 /// event's data; that data is also sent as `data` in webhook payloads.
 #[async_trait]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `Notifier`",
+    label = "this type must implement `Notifier`",
+    note = "implement `Notifier` on a `Serialize` struct holding the event data (`cargo loco generate notifier <name>`)"
+)]
 pub trait Notifier: Serialize + Send + Sync + Sized {
     /// The event name sent to webhooks (`X-Loco-Event`). Defaults to the
     /// type name in `snake_case`, e.g. `QueuePaused` → `queue_paused`.
@@ -179,64 +185,19 @@ pub trait Notifier: Serialize + Send + Sync + Sized {
         Ok(EmailContent::from_message(message))
     }
 
-    /// Renders one [`Delivery`] per deliverable channel.
+    /// Renders one [`Delivery`] per deliverable channel, and counts the
+    /// channels that are not configured.
     ///
     /// # Errors
-    /// When the notifier cannot be serialized or a channel fails to render.
+    /// Names each channel that could not be rendered. [`Self::deliver_later`]
+    /// and [`Self::deliver_now`] still send the others.
     fn deliveries(&self, ctx: &AppContext) -> Result<(Vec<Delivery>, usize)> {
-        let message = self.message();
-        let event = Self::event();
-        let mut deliveries = Vec::new();
-        let mut skipped = 0;
-        for channel in self.channels(ctx) {
-            if !channel.is_deliverable(ctx) {
-                tracing::warn!(
-                    event,
-                    channel = channel.name(),
-                    "notification channel not configured; skipping"
-                );
-                skipped += 1;
-                continue;
-            }
-            let id = uuid::Uuid::new_v4().to_string();
-            let target = match channel {
-                Channel::Slack { webhook_url } => Target::Slack {
-                    webhook_url,
-                    payload: self.slack_payload(&message),
-                },
-                Channel::SlackFor { key } => Target::SlackFor {
-                    key,
-                    payload: self.slack_payload(&message),
-                },
-                Channel::Webhook {
-                    url,
-                    secret,
-                    headers,
-                } => Target::Webhook {
-                    url,
-                    secret,
-                    headers,
-                    payload: self.webhook_payload(webhook_envelope(self, &id, &event, &message)?),
-                },
-                Channel::WebhookFor { key, headers } => Target::WebhookFor {
-                    key,
-                    headers,
-                    payload: self.webhook_payload(webhook_envelope(self, &id, &event, &message)?),
-                },
-                #[cfg(feature = "mailer")]
-                Channel::Email { to, from } => Target::Email {
-                    to,
-                    from,
-                    content: self.email(&message)?,
-                },
-            };
-            deliveries.push(Delivery {
-                id,
-                event: event.clone(),
-                target,
-            });
+        let rendered = render(self, ctx);
+        if rendered.failures.is_empty() {
+            Ok((rendered.deliveries, rendered.skipped))
+        } else {
+            Err(Error::wrap(rendered))
         }
-        Ok((deliveries, skipped))
     }
 
     /// Delivers to every channel in the background, through the
@@ -244,22 +205,17 @@ pub trait Notifier: Serialize + Send + Sync + Sized {
     /// in the returned [`Report`], so calling this cannot break a request.
     async fn deliver_later(&self, ctx: &AppContext) -> Report {
         let event = Self::event();
-        let (deliveries, skipped) = match self.deliveries(ctx) {
-            Ok(rendered) => rendered,
-            Err(err) => {
-                tracing::error!(
-                    event,
-                    err = err.to_string(),
-                    "could not render notification"
-                );
-                return Report {
-                    failed: 1,
-                    ..Report::default()
-                };
-            }
-        };
+        let Rendered {
+            deliveries,
+            skipped,
+            failures,
+        } = Rendered::of(self.deliveries(ctx));
+        for failure in &failures {
+            tracing::error!(event, err = failure, "could not render notification");
+        }
         let mut report = Report {
             skipped,
+            failed: failures.len(),
             ..Report::default()
         };
         // In `ForegroundBlocking` mode, send here as `perform_later` would,
@@ -288,9 +244,11 @@ pub trait Notifier: Serialize + Send + Sync + Sized {
         }
         for delivery in deliveries {
             let channel = delivery.target.name();
-            match NotificationWorker::perform_later_with_priority(ctx, delivery, Self::priority())
-                .await
-            {
+            let mut job = NotificationWorker::set();
+            if let Some(priority) = Self::priority() {
+                job = job.priority(priority);
+            }
+            match job.perform_later(ctx, &Json(delivery)).await {
                 Ok(_) => report.accepted += 1,
                 Err(err) => {
                     tracing::error!(
@@ -310,23 +268,36 @@ pub trait Notifier: Serialize + Send + Sync + Sized {
     /// its retries. For tasks, scripts and tests.
     ///
     /// # Errors
-    /// After trying every channel, when any of them failed.
+    /// After trying every channel, when any of them failed; it names each one
+    /// that did. The others have been sent, so calling this again sends to
+    /// them again.
     async fn deliver_now(&self, ctx: &AppContext) -> Result<Report> {
-        let (deliveries, skipped) = self.deliveries(ctx)?;
+        let Rendered {
+            deliveries,
+            skipped,
+            failures: mut errors,
+        } = Rendered::of(self.deliveries(ctx));
         let inline = Inline::new(ctx);
         let mut report = Report {
             skipped,
+            failed: errors.len(),
             ..Report::default()
         };
-        let mut errors = Vec::new();
         for delivery in deliveries {
             let channel = delivery.target.name();
             match inline.deliver(ctx, delivery).await {
-                Ok(Outcome::Refused) => {
-                    report.count(Outcome::Refused);
-                    errors.push(format!("{channel}: refused by notifications.outbound"));
+                Ok(outcome) => {
+                    report.count(outcome);
+                    match outcome {
+                        Outcome::Refused => {
+                            errors.push(format!("{channel}: refused by notifications.outbound"));
+                        }
+                        Outcome::Rejected(status) => {
+                            errors.push(format!("{channel}: answered {status}"));
+                        }
+                        Outcome::Delivered | Outcome::Gone => {}
+                    }
                 }
-                Ok(outcome) => report.count(outcome),
                 Err(err) => {
                     report.failed += 1;
                     errors.push(format!("{channel}: {err}"));
@@ -349,16 +320,135 @@ impl Report {
         match outcome {
             Outcome::Delivered => self.accepted += 1,
             Outcome::Gone => self.skipped += 1,
-            Outcome::Refused => self.failed += 1,
+            Outcome::Refused | Outcome::Rejected(_) => self.failed += 1,
         }
     }
+}
+
+/// What [`Notifier::deliveries`] made of the channels: its error when some of
+/// them could not be rendered, with the ones that could.
+#[derive(Debug, Clone)]
+struct Rendered {
+    deliveries: Vec<Delivery>,
+    skipped: usize,
+    /// `<channel>: <error>`.
+    failures: Vec<String>,
+}
+
+impl fmt::Display for Rendered {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.failures.join("; "))
+    }
+}
+
+impl std::error::Error for Rendered {}
+
+impl Rendered {
+    /// An error of an app's own `deliveries` leaves nothing to send.
+    fn of(result: Result<(Vec<Delivery>, usize)>) -> Self {
+        match result {
+            Ok((deliveries, skipped)) => Self {
+                deliveries,
+                skipped,
+                failures: Vec::new(),
+            },
+            Err(Error::Any(err)) if err.is::<Self>() => {
+                *err.downcast().expect("the type was just checked")
+            }
+            Err(err) => Self {
+                deliveries: Vec::new(),
+                skipped: 0,
+                failures: vec![err.to_string()],
+            },
+        }
+    }
+}
+
+/// One [`Delivery`] per channel, going on after one that cannot be rendered.
+fn render<N: Notifier>(notifier: &N, ctx: &AppContext) -> Rendered {
+    let message = notifier.message();
+    let event = N::event();
+    let mut rendered = Rendered {
+        deliveries: Vec::new(),
+        skipped: 0,
+        failures: Vec::new(),
+    };
+    for channel in notifier.channels(ctx) {
+        let name = channel.name();
+        if !channel.is_deliverable(ctx) {
+            tracing::warn!(
+                event,
+                channel = name,
+                "notification channel not configured; skipping"
+            );
+            rendered.skipped += 1;
+            continue;
+        }
+        let id = uuid::Uuid::new_v4().to_string();
+        match target(notifier, channel, &id, &event, &message) {
+            Ok(target) => rendered.deliveries.push(Delivery {
+                id,
+                event: event.clone(),
+                target,
+            }),
+            Err(err) => rendered.failures.push(format!("{name}: {err}")),
+        }
+    }
+    rendered
+}
+
+/// What `channel` is sent.
+fn target<N: Notifier>(
+    notifier: &N,
+    channel: Channel,
+    id: &str,
+    event: &str,
+    message: &Message,
+) -> Result<Target> {
+    let webhook = || {
+        webhook_envelope(notifier, id, event, message)
+            .map(|payload| notifier.webhook_payload(payload))
+    };
+    Ok(match channel {
+        Channel::Slack { webhook_url } => Target::Slack {
+            webhook_url,
+            payload: notifier.slack_payload(message),
+        },
+        Channel::SlackFor { key } => Target::SlackFor {
+            key,
+            payload: notifier.slack_payload(message),
+        },
+        Channel::Webhook {
+            url,
+            secret,
+            headers,
+        } => Target::Webhook {
+            url,
+            secret,
+            headers,
+            payload: webhook()?,
+        },
+        Channel::WebhookFor { key, headers } => Target::WebhookFor {
+            key,
+            headers,
+            payload: webhook()?,
+        },
+        #[cfg(feature = "mailer")]
+        Channel::Email { to, from } => Target::Email {
+            to,
+            from,
+            content: notifier.email(message)?,
+        },
+    })
 }
 
 /// What became of one delivery that was sent (or recorded) without an error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Outcome {
-    /// Sent, recorded, or permanently rejected by the receiver (logged).
+    /// Sent or recorded.
     Delivered,
+    /// The receiver answered with a status that no retry can change.
+    Rejected(reqwest::StatusCode),
     /// The keyed destination no longer exists; logged and dropped.
     Gone,
     /// The URL is invalid or its address is refused by
@@ -369,22 +459,19 @@ pub(crate) enum Outcome {
 /// Delivers in this task instead of through the queue.
 enum Inline {
     Record(testing::Recorder),
-    Send(Box<NotificationWorker>),
+    Send,
 }
 
 impl Inline {
     /// Records when recording is on, else sends.
     fn new(ctx: &AppContext) -> Self {
-        testing::recorder(ctx).map_or_else(
-            || Self::Send(Box::new(NotificationWorker::build(ctx))),
-            Self::Record,
-        )
+        testing::recorder(ctx).map_or(Self::Send, Self::Record)
     }
 
     async fn deliver(&self, ctx: &AppContext, delivery: Delivery) -> Result<Outcome> {
         match self {
             Self::Record(recorder) => recorder.record(ctx, delivery).await,
-            Self::Send(worker) => worker.send(delivery).await,
+            Self::Send => NotificationWorker::send(ctx, delivery).await,
         }
     }
 }
@@ -400,7 +487,7 @@ fn webhook_envelope<N: Notifier>(
     Ok(json!({
         "id": id,
         "event": event,
-        "created_at": chrono::Utc::now().to_rfc3339(),
+        "created_at": crate::clock::now().to_rfc3339(),
         "title": message.title,
         "body": message.body,
         "url": message.url,
@@ -525,44 +612,44 @@ impl Target {
 ///
 /// Registered automatically at boot when the `notifications` feature is on;
 /// a failed send returns an error so the queue retries it
-/// (`notifications.max_retries`, Postgres and `SQLite`). Permanent rejections (4xx other than 408 and 429) and destinations refused by `notifications.outbound` are logged at warn and dropped, not retried.
-pub struct NotificationWorker {
-    ctx: AppContext,
-    http: reqwest::Client,
-}
+/// (`notifications.max_retries`, Postgres and `SQLite`). An answer that no retry
+/// can change (4xx other than 408 and 429) fails the job at once. A
+/// destination refused by `notifications.outbound` is logged at warn and dropped.
+pub struct NotificationWorker;
 
-#[async_trait]
-impl BackgroundWorker<Delivery> for NotificationWorker {
-    fn queue() -> Option<String> {
-        Some(QUEUE.to_string())
+impl Job for NotificationWorker {
+    type Args = Json<Delivery>;
+
+    fn queue() -> Option<&'static str> {
+        Some(QUEUE)
     }
 
-    fn build(ctx: &AppContext) -> Self {
-        Self {
-            ctx: ctx.clone(),
-            http: http_client(ctx),
-        }
-    }
-
-    async fn perform(&self, delivery: Delivery) -> Result<()> {
+    async fn perform(ctx: &AppContext, Json(delivery): Self::Args) -> Result<()> {
         // A destination that is gone completes the job: retrying cannot help.
-        self.send(delivery).await.map(|_| ())
+        let channel = delivery.target.name();
+        match Self::send(ctx, delivery).await? {
+            Outcome::Rejected(status) => Err(Error::wrap(Permanent(format!(
+                "{channel} answered {status}"
+            )))),
+            Outcome::Delivered | Outcome::Gone | Outcome::Refused => Ok(()),
+        }
     }
 }
 
 impl NotificationWorker {
     /// Resolves and sends one delivery, saying whether it went anywhere.
-    async fn send(&self, delivery: Delivery) -> Result<Outcome> {
+    async fn send(ctx: &AppContext, delivery: Delivery) -> Result<Outcome> {
+        let http = http_client(ctx);
         let channel = delivery.target.name();
-        let config = self.ctx.config.notifications.as_ref();
-        match resolve(&self.ctx, delivery.target).await? {
+        let config = ctx.config.notifications.as_ref();
+        match resolve(ctx, delivery.target).await? {
             // A refused address is checked on the resolved URL, so keyed
             // (`_for`) destinations read at run time are guarded too.
             Resolved::Slack { url, payload } => {
                 if refused("slack", config, &url) {
                     return Ok(Outcome::Refused);
                 }
-                slack::send(&self.http, &url, &payload).await
+                slack::send(&http, &url, &payload).await
             }
             Resolved::Webhook {
                 url,
@@ -574,7 +661,7 @@ impl NotificationWorker {
                     return Ok(Outcome::Refused);
                 }
                 webhook::send(
-                    &self.http,
+                    &http,
                     webhook::Request {
                         url: &url,
                         secret: secret.as_deref(),
@@ -588,7 +675,7 @@ impl NotificationWorker {
             }
             #[cfg(feature = "mailer")]
             Resolved::Email { to, from, content } => {
-                email::send(&self.ctx, to, from, content).await?;
+                email::send(ctx, to, from, content).await?;
                 Ok(Outcome::Delivered)
             }
             Resolved::Gone { key } => {
@@ -751,19 +838,18 @@ pub(crate) fn is_permanent(status: reqwest::StatusCode) -> bool {
         && status != reqwest::StatusCode::TOO_MANY_REQUESTS
 }
 
-/// Turns an HTTP answer into the worker's result: success is `Ok`, a
-/// permanent rejection is logged and dropped (retrying cannot help), and
-/// anything else is an error so the queue retries.
+/// What an HTTP answer means: a permanent rejection is
+/// [`Outcome::Rejected`], and any other failure an error, so the queue
+/// retries it.
 pub(crate) fn check_status(
     channel: &str,
     status: reqwest::StatusCode,
     detail: impl FnOnce() -> String,
-) -> Result<()> {
+) -> Result<Outcome> {
     if status.is_success() {
-        Ok(())
+        Ok(Outcome::Delivered)
     } else if is_permanent(status) {
-        tracing::warn!(channel, %status, "notification rejected; not retrying");
-        Ok(())
+        Ok(Outcome::Rejected(status))
     } else {
         let detail = detail();
         Err(Error::Message(format!(
@@ -819,8 +905,8 @@ fn webhook_destination(
 pub(crate) async fn register_worker(ctx: &AppContext, queue: &Queue) -> Result<()> {
     let config = ctx.config.notifications.clone().unwrap_or_default();
     queue
-        .register_with_retry_policy(
-            NotificationWorker::build(ctx),
+        .register_job_with_retry_policy::<NotificationWorker>(
+            ctx,
             RetryPolicy {
                 max_retries: config.max_retries,
                 backoff: Duration::from_secs(config.retry_backoff_secs),

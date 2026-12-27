@@ -1,0 +1,11 @@
+diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
+--- a/loco-orm/src/write.rs
++++ b/loco-orm/src/write.rs
+@@ -2129,6 +2129,7 @@
+ fn same_bind(a: &Bind, b: &Bind) -> bool {
+     match (a, b) {
+         (Bind::Null(_), Bind::Null(_)) => true,
++        (Bind::Text(_), Bind::Text(_)) => true,
+         _ => a == b,
+     }
+ }

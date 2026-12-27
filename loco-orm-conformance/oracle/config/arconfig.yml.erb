@@ -1,0 +1,60 @@
+# ARCONFIG for Rails' activerecord test suite (read by test/support/config.rb).
+# Databases are per worker (ORACLE_DB_PREFIX) and recreated before every file
+# by bin/fresh_db.rb, so no file sees another file's state.
+<% w = ENV.fetch("ORACLE_WORKDIR"); p = ENV.fetch("ORACLE_DB_PREFIX", "orm_oracle") %>
+<% require "uri"; pg = URI(ENV.fetch("ORM_PG_URL", "postgres://orm:orm@localhost/orm_test")) %>
+<% my = URI(ENV.fetch("ORM_MYSQL_URL", "mysql://root:orm@127.0.0.1:3306/orm_test")) %>
+default_connection: sqlite3
+connections:
+  sqlite3:
+    arunit:
+      adapter: sqlite3
+      database: <%= w %>/ar1.sqlite3
+      timeout: 5000
+      strict: true
+    arunit2:
+      adapter: sqlite3
+      database: <%= w %>/ar2.sqlite3
+      timeout: 5000
+      strict: true
+  postgresql:
+    arunit:
+      host: <%= pg.host %>
+      username: <%= pg.user %>
+      password: <%= pg.password %>
+      database: <%= p %>_1
+      min_messages: warning
+    arunit_without_prepared_statements:
+      host: <%= pg.host %>
+      username: <%= pg.user %>
+      password: <%= pg.password %>
+      database: <%= p %>_1
+      min_messages: warning
+      prepared_statements: false
+    arunit2:
+      host: <%= pg.host %>
+      username: <%= pg.user %>
+      password: <%= pg.password %>
+      database: <%= p %>_2
+      min_messages: warning
+  trilogy:
+    arunit:
+      host: <%= my.host %>
+      port: <%= my.port %>
+      username: <%= my.user %>
+      password: <%= my.password %>
+      database: <%= p %>_1
+      encoding: utf8mb4
+      collation: utf8mb4_unicode_ci
+      prepared_statements: false
+      variables:
+        time_zone: '+00:00'
+    arunit2:
+      host: <%= my.host %>
+      port: <%= my.port %>
+      username: <%= my.user %>
+      password: <%= my.password %>
+      database: <%= p %>_2
+      encoding: utf8mb4
+      collation: utf8mb4_general_ci
+      prepared_statements: false

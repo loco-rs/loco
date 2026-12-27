@@ -1,0 +1,7 @@
+ok   I01
+ok   I02
+ok   I03
+ok   I04
+ok   I05
+ok   I06
+inheritance2: 6 steps, 0 differences

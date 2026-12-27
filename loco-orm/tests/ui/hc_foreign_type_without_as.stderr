@@ -1,0 +1,5 @@
+error: `foreign_type` goes with `as`: it names the kind column of the polymorphic field
+ --> tests/ui/hc_foreign_type_without_as.rs:5:12
+  |
+5 | #[has_many(images: Image, foreign_key = doc_id, foreign_type = imageable_type)]
+  |            ^^^^^^

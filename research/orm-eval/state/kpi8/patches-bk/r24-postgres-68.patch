@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/driver/postgres.rs b/loco-orm/src/driver/postgres.rs
+index 7e5994a4b..ada310d52 100644
+--- a/loco-orm/src/driver/postgres.rs
++++ b/loco-orm/src/driver/postgres.rs
+@@ -65,7 +65,7 @@ pub(super) async fn connect(
+                 use sqlx::Connection as _;
+                 // A connection idle for a while is pinged (Rails' `verify!`); a dead one is
+                 // dropped and the pool opens another. A busy pool pays nothing.
+-                if meta.idle_for < super::VERIFY_AFTER_IDLE {
++                if meta.idle_for <= super::VERIFY_AFTER_IDLE {
+                     return Ok(true);
+                 }
+                 Ok(conn.ping().await.is_ok())

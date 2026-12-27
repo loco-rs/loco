@@ -1,0 +1,33 @@
+--------------------------------------------------------------------------------
+Ir                   
+--------------------------------------------------------------------------------
+635,645,579 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                   file:function
+--------------------------------------------------------------------------------
+49,933,658 ( 7.86%)  ???:walFindFrame.constprop.0 [/home/user/orm-bench-target/sqlx-raw/release/bench]
+41,799,089 ( 6.58%)  ./malloc/./malloc/malloc.c:_int_free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+38,214,175 ( 6.01%)  ???:sqlite3VdbeExec [/home/user/orm-bench-target/sqlx-raw/release/bench]
+30,413,288 ( 4.78%)  ./nptl/./nptl/pthread_mutex_lock.c:pthread_mutex_lock@@GLIBC_2.2.5 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+29,708,173 ( 4.67%)  ./malloc/./malloc/malloc.c:_int_malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+25,475,134 ( 4.01%)  ./malloc/./malloc/malloc.c:malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+22,391,628 ( 3.52%)  ???:<&str as sqlx_core::column::ColumnIndex<sqlx_sqlite::row::SqliteRow>>::index [/home/user/orm-bench-target/sqlx-raw/release/bench]
+21,965,315 ( 3.46%)  ./nptl/./nptl/pthread_mutex_unlock.c:pthread_mutex_unlock@@GLIBC_2.2.5 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+19,065,000 ( 3.00%)  ???:chrono::format::parse::parse_rfc3339 [/home/user/orm-bench-target/sqlx-raw/release/bench]
+16,138,661 ( 2.54%)  ???:sqlite3Malloc.part.0 [/home/user/orm-bench-target/sqlx-raw/release/bench]
+15,132,712 ( 2.38%)  ./malloc/./malloc/malloc.c:free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+12,730,522 ( 2.00%)  ???:walIndexAppend [/home/user/orm-bench-target/sqlx-raw/release/bench]
+12,145,636 ( 1.91%)  ???:core::str::converts::from_utf8 [/home/user/orm-bench-target/sqlx-raw/release/bench]
+10,202,929 ( 1.61%)  ???:sqlite3_value_dup [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 9,983,079 ( 1.57%)  ???:sqlite3VdbeMemGrow [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 9,924,132 ( 1.56%)  ???:sqlite3_column_value [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 9,393,000 ( 1.48%)  ???:chrono::format::scan::timezone_offset::<chrono::format::parse::parse_rfc3339::{closure#0}> [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 9,216,682 ( 1.45%)  ???:<sqlx_sqlite::row::SqliteRow>::current [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 8,931,296 ( 1.41%)  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 8,372,504 ( 1.32%)  ???:sqlite3_free [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 7,861,364 ( 1.24%)  ???:sqlite3MemMalloc [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 7,847,496 ( 1.23%)  ???:walChecksumBytes [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 7,194,900 ( 1.13%)  ???:<sqlx_sqlite::value::SqliteValueRef as sqlx_core::value::ValueRef>::type_info [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 6,045,000 ( 0.95%)  ???:<sqlx_sqlite::row::SqliteRow as sqlx_core::row::Row>::try_get::<i64, &str> [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 5,952,000 ( 0.94%)  ???:sqlx_sqlite::types::chrono::decode_datetime [/home/user/orm-bench-target/sqlx-raw/release/bench]

@@ -5,5 +5,4 @@ expression: "read(&tree, \"src/lib.rs\")"
 pub mod app;
 pub mod controllers;
 pub mod workers;
-
 pub mod notifiers;

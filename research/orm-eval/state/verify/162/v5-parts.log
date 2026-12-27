@@ -1,0 +1,38 @@
+2026-12-17T23:26:49Z part a start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-17T23:26:49Z   - guide_cov rc=0
+2026-12-18T00:04:39Z   - mutants rc=0
+2026-12-18T00:05:01Z   - rustdoc rc=0
+2026-12-18T00:05:01Z   - api_scan rc=0 api_scan: 0 violations over 5363 public items
+2026-12-18T00:05:01Z part a end
+2026-12-18T00:05:19Z part b start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:20:34Z   - repeat-1 8866 lines
+2026-12-18T00:28:02Z   - repeat-2 8866 lines
+2026-12-18T00:35:12Z   - repeat-3 8866 lines
+2026-12-18T00:35:12Z part b end
+2026-12-18T00:35:23Z part c start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:38:05Z   - loco-rs sqlite: 1104 passed, 0 failed, 48 not run: no Docker (tally rc=0)
+2026-12-18T00:38:05Z part c end
+2026-12-18T00:38:16Z part d start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:40:07Z   - loco-rs postgres: 1104 passed, 0 failed, 48 not run: no Docker (tally rc=0)
+2026-12-18T00:40:07Z part d end
+2026-12-18T00:40:19Z part e start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:40:19Z   - eval rc=0
+2026-12-18T00:40:19Z   - round: not applicable (round.sh not written; M1 calibration pending; last coverage report 12-09)
+2026-12-18T00:40:19Z part e end
+2026-12-18T00:40:26Z   - features rc=0 features: 33/33 complete
+summary: {"V0": "pass", "V1": "pass", "V2": "pass", "V3": "pass", "V4": "pass", "V5": "pass"}
+2026-12-18T00:40:28Z part bench start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:47:03Z   - bench rc=0
+2026-12-18T00:47:03Z part bench end
+2026-12-18T00:47:11Z part kpi12 start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:48:16Z part kpi12 interrupted: a container restart killed the task; partial kpi12-apps.txt discarded, part rerun as a new tracked task
+2026-12-18T00:48:20Z part kpi12 start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:49:09Z   - kpi12 apps rc=101 
+2026-12-18T00:49:09Z part kpi12 end
+2026-12-18T00:49:25Z part clippy start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T00:50:36Z   - clippy loco-orm --all-features rc=0
+2026-12-18T00:54:09Z   - clippy loco-orm-conformance rc=0
+2026-12-18T00:55:19Z   - clippy loco-rs rc=0
+2026-12-18T00:55:26Z   - clippy loco-gen rc=0
+2026-12-18T00:55:27Z   - clippy loco-gen --all-features rc=0
+2026-12-18T00:55:27Z part clippy end

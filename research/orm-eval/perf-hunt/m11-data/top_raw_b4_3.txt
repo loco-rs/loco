@@ -1,0 +1,40 @@
+--------------------------------------------------------------------------------
+Profile data file 'cg_raw_b4_3.out' (creator: callgrind-3.22.0)
+--------------------------------------------------------------------------------
+I1 cache: 
+D1 cache: 
+LL cache: 
+Timerange: Basic block 0 - 4103607438
+Trigger: Program termination
+Profiled target:  /home/user/orm-bench-target/sqlx-raw/release/bench (PID 2301, part 1)
+Events recorded:  Ir
+Events shown:     Ir
+Event sort order: Ir
+Thresholds:       99
+Include dirs:     
+User annotated:   
+Auto-annotation:  on
+
+--------------------------------------------------------------------------------
+Ir                      
+--------------------------------------------------------------------------------
+20,006,245,336 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                      file:function
+--------------------------------------------------------------------------------
+6,914,938,538 (34.56%)  ???:walFindFrame.constprop.0 [/home/user/orm-bench-target/sqlx-raw/release/bench]
+  819,837,448 ( 4.10%)  ./malloc/./malloc/malloc.c:_int_free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  787,309,786 ( 3.94%)  ???:sqlite3VdbeExec [/home/user/orm-bench-target/sqlx-raw/release/bench]
+  579,740,896 ( 2.90%)  ./nptl/./nptl/pthread_mutex_lock.c:pthread_mutex_lock@@GLIBC_2.2.5 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  572,047,019 ( 2.86%)  ./malloc/./malloc/malloc.c:_int_malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  504,692,225 ( 2.52%)  ./malloc/./malloc/malloc.c:malloc [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  418,702,038 ( 2.09%)  ./nptl/./nptl/pthread_mutex_unlock.c:pthread_mutex_unlock@@GLIBC_2.2.5 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  415,872,722 ( 2.08%)  ???:<&str as sqlx_core::column::ColumnIndex<sqlx_sqlite::row::SqliteRow>>::index [/home/user/orm-bench-target/sqlx-raw/release/bench]
+  415,539,982 ( 2.08%)  ???:walIndexAppend [/home/user/orm-bench-target/sqlx-raw/release/bench]
+  349,115,615 ( 1.75%)  ???:chrono::format::parse::parse_rfc3339 [/home/user/orm-bench-target/sqlx-raw/release/bench]
+  346,362,395 ( 1.73%)  ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  303,467,212 ( 1.52%)  ./malloc/./malloc/malloc.c:free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+  298,541,329 ( 1.49%)  ???:sqlite3Malloc.part.0 [/home/user/orm-bench-target/sqlx-raw/release/bench]
+  226,250,916 ( 1.13%)  ???:walChecksumBytes [/home/user/orm-bench-target/sqlx-raw/release/bench]
+  222,081,149 ( 1.11%)  ???:core::str::converts::from_utf8 [/home/user/orm-bench-target/sqlx-raw/release/bench]

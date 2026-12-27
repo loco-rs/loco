@@ -1,0 +1,36 @@
+p1 hash equality votes: '20' => OK ["A2"]
+   sql: ["SELECT \"posts\".\"title\" FROM \"posts\" WHERE \"posts\".\"votes\" = ?"]
+p1 range votes: '11'.. => OK ["A2", "A3", "B1"]
+   sql: ["SELECT \"posts\".\"title\" FROM \"posts\" WHERE \"posts\".\"votes\" >= ? ORDER BY \"posts\".\"id\" ASC"]
+p1 fragment 'votes > ?', '10' => OK ["A2", "A3", "B1"]
+   sql: ["SELECT \"posts\".\"title\" FROM \"posts\" WHERE (votes > ?) ORDER BY \"posts\".\"id\" ASC"]
+p1 hash with non-numeric 'ten' => OK []
+   sql: ["SELECT \"posts\".\"title\" FROM \"posts\" WHERE \"posts\".\"votes\" = ?"]
+p2 build relation where(subject:) => OK "relation built, no query yet"
+   sql: []
+p2 load => ActiveRecord::StatementInvalid: SQLite3::SQLException: no such column: posts.subject:
+   sql: ["SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"subject\" = ?"]
+p3 where(users: {email:}) without join => ActiveRecord::StatementInvalid: SQLite3::SQLException: no such column: users.email:
+   sql: ["SELECT \"posts\".* FROM \"posts\" WHERE \"users\".\"email\" = ?"]
+p3 same with joins(:user) => OK ["B1"]
+   sql: ["SELECT \"posts\".\"title\" FROM \"posts\" INNER JOIN \"users\" ON \"users\".\"id\" = \"posts\".\"user_id\" WHERE \"users\".\"email\" = ?"]
+p4 Post.new(user: alice).valid? => OK true
+   sql: ["SELECT \"users\".* FROM \"users\" ORDER BY \"users\".\"id\" ASC LIMIT ?"]
+p4 create!(user: alice) without title => ActiveRecord::NotNullViolation: SQLite3::ConstraintException: NOT NULL constraint failed: posts.title
+   sql: ["SELECT \"users\".* FROM \"users\" ORDER BY \"users\".\"id\" ASC LIMIT ?", "BEGIN immediate TRANSACTION", "INSERT INTO \"posts\" (\"user_id\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"", "ROLLBACK TRANSACTION"]
+p4 create (non-bang) without title => ActiveRecord::NotNullViolation: SQLite3::ConstraintException: NOT NULL constraint failed: posts.title
+   sql: ["SELECT \"users\".* FROM \"users\" ORDER BY \"users\".\"id\" ASC LIMIT ?", "BEGIN immediate TRANSACTION", "INSERT INTO \"posts\" (\"user_id\", \"created_at\", \"updated_at\") VALUES (?, ?, ?) RETURNING \"id\"", "ROLLBACK TRANSACTION"]
+p5 post.user not preloaded (default) => OK "alice@x.test"
+   sql: ["SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?", "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?"]
+p5 with strict_loading => ActiveRecord::StrictLoadingViolationError: `Post` is marked for strict_loading. The User association named `:user` cannot be lazily loaded.
+   sql: ["SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?"]
+p6 title = nil; save => ActiveRecord::NotNullViolation: SQLite3::ConstraintException: NOT NULL constraint failed: posts.title
+   sql: ["SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?", "BEGIN immediate TRANSACTION", "UPDATE \"posts\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"posts\".\"id\" = ?", "ROLLBACK TRANSACTION"]
+p6 update_column(:title, nil) => ActiveRecord::NotNullViolation: SQLite3::ConstraintException: NOT NULL constraint failed: posts.title
+   sql: ["SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"id\" = ? LIMIT ?", "UPDATE \"posts\" SET \"title\" = ? WHERE \"posts\".\"id\" = ?"]
+p7 fragment 'published_at > ?', 1 => OK ["A1", "A2", "B1"]
+   sql: ["SELECT \"posts\".\"title\" FROM \"posts\" WHERE (published_at > ?) ORDER BY \"posts\".\"id\" ASC"]
+p7 hash range published_at: 1.. => OK ["A1", "A2", "B1"]
+   sql: ["SELECT \"posts\".\"title\" FROM \"posts\" WHERE \"posts\".\"published_at\" >= ? ORDER BY \"posts\".\"id\" ASC"]
+p7 hash equality published_at: 1 => OK []
+   sql: ["SELECT \"posts\".\"title\" FROM \"posts\" WHERE \"posts\".\"published_at\" = ?"]

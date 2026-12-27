@@ -1,8 +1,10 @@
+pub mod json;
 pub mod number;
 pub mod text;
 pub mod time;
 
 pub fn register_filters(tera: &mut tera::Tera) {
+    tera.register_filter("to_json", json::to_json);
     tera.register_filter("number_with_delimiter", number::number_with_delimiter);
     tera.register_filter("number_to_human_size", number::number_to_human_size);
     tera.register_filter("number_to_percentage", number::number_to_percentage);

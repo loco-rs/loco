@@ -1,0 +1,504 @@
+{
+  "file": "test/cases/type/decimal_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/type/decimal_test.rb::ActiveModel::Type::DecimalTest#test_changed?",
+      "class": "ActiveModel::Type::DecimalTest",
+      "name": "test_changed?",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/decimal_test.rb::ActiveModel::Type::DecimalTest#test_scale_is_applied_before_precision_to_prevent_rounding_errors",
+      "class": "ActiveModel::Type::DecimalTest",
+      "name": "test_scale_is_applied_before_precision_to_prevent_rounding_errors",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "1.25"
+          },
+          "value": {
+            "__decimal": "1.25"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "1.25"
+          },
+          "value": {
+            "__decimal": "1.25"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/decimal_test.rb::ActiveModel::Type::DecimalTest#test_type_cast_decimal",
+      "class": "ActiveModel::Type::DecimalTest",
+      "name": "test_type_cast_decimal",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "0.0"
+          },
+          "value": {
+            "__decimal": "0.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "123.0"
+          },
+          "value": {
+            "__decimal": "123.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "1.0"
+          },
+          "value": {
+            "__decimal": "1.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/decimal_test.rb::ActiveModel::Type::DecimalTest#test_type_cast_decimal_from_float_with_large_precision",
+      "class": "ActiveModel::Type::DecimalTest",
+      "name": "test_type_cast_decimal_from_float_with_large_precision",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "123.0"
+          },
+          "value": {
+            "__decimal": "123.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/decimal_test.rb::ActiveModel::Type::DecimalTest#test_type_cast_decimal_from_invalid_string",
+      "class": "ActiveModel::Type::DecimalTest",
+      "name": "test_type_cast_decimal_from_invalid_string",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "1.0"
+          },
+          "value": {
+            "__decimal": "1.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "0.0"
+          },
+          "value": {
+            "__decimal": "0.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "0.0"
+          },
+          "value": {
+            "__decimal": "0.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/decimal_test.rb::ActiveModel::Type::DecimalTest#test_type_cast_decimal_from_object_responding_to_d",
+      "class": "ActiveModel::Type::DecimalTest",
+      "name": "test_type_cast_decimal_from_object_responding_to_d",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "1.0"
+          },
+          "value": {
+            "__decimal": "1.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/decimal_test.rb::ActiveModel::Type::DecimalTest#test_type_cast_decimal_from_rational_with_precision",
+      "class": "ActiveModel::Type::DecimalTest",
+      "name": "test_type_cast_decimal_from_rational_with_precision",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "0.33"
+          },
+          "value": {
+            "__decimal": "0.33"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "0.67"
+          },
+          "value": {
+            "__decimal": "0.67"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/decimal_test.rb::ActiveModel::Type::DecimalTest#test_type_cast_decimal_from_rational_with_precision_and_scale",
+      "class": "ActiveModel::Type::DecimalTest",
+      "name": "test_type_cast_decimal_from_rational_with_precision_and_scale",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "0.33"
+          },
+          "value": {
+            "__decimal": "0.33"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "0.67"
+          },
+          "value": {
+            "__decimal": "0.67"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/decimal_test.rb::ActiveModel::Type::DecimalTest#test_type_cast_decimal_from_rational_without_precision_defaults_to_18_36",
+      "class": "ActiveModel::Type::DecimalTest",
+      "name": "test_type_cast_decimal_from_rational_without_precision_defaults_to_18_36",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "0.333333333333333333"
+          },
+          "value": {
+            "__decimal": "0.333333333333333333"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "0.666666666666666667"
+          },
+          "value": {
+            "__decimal": "0.666666666666666667"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/decimal_test.rb::ActiveModel::Type::DecimalTest#test_type_cast_from_float_with_unspecified_precision",
+      "class": "ActiveModel::Type::DecimalTest",
+      "name": "test_type_cast_from_float_with_unspecified_precision",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__decimal": "22.68"
+          },
+          "value": {
+            "__decimal": "22.68"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

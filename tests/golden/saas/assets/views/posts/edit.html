@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edit post</title>
+</head>
+<body>
+  <h1>Edit post</h1>
+  {% include "posts/_form.html" %}
+  <p>
+    <a href="/posts/{{ item.id }}">Show</a>
+    <a href="/posts">Back to posts</a>
+  </p>
+</body>
+</html>

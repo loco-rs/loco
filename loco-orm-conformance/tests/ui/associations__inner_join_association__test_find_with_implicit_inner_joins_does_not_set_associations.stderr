@@ -1,0 +1,5 @@
+error[E0599]: no method named `posts_with_extension` found for struct `EpAuthor` in the current scope
+  --> tests/ui/associations__inner_join_association__test_find_with_implicit_inner_joins_does_not_set_associations.rs:12:19
+   |
+12 |     Ok(authors[0].posts_with_extension().len())
+   |                   ^^^^^^^^^^^^^^^^^^^^ method not found in `EpAuthor`

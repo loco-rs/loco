@@ -1,0 +1,1563 @@
+{
+  "file": "test/cases/attribute_registration_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_.attribute_types_reflects_registered_attribute_types",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_.attribute_types_reflects_registered_attribute_types",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_.attribute_types_returns_the_default_type_when_key_is_missing",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_.attribute_types_returns_the_default_type_when_key_is_missing",
+      "line": 71,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__type": "ActiveModel::Type::Value"
+          },
+          "value": {
+            "__type": "ActiveModel::Type::Value"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_.decorate_attributes_decorates_all_attributes_when_none_are_specified",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_.decorate_attributes_decorates_all_attributes_when_none_are_specified",
+      "line": 181,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 188,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_.decorate_attributes_decorates_specified_attributes",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_.decorate_attributes_decorates_specified_attributes",
+      "line": 162,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 170,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "ActiveModel::AttributeRegistrationTest::MyDecorator"
+          },
+          "value": {
+            "__class": "ActiveModel::AttributeRegistrationTest::MyDecorator"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 171,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "ActiveModel::AttributeRegistrationTest::MyDecorator"
+          },
+          "value": {
+            "__class": "ActiveModel::AttributeRegistrationTest::MyDecorator"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 175,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bar",
+          "value": "bar",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 176,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 178,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_.decorate_attributes_stacks_decorators",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_.decorate_attributes_stacks_decorators",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 210,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "ActiveModel::AttributeRegistrationTest::MyDecorator"
+          },
+          "value": {
+            "__class": "ActiveModel::AttributeRegistrationTest::MyDecorator"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 211,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo2",
+          "value": "foo2",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 213,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "ActiveModel::AttributeRegistrationTest::MyDecorator"
+          },
+          "value": {
+            "__class": "ActiveModel::AttributeRegistrationTest::MyDecorator"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 214,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo1",
+          "value": "foo1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 216,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_.decorate_attributes_supports_conditional_decoration",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_.decorate_attributes_supports_conditional_decoration",
+      "line": 192,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 200,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_.type_for_attribute_returns_the_default_type_when_an_unregistered_attribute_is_specified",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_.type_for_attribute_returns_the_default_type_when_an_unregistered_attribute_is_specified",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__type": "ActiveModel::Type::Value"
+          },
+          "value": {
+            "__type": "ActiveModel::Type::Value"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_.type_for_attribute_returns_the_registered_attribute_type",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_.type_for_attribute_returns_the_registered_attribute_type",
+      "line": 76,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_attributes_are_inherited",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_attributes_are_inherited",
+      "line": 100,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": 123,
+          "value": 123,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_attributes_can_be_registered",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_attributes_can_be_registered",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_default_value_can_be_nil",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_default_value_can_be_nil",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "came_from_user?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "came_from_user?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_default_value_can_be_specified",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_default_value_can_be_specified",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123,
+          "value": 123,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 456,
+          "value": 456,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_new_attributes_can_be_registered_at_any_time",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_new_attributes_can_be_registered_at_any_time",
+      "line": 87,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": {
+            "__object": "ActiveModel::AttributeSet",
+            "ivars": {
+              "@attributes": {
+                "foo": {
+                  "__object": "ActiveModel::Attribute::WithCastValue",
+                  "ivars": {
+                    "@name": "foo",
+                    "@value_before_type_cast": null,
+                    "@type": {
+                      "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+                    },
+                    "@original_attribute": null
+                  }
+                }
+              }
+            }
+          },
+          "expected": "foo",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__object": "ActiveModel::AttributeSet",
+                "ivars": {
+                  "@attributes": {
+                    "foo": {
+                      "__object": "ActiveModel::Attribute::WithCastValue",
+                      "ivars": {
+                        "@name": "foo",
+                        "@value_before_type_cast": null,
+                        "@type": {
+                          "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+                        },
+                        "@original_attribute": null
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": {
+            "__object": "ActiveModel::AttributeSet",
+            "ivars": {
+              "@attributes": {
+                "foo": {
+                  "__object": "ActiveModel::Attribute::WithCastValue",
+                  "ivars": {
+                    "@name": "foo",
+                    "@value_before_type_cast": null,
+                    "@type": {
+                      "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+                    },
+                    "@original_attribute": null
+                  }
+                }
+              }
+            }
+          },
+          "expected": "bar",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__object": "ActiveModel::AttributeSet",
+                "ivars": {
+                  "@attributes": {
+                    "foo": {
+                      "__object": "ActiveModel::Attribute::WithCastValue",
+                      "ivars": {
+                        "@name": "foo",
+                        "@value_before_type_cast": null,
+                        "@type": {
+                          "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+                        },
+                        "@original_attribute": null
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": {
+            "__object": "ActiveModel::AttributeSet",
+            "ivars": {
+              "@attributes": {
+                "foo": {
+                  "__object": "ActiveModel::Attribute::WithCastValue",
+                  "ivars": {
+                    "@name": "foo",
+                    "@value_before_type_cast": null,
+                    "@type": {
+                      "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+                    },
+                    "@original_attribute": null
+                  }
+                },
+                "bar": {
+                  "__object": "ActiveModel::Attribute::WithCastValue",
+                  "ivars": {
+                    "@name": "bar",
+                    "@value_before_type_cast": null,
+                    "@type": {
+                      "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+                    },
+                    "@original_attribute": null
+                  }
+                }
+              }
+            }
+          },
+          "expected": "foo",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__object": "ActiveModel::AttributeSet",
+                "ivars": {
+                  "@attributes": {
+                    "foo": {
+                      "__object": "ActiveModel::Attribute::WithCastValue",
+                      "ivars": {
+                        "@name": "foo",
+                        "@value_before_type_cast": null,
+                        "@type": {
+                          "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+                        },
+                        "@original_attribute": null
+                      }
+                    },
+                    "bar": {
+                      "__object": "ActiveModel::Attribute::WithCastValue",
+                      "ivars": {
+                        "@name": "bar",
+                        "@value_before_type_cast": null,
+                        "@type": {
+                          "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+                        },
+                        "@original_attribute": null
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": {
+            "__object": "ActiveModel::AttributeSet",
+            "ivars": {
+              "@attributes": {
+                "foo": {
+                  "__object": "ActiveModel::Attribute::WithCastValue",
+                  "ivars": {
+                    "@name": "foo",
+                    "@value_before_type_cast": null,
+                    "@type": {
+                      "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+                    },
+                    "@original_attribute": null
+                  }
+                },
+                "bar": {
+                  "__object": "ActiveModel::Attribute::WithCastValue",
+                  "ivars": {
+                    "@name": "bar",
+                    "@value_before_type_cast": null,
+                    "@type": {
+                      "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+                    },
+                    "@original_attribute": null
+                  }
+                }
+              }
+            }
+          },
+          "expected": "bar",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__object": "ActiveModel::AttributeSet",
+                "ivars": {
+                  "@attributes": {
+                    "foo": {
+                      "__object": "ActiveModel::Attribute::WithCastValue",
+                      "ivars": {
+                        "@name": "foo",
+                        "@value_before_type_cast": null,
+                        "@type": {
+                          "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+                        },
+                        "@original_attribute": null
+                      }
+                    },
+                    "bar": {
+                      "__object": "ActiveModel::Attribute::WithCastValue",
+                      "ivars": {
+                        "@name": "bar",
+                        "@value_before_type_cast": null,
+                        "@type": {
+                          "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+                        },
+                        "@original_attribute": null
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_new_superclass_attributes_are_inherited_even_after_subclass_attributes_are_registered",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_new_superclass_attributes_are_inherited_even_after_subclass_attributes_are_registered",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": {
+            "__object": "ActiveModel::AttributeSet",
+            "ivars": {
+              "@attributes": {
+                "foo": {
+                  "__object": "ActiveModel::Attribute::WithCastValue",
+                  "ivars": {
+                    "@name": "foo",
+                    "@value_before_type_cast": null,
+                    "@type": {
+                      "__type": "ActiveModel::Type::Value"
+                    },
+                    "@original_attribute": null
+                  }
+                },
+                "qux": {
+                  "__object": "ActiveModel::Attribute::WithCastValue",
+                  "ivars": {
+                    "@name": "qux",
+                    "@value_before_type_cast": null,
+                    "@type": {
+                      "__type": "ActiveModel::Type::Value"
+                    },
+                    "@original_attribute": null
+                  }
+                },
+                "bar": {
+                  "__object": "ActiveModel::Attribute::WithCastValue",
+                  "ivars": {
+                    "@name": "bar",
+                    "@value_before_type_cast": null,
+                    "@type": {
+                      "__type": "ActiveModel::Type::Value"
+                    },
+                    "@original_attribute": null
+                  }
+                }
+              }
+            }
+          },
+          "expected": "qux",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__object": "ActiveModel::AttributeSet",
+                "ivars": {
+                  "@attributes": {
+                    "foo": {
+                      "__object": "ActiveModel::Attribute::WithCastValue",
+                      "ivars": {
+                        "@name": "foo",
+                        "@value_before_type_cast": null,
+                        "@type": {
+                          "__type": "ActiveModel::Type::Value"
+                        },
+                        "@original_attribute": null
+                      }
+                    },
+                    "qux": {
+                      "__object": "ActiveModel::Attribute::WithCastValue",
+                      "ivars": {
+                        "@name": "qux",
+                        "@value_before_type_cast": null,
+                        "@type": {
+                          "__type": "ActiveModel::Type::Value"
+                        },
+                        "@original_attribute": null
+                      }
+                    },
+                    "bar": {
+                      "__object": "ActiveModel::Attribute::WithCastValue",
+                      "ivars": {
+                        "@name": "bar",
+                        "@value_before_type_cast": null,
+                        "@type": {
+                          "__type": "ActiveModel::Type::Value"
+                        },
+                        "@original_attribute": null
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_new_superclass_attributes_do_not_override_subclass_attributes",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_new_superclass_attributes_do_not_override_subclass_attributes",
+      "line": 127,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_re-registering_an_attribute_overrides_previous_decorators",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_re-registering_an_attribute_overrides_previous_decorators",
+      "line": 233,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 243,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_subclass_attributes_do_not_affect_superclass",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_subclass_attributes_do_not_affect_superclass",
+      "line": 111,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": {
+            "__object": "ActiveModel::AttributeSet",
+            "ivars": {
+              "@attributes": {
+                "foo": {
+                  "__object": "ActiveModel::Attribute::WithCastValue",
+                  "ivars": {
+                    "@name": "foo",
+                    "@value_before_type_cast": null,
+                    "@type": {
+                      "__type": "ActiveModel::Type::Value"
+                    },
+                    "@original_attribute": null
+                  }
+                }
+              }
+            }
+          },
+          "expected": "bar",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__object": "ActiveModel::AttributeSet",
+                "ivars": {
+                  "@attributes": {
+                    "foo": {
+                      "__object": "ActiveModel::Attribute::WithCastValue",
+                      "ivars": {
+                        "@name": "foo",
+                        "@value_before_type_cast": null,
+                        "@type": {
+                          "__type": "ActiveModel::Type::Value"
+                        },
+                        "@original_attribute": null
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": {
+            "__object": "ActiveModel::AttributeSet",
+            "ivars": {
+              "@attributes": {
+                "foo": {
+                  "__object": "ActiveModel::Attribute::WithCastValue",
+                  "ivars": {
+                    "@name": "foo",
+                    "@value_before_type_cast": null,
+                    "@type": {
+                      "__type": "ActiveModel::Type::Value"
+                    },
+                    "@original_attribute": null
+                  }
+                },
+                "bar": {
+                  "__object": "ActiveModel::Attribute::WithCastValue",
+                  "ivars": {
+                    "@name": "bar",
+                    "@value_before_type_cast": null,
+                    "@type": {
+                      "__type": "ActiveModel::Type::Value"
+                    },
+                    "@original_attribute": null
+                  }
+                }
+              }
+            }
+          },
+          "expected": "bar",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__object": "ActiveModel::AttributeSet",
+                "ivars": {
+                  "@attributes": {
+                    "foo": {
+                      "__object": "ActiveModel::Attribute::WithCastValue",
+                      "ivars": {
+                        "@name": "foo",
+                        "@value_before_type_cast": null,
+                        "@type": {
+                          "__type": "ActiveModel::Type::Value"
+                        },
+                        "@original_attribute": null
+                      }
+                    },
+                    "bar": {
+                      "__object": "ActiveModel::Attribute::WithCastValue",
+                      "ivars": {
+                        "@name": "bar",
+                        "@value_before_type_cast": null,
+                        "@type": {
+                          "__type": "ActiveModel::Type::Value"
+                        },
+                        "@original_attribute": null
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_superclass_attribute_types_can_be_decorated",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_superclass_attribute_types_can_be_decorated",
+      "line": 219,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "ActiveModel::AttributeRegistrationTest::MyDecorator"
+          },
+          "value": {
+            "__class": "ActiveModel::AttributeRegistrationTest::MyDecorator"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 229,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 230,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_superclass_attributes_can_be_overridden",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_superclass_attributes_can_be_overridden",
+      "line": 135,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_superclass_default_values_can_be_overridden",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_superclass_default_values_can_be_overridden",
+      "line": 143,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__type": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 456,
+          "value": 456,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 789,
+          "value": 789,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123,
+          "value": 123,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_the_default_type_is_used_when_type_is_omitted",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_the_default_type_is_used_when_type_is_omitted",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__type": "ActiveModel::Type::Value"
+          },
+          "value": {
+            "__type": "ActiveModel::Type::Value"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_type_is_resolved_when_specified_by_name",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_type_is_resolved_when_specified_by_name",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "value": {
+            "__class": "ActiveModel::AttributeRegistrationTest::MyType"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attribute_registration_test.rb::ActiveModel::AttributeRegistrationTest#test_type_options_are_forwarded_when_type_is_specified_by_name",
+      "class": "ActiveModel::AttributeRegistrationTest",
+      "name": "test_type_options_are_forwarded_when_type_is_specified_by_name",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 123,
+          "value": 123,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

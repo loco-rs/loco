@@ -1,0 +1,5 @@
+error: `stream` is a method of `Query`: a chained call would run that method, not this scope; name the scope otherwise
+  --> tests/ui/sc_scope_named_like_a_model_query_method.rs:12:12
+   |
+12 |     pub fn stream(q: Query<Post>) -> Query<Post> {
+   |            ^^^^^^

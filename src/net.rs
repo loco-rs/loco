@@ -12,10 +12,10 @@
 //! name looked up beforehand, so a host whose DNS answer changes between the
 //! check and the connection (DNS rebinding) is still caught:
 //!
-//! * [`OutboundGuard::apply`] installs a DNS resolver on a
+//! * `OutboundGuard::apply` installs a DNS resolver on a
 //!   `reqwest::ClientBuilder` that drops refused addresses from every lookup,
 //!   and a redirect policy that checks every redirect target.
-//! * [`OutboundGuard::check_url`] refuses a URL whose host is an IP literal
+//! * `OutboundGuard::check_url` refuses a URL whose host is an IP literal
 //!   (`http://127.0.0.1/`), which never reaches a resolver. Call it before
 //!   sending.
 //!
@@ -30,7 +30,7 @@
 //!
 //! The guarded client does not use `HTTP_PROXY`/`HTTPS_PROXY`, even for
 //! public hosts: a proxy resolves the name itself, out of the guard's reach.
-//! [`OutboundGuard::apply`] logs a warning when one of those variables is set,
+//! `OutboundGuard::apply` logs a warning when one of those variables is set,
 //! since a deployment that can only reach the internet through a proxy will
 //! fail to connect.
 //!
@@ -103,7 +103,7 @@ impl From<BlockedAddress> for crate::Error {
     }
 }
 
-/// Why [`OutboundGuard::check_url`] refused a URL.
+/// Why `OutboundGuard::check_url` refused a URL.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RefusedUrl {
     /// The URL does not parse, or has no host (`mailto:`, `data:`).
@@ -331,7 +331,7 @@ fn embedded_v4(v6: Ipv6Addr) -> Option<Ipv4Addr> {
     None
 }
 
-#[cfg(any(feature = "notifications", feature = "auth_oauth"))]
+#[cfg(any(feature = "notifications", feature = "oauth"))]
 mod client {
     use std::{net::SocketAddr, sync::Arc};
 
@@ -375,7 +375,7 @@ mod client {
 
     /// A DNS resolver that keeps only the addresses an [`OutboundGuard`]
     /// allows, and fails a lookup that has none left. Installed by
-    /// [`OutboundGuard::apply`].
+    /// `OutboundGuard::apply`.
     #[derive(Debug, Clone)]
     pub struct GuardedResolver {
         guard: Arc<OutboundGuard>,
@@ -436,7 +436,7 @@ mod client {
     impl OutboundGuard {
         /// Checks a URL before sending: it must parse and have a host, and
         /// an IP-literal host must be allowed. Host names are checked when
-        /// they resolve, by a client built with [`OutboundGuard::apply`].
+        /// they resolve, by a client built with `OutboundGuard::apply`.
         ///
         /// # Errors
         ///
@@ -454,7 +454,7 @@ mod client {
 
         /// Installs the guard on a reqwest client: a resolver that drops
         /// refused addresses, a redirect policy that checks each target, and
-        /// no system proxy. Pair it with [`OutboundGuard::check_url`] for
+        /// no system proxy. Pair it with `OutboundGuard::check_url` for
         /// IP-literal URLs. A guard with `allow_private` set leaves the
         /// builder as it is.
         ///
@@ -504,7 +504,7 @@ mod client {
     }
 }
 
-#[cfg(any(feature = "notifications", feature = "auth_oauth"))]
+#[cfg(any(feature = "notifications", feature = "oauth"))]
 pub use client::{is_blocked, GuardedResolver};
 
 #[cfg(test)]
@@ -639,7 +639,7 @@ mod tests {
         assert_eq!(empty, OutboundGuard::default());
     }
 
-    #[cfg(any(feature = "notifications", feature = "auth_oauth"))]
+    #[cfg(any(feature = "notifications", feature = "oauth"))]
     mod client {
         use std::net::SocketAddr;
 

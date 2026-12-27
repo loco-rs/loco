@@ -1,0 +1,846 @@
+{
+  "file": "test/cases/serialization_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_all_includes_with_options",
+      "class": "SerializationTest",
+      "name": "test_all_includes_with_options",
+      "line": 183,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "email": "david@example.com",
+            "gender": "male",
+            "name": "David",
+            "address": {
+              "street": "123 Lane"
+            },
+            "friends": [
+              {
+                "name": "Joe"
+              },
+              {
+                "name": "Sue"
+              }
+            ]
+          },
+          "value": {
+            "gender": "male",
+            "email": "david@example.com",
+            "name": "David",
+            "address": {
+              "street": "123 Lane"
+            },
+            "friends": [
+              {
+                "name": "Joe"
+              },
+              {
+                "name": "Sue"
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_except_include",
+      "class": "SerializationTest",
+      "name": "test_except_include",
+      "line": 168,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "name": "David",
+            "email": "david@example.com",
+            "friends": [
+              {
+                "name": "Joe",
+                "email": "joe@example.com"
+              },
+              {
+                "name": "Sue",
+                "email": "sue@example.com"
+              }
+            ]
+          },
+          "value": {
+            "email": "david@example.com",
+            "name": "David",
+            "friends": [
+              {
+                "email": "joe@example.com",
+                "name": "Joe"
+              },
+              {
+                "email": "sue@example.com",
+                "name": "Sue"
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_include_option_with_ary",
+      "class": "SerializationTest",
+      "name": "test_include_option_with_ary",
+      "line": 132,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "email": "david@example.com",
+            "gender": "male",
+            "name": "David",
+            "friends": [
+              {
+                "name": "Joe",
+                "email": "joe@example.com",
+                "gender": "male"
+              },
+              {
+                "name": "Sue",
+                "email": "sue@example.com",
+                "gender": "female"
+              }
+            ]
+          },
+          "value": {
+            "gender": "male",
+            "email": "david@example.com",
+            "name": "David",
+            "friends": [
+              {
+                "gender": "male",
+                "email": "joe@example.com",
+                "name": "Joe"
+              },
+              {
+                "gender": "female",
+                "email": "sue@example.com",
+                "name": "Sue"
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_include_option_with_empty_association",
+      "class": "SerializationTest",
+      "name": "test_include_option_with_empty_association",
+      "line": 116,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 119,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "email": "david@example.com",
+            "gender": "male",
+            "name": "David",
+            "friends": []
+          },
+          "value": {
+            "gender": "male",
+            "email": "david@example.com",
+            "name": "David",
+            "friends": []
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_include_option_with_plural_association",
+      "class": "SerializationTest",
+      "name": "test_include_option_with_plural_association",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "email": "david@example.com",
+            "gender": "male",
+            "name": "David",
+            "friends": [
+              {
+                "name": "Joe",
+                "email": "joe@example.com",
+                "gender": "male"
+              },
+              {
+                "name": "Sue",
+                "email": "sue@example.com",
+                "gender": "female"
+              }
+            ]
+          },
+          "value": {
+            "gender": "male",
+            "email": "david@example.com",
+            "name": "David",
+            "friends": [
+              {
+                "gender": "male",
+                "email": "joe@example.com",
+                "name": "Joe"
+              },
+              {
+                "gender": "female",
+                "email": "sue@example.com",
+                "name": "Sue"
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_include_option_with_singular_association",
+      "class": "SerializationTest",
+      "name": "test_include_option_with_singular_association",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "name": "David",
+            "gender": "male",
+            "email": "david@example.com",
+            "address": {
+              "street": "123 Lane",
+              "city": "Springfield",
+              "state": "CA",
+              "zip": 11111
+            }
+          },
+          "value": {
+            "gender": "male",
+            "email": "david@example.com",
+            "name": "David",
+            "address": {
+              "street": "123 Lane",
+              "city": "Springfield",
+              "state": "CA",
+              "zip": 11111
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_include_with_options",
+      "class": "SerializationTest",
+      "name": "test_include_with_options",
+      "line": 148,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 151,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "email": "david@example.com",
+            "gender": "male",
+            "name": "David",
+            "address": {
+              "street": "123 Lane"
+            }
+          },
+          "value": {
+            "gender": "male",
+            "email": "david@example.com",
+            "name": "David",
+            "address": {
+              "street": "123 Lane"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_method_serializable_hash_should_work",
+      "class": "SerializationTest",
+      "name": "test_method_serializable_hash_should_work",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "name": "David",
+            "gender": "male",
+            "email": "david@example.com"
+          },
+          "value": {
+            "gender": "male",
+            "email": "david@example.com",
+            "name": "David"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_method_serializable_hash_should_work_with_except_and_methods",
+      "class": "SerializationTest",
+      "name": "test_method_serializable_hash_should_work_with_except_and_methods",
+      "line": 85,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "gender": "male",
+            "foo": "i_am_foo",
+            "bar": "i_am_bar"
+          },
+          "value": {
+            "gender": "male",
+            "foo": "i_am_foo",
+            "bar": "i_am_bar"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_method_serializable_hash_should_work_with_except_option",
+      "class": "SerializationTest",
+      "name": "test_method_serializable_hash_should_work_with_except_option",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "gender": "male",
+            "email": "david@example.com"
+          },
+          "value": {
+            "gender": "male",
+            "email": "david@example.com"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_method_serializable_hash_should_work_with_methods_option",
+      "class": "SerializationTest",
+      "name": "test_method_serializable_hash_should_work_with_methods_option",
+      "line": 75,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "name": "David",
+            "gender": "male",
+            "foo": "i_am_foo",
+            "bar": "i_am_bar",
+            "email": "david@example.com"
+          },
+          "value": {
+            "gender": "male",
+            "email": "david@example.com",
+            "name": "David",
+            "foo": "i_am_foo",
+            "bar": "i_am_bar"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_method_serializable_hash_should_work_with_only_and_methods",
+      "class": "SerializationTest",
+      "name": "test_method_serializable_hash_should_work_with_only_and_methods",
+      "line": 80,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "foo": "i_am_foo",
+            "bar": "i_am_bar"
+          },
+          "value": {
+            "foo": "i_am_foo",
+            "bar": "i_am_bar"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_method_serializable_hash_should_work_with_only_option",
+      "class": "SerializationTest",
+      "name": "test_method_serializable_hash_should_work_with_only_option",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "name": "David"
+          },
+          "value": {
+            "name": "David"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_method_serializable_hash_should_work_with_only_option_with_order_of_given_keys",
+      "class": "SerializationTest",
+      "name": "test_method_serializable_hash_should_work_with_only_option_with_order_of_given_keys",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "name",
+            "email"
+          ],
+          "value": [
+            "name",
+            "email"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_multiple_includes",
+      "class": "SerializationTest",
+      "name": "test_multiple_includes",
+      "line": 140,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "email": "david@example.com",
+            "gender": "male",
+            "name": "David",
+            "address": {
+              "street": "123 Lane",
+              "city": "Springfield",
+              "state": "CA",
+              "zip": 11111
+            },
+            "friends": [
+              {
+                "name": "Joe",
+                "email": "joe@example.com",
+                "gender": "male"
+              },
+              {
+                "name": "Sue",
+                "email": "sue@example.com",
+                "gender": "female"
+              }
+            ]
+          },
+          "value": {
+            "gender": "male",
+            "email": "david@example.com",
+            "name": "David",
+            "address": {
+              "street": "123 Lane",
+              "city": "Springfield",
+              "state": "CA",
+              "zip": 11111
+            },
+            "friends": [
+              {
+                "gender": "male",
+                "email": "joe@example.com",
+                "name": "Joe"
+              },
+              {
+                "gender": "female",
+                "email": "sue@example.com",
+                "name": "Sue"
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_multiple_includes_with_options",
+      "class": "SerializationTest",
+      "name": "test_multiple_includes_with_options",
+      "line": 175,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 180,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "email": "david@example.com",
+            "gender": "male",
+            "name": "David",
+            "address": {
+              "street": "123 Lane"
+            },
+            "friends": [
+              {
+                "name": "Joe",
+                "email": "joe@example.com",
+                "gender": "male"
+              },
+              {
+                "name": "Sue",
+                "email": "sue@example.com",
+                "gender": "female"
+              }
+            ]
+          },
+          "value": {
+            "gender": "male",
+            "email": "david@example.com",
+            "name": "David",
+            "address": {
+              "street": "123 Lane"
+            },
+            "friends": [
+              {
+                "gender": "male",
+                "email": "joe@example.com",
+                "name": "Joe"
+              },
+              {
+                "gender": "female",
+                "email": "sue@example.com",
+                "name": "Sue"
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_nested_include",
+      "class": "SerializationTest",
+      "name": "test_nested_include",
+      "line": 154,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 160,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "email": "david@example.com",
+            "gender": "male",
+            "name": "David",
+            "friends": [
+              {
+                "name": "Joe",
+                "email": "joe@example.com",
+                "gender": "male",
+                "friends": [
+                  {
+                    "email": "david@example.com",
+                    "gender": "male",
+                    "name": "David"
+                  }
+                ]
+              },
+              {
+                "name": "Sue",
+                "email": "sue@example.com",
+                "gender": "female",
+                "friends": []
+              }
+            ]
+          },
+          "value": {
+            "gender": "male",
+            "email": "david@example.com",
+            "name": "David",
+            "friends": [
+              {
+                "gender": "male",
+                "email": "joe@example.com",
+                "name": "Joe",
+                "friends": [
+                  {
+                    "gender": "male",
+                    "email": "david@example.com",
+                    "name": "David"
+                  }
+                ]
+              },
+              {
+                "gender": "female",
+                "email": "sue@example.com",
+                "name": "Sue",
+                "friends": []
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_only_include",
+      "class": "SerializationTest",
+      "name": "test_only_include",
+      "line": 163,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 165,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "name": "David",
+            "friends": [
+              {
+                "name": "Joe"
+              },
+              {
+                "name": "Sue"
+              }
+            ]
+          },
+          "value": {
+            "name": "David",
+            "friends": [
+              {
+                "name": "Joe"
+              },
+              {
+                "name": "Sue"
+              }
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_should_raise_NoMethodError_for_non_existing_method",
+      "class": "SerializationTest",
+      "name": "test_should_raise_NoMethodError_for_non_existing_method",
+      "line": 90,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "undefined method `nada' for an instance of SerializationTest::User"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/serialization_test.rb::SerializationTest#test_should_use_read_attribute_for_serialization",
+      "class": "SerializationTest",
+      "name": "test_should_use_read_attribute_for_serialization",
+      "line": 94,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "name": "Jon"
+          },
+          "value": {
+            "name": "Jon"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

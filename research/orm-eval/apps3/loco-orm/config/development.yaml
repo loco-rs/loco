@@ -1,0 +1,24 @@
+logger:
+  enable: true
+  level: debug
+  format: compact
+
+server:
+  port: 5150
+  host: http://localhost
+  middlewares: {}
+
+workers:
+  mode: ForegroundBlocking
+
+errors:
+  validation_response: unprocessable_entity
+
+database:
+  uri: <%= get_env(name="DATABASE_URL", default="sqlite://blog_development.sqlite?mode=rwc") %>
+  enable_logging: false
+  connect_timeout: 500
+  idle_timeout: 500
+  min_connections: 1
+  max_connections: 5
+  auto_migrate: true

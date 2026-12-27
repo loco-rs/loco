@@ -1,0 +1,15 @@
+error[E0277]: `(T9, T8)` is not part of this query (scope `loco_orm::scope::ScopeFull`); join it or use a relation condition
+  --> tests/ui/ds_ninth_join.rs:26:10
+   |
+26 |         .join_on::<T9, _, _>(T9::k.eq(T8::k));
+   |          ^^^^^^^ this condition or expression reads `(T9, T8)`, which the query does not
+   |
+   = help: the trait `loco_orm::scope::Within<loco_orm::scope::ScopeFull, loco_orm::scope::Both<_, _>>` is not implemented for `(T9, T8)`
+note: required by a bound in `Query::<M, S, L>::join_on`
+  --> src/query.rs
+   |
+   |     pub fn join_on<N, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<N>, L>
+   |            ------- required by a bound in this associated function
+...
+   |         T: Within<S::Plus<N>, I>,
+   |            ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::join_on`

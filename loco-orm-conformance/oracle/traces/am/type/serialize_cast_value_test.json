@@ -1,0 +1,272 @@
+{
+  "file": "test/cases/type/serialize_cast_value_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/type/serialize_cast_value_test.rb::ActiveModel::Type::SerializeCastValueTest#test_provides_a_default_#serialize_cast_value_implementation",
+      "class": "ActiveModel::Type::SerializeCastValueTest",
+      "name": "test_provides_a_default_#serialize_cast_value_implementation",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/serialize_cast_value_test.rb::ActiveModel::Type::SerializeCastValueTest#test_uses_#serialize_cast_value_when_a_class_includes_SerializeCastValue",
+      "class": "ActiveModel::Type::SerializeCastValueTest",
+      "name": "test_uses_#serialize_cast_value_when_a_class_includes_SerializeCastValue",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 32,
+          "expected": "serialize_cast_value(foo)",
+          "value": "serialize_cast_value(foo)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/serialize_cast_value_test.rb::ActiveModel::Type::SerializeCastValueTest#test_uses_#serialize_cast_value_when_a_delegate_class_prepends_SerializeCastValue",
+      "class": "ActiveModel::Type::SerializeCastValueTest",
+      "name": "test_uses_#serialize_cast_value_when_a_delegate_class_prepends_SerializeCastValue",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 69,
+          "expected": "serialize_cast_value(foo)",
+          "value": "serialize_cast_value(foo)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/serialize_cast_value_test.rb::ActiveModel::Type::SerializeCastValueTest#test_uses_#serialize_cast_value_when_a_delegate_class_subclass_includes_SerializeCastValue",
+      "class": "ActiveModel::Type::SerializeCastValueTest",
+      "name": "test_uses_#serialize_cast_value_when_a_delegate_class_subclass_includes_SerializeCastValue",
+      "line": 72,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 74,
+          "expected": "serialize_cast_value(foo)",
+          "value": "serialize_cast_value(foo)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/serialize_cast_value_test.rb::ActiveModel::Type::SerializeCastValueTest#test_uses_#serialize_cast_value_when_a_subclass_defines_a_newer_#serialize_cast_value_implementation",
+      "class": "ActiveModel::Type::SerializeCastValueTest",
+      "name": "test_uses_#serialize_cast_value_when_a_subclass_defines_a_newer_#serialize_cast_value_implementation",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 47,
+          "expected": "serialize_cast_value(foo)",
+          "value": "serialize_cast_value(foo)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/serialize_cast_value_test.rb::ActiveModel::Type::SerializeCastValueTest#test_uses_#serialize_cast_value_when_a_subclass_defines_a_newer_#serialize_cast_value_implementation_via_a_module",
+      "class": "ActiveModel::Type::SerializeCastValueTest",
+      "name": "test_uses_#serialize_cast_value_when_a_subclass_defines_a_newer_#serialize_cast_value_implementation_via_a_module",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 59,
+          "expected": "serialize_cast_value(foo)",
+          "value": "serialize_cast_value(foo)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/serialize_cast_value_test.rb::ActiveModel::Type::SerializeCastValueTest#test_uses_#serialize_cast_value_when_a_subclass_inherits_both_#serialize_and_#serialize_cast_value",
+      "class": "ActiveModel::Type::SerializeCastValueTest",
+      "name": "test_uses_#serialize_cast_value_when_a_subclass_inherits_both_#serialize_and_#serialize_cast_value",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 37,
+          "expected": "serialize_cast_value(foo)",
+          "value": "serialize_cast_value(foo)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/serialize_cast_value_test.rb::ActiveModel::Type::SerializeCastValueTest#test_uses_#serialize_when_a_class_does_not_include_SerializeCastValue",
+      "class": "ActiveModel::Type::SerializeCastValueTest",
+      "name": "test_uses_#serialize_when_a_class_does_not_include_SerializeCastValue",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 28,
+          "expected": "serialize(foo)",
+          "value": "serialize(foo)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/serialize_cast_value_test.rb::ActiveModel::Type::SerializeCastValueTest#test_uses_#serialize_when_a_delegate_class_does_not_include_SerializeCastValue",
+      "class": "ActiveModel::Type::SerializeCastValueTest",
+      "name": "test_uses_#serialize_when_a_delegate_class_does_not_include_SerializeCastValue",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 64,
+          "expected": "serialize(foo)",
+          "value": "serialize(foo)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/serialize_cast_value_test.rb::ActiveModel::Type::SerializeCastValueTest#test_uses_#serialize_when_a_subclass_defines_a_newer_#serialize_implementation",
+      "class": "ActiveModel::Type::SerializeCastValueTest",
+      "name": "test_uses_#serialize_when_a_subclass_defines_a_newer_#serialize_implementation",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 42,
+          "expected": "serialize(foo)",
+          "value": "serialize(foo)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/serialize_cast_value_test.rb::ActiveModel::Type::SerializeCastValueTest#test_uses_#serialize_when_a_subclass_defines_a_newer_#serialize_implementation_via_a_module",
+      "class": "ActiveModel::Type::SerializeCastValueTest",
+      "name": "test_uses_#serialize_when_a_subclass_defines_a_newer_#serialize_implementation_via_a_module",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 53,
+          "expected": "serialize(foo)",
+          "value": "serialize(foo)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

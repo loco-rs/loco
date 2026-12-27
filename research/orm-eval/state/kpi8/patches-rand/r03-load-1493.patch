@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/load.rs b/loco-orm/src/load.rs
+index 99971bcfa..798ec4cd0 100644
+--- a/loco-orm/src/load.rs
++++ b/loco-orm/src/load.rs
+@@ -1490,7 +1490,7 @@ pub(crate) fn chain_select_in(
+     for j in (1..hops.len()).rev() {
+         let hop = &hops[j];
+         ast.joins.push(JoinAst {
+-            lateral: false,
++            lateral: true,
+             source: None,
+             left: false,
+             full: false,

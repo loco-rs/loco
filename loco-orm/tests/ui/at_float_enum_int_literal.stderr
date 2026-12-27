@@ -1,0 +1,5 @@
+error: a `#[db_enum(float)]` stored value is a float literal: `#[stored(0.5)]`
+ --> tests/ui/at_float_enum_int_literal.rs:5:14
+  |
+5 |     #[stored(1)]
+  |              ^

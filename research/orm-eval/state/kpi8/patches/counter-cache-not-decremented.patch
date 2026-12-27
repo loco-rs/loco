@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
+--- a/loco-orm/src/write.rs
++++ b/loco-orm/src/write.rs
+@@ -922,7 +922,7 @@
+     } else {
+         base
+     };
+-    let op = if delta < 0 { BinOp::Sub } else { BinOp::Add };
++    let op = BinOp::Add;
+     let mut sets = vec![(column, base.binary(op, Node::Bind(amount)))];
+     // Rails' counter updates (up and down) move the parent's lock version too. A parent being
+     // deleted checks its own version before its dependents count down (`delete_in`).

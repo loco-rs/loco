@@ -1,0 +1,8 @@
+error[E0425]: cannot find value `COLUMN` in module `seaorm_bench::models::_entities::posts`
+ --> probes/p1c.rs:6:82
+  |
+6 |     let _ = posts::Entity::find().filter(seaorm_bench::models::_entities::posts::COLUMN.votes.gt(10));
+  |                                                                                  ^^^^^^ not found in `seaorm_bench::models::_entities::posts`
+
+For more information about this error, try `rustc --explain E0425`.
+error: could not compile `seaorm-bench` (example "p1c") due to 1 previous error

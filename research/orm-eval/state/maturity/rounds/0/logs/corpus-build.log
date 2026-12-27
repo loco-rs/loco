@@ -1,0 +1,110 @@
+warning: unused import: `loco_orm::sql::*`
+ --> loco-orm-corpus/apps/polymorphicx3/src/steps.rs:7:5
+  |
+7 | use loco_orm::sql::*;
+  |     ^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `c`
+   --> loco-orm-corpus/apps/dirtyx2/src/steps.rs:486:15
+    |
+486 |         .map(|c| json!([Value::Null, 1]));
+    |               ^ help: if this is intentional, prefix it with an underscore: `_c`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `Csv`, `Options`, and `Yaml`
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:12:21
+   |
+12 | use crate::schema::{Csv, Map, Options, Profile, Raw, Settings, Yaml};
+   |                     ^^^       ^^^^^^^                          ^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `COLOR` is never used
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:28:7
+   |
+28 | const COLOR: Key<Profile, Settings, Option<String>> =
+   |       ^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `parsed` is never used
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:49:4
+   |
+49 | fn parsed(text: &Option<String>) -> Value {
+   |    ^^^^^^
+
+warning: unused imports: `avg_decimal`, `avg_distinct_decimal`, `avg`, `coalesce`, `length`, `max`, `min`, and `upper`
+ --> loco-orm-corpus/apps/calcx3/src/steps.rs:8:5
+  |
+8 |     avg, avg_decimal, avg_distinct_decimal, coalesce, count, count_distinct, count_of, length, max,
+  |     ^^^  ^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^                                   ^^^^^^  ^^^
+9 |     min, sum, upper,
+  |     ^^^       ^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `grouped` is never used
+  --> loco-orm-corpus/apps/calcx3/src/steps.rs:82:4
+   |
+82 | fn grouped(mut rows: Vec<(Vec<Value>, Value)>) -> Value {
+   |    ^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `key` is never used
+   --> loco-orm-corpus/apps/calcx3/src/steps.rs:100:4
+    |
+100 | fn key<T: serde::Serialize>(v: &T) -> Value {
+    |    ^^^
+
+warning: function `dd` is never used
+  --> loco-orm-corpus/apps/attrtypes2/src/steps.rs:36:4
+   |
+36 | fn dd(v: Decimal) -> Value {
+   |    ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+ --> loco-orm-corpus/apps/schemadumpx/src/../gen.rs:7:9
+  |
+7 |     let mut tx = conn.begin().await?;
+  |         ----^^
+  |         |
+  |         help: remove this `mut`
+  |
+  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `price_of` is never used
+  --> loco-orm-corpus/apps/decimalx/src/steps.rs:86:4
+   |
+86 | fn price_of(price: Option<Decimal>) -> Option<Decimal> {
+   |    ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `rate_of` is never used
+  --> loco-orm-corpus/apps/decimalx/src/steps.rs:96:4
+   |
+96 | fn rate_of(rate: Option<Decimal>) -> Option<Decimal> {
+   |    ^^^^^^^
+
+warning: function `na` is never used
+  --> loco-orm-corpus/apps/storex/src/steps.rs:28:4
+   |
+28 | fn na(why: &str) -> Value {
+   |    ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `WidgetKind`
+  --> loco-orm-corpus/apps/callbackscope/src/steps.rs:10:57
+   |
+10 | use crate::schema::{take_history, Gadget, Part, Widget, WidgetKind};
+   |                                                         ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+

@@ -1,0 +1,108 @@
+{
+  "file": "test/cases/inherited_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/inherited_test.rb::InheritedTest#test_super_after_filter_attributes",
+      "class": "InheritedTest",
+      "name": "test_super_after_filter_attributes",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "secret_attribute"
+            },
+            {
+              "__sym": "computer_key"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "secret_attribute"
+            },
+            {
+              "__sym": "computer_key"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/inherited_test.rb::InheritedTest#test_super_before_filter_attributes",
+      "class": "InheritedTest",
+      "name": "test_super_before_filter_attributes",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "secret_attribute"
+            },
+            {
+              "__sym": "car_key"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "secret_attribute"
+            },
+            {
+              "__sym": "car_key"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

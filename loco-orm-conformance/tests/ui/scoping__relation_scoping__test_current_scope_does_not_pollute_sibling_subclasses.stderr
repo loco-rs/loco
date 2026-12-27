@@ -1,0 +1,10 @@
+error[E0308]: mismatched types
+  --> tests/ui/scoping__relation_scoping__test_current_scope_does_not_pollute_sibling_subclasses.rs:11:39
+   |
+11 |     let _: Scoped<AhSpecialComment> = Comment::query().scoping();
+   |            ------------------------   ^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Scoped<AhSpecialComment>`, found `Scoped<Comment>`
+   |            |
+   |            expected due to this
+   |
+   = note: expected struct `Scoped<AhSpecialComment, AhSpecialComment>`
+              found struct `Scoped<loco_orm_conformance::ar::assoc::t3::Comment, loco_orm_conformance::ar::assoc::t3::Comment>`

@@ -1,0 +1,21 @@
+---
+source: loco-gen/tests/templates/model.rs
+expression: "fs::read_to_string(migration_file).unwrap()"
+---
+use loco_rs::orm::migrate::prelude::*;
+
+pub struct Migration;
+
+impl Change for Migration {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("posts", |t| {
+            t.id();
+            t.string("title").unique();
+            t.text("body");
+            t.enum_text("status", ["draft", "published"]).null();
+            t.references("user_id", "users").foreign_key(true);
+            t.references("editor_id", "users").foreign_key(true);
+            t.timestamps();
+        });
+    }
+}

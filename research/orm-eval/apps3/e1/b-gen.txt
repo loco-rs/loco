@@ -1,0 +1,33 @@
+++ cargo loco generate model bookmark user:references post:references note:string
+++ sed 's/\x1b\[[0-9;]*m//g'
+++ tail -30
+    > Column `name`: String, not_null, unique
+Generating users.rs
+    > Column `created_at`: DateTimeWithTimeZone, not_null
+    > Column `updated_at`: DateTimeWithTimeZone, not_null
+    > Column `id`: i64, auto_increment, not_null
+    > Column `pid`: Uuid, not_null
+    > Column `email`: String, not_null, unique
+    > Column `password`: String, not_null
+    > Column `api_key`: String, not_null, unique
+    > Column `name`: String, not_null
+    > Column `reset_token`: Option<String>
+    > Column `reset_sent_at`: Option<DateTimeWithTimeZone>
+    > Column `email_verification_token`: Option<String>
+    > Column `email_verification_sent_at`: Option<DateTimeWithTimeZone>
+    > Column `email_verified_at`: Option<DateTimeWithTimeZone>
+    > Column `magic_link_token`: Option<String>
+    > Column `magic_link_expiration`: Option<DateTimeWithTimeZone>
+Writing src/models/_entities/bookmarks.rs
+Writing src/models/_entities/comments.rs
+Writing src/models/_entities/post_tags.rs
+Writing src/models/_entities/posts.rs
+Writing src/models/_entities/tags.rs
+Writing src/models/_entities/users.rs
+Writing src/models/_entities/mod.rs
+Writing src/models/_entities/prelude.rs
+... Done.
+2026-12-14T08:43:47.555197Z  WARN app: loco_rs::boot:  environment=development
+* Migration for `bookmark` added! You can now apply it with `$ cargo loco db migrate && cargo loco db entities`.
+* A test for model `Bookmarks` was added. Run with `cargo test`.
+

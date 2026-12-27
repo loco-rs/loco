@@ -1,0 +1,18 @@
+error[E0599]: `Event` is not an iterator
+  --> tests/ui/r2_keyless_find.rs:12:24
+   |
+ 6 | pub struct Event {
+   | ---------------- associated function or constant `find` not found for this struct because it doesn't satisfy `Event: Iterator`
+...
+12 |     let event = Event::find(1, db).await?;
+   |                        ^^^^ `Event` is not an iterator
+   |
+   = note: the following trait bounds were not satisfied:
+           `Event: Iterator`
+           which is required by `&mut Event: Iterator`
+note: the trait `Iterator` must be implemented
+  --> $RUST/core/src/iter/traits/iterator.rs
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following traits define an item `find`, perhaps you need to implement one of them:
+           candidate #1: `Iterator`
+           candidate #2: `Keyed`

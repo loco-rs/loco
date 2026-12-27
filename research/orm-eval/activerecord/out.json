@@ -1,0 +1,150 @@
+{
+  "migrate": "ok",
+  "seed": {
+    "users": 2,
+    "posts": 4
+  },
+  "find": {
+    "by_pk": "alice@x.test",
+    "by_email": "bob@x.test"
+  },
+  "filter": [
+    "B1",
+    "A2"
+  ],
+  "update": "A1-edited",
+  "eager": {
+    "users_with_posts": [
+      {
+        "email": "alice@x.test",
+        "posts": [
+          "A1-edited",
+          "A2",
+          "A3"
+        ]
+      },
+      {
+        "email": "bob@x.test",
+        "posts": [
+          "B1"
+        ]
+      }
+    ],
+    "posts_with_user": [
+      {
+        "title": "A1-edited",
+        "email": "alice@x.test"
+      },
+      {
+        "title": "A2",
+        "email": "alice@x.test"
+      },
+      {
+        "title": "A3",
+        "email": "alice@x.test"
+      },
+      {
+        "title": "B1",
+        "email": "bob@x.test"
+      }
+    ]
+  },
+  "count": {
+    "alice@x.test": 3,
+    "bob@x.test": 1
+  },
+  "paginate": {
+    "titles": [
+      "A3",
+      "B1"
+    ],
+    "total": 4
+  },
+  "txn": {
+    "error": "deliberate failure",
+    "carol_rows": 0,
+    "c1_rows": 0
+  },
+  "delete": 3,
+  "sql": {
+    "migrate": [
+      "SELECT sqlite_version(*)",
+      "CREATE TABLE \"users\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"email\" varchar NOT NULL, \"name\" varchar NOT NULL, \"created_at\" datetime(6) NOT NULL)",
+      "CREATE UNIQUE INDEX \"index_users_on_email\" ON \"users\" (\"email\")",
+      "CREATE TABLE \"posts\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"user_id\" integer NOT NULL, \"title\" varchar NOT NULL, \"body\" text, \"votes\" integer DEFAULT 0 NOT NULL, \"published_at\" datetime(6), \"created_at\" datetime(6) NOT NULL, \"updated_at\" datetime(6) NOT NULL, CONSTRAINT \"fk_rails_5b5ddfd518\" FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") )",
+      "CREATE INDEX \"index_posts_on_user_id\" ON \"posts\" (\"user_id\")"
+    ],
+    "seed": [
+      "PRAGMA table_xinfo(\"users\")",
+      "SELECT sql FROM (SELECT * FROM sqlite_master UNION ALL SELECT * FROM sqlite_temp_master) WHERE type = 'table' AND name = 'users'",
+      "SELECT name FROM pragma_table_list WHERE schema <> 'temp' AND name NOT IN ('sqlite_sequence', 'sqlite_schema') AND type IN ('table','view')",
+      "PRAGMA table_xinfo(\"users\")",
+      "SELECT sql FROM (SELECT * FROM sqlite_master UNION ALL SELECT * FROM sqlite_temp_master) WHERE type = 'table' AND name = 'users'",
+      "BEGIN immediate TRANSACTION",
+      "INSERT INTO \"users\" (\"email\", \"name\", \"created_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+      "COMMIT TRANSACTION",
+      "BEGIN immediate TRANSACTION",
+      "INSERT INTO \"users\" (\"email\", \"name\", \"created_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+      "COMMIT TRANSACTION",
+      "PRAGMA table_xinfo(\"posts\")",
+      "SELECT sql FROM (SELECT * FROM sqlite_master UNION ALL SELECT * FROM sqlite_temp_master) WHERE type = 'table' AND name = 'posts'",
+      "PRAGMA table_xinfo(\"posts\")",
+      "SELECT sql FROM (SELECT * FROM sqlite_master UNION ALL SELECT * FROM sqlite_temp_master) WHERE type = 'table' AND name = 'posts'",
+      "BEGIN immediate TRANSACTION",
+      "INSERT INTO \"posts\" (\"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+      "COMMIT TRANSACTION",
+      "BEGIN immediate TRANSACTION",
+      "INSERT INTO \"posts\" (\"user_id\", \"title\", \"votes\", \"published_at\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+      "COMMIT TRANSACTION",
+      "BEGIN immediate TRANSACTION",
+      "INSERT INTO \"posts\" (\"user_id\", \"title\", \"body\", \"votes\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+      "COMMIT TRANSACTION",
+      "BEGIN immediate TRANSACTION",
+      "INSERT INTO \"posts\" (\"user_id\", \"title\", \"votes\", \"published_at\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?, ?, ?) RETURNING \"id\"",
+      "COMMIT TRANSACTION",
+      "SELECT COUNT(*) FROM \"users\"",
+      "SELECT COUNT(*) FROM \"posts\""
+    ],
+    "find": [
+      "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = ? LIMIT ?",
+      "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"email\" = ? LIMIT ?"
+    ],
+    "filter": [
+      "SELECT \"posts\".\"title\" FROM \"posts\" WHERE (votes > ?) AND \"posts\".\"published_at\" IS NOT NULL ORDER BY \"posts\".\"published_at\" DESC LIMIT ?"
+    ],
+    "update": [
+      "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = ? LIMIT ?",
+      "BEGIN immediate TRANSACTION",
+      "UPDATE \"posts\" SET \"title\" = ?, \"updated_at\" = ? WHERE \"posts\".\"id\" = ?",
+      "COMMIT TRANSACTION"
+    ],
+    "eager": [
+      "SELECT \"users\".* FROM \"users\" ORDER BY \"users\".\"id\" ASC",
+      "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"user_id\" IN (?, ?)",
+      "SELECT \"posts\".* FROM \"posts\" ORDER BY \"posts\".\"id\" ASC",
+      "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" IN (?, ?)"
+    ],
+    "count": [
+      "SELECT COUNT(\"posts\".\"id\") AS \"count_posts_id\", \"users\".\"email\" AS \"users_email\" FROM \"users\" LEFT OUTER JOIN \"posts\" ON \"posts\".\"user_id\" = \"users\".\"id\" GROUP BY \"users\".\"email\" ORDER BY users.id"
+    ],
+    "paginate": [
+      "SELECT \"posts\".\"title\" FROM \"posts\" ORDER BY \"posts\".\"id\" ASC LIMIT ? OFFSET ?",
+      "SELECT COUNT(*) FROM \"posts\""
+    ],
+    "txn": [
+      "BEGIN immediate TRANSACTION",
+      "INSERT INTO \"users\" (\"email\", \"name\", \"created_at\") VALUES (?, ?, ?) RETURNING \"id\"",
+      "INSERT INTO \"posts\" (\"user_id\", \"title\", \"created_at\", \"updated_at\") VALUES (?, ?, ?, ?) RETURNING \"id\"",
+      "ROLLBACK TRANSACTION",
+      "SELECT COUNT(*) FROM \"users\" WHERE \"users\".\"email\" = ?",
+      "SELECT COUNT(*) FROM \"posts\" WHERE \"posts\".\"title\" = ?"
+    ],
+    "delete": [
+      "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"title\" = ? LIMIT ?",
+      "BEGIN immediate TRANSACTION",
+      "DELETE FROM \"posts\" WHERE \"posts\".\"id\" = ?",
+      "COMMIT TRANSACTION",
+      "SELECT COUNT(*) FROM \"posts\""
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+---
+source: tests/models/user.rs
+expression: "non_existing_user_results.map(|user| (user.email, user.name))"
+---
+Err(
+    EntityNotFound,
+)

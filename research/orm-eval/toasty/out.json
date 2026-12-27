@@ -1,0 +1,119 @@
+{
+  "count": {
+    "alice@x.test": 3,
+    "bob@x.test": 1
+  },
+  "delete": 3,
+  "eager": {
+    "posts": [
+      {
+        "title": "A1-edited",
+        "user": "alice@x.test"
+      },
+      {
+        "title": "A2",
+        "user": "alice@x.test"
+      },
+      {
+        "title": "A3",
+        "user": "alice@x.test"
+      },
+      {
+        "title": "B1",
+        "user": "bob@x.test"
+      }
+    ],
+    "users": [
+      {
+        "email": "alice@x.test",
+        "posts": [
+          "A1-edited",
+          "A2",
+          "A3"
+        ]
+      },
+      {
+        "email": "bob@x.test",
+        "posts": [
+          "B1"
+        ]
+      }
+    ]
+  },
+  "filter": [
+    "B1",
+    "A2"
+  ],
+  "find": {
+    "by_email": 2,
+    "by_pk": "alice@x.test"
+  },
+  "migrate": {
+    "applied": 1
+  },
+  "paginate": {
+    "titles": [
+      "A3",
+      "B1"
+    ],
+    "total": 4
+  },
+  "seed": {
+    "users": [
+      "alice@x.test",
+      "bob@x.test"
+    ]
+  },
+  "sql": {
+    "count": [
+      "SELECT u.email, COUNT(p.id) FROM users u LEFT JOIN posts p ON p.user_id = u.id GROUP BY u.id, u.email ORDER BY u.id"
+    ],
+    "delete": [
+      "DELETE FROM \"posts\" AS tbl_0_0 WHERE tbl_0_0.\"title\" = ?1;",
+      "SELECT COUNT(*) AS column1 FROM \"posts\" AS tbl_0_0 WHERE ?1;"
+    ],
+    "eager": [
+      "SELECT tbl_0_0.\"id\" AS column1, tbl_0_0.\"email\" AS column2, tbl_0_0.\"name\" AS column3, tbl_0_0.\"created_at\" AS column4 FROM \"users\" AS tbl_0_0 WHERE ?1 ORDER BY tbl_0_0.\"id\" ASC;",
+      "SELECT tbl_0_0.\"id\" AS column1, tbl_0_0.\"user_id\" AS column2, tbl_0_0.\"title\" AS column3, tbl_0_0.\"body\" AS column4, tbl_0_0.\"votes\" AS column5, tbl_0_0.\"published_at\" AS column6, tbl_0_0.\"created_at\" AS column7, tbl_0_0.\"updated_at\" AS column8 FROM \"posts\" AS tbl_0_0 WHERE EXISTS (SELECT ?3 AS column1 FROM (VALUES (?1), (?2)) AS tbl_1_0 WHERE tbl_1_0.column1 = tbl_0_0.\"user_id\");",
+      "SELECT tbl_0_0.\"id\" AS column1, tbl_0_0.\"user_id\" AS column2, tbl_0_0.\"title\" AS column3, tbl_0_0.\"body\" AS column4, tbl_0_0.\"votes\" AS column5, tbl_0_0.\"published_at\" AS column6, tbl_0_0.\"created_at\" AS column7, tbl_0_0.\"updated_at\" AS column8 FROM \"posts\" AS tbl_0_0 WHERE ?1 ORDER BY tbl_0_0.\"id\" ASC;",
+      "SELECT tbl_0_0.\"id\" AS column1, tbl_0_0.\"email\" AS column2, tbl_0_0.\"name\" AS column3, tbl_0_0.\"created_at\" AS column4 FROM \"users\" AS tbl_0_0 WHERE EXISTS (SELECT ?5 AS column1 FROM (VALUES (?1), (?2), (?3), (?4)) AS tbl_1_0 WHERE tbl_1_0.column1 = tbl_0_0.\"id\");"
+    ],
+    "filter": [
+      "SELECT tbl_0_0.\"id\" AS column1, tbl_0_0.\"user_id\" AS column2, tbl_0_0.\"title\" AS column3, tbl_0_0.\"body\" AS column4, tbl_0_0.\"votes\" AS column5, tbl_0_0.\"published_at\" AS column6, tbl_0_0.\"created_at\" AS column7, tbl_0_0.\"updated_at\" AS column8 FROM \"posts\" AS tbl_0_0 WHERE tbl_0_0.\"votes\" > ?1 AND NOT (tbl_0_0.\"published_at\" IS NULL) ORDER BY tbl_0_0.\"published_at\" DESC LIMIT ?2;"
+    ],
+    "find": [
+      "SELECT tbl_0_0.\"id\" AS column1, tbl_0_0.\"email\" AS column2, tbl_0_0.\"name\" AS column3, tbl_0_0.\"created_at\" AS column4 FROM \"users\" AS tbl_0_0 WHERE tbl_0_0.\"id\" = ?1 LIMIT 1;",
+      "SELECT tbl_0_0.\"id\" AS column1, tbl_0_0.\"email\" AS column2, tbl_0_0.\"name\" AS column3, tbl_0_0.\"created_at\" AS column4 FROM \"users\" AS tbl_0_0 WHERE tbl_0_0.\"email\" = ?1 LIMIT 1;"
+    ],
+    "migrate": [],
+    "paginate": [
+      "SELECT tbl_0_0.\"id\" AS column1, tbl_0_0.\"user_id\" AS column2, tbl_0_0.\"title\" AS column3, tbl_0_0.\"body\" AS column4, tbl_0_0.\"votes\" AS column5, tbl_0_0.\"published_at\" AS column6, tbl_0_0.\"created_at\" AS column7, tbl_0_0.\"updated_at\" AS column8 FROM \"posts\" AS tbl_0_0 WHERE ?1 ORDER BY tbl_0_0.\"id\" ASC LIMIT ?2;",
+      "SELECT tbl_0_0.\"id\" AS column1, tbl_0_0.\"user_id\" AS column2, tbl_0_0.\"title\" AS column3, tbl_0_0.\"body\" AS column4, tbl_0_0.\"votes\" AS column5, tbl_0_0.\"published_at\" AS column6, tbl_0_0.\"created_at\" AS column7, tbl_0_0.\"updated_at\" AS column8 FROM \"posts\" AS tbl_0_0 WHERE tbl_0_0.\"id\" > ?1 ORDER BY tbl_0_0.\"id\" ASC LIMIT ?2;",
+      "SELECT COUNT(*) AS column1 FROM \"posts\" AS tbl_0_0 WHERE ?1;"
+    ],
+    "seed": [
+      "INSERT INTO \"users\" (\"id\", \"email\", \"name\", \"created_at\") VALUES (NULL, ?1, ?2, ?3) RETURNING \"id\" AS column1;",
+      "INSERT INTO \"users\" (\"id\", \"email\", \"name\", \"created_at\") VALUES (NULL, ?1, ?2, ?3) RETURNING \"id\" AS column1;",
+      "INSERT INTO \"posts\" (\"id\", \"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\") VALUES (NULL, ?1, ?2, ?3, ?4, ?5, ?6, ?7) RETURNING \"id\" AS column1;",
+      "INSERT INTO \"posts\" (\"id\", \"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\") VALUES (NULL, ?1, ?2, NULL, ?3, ?4, ?5, ?6) RETURNING \"id\" AS column1;",
+      "INSERT INTO \"posts\" (\"id\", \"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\") VALUES (NULL, ?1, ?2, ?3, ?4, NULL, ?5, ?6) RETURNING \"id\" AS column1;",
+      "INSERT INTO \"posts\" (\"id\", \"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\") VALUES (NULL, ?1, ?2, NULL, ?3, ?4, ?5, ?6) RETURNING \"id\" AS column1;"
+    ],
+    "txn": [
+      "-- [tracing toasty::db::tx] beginning transaction",
+      "INSERT INTO \"users\" (\"id\", \"email\", \"name\", \"created_at\") VALUES (NULL, ?1, ?2, ?3) RETURNING \"id\" AS column1;",
+      "INSERT INTO \"posts\" (\"id\", \"user_id\", \"title\", \"body\", \"votes\", \"published_at\", \"created_at\", \"updated_at\") VALUES (NULL, ?1, ?2, NULL, ?3, NULL, ?4, ?5) RETURNING \"id\" AS column1;",
+      "SELECT tbl_0_0.\"id\" AS column1, tbl_0_0.\"email\" AS column2, tbl_0_0.\"name\" AS column3, tbl_0_0.\"created_at\" AS column4 FROM \"users\" AS tbl_0_0 WHERE tbl_0_0.\"email\" = ?1 LIMIT 1;",
+      "SELECT COUNT(*) AS column1 FROM \"posts\" AS tbl_0_0 WHERE tbl_0_0.\"title\" = ?1;"
+    ],
+    "update": [
+      "UPDATE \"posts\" AS tbl_0_0 SET \"title\" = ?1, \"updated_at\" = ?2 WHERE \"id\" = ?3;"
+    ]
+  },
+  "txn": {
+    "c1_rows": 0,
+    "carol_exists": false,
+    "error": "deliberate failure"
+  },
+  "update": "A1-edited"
+}

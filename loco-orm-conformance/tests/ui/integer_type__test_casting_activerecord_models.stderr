@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/ui/integer_type__test_casting_activerecord_models.rs:8:19
+  |
+8 |     cast::integer(firm)
+  |     ------------- ^^^^ expected `&str`, found `&Firm`
+  |     |
+  |     arguments to this function are incorrect
+  |
+  = note: expected reference `&str`
+             found reference `&loco_orm_conformance::ar::assoc::a2::Firm`
+note: function defined here
+ --> $WORKSPACE/loco-orm/src/types/cast.rs
+  |
+  | pub fn integer(text: &str) -> Option<i64> {
+  |        ^^^^^^^

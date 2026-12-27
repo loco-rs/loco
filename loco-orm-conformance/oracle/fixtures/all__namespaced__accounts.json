@@ -1,0 +1,4 @@
+{
+  "set": "all/namespaced/accounts",
+  "error": "ActiveRecord::StatementInvalid: Could not find table 'all_namespaced_accounts'"
+}

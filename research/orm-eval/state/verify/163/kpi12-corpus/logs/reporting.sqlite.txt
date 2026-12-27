@@ -1,0 +1,17 @@
+ok   RP01
+ok   RP02
+ok   RP03
+ok   RP04
+ok   RP05
+ok   RP06
+ok   RP07
+ok   RP08
+ok   RP09
+ok   RP10
+ok   RP11
+ok   RP12
+ok   RP13
+ok   RP14
+ok   RP15
+ok   RP16
+reporting: 16 steps, 0 differences

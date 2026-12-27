@@ -5,13 +5,12 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "kind")]
 #[non_exhaustive]
 pub enum CacheConfig {
-    #[cfg(feature = "cache_inmem")]
     /// In-memory cache
     InMem(InMemCacheConfig),
-    #[cfg(feature = "cache_redis")]
+    #[cfg(feature = "redis")]
     /// Redis cache
     Redis(RedisCacheConfig),
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     /// Cache stored in the application database (Postgres or `SQLite`)
     Database(DatabaseCacheConfig),
     /// Null cache
@@ -20,6 +19,7 @@ pub enum CacheConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct InMemCacheConfig {
     #[serde(default = "cache_in_mem_max_capacity")]
     pub max_capacity: u64,
@@ -29,17 +29,26 @@ fn cache_in_mem_max_capacity() -> u64 {
     32 * 1024 * 1024
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct RedisCacheConfig {
     pub uri: String,
     /// Sets the maximum number of connections managed by the pool.
     pub max_size: u32,
 }
 
+/// The secrets do not show.
+impl std::fmt::Debug for RedisCacheConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "RedisCacheConfig", self)
+    }
+}
+
 /// Settings of the database cache (`cache.kind: Database`). Both fields have
 /// defaults, so `kind: Database` alone is a complete configuration.
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct DatabaseCacheConfig {
     /// Sweep expired rows after this many writes. `0` turns the sweep off.
     #[serde(default = "cache_db_sweep_every")]
@@ -49,7 +58,7 @@ pub struct DatabaseCacheConfig {
     pub sweep_batch: u64,
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 impl Default for DatabaseCacheConfig {
     fn default() -> Self {
         Self {
@@ -59,17 +68,17 @@ impl Default for DatabaseCacheConfig {
     }
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 fn cache_db_sweep_every() -> u64 {
     100
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 fn cache_db_sweep_batch() -> u64 {
     1000
 }
 
-#[cfg(all(test, feature = "with-db"))]
+#[cfg(all(test, loco_db))]
 mod tests {
     use super::*;
 

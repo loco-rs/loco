@@ -1,0 +1,4513 @@
+{
+  "file": "test/cases/validations/length_validation_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_optionally_validates_length_of_using_is",
+      "class": "LengthValidationTest",
+      "name": "test_optionally_validates_length_of_using_is",
+      "line": 180,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 184,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_optionally_validates_length_of_using_maximum",
+      "class": "LengthValidationTest",
+      "name": "test_optionally_validates_length_of_using_maximum",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_optionally_validates_length_of_using_minimum",
+      "class": "LengthValidationTest",
+      "name": "test_optionally_validates_length_of_using_minimum",
+      "line": 59,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_optionally_validates_length_of_using_within",
+      "class": "LengthValidationTest",
+      "name": "test_optionally_validates_length_of_using_within",
+      "line": 152,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_optionally_validates_length_of_using_within_utf8",
+      "class": "LengthValidationTest",
+      "name": "test_optionally_validates_length_of_using_within_utf8",
+      "line": 323,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 327,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 330,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 333,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_custom_errors_for_both_too_short_and_too_long",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_custom_errors_for_both_too_short_and_too_long",
+      "line": 257,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 261,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "too short",
+                  "full_message": "Title too short"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 262,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "too short"
+          ],
+          "value": [
+            "too short"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 266,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "too long",
+                  "full_message": "Title too long"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 267,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 268,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "too long"
+          ],
+          "value": [
+            "too long"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_custom_errors_for_in",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_custom_errors_for_in",
+      "line": 236,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 239,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "hoo 10",
+                  "full_message": "Title hoo 10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 240,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 241,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "hoo 10"
+          ],
+          "value": [
+            "hoo 10"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 244,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "hoo 20",
+                  "full_message": "Title hoo 20"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 245,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 246,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "hoo 20"
+          ],
+          "value": [
+            "hoo 20"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_custom_errors_for_is_with_message",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_custom_errors_for_is_with_message",
+      "line": 271,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 274,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "boo 5",
+                  "full_message": "Title boo 5"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 276,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "boo 5"
+          ],
+          "value": [
+            "boo 5"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_custom_errors_for_is_with_wrong_length",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_custom_errors_for_is_with_wrong_length",
+      "line": 279,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 282,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "hoo 5",
+                  "full_message": "Title hoo 5"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 283,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 284,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "hoo 5"
+          ],
+          "value": [
+            "hoo 5"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_custom_errors_for_maximum_with_message",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_custom_errors_for_maximum_with_message",
+      "line": 228,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 231,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "boo 5",
+                  "full_message": "Title boo 5"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 232,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 233,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "boo 5"
+          ],
+          "value": [
+            "boo 5"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_custom_errors_for_maximum_with_too_long",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_custom_errors_for_maximum_with_too_long",
+      "line": 249,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 252,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "hoo 5",
+                  "full_message": "Title hoo 5"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 253,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 254,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "hoo 5"
+          ],
+          "value": [
+            "hoo 5"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_custom_errors_for_minimum_with_message",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_custom_errors_for_minimum_with_message",
+      "line": 212,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "boo 5",
+                  "full_message": "Title boo 5"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 216,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "boo 5"
+          ],
+          "value": [
+            "boo 5"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_custom_errors_for_minimum_with_too_short",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_custom_errors_for_minimum_with_too_short",
+      "line": 220,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "hoo 5",
+                  "full_message": "Title hoo 5"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 224,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 225,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "hoo 5"
+          ],
+          "value": [
+            "hoo 5"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_for_infinite_maxima",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_for_infinite_maxima",
+      "line": 374,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 5 characters)",
+                  "full_message": "Title is too short (minimum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 379,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 382,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 386,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_for_integer",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_for_integer",
+      "line": 348,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 352,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "approved",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "is the wrong length (should be 4 characters)",
+                  "full_message": "Approved is the wrong length (should be 4 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 353,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 356,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_for_ruby_class",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_for_ruby_class",
+      "line": 359,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 364,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "karma",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 5 characters)",
+                  "full_message": "Karma is too short (minimum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 366,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too short (minimum is 5 characters)"
+          ],
+          "value": [
+            "is too short (minimum is 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 369,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_nasty_params",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_nasty_params",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": ":is must be a non-negative Integer, Infinity, Symbol, or Proc"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": ":in and :within must be a Range"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": ":minimum must be a non-negative Integer, Infinity, Symbol, or Proc"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 207,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": ":maximum must be a non-negative Integer, Infinity, Symbol, or Proc"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 208,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": ":in and :within must be a Range"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 209,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": ":is must be a non-negative Integer, Infinity, Symbol, or Proc"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_bignum",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_bignum",
+      "line": 190,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 194,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": [
+            {
+              "__class": "ActiveModel::Validations::LengthValidator"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_both_minimum_and_maximum_should_not_allow_nil",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_both_minimum_and_maximum_should_not_allow_nil",
+      "line": 407,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 410,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 5 characters)",
+                  "full_message": "Title is too short (minimum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_is",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_is",
+      "line": 162,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 166,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 169,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "is the wrong length (should be 5 characters)",
+                  "full_message": "Title is the wrong length (should be 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 170,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 171,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is the wrong length (should be 5 characters)"
+          ],
+          "value": [
+            "is the wrong length (should be 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "is the wrong length (should be 5 characters)",
+                  "full_message": "Title is the wrong length (should be 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 177,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "is the wrong length (should be 5 characters)",
+                  "full_message": "Title is the wrong length (should be 5 characters)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_is_0_should_not_allow_nil",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_is_0_should_not_allow_nil",
+      "line": 422,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 425,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "is the wrong length (should be 0 characters)",
+                  "full_message": "Title is the wrong length (should be 0 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 428,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_is_utf8",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_is_utf8",
+      "line": 336,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 340,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 343,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "is the wrong length (should be 5 characters)",
+                  "full_message": "Title is the wrong length (should be 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 344,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 345,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is the wrong length (should be 5 characters)"
+          ],
+          "value": [
+            "is the wrong length (should be 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_lambda_as_maximum",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_lambda_as_maximum",
+      "line": 485,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 489,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 492,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 5 characters)",
+                  "full_message": "Title is too long (maximum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 493,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 494,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "value": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 497,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_maximum",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_maximum",
+      "line": 69,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 5 characters)",
+                  "full_message": "Title is too long (maximum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "value": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_maximum_should_allow_nil",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_maximum_should_allow_nil",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_maximum_should_not_allow_nil_and_empty_string_when_blank_not_allowed",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_maximum_should_not_allow_nil_and_empty_string_when_blank_not_allowed",
+      "line": 398,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 401,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 1 character)",
+                  "full_message": "Title is too short (minimum is 1 character)"
+                },
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 10 characters)",
+                  "full_message": "Title is too long (maximum is 10 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 404,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 1 character)",
+                  "full_message": "Title is too short (minimum is 1 character)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_maximum_should_not_allow_nil_when_nil_not_allowed",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_maximum_should_not_allow_nil_when_nil_not_allowed",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 395,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 10 characters)",
+                  "full_message": "Title is too long (maximum is 10 characters)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_maximum_utf8",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_maximum_utf8",
+      "line": 299,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 303,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 306,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 5 characters)",
+                  "full_message": "Title is too long (maximum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 307,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 308,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "value": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_minimum",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_minimum",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 5 characters)",
+                  "full_message": "Title is too short (minimum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too short (minimum is 5 characters)"
+          ],
+          "value": [
+            "is too short (minimum is 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 5 characters)",
+                  "full_message": "Title is too short (minimum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too short (minimum is 5 characters)"
+          ],
+          "value": [
+            "is too short (minimum is 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 5 characters)",
+                  "full_message": "Title is too short (minimum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too short (minimum is 5 characters)"
+          ],
+          "value": [
+            "is too short (minimum is 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_minimum_0_should_not_allow_nil",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_minimum_0_should_not_allow_nil",
+      "line": 413,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 416,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 0 characters)",
+                  "full_message": "Title is too short (minimum is 0 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 419,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_minimum_utf8",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_minimum_utf8",
+      "line": 287,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 291,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 294,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 5 characters)",
+                  "full_message": "Title is too short (minimum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 295,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 296,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too short (minimum is 5 characters)"
+          ],
+          "value": [
+            "is too short (minimum is 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_proc_as_maximum",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_proc_as_maximum",
+      "line": 454,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 458,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 461,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 5 characters)",
+                  "full_message": "Title is too long (maximum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 462,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 463,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "value": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 466,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_proc_as_maximum_with_model_method",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_proc_as_maximum_with_model_method",
+      "line": 469,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 474,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 477,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 5 characters)",
+                  "full_message": "Title is too long (maximum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 478,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 479,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "value": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 482,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_symbol_as_maximum",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_symbol_as_maximum",
+      "line": 439,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 443,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 446,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 5 characters)",
+                  "full_message": "Title is too long (maximum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 447,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "any?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 448,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "value": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 451,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_within",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_within",
+      "line": 94,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 3 characters)",
+                  "full_message": "Title is too short (minimum is 3 characters)"
+                },
+                {
+                  "attribute": "content",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 5 characters)",
+                  "full_message": "Content is too long (maximum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too short (minimum is 3 characters)"
+          ],
+          "value": [
+            "is too short (minimum is 3 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "value": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 3 characters)",
+                  "full_message": "Title is too short (minimum is 3 characters)"
+                },
+                {
+                  "attribute": "content",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 3 characters)",
+                  "full_message": "Content is too short (minimum is 3 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too short (minimum is 3 characters)"
+          ],
+          "value": [
+            "is too short (minimum is 3 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too short (minimum is 3 characters)"
+          ],
+          "value": [
+            "is too short (minimum is 3 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_within_utf8",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_within_utf8",
+      "line": 311,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 315,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 3 characters)",
+                  "full_message": "Title is too short (minimum is 3 characters)"
+                },
+                {
+                  "attribute": "content",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 5 characters)",
+                  "full_message": "Content is too long (maximum is 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 316,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too short (minimum is 3 characters)"
+          ],
+          "value": [
+            "is too short (minimum is 3 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "value": [
+            "is too long (maximum is 5 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 320,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_within_with_exclusive_range",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_within_with_exclusive_range",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 9 characters)",
+                  "full_message": "Title is too long (maximum is 9 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too long (maximum is 9 characters)"
+          ],
+          "value": [
+            "is too long (maximum is 9 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_using_within_with_infinite_ranges",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_using_within_with_infinite_ranges",
+      "line": 127,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 10 characters)",
+                  "full_message": "Title is too long (maximum is 10 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 10 characters)",
+                  "full_message": "Title is too long (maximum is 10 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 3,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 10 characters)",
+                  "full_message": "Title is too short (minimum is 10 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 4,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 3,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 10 characters)",
+                  "full_message": "Title is too short (minimum is 10 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 5,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 4,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 10 characters)",
+                  "full_message": "Title is too short (minimum is 10 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 6,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 5,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 10 characters)",
+                  "full_message": "Title is too long (maximum is 10 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 7,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 6,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "too_long"
+                  },
+                  "message": "is too long (maximum is 10 characters)",
+                  "full_message": "Title is too long (maximum is 10 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 8,
+          "kind": "assert_predicate",
+          "at": 138,
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_with_allow_blank",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_with_allow_blank",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "is the wrong length (should be 5 characters)",
+                  "full_message": "Title is the wrong length (should be 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_length_of_with_allow_nil",
+      "class": "LengthValidationTest",
+      "name": "test_validates_length_of_with_allow_nil",
+      "line": 13,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "is the wrong length (should be 5 characters)",
+                  "full_message": "Title is the wrong length (should be 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "is the wrong length (should be 5 characters)",
+                  "full_message": "Title is the wrong length (should be 5 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/length_validation_test.rb::LengthValidationTest#test_validates_with_diff_in_option",
+      "class": "LengthValidationTest",
+      "name": "test_validates_with_diff_in_option",
+      "line": 431,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 435,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 436,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "wrong_length"
+                  },
+                  "message": "is the wrong length (should be 5 characters)",
+                  "full_message": "Title is the wrong length (should be 5 characters)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

@@ -1,0 +1,5 @@
+error: expected `:`
+ --> tests/ui/associations_reflection__test_irregular_reflection_class_name.rs:8:32
+  |
+8 | #[has_many(plurales_irregulares)]
+  |                                ^

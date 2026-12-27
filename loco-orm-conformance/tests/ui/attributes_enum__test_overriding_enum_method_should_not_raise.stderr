@@ -1,0 +1,10 @@
+error[E0592]: duplicate definitions with name `set_published`
+  --> tests/ui/attributes_enum__test_overriding_enum_method_should_not_raise.rs:8:1
+   |
+ 8 | #[db_enum(int, on(Book::status))]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ duplicate definitions for `set_published`
+...
+22 |     pub fn set_published(&self) -> &'static str {
+   |     ------------------------------------------- other definition for `set_published`
+   |
+   = note: this error originates in the attribute macro `db_enum` (in Nightly builds, run with -Z macro-backtrace for more info)

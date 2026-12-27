@@ -1,0 +1,12 @@
+---
+source: loco-gen/tests/templates/model.rs
+expression: "fs::read_to_string(tree_fs.root.join(\"src/models/movies.rs\")).expect(\"model file\")"
+---
+use loco_rs::prelude::*;
+
+#[model(crate = loco_rs::orm, timestamps)]
+#[derive(serde::Deserialize)]
+pub struct Movie {
+    pub id: Id<Movie>,
+    pub title: Option<String>,
+}

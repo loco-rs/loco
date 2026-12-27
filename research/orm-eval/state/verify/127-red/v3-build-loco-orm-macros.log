@@ -1,0 +1,3 @@
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Finished `test` profile [unoptimized] target(s) in 6.85s
+  Executable unittests src/lib.rs (target/debug/deps/loco_orm_macros-4149790c28d6a6ae)

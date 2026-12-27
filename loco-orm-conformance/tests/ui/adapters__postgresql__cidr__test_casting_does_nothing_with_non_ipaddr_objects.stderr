@@ -1,0 +1,7 @@
+error[E0308]: mismatched types
+ --> tests/ui/adapters__postgresql__cidr__test_casting_does_nothing_with_non_ipaddr_objects.rs:7:26
+  |
+7 |     let _address: Cidr = "foo";
+  |                   ----   ^^^^^ expected `Cidr`, found `&str`
+  |                   |
+  |                   expected due to this

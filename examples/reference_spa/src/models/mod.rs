@@ -1,3 +1,3 @@
-pub mod _entities;
-pub mod posts;
-pub mod users;
+pub mod post;
+pub mod session;
+pub mod user;

@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/migrate/schema.rs b/loco-orm/src/migrate/schema.rs
+index c320a671d..fc39c3ab1 100644
+--- a/loco-orm/src/migrate/schema.rs
++++ b/loco-orm/src/migrate/schema.rs
+@@ -647,7 +647,7 @@ impl ForeignKeyBuilder {
+                 on_delete: None,
+                 on_update: None,
+                 deferrable: false,
+-                immediate: false,
++                immediate: true,
+                 validate: true,
+                 if_exists: false,
+                 undo: false,

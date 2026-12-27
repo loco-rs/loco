@@ -1,0 +1,13 @@
+{
+ "loco-orm-conformance/crates/ar3/src/../../../src/ar/assoc/t3.rs": {
+  "side": "test",
+  "errors": [
+   {
+    "line": 192,
+    "code": "E0277",
+    "message": "the trait bound `ah_opt_tagging::taggable: loco_orm::model::MorphTo<t3::Post>` is not satisfied",
+    "rendered": "error[E0277]: the trait bound `ah_opt_tagging::taggable: loco_orm::model::MorphTo<t3::Post>` is not satisfied\n    --> loco-orm-conformance/crates/ar3/src/../../../src/ar/assoc/t3.rs:192:11\n     |\n 192 |           $(#[$m])*\n     |             ^^^^^ unsatisfied trait bound\n...\n 244 | / post! {\n 245 | |     /// `SpecialPost < Post`.\n 246 | |     #[model(table = \"posts\", sti(column = type_, kinds = [WhichPost::SpecialPost], within = [Post]))]\n 247 | |     #[belongs_to(author: Author)]\n...    |\n 252 | |     SpecialPost, WhichPost\n 253 | | }\n     | |_- in this macro invocation\n     |\nhelp: the trait `MorphTo<t3::Post>` is not implemented for `ah_opt_tagging::taggable`\n      but trait `MorphTo<t3::SpecialPost>` is implemented for it\n    --> loco-orm-conformance/crates/ar3/src/../../../src/ar/assoc/ah.rs:33:1\n     |\n  33 | #[model(table = \"taggings\")]\n     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     = help: for that trait implementation, expected `t3::SpecialPost`, found `t3::Post`\nnote: required by a bound in `loco_orm::load::morph_hop_base`\n    --> loco-orm/src/load.rs:5411:46\n     |\n5411 | pub fn morph_hop_base<S: Keyed, B: Keyed, P: MorphTo<B>>(_field: P) -> Hop {\n     |                                              ^^^^^^^^^^ required by this bound in `morph_hop_base`\n     = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)\n\n"
+   }
+  ]
+ }
+}

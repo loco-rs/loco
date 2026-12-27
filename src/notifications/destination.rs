@@ -11,7 +11,6 @@
 //! a URL, secret and headers each time the job runs.
 //!
 //! ```rust,ignore
-//! use loco_rs::model::ModelError;
 //! use loco_rs::notifications::{self, Destination, Destinations};
 //!
 //! struct ProjectHooks;
@@ -24,12 +23,12 @@
 //!         channel: &str,
 //!         key: &str,
 //!     ) -> Result<Option<Destination>> {
-//!         let project = match projects::Model::find_by_pid(&ctx.db, key).await {
-//!             Ok(project) => project,
-//!             // Deleted since: the delivery is dropped, not retried.
-//!             Err(ModelError::EntityNotFound) => return Ok(None),
-//!             // Anything else (the database is down): the queue retries.
-//!             Err(err) => return Err(err.into()),
+//!         let Ok(pid) = Uuid::parse_str(key) else {
+//!             return Ok(None);
+//!         };
+//!         // Deleted since: the delivery is dropped, not retried.
+//!         let Some(project) = Project::find_by(Project::pid.eq(pid)).await? else {
+//!             return Ok(None);
 //!         };
 //!         Ok(match channel {
 //!             "slack" => project.slack_url.map(Destination::new),

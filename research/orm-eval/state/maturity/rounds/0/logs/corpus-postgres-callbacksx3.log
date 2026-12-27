@@ -1,0 +1,17 @@
+XDIFF X01 (expected until D2207: a CREATE whose around_* does not yield: Rails hands the unsaved in-memory record to after_save (and returns success for around_create); Loco has no record before the INSERT (the Id is assigned by it), so the after halves run and the create ends as a halt)
+  loco: {"error":{"kind":"not_saved","message":"Failed to save the record"},"log":["before_save_1","around_save_1:before","around_save_1:after"],"stored":[]}
+  ar:   {"error":{"kind":"not_saved","message":"Failed to save the record"},"log":["before_save_1","around_save_1:before","around_save_1:after","after_save"],"stored":[]}
+XDIFF X02 (expected until D2207: a CREATE whose around_* does not yield: Rails hands the unsaved in-memory record to after_save (and returns success for around_create); Loco has no record before the INSERT (the Id is assigned by it), so the after halves run and the create ends as a halt)
+  loco: {"error":{"kind":"not_saved","message":"Failed to save the record"},"log":["before_save_1","around_save_1:before","around_save_2:before","around_save_2:after","around_save_1:after"],"stored":[]}
+  ar:   {"error":{"kind":"not_saved","message":"Failed to save the record"},"log":["before_save_1","around_save_1:before","around_save_2:before","around_save_2:after","around_save_1:after","after_save"],"stored":[]}
+XDIFF X03 (expected until D2207: a CREATE whose around_* does not yield: Rails hands the unsaved in-memory record to after_save (and returns success for around_create); Loco has no record before the INSERT (the Id is assigned by it), so the after halves run and the create ends as a halt)
+  loco: {"error":{"kind":"not_saved","message":"Failed to save the record"},"log":["before_save_1","around_save_1:before","around_save_2:before","before_save_2","around_create:before","around_create:after","around_save_2:after","around_save_1:after"],"stored":[]}
+  ar:   {"error":null,"log":["before_save_1","around_save_1:before","around_save_2:before","before_save_2","around_create:before","around_create:after","around_save_2:after","around_save_1:after","after_save"],"stored":[]}
+ok   X04
+ok   X05
+ok   X06
+ok   X07
+ok   X08
+ok   X09
+ok   X10
+callbacksx3: 10 steps, 0 differences

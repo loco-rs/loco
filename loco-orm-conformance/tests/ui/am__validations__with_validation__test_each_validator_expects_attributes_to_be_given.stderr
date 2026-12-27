@@ -1,0 +1,15 @@
+error[E0277]: `validate = ..` takes a `fn(&Validator<Topic>)` for model `Topic`, but this is `ValidatorPerEachAttribute`
+  --> tests/ui/am__validations__with_validation__test_each_validator_expects_attributes_to_be_given.rs:12:45
+   |
+12 | #[model(primary_key = none, validate(with = ValidatorPerEachAttribute))]
+   | --------------------------------------------^^^^^^^^^^^^^^^^^^^^^^^^^---
+   | |                                           |
+   | |                                           not a `fn(&Validator<Topic>)`
+   | required by a bound introduced by this call
+   |
+help: the trait `for<'a, 'b> Fn(&'a loco_orm::validate::Validator<'b, Topic>)` is not implemented for `ValidatorPerEachAttribute`
+  --> tests/ui/am__validations__with_validation__test_each_validator_expects_attributes_to_be_given.rs:6:1
+   |
+ 6 | struct ValidatorPerEachAttribute;
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `ValidatorPerEachAttribute` to implement `ModelValidator<Topic>`

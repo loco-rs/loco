@@ -1,0 +1,68 @@
+exit codes loco=101 ar=1
+
+thread 'main' (24265) panicked at loco-orm-corpus/apps/arrayjson/src/steps.rs:34:10:
+called `Result::unwrap()` on an `Err` value: Database(DatabaseError { code: Some("42883"), message: "function jsonb_extract_path(json, unknown) does not exist", dialect: Postgres, statement: Some("SELECT \"docs\".\"id\" FROM \"docs\" WHERE CASE WHEN jsonb_typeof(jsonb_extract_path(\"docs\".\"meta\", 'kind')) = 'string' THEN jsonb_extract_path_text(\"docs\".\"meta\", 'kind') END = $1 ORDER BY \"docs\".\"id\" ASC"), connection_pool: Some(94869239960512) })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+/opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/postgresql_adapter.rb:946:in `prepare': PG::UndefinedFunction: ERROR:  function jsonb_typeof(json) does not exist (ActiveRecord::StatementInvalid)
+LINE 1: SELECT "docs"."id" FROM "docs" WHERE (CASE WHEN jsonb_typeof...
+                                                        ^
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/postgresql_adapter.rb:946:in `prepare_statement'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/postgresql/database_statements.rb:131:in `perform_query'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:572:in `block (2 levels) in raw_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract_adapter.rb:1091:in `block in with_raw_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activesupport-8.1.4.1/lib/active_support/concurrency/null_lock.rb:9:in `synchronize'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract_adapter.rb:1060:in `with_raw_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:570:in `block in raw_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activesupport-8.1.4.1/lib/active_support/notifications/instrumenter.rb:58:in `instrument'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract_adapter.rb:1218:in `log'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:569:in `raw_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:625:in `internal_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:555:in `internal_exec_query'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:720:in `select'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:76:in `select_all'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/query_cache.rb:278:in `select_all'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation/calculations.rb:326:in `block (2 levels) in pluck'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/connection_pool.rb:459:in `with_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_handling.rb:313:in `with_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation/calculations.rb:325:in `block in pluck'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation.rb:1502:in `skip_query_cache_if_necessary'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation/calculations.rb:321:in `pluck'
+	from /home/user/loco/loco-orm-corpus/apps/arrayjson/ruby/run.rb:24:in `block in <main>'
+	from /home/user/loco/loco-orm-corpus/apps/arrayjson/ruby/run.rb:46:in `block in <main>'
+	from /home/user/loco/loco-orm-corpus/apps/arrayjson/ruby/run.rb:43:in `each'
+	from /home/user/loco/loco-orm-corpus/apps/arrayjson/ruby/run.rb:43:in `<main>'
+/opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/postgresql_adapter.rb:946:in `prepare': ERROR:  function jsonb_typeof(json) does not exist (PG::UndefinedFunction)
+LINE 1: SELECT "docs"."id" FROM "docs" WHERE (CASE WHEN jsonb_typeof...
+                                                        ^
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/postgresql_adapter.rb:946:in `prepare_statement'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/postgresql/database_statements.rb:131:in `perform_query'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:572:in `block (2 levels) in raw_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract_adapter.rb:1091:in `block in with_raw_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activesupport-8.1.4.1/lib/active_support/concurrency/null_lock.rb:9:in `synchronize'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract_adapter.rb:1060:in `with_raw_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:570:in `block in raw_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activesupport-8.1.4.1/lib/active_support/notifications/instrumenter.rb:58:in `instrument'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract_adapter.rb:1218:in `log'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:569:in `raw_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:625:in `internal_execute'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:555:in `internal_exec_query'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:720:in `select'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/database_statements.rb:76:in `select_all'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/query_cache.rb:278:in `select_all'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation/calculations.rb:326:in `block (2 levels) in pluck'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/abstract/connection_pool.rb:459:in `with_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_handling.rb:313:in `with_connection'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation/calculations.rb:325:in `block in pluck'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation.rb:1502:in `skip_query_cache_if_necessary'
+	from /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/relation/calculations.rb:321:in `pluck'
+	from /home/user/loco/loco-orm-corpus/apps/arrayjson/ruby/run.rb:24:in `block in <main>'
+	from /home/user/loco/loco-orm-corpus/apps/arrayjson/ruby/run.rb:46:in `block in <main>'
+	from /home/user/loco/loco-orm-corpus/apps/arrayjson/ruby/run.rb:43:in `each'
+	from /home/user/loco/loco-orm-corpus/apps/arrayjson/ruby/run.rb:43:in `<main>'
+
+arrayjson: 0 steps, 1 differences

@@ -1,0 +1,389 @@
+# Tests that answer Rails only with a yes or a no
+
+Written by `loco-orm-conformance/tools/held_checks.py`; the rule is D3947.
+
+9757 tests reported, 359 of them with no other check on a database.
+
+| the trace | tests | meaning |
+|---|---|---|
+| recorded | 15 | the trace holds a value and the port compares its own two values instead |
+| unrecorded | 48 | Rails compares a value the trace does not hold (an object, a volatile value) |
+| yes-no | 296 | Rails asserts a yes or a no, which is all the port has to answer |
+
+## recorded
+
+- `adapters__postgresql__statement_pool__test_prepared_statements_do_not_get_stuck_on_query_interruption` (postgres): L52 assert_raises, L57 assert_raises
+- `am__type__date_time__test_hash_with_wrong_keys`: L36 assert_raises
+- `arel__nodes__cte__test_to_cte_returns_self`: L32 assert_equal
+- `asynchronous_queries__test_async_query_cache`: L40 assert_equal
+- `attributes__test_type_for_attribute_supports_attribute_aliases`: L75 assert_equal
+- `base__test_arel_attribute_normalization`: L125 assert_equal
+- `connection_adapters__schema_cache__test_encode_with_sorts_members`: L482 assert_equal, L483 assert_equal, L484 assert_equal, L485 assert_equal
+- `connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast_type_still_get_the_right_one` (postgres): L187 assert_queries_count
+- `connection_management__test_connections_closed_if_exception`: L77 assert_raises
+- `connection_pool__test_pool_sets_connection_schema_cache`: L1170 assert_equal
+- `database_configurations__hash_config__test_default_schema_dump_value`: L217 assert_equal
+- `database_configurations__hash_config__test_inspect_does_not_show_secrets`: L289 assert_equal
+- `hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a_transaction` (postgres): L75 assert_raises
+- `hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_nested_transactions` (postgres): L101 assert_raises
+- `relation__predicate_builder__test_does_not_mutate`: L43 assert_equal
+
+## unrecorded
+
+- `adapter__test_execute_is_retryable` (postgres): L908 refute_equal
+- `adapters__postgresql__uuid__test_uuid_primary_key_and_disable_joins_with_delegate_cache` (postgres): L476 assert_equal
+- `adapters__sqlite3__quoting__test_type_cast_binary_encoding_without_logger` (sqlite): L36 assert_equal
+- `adapters__sqlite3__sqlite3_adapter__test_type_cast_should_not_mutate_encoding` (sqlite): L491 assert_equal
+- `adapters__sqlite3__sqlite_rake__test_db_retrieves_collation` (sqlite): L160 assert_raises
+- `base__test_records_of_different_classes_have_different_hashes`: L1783 refute_equal
+- `base__test_records_without_an_id_have_unique_hashes`: L1779 refute_equal
+- `connection_adapters__connection_handler__test_fixtures_dont_raise_if_theres_no_writing_pool_config`: L103 assert_equal
+- `connection_pool__test_checkout_order_is_lifo`: L815 assert_equal
+- `connection_pool__test_full_pool_blocks_2`: L1835 assert_equal
+- `connection_pool__test_jitter_calculated_on_new_connections`: L579 assert_operator, L580 assert_operator, L581 assert_operator
+- `connection_pool__test_keepalive`: L623 assert_operator, L627 assert_in_epsilon, L633 assert_in_epsilon, L640 assert_operator
+- `connection_pool__test_keepalive_with_jitter`: L650 assert_operator, L654 assert_in_epsilon, L660 assert_in_epsilon, L667 assert_operator
+- `connection_pool__test_released_connection_moves_between_threads`: L74 assert_equal
+- `connection_pool__test_remove_connection_for_thread`: L774 refute_equal
+- `core__test_composite_pk_models_hash`: L286 assert_equal, L288 refute_equal, L289 refute_equal, L290 refute_equal, L291 refute_equal, L292 refute_equal
+- `database_selector__test_writing_session_time_changes`: L36 refute_equal
+- `database_selector__test_writing_the_session_timestamps`: L26 assert_equal
+- `encryption__cipher__aes256_gcm__test_it_generates_different_ivs_for_different_ciphertexts`: L35 assert_equal, L36 refute_equal
+- `encryption__cipher__aes256_gcm__test_uses_non_deterministic_encryption_by_default`: L20 refute_equal
+- `encryption__cipher__test_by_default_encrypts_uses_random_initialization_vectors_for_each_encryption_operation`: L17 refute_equal
+- `encryption__cipher__test_deterministic_encryption_with_deterministic_param`: L21 assert_equal
+- `encryption__cipher__test_generates_different_ciphertexts_on_different_invocations_with_the_same_key_not_deterministic`: L36 refute_equal
+- `encryption__cipher__test_keep_encoding_from_the_source_string`: L58 assert_equal
+- `encryption__configurable__test_can_access_context_properties_with_top_level_getters`: L9 assert_equal
+- `encryption__contexts__test_protecting_encrypted_data_don_t_decrypt_attributes_automatically`: L74 assert_equal
+- `encryption__contexts__test_with_encryption_context_can_be_nested_multiple_times`: L38 assert_equal, L41 assert_equal, L44 assert_equal, L47 assert_equal, L50 assert_equal
+- `encryption__encryptable_record__test_by_default_encryption_is_not_deterministic`: L140 refute_equal
+- `encryption__encryptable_record_api__test_encrypt_will_honor_forced_encoding_for_deterministic_attributes`: L127 assert_equal
+- `encryption__encryptable_record_api__test_encrypt_won_t_change_the_encoding_of_strings_even_when_compression_is_used`: L119 assert_equal
+- `encryption__encryptable_record_api__test_encrypt_won_t_force_encoding_for_deterministic_attributes_when_option_is_nil`: L135 assert_equal
+- `encryption__encryptor__test_accept_a_custom_compressor`: L110 refute_equal, L111 assert_equal
+- `encryption__encryptor__test_decrypt_respects_encoding_even_when_compression_is_used`: L88 assert_equal
+- `encryption__envelope_encryption_key_provider__test_decryption_key_for_returns_the_decryption_key_for_a_message_that_was_encrypted_with_a_generated_encryption_key`: L29 assert_equal
+- `encryption__envelope_encryption_key_provider__test_generated_random_keys_carry_their_secret_encrypted_with_the_primary_key`: L22 assert_equal
+- `fixtures__test_writing_and_reading_connections_are_the_same` (sqlite): L1709 assert_equal, L1716 refute_equal
+- `fixtures__test_writing_and_reading_connections_are_the_same_for_non_default_shards` (sqlite): L1729 assert_equal, L1736 refute_equal
+- `migration__test_create_table_with_force_true_does_not_drop_nonexisting_table`: L239 refute_equal
+- `migration__test_migration_instance_has_connection`: L454 assert_equal
+- `migration__test_with_advisory_lock_closes_connection` (postgres): L1121 assert_no_changes
+- `multiple_db__test_proper_connection`: L23 refute_equal, L24 assert_equal, L25 assert_equal, L26 assert_equal
+- `pooled_connections__test_pooled_connection_remove`: L39 assert_equal
+- `primary_class__test_application_record_shares_a_connection_with_active_record_by_default`: L111 assert_equal
+- `primary_class__test_application_record_shares_a_connection_with_the_primary_abstract_class_if_set`: L127 assert_equal
+- `query_cache__test_query_cache_across_threads`: L312 assert_equal, L331 refute_equal
+- `query_cache__test_threads_use_the_same_connection`: L1145 assert_equal
+- `secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found`: L47 assert_in_delta
+- `transaction_callbacks__test_before_commit_exception_should_pop_transaction_stack`: L109 assert_equal
+
+## yes-no
+
+- `adapter__test_active_is_synchronized`: completes assert_nothing_raised
+- `adapter__test_can_reconnect_and_retry_queries_under_limit_when_retry_deadline_is_set`: completes assert_nothing_raised
+- `adapter__test_disable_referential_integrity`: L422 assert_nothing_raised
+- `adapter__test_verify_is_synchronized`: completes assert_nothing_raised
+- `adapters__postgresql__connection__test_set_session_variable_default` (postgres): L190 assert_nothing_raised
+- `adapters__postgresql__connection__test_set_session_variable_nil` (postgres): L181 assert_nothing_raised
+- `adapters__postgresql__dbconsole__test_postgresql` (postgres): L105 assert
+- `adapters__postgresql__dbconsole__test_postgresql_can_use_alternative_cli` (postgres): L105 assert
+- `adapters__postgresql__postgresql_adapter__test_logs_warnings_when_behavior_log` (postgres): L725 assert
+- `adapters__postgresql__range__test_type_cast_for_schema_returns_valid_ruby` (postgres): L734#0 assert_kind_of, L734#1 assert_kind_of, L734#2 assert_kind_of, L734#3 assert_kind_of
+- `adapters__postgresql__schema__test_ignore_nil_schema_search_path` (postgres): L379 assert_nothing_raised
+- `adapters__postgresql__schema__test_with_schema_prefixed_capitalized_table_name` (postgres): L305 assert_nothing_raised
+- `adapters__postgresql__schema__test_with_schema_prefixed_table_name` (postgres): L299 assert_nothing_raised
+- `adapters__postgresql__schema__test_with_schema_search_path` (postgres): L311 assert_nothing_raised
+- `adapters__postgresql__schema__test_with_uppercase_index_name` (postgres): L430 assert_nothing_raised, L438 assert_nothing_raised
+- `adapters__postgresql__statement_pool__test_dealloc_does_not_raise_on_inactive_connection` (postgres): L46 assert_nothing_raised
+- `adapters__postgresql__uuid__test_collection_association_with_uuid` (postgres): L405 assert
+- `adapters__postgresql__uuid__test_invalid_uuid_dont_match_to_nil` (postgres): L120 assert_empty, L121 assert_empty
+- `adapters__postgresql__virtual_column__test_virtual_column_with_full_inserts` (postgres): L34 assert_nothing_raised
+- `adapters__sqlite3__dbconsole__test_sqlite3` (sqlite): L77 assert
+- `adapters__sqlite3__dbconsole__test_sqlite3_can_use_alternative_cli` (sqlite): L77 assert
+- `adapters__sqlite3__dbconsole__test_sqlite3_db_absolute_path` (sqlite): L77 assert
+- `adapters__sqlite3__dbconsole__test_sqlite3_db_with_defined_rails_root` (sqlite): L77 assert
+- `adapters__sqlite3__dbconsole__test_sqlite3_header` (sqlite): L77 assert
+- `adapters__sqlite3__dbconsole__test_sqlite3_mode` (sqlite): L77 assert
+- `adapters__sqlite3__sqlite3_adapter__test_connect` (sqlite): L158 assert
+- `adapters__sqlite3__sqlite3_adapter__test_connect_memory_with_url` (sqlite): L70 assert
+- `adapters__sqlite3__sqlite3_adapter__test_connect_with_url` (sqlite): L59 assert
+- `adapters__sqlite3__sqlite3_adapter__test_index_with_if_not_exists` (sqlite): L685 assert_nothing_raised
+- `adapters__sqlite3__sqlite3_adapter__test_nil_timeout` (sqlite): L154 assert
+- `adapters__sqlite3__virtual_column__test_virtual_column_with_full_inserts` (sqlite): L34 assert_nothing_raised
+- `am__attribute__test_an_attribute_can_forget_its_changes`: L284 assert_predicate, L285 refute_predicate
+- `am__attribute__test_an_attribute_cannot_be_mutated_if_it_has_not_been_read_and_skips_expensive_calculations`: L268 refute_predicate
+- `am__attribute__test_an_attribute_has_been_read_when_its_value_is_calculated`: L240 assert_predicate
+- `am__attribute__test_an_attribute_has_not_been_read_by_default`: L234 refute_predicate
+- `am__attribute__test_an_attribute_is_changed_if_it_has_been_mutated`: L275 assert_predicate, L276 assert_predicate
+- `am__attribute__test_an_attribute_is_changed_if_it_s_been_assigned_a_new_value`: L253 assert_predicate
+- `am__attribute__test_an_attribute_is_not_changed_if_it_hasn_t_been_assigned_or_mutated`: L246 refute_predicate
+- `am__attribute__test_an_attribute_is_not_changed_if_it_s_assigned_the_same_value`: L260 refute_predicate
+- `am__attribute__test_duping_does_not_dup_the_value_if_it_is_not_dupable`: L144 assert_same
+- `am__attribute__test_duping_dups_the_value`: L137 refute_same
+- `am__attribute_registration__test_attribute_types_reflects_registered_attribute_types`: L68 assert_same
+- `am__attribute_registration__test_attributes_can_be_registered`: L25 assert_same
+- `am__attribute_registration__test_decorate_attributes_decorates_all_attributes_when_none_are_specified`: L188 assert_same, L189 assert_same
+- `am__attribute_registration__test_decorate_attributes_supports_conditional_decoration`: L199 assert_same, L200 assert_same
+- `am__attribute_registration__test_default_value_can_be_nil`: L62 assert_predicate, L63 refute_predicate
+- `am__attribute_registration__test_new_superclass_attributes_do_not_override_subclass_attributes`: L132 assert_same
+- `am__attribute_registration__test_re_registering_an_attribute_overrides_previous_decorators`: L243 assert_same
+- `am__attribute_registration__test_superclass_attribute_types_can_be_decorated`: L228 assert_instance_of, L229 assert_same, L230 assert_same
+- `am__attribute_registration__test_superclass_attributes_can_be_overridden`: L139 assert_same, L140 assert_same
+- `am__attribute_registration__test_type_for_attribute_returns_the_registered_attribute_type`: L78 assert_same, L79 assert_same
+- `am__attribute_registration__test_type_is_resolved_when_specified_by_name`: L35 assert_instance_of
+- `am__attribute_set__test_known_columns_are_built_with_uninitialized_attributes`: L109 assert_predicate, L110 refute_predicate
+- `am__attributes__test_models_that_proxy_attributes_do_not_conflict_with_models_with_generated_methods`: L49 assert_nothing_raised
+- `am__errors__test_dup`: L74 refute_same
+- `am__errors__test_first`: L67 assert_kind_of
+- `am__secure_password__test_automatically_include_activemodel_validations_when_validations_are_enabled`: L31 assert_respond_to
+- `am__validations__format_validation__test_validate_format_of_with_multiline_regexp_and_option`: L77 assert_nothing_raised
+- `am__validations__length_validation__test_validates_length_of_using_bignum`: L194 assert_nothing_raised
+- `arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_string`: L19 assert_kind_of
+- `arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_symbol`: L25 assert_kind_of
+- `arel__nodes__ascending__test_ascending`: L27 assert
+- `arel__nodes__ascending__test_descending`: L32 assert
+- `arel__nodes__descending__test_ascending`: L27 assert
+- `arel__nodes__descending__test_descending`: L32 assert
+- `arel__nodes__sql_literal__test_sql_makes_a_sql_literal_node`: L20 assert_kind_of
+- `arel__select_manager__test_distinct_on_sets_the_quantifier` (sqlite): L1203 assert_nil
+- `arel__visitors__dot__test_klass_name_gsub`: L28 assert
+- `arel__visitors__dot__test_klass_name_gsub_2`: L53 assert
+- `arel__visitors__dot__test_klass_name_gsub_3`: L79 assert
+- `arel__visitors__dot__test_klass_name_gsub_4`: L91 assert
+- `arel__visitors__dot__test_named_function`: L35 assert
+- `associations__belongs_to_associations__test_assigning_nil_on_an_association_clears_the_associations_inverse`: L1312 assert_same, L1314 assert_nothing_raised
+- `associations__belongs_to_associations__test_polymorphic_stale_state_handles_nil_foreign_keys_correctly`: L1482 assert_nothing_raised
+- `associations__belongs_to_associations__test_polymorphic_with_false`: L1623 assert_nothing_raised
+- `associations__eager__test_base_messages`: L1160#0 refute_empty, L1160#1 refute_nil
+- `associations__eager__test_eager_association_loading_with_belongs_to_and_conditions_string_with_quoted_table_name`: L509 assert_nothing_raised
+- `associations__eager__test_eager_association_loading_with_belongs_to_and_conditions_string_with_unquoted_table_name`: L491 assert_nothing_raised
+- `associations__eager__test_eager_association_loading_with_belongs_to_and_order_string_with_quoted_table_name`: L521 assert_nothing_raised
+- `associations__eager__test_eager_association_loading_with_belongs_to_and_order_string_with_unquoted_table_name`: L515 assert_nothing_raised
+- `associations__has_and_belongs_to_many_associations__test_redefine_habtm`: L914 assert
+- `associations__has_many_associations__test_create_followed_by_save_does_not_load_target`: L1274 assert, L1275 refute_predicate
+- `associations__has_many_associations__test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async`: L3232 assert_nothing_raised
+- `associations__has_many_associations__test_should_generate_valid_sql`: L57 assert
+- `associations__has_many_through_associations__test_cpk_stale_target`: L1719 assert_predicate
+- `associations__has_many_through_associations__test_create_should_not_raise_exception_when_join_record_has_errors`: L1264 assert_nothing_raised
+- `associations__has_many_through_associations__test_no_pk_join_model_callbacks`: L206 assert, L210 assert
+- `associations__has_many_through_associations__test_no_pk_join_table_append`: L173 assert
+- `associations__has_one_through_associations__test_association_create_constructor_creates_through_record`: L58 refute_nil, L59 refute_nil
+- `associations__has_one_through_associations__test_building_multiple_associations_builds_through_record`: L100 assert_predicate, L102 assert_predicate
+- `associations__has_one_through_associations__test_cpk_stale_target`: L478 assert_predicate
+- `associations__inverse_associations__test_inverse_instance_should_be_set_before_find_callbacks_are_run`: L682 assert_predicate, L683 assert_predicate, L684 assert_predicate
+- `associations__inverse_associations__test_inverse_instance_should_be_set_before_initialize_callbacks_are_run`: L692 assert_predicate, L693 assert_predicate, L694 assert_predicate
+- `associations__inverse_associations__test_parent_instance_should_be_shared_with_first_and_last_child`: L562 assert, L563 assert
+- `associations__inverse_associations__test_parent_instance_should_be_shared_with_first_n_and_last_n_children`: L570 assert, L571 assert, L574 assert, L575 assert
+- `associations__inverse_associations__test_parent_instance_should_be_shared_within_build_block_of_new_child`: L530 assert, L532 assert
+- `associations__inverse_associations__test_parent_instance_should_be_shared_within_create_block_of_new_child`: L522 assert, L524 assert
+- `associations__inverse_associations__test_parent_instance_should_find_child_instance_using_child_instance_id`: L583 assert, L584 assert, L585 assert, L586 assert
+- `associations__inverse_associations__test_that_we_can_load_associations_that_have_the_same_reciprocal_name_from_different_models`: L1063 assert_nothing_raised
+- `associations__inverse_associations__test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many`: L815 refute_predicate
+- `associations__inverse_associations__test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many_2`: L1035 refute_predicate
+- `associations__join_model__test_calculations_on_has_many_through_should_not_disambiguate_fields_unless_necessary`: L638 assert_nothing_raised
+- `associations__test_target_merging_recognizes_updated_in_memory_records`: L711 assert_empty, L715 refute_empty
+- `associations__test_using_limitable_reflections_helper`: L141 assert, L142 refute, L143 refute
+- `autosave_association__test_should_not_has_one_through_model`: L1889 assert_nothing_raised
+- `autosave_association__test_should_not_reversed_has_one_through_model`: L1910 assert_nothing_raised
+- `base__test_find_on_abstract_base_class_doesnt_use_type_condition`: L1452 refute_nil
+- `batches__test_find_in_batches_should_not_use_records_after_yielding_them_in_case_original_array_is_modified`: L189 assert_nothing_raised
+- `coders__yaml_column__test_yaml_column_permitted_classes_are_consumed_by_safe_load`: L96 assert_nothing_raised
+- `coders__yaml_column__test_yaml_column_permitted_classes_option`: L120 assert_nothing_raised
+- `coders__yaml_column__test_yaml_column_unsafe_load_option`: L134 assert_nothing_raised
+- `connection_adapters__connection_handler__test_remove_connection_should_not_remove_parent`: L330 refute_nil, L331 assert_same
+- `connection_adapters__connection_handler__test_retrieve_connection`: L259 assert
+- `connection_adapters__connection_handler__test_retrieve_connection_pool`: L271 refute_nil
+- `connection_adapters__connection_handlers_multi_db__test_retrieve_connection`: L330 assert, L331 assert
+- `connection_adapters__connection_handlers_multi_db__test_retrieve_connection_pool`: L352 refute_nil, L353 refute_nil
+- `connection_adapters__connection_handlers_multi_pool_config__test_connected`: L90 assert, L91 assert, L92 refute
+- `connection_adapters__connection_handlers_multi_pool_config__test_remove_connection`: L66 assert_nil, L67 refute_nil
+- `connection_adapters__connection_handlers_sharding_db__test_sharding_separation`: L455 assert, L461 refute, L467 refute, L468 assert
+- `connection_adapters__standalone_connection__test_database_version_with_null_pool`: L22 assert_nothing_raised
+- `connection_handling__test_with_connection_is_reentrant`: L102 assert_same, L103 assert_same, L107 assert_predicate, L108 assert_same, L95 assert_predicate, L98 assert_same, L99 assert_same
+- `connection_handling__test_with_connection_use_the_already_leased_connection_if_available`: L82 assert_predicate, L85 assert_same, L86 assert_same, L89 assert_predicate, L90 assert_same
+- `connection_management__test_active_connections_are_not_cleared_on_body_close_during_transaction`: L29 assert, L30 assert, L70 assert
+- `connection_management__test_connections_are_cleared_after_body_close`: L29 assert, L30 assert, L50 refute
+- `connection_management__test_connections_are_cleared_even_if_inside_a_non_joinable_transaction`: L29 assert, L30 assert, L56 assert, L57 assert, L60 refute
+- `connection_management__test_doesn_t_clear_active_connections_when_running_in_a_test_case`: L115 assert, L29 assert, L30 assert
+- `connection_pool__test_active_connection`: L780 refute_predicate, L781 assert, L782 assert_predicate, L784 refute_predicate
+- `connection_pool__test_active_connection_in_use`: L120 refute_predicate, L123 assert_predicate, L127 refute_predicate
+- `connection_pool__test_automatic_activation`: L393 refute_predicate, L398 refute_predicate, L404 assert_predicate, L411 assert_predicate, L416 refute_predicate, L423 assert_predicate
+- `connection_pool__test_automatic_reconnect_restores_after_disconnect`: L941 assert, L942 assert, L945 assert
+- `connection_pool__test_bang_versions_of_disconnect_and_clear_reloadable_connections_if_unable_to_acquire_all_connections_proceed_anyway`: L1317 refute_predicate, L1327 refute_predicate
+- `connection_pool__test_checkout_after_close`: L53 assert_predicate, L56 refute_predicate, L58 assert_predicate
+- `connection_pool__test_checkout_behavior`: L790 refute_nil, L795 refute_nil, L803 assert
+- `connection_pool__test_disconnect_and_clear_reloadable_connections_are_able_to_preempt_other_waiting_threads_2`: L1782 assert
+- `connection_pool__test_disconnect_and_clear_reloadable_connections_attempt_to_wait_for_threads_to_return_their_conns_2`: L2147 assert_nil, L2150 assert_predicate
+- `connection_pool__test_keepalive_notices_problems` (postgres): L678 assert_predicate, L688 assert_same, L694 assert_same, L695 assert_predicate, L696 refute_predicate, L702 refute_predicate, L707 refute_same, L708 assert_predicate, L709 assert_predicate
+- `connection_pool__test_pin_connection_always_returns_the_same_connection`: L1484 refute_predicate, L1488 refute_predicate, L1489 assert_same, L1490 assert_predicate, L1492 assert_same, L1495 refute_predicate, L1496 assert_same
+- `connection_pool__test_pin_connection_connected`: L1502 refute_predicate, L1504 assert_predicate, L1509 refute_predicate, L1510 assert_same, L1511 assert_predicate
+- `connection_pool__test_pin_connection_opens_a_transaction`: L1526 assert_instance_of, L1528 assert_instance_of, L1530 assert_instance_of
+- `connection_pool__test_public_connections_access_threadsafe`: L1456 refute_nil
+- `connection_pool__test_removing_releases_latch_2`: L1887 assert_respond_to
+- `connection_pool__test_sets_pool_schema_reflection`: L1151 assert, L1154 refute, L1157 assert
+- `dirty__test_attribute_changed_doesn_t_compute_in_place_changes_for_unrelated_attributes`: L763 assert_predicate
+- `dirty__test_attribute_will_change_doesn_t_try_to_save_non_persistable_attributes`: L775 assert_predicate, L776 assert
+- `dirty__test_field_named_field`: L615 assert_nothing_raised
+- `dirty__test_virtual_attribute_will_change`: L330 assert_predicate
+- `dirty__test_virtual_attributes_are_not_written_with_partial_writes_off`: L789 assert, L793 assert
+- `dup__test_dup_validity_is_independent`: L159 assert_predicate, L163 assert_predicate, L164 assert_predicate
+- `dup__test_dup_without_primary_key`: L184 assert_nothing_raised
+- `encryption__contexts__test_without_encryption_doesn_t_raise_on_binary_encoded_data`: L65 assert_nothing_raised
+- `encryption__encryptable_record__test_by_default_it_s_case_sensitive`: L221 assert, L222 refute
+- `encryption__encryptable_record__test_can_compress_data_with_custom_compressor`: L425 assert
+- `encryption__encryptable_record__test_encryption_schemes_are_resolved_when_used_not_when_declared`: L400 assert_predicate
+- `encryption__encryptable_record__test_track_previous_changes_properly_for_encrypted_attributes`: L316 refute, L319 assert_predicate
+- `encryption__encryptable_record__test_when_downcase_true_it_creates_content_downcased`: L234 assert
+- `encryption__encryptable_record__test_when_using_downcase_true_it_ignores_case_since_everything_will_be_downcase`: L227 assert, L228 assert, L229 assert
+- `encryption__encryptable_record_api__test_encrypt_won_t_fail_for_classes_without_attributes_to_encrypt`: L30 assert_nothing_raised
+- `encryption__extended_deterministic_queries__test_find_or_create_by_works`: L36 assert, L39 assert
+- `encryption__extended_deterministic_queries__test_finds_records_when_data_is_encrypted`: L20 assert, L21 assert
+- `encryption__extended_deterministic_queries__test_finds_records_when_data_is_unencrypted`: L14 assert, L15 assert
+- `encryption__extended_deterministic_queries__test_if_support_unencrypted_data_config_is_disabled_but_support_unencrypted_data_is_opted_in_at_an_attribute_level_can_find_encrypted_data`: L94 assert, L95 assert
+- `encryption__extended_deterministic_queries__test_if_support_unencrypted_data_config_is_disabled_but_support_unencrypted_data_is_opted_in_at_an_attribute_level_can_find_unencrypted_data`: L86 assert, L87 assert
+- `encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_in_at_the_attribute_level_can_find_encrypted_data`: L79 assert, L80 assert
+- `encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_in_at_the_attribute_level_can_find_unencrypted_data`: L73 assert, L74 assert
+- `encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_out_at_the_attribute_level_can_find_encrypted_data`: L67 assert, L68 assert
+- `encryption__extended_deterministic_queries__test_works_well_with_downcased_attributes`: L26 assert
+- `encryption__extended_deterministic_queries__test_works_well_with_string_attribute_names`: L31 assert
+- `encryption__uniqueness_validations__test_uniqueness_validations_do_not_work_when_mixing_encrypted_an_unencrypted_data_and_unencrypted_data_is_opted_out_per_attribute`: L28 assert_nothing_raised
+- `enum__test_can_use_id_as_a_value_with_a_prefix_or_suffix`: L573 assert_nothing_raised
+- `enum__test_declare_multiple_enums_with_prefix_true`: L722 assert_respond_to, L723 assert_respond_to
+- `enum__test_declare_multiple_enums_with_suffix_true`: L736 assert_respond_to, L737 assert_respond_to
+- `enum__test_enum_methods_with_custom_suffix_defined`: L782 assert_respond_to, L783 assert_respond_to, L784 assert_respond_to, L786 assert_respond_to, L787 assert_respond_to, L788 assert_respond_to, L790 assert_respond_to, L791 assert_respond_to, L792 assert_respond_to
+- `enum__test_query_state_by_predicate_with_prefix_2`: L923 assert_respond_to
+- `enum__test_query_state_by_predicate_with_suffix`: L935 assert_respond_to, L936 assert_respond_to
+- `enum__test_scopes_are_named_like_methods`: L975 assert_respond_to, L976 assert_respond_to
+- `finder__test_bind_variables_with_quotes`: L1643 assert
+- `finder__test_named_bind_variables_with_quotes`: L1648 assert
+- `fixtures__test_does_not_raise_if_no_fk_violations`: L934 assert_nothing_raised
+- `fixtures__test_empty_yaml_fixture`: L523 refute_nil
+- `fixtures__test_empty_yaml_fixture_with_a_comment_in_it`: L527 refute_nil
+- `fixtures__test_fixtures_are_set_up_with_database_env_variable`: L612 assert, L618 assert_predicate
+- `fixtures__test_multiple_clean_fixtures`: L371 assert_nothing_raised, L372 assert_kind_of, L373 assert_kind_of
+- `fixtures__test_omap_fixtures`: L572 assert_nothing_raised
+- `fixtures__test_resolves_enums_in_sti_subclasses`: L1488 assert_predicate, L1489 assert_predicate, L1490 assert_predicate
+- `fixtures__test_this_should_run_cleanly`: L1225 assert
+- `inheritance__test_new_with_complex_inheritance`: L367 assert_nothing_raised
+- `instrumentation__test_payload_connection_with_query_cache_disabled`: L139 refute_empty, L139 refute_nil
+- `json_shared_test_cases__test_pretty_print`: L279 assert
+- `migration__compatibility__test_add_reference_on_6_0` (postgres): L483 assert_predicate
+- `migration__compatibility__test_legacy_migrations_not_raise_exception_on_reverting_transaction`: L225 assert_nothing_raised
+- `migration__compatibility__test_references_on_create_table_on_6_0` (postgres): L379 assert_predicate
+- `migration__logger__test_migration_should_be_run_without_logger`: L34 assert_nothing_raised
+- `migrator__test_relative_migrations`: L138 assert
+- `multiple_db__test_associations_should_work_when_model_has_no_connection`: L107 assert_nothing_raised
+- `multiple_db__test_connected`: L18 refute_nil, L19 refute_nil
+- `multiple_db__test_connection`: L95 assert_same, L96 refute_same
+- `nested_attributes__test_has_many`: L1262 refute, L1266 assert, L1270 assert
+- `nested_attributes__test_has_one`: L1274 refute, L1278 assert, L1282 assert
+- `nested_attributes__test_should_not_assign_destroy_key_to_a_record`: L769 assert_nothing_raised
+- `nested_attributes__test_should_not_remove_scheduled_destroys_when_loading_association`: L720 assert_predicate
+- `primary_class__test_application_record_is_used_if_no_primary_class_is_set`: L26 assert_predicate, L27 assert_predicate, L28 assert_predicate
+- `primary_class__test_primary_abstract_class_is_used_over_application_record_if_set`: L66 assert_predicate, L67 assert_predicate, L68 assert_predicate, L70 refute_predicate, L71 refute_predicate, L72 assert_predicate, L74 assert_predicate, L75 refute_predicate, L76 refute_predicate
+- `primary_class__test_primary_class_and_primary_abstract_class_behavior`: L37 assert_predicate, L38 assert_predicate, L39 assert_predicate, L41 refute_predicate, L42 refute_predicate, L43 assert_predicate, L45 assert_predicate, L46 refute_predicate, L47 refute_predicate
+- `primary_class__test_setting_primary_abstract_class_explicitly_wins_over_application_record_set_implicitly`: L85 assert_predicate, L86 assert_predicate, L87 assert_predicate, L91 assert_predicate, L92 assert_predicate, L93 assert_predicate, L95 refute_predicate, L96 refute_predicate, L97 assert_predicate
+- `primary_keys__test_primary_key_values_present`: L275 assert_predicate, L277 refute_predicate, L278 refute_predicate
+- `primary_keys__test_primary_key_values_present_for_a_composite_pk_model`: L505 assert_predicate, L507 refute_predicate, L508 refute_predicate, L509 refute_predicate, L510 refute_predicate, L511 refute_predicate
+- `reaper__test_connection_pool_starts_reaper`: L105 assert_predicate, L110 refute_predicate
+- `reaper__test_discard_pool_does_not_kill_thread_when_other_pools_remain`: L238 assert, L242 assert
+- `reaper__test_discard_pool_kills_reaper_thread_when_no_pools_remain`: L225 assert, L229 refute
+- `reaper__test_discard_pool_removes_pool_from_registry`: L209 assert, L215 assert
+- `reaper__test_nil_time`: L57 refute, L60 refute
+- `reaper__test_pool_has_reaper`: L85 assert
+- `reaper__test_reap_flush_on_discarded_pool`: L141 assert_nothing_raised
+- `reaper__test_reaper_does_not_reap_discarded_connection_pools`: L199 refute, L200 assert
+- `reaper__test_reaper_works_after_pool_discard`: L123 assert_predicate, L128 refute_predicate
+- `reaper__test_some_time`: L67 refute, L74 assert, L75 assert
+- `reflection__test_reflection_klass_for_nested_class_name`: L140 assert_nothing_raised
+- `relation__mutation__test_none`: L124 assert_predicate, L125 assert_predicate
+- `relation__test_eager_load_values`: L155 assert_predicate
+- `relation__test_empty_eager_loading`: L149 refute_predicate
+- `relation__test_empty_scope`: L132 assert_predicate, L135 assert_predicate, L137 refute_predicate, L138 refute_predicate
+- `relation__test_skip_preloading_after_arel_has_been_generated`: L450 assert_nothing_raised
+- `relations__test_doesnt_add_having_values_if_options_are_blank`: L1867 assert_empty, L1870 assert_empty
+- `relations__test_dynamic_finder`: L63 assert_respond_to
+- `relations__test_respond_to_dynamic_finders`: L609 assert_respond_to, L609#1 assert_respond_to
+- `relations__test_reverse_arel_assoc_order_with_multiargument_function`: L347 assert_nothing_raised
+- `relations__test_to_xml`: L88 assert_nothing_raised, L89 assert_nothing_raised
+- `reserved_word__test_change_columns`: L71 assert_nothing_raised, L72 assert_nothing_raised, L73 assert_nothing_raised
+- `reserved_word__test_rename_tables`: L67 assert_nothing_raised
+- `sanitize__test_disallow_raw_sql_with_unknown_attribute_sql_literal`: L128 assert_nothing_raised
+- `scoping__named_scoping__test_scope_should_respond_to_own_methods_and_methods_of_the_proxy`: L73 assert_respond_to, L74 assert_respond_to, L75 assert_respond_to
+- `scoping__named_scoping__test_scoped_are_lazy_loaded_if_table_still_does_not_exist`: L581 assert_nothing_raised
+- `secure_token__test_generating_token_on_initialize_is_skipped_if_column_was_not_selected`: L57 assert_nothing_raised
+- `signed_id__test_signed_id_verifier_behaves_as_class_attribute`: L222 assert_same, L223 assert_same, L227 refute_same, L228 assert_same
+- `signed_id__test_signed_id_verifier_is_activerecord_message_verifiers_active_record_signed_id_by_default`: L205 assert_same
+- `strict_loading__test_default_mode_can_be_changed_globally`: L122 assert_predicate
+- `strict_loading__test_default_mode_is_all`: L113 assert_predicate
+- `strict_loading__test_eager_load_audit_logs_are_strict_loading_because_it_is_strict_loading_by_default`: L436 refute_predicate, L437 assert_predicate, L438 assert
+- `strict_loading__test_eager_load_audit_logs_are_strict_loading_because_parent_is_strict_loading`: L417 assert_predicate, L418 assert, L422 refute_predicate, L423 assert
+- `strict_loading__test_eager_load_audit_logs_are_strict_loading_because_parent_is_strict_loading_in_hm_relation`: L401 assert, L405 assert
+- `strict_loading__test_preload_audit_logs_are_strict_loading_because_it_is_strict_loading_by_default`: L387 refute_predicate, L388 assert
+- `strict_loading__test_preload_audit_logs_are_strict_loading_because_parent_is_strict_loading`: L373 assert_predicate, L374 assert
+- `strict_loading__test_strict_loading_2`: L126 refute, L127 assert_predicate
+- `strict_loading__test_strict_loading_by_default`: L132 assert_predicate, L133 refute
+- `strict_loading__test_strict_loading_by_default_can_be_set_per_model`: L148 assert_predicate, L149 refute_predicate
+- `strict_loading__test_strict_loading_can_be_turned_off_on_an_association_in_a_model_with_strict_loading_on`: L493 assert_nothing_raised
+- `strict_loading__test_strict_loading_is_ignored_in_validation_context`: L191 assert_predicate, L193 assert_nothing_raised
+- `strict_loading__test_strict_loading_n_plus_one_only_mode_does_not_eager_load_child_associations`: L104 refute_predicate, L106 assert_nothing_raised
+- `strict_loading__test_strict_loading_on_build_is_ignored`: L222 assert_nothing_raised
+- `strict_loading__test_strict_loading_on_concat_is_ignored`: L213 assert_nothing_raised
+- `strict_loading__test_strict_loading_on_writer_is_ignored`: L231 assert_nothing_raised
+- `strict_loading__test_strict_loading_with_has_one_through_does_not_prevent_creation_of_association`: L339 assert_nothing_raised
+- `strict_loading__test_strict_loading_with_new_record_on_build_is_ignored`: L249 assert_nothing_raised
+- `strict_loading__test_strict_loading_with_new_record_on_concat_is_ignored`: L240 assert_nothing_raised
+- `strict_loading__test_strict_loading_with_new_record_on_writer_is_ignored`: L258 assert_nothing_raised
+- `strict_loading__test_strict_loading_with_reflection_is_ignored_in_validation_context`: L202 assert_predicate
+- `structured_event_subscriber__test_strict_loding_violation`: L28 assert
+- `tasks__database_tasks__test_charset_current`: L1498 assert
+- `tasks__database_tasks__test_check_schema_file`: L1688 assert
+- `tasks__database_tasks__test_collation_current`: L1531 assert
+- `tasks__database_tasks__test_creates_current_environment_database`: L582 assert
+- `tasks__database_tasks__test_creates_current_environment_database_2`: L49 assert
+- `tasks__database_tasks__test_creates_current_environment_database_with_url`: L596 assert
+- `tasks__database_tasks__test_creates_current_environment_database_with_url_2`: L49 assert
+- `tasks__database_tasks__test_creates_development_database_without_test_database_when_skip_test_database`: L49 assert
+- `tasks__database_tasks__test_creates_test_and_development_databases_when_env_was_not_specified`: L49 assert
+- `tasks__database_tasks__test_creates_test_and_development_databases_when_env_was_not_specified_2`: L49 assert
+- `tasks__database_tasks__test_creates_test_and_development_databases_when_rails_env_is_development`: L49 assert
+- `tasks__database_tasks__test_creates_test_and_development_databases_when_rails_env_is_development_2`: L49 assert
+- `tasks__database_tasks__test_drops_current_environment_database`: L888 assert
+- `tasks__database_tasks__test_drops_current_environment_database_2`: L49 assert
+- `tasks__database_tasks__test_drops_current_environment_database_with_url`: L902 assert
+- `tasks__database_tasks__test_drops_current_environment_database_with_url_2`: L49 assert
+- `tasks__database_tasks__test_drops_test_and_development_databases_when_env_was_not_specified`: L49 assert
+- `tasks__database_tasks__test_drops_test_and_development_databases_when_env_was_not_specified_2`: L49 assert
+- `tasks__database_tasks__test_drops_testand_development_databases_when_rails_env_is_development`: L49 assert
+- `tasks__database_tasks__test_drops_testand_development_databases_when_rails_env_is_development_2`: L49 assert
+- `tasks__database_tasks__test_establishes_connection_for_the_given_environments`: L669 assert
+- `tasks__database_tasks__test_establishes_connection_for_the_given_environments_config`: L772 assert
+- `tasks__database_tasks__test_purge_all_local_configurations`: L1305 assert
+- `tasks__database_tasks__test_purges_current_environment_database`: L1285 assert, L1290 assert
+- `tasks__database_tasks__test_truncate_all_databases_for_environment`: L49 assert
+- `tasks__database_tasks__test_truncate_all_databases_with_url_for_environment`: L49 assert
+- `tasks__database_tasks__test_truncate_all_development_databases_when_env_is_development`: L49 assert
+- `tasks__database_tasks__test_truncate_all_development_databases_when_env_is_not_specified`: L49 assert
+- `token_for__test_finds_record_through_subclass` (postgres): L122 assert_instance_of
+- `transactions__test_rollback_dirty_changes_even_with_raise_during_rollback_removes_from_pool`: L245 refute, L246 refute
+- `transactions__test_successful_with_return_outside_inner_transaction`: L471 assert, L473 assert_predicate, L474 refute_predicate
+- `transactions__test_transaction_does_not_apply_default_scope`: L228 refute_nil
+- `type__type_map__test_default_type`: L11 assert_kind_of
+- `type__type_map__test_parent_fallback_for_default_type`: L150 assert_kind_of
+- `validations__i18n_validation__test_validates_associated_on_generated_message_name`: L64 assert
+- `validations__i18n_validation__test_validates_uniqueness_of_on_generated_message_name`: L54 assert
+- `validations__test_validates_acceptance_of_with_non_existent_table`: L135 assert_nothing_raised
+- `yaml_serialization__test_active_record_relation_serialization`: L48 assert_nothing_raised
+- `yaml_serialization__test_to_yaml_with_time_with_zone_should_not_raise_exception`: L15 assert_nothing_raised
+
+## Assertions left out
+
+- `multiple_db__test_count_on_custom_connection` L101 assert_equal: a model has no connection of its own; the query names its database
+- `multiple_db__test_count_on_custom_connection` L102 refute_equal: a model has no connection of its own; the query names its database
+- `relation__test_initialize_single_values` L33 assert_predicate: frozen: the reader returns a copy
+- `relation__test_multi_value_initialize` L40 assert_equal: part of the query's type, not a value it holds
+- `relation__test_multi_value_initialize` L41 assert_predicate: frozen: the reader returns a copy
+- `relation__test_multi_values_deduplication_with_merge` L59 assert_equal: part of the query's type, not a value it holds
+- `relation__test_multi_values_deduplication_with_merge` L60 assert_equal: part of the query's type, not a value it holds

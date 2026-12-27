@@ -1,0 +1,13 @@
+warning: unused import: `loco_orm::prelude::*`
+ --> tests/ui/scoping__relation_scoping__test_scoping_is_correctly_restored.rs:5:5
+  |
+5 | use loco_orm::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no associated function or constant named `current_scope` found for struct `loco_orm_conformance::ar::assoc::t3::Comment` in the current scope
+ --> tests/ui/scoping__relation_scoping__test_scoping_is_correctly_restored.rs:9:22
+  |
+9 |     let _ = Comment::current_scope();
+  |                      ^^^^^^^^^^^^^ associated function or constant not found in `loco_orm_conformance::ar::assoc::t3::Comment`

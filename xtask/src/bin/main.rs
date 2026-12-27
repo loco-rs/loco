@@ -2,7 +2,7 @@ use std::{env, path::PathBuf};
 
 use cargo_metadata::{semver::Version, MetadataCommand, Package};
 use clap::{ArgAction::SetTrue, Parser, Subcommand};
-use xtask::versions;
+use xtask::{agent_skill::snippets, versions};
 
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
@@ -35,6 +35,18 @@ enum Commands {
         /// Fail if the committed skill is stale instead of rewriting it.
         #[arg(long, action = SetTrue)]
         check: bool,
+    },
+    /// Compile an import of every type, trait, function, macro, constant and
+    /// variant the committed indexes list. See `xtask::agent_skill::imports`.
+    AgentSkillImports,
+    /// Compile every Rust snippet of the skill in a new app. See
+    /// `xtask::agent_skill::snippets`.
+    AgentSkillSnippets,
+    /// Compile every Rust snippet of the website's docs in a new app. See
+    /// `xtask::agent_skill::snippets`.
+    DocsSnippets {
+        /// Only the pages whose path contains this.
+        page: Option<String>,
     },
     /// Measure whether an agent writes idiomatic Loco. See `xtask::eval`.
     Eval {
@@ -104,6 +116,18 @@ fn main() -> eyre::Result<()> {
         Commands::AgentSkill { check } => {
             xtask::agent_skill::run(&project_dir, check)?;
             xtask::CmdExit::ok_with_message("agent-skill ok")
+        }
+        Commands::AgentSkillImports => {
+            xtask::agent_skill::imports::check(&project_dir)?;
+            xtask::CmdExit::ok_with_message("every indexed path can be imported")
+        }
+        Commands::AgentSkillSnippets => {
+            snippets::check(&project_dir, &snippets::SKILL, None)?;
+            xtask::CmdExit::ok_with_message("every snippet compiles in a new app")
+        }
+        Commands::DocsSnippets { page } => {
+            snippets::check(&project_dir, &snippets::DOCS, page.as_deref())?;
+            xtask::CmdExit::ok_with_message("every docs snippet compiles in a new app")
         }
         Commands::Eval {
             list,

@@ -1,0 +1,5 @@
+error[E0599]: no method named `if_not_exists` found for mutable reference `&mut ColumnBuilder` in the current scope
+  --> tests/ui/mig_migration__change_table__test_add_column_with_if_not_exists_raises_error.rs:12:30
+   |
+12 |         t.string("nickname").if_not_exists();
+   |                              ^^^^^^^^^^^^^ method not found in `&mut ColumnBuilder`

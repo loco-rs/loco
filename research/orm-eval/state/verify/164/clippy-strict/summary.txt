@@ -1,0 +1,7 @@
+2026-12-18T09:29:15Z part clippy start (V5 split into tracked parts, each under the 2h task limit)
+2026-12-18T09:30:22Z   - clippy loco-orm --all-features rc=0
+2026-12-18T09:33:57Z   - clippy loco-orm-conformance rc=0
+2026-12-18T09:34:59Z   - clippy loco-rs rc=0
+2026-12-18T09:35:05Z   - clippy loco-gen rc=0
+2026-12-18T09:35:06Z   - clippy loco-gen --all-features rc=0
+2026-12-18T09:35:06Z part clippy end

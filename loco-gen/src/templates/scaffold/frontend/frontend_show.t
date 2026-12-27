@@ -30,13 +30,15 @@ export function Show() {
 
   return (
     <div>
-      <h1>{data.{{ title_field_name }}}</h1>
+      <h1>{% for f in fields %}{% if f.field_name == title_field_name %}{% raw %}{{% endraw %}{% if f.json_text %}JSON.stringify(data.{{ f.field_name }}){% elif f.input_kind == "checkbox" %}String(data.{{ f.field_name }}){% else %}data.{{ f.field_name }}{% if f.nullable %} ?? "—"{% endif %}{% endif %}}{% endif %}{% endfor %}</h1>
       <dl>
 {%- for f in fields %}
 {%- if f.field_name != title_field_name %}
         <dt>{{ f.label }}</dt>
 {%- if f.input_kind == "checkbox" %}
         <dd>{{ "{" }}{% if f.nullable %}data.{{ f.field_name }} == null ? "—" : {% endif %}data.{{ f.field_name }} ? "Yes" : "No"}</dd>
+{%- elif f.json_text %}
+        <dd>{JSON.stringify(data.{{ f.field_name }})}</dd>
 {%- else %}
         <dd>{data.{{ f.field_name }}{% if f.nullable %} ?? "—"{% endif %}}</dd>
 {%- endif %}

@@ -1,0 +1,9 @@
+{
+  "set": "colleges",
+  "model_class": "College",
+  "table": "colleges",
+  "labels": {
+    "FIU": 1
+  },
+  "error": "ActiveRecord::StatementInvalid: Could not find table 'colleges'"
+}

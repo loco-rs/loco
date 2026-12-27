@@ -43,25 +43,27 @@ export function List() {
           </tr>
         </thead>
         <tbody>
-          {data?.items.map(({{ camel_singular }}) => (
-            <tr key={{ "{" }}{{ camel_singular }}.id}>
+          {data?.results.map((item) => (
+            <tr key={item.id}>
 {%- for f in fields %}
 {%- if f.field_name == title_field_name %}
               <td>
-                <Link to={`/{{ snake_plural }}/${{ "{" }}{{ camel_singular }}.id}`}>{{ "{" }}{{ camel_singular }}.{{ f.field_name }}}</Link>
+                <Link to={`/{{ snake_plural }}/${item.id}`}>{{ "{" }}{% if f.json_text %}JSON.stringify(item.{{ f.field_name }}){% elif f.input_kind == "checkbox" %}String(item.{{ f.field_name }}){% else %}item.{{ f.field_name }}{% if f.nullable %} ?? "—"{% endif %}{% endif %}}</Link>
               </td>
 {%- elif f.input_kind == "checkbox" %}
-              <td>{{ "{" }}{% if f.nullable %}{{ camel_singular }}.{{ f.field_name }} == null ? "—" : {% endif %}{{ camel_singular }}.{{ f.field_name }} ? "Yes" : "No"}</td>
+              <td>{{ "{" }}{% if f.nullable %}item.{{ f.field_name }} == null ? "—" : {% endif %}item.{{ f.field_name }} ? "Yes" : "No"}</td>
+{%- elif f.json_text %}
+              <td>{JSON.stringify(item.{{ f.field_name }})}</td>
 {%- else %}
-              <td>{{ "{" }}{{ camel_singular }}.{{ f.field_name }}}</td>
+              <td>{item.{{ f.field_name }}}</td>
 {%- endif %}
 {%- endfor %}
               <td>
-                <Link to={`/{{ snake_plural }}/${{ "{" }}{{ camel_singular }}.id}/edit`}>Edit</Link>{" "}
+                <Link to={`/{{ snake_plural }}/${item.id}/edit`}>Edit</Link>{" "}
                 <button
                   type="button"
                   disabled={remove{{ pascal_singular }}.isPending}
-                  onClick={() => remove{{ pascal_singular }}.mutate({{ camel_singular }}.id)}
+                  onClick={() => remove{{ pascal_singular }}.mutate(item.id)}
                 >
                   Delete
                 </button>

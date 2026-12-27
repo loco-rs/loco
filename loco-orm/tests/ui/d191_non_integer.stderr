@@ -1,0 +1,5 @@
+error: a `#[db_enum(int)]` discriminant is an integer literal that fits `i32`: `Reading = 2`
+ --> tests/ui/d191_non_integer.rs:5:14
+  |
+5 |     Unread = "zero",
+  |              ^^^^^^

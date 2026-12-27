@@ -1,0 +1,8 @@
+error[E0599]: no method named `clients` found for struct `Company` in the current scope
+  --> tests/ui/associations__has_many_associations__test_get_ids_for_loaded_associations.rs:20:16
+   |
+ 7 | pub struct Company {
+   | ------------------ method `clients` not found for this struct
+...
+20 |     let _ = co.clients().iter().map(|c| c.id).collect::<Vec<_>>();
+   |                ^^^^^^^ method not found in `Company`

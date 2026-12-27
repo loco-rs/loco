@@ -1,0 +1,1032 @@
+{
+  "file": "test/cases/validations/validates_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_defining_extra_default_keys_for_validates",
+      "class": "ValidatesTest",
+      "name": "test_defining_extra_default_keys_for_validates",
+      "line": 161,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 166,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title_confirmation",
+                  "type": {
+                    "__sym": "confirmation"
+                  },
+                  "message": "Y U NO CONFIRM",
+                  "full_message": "Title confirmation Y U NO CONFIRM"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 167,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Y U NO CONFIRM"
+          ],
+          "value": [
+            "Y U NO CONFIRM"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_allow_nil_shared_conditions",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_allow_nil_shared_conditions",
+      "line": 90,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_array",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_array",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "gender",
+                  "type": {
+                    "__sym": "inclusion"
+                  },
+                  "message": "is not included in the list",
+                  "full_message": "Gender is not included in the list"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is not included in the list"
+          ],
+          "value": [
+            "is not included in the list"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_attribute_specified_as_string",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_attribute_specified_as_string",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is not a number"
+          ],
+          "value": [
+            "is not a number"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_a_number"
+                  },
+                  "message": "is not a number",
+                  "full_message": "Title is not a number"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_built_in_validation",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_built_in_validation",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is not a number"
+          ],
+          "value": [
+            "is not a number"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "not_a_number"
+                  },
+                  "message": "is not a number",
+                  "full_message": "Title is not a number"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_built_in_validation_and_options",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_built_in_validation_and_options",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "my custom message"
+          ],
+          "value": [
+            "my custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "salary",
+                  "type": {
+                    "__sym": "not_a_number"
+                  },
+                  "message": "my custom message",
+                  "full_message": "Salary my custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_disabled_unknown_validator",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_disabled_unknown_validator",
+      "line": 134,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Unknown validator: 'UnknownValidator'"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_if_as_local_conditions",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_if_as_local_conditions",
+      "line": 64,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "can't be blank"
+          ],
+          "value": [
+            "can't be blank"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "karma",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Karma can't be blank"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_if_as_shared_conditions",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_if_as_shared_conditions",
+      "line": 71,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_included_validator",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_included_validator",
+      "line": 138,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Local validator"
+          ],
+          "value": [
+            "Local validator"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "PersonWithValidator",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Local validator",
+                  "full_message": "Title Local validator"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_included_validator_and_options",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_included_validator_and_options",
+      "line": 145,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Local validator please"
+          ],
+          "value": [
+            "Local validator please"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "PersonWithValidator",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Local validator please",
+                  "full_message": "Title Local validator please"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_included_validator_and_wildcard_shortcut",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_included_validator_and_wildcard_shortcut",
+      "line": 152,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "does not appear to be like Mr."
+          ],
+          "value": [
+            "does not appear to be like Mr."
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "PersonWithValidator",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": "does not appear to be like Mr.",
+                  "message": "does not appear to be like Mr.",
+                  "full_message": "Title does not appear to be like Mr."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_messages_empty",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_messages_empty",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "",
+                  "full_message": "Title "
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_namespaced_validator_class",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_namespaced_validator_class",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is not an email"
+          ],
+          "value": [
+            "is not an email"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "karma",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is not an email",
+                  "full_message": "Karma is not an email"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_range",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_range",
+      "line": 114,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "karma",
+                  "type": {
+                    "__sym": "too_short"
+                  },
+                  "message": "is too short (minimum is 6 characters)",
+                  "full_message": "Karma is too short (minimum is 6 characters)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is too short (minimum is 6 characters)"
+          ],
+          "value": [
+            "is too short (minimum is 6 characters)"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_regexp",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_regexp",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "karma",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is invalid",
+                  "full_message": "Karma is invalid"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is invalid"
+          ],
+          "value": [
+            "is invalid"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_unknown_validator",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_unknown_validator",
+      "line": 130,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Unknown validator: 'UnknownValidator'"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_unless_as_local_conditions",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_unless_as_local_conditions",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "can't be blank"
+          ],
+          "value": [
+            "can't be blank"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "karma",
+                  "type": {
+                    "__sym": "blank"
+                  },
+                  "message": "can't be blank",
+                  "full_message": "Karma can't be blank"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_unless_shared_conditions",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_unless_shared_conditions",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_validator_class",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_validator_class",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is not an email"
+          ],
+          "value": [
+            "is not an email"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "karma",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is not an email",
+                  "full_message": "Karma is not an email"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validates_test.rb::ValidatesTest#test_validates_with_validator_class_and_options",
+      "class": "ValidatesTest",
+      "name": "test_validates_with_validator_class_and_options",
+      "line": 123,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "my custom message"
+          ],
+          "value": [
+            "my custom message"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "karma",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "my custom message",
+                  "full_message": "Karma my custom message"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

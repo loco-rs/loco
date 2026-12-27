@@ -1,0 +1,5 @@
+error: expected a model type
+  --> tests/ui/associations_reflection__test_class_for_source_type.rs:22:85
+   |
+22 | #[has_many(tagged_posts: Post, through = taggings, source = taggable, source_type = "Post")]
+   |                                                                                     ^^^^^^

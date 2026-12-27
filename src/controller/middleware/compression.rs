@@ -5,16 +5,23 @@
 //! times and reducing bandwidth usage. The middleware configuration allows for
 //! enabling or disabling compression based on the application settings.
 //!
-//! The default `compression` feature builds gzip. Enable `compression-full`
-//! for brotli, deflate and zstd; the client's `Accept-Encoding` picks among
+//! gzip is always built. Enable the `compression-full` feature for brotli,
+//! deflate and zstd; the client's `Accept-Encoding` picks among
 //! what is built.
 
-use axum::Router as AXRouter;
+use axum::{extract::Request, response::Response, Router as AXRouter};
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
-#[cfg(feature = "compression")]
 use tower_http::compression::CompressionLayer;
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{self, Next, Step},
+        MiddlewareLayer,
+    },
+    Result,
+};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Compression {
@@ -37,19 +44,20 @@ impl MiddlewareLayer for Compression {
         serde_json::to_value(self)
     }
 
-    /// Applies the Compression middleware layer to the Axum router.
-    #[cfg(feature = "compression")]
-    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(CompressionLayer::new()))
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        Ok(Some(Box::new(Compress(CompressionLayer::new()))))
     }
 
-    /// Without the `compression` feature an enabled `compression` middleware
-    /// is a boot error rather than a silent no-op.
-    #[cfg(not(feature = "compression"))]
-    fn apply(&self, _app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Err(crate::Error::string(
-            "server.middlewares.compression is enabled but loco-rs was built without the \
-             `compression` feature",
-        ))
+    /// Applies the Compression middleware layer to the Axum router.
+    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+        steps::apply(self, app)
+    }
+}
+
+struct Compress(CompressionLayer);
+
+impl Step for Compress {
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(steps::through(&self.0, req, next))
     }
 }

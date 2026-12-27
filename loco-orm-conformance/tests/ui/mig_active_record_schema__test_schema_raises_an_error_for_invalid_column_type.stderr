@@ -1,0 +1,5 @@
+error[E0599]: no method named `unknown` found for mutable reference `&mut TableBuilder` in the current scope
+ --> tests/ui/mig_active_record_schema__test_schema_raises_an_error_for_invalid_column_type.rs:9:11
+  |
+9 |         t.unknown("color");
+  |           ^^^^^^^ method not found in `&mut TableBuilder`

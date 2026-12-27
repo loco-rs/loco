@@ -1,0 +1,1327 @@
+{
+  "file": "test/cases/encryption/extended_deterministic_queries_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_Finds_records_when_data_is_encrypted",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_Finds_records_when_data_is_encrypted",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBook",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.322300Z",
+              "updated_at": "2026-12-23T10:08:27.322300Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "EncryptedBook Create",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "2026-12-23 10:08:27.322300",
+                "2026-12-23 10:08:27.322300"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBook Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBook",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.322300Z",
+              "updated_at": "2026-12-23T10:08:27.322300Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE (id > 0) AND \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBook Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_Finds_records_when_data_is_unencrypted",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_Finds_records_when_data_is_unencrypted",
+      "line": 12,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBook",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.236519Z",
+              "updated_at": "2026-12-23T10:08:27.236519Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "UnencryptedBook Create",
+              "binds": [
+                "Dune",
+                "2026-12-23 10:08:27.236519",
+                "2026-12-23 10:08:27.236519"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBook Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBook",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.236519Z",
+              "updated_at": "2026-12-23T10:08:27.236519Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE (id > 0) AND \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBook Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_If_support_unencrypted_data_is_opted_in_at_the_attribute_level,_can_find_encrypted_data",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_If_support_unencrypted_data_is_opted_in_at_the_attribute_level,_can_find_encrypted_data",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBookWithUnencryptedDataOptedIn",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.061066Z",
+              "updated_at": "2026-12-23T10:08:27.061066Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "EncryptedBook Create",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "2026-12-23 10:08:27.061066",
+                "2026-12-23 10:08:27.061066"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBookWithUnencryptedDataOptedIn Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBookWithUnencryptedDataOptedIn",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.061066Z",
+              "updated_at": "2026-12-23T10:08:27.061066Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE (id > 0) AND \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBookWithUnencryptedDataOptedIn Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_If_support_unencrypted_data_is_opted_in_at_the_attribute_level,_can_find_unencrypted_data",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_If_support_unencrypted_data_is_opted_in_at_the_attribute_level,_can_find_unencrypted_data",
+      "line": 71,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBookWithUnencryptedDataOptedIn",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:26.773610Z",
+              "updated_at": "2026-12-23T10:08:26.773610Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "UnencryptedBook Create",
+              "binds": [
+                "Dune",
+                "2026-12-23 10:08:26.773610",
+                "2026-12-23 10:08:26.773610"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBookWithUnencryptedDataOptedIn Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBookWithUnencryptedDataOptedIn",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:26.773610Z",
+              "updated_at": "2026-12-23T10:08:26.773610Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE (id > 0) AND \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBookWithUnencryptedDataOptedIn Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2,
+      "schema_queries_volatile": true
+    },
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_If_support_unencrypted_data_is_opted_out_at_the_attribute_level,_can_find_encrypted_data",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_If_support_unencrypted_data_is_opted_out_at_the_attribute_level,_can_find_encrypted_data",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBookWithUnencryptedDataOptedOut",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.158310Z",
+              "updated_at": "2026-12-23T10:08:27.158310Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "EncryptedBook Create",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "2026-12-23 10:08:27.158310",
+                "2026-12-23 10:08:27.158310"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithUnencryptedDataOptedOut Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBookWithUnencryptedDataOptedOut",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.158310Z",
+              "updated_at": "2026-12-23T10:08:27.158310Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE (id > 0) AND \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithUnencryptedDataOptedOut Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_If_support_unencrypted_data_is_opted_out_at_the_attribute_level,_cannot_find_unencrypted_data",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_If_support_unencrypted_data_is_opted_out_at_the_attribute_level,_cannot_find_unencrypted_data",
+      "line": 59,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "UnencryptedBook Create",
+              "binds": [
+                "Dune",
+                "2026-12-23 10:08:27.535741",
+                "2026-12-23 10:08:27.535741"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithUnencryptedDataOptedOut Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE (id > 0) AND \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithUnencryptedDataOptedOut Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_Works_well_with_downcased_attributes",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_Works_well_with_downcased_attributes",
+      "line": 24,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBookWithDowncaseName",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.020573Z",
+              "updated_at": "2026-12-23T10:08:27.020573Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithDowncaseName Exists?",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = $1 LIMIT $2",
+              "name": "EncryptedBookWithDowncaseName Exists?",
+              "binds": [
+                "dune",
+                1
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "EncryptedBookWithDowncaseName Create",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                "2026-12-23 10:08:27.020573",
+                "2026-12-23 10:08:27.020573"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBookWithDowncaseName Load",
+              "binds": [
+                "{\"p\":\"Yq9W9w==\",\"h\":{\"iv\":\"2+OOSfixliKH48jq\",\"at\":\"tgIYMVOanCKUUN+OW2vfuQ==\"}}",
+                "dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_Works_well_with_string_attribute_names",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_Works_well_with_string_attribute_names",
+      "line": 29,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBook",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:26.909959Z",
+              "updated_at": "2026-12-23T10:08:26.909959Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "UnencryptedBook Create",
+              "binds": [
+                "Dune",
+                "2026-12-23 10:08:26.909959",
+                "2026-12-23 10:08:26.909959"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBook Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_does_not_mutate_arguments",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_does_not_mutate_arguments",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Dune",
+          "value": "Dune",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBook Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Dune",
+          "value": "Dune",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_exists?(...)_works",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_exists?(...)_works",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "EncryptedBook Create",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "2026-12-23 10:08:27.407814",
+                "2026-12-23 10:08:27.407814"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBook Exists?",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_find_or_create_by_works",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_find_or_create_by_works",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBook",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.112017Z",
+              "updated_at": "2026-12-23T10:08:27.112017Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBook Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "EncryptedBook Create",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "2026-12-23 10:08:27.112017",
+                "2026-12-23 10:08:27.112017"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBook Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBook",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.112017Z",
+              "updated_at": "2026-12-23T10:08:27.112017Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBook Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBook Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_if_support_unencrypted_data_config_is_disabled,_but_support_unencrypted_data_is_opted_in_at_an_attribute_level,_can_find_encrypted_data",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_if_support_unencrypted_data_config_is_disabled,_but_support_unencrypted_data_is_opted_in_at_an_attribute_level,_can_find_encrypted_data",
+      "line": 91,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 92,
+          "value": {
+            "__record": "EncryptedBookWithUnencryptedDataOptedIn",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.491915Z",
+              "updated_at": "2026-12-23T10:08:27.491915Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "EncryptedBook Create",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "2026-12-23 10:08:27.491915",
+                "2026-12-23 10:08:27.491915"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBookWithUnencryptedDataOptedIn Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 92,
+          "value": {
+            "__record": "EncryptedBookWithUnencryptedDataOptedIn",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.491915Z",
+              "updated_at": "2026-12-23T10:08:27.491915Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE (id > 0) AND \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBookWithUnencryptedDataOptedIn Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0,
+      "schema_queries_volatile": true
+    },
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_if_support_unencrypted_data_config_is_disabled,_but_support_unencrypted_data_is_opted_in_at_an_attribute_level,_can_find_unencrypted_data",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_if_support_unencrypted_data_config_is_disabled,_but_support_unencrypted_data_is_opted_in_at_an_attribute_level,_can_find_unencrypted_data",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 84,
+          "value": {
+            "__record": "EncryptedBookWithUnencryptedDataOptedIn",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.280976Z",
+              "updated_at": "2026-12-23T10:08:27.280976Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "UnencryptedBook Create",
+              "binds": [
+                "Dune",
+                "2026-12-23 10:08:27.280976",
+                "2026-12-23 10:08:27.280976"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBookWithUnencryptedDataOptedIn Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 84,
+          "value": {
+            "__record": "EncryptedBookWithUnencryptedDataOptedIn",
+            "attributes": {
+              "id": 1,
+              "author_id": null,
+              "format": null,
+              "name": "Dune",
+              "original_name": null,
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T10:08:27.280976Z",
+              "updated_at": "2026-12-23T10:08:27.280976Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE (id > 0) AND \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBookWithUnencryptedDataOptedIn Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/extended_deterministic_queries_test.rb::ActiveRecord::Encryption::ExtendedDeterministicQueriesTest#test_where(...).first_or_create_works",
+      "class": "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest",
+      "name": "test_where(...).first_or_create_works",
+      "line": 49,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) ORDER BY \"encrypted_books\".\"id\" ASC LIMIT $3",
+              "name": "EncryptedBook Load",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"encrypted_books\" (\"name\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "EncryptedBook Create",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "2026-12-23 10:08:27.363821",
+                "2026-12-23 10:08:27.363821"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1 AS one FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" IN ($1, $2) LIMIT $3",
+              "name": "EncryptedBook Exists?",
+              "binds": [
+                "{\"p\":\"DIohhw==\",\"h\":{\"iv\":\"wEPaDcJP3VNIxaiz\",\"at\":\"X7+2xvvcu1k1if6Dy28Esw==\"}}",
+                "Dune",
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

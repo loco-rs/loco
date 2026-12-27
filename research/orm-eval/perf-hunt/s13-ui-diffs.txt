@@ -1,0 +1,3225 @@
+### a3_widen_not_assignable.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32`; it cannot be compared with `Expr<(), f64, Nullable>`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32`; it cannot be compared with `Expr<(), f64, Nullable>`
+  --> tests/ui/a3_widen_not_assignable.rs:8:53
+@@ -8,3 +8,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Operand<post::votes, i32>` is not implemented for `Expr<(), f64, Nullable>`
++  = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `Expr<(), f64, Nullable>`
+   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+
+### a3_widen_value.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32`; it cannot be compared with `f64`
++error[E0277]: column `post::__names::votes` is `i32`; it cannot be compared with `f64`
+  --> tests/ui/a3_widen_value.rs:6:38
+@@ -6,8 +6,14 @@
+   |
+-  = help: the trait `__votes_ordered<_, _>` is not implemented for `f64`
+-note: required by a bound in `post::votes::gt`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::votes, i32, loco_orm::col::Col<Post, post::__names::votes, 0, 4>, _, _>` is not implemented for `f64`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::gt`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `votes::gt`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::gt`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |                          |
++  |     |                          required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### at_part_key.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: the trait bound `post::id: loco_orm::write::Assignable` is not satisfied
++error[E0271]: type mismatch resolving `<Ro<Id<Post>, NotNull> as ColSpec>::Perm == Yes`
+  --> tests/ui/at_part_key.rs:7:31
+@@ -4,3 +4,3 @@
+ 7 |     let _ = Part::<Post>::new(Post::id, Id::<Post>::new(1));
+-  |             ----------------- ^^^^^^^^ unsatisfied trait bound
++  |             ----------------- ^^^^^^^^ expected `Yes`, found `No`
+   |             |
+@@ -8,17 +8,3 @@
+   |
+-help: the trait `loco_orm::write::Assignable` is not implemented for `post::id`
+- --> tests/ui/support/models.rs
+-  |
+-  | #[model]
+-  | ^^^^^^^^
+-  = help: the following other types implement trait `loco_orm::write::Assignable`:
+-            comment::author_id
+-            comment::body
+-            comment::post_id
+-            post::body
+-            post::created_at
+-            post::published_at
+-            post::title
+-            post::updated_at
+-          and $N others
++  = note: required for `loco_orm::col::Col<Post, post::__names::id, 0, 0>` to implement `loco_orm::write::Assignable`
+ note: required by a bound in `loco_orm::Part::<M>::new`
+@@ -31,2 +17 @@
+   |                                              ^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Part::<M>::new`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### at_part_null_not_null.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0271]: type mismatch resolving `<title as Column>::Null == Nullable`
++error[E0271]: type mismatch resolving `<Col<Post, title, 0, 2> as Column>::Null == Nullable`
+  --> tests/ui/at_part_null_not_null.rs:7:32
+@@ -4,3 +4,3 @@
+ 7 |     let _ = Part::<Post>::null(Post::title);
+-  |             ------------------ ^^^^^^^^^^^ type mismatch resolving `<title as Column>::Null == Nullable`
++  |             ------------------ ^^^^^^^^^^^ expected `Nullable`, found `NotNull`
+   |             |
+@@ -8,7 +8,2 @@
+   |
+-note: expected this to be `Nullable`
+- --> tests/ui/support/models.rs
+-  |
+-  | #[model]
+-  | ^^^^^^^^
+ note: required by a bound in `loco_orm::Part::<M>::null`
+@@ -21,2 +16 @@
+   |                                            ^^^^^^^^^^^^^^^ required by this bound in `Part::<M>::null`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### at_part_other_model.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0271]: type mismatch resolving `<body as Column>::Model == Post`
++error[E0271]: type mismatch resolving `<Col<Comment, body, 0, 3> as Column>::Model == Post`
+  --> tests/ui/at_part_other_model.rs:7:31
+@@ -4,3 +4,3 @@
+ 7 |     let _ = Part::<Post>::new(Comment::body, "x");
+-  |             ----------------- ^^^^^^^^^^^^^ type mismatch resolving `<body as Column>::Model == Post`
++  |             ----------------- ^^^^^^^^^^^^^ expected `Post`, found `Comment`
+   |             |
+@@ -8,7 +8,2 @@
+   |
+-note: expected this to be `Post`
+- --> tests/ui/support/models.rs
+-  |
+-  | pub struct Comment {
+-  |            ^^^^^^^
+ note: required by a bound in `loco_orm::Part::<M>::new`
+
+### at_present_other_model.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0271]: type mismatch resolving `<body as Column>::Model == Post`
++error[E0271]: type mismatch resolving `<Col<Comment, body, 0, 3> as Column>::Model == Post`
+  --> tests/ui/at_present_other_model.rs:7:26
+@@ -4,3 +4,3 @@
+ 7 |     let _ = post.present(Comment::body);
+-  |                  ------- ^^^^^^^^^^^^^ type mismatch resolving `<body as Column>::Model == Post`
++  |                  ------- ^^^^^^^^^^^^^ expected `Post`, found `Comment`
+   |                  |
+@@ -8,7 +8,2 @@
+   |
+-note: expected this to be `Post`
+- --> tests/ui/support/models.rs
+-  |
+-  | pub struct Comment {
+-  |            ^^^^^^^
+ note: required by a bound in `loco_orm::Attributes::present`
+
+### at_serialized_no_default.rs
+--- expected
++++ actual
+@@ -1 +1,69 @@
++error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfied
++  --> tests/ui/at_serialized_no_default.rs:11:1
++   |
++11 | #[model(table = "topics")]
++   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
++   |
++help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
++  --> src/col.rs
++   |
++   | / impl<M, L, const G: usize, const J: usize> Column for Col<M, L, G, J>
++   | | where
++   | |     M: Model,
++   | |     L: 'static,
++   | |     M::Cols: Spec<G, J>,
++   | |     <M::Cols as Spec<G, J>>::Is: ColSpec,
++   | |__________________________________-------^
++   |                                    |
++   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 1>>::Is: loco_orm::col::ColSpec`
++   = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
++   = note: required for `loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>` to implement `loco_orm::col::ColSpec`
++   = note: required for `((loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>, loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
++   = note: required for `loco_orm::col::Col<Topic, __names::content, 0, 1>` to implement `Column`
++note: required by a bound in `loco_orm::expr::Assign`
++  --> src/expr.rs
++   |
++   | pub trait Assign<C: Column, W> {
++   |                     ^^^^^^ required by this bound in `Assign`
++   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++help: consider annotating `NoDefault` with `#[derive(Default)]`
++   |
++ 7 + #[derive(Default)]
++ 8 | pub struct NoDefault {
++   |
++
++error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfied
++  --> tests/ui/at_serialized_no_default.rs:11:1
++   |
++11 | #[model(table = "topics")]
++   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
++   |
++help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
++  --> src/col.rs
++   |
++   | / impl<M, L, const G: usize, const J: usize> Column for Col<M, L, G, J>
++   | | where
++   | |     M: Model,
++   | |     L: 'static,
++   | |     M::Cols: Spec<G, J>,
++   | |     <M::Cols as Spec<G, J>>::Is: ColSpec,
++   | |__________________________________-------^
++   |                                    |
++   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 1>>::Is: loco_orm::col::ColSpec`
++   = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
++   = note: required for `loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>` to implement `loco_orm::col::ColSpec`
++   = note: required for `((loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>, loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
++   = note: required for `loco_orm::col::Col<Topic, __names::content, 0, 1>` to implement `Column`
++note: required by a bound in `loco_orm::expr::AssignExpr`
++  --> src/expr.rs
++   |
++   | pub trait AssignExpr<C: Column, W> {
++   |                         ^^^^^^ required by this bound in `AssignExpr`
++   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++help: consider annotating `NoDefault` with `#[derive(Default)]`
++   |
++ 7 + #[derive(Default)]
++ 8 | pub struct NoDefault {
++   |
++
+ error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfied
+@@ -16,7 +84,2 @@
+    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+-note: required by a bound in `loco_orm::Column::Type`
+-  --> src/model.rs
+-   |
+-   |     type Type: SqlType;
+-   |                ^^^^^^^ required by this bound in `Column::Type`
+ help: consider annotating `NoDefault` with `#[derive(Default)]`
+@@ -43,13 +106,18 @@
+    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+-help: consider annotating `NoDefault` with `#[derive(Default)]`
+-   |
+- 7 + #[derive(Default)]
+- 8 | pub struct NoDefault {
+-   |
+-
+-error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfied
+-  --> tests/ui/at_serialized_no_default.rs:14:25
+-   |
+-14 |     pub content: Option<Serialized<NoDefault>>,
+-   |                         ^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
++note: required by a bound in `loco_orm::types::decode_nullable`
++  --> src/types.rs
++   |
++   | pub fn decode_nullable<T: SqlType>(
++   |                           ^^^^^^^ required by this bound in `decode_nullable`
++help: consider annotating `NoDefault` with `#[derive(Default)]`
++   |
++ 7 + #[derive(Default)]
++ 8 | pub struct NoDefault {
++   |
++
++error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfied
++  --> tests/ui/at_serialized_no_default.rs:11:1
++   |
++11 | #[model(table = "topics")]
++   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
+    |
+@@ -65,29 +133,2 @@
+    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+-note: required by a bound in `loco_orm::types::decode_nullable`
+-  --> src/types.rs
+-   |
+-   | pub fn decode_nullable<T: SqlType>(
+-   |                           ^^^^^^^ required by this bound in `decode_nullable`
+-help: consider annotating `NoDefault` with `#[derive(Default)]`
+-   |
+- 7 + #[derive(Default)]
+- 8 | pub struct NoDefault {
+-   |
+-
+-error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfied
+-  --> tests/ui/at_serialized_no_default.rs:11:1
+-   |
+-11 | #[model(table = "topics")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `std::default::Default` is not implemented for `NoDefault`
+-   |
+-help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized<T>`
+-  --> src/serialized.rs
+-   |
+-   | / impl<T> SqlType for Serialized<T>
+-   | | where
+-   | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+-   | |_______________________________________-------____________________________________________^
+-   |                                         |
+-   |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
+-   = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
+    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+@@ -98 +139,81 @@
+    |
++
++error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfied
++  --> tests/ui/at_serialized_no_default.rs:12:12
++   |
++12 |   pub struct Topic {
++   |  ____________^
++13 | |     pub id: Id<Topic>,
++14 | |     pub content: Option<Serialized<NoDefault>>,
++   | |_______________^ the trait `std::default::Default` is not implemented for `NoDefault`
++   |
++help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
++  --> src/col.rs
++   |
++   | / impl<M, L, const G: usize, const J: usize> Column for Col<M, L, G, J>
++   | | where
++   | |     M: Model,
++   | |     L: 'static,
++   | |     M::Cols: Spec<G, J>,
++   | |     <M::Cols as Spec<G, J>>::Is: ColSpec,
++   | |__________________________________-------^
++   |                                    |
++   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 1>>::Is: loco_orm::col::ColSpec`
++   = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
++   = note: required for `loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>` to implement `loco_orm::col::ColSpec`
++   = note: required for `((loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>, loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
++   = note: required for `loco_orm::col::Col<Topic, __names::content, 0, 1>` to implement `Column`
++note: required by a bound in `loco_orm::expr::Assign::assign_bind`
++  --> src/expr.rs
++   |
++   | pub trait Assign<C: Column, W> {
++   |                     ^^^^^^ required by this bound in `Assign::assign_bind`
++   |     #[doc(hidden)]
++   |     fn assign_bind(self) -> Bind;
++   |        ----------- required by a bound in this associated function
++help: consider annotating `NoDefault` with `#[derive(Default)]`
++   |
++ 7 + #[derive(Default)]
++ 8 | pub struct NoDefault {
++   |
++
++error[E0277]: the trait bound `NoDefault: std::default::Default` is not satisfied
++  --> tests/ui/at_serialized_no_default.rs:12:12
++   |
++11 |   #[model(table = "topics")]
++   |   -------------------------- required by a bound introduced by this call
++12 |   pub struct Topic {
++   |  ____________^
++13 | |     pub id: Id<Topic>,
++14 | |     pub content: Option<Serialized<NoDefault>>,
++   | |_______________^ the trait `std::default::Default` is not implemented for `NoDefault`
++   |
++help: the trait `Column` is conditionally implemented for `loco_orm::col::Col<M, L, G, J>`
++  --> src/col.rs
++   |
++   | / impl<M, L, const G: usize, const J: usize> Column for Col<M, L, G, J>
++   | | where
++   | |     M: Model,
++   | |     L: 'static,
++   | |     M::Cols: Spec<G, J>,
++   | |     <M::Cols as Spec<G, J>>::Is: ColSpec,
++   | |__________________________________-------^
++   |                                    |
++   |                                    unsatisfied requirement introduced here: `<<Topic as Model>::Cols as loco_orm::col::Spec<0, 1>>::Is: loco_orm::col::ColSpec`
++   = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
++   = note: required for `loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>` to implement `loco_orm::col::ColSpec`
++   = note: required for `((loco_orm::col::Ro<loco_orm::Id<Topic>, NotNull>, loco_orm::col::Rw<loco_orm::Serialized<NoDefault>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
++   = note: required for `loco_orm::col::Col<Topic, __names::content, 0, 1>` to implement `Column`
++note: required by a bound in `loco_orm::write::Changes::<M, T>::__assign`
++  --> src/write.rs
++   |
++   |     pub fn __assign<C, V, W, I>(self, value: V) -> Self
++   |            -------- required by a bound in this associated function
++   |     where
++   |         C: Column<Model = M>,
++   |            ^^^^^^^^^^^^^^^^^ required by this bound in `Changes::<M, T>::__assign`
++help: consider annotating `NoDefault` with `#[derive(Default)]`
++   |
++ 7 + #[derive(Default)]
++ 8 | pub struct NoDefault {
++   |
+
+### ax_key_plain_column.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0271]: type mismatch resolving `<name as Column>::Type == Json<Settings>`
++error[E0271]: type mismatch resolving `<Col<Member, name, 0, 1> as Column>::Type == Json<Settings>`
+   --> tests/ui/ax_key_plain_column.rs:17:58
+@@ -4,3 +4,3 @@
+ 17 |     let _ = Key::<Member, Settings, Option<String>>::new(Member::name, |s| s.color.clone());
+-   |             -------------------------------------------- ^^^^^^^^^^^^ type mismatch resolving `<name as Column>::Type == Json<Settings>`
++   |             -------------------------------------------- ^^^^^^^^^^^^ expected `Json<Settings>`, found `String`
+    |             |
+@@ -8,7 +8,2 @@
+    |
+-note: expected this to be `loco_orm::Json<Settings>`
+-  --> tests/ui/ax_key_plain_column.rs:12:15
+-   |
+-12 |     pub name: String,
+-   |               ^^^^^^
+    = note: expected struct `loco_orm::Json<Settings>`
+
+### ax_rewrite_other_models_column.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0271]: type mismatch resolving `<name as Column>::Model == Login`
++error[E0271]: type mismatch resolving `<Col<Member, name, 0, 1> as Column>::Model == Login`
+   --> tests/ui/ax_rewrite_other_models_column.rs:18:22
+@@ -4,3 +4,3 @@
+ 18 |         if column.is(Member::name) { String::new() } else { text }
+-   |                   -- ^^^^^^^^^^^^ type mismatch resolving `<name as Column>::Model == Login`
++   |                   -- ^^^^^^^^^^^^ expected `Login`, found `Member`
+    |                   |
+@@ -8,7 +8,2 @@
+    |
+-note: expected this to be `Login`
+-  --> tests/ui/ax_rewrite_other_models_column.rs:10:12
+-   |
+-10 | pub struct Member {
+-   |            ^^^^^^
+ note: required by a bound in `ColumnRef::<M>::is`
+
+### b7m_set_some_key.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: `set_some` cannot write this column
++error[E0271]: type mismatch resolving `<Ro<Id<Post>, NotNull> as ColSpec>::Perm == Yes`
+   --> tests/ui/b7m_set_some_key.rs:12:49
+@@ -4,3 +4,3 @@
+ 12 |     let _ = |post: Post| post.change().set_some(Post::id, Some(1));
+-   |                                        -------- ^^^^^^^^ the key and the lock version have no setter
++   |                                        -------- ^^^^^^^^ expected `Yes`, found `No`
+    |                                        |
+@@ -8,12 +8,3 @@
+    |
+-help: the trait `__settable` is not implemented for `post::id`
+-  --> tests/ui/b7m_set_some_key.rs:3:1
+-   |
+- 3 | #[model]
+-   | ^^^^^^^^
+-help: the trait `__settable` is implemented for `post::title`
+-  --> tests/ui/b7m_set_some_key.rs:3:1
+-   |
+- 3 | #[model]
+-   | ^^^^^^^^
++   = note: required for `loco_orm::col::Col<Post, __names::id, 0, 0>` to implement `loco_orm::col::Settable`
+ note: required by a bound in `PostChanges::<T>::set_some`
+
+### b7w_set_null_on_not_null.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `user::name` is `std::string::String`; it cannot be compared with `Option<std::string::String>`
++error[E0277]: column `loco_orm::col::Col<User, user::__names::name, 0, 2>` is `std::string::String`; it cannot be compared with `Option<std::string::String>`
+  --> tests/ui/b7w_set_null_on_not_null.rs:6:13
+@@ -9,3 +9,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Operand<user::name, std::string::String>` is not implemented for `Option<std::string::String>`
++  = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<User, user::__names::name, 0, 2>, std::string::String>` is not implemented for `Option<std::string::String>`
+   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+
+### be_enum_invalid_value.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `row::mood` is `Mood` and NOT NULL; it cannot take `&str`
++error[E0277]: column `loco_orm::col::Col<Row, __names::mood, 0, 1>` is `Mood` and NOT NULL; it cannot take `&str`
+   --> tests/ui/be_enum_invalid_value.rs:18:29
+@@ -8,4 +8,4 @@
+    |
+-help: the trait `Value<row::mood, Mood>` is not implemented for `&str`
+-      but trait `Value<row::mood, std::string::String>` is implemented for it
++help: the trait `Value<loco_orm::col::Col<Row, __names::mood, 0, 1>, Mood>` is not implemented for `&str`
++      but trait `Value<loco_orm::col::Col<Row, __names::mood, 0, 1>, std::string::String>` is implemented for it
+   --> src/expr.rs
+
+### be_range_empty_string_bound.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: the trait bound `loco_orm::pg::PgRange<std::string::String>: loco_orm::expr::Assign<row::tz_range, loco_orm::expr::Plain>` is not satisfied
++error[E0277]: the trait bound `PgRange<std::string::String>: loco_orm::expr::Assign<loco_orm::col::Col<Row, __names::tz_range, 0, 1>, loco_orm::expr::Plain>` is not satisfied
+   --> tests/ui/be_range_empty_string_bound.rs:13:33
+@@ -8,4 +8,4 @@
+    |
+-   = help: the trait `loco_orm::expr::Value<row::tz_range, loco_orm::pg::PgRange<chrono::datetime::DateTime<chrono::offset::utc::Utc>>>` is not implemented for `loco_orm::pg::PgRange<std::string::String>`
+-help: the trait `loco_orm::expr::Value<X, loco_orm::pg::PgRange<T>>` is implemented for `loco_orm::pg::PgRange<T>`
++   = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Row, __names::tz_range, 0, 1>, PgRange<chrono::datetime::DateTime<chrono::offset::utc::Utc>>>` is not implemented for `PgRange<std::string::String>`
++help: the trait `loco_orm::expr::Value<X, PgRange<T>>` is implemented for `PgRange<T>`
+   --> src/pg_func.rs
+@@ -25,3 +25,3 @@
+    | |_- in this macro invocation
+-   = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `loco_orm::expr::Assign<row::tz_range, loco_orm::expr::Plain>`
++   = note: required for `PgRange<std::string::String>` to implement `loco_orm::expr::Assign<loco_orm::col::Col<Row, __names::tz_range, 0, 1>, loco_orm::expr::Plain>`
+ note: required by a bound in `NewRow::<State>::tz_range`
+
+### be_range_float_infinity_on_int.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: the trait bound `loco_orm::pg::PgRange<f64>: loco_orm::expr::Assign<row::int4_range, loco_orm::expr::Plain>` is not satisfied
++error[E0277]: the trait bound `PgRange<f64>: loco_orm::expr::Assign<loco_orm::col::Col<Row, __names::int4_range, 0, 1>, loco_orm::expr::Plain>` is not satisfied
+   --> tests/ui/be_range_float_infinity_on_int.rs:13:35
+@@ -4,3 +4,3 @@
+ 13 |     let _ = Row::new().int4_range(PgRange::from(f64::NEG_INFINITY..f64::INFINITY));
+-   |                        ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::Value<row::int4_range, loco_orm::pg::PgRange<i32>>` is not implemented for `loco_orm::pg::PgRange<f64>`
++   |                        ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::Value<loco_orm::col::Col<Row, __names::int4_range, 0, 1>, PgRange<i32>>` is not implemented for `PgRange<f64>`
+    |                        |
+@@ -8,3 +8,3 @@
+    |
+-help: the trait `loco_orm::expr::Value<X, loco_orm::pg::PgRange<T>>` is implemented for `loco_orm::pg::PgRange<T>`
++help: the trait `loco_orm::expr::Value<X, PgRange<T>>` is implemented for `PgRange<T>`
+   --> src/pg_func.rs
+@@ -24,3 +24,3 @@
+    | |_- in this macro invocation
+-   = note: required for `loco_orm::pg::PgRange<f64>` to implement `loco_orm::expr::Assign<row::int4_range, loco_orm::expr::Plain>`
++   = note: required for `PgRange<f64>` to implement `loco_orm::expr::Assign<loco_orm::col::Col<Row, __names::int4_range, 0, 1>, loco_orm::expr::Plain>`
+ note: required by a bound in `NewRow::<State>::int4_range`
+
+### be_range_string_bound_on_int8.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: the trait bound `loco_orm::pg::PgRange<&str>: loco_orm::expr::Assign<row::int8_range, loco_orm::expr::Plain>` is not satisfied
++error[E0277]: the trait bound `PgRange<&str>: loco_orm::expr::Assign<loco_orm::col::Col<Row, __names::int8_range, 0, 1>, loco_orm::expr::Plain>` is not satisfied
+   --> tests/ui/be_range_string_bound_on_int8.rs:14:35
+@@ -4,3 +4,3 @@
+ 14 |     let _ = Row::new().int8_range(PgRange::from("-1,2]'; DROP TABLE ranges; --".."a"));
+-   |                        ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::Value<row::int8_range, loco_orm::pg::PgRange<i64>>` is not implemented for `loco_orm::pg::PgRange<&str>`
++   |                        ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::Value<loco_orm::col::Col<Row, __names::int8_range, 0, 1>, PgRange<i64>>` is not implemented for `PgRange<&str>`
+    |                        |
+@@ -8,3 +8,3 @@
+    |
+-help: the trait `loco_orm::expr::Value<X, loco_orm::pg::PgRange<T>>` is implemented for `loco_orm::pg::PgRange<T>`
++help: the trait `loco_orm::expr::Value<X, PgRange<T>>` is implemented for `PgRange<T>`
+   --> src/pg_func.rs
+@@ -24,3 +24,3 @@
+    | |_- in this macro invocation
+-   = note: required for `loco_orm::pg::PgRange<&str>` to implement `loco_orm::expr::Assign<row::int8_range, loco_orm::expr::Plain>`
++   = note: required for `PgRange<&str>` to implement `loco_orm::expr::Assign<loco_orm::col::Col<Row, __names::int8_range, 0, 1>, loco_orm::expr::Plain>`
+ note: required by a bound in `NewRow::<State>::int8_range`
+
+### be_range_string_needs_custom_type.rs
+--- expected
++++ actual
+@@ -1,6 +1,6 @@
+ error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
+- --> tests/ui/be_range_string_needs_custom_type.rs:9:30
++ --> tests/ui/be_range_string_needs_custom_type.rs:6:1
+   |
+-9 |     pub string_range: Option<PgRange<String>>,
+-  |                              ^^^^^^^^^^^^^^^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
++6 | #[model(table = "ranges")]
++  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
+   |
+@@ -16,8 +16,39 @@
+           and $N others
+-  = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `SqlType`
+-note: required by a bound in `loco_orm::Column::Type`
+- --> src/model.rs
++  = note: required for `PgRange<std::string::String>` to implement `SqlType`
++  = note: required for `loco_orm::col::Rw<PgRange<std::string::String>, Nullable>` to implement `loco_orm::col::ColSpec`
++  = note: required for `((loco_orm::col::Ro<loco_orm::Id<Row>, NotNull>, loco_orm::col::Rw<PgRange<std::string::String>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
++  = note: required for `loco_orm::col::Col<Row, __names::string_range, 0, 1>` to implement `Column`
++note: required by a bound in `loco_orm::expr::Assign`
++ --> src/expr.rs
+   |
+-  |     type Type: SqlType;
+-  |                ^^^^^^^ required by this bound in `Column::Type`
++  | pub trait Assign<C: Column, W> {
++  |                     ^^^^^^ required by this bound in `Assign`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++
++error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
++ --> tests/ui/be_range_string_needs_custom_type.rs:6:1
++  |
++6 | #[model(table = "ranges")]
++  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
++  |
++  = help: the following other types implement trait `loco_orm::pg::RangeBound`:
++            CustomRange<R>
++            Infinitable<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
++            Infinitable<chrono::naive::date::NaiveDate>
++            Infinitable<loco_orm::Decimal>
++            Infinitable<loco_orm::NaiveDateTime>
++            chrono::datetime::DateTime<chrono::offset::fixed::FixedOffset>
++            chrono::datetime::DateTime<chrono::offset::utc::Utc>
++            chrono::naive::date::NaiveDate
++          and $N others
++  = note: required for `PgRange<std::string::String>` to implement `SqlType`
++  = note: required for `loco_orm::col::Rw<PgRange<std::string::String>, Nullable>` to implement `loco_orm::col::ColSpec`
++  = note: required for `((loco_orm::col::Ro<loco_orm::Id<Row>, NotNull>, loco_orm::col::Rw<PgRange<std::string::String>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
++  = note: required for `loco_orm::col::Col<Row, __names::string_range, 0, 1>` to implement `Column`
++note: required by a bound in `loco_orm::expr::AssignExpr`
++ --> src/expr.rs
++  |
++  | pub trait AssignExpr<C: Column, W> {
++  |                         ^^^^^^ required by this bound in `AssignExpr`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+@@ -39,3 +70,3 @@
+           and $N others
+-  = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `SqlType`
++  = note: required for `PgRange<std::string::String>` to implement `SqlType`
+ 
+@@ -57,3 +88,3 @@
+           and $N others
+-  = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `SqlType`
++  = note: required for `PgRange<std::string::String>` to implement `SqlType`
+ note: required by a bound in `loco_orm::types::decode_nullable`
+@@ -80,3 +111,69 @@
+           and $N others
+-  = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `SqlType`
++  = note: required for `PgRange<std::string::String>` to implement `SqlType`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++
++error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
++ --> tests/ui/be_range_string_needs_custom_type.rs:7:12
++  |
++7 |   pub struct Row {
++  |  ____________^
++8 | |     pub id: Id<Row>,
++9 | |     pub string_range: Option<PgRange<String>>,
++  | |____________________^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
++  |
++  = help: the following other types implement trait `loco_orm::pg::RangeBound`:
++            CustomRange<R>
++            Infinitable<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
++            Infinitable<chrono::naive::date::NaiveDate>
++            Infinitable<loco_orm::Decimal>
++            Infinitable<loco_orm::NaiveDateTime>
++            chrono::datetime::DateTime<chrono::offset::fixed::FixedOffset>
++            chrono::datetime::DateTime<chrono::offset::utc::Utc>
++            chrono::naive::date::NaiveDate
++          and $N others
++  = note: required for `PgRange<std::string::String>` to implement `SqlType`
++  = note: required for `loco_orm::col::Rw<PgRange<std::string::String>, Nullable>` to implement `loco_orm::col::ColSpec`
++  = note: required for `((loco_orm::col::Ro<loco_orm::Id<Row>, NotNull>, loco_orm::col::Rw<PgRange<std::string::String>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
++  = note: required for `loco_orm::col::Col<Row, __names::string_range, 0, 1>` to implement `Column`
++note: required by a bound in `loco_orm::expr::Assign::assign_bind`
++ --> src/expr.rs
++  |
++  | pub trait Assign<C: Column, W> {
++  |                     ^^^^^^ required by this bound in `Assign::assign_bind`
++  |     #[doc(hidden)]
++  |     fn assign_bind(self) -> Bind;
++  |        ----------- required by a bound in this associated function
++
++error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
++ --> tests/ui/be_range_string_needs_custom_type.rs:7:12
++  |
++6 |   #[model(table = "ranges")]
++  |   -------------------------- required by a bound introduced by this call
++7 |   pub struct Row {
++  |  ____________^
++8 | |     pub id: Id<Row>,
++9 | |     pub string_range: Option<PgRange<String>>,
++  | |____________________^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
++  |
++  = help: the following other types implement trait `loco_orm::pg::RangeBound`:
++            CustomRange<R>
++            Infinitable<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
++            Infinitable<chrono::naive::date::NaiveDate>
++            Infinitable<loco_orm::Decimal>
++            Infinitable<loco_orm::NaiveDateTime>
++            chrono::datetime::DateTime<chrono::offset::fixed::FixedOffset>
++            chrono::datetime::DateTime<chrono::offset::utc::Utc>
++            chrono::naive::date::NaiveDate
++          and $N others
++  = note: required for `PgRange<std::string::String>` to implement `SqlType`
++  = note: required for `loco_orm::col::Rw<PgRange<std::string::String>, Nullable>` to implement `loco_orm::col::ColSpec`
++  = note: required for `((loco_orm::col::Ro<loco_orm::Id<Row>, NotNull>, loco_orm::col::Rw<PgRange<std::string::String>, Nullable>),)` to implement `loco_orm::col::Spec<0, 1>`
++  = note: required for `loco_orm::col::Col<Row, __names::string_range, 0, 1>` to implement `Column`
++note: required by a bound in `loco_orm::write::Changes::<M, T>::__assign`
++ --> src/write.rs
++  |
++  |     pub fn __assign<C, V, W, I>(self, value: V) -> Self
++  |            -------- required by a bound in this associated function
++  |     where
++  |         C: Column<Model = M>,
++  |            ^^^^^^^^^^^^^^^^^ required by this bound in `Changes::<M, T>::__assign`
+
+### cw_eq_bool_on_string.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::title` is `String`; it cannot be compared with `bool`
++error[E0277]: column `post::__names::title` is `std::string::String`; it cannot be compared with `bool`
+  --> tests/ui/cw_eq_bool_on_string.rs:6:25
+@@ -4,10 +4,16 @@
+ 6 |     let _ = Post::title.eq(false);
+-  |                         ^^ expected `String` or an expression of that type
++  |                         ^^ expected `std::string::String` or an expression of that type
+   |
+-  = help: the trait `__title_ordered<_, _>` is not implemented for `bool`
+-note: required by a bound in `post::title::eq`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::title, std::string::String, loco_orm::col::Col<Post, post::__names::title, 0, 2>, _, _>` is not implemented for `bool`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `title::eq`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |            |
++  |     |            required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### cw_eq_decimal_on_string.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::title` is `String`; it cannot be compared with `loco_orm::Decimal`
++error[E0277]: column `post::__names::title` is `std::string::String`; it cannot be compared with `loco_orm::Decimal`
+  --> tests/ui/cw_eq_decimal_on_string.rs:6:25
+@@ -4,10 +4,16 @@
+ 6 |     let _ = Post::title.eq(loco_orm::types::Decimal::ZERO);
+-  |                         ^^ expected `String` or an expression of that type
++  |                         ^^ expected `std::string::String` or an expression of that type
+   |
+-  = help: the trait `__title_ordered<_, _>` is not implemented for `loco_orm::Decimal`
+-note: required by a bound in `post::title::eq`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::title, std::string::String, loco_orm::col::Col<Post, post::__names::title, 0, 2>, _, _>` is not implemented for `loco_orm::Decimal`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `title::eq`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |            |
++  |     |            required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### cw_eq_float_on_string.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::title` is `String`; it cannot be compared with `{float}`
++error[E0277]: column `post::__names::title` is `std::string::String`; it cannot be compared with `{float}`
+  --> tests/ui/cw_eq_float_on_string.rs:6:25
+@@ -4,10 +4,16 @@
+ 6 |     let _ = Post::title.eq(0.0);
+-  |                         ^^ expected `String` or an expression of that type
++  |                         ^^ expected `std::string::String` or an expression of that type
+   |
+-  = help: the trait `__title_ordered<_, _>` is not implemented for `{float}`
+-note: required by a bound in `post::title::eq`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::title, std::string::String, loco_orm::col::Col<Post, post::__names::title, 0, 2>, _, _>` is not implemented for `{float}`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `title::eq`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |            |
++  |     |            required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### d191_compare_string.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `book::last_read` is `LastRead`; it cannot be compared with `&str`
++error[E0277]: column `__names::last_read` is `LastRead`; it cannot be compared with `&str`
+   --> tests/ui/d191_compare_string.rs:17:34
+@@ -6,8 +6,14 @@
+    |
+-   = help: the trait `__last_read_ordered<_, _>` is not implemented for `&str`
+-note: required by a bound in `book::last_read::eq`
+-  --> tests/ui/d191_compare_string.rs:9:1
++   = help: the trait `loco_orm::col::ColOrdered<__names::last_read, LastRead, loco_orm::col::Col<Book, __names::last_read, 0, 1>, _, _>` is not implemented for `&str`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++  --> src/col.rs
+    |
+- 9 | #[model(table = "ui_books")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `last_read::eq`
+-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++   |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++   |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++   |     ------------------------------------------------------
++   |     |            |
++   |     |            required by a bound in this associated function
++   |     in this macro invocation
++   = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### dj_flag_with_value.rs
+--- expected
++++ actual
+@@ -5,7 +5 @@
+   |                                                                                ^^^^^
+-
+-error[E0425]: cannot find type `Post` in this scope
+-  --> tests/ui/dj_flag_with_value.rs:20:28
+-   |
+-20 |     pub post_id: Option<Id<Post>>,
+-   |                            ^^^^ not found in this scope
+
+### dj_without_through.rs
+--- expected
++++ actual
+@@ -5,17 +5,2 @@
+   |            ^^^^^^^^
+-
+-error[E0425]: cannot find type `Post` in this scope
+-  --> tests/ui/dj_without_through.rs:14:21
+-   |
+-10 | #[model(table = "dj_comments")]
+-   | ------------------------------- similarly named struct `post` defined here
+-...
+-14 |     pub post_id: Id<Post>,
+-   |                     ^^^^
+-   |
+-help: a struct with a similar name exists
+-   |
+-14 -     pub post_id: Id<Post>,
+-14 +     pub post_id: Id<post>,
+-   |
+ 
+
+### g1_change_nullable_into_not_null.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0271]: type mismatch resolving `<body as Operand<title, String>>::Null == NotNull`
++error[E0271]: type mismatch resolving `<Col<Post, body, 0, 3> as Operand<Col<Post, title, 0, 2>, String>>::Null == NotNull`
+  --> tests/ui/g1_change_nullable_into_not_null.rs:5:33
+
+### hb_describe_a_column.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: `post::id` is not a relation
++error[E0277]: `loco_orm::col::Col<Post, post::__names::id, 0, 0>` is not a relation
+  --> tests/ui/hb_describe_a_column.rs:6:46
+@@ -8,7 +8,3 @@
+   |
+-help: the trait `Relation` is not implemented for `post::id`
+- --> tests/ui/support/models.rs
+-  |
+-  | #[model]
+-  | ^^^^^^^^
++  = help: the trait `Relation` is not implemented for `loco_orm::col::Col<Post, post::__names::id, 0, 0>`
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+@@ -26,2 +22 @@
+   |                        ^^^^^^^^ required by this bound in `RelationInfo::describe`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### ms_order_by_nine_terms.rs
+--- expected
++++ actual
+@@ -18,10 +18,11 @@
+    = note: guide: querying §4 (ordering)
+-help: the following other types implement trait `Column`
+-  --> tests/ui/ms_order_by_nine_terms.rs:3:1
+-   |
+- 3 | #[model(table = "ms_things")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-   | |
+-   | `thing::id`
+-   | `thing::name`
++   = help: the following other types implement trait `loco_orm::expr::IntoOrder<S, I>`:
++             `()` implements `loco_orm::expr::IntoOrder<S, ()>`
++             `(O1, O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I1, I2, I3, I4, I5, I6, I7, I8)>`
++             `(O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I2, I3, I4, I5, I6, I7, I8)>`
++             `(O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I3, I4, I5, I6, I7, I8)>`
++             `(O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I4, I5, I6, I7, I8)>`
++             `(O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I5, I6, I7, I8)>`
++             `(O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I6, I7, I8)>`
++             `(O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I7, I8)>`
+    = note: required for `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>)` to implement `loco_orm::expr::IntoExpr`
+@@ -36,2 +37 @@
+    |            ^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::order_by`
+-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### ms_partial_expression.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: the trait bound `(thing::id, Expr<loco_orm::scope::Agg<()>, i64>): query::partial::PartialColumns<Thing>` is not satisfied
++error[E0277]: the trait bound `(loco_orm::col::Col<Thing, __names::id, 0, 0>, Expr<loco_orm::scope::Agg<()>, i64>): query::partial::PartialColumns<Thing>` is not satisfied
+   --> tests/ui/ms_partial_expression.rs:13:43
+@@ -4,3 +4,3 @@
+ 13 |     let _ = Thing::query().select_partial((Thing::id, count()));
+-   |                            -------------- ^^^^^^^^^^^^^^^^^^^^ the trait `query::partial::PartialColumns<Thing>` is not implemented for `(thing::id, Expr<loco_orm::scope::Agg<()>, i64>)`
++   |                            -------------- ^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+    |                            |
+@@ -8,2 +8,3 @@
+    |
++   = help: the trait `query::partial::PartialColumns<Thing>` is not implemented for `(loco_orm::col::Col<Thing, __names::id, 0, 0>, Expr<loco_orm::scope::Agg<()>, i64>)`
+    = help: the following other types implement trait `query::partial::PartialColumns<M>`:
+
+### ms_partial_foreign_column.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: the trait bound `(thing::id, other::label): query::partial::PartialColumns<Thing>` is not satisfied
++error[E0277]: the trait bound `(loco_orm::col::Col<Thing, thing::__names::id, 0, 0>, loco_orm::col::Col<Other, other::__names::label, 0, 1>): query::partial::PartialColumns<Thing>` is not satisfied
+   --> tests/ui/ms_partial_foreign_column.rs:19:43
+@@ -4,3 +4,3 @@
+ 19 |     let _ = Thing::query().select_partial((Thing::id, Other::label));
+-   |                            -------------- ^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `query::partial::PartialColumns<Thing>` is not implemented for `(thing::id, other::label)`
++   |                            -------------- ^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+    |                            |
+@@ -8,2 +8,3 @@
+    |
++   = help: the trait `query::partial::PartialColumns<Thing>` is not implemented for `(loco_orm::col::Col<Thing, thing::__names::id, 0, 0>, loco_orm::col::Col<Other, other::__names::label, 0, 1>)`
+    = help: the following other types implement trait `query::partial::PartialColumns<M>`:
+
+### ms_partial_get_foreign_column.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0271]: type mismatch resolving `<label as Column>::Model == Thing`
++error[E0271]: type mismatch resolving `<Col<Other, label, 0, 1> as Column>::Model == Thing`
+   --> tests/ui/ms_partial_get_foreign_column.rs:18:21
+@@ -4,3 +4,3 @@
+ 18 |     let _ = row.get(Other::label);
+-   |                 --- ^^^^^^^^^^^^ type mismatch resolving `<label as Column>::Model == Thing`
++   |                 --- ^^^^^^^^^^^^ expected `Thing`, found `Other`
+    |                 |
+@@ -8,7 +8,2 @@
+    |
+-note: expected this to be `Thing`
+-  --> tests/ui/ms_partial_get_foreign_column.rs:10:12
+-   |
+-10 | pub struct Other {
+-   |            ^^^^^
+ note: required by a bound in `Partial::<M>::get`
+
+### ms_select_seventeen_entries.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: the trait bound `(thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::name): Column` is not satisfied
++error[E0277]: the trait bound `(loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::name, 0, 1>): Column` is not satisfied
+   --> tests/ui/ms_select_seventeen_entries.rs:12:28
+@@ -6,13 +6,14 @@
+    |
+-   = help: the trait `Column` is not implemented for `(thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::name)`
+-help: the following other types implement trait `Column`
+-  --> tests/ui/ms_select_seventeen_entries.rs:3:1
+-   |
+- 3 | #[model(table = "ms_things")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-   | |
+-   | `thing::id`
+-   | `thing::name`
+-   = note: required for `(thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::name)` to implement `loco_orm::expr::IntoExpr`
+-   = note: required for `(thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::id, thing::name)` to implement `loco_orm::query::Projection<Thing, loco_orm::expr::ByExpr<_>>`
+-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++   = help: the trait `Column` is not implemented for `(loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::name, 0, 1>)`
++   = help: the following other types implement trait `loco_orm::query::Projection<S, I>`:
++             `()` implements `loco_orm::query::Projection<S, ()>`
++             `(P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I1, I2, I3, I4, I5, I6, I7, I8, I9, I10, I11, I12, I13, I14, I15, I16)>`
++             `(P10, P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I10, I11, I12, I13, I14, I15, I16)>`
++             `(P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I11, I12, I13, I14, I15, I16)>`
++             `(P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I12, I13, I14, I15, I16)>`
++             `(P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I13, I14, I15, I16)>`
++             `(P14, P15, P16)` implements `loco_orm::query::Projection<S, (I14, I15, I16)>`
++             `(P15, P16)` implements `loco_orm::query::Projection<S, (I15, I16)>`
++           and $N others
++   = note: required for `(loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::name, 0, 1>)` to implement `loco_orm::expr::IntoExpr`
++   = note: required for `(loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::id, 0, 0>, loco_orm::col::Col<Thing, __names::name, 0, 1>)` to implement `loco_orm::query::Projection<Thing, loco_orm::expr::ByExpr<_>>`
+
+### p1_arithmetic_operand.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: `post::votes` cannot be combined with `&str` in arithmetic
++error[E0277]: `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` cannot be combined with `&str` in arithmetic
+  --> tests/ui/p1_arithmetic_operand.rs:5:25
+@@ -6,3 +6,3 @@
+   |
+-  = help: the trait `loco_orm::expr::ArithRhs<post::votes>` is not implemented for `&str`
++  = help: the trait `loco_orm::expr::ArithRhs<loco_orm::col::Col<Post, post::__names::votes, 0, 4>>` is not implemented for `&str`
+ help: the trait `loco_orm::expr::ArithRhs<X>` is conditionally implemented for `&str`
+@@ -13,3 +13,3 @@
+   |                                |
+-  |                                unsatisfied requirement introduced here: `<post::votes as loco_orm::expr::IntoExpr>::Type == std::string::String`
++  |                                unsatisfied requirement introduced here: `<loco_orm::col::Col<Post, post::__names::votes, 0, 4> as loco_orm::expr::IntoExpr>::Type == std::string::String`
+ ...
+@@ -23,10 +23,3 @@
+   | |_- in this macro invocation
+-note: required for `post::votes` to implement `Add<&str>`
+- --> tests/ui/support/models.rs
+-  |
+-  | #[model]
+-  | ^^^^^^^^ unsatisfied trait bound introduced here
+-...
+-  |     pub votes: i32,
+-  |         ^^^^^
+-  = note: this error originates in the macro `arith_values` which comes from the expansion of the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  = note: required for `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` to implement `Add<&str>`
++  = note: this error originates in the macro `arith_values` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p1_between_mixed.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `&str`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32` and NOT NULL; it cannot take `&str`
+  --> tests/ui/p1_between_mixed.rs:5:36
+@@ -8,4 +8,4 @@
+   |
+-help: the trait `Value<post::votes, i32>` is not implemented for `&str`
+-      but trait `Value<post::votes, std::string::String>` is implemented for it
++help: the trait `Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `&str`
++      but trait `Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, std::string::String>` is implemented for it
+  --> src/expr.rs
+
+### p1_change_setter_value.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32`; it cannot be compared with `&str`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32`; it cannot be compared with `&str`
+  --> tests/ui/p1_change_setter_value.rs:5:27
+@@ -6,3 +6,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Operand<post::votes, i32>` is not implemented for `&str`
++  = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `&str`
+   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+
+### p1_column_of_other_type.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32`; it cannot be compared with `post::title`
++error[E0277]: column `post::__names::votes` is `i32`; it cannot be compared with `loco_orm::col::Col<Post, post::__names::title, 0, 2>`
+  --> tests/ui/p1_column_of_other_type.rs:5:25
+@@ -6,12 +6,14 @@
+   |
+-help: the trait `__votes_ordered<_, _>` is not implemented for `post::title`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::votes, i32, loco_orm::col::Col<Post, post::__names::votes, 0, 4>, _, _>` is not implemented for `loco_orm::col::Col<Post, post::__names::title, 0, 2>`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^
+-note: required by a bound in `post::votes::eq`
+- --> tests/ui/support/models.rs
+-  |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `votes::eq`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |            |
++  |     |            required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p1_eq_bool_on_int.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32`; it cannot be compared with `bool`
++error[E0277]: column `post::__names::votes` is `i32`; it cannot be compared with `bool`
+  --> tests/ui/p1_eq_bool_on_int.rs:5:25
+@@ -6,8 +6,14 @@
+   |
+-  = help: the trait `__votes_ordered<_, _>` is not implemented for `bool`
+-note: required by a bound in `post::votes::eq`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::votes, i32, loco_orm::col::Col<Post, post::__names::votes, 0, 4>, _, _>` is not implemented for `bool`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `votes::eq`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |            |
++  |     |            required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p1_eq_int_on_string.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::title` is `String`; it cannot be compared with `{integer}`
++error[E0277]: column `post::__names::title` is `std::string::String`; it cannot be compared with `{integer}`
+  --> tests/ui/p1_eq_int_on_string.rs:5:25
+@@ -4,10 +4,16 @@
+ 5 |     let _ = Post::title.eq(5);
+-  |                         ^^ expected `String` or an expression of that type
++  |                         ^^ expected `std::string::String` or an expression of that type
+   |
+-  = help: the trait `__title_ordered<_, _>` is not implemented for `{integer}`
+-note: required by a bound in `post::title::eq`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::title, std::string::String, loco_orm::col::Col<Post, post::__names::title, 0, 2>, _, _>` is not implemented for `{integer}`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `title::eq`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |            |
++  |     |            required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p1_eq_str_on_int.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32`; it cannot be compared with `&str`
++error[E0277]: column `post::__names::votes` is `i32`; it cannot be compared with `&str`
+  --> tests/ui/p1_eq_str_on_int.rs:5:25
+@@ -6,8 +6,14 @@
+   |
+-  = help: the trait `__votes_ordered<_, _>` is not implemented for `&str`
+-note: required by a bound in `post::votes::eq`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::votes, i32, loco_orm::col::Col<Post, post::__names::votes, 0, 4>, _, _>` is not implemented for `&str`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `votes::eq`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |            |
++  |     |            required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p1_filter_in_query.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32`; it cannot be compared with `&str`
++error[E0277]: column `post::__names::votes` is `i32`; it cannot be compared with `&str`
+  --> tests/ui/p1_filter_in_query.rs:5:38
+@@ -6,8 +6,14 @@
+   |
+-  = help: the trait `__votes_ordered<_, _>` is not implemented for `&str`
+-note: required by a bound in `post::votes::ge`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::votes, i32, loco_orm::col::Col<Post, post::__names::votes, 0, 4>, _, _>` is not implemented for `&str`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::ge`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `votes::ge`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::ge`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |                                 |
++  |     |                                 required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p1_gt_str_on_int.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32`; it cannot be compared with `&str`
++error[E0277]: column `post::__names::votes` is `i32`; it cannot be compared with `&str`
+  --> tests/ui/p1_gt_str_on_int.rs:5:25
+@@ -6,8 +6,14 @@
+   |
+-  = help: the trait `__votes_ordered<_, _>` is not implemented for `&str`
+-note: required by a bound in `post::votes::gt`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::votes, i32, loco_orm::col::Col<Post, post::__names::votes, 0, 4>, _, _>` is not implemented for `&str`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::gt`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `votes::gt`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::gt`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |                          |
++  |     |                          required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p1_gt_string_on_int.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32`; it cannot be compared with `std::string::String`
++error[E0277]: column `post::__names::votes` is `i32`; it cannot be compared with `std::string::String`
+  --> tests/ui/p1_gt_string_on_int.rs:5:25
+@@ -6,8 +6,14 @@
+   |
+-  = help: the trait `__votes_ordered<_, _>` is not implemented for `std::string::String`
+-note: required by a bound in `post::votes::gt`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::votes, i32, loco_orm::col::Col<Post, post::__names::votes, 0, 4>, _, _>` is not implemented for `std::string::String`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::gt`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `votes::gt`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::gt`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |                          |
++  |     |                          required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p1_i64_on_i32.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32`; it cannot be compared with `i64`
++error[E0277]: column `post::__names::votes` is `i32`; it cannot be compared with `i64`
+  --> tests/ui/p1_i64_on_i32.rs:5:25
+@@ -6,8 +6,14 @@
+   |
+-  = help: the trait `__votes_ordered<_, _>` is not implemented for `i64`
+-note: required by a bound in `post::votes::eq`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::votes, i32, loco_orm::col::Col<Post, post::__names::votes, 0, 4>, _, _>` is not implemented for `i64`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `votes::eq`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |            |
++  |     |            required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p1_in_list_str_on_int.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `&str`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32` and NOT NULL; it cannot take `&str`
+  --> tests/ui/p1_in_list_str_on_int.rs:5:33
+@@ -8,4 +8,4 @@
+   |
+-help: the trait `Value<post::votes, i32>` is not implemented for `&str`
+-      but trait `Value<post::votes, std::string::String>` is implemented for it
++help: the trait `Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `&str`
++      but trait `Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, std::string::String>` is implemented for it
+  --> src/expr.rs
+
+### p1_loaded_filter_value.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `comment::body` is `String`; it cannot be compared with `{integer}`
++error[E0277]: column `comment::__names::body` is `std::string::String`; it cannot be compared with `{integer}`
+  --> tests/ui/p1_loaded_filter_value.rs:5:49
+@@ -4,10 +4,16 @@
+ 5 |     let _ = Post::comments.filter(Comment::body.eq(1));
+-  |                                                 ^^ expected `String` or an expression of that type
++  |                                                 ^^ expected `std::string::String` or an expression of that type
+   |
+-  = help: the trait `comment::__body_ordered<_, _>` is not implemented for `{integer}`
+-note: required by a bound in `comment::body::eq`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<comment::__names::body, std::string::String, loco_orm::col::Col<Comment, comment::__names::body, 0, 3>, _, _>` is not implemented for `{integer}`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `body::eq`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |            |
++  |     |            required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p1_wrong_id_type.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::user_id` is `Id<User>`; it cannot be compared with `loco_orm::Id<Post>`
++error[E0277]: column `post::__names::user_id` is `loco_orm::Id<User>`; it cannot be compared with `loco_orm::Id<Post>`
+  --> tests/ui/p1_wrong_id_type.rs:5:27
+@@ -4,10 +4,16 @@
+ 5 |     let _ = Post::user_id.eq(Id::<Post>::new(1));
+-  |                           ^^ expected `Id<User>` or an expression of that type
++  |                           ^^ expected `loco_orm::Id<User>` or an expression of that type
+   |
+-  = help: the trait `__user_id_ordered<_, _>` is not implemented for `loco_orm::Id<Post>`
+-note: required by a bound in `post::user_id::eq`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::user_id, loco_orm::Id<User>, loco_orm::col::Col<Post, post::__names::user_id, 0, 1>, _, _>` is not implemented for `loco_orm::Id<Post>`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `user_id::eq`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |            |
++  |     |            required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p3_group_unjoined.rs
+--- expected
++++ actual
+@@ -23,3 +23,3 @@
+           and $N others
+-  = note: required for `user::id` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
++  = note: required for `loco_orm::col::Col<User, user::__names::id, 0, 0>` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
+ note: required by a bound in `Query::<M, S, L>::group_by`
+
+### p3_order_unjoined.rs
+--- expected
++++ actual
+@@ -23,3 +23,3 @@
+             `Sort<T, K>` implements `loco_orm::expr::IntoOrder<S, loco_orm::expr::BySort<I>>`
+-  = note: required for `user::email` to implement `loco_orm::expr::IntoOrder<Post, loco_orm::expr::ByExpr<_>>`
++  = note: required for `loco_orm::col::Col<User, user::__names::email, 0, 1>` to implement `loco_orm::expr::IntoOrder<Post, loco_orm::expr::ByExpr<_>>`
+ note: required by a bound in `Query::<M, S, L>::order_by`
+
+### p3_select_unjoined.rs
+--- expected
++++ actual
+@@ -21,3 +21,3 @@
+           and $N others
+-  = note: required for `user::email` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
++  = note: required for `loco_orm::col::Col<User, user::__names::email, 0, 1>` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
+ 
+@@ -46,3 +46,3 @@
+           and $N others
+-  = note: required for `user::email` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
++  = note: required for `loco_orm::col::Col<User, user::__names::email, 0, 1>` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
+ note: required by a bound in `Query::<M, S, L>::select`
+
+### p4_comment_missing_post.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: cannot create `Comment`: required column `comment::post_id` (`Id<Post>`) is not set
++error[E0277]: cannot create the record: required column `comment::__names::post_id` is not set
+  --> tests/ui/p4_comment_missing_post.rs:5:68
+@@ -4,5 +4,5 @@
+ 5 |     let _ = Comment::new().body("x").author_id(Id::<User>::new(1)).create(db).await;
+-  |                                                                    ^^^^^^ call `.post_id(..)` before `.create(..)`
++  |                                                                    ^^^^^^ call `.comment::__names::post_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__post_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<comment::__names::post_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewComment::<(S0, S1, S2)>::create`
+@@ -10,12 +10,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Comment {
+-  |  ____________^
+-  | |     pub id: Id<Comment>,
+-  | |     pub post_id: Id<Post>,
+-  | |_______________^ required by this bound in `NewComment::<(S0, S1, S2)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewComment::<(S0, S1, S2)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Comment`: required column `comment::post_id` (`Id<Post>`) is not set
++error[E0277]: cannot create the record: required column `comment::__names::post_id` is not set
+  --> tests/ui/p4_comment_missing_post.rs:5:13
+@@ -23,5 +18,5 @@
+ 5 |     let _ = Comment::new().body("x").author_id(Id::<User>::new(1)).create(db).await;
+-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.post_id(..)` before `.create(..)`
++  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.comment::__names::post_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__post_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<comment::__names::post_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewComment::<(S0, S1, S2)>::create`
+@@ -29,12 +24,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Comment {
+-  |  ____________^
+-  | |     pub id: Id<Comment>,
+-  | |     pub post_id: Id<Post>,
+-  | |_______________^ required by this bound in `NewComment::<(S0, S1, S2)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewComment::<(S0, S1, S2)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Comment`: required column `comment::post_id` (`Id<Post>`) is not set
++error[E0277]: cannot create the record: required column `comment::__names::post_id` is not set
+  --> tests/ui/p4_comment_missing_post.rs:5:79
+@@ -42,5 +32,5 @@
+ 5 |     let _ = Comment::new().body("x").author_id(Id::<User>::new(1)).create(db).await;
+-  |                                                                               ^^^^^ call `.post_id(..)` before `.create(..)`
++  |                                                                               ^^^^^ call `.comment::__names::post_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__post_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<comment::__names::post_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewComment::<(S0, S1, S2)>::create`
+@@ -48,9 +38,4 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Comment {
+-  |  ____________^
+-  | |     pub id: Id<Comment>,
+-  | |     pub post_id: Id<Post>,
+-  | |_______________^ required by this bound in `NewComment::<(S0, S1, S2)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewComment::<(S0, S1, S2)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p4_missing_all.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
++error[E0277]: cannot create the record: required column `post::__names::user_id` is not set
+  --> tests/ui/p4_missing_all.rs:5:25
+@@ -4,5 +4,5 @@
+ 5 |     let _ = Post::new().create(db).await;
+-  |                         ^^^^^^ call `.user_id(..)` before `.create(..)`
++  |                         ^^^^^^ call `.post::__names::user_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::user_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -10,12 +10,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::title` (`String`) is not set
++error[E0277]: cannot create the record: required column `post::__names::title` is not set
+  --> tests/ui/p4_missing_all.rs:5:25
+@@ -23,5 +18,5 @@
+ 5 |     let _ = Post::new().create(db).await;
+-  |                         ^^^^^^ call `.title(..)` before `.create(..)`
++  |                         ^^^^^^ call `.post::__names::title(..)` before `.create(..)`
+   |
+-  = help: the trait `__title_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::title>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -29,13 +24,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |     pub title: String,
+-  | |_____________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
++error[E0277]: cannot create the record: required column `post::__names::user_id` is not set
+  --> tests/ui/p4_missing_all.rs:5:13
+@@ -43,5 +32,5 @@
+ 5 |     let _ = Post::new().create(db).await;
+-  |             ^^^^^^^^^^^^^^^^^^^^^^ call `.user_id(..)` before `.create(..)`
++  |             ^^^^^^^^^^^^^^^^^^^^^^ call `.post::__names::user_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::user_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -49,12 +38,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::title` (`String`) is not set
++error[E0277]: cannot create the record: required column `post::__names::title` is not set
+  --> tests/ui/p4_missing_all.rs:5:13
+@@ -62,5 +46,5 @@
+ 5 |     let _ = Post::new().create(db).await;
+-  |             ^^^^^^^^^^^^^^^^^^^^^^ call `.title(..)` before `.create(..)`
++  |             ^^^^^^^^^^^^^^^^^^^^^^ call `.post::__names::title(..)` before `.create(..)`
+   |
+-  = help: the trait `__title_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::title>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -68,13 +52,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |     pub title: String,
+-  | |_____________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
++error[E0277]: cannot create the record: required column `post::__names::user_id` is not set
+  --> tests/ui/p4_missing_all.rs:5:36
+@@ -82,5 +60,5 @@
+ 5 |     let _ = Post::new().create(db).await;
+-  |                                    ^^^^^ call `.user_id(..)` before `.create(..)`
++  |                                    ^^^^^ call `.post::__names::user_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::user_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -88,12 +66,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::title` (`String`) is not set
++error[E0277]: cannot create the record: required column `post::__names::title` is not set
+  --> tests/ui/p4_missing_all.rs:5:36
+@@ -101,5 +74,5 @@
+ 5 |     let _ = Post::new().create(db).await;
+-  |                                    ^^^^^ call `.title(..)` before `.create(..)`
++  |                                    ^^^^^ call `.post::__names::title(..)` before `.create(..)`
+   |
+-  = help: the trait `__title_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::title>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -107,10 +80,4 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |     pub title: String,
+-  | |_____________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p4_missing_title.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: cannot create `Post`: required column `post::title` (`String`) is not set
++error[E0277]: cannot create the record: required column `post::__names::title` is not set
+  --> tests/ui/p4_missing_title.rs:5:53
+@@ -4,5 +4,5 @@
+ 5 |     let _ = Post::new().user_id(Id::<User>::new(1)).create(db).await;
+-  |                                                     ^^^^^^ call `.title(..)` before `.create(..)`
++  |                                                     ^^^^^^ call `.post::__names::title(..)` before `.create(..)`
+   |
+-  = help: the trait `__title_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::title>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -10,13 +10,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |     pub title: String,
+-  | |_____________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::title` (`String`) is not set
++error[E0277]: cannot create the record: required column `post::__names::title` is not set
+  --> tests/ui/p4_missing_title.rs:5:13
+@@ -24,5 +18,5 @@
+ 5 |     let _ = Post::new().user_id(Id::<User>::new(1)).create(db).await;
+-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.title(..)` before `.create(..)`
++  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.post::__names::title(..)` before `.create(..)`
+   |
+-  = help: the trait `__title_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::title>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -30,13 +24,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |     pub title: String,
+-  | |_____________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::title` (`String`) is not set
++error[E0277]: cannot create the record: required column `post::__names::title` is not set
+  --> tests/ui/p4_missing_title.rs:5:64
+@@ -44,5 +32,5 @@
+ 5 |     let _ = Post::new().user_id(Id::<User>::new(1)).create(db).await;
+-  |                                                                ^^^^^ call `.title(..)` before `.create(..)`
++  |                                                                ^^^^^ call `.post::__names::title(..)` before `.create(..)`
+   |
+-  = help: the trait `__title_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::title>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -50,10 +38,4 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |     pub title: String,
+-  | |_____________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p4_missing_user_id.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
++error[E0277]: cannot create the record: required column `post::__names::user_id` is not set
+  --> tests/ui/p4_missing_user_id.rs:5:36
+@@ -4,5 +4,5 @@
+ 5 |     let _ = Post::new().title("t").create(db).await;
+-  |                                    ^^^^^^ call `.user_id(..)` before `.create(..)`
++  |                                    ^^^^^^ call `.post::__names::user_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::user_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -10,12 +10,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
++error[E0277]: cannot create the record: required column `post::__names::user_id` is not set
+  --> tests/ui/p4_missing_user_id.rs:5:13
+@@ -23,5 +18,5 @@
+ 5 |     let _ = Post::new().title("t").create(db).await;
+-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.user_id(..)` before `.create(..)`
++  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.post::__names::user_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::user_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -29,12 +24,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
++error[E0277]: cannot create the record: required column `post::__names::user_id` is not set
+  --> tests/ui/p4_missing_user_id.rs:5:47
+@@ -42,5 +32,5 @@
+ 5 |     let _ = Post::new().title("t").create(db).await;
+-  |                                               ^^^^^ call `.user_id(..)` before `.create(..)`
++  |                                               ^^^^^ call `.post::__names::user_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::user_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -48,9 +38,4 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p4_only_optional_set.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
++error[E0277]: cannot create the record: required column `post::__names::user_id` is not set
+  --> tests/ui/p4_only_optional_set.rs:5:44
+@@ -4,5 +4,5 @@
+ 5 |     let _ = Post::new().body("b").votes(1).create(db).await;
+-  |                                            ^^^^^^ call `.user_id(..)` before `.create(..)`
++  |                                            ^^^^^^ call `.post::__names::user_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::user_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -10,12 +10,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::title` (`String`) is not set
++error[E0277]: cannot create the record: required column `post::__names::title` is not set
+  --> tests/ui/p4_only_optional_set.rs:5:44
+@@ -23,5 +18,5 @@
+ 5 |     let _ = Post::new().body("b").votes(1).create(db).await;
+-  |                                            ^^^^^^ call `.title(..)` before `.create(..)`
++  |                                            ^^^^^^ call `.post::__names::title(..)` before `.create(..)`
+   |
+-  = help: the trait `__title_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::title>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -29,13 +24,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |     pub title: String,
+-  | |_____________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
++error[E0277]: cannot create the record: required column `post::__names::user_id` is not set
+  --> tests/ui/p4_only_optional_set.rs:5:13
+@@ -43,5 +32,5 @@
+ 5 |     let _ = Post::new().body("b").votes(1).create(db).await;
+-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.user_id(..)` before `.create(..)`
++  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.post::__names::user_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::user_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -49,12 +38,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::title` (`String`) is not set
++error[E0277]: cannot create the record: required column `post::__names::title` is not set
+  --> tests/ui/p4_only_optional_set.rs:5:13
+@@ -62,5 +46,5 @@
+ 5 |     let _ = Post::new().body("b").votes(1).create(db).await;
+-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.title(..)` before `.create(..)`
++  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.post::__names::title(..)` before `.create(..)`
+   |
+-  = help: the trait `__title_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::title>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -68,13 +52,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |     pub title: String,
+-  | |_____________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
++error[E0277]: cannot create the record: required column `post::__names::user_id` is not set
+  --> tests/ui/p4_only_optional_set.rs:5:55
+@@ -82,5 +60,5 @@
+ 5 |     let _ = Post::new().body("b").votes(1).create(db).await;
+-  |                                                       ^^^^^ call `.user_id(..)` before `.create(..)`
++  |                                                       ^^^^^ call `.post::__names::user_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::user_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -88,12 +66,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::title` (`String`) is not set
++error[E0277]: cannot create the record: required column `post::__names::title` is not set
+  --> tests/ui/p4_only_optional_set.rs:5:55
+@@ -101,5 +74,5 @@
+ 5 |     let _ = Post::new().body("b").votes(1).create(db).await;
+-  |                                                       ^^^^^ call `.title(..)` before `.create(..)`
++  |                                                       ^^^^^ call `.post::__names::title(..)` before `.create(..)`
+   |
+-  = help: the trait `__title_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::title>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -107,10 +80,4 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |     pub title: String,
+-  | |_____________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p4_user_missing_name.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: cannot create `User`: required column `user::name` (`String`) is not set
++error[E0277]: cannot create the record: required column `user::__names::name` is not set
+  --> tests/ui/p4_user_missing_name.rs:5:43
+@@ -4,5 +4,5 @@
+ 5 |     let _ = User::new().email("e@x.test").create(db).await;
+-  |                                           ^^^^^^ call `.name(..)` before `.create(..)`
++  |                                           ^^^^^^ call `.user::__names::name(..)` before `.create(..)`
+   |
+-  = help: the trait `__name_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<user::__names::name>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewUser::<(S0, S1)>::create`
+@@ -10,13 +10,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-  |   #[has_many(posts: Post)]
+-  |   pub struct User {
+-  |  ____________^
+-  | |     pub id: Id<User>,
+-  | |     pub email: String,
+-  | |     pub name: String,
+-  | |____________^ required by this bound in `NewUser::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewUser::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `User`: required column `user::name` (`String`) is not set
++error[E0277]: cannot create the record: required column `user::__names::name` is not set
+  --> tests/ui/p4_user_missing_name.rs:5:13
+@@ -24,5 +18,5 @@
+ 5 |     let _ = User::new().email("e@x.test").create(db).await;
+-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.name(..)` before `.create(..)`
++  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.user::__names::name(..)` before `.create(..)`
+   |
+-  = help: the trait `__name_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<user::__names::name>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewUser::<(S0, S1)>::create`
+@@ -30,13 +24,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-  |   #[has_many(posts: Post)]
+-  |   pub struct User {
+-  |  ____________^
+-  | |     pub id: Id<User>,
+-  | |     pub email: String,
+-  | |     pub name: String,
+-  | |____________^ required by this bound in `NewUser::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewUser::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `User`: required column `user::name` (`String`) is not set
++error[E0277]: cannot create the record: required column `user::__names::name` is not set
+  --> tests/ui/p4_user_missing_name.rs:5:54
+@@ -44,5 +32,5 @@
+ 5 |     let _ = User::new().email("e@x.test").create(db).await;
+-  |                                                      ^^^^^ call `.name(..)` before `.create(..)`
++  |                                                      ^^^^^ call `.user::__names::name(..)` before `.create(..)`
+   |
+-  = help: the trait `__name_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<user::__names::name>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewUser::<(S0, S1)>::create`
+@@ -50,10 +38,4 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-  |   #[has_many(posts: Post)]
+-  |   pub struct User {
+-  |  ____________^
+-  | |     pub id: Id<User>,
+-  | |     pub email: String,
+-  | |     pub name: String,
+-  | |____________^ required by this bound in `NewUser::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewUser::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p6_between_option.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `Option<{integer}>`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32` and NOT NULL; it cannot take `Option<{integer}>`
+  --> tests/ui/p6_between_option.rs:5:33
+@@ -8,3 +8,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Value<post::votes, i32>` is not implemented for `Option<{integer}>`
++  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `Option<{integer}>`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+@@ -28,3 +28,3 @@
+ 
+-error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `Option<{integer}>`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32` and NOT NULL; it cannot take `Option<{integer}>`
+  --> tests/ui/p6_between_option.rs:5:42
+@@ -36,3 +36,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Value<post::votes, i32>` is not implemented for `Option<{integer}>`
++  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `Option<{integer}>`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+
+### p6_change_none.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::title` is `std::string::String` and NOT NULL; it cannot take `Option<std::string::String>`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::title, 0, 2>` is `std::string::String` and NOT NULL; it cannot take `Option<std::string::String>`
+  --> tests/ui/p6_change_none.rs:5:27
+@@ -6,3 +6,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Present<post::title, std::string::String>` is not implemented for `Option<std::string::String>`
++  = help: the trait `loco_orm::expr::Present<loco_orm::col::Col<Post, post::__names::title, 0, 2>, std::string::String>` is not implemented for `Option<std::string::String>`
+   = help: the following other types implement trait `loco_orm::expr::Present<X, T>`:
+
+### p6_create_key_none.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::user_id` is `loco_orm::Id<User>` and NOT NULL; it cannot take `Option<_>`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::user_id, 0, 1>` is `loco_orm::Id<User>` and NOT NULL; it cannot take `Option<_>`
+  --> tests/ui/p6_create_key_none.rs:5:33
+@@ -8,3 +8,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Value<post::user_id, loco_orm::Id<User>>` is not implemented for `Option<_>`
++  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::user_id, 0, 1>, loco_orm::Id<User>>` is not implemented for `Option<_>`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+
+### p6_create_none.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::title` is `std::string::String` and NOT NULL; it cannot take `Option<_>`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::title, 0, 2>` is `std::string::String` and NOT NULL; it cannot take `Option<_>`
+  --> tests/ui/p6_create_none.rs:5:31
+@@ -8,3 +8,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Value<post::title, std::string::String>` is not implemented for `Option<_>`
++  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::title, 0, 2>, std::string::String>` is not implemented for `Option<_>`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+
+### p6_create_some.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::title` is `std::string::String` and NOT NULL; it cannot take `Option<&str>`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::title, 0, 2>` is `std::string::String` and NOT NULL; it cannot take `Option<&str>`
+  --> tests/ui/p6_create_some.rs:5:31
+@@ -8,3 +8,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Value<post::title, std::string::String>` is not implemented for `Option<&str>`
++  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::title, 0, 2>, std::string::String>` is not implemented for `Option<&str>`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+
+### p6_default_column_option.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32` and NOT NULL; it cannot take `Option<{integer}>`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32` and NOT NULL; it cannot take `Option<{integer}>`
+  --> tests/ui/p6_default_column_option.rs:5:31
+@@ -8,3 +8,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Value<post::votes, i32>` is not implemented for `Option<{integer}>`
++  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `Option<{integer}>`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+
+### p6_in_list_options.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::title` is `std::string::String` and NOT NULL; it cannot take `Option<&str>`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::title, 0, 2>` is `std::string::String` and NOT NULL; it cannot take `Option<&str>`
+  --> tests/ui/p6_in_list_options.rs:5:33
+@@ -8,3 +8,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Value<post::title, std::string::String>` is not implemented for `Option<&str>`
++  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::title, 0, 2>, std::string::String>` is not implemented for `Option<&str>`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+
+### p7_between_integers.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::created_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>` and NOT NULL; it cannot take `{integer}`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::created_at, 0, 6>` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>` and NOT NULL; it cannot take `{integer}`
+  --> tests/ui/p7_between_integers.rs:5:38
+@@ -8,3 +8,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Value<post::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
++  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::created_at, 0, 6>, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+@@ -24,3 +24,3 @@
+ 
+-error[E0277]: column `post::created_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>` and NOT NULL; it cannot take `{integer}`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::created_at, 0, 6>` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>` and NOT NULL; it cannot take `{integer}`
+  --> tests/ui/p7_between_integers.rs:5:41
+@@ -32,3 +32,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Value<post::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
++  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::created_at, 0, 6>, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+
+### p7_change_integer.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::updated_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>`; it cannot be compared with `{integer}`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::updated_at, 0, 7>` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>`; it cannot be compared with `{integer}`
+  --> tests/ui/p7_change_integer.rs:5:27
+@@ -6,3 +6,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Operand<post::updated_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
++  = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Post, post::__names::updated_at, 0, 7>, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
+   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+
+### p7_create_integer.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::created_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>` and NOT NULL; it cannot take `{integer}`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::created_at, 0, 6>` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>` and NOT NULL; it cannot take `{integer}`
+  --> tests/ui/p7_create_integer.rs:5:36
+@@ -8,3 +8,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Value<post::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
++  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::created_at, 0, 6>, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+
+### p7_eq_str.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::created_at` is `DateTime<Utc>`; it cannot be compared with `&str`
++error[E0277]: column `post::__names::created_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>`; it cannot be compared with `&str`
+  --> tests/ui/p7_eq_str.rs:5:30
+@@ -4,10 +4,16 @@
+ 5 |     let _ = Post::created_at.eq("2026-01-01");
+-  |                              ^^ expected `DateTime<Utc>` or an expression of that type
++  |                              ^^ expected `chrono::datetime::DateTime<chrono::offset::utc::Utc>` or an expression of that type
+   |
+-  = help: the trait `post::__created_at_ordered<_, _>` is not implemented for `&str`
+-note: required by a bound in `post::created_at::eq`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>, loco_orm::col::Col<Post, post::__names::created_at, 0, 6>, _, _>` is not implemented for `&str`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `created_at::eq`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |            |
++  |     |            required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p7_ge_float.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::created_at` is `DateTime<Utc>`; it cannot be compared with `{float}`
++error[E0277]: column `post::__names::created_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>`; it cannot be compared with `{float}`
+  --> tests/ui/p7_ge_float.rs:5:30
+@@ -4,10 +4,16 @@
+ 5 |     let _ = Post::created_at.ge(1.5);
+-  |                              ^^ expected `DateTime<Utc>` or an expression of that type
++  |                              ^^ expected `chrono::datetime::DateTime<chrono::offset::utc::Utc>` or an expression of that type
+   |
+-  = help: the trait `post::__created_at_ordered<_, _>` is not implemented for `{float}`
+-note: required by a bound in `post::created_at::ge`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>, loco_orm::col::Col<Post, post::__names::created_at, 0, 6>, _, _>` is not implemented for `{float}`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::ge`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `created_at::ge`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::ge`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |                                 |
++  |     |                                 required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p7_gt_integer.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::created_at` is `DateTime<Utc>`; it cannot be compared with `{integer}`
++error[E0277]: column `post::__names::created_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>`; it cannot be compared with `{integer}`
+  --> tests/ui/p7_gt_integer.rs:5:30
+@@ -4,10 +4,16 @@
+ 5 |     let _ = Post::created_at.gt(5);
+-  |                              ^^ expected `DateTime<Utc>` or an expression of that type
++  |                              ^^ expected `chrono::datetime::DateTime<chrono::offset::utc::Utc>` or an expression of that type
+   |
+-  = help: the trait `post::__created_at_ordered<_, _>` is not implemented for `{integer}`
+-note: required by a bound in `post::created_at::gt`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::created_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>, loco_orm::col::Col<Post, post::__names::created_at, 0, 6>, _, _>` is not implemented for `{integer}`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::gt`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `created_at::gt`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::gt`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |                          |
++  |     |                          required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### p7_nullable_lt_integer.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::published_at` is `DateTime<Utc>`; it cannot be compared with `{integer}`
++error[E0277]: column `post::__names::published_at` is `chrono::datetime::DateTime<chrono::offset::utc::Utc>`; it cannot be compared with `{integer}`
+  --> tests/ui/p7_nullable_lt_integer.rs:5:32
+@@ -4,10 +4,16 @@
+ 5 |     let _ = Post::published_at.lt(0);
+-  |                                ^^ expected `DateTime<Utc>` or an expression of that type
++  |                                ^^ expected `chrono::datetime::DateTime<chrono::offset::utc::Utc>` or an expression of that type
+   |
+-  = help: the trait `__published_at_ordered<_, _>` is not implemented for `{integer}`
+-note: required by a bound in `post::published_at::lt`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::published_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>, loco_orm::col::Col<Post, post::__names::published_at, 0, 5>, _, _>` is not implemented for `{integer}`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::lt`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `published_at::lt`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::lt`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |                                        |
++  |     |                                        required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### q_alias_type.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0271]: type mismatch resolving `<votes as Column>::Type == String`
++error[E0271]: type mismatch resolving `<Col<Post, votes, 0, 4> as Column>::Type == String`
+  --> tests/ui/q_alias_type.rs:5:50
+@@ -4,3 +4,3 @@
+ 5 |     let _ = Post::query().select(Post::title.as_(Post::votes));
+-  |                                              --- ^^^^^^^^^^^ type mismatch resolving `<votes as Column>::Type == String`
++  |                                              --- ^^^^^^^^^^^ expected `String`, found `i32`
+   |                                              |
+@@ -8,7 +8,2 @@
+   |
+-note: expected this to be `std::string::String`
+- --> tests/ui/support/models.rs
+-  |
+-  |     pub votes: i32,
+-  |                ^^^
+ note: required by a bound in `as_`
+
+### q_array_contains_scalar.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `tagged::scores` is `Vec<i32>`; it cannot be compared with `{integer}`
++error[E0277]: column `loco_orm::col::Col<Tagged, tagged::__names::scores, 0, 1>` is `Vec<i32>`; it cannot be compared with `{integer}`
+   --> tests/ui/q_array_contains_scalar.rs:11:28
+@@ -6,3 +6,3 @@
+    |
+-   = help: the trait `loco_orm::expr::Operand<tagged::scores, Vec<i32>>` is not implemented for `{integer}`
++   = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Tagged, tagged::__names::scores, 0, 1>, Vec<i32>>` is not implemented for `{integer}`
+    = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+
+### q_array_element_type.rs
+--- expected
++++ actual
+@@ -1,35 +1 @@
+-error[E0277]: `Vec<f32>` is not a column type
+- --> tests/ui/q_array_element_type.rs:6:17
+-  |
+-6 |     pub ratios: Vec<f32>,
+-  |                 ^^^^^^^^ the trait `loco_orm::types::ArrayItem` is not implemented for `f32`
+-  |
+-  = note: array columns hold `bool`, `i16`, `i32`, `i64`, `f64`, `String` or `Uuid`; bytes are `Vec<u8>`
+-help: the following other types implement trait `loco_orm::types::ArrayItem`
+- --> src/types.rs
+-  |
+-  |               impl ArrayItem for $t {
+-  |               ^^^^^^^^^^^^^^^^^^^^^
+-  |               |
+-  |               `f64`
+-  |               `i16`
+-  |               `i32`
+-  |               `i64`
+-...
+-  | / array_item! {
+-  | |     bool, Bool, get_array_bool, get_array_opt_bool;
+-  | |     i16, SmallInt, get_array_i16, get_array_opt_i16;
+-  | |     i32, Integer, get_array_i32, get_array_opt_i32;
+-... |
+-  | |     Decimal, Decimal, get_array_decimal, get_array_opt_decimal;
+-  | | }
+-  | |_- in this macro invocation
+-  = note: required for `Vec<f32>` to implement `SqlType`
+-note: required by a bound in `loco_orm::Column::Type`
+- --> src/model.rs
+-  |
+-  |     type Type: SqlType;
+-  |                ^^^^^^^ required by this bound in `Column::Type`
+-  = note: this error originates in the macro `array_item` (in Nightly builds, run with -Z macro-backtrace for more info)
+-
+ error[E0277]: `Vec<f32>` is not a column type
+@@ -125 +91,31 @@
+   = note: this error originates in the attribute macro `model` which comes from the expansion of the macro `array_item` (in Nightly builds, run with -Z macro-backtrace for more info)
++
++error[E0277]: `Vec<f32>` is not a column type
++ --> tests/ui/q_array_element_type.rs:3:1
++  |
++3 | #[model]
++  | ^^^^^^^^ the trait `loco_orm::types::ArrayItem` is not implemented for `f32`
++  |
++  = note: array columns hold `bool`, `i16`, `i32`, `i64`, `f64`, `String` or `Uuid`; bytes are `Vec<u8>`
++help: the following other types implement trait `loco_orm::types::ArrayItem`
++ --> src/types.rs
++  |
++  |               impl ArrayItem for $t {
++  |               ^^^^^^^^^^^^^^^^^^^^^
++  |               |
++  |               `f64`
++  |               `i16`
++  |               `i32`
++  |               `i64`
++...
++  | / array_item! {
++  | |     bool, Bool, get_array_bool, get_array_opt_bool;
++  | |     i16, SmallInt, get_array_i16, get_array_opt_i16;
++  | |     i32, Integer, get_array_i32, get_array_opt_i32;
++... |
++  | |     Decimal, Decimal, get_array_decimal, get_array_opt_decimal;
++  | | }
++  | |_- in this macro invocation
++  = note: required for `Vec<f32>` to implement `SqlType`
++  = note: required for `loco_orm::col::Rw<Vec<f32>, NotNull>` to implement `loco_orm::col::ColSpec`
++  = note: this error originates in the attribute macro `model` which comes from the expansion of the macro `array_item` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### q_array_op_on_text.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0599]: the method `overlaps` exists for struct `post::title`, but its trait bounds were not satisfied
++error[E0599]: the method `overlaps` exists for struct `loco_orm::col::Col<Post, post::__names::title, 0, 2>`, but its trait bounds were not satisfied
+  --> tests/ui/q_array_op_on_text.rs:5:25
+@@ -4,8 +4,8 @@
+ 5 |     let _ = Post::title.overlaps(["a"]);
+-  |                         ^^^^^^^^ method cannot be called on `post::title` due to unsatisfied trait bounds
++  |                         ^^^^^^^^ method cannot be called due to unsatisfied trait bounds
+   |
+- ::: tests/ui/support/models.rs
++ ::: src/col.rs
+   |
+-  | #[model]
+-  | -------- doesn't satisfy 5 bounds
++  | pub struct Col<M, L, const G: usize, const J: usize>(PhantomData<fn() -> (M, L)>);
++  | ---------------------------------------------------- doesn't satisfy 5 bounds
+   |
+@@ -13,57 +13,50 @@
+           `std::string::String: loco_orm::expr::ArrayType`
+-          which is required by `post::title: loco_orm::Array`
++          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Array`
+           `std::string::String: loco_orm::pg::Geometric`
+-          which is required by `post::title: GeometricOps`
++          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: GeometricOps`
+           `std::string::String: loco_orm::pg::MultirangeType`
+-          which is required by `post::title: MultirangeOps`
++          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: MultirangeOps`
+           `std::string::String: loco_orm::pg::NetType`
+-          which is required by `post::title: NetOps`
++          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetOps`
+           `std::string::String: loco_orm::pg::RangeType`
+-          which is required by `post::title: RangeOps`
+-          `&post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&post::title: loco_orm::Array`
+-          `&post::title: Column`
+-          which is required by `&post::title: loco_orm::Array`
+-          `&post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&post::title: GeometricOps`
+-          `&post::title: Column`
+-          which is required by `&post::title: GeometricOps`
+-          `&post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&post::title: MultirangeOps`
+-          `&post::title: Column`
+-          which is required by `&post::title: MultirangeOps`
+-          `&post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&post::title: NetOps`
+-          `&post::title: Column`
+-          which is required by `&post::title: NetOps`
+-          `&post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&post::title: RangeOps`
+-          `&post::title: Column`
+-          which is required by `&post::title: RangeOps`
+-          `&mut post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&mut post::title: loco_orm::Array`
+-          `&mut post::title: Column`
+-          which is required by `&mut post::title: loco_orm::Array`
+-          `&mut post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&mut post::title: GeometricOps`
+-          `&mut post::title: Column`
+-          which is required by `&mut post::title: GeometricOps`
+-          `&mut post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&mut post::title: MultirangeOps`
+-          `&mut post::title: Column`
+-          which is required by `&mut post::title: MultirangeOps`
+-          `&mut post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&mut post::title: NetOps`
+-          `&mut post::title: Column`
+-          which is required by `&mut post::title: NetOps`
+-          `&mut post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&mut post::title: RangeOps`
+-          `&mut post::title: Column`
+-          which is required by `&mut post::title: RangeOps`
+-  = help: items from traits can only be used if the trait is implemented and in scope
+-  = note: the following traits define an item `overlaps`, perhaps you need to implement one of them:
+-          candidate #1: `GeometricOps`
+-          candidate #2: `MultirangeOps`
+-          candidate #3: `NetOps`
+-          candidate #4: `RangeOps`
+-          candidate #5: `loco_orm::Array`
++          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: RangeOps`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Array`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Array`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: GeometricOps`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: GeometricOps`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: MultirangeOps`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: MultirangeOps`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetOps`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetOps`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: RangeOps`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: RangeOps`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Array`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Array`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: GeometricOps`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: GeometricOps`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: MultirangeOps`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: MultirangeOps`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetOps`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetOps`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: RangeOps`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: RangeOps`
+
+### q_bits_on_text.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0599]: the method `bit_and` exists for struct `post::title`, but its trait bounds were not satisfied
++error[E0599]: the method `bit_and` exists for struct `loco_orm::col::Col<Post, post::__names::title, 0, 2>`, but its trait bounds were not satisfied
+  --> tests/ui/q_bits_on_text.rs:5:25
+@@ -4,8 +4,8 @@
+ 5 |     let _ = Post::title.bit_and(1);
+-  |                         ^^^^^^^ method cannot be called on `post::title` due to unsatisfied trait bounds
++  |                         ^^^^^^^ method cannot be called due to unsatisfied trait bounds
+   |
+- ::: tests/ui/support/models.rs
++ ::: src/col.rs
+   |
+-  | #[model]
+-  | -------- method `bit_and` not found for this struct because it doesn't satisfy `post::title: BitOps`, `post::title: MacOps`, `post::title: NetFuncs` or `post::title: loco_orm::Bits`
++  | pub struct Col<M, L, const G: usize, const J: usize>(PhantomData<fn() -> (M, L)>);
++  | ---------------------------------------------------- doesn't satisfy `_: BitOps`, `_: Bits`, `_: MacOps` or `_: NetFuncs`
+   |
+@@ -13,46 +13,40 @@
+           `std::string::String: loco_orm::expr::Integer`
+-          which is required by `post::title: loco_orm::Bits`
++          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Bits`
+           `std::string::String: loco_orm::pg::BitType`
+-          which is required by `post::title: BitOps`
++          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: BitOps`
+           `std::string::String: loco_orm::pg::MacType`
+-          which is required by `post::title: MacOps`
++          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: MacOps`
+           `std::string::String: loco_orm::pg::NetType`
+-          which is required by `post::title: NetFuncs`
+-          `&post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&post::title: loco_orm::Bits`
+-          `&post::title: Column`
+-          which is required by `&post::title: loco_orm::Bits`
+-          `&post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&post::title: BitOps`
+-          `&post::title: Column`
+-          which is required by `&post::title: BitOps`
+-          `&post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&post::title: MacOps`
+-          `&post::title: Column`
+-          which is required by `&post::title: MacOps`
+-          `&post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&post::title: NetFuncs`
+-          `&post::title: Column`
+-          which is required by `&post::title: NetFuncs`
+-          `&mut post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&mut post::title: loco_orm::Bits`
+-          `&mut post::title: Column`
+-          which is required by `&mut post::title: loco_orm::Bits`
+-          `&mut post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&mut post::title: BitOps`
+-          `&mut post::title: Column`
+-          which is required by `&mut post::title: BitOps`
+-          `&mut post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&mut post::title: MacOps`
+-          `&mut post::title: Column`
+-          which is required by `&mut post::title: MacOps`
+-          `&mut post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&mut post::title: NetFuncs`
+-          `&mut post::title: Column`
+-          which is required by `&mut post::title: NetFuncs`
+-  = help: items from traits can only be used if the trait is implemented and in scope
+-  = note: the following traits define an item `bit_and`, perhaps you need to implement one of them:
+-          candidate #1: `BitOps`
+-          candidate #2: `MacOps`
+-          candidate #3: `NetFuncs`
+-          candidate #4: `loco_orm::Bits`
++          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetFuncs`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Bits`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Bits`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: BitOps`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: BitOps`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: MacOps`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: MacOps`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetFuncs`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetFuncs`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Bits`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::Bits`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: BitOps`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: BitOps`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: MacOps`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: MacOps`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetFuncs`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: NetFuncs`
+
+### q_concat_int.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0271]: type mismatch resolving `<votes as IntoExpr>::Type == String`
++error[E0271]: type mismatch resolving `<Col<Post, votes, 0, 4> as IntoExpr>::Type == String`
+  --> tests/ui/q_concat_int.rs:6:13
+@@ -6,2 +6,2 @@
+   |
+-  = note: required for `post::votes` to implement `loco_orm::expr::ConcatPart`
++  = note: required for `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` to implement `loco_orm::expr::ConcatPart`
+
+### q_distinct_from_type.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::votes` is `i32`; it cannot be compared with `&str`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::votes, 0, 4>` is `i32`; it cannot be compared with `&str`
+  --> tests/ui/q_distinct_from_type.rs:5:25
+@@ -6,3 +6,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Operand<post::votes, i32>` is not implemented for `&str`
++  = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Post, post::__names::votes, 0, 4>, i32>` is not implemented for `&str`
+   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+
+### q_ilike_on_int.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0599]: the method `ilike` exists for struct `post::votes`, but its trait bounds were not satisfied
++error[E0599]: the method `ilike` exists for struct `loco_orm::col::Col<Post, post::__names::votes, 0, 4>`, but its trait bounds were not satisfied
+  --> tests/ui/q_ilike_on_int.rs:5:25
+@@ -4,22 +4,19 @@
+ 5 |     let _ = Post::votes.ilike("1%");
+-  |                         ^^^^^ method cannot be called on `post::votes` due to unsatisfied trait bounds
++  |                         ^^^^^ method cannot be called due to unsatisfied trait bounds
+   |
+- ::: tests/ui/support/models.rs
++ ::: src/col.rs
+   |
+-  | #[model]
+-  | -------- method `ilike` not found for this struct because it doesn't satisfy `<_ as IntoExpr>::Type = String` or `post::votes: loco_orm::Text`
++  | pub struct Col<M, L, const G: usize, const J: usize>(PhantomData<fn() -> (M, L)>);
++  | ---------------------------------------------------- doesn't satisfy `<_ as IntoExpr>::Type = String` or `_: Text`
+   |
+   = note: the following trait bounds were not satisfied:
+-          `<post::votes as loco_orm::expr::IntoExpr>::Type = std::string::String`
+-          which is required by `post::votes: loco_orm::Text`
+-          `<&post::votes as loco_orm::expr::IntoExpr>::Type = std::string::String`
+-          which is required by `&post::votes: loco_orm::Text`
+-          `&post::votes: loco_orm::expr::IntoExpr`
+-          which is required by `&post::votes: loco_orm::Text`
+-          `<&mut post::votes as loco_orm::expr::IntoExpr>::Type = std::string::String`
+-          which is required by `&mut post::votes: loco_orm::Text`
+-          `&mut post::votes: loco_orm::expr::IntoExpr`
+-          which is required by `&mut post::votes: loco_orm::Text`
+-  = help: items from traits can only be used if the trait is implemented and in scope
+-  = note: the following trait defines an item `ilike`, perhaps you need to implement it:
+-          candidate #1: `loco_orm::Text`
++          `<loco_orm::col::Col<Post, post::__names::votes, 0, 4> as loco_orm::expr::IntoExpr>::Type = std::string::String`
++          which is required by `loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::Text`
++          `<&loco_orm::col::Col<Post, post::__names::votes, 0, 4> as loco_orm::expr::IntoExpr>::Type = std::string::String`
++          which is required by `&loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::Text`
++          `&loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::expr::IntoExpr`
++          which is required by `&loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::Text`
++          `<&mut loco_orm::col::Col<Post, post::__names::votes, 0, 4> as loco_orm::expr::IntoExpr>::Type = std::string::String`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::Text`
++          `&mut loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::expr::IntoExpr`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::votes, 0, 4>: loco_orm::Text`
+
+### q_insert_many_unfinished_row.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: cannot create `User`: required column `user::name` (`String`) is not set
++error[E0277]: cannot create the record: required column `user::__names::name` is not set
+  --> tests/ui/q_insert_many_unfinished_row.rs:5:31
+@@ -4,3 +4,3 @@
+ 5 |     let _ = User::insert_many([User::new().email("a@x.test")]);
+-  |             ----------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.name(..)` before `.create(..)`
++  |             ----------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.user::__names::name(..)` before `.create(..)`
+   |             |
+@@ -8,3 +8,3 @@
+   |
+-  = help: the trait `__name_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<user::__names::name>` is not implemented for `loco_orm::write::Unset`
+ help: the trait `NewRow<User>` is conditionally implemented for `NewUser<(S0, S1)>`
+@@ -12,11 +12,4 @@
+   |
+-  |   #[model]
+-  |   ^^^^^^^^
+-  |   #[has_many(posts: Post)]
+-  |   pub struct User {
+-  |  ____________-
+-  | |     pub id: Id<User>,
+-  | |     pub email: String,
+-  | |     pub name: String,
+-  | |____________- unsatisfied requirement introduced here: `loco_orm::write::Unset: __name_is_set`
++  | #[model]
++  | ^^^^^^^^ unsatisfied requirement introduced here: `loco_orm::write::Unset: loco_orm::col::IsSet<user::__names::name>`
+ note: required for `NewUser<(loco_orm::write::Set, loco_orm::write::Unset)>` to implement `NewRow<User>`
+@@ -24,11 +17,4 @@
+   |
+-  |   #[model]
+-  |   ^^^^^^^^
+-  |   #[has_many(posts: Post)]
+-  |   pub struct User {
+-  |  ____________-
+-  | |     pub id: Id<User>,
+-  | |     pub email: String,
+-  | |     pub name: String,
+-  | |____________- unsatisfied trait bound introduced here
++  | #[model]
++  | ^^^^^^^^
+ note: required by a bound in `User::insert_many`
+
+### q_raw_on_non_key.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0599]: the method `raw` exists for struct `post::title`, but its trait bounds were not satisfied
++error[E0599]: the method `raw` exists for struct `loco_orm::col::Col<Post, post::__names::title, 0, 2>`, but its trait bounds were not satisfied
+  --> tests/ui/q_raw_on_non_key.rs:5:25
+@@ -4,8 +4,8 @@
+ 5 |     let _ = Post::title.raw();
+-  |                         ^^^ method cannot be called on `post::title` due to unsatisfied trait bounds
++  |                         ^^^ method cannot be called due to unsatisfied trait bounds
+   |
+- ::: tests/ui/support/models.rs
++ ::: src/col.rs
+   |
+-  | #[model]
+-  | -------- method `raw` not found for this struct because it doesn't satisfy `post::title: RawKey`
++  | pub struct Col<M, L, const G: usize, const J: usize>(PhantomData<fn() -> (M, L)>);
++  | ---------------------------------------------------- doesn't satisfy `_: RawKey`
+   |
+@@ -13,13 +13,10 @@
+           `std::string::String: loco_orm::expr::KeyType`
+-          which is required by `post::title: RawKey`
+-          `&post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&post::title: RawKey`
+-          `&post::title: Column`
+-          which is required by `&post::title: RawKey`
+-          `&mut post::title: loco_orm::expr::IntoExpr`
+-          which is required by `&mut post::title: RawKey`
+-          `&mut post::title: Column`
+-          which is required by `&mut post::title: RawKey`
+-  = help: items from traits can only be used if the trait is implemented and in scope
+-  = note: the following trait defines an item `raw`, perhaps you need to implement it:
+-          candidate #1: `RawKey`
++          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: RawKey`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: RawKey`
++          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: RawKey`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: RawKey`
++          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
++          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: RawKey`
+
+### q_window_fn_without_over.rs
+--- expected
++++ actual
+@@ -6,11 +6,11 @@
+   |
+-  = help: the following other types implement trait `Column`:
+-            comment::author_id
+-            comment::body
+-            comment::id
+-            comment::post_id
+-            post::body
+-            post::created_at
+-            post::id
+-            post::published_at
++  = help: the following other types implement trait `loco_orm::query::Projection<S, I>`:
++            `()` implements `loco_orm::query::Projection<S, ()>`
++            `(P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I1, I2, I3, I4, I5, I6, I7, I8, I9, I10, I11, I12, I13, I14, I15, I16)>`
++            `(P10, P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I10, I11, I12, I13, I14, I15, I16)>`
++            `(P11, P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I11, I12, I13, I14, I15, I16)>`
++            `(P12, P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I12, I13, I14, I15, I16)>`
++            `(P13, P14, P15, P16)` implements `loco_orm::query::Projection<S, (I13, I14, I15, I16)>`
++            `(P14, P15, P16)` implements `loco_orm::query::Projection<S, (I14, I15, I16)>`
++            `(P15, P16)` implements `loco_orm::query::Projection<S, (I15, I16)>`
+           and $N others
+
+### q_window_other_table.rs
+--- expected
++++ actual
+@@ -23,3 +23,3 @@
+           and $N others
+-  = note: required for `user::id` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
++  = note: required for `loco_orm::col::Col<User, user::__names::id, 0, 0>` to implement `loco_orm::query::Projection<Post, loco_orm::expr::ByExpr<_>>`
+ note: required by a bound in `Window::<S>::partition_by`
+
+### q2_alias_other_model.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0271]: type mismatch resolving `<name as Column>::Model == Post`
++error[E0271]: type mismatch resolving `<Col<User, name, 0, 2> as Column>::Model == Post`
+  --> tests/ui/q2_alias_other_model.rs:8:26
+@@ -4,3 +4,3 @@
+ 8 |     let _ = Earlier::col(User::name);
+-  |             ------------ ^^^^^^^^^^ type mismatch resolving `<name as Column>::Model == Post`
++  |             ------------ ^^^^^^^^^^ expected `Post`, found `User`
+   |             |
+@@ -8,7 +8,2 @@
+   |
+-note: expected this to be `Post`
+- --> tests/ui/support/models.rs
+-  |
+-  | pub struct User {
+-  |            ^^^^
+ note: required by a bound in `col`
+
+### q2_case_of_candidate_type.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::title` is `std::string::String`; it cannot be compared with `{integer}`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::title, 0, 2>` is `std::string::String`; it cannot be compared with `{integer}`
+  --> tests/ui/q2_case_of_candidate_type.rs:7:34
+@@ -6,3 +6,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Operand<post::title, std::string::String>` is not implemented for `{integer}`
++  = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Post, post::__names::title, 0, 2>, std::string::String>` is not implemented for `{integer}`
+   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
+
+### q2_select_without_from_reads_table.rs
+--- expected
++++ actual
+@@ -23,3 +23,3 @@
+           and $N others
+-  = note: required for `post::title` to implement `loco_orm::query::Projection<(), loco_orm::expr::ByExpr<_>>`
++  = note: required for `loco_orm::col::Col<Post, post::__names::title, 0, 2>` to implement `loco_orm::query::Projection<(), loco_orm::expr::ByExpr<_>>`
+ note: required by a bound in `loco_orm::select`
+@@ -54,2 +54,2 @@
+           and $N others
+-  = note: required for `post::title` to implement `loco_orm::query::Projection<(), loco_orm::expr::ByExpr<_>>`
++  = note: required for `loco_orm::col::Col<Post, post::__names::title, 0, 2>` to implement `loco_orm::query::Projection<(), loco_orm::expr::ByExpr<_>>`
+
+### ql_param_compared_with_other_column.rs
+--- expected
++++ actual
+@@ -8,3 +8,3 @@
+ 
+-error[E0277]: column `item::id` is `Id<Item>`; it cannot be compared with `loco_orm::statement_cache::Param<std::string::String>`
++error[E0277]: column `__names::id` is `loco_orm::Id<Item>`; it cannot be compared with `loco_orm::statement_cache::Param<std::string::String>`
+   --> tests/ui/ql_param_compared_with_other_column.rs:14:77
+@@ -12,10 +12,16 @@
+ 14 |     StatementCache::<Item, (String,)>::new(|(owner,)| Item::filter(Item::id.eq(owner)));
+-   |                                                                             ^^ expected `Id<Item>` or an expression of that type
++   |                                                                             ^^ expected `loco_orm::Id<Item>` or an expression of that type
+    |
+-   = help: the trait `__id_ordered<_, _>` is not implemented for `loco_orm::statement_cache::Param<std::string::String>`
+-note: required by a bound in `item::id::eq`
+-  --> tests/ui/ql_param_compared_with_other_column.rs:7:1
++   = help: the trait `loco_orm::col::ColOrdered<__names::id, loco_orm::Id<Item>, loco_orm::col::Col<Item, __names::id, 0, 0>, _, _>` is not implemented for `loco_orm::statement_cache::Param<std::string::String>`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++  --> src/col.rs
+    |
+- 7 | #[model(table = "items")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `id::eq`
+-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++   |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++   |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++   |     ------------------------------------------------------
++   |     |            |
++   |     |            required by a bound in this associated function
++   |     in this macro invocation
++   = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### rr_touch_readonly_column.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: `person::born_at` is not a list of timestamp columns of `Person`
++error[E0271]: type mismatch resolving `<Ro<NaiveDateTime, Nullable> as ColSpec>::Perm == Yes`
+   --> tests/ui/rr_touch_readonly_column.rs:13:12
+@@ -4,15 +4,6 @@
+ 13 |     person.touch_columns(Person::born_at, db).await?;
+-   |            ^^^^^^^^^^^^^ `touch_columns` takes one column, or a tuple of columns, of `Person` that are `Timestamp` or `NaiveDateTime`
++   |            ^^^^^^^^^^^^^ expected `Yes`, found `No`
+    |
+-help: the trait `loco_orm::write::Assignable` is not implemented for `person::born_at`
+-  --> tests/ui/rr_touch_readonly_column.rs:4:1
+-   |
+- 4 | #[model(table = "rr_people")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-help: the trait `loco_orm::write::Assignable` is implemented for `person::name`
+-  --> tests/ui/rr_touch_readonly_column.rs:4:1
+-   |
+- 4 | #[model(table = "rr_people")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-   = note: required for `person::born_at` to implement `loco_orm::write::StampColumns<Person>`
++   = note: required for `loco_orm::col::Col<Person, __names::born_at, 0, 1>` to implement `loco_orm::write::Assignable`
++   = note: required for `loco_orm::col::Col<Person, __names::born_at, 0, 1>` to implement `loco_orm::write::StampColumns<Person>`
+ note: required by a bound in `Record::touch_columns::{anon_assoc#0}`
+@@ -22,5 +13,4 @@
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::touch_columns::{anon_assoc#0}`
+-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: the trait bound `person::born_at: loco_orm::write::Assignable` is not satisfied
++error[E0271]: type mismatch resolving `<Ro<NaiveDateTime, Nullable> as ColSpec>::Perm == Yes`
+   --> tests/ui/rr_touch_readonly_column.rs:13:5
+@@ -28,15 +18,6 @@
+ 13 |     person.touch_columns(Person::born_at, db).await?;
+-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
++   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Yes`, found `No`
+    |
+-help: the trait `loco_orm::write::Assignable` is not implemented for `person::born_at`
+-  --> tests/ui/rr_touch_readonly_column.rs:4:1
+-   |
+- 4 | #[model(table = "rr_people")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-help: the trait `loco_orm::write::Assignable` is implemented for `person::name`
+-  --> tests/ui/rr_touch_readonly_column.rs:4:1
+-   |
+- 4 | #[model(table = "rr_people")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-   = note: required for `person::born_at` to implement `loco_orm::write::StampColumns<Person>`
++   = note: required for `loco_orm::col::Col<Person, __names::born_at, 0, 1>` to implement `loco_orm::write::Assignable`
++   = note: required for `loco_orm::col::Col<Person, __names::born_at, 0, 1>` to implement `loco_orm::write::StampColumns<Person>`
+ note: required by a bound in `touch_columns`
+@@ -49,5 +30,4 @@
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::touch_columns`
+-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: the trait bound `person::born_at: loco_orm::write::Assignable` is not satisfied
++error[E0271]: type mismatch resolving `<Ro<NaiveDateTime, Nullable> as ColSpec>::Perm == Yes`
+   --> tests/ui/rr_touch_readonly_column.rs:13:47
+@@ -55,15 +35,6 @@
+ 13 |     person.touch_columns(Person::born_at, db).await?;
+-   |                                               ^^^^^ unsatisfied trait bound
++   |                                               ^^^^^ expected `Yes`, found `No`
+    |
+-help: the trait `loco_orm::write::Assignable` is not implemented for `person::born_at`
+-  --> tests/ui/rr_touch_readonly_column.rs:4:1
+-   |
+- 4 | #[model(table = "rr_people")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-help: the trait `loco_orm::write::Assignable` is implemented for `person::name`
+-  --> tests/ui/rr_touch_readonly_column.rs:4:1
+-   |
+- 4 | #[model(table = "rr_people")]
+-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+-   = note: required for `person::born_at` to implement `loco_orm::write::StampColumns<Person>`
++   = note: required for `loco_orm::col::Col<Person, __names::born_at, 0, 1>` to implement `loco_orm::write::Assignable`
++   = note: required for `loco_orm::col::Col<Person, __names::born_at, 0, 1>` to implement `loco_orm::write::StampColumns<Person>`
+ note: required by a bound in `touch_columns`
+@@ -76,2 +47 @@
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::touch_columns`
+-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### va_validator_other_model_column.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0271]: type mismatch resolving `<name as Column>::Model == Note`
++error[E0271]: type mismatch resolving `<Col<Tag, name, 0, 1> as Column>::Model == Note`
+   --> tests/ui/va_validator_other_model_column.rs:18:13
+@@ -4,3 +4,3 @@
+ 18 |     v.error(Tag::name, "wrong model");
+-   |       ----- ^^^^^^^^^ type mismatch resolving `<name as Column>::Model == Note`
++   |       ----- ^^^^^^^^^ expected `Note`, found `Tag`
+    |       |
+@@ -8,7 +8,2 @@
+    |
+-note: expected this to be `Note`
+-  --> tests/ui/va_validator_other_model_column.rs:12:12
+-   |
+-12 | pub struct Tag {
+-   |            ^^^
+ note: required by a bound in `Validator::<'a, M>::error`
+
+### w2a_touch_non_timestamp.rs
+--- expected
++++ actual
+@@ -13,3 +13,3 @@
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::NaiveDateTime`
+-   = note: required for `post::title` to implement `loco_orm::write::StampColumns<Post>`
++   = note: required for `loco_orm::col::Col<Post, __names::title, 0, 1>` to implement `loco_orm::write::StampColumns<Post>`
+ note: required by a bound in `Record::touch_columns::{anon_assoc#0}`
+@@ -33,3 +33,3 @@
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::NaiveDateTime`
+-   = note: required for `post::title` to implement `loco_orm::write::StampColumns<Post>`
++   = note: required for `loco_orm::col::Col<Post, __names::title, 0, 1>` to implement `loco_orm::write::StampColumns<Post>`
+ note: required by a bound in `touch_columns`
+@@ -56,3 +56,3 @@
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::NaiveDateTime`
+-   = note: required for `post::title` to implement `loco_orm::write::StampColumns<Post>`
++   = note: required for `loco_orm::col::Col<Post, __names::title, 0, 1>` to implement `loco_orm::write::StampColumns<Post>`
+ note: required by a bound in `touch_columns`
+
+### w2a_upsert_expr_target_not_expression.rs
+--- expected
++++ actual
+@@ -8,10 +8,10 @@
+    |
+-help: the following other types implement trait `Column`
+-  --> tests/ui/w2a_upsert_expr_target_not_expression.rs:3:1
++help: the following other types implement trait `loco_orm::expr::IntoExpr`
++  --> src/expr.rs
+    |
+- 3 | #[model]
+-   | ^^^^^^^^
+-   | |
+-   | `book::id`
+-   | `book::isbn`
++   | impl<S, T: SqlType, N: Nullability> IntoExpr for Expr<S, T, N> {
++   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Expr<S, T, N>`
++...
++   | impl<S> IntoExpr for Cond<S> {
++   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Cond<S>`
+    = note: required for `&str` to implement `loco_orm::expr::IntoExpr`
+@@ -25,2 +25 @@
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Upsert::<M, R>::on_conflict_expr`
+-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### w2a_upsert_target_other_model.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0271]: type mismatch resolving `<name as Column>::Model == Book`
++error[E0271]: type mismatch resolving `<Col<Shop, name, 0, 1> as Column>::Model == Book`
+   --> tests/ui/w2a_upsert_target_other_model.rs:16:61
+@@ -4,3 +4,3 @@
+ 16 |     let _ = Book::upsert(Book::new().isbn("1")).on_conflict(Shop::name);
+-   |                                                 ----------- ^^^^^^^^^^ type mismatch resolving `<name as Column>::Model == Book`
++   |                                                 ----------- ^^^^^^^^^^ expected `Book`, found `Shop`
+    |                                                 |
+@@ -8,8 +8,3 @@
+    |
+-note: expected this to be `Book`
+-  --> tests/ui/w2a_upsert_target_other_model.rs:10:12
+-   |
+-10 | pub struct Shop {
+-   |            ^^^^
+-   = note: required for `shop::name` to implement `loco_orm::upsert::ColumnSet<Book>`
++   = note: required for `loco_orm::col::Col<Shop, shop::__names::name, 0, 1>` to implement `loco_orm::upsert::ColumnSet<Book>`
+ note: required by a bound in `Upsert::<M, R>::on_conflict`
+
+### xa_03_id_integer_eq.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::id` is `Id<Post>`; it cannot be compared with `{integer}`
++error[E0277]: column `post::__names::id` is `loco_orm::Id<Post>`; it cannot be compared with `{integer}`
+  --> tests/ui/xa_03_id_integer_eq.rs:6:22
+@@ -4,10 +4,16 @@
+ 6 |     let _ = Post::id.eq(1);
+-  |                      ^^ expected `Id<Post>` or an expression of that type
++  |                      ^^ expected `loco_orm::Id<Post>` or an expression of that type
+   |
+-  = help: the trait `post::__id_ordered<_, _>` is not implemented for `{integer}`
+-note: required by a bound in `post::id::eq`
+- --> tests/ui/support/models.rs
++  = help: the trait `loco_orm::col::ColOrdered<post::__names::id, loco_orm::Id<Post>, loco_orm::col::Col<Post, post::__names::id, 0, 0>, _, _>` is not implemented for `{integer}`
++note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
++ --> src/col.rs
+   |
+-  | #[model]
+-  | ^^^^^^^^ required by this bound in `id::eq`
+-  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
++  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
++  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
++...
++  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
++  |     ------------------------------------------------------
++  |     |            |
++  |     |            required by a bound in this associated function
++  |     in this macro invocation
++  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### xa_05_set_nil_on_required.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: column `post::title` is `std::string::String` and NOT NULL; it cannot take `Option<std::string::String>`
++error[E0277]: column `loco_orm::col::Col<Post, post::__names::title, 0, 2>` is `std::string::String` and NOT NULL; it cannot take `Option<std::string::String>`
+  --> tests/ui/xa_05_set_nil_on_required.rs:6:31
+@@ -8,3 +8,3 @@
+   |
+-  = help: the trait `loco_orm::expr::Value<post::title, std::string::String>` is not implemented for `Option<std::string::String>`
++  = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Post, post::__names::title, 0, 2>, std::string::String>` is not implemented for `Option<std::string::String>`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+
+### xa_06_create_missing_required.rs
+--- expected
++++ actual
+@@ -1,2 +1,2 @@
+-error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
++error[E0277]: cannot create the record: required column `post::__names::user_id` is not set
+  --> tests/ui/xa_06_create_missing_required.rs:6:36
+@@ -4,5 +4,5 @@
+ 6 |     let _ = Post::new().title("x").create(db).await;
+-  |                                    ^^^^^^ call `.user_id(..)` before `.create(..)`
++  |                                    ^^^^^^ call `.post::__names::user_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::user_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -10,12 +10,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
++error[E0277]: cannot create the record: required column `post::__names::user_id` is not set
+  --> tests/ui/xa_06_create_missing_required.rs:6:13
+@@ -23,5 +18,5 @@
+ 6 |     let _ = Post::new().title("x").create(db).await;
+-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.user_id(..)` before `.create(..)`
++  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call `.post::__names::user_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::user_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -29,12 +24,7 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+ 
+-error[E0277]: cannot create `Post`: required column `post::user_id` (`Id<User>`) is not set
++error[E0277]: cannot create the record: required column `post::__names::user_id` is not set
+  --> tests/ui/xa_06_create_missing_required.rs:6:47
+@@ -42,5 +32,5 @@
+ 6 |     let _ = Post::new().title("x").create(db).await;
+-  |                                               ^^^^^ call `.user_id(..)` before `.create(..)`
++  |                                               ^^^^^ call `.post::__names::user_id(..)` before `.create(..)`
+   |
+-  = help: the trait `__user_id_is_set` is not implemented for `loco_orm::write::Unset`
++  = help: the trait `loco_orm::col::IsSet<post::__names::user_id>` is not implemented for `loco_orm::write::Unset`
+ note: required by a bound in `NewPost::<(S0, S1)>::create`
+@@ -48,9 +38,4 @@
+   |
+-  |   #[model]
+-  |   -------- required by a bound in this associated function
+-...
+-  |   pub struct Post {
+-  |  ____________^
+-  | |     pub id: Id<Post>,
+-  | |     pub user_id: Id<User>,
+-  | |_______________^ required by this bound in `NewPost::<(S0, S1)>::create`
++  | #[model]
++  | ^^^^^^^^ required by this bound in `NewPost::<(S0, S1)>::create`
++  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+### xa_12_order_by_string.rs
+--- expected
++++ actual
+@@ -10,12 +10,12 @@
+   = note: guide: querying §4 (ordering)
+-  = help: the following other types implement trait `Column`:
+-            comment::author_id
+-            comment::body
+-            comment::id
+-            comment::post_id
+-            post::body
+-            post::created_at
+-            post::id
+-            post::published_at
+-          and $N others
++  = help: the following other types implement trait `loco_orm::expr::IntoOrder<S, I>`:
++            `()` implements `loco_orm::expr::IntoOrder<S, ()>`
++            `(O1, O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I1, I2, I3, I4, I5, I6, I7, I8)>`
++            `(O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I2, I3, I4, I5, I6, I7, I8)>`
++            `(O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I3, I4, I5, I6, I7, I8)>`
++            `(O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I4, I5, I6, I7, I8)>`
++            `(O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I5, I6, I7, I8)>`
++            `(O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I6, I7, I8)>`
++            `(O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I7, I8)>`
++            `Sort<T, K>` implements `loco_orm::expr::IntoOrder<S, loco_orm::expr::BySort<I>>`
+   = note: required for `&str` to implement `loco_orm::expr::IntoExpr`

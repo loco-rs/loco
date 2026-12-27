@@ -1,8 +1,9 @@
+use loco_rs::FilteredDebug;
 use serde::{Deserialize, Serialize};
 
-use crate::models::_entities::users;
+use crate::models::user::User;
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(FilteredDebug, Deserialize, Serialize)]
 pub struct LoginResponse {
     pub token: String,
     pub pid: String,
@@ -12,7 +13,7 @@ pub struct LoginResponse {
 
 impl LoginResponse {
     #[must_use]
-    pub fn new(user: &users::Model, token: &str) -> Self {
+    pub fn new(user: &User, token: &str) -> Self {
         Self {
             token: token.to_owned(),
             pid: user.pid.to_string(),
@@ -22,7 +23,7 @@ impl LoginResponse {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(FilteredDebug, Deserialize, Serialize)]
 pub struct CurrentResponse {
     pub pid: String,
     pub name: String,
@@ -31,7 +32,7 @@ pub struct CurrentResponse {
 
 impl CurrentResponse {
     #[must_use]
-    pub fn new(user: &users::Model) -> Self {
+    pub fn new(user: &User) -> Self {
         Self {
             pid: user.pid.to_string(),
             name: user.name.clone(),

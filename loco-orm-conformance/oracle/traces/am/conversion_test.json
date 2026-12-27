@@ -1,0 +1,371 @@
+{
+  "file": "test/cases/conversion_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_#to_param_delimiter_allows_redefining_the_delimiter_used_in_#to_param",
+      "class": "ConversionTest",
+      "name": "test_#to_param_delimiter_allows_redefining_the_delimiter_used_in_#to_param",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "abc_xyz",
+          "value": "abc_xyz",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_#to_param_delimiter_is_defined_per_class",
+      "class": "ConversionTest",
+      "name": "test_#to_param_delimiter_is_defined_per_class",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "abc_xyz",
+          "value": "abc_xyz",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "abc;xyz",
+          "value": "abc;xyz",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_to_key_default_implementation_returns_nil_for_new_records",
+      "class": "ConversionTest",
+      "name": "test_to_key_default_implementation_returns_nil_for_new_records",
+      "line": 13,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_to_key_default_implementation_returns_the_id_in_an_array_for_persisted_records",
+      "class": "ConversionTest",
+      "name": "test_to_key_default_implementation_returns_the_id_in_an_array_for_persisted_records",
+      "line": 17,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1
+          ],
+          "value": [
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_to_key_doesn't_double-wrap_composite_`id`s",
+      "class": "ConversionTest",
+      "name": "test_to_key_doesn't_double-wrap_composite_`id`s",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "abc",
+            "xyz"
+          ],
+          "value": [
+            "abc",
+            "xyz"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_to_model_default_implementation_returns_self",
+      "class": "ConversionTest",
+      "name": "test_to_model_default_implementation_returns_self",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__model": "Contact",
+            "attributes": {}
+          },
+          "value": {
+            "__model": "Contact",
+            "attributes": {}
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_to_param_default_implementation_returns_a_string_of_ids_for_persisted_records",
+      "class": "ConversionTest",
+      "name": "test_to_param_default_implementation_returns_a_string_of_ids_for_persisted_records",
+      "line": 29,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_to_param_default_implementation_returns_nil_for_new_records",
+      "class": "ConversionTest",
+      "name": "test_to_param_default_implementation_returns_nil_for_new_records",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_to_param_returns_nil_if_composite_id_is_incomplete",
+      "class": "ConversionTest",
+      "name": "test_to_param_returns_nil_if_composite_id_is_incomplete",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_to_param_returns_nil_if_to_key_is_nil",
+      "class": "ConversionTest",
+      "name": "test_to_param_returns_nil_if_to_key_is_nil",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_to_param_returns_the_string_joined_by_'-'",
+      "class": "ConversionTest",
+      "name": "test_to_param_returns_the_string_joined_by_'-'",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "abc-xyz",
+          "value": "abc-xyz",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_to_partial_path_default_implementation_returns_a_string_giving_a_relative_path",
+      "class": "ConversionTest",
+      "name": "test_to_partial_path_default_implementation_returns_a_string_giving_a_relative_path",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "contacts/contact",
+          "value": "contacts/contact",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "helicopters/helicopter",
+          "value": "helicopters/helicopter",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_to_partial_path_handles_namespaced_models",
+      "class": "ConversionTest",
+      "name": "test_to_partial_path_handles_namespaced_models",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "helicopter/comanches/comanche",
+          "value": "helicopter/comanches/comanche",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/conversion_test.rb::ConversionTest#test_to_partial_path_handles_non-standard_model_name",
+      "class": "ConversionTest",
+      "name": "test_to_partial_path_handles_non-standard_model_name",
+      "line": 61,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "attack_helicopters/ah-64",
+          "value": "attack_helicopters/ah-64",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

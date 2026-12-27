@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/driver/sqlite.rs b/loco-orm/src/driver/sqlite.rs
+index 9e52f347f..adc3cbffc 100644
+--- a/loco-orm/src/driver/sqlite.rs
++++ b/loco-orm/src/driver/sqlite.rs
+@@ -23,7 +23,7 @@ pub(super) fn is_in_memory(url: &str) -> bool {
+ /// Whether the file a `sqlite:` URL names exists; an in-memory database always does.
+ pub(super) fn file_exists(url: &str) -> bool {
+     if is_in_memory(url) {
+-        return true;
++        return false;
+     }
+     SqliteConnectOptions::from_str(url)
+         .map(|o| o.get_filename().exists())

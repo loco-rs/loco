@@ -1,0 +1,35 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 424 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.98s
+test result: ok. 252 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.34s
+test result: ok. 1702 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 138.12s
+test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.03s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.81s
+test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.69s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.17s
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.10s
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.47s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.84s
+test result: ok. 81 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.36s
+test result: ok. 186 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 54.23s
+test result: ok. 749 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 92.37s
+test fixtures_loader::fixtures__test_create_fixtures_resets_sequences_when_not_cached ... FAILED
+test fixtures_loader::fixtures__test_resets_to_min_pk_with_default_pk_and_sequence ... FAILED
+test fixtures_loader::fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence ... FAILED
+thread 'fixtures_loader::fixtures__test_create_fixtures_resets_sequences_when_not_cached' (16757) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:560:15:
+oracle: no trace test on line 740 of /home/user/loco/loco-orm-conformance/crates/core/../../oracle/traces/sqlite/fixtures_test.json for `fixtures__test_create_fixtures_resets_sequences_when_not_cached`
+thread 'fixtures_loader::fixtures__test_resets_to_min_pk_with_default_pk_and_sequence' (16813) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:560:15:
+oracle: no trace test on line 729 of /home/user/loco/loco-orm-conformance/crates/core/../../oracle/traces/sqlite/fixtures_test.json for `fixtures__test_resets_to_min_pk_with_default_pk_and_sequence`
+thread 'fixtures_loader::fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence' (16815) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:560:15:
+oracle: no trace test on line 718 of /home/user/loco/loco-orm-conformance/crates/core/../../oracle/traces/sqlite/fixtures_test.json for `fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence`
+test result: FAILED. 615 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 83.20s
+test result: ok. 526 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 77.06s
+test result: ok. 1439 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 203.67s
+test result: ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.79s
+test result: ok. 113 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.20s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 519.95s
+test result: ok. 106 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.83s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.35s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.09s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

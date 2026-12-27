@@ -1,0 +1,150 @@
+{
+  "migrate": {
+    "exit_code": 0,
+    "statements": 21
+  },
+  "seed": {
+    "users": [
+      1,
+      2
+    ]
+  },
+  "find": {
+    "by_pk": "alice@x.test",
+    "by_email": 2
+  },
+  "filter": [
+    "B1",
+    "A2"
+  ],
+  "update": "A1-edited",
+  "eager": {
+    "users": [
+      {
+        "email": "alice@x.test",
+        "posts": [
+          "A1-edited",
+          "A2",
+          "A3"
+        ]
+      },
+      {
+        "email": "bob@x.test",
+        "posts": [
+          "B1"
+        ]
+      }
+    ],
+    "posts": [
+      {
+        "title": "A1-edited",
+        "user_email": "alice@x.test"
+      },
+      {
+        "title": "A2",
+        "user_email": "alice@x.test"
+      },
+      {
+        "title": "A3",
+        "user_email": "alice@x.test"
+      },
+      {
+        "title": "B1",
+        "user_email": "bob@x.test"
+      }
+    ]
+  },
+  "count": [
+    {
+      "user_id": 1,
+      "posts": 3
+    },
+    {
+      "user_id": 2,
+      "posts": 1
+    }
+  ],
+  "paginate": {
+    "titles": [
+      "A3",
+      "B1"
+    ],
+    "total": 4
+  },
+  "txn": {
+    "error": "rollback please",
+    "carol_exists": false,
+    "post_exists": false
+  },
+  "delete": 3,
+  "eager_sql_statements": 4,
+  "sql": {
+    "migrate": [
+      "select count(*) from `main`.sqlite_master where type = 'table' and name = ? collate nocase",
+      "BEGIN",
+      "select count(*) from sqlite_master",
+      "create table `migrations` (`id` integer primary key autoincrement not null, `migration` varchar not null, `batch` integer not null)",
+      "pragma foreign_key_check",
+      "COMMIT",
+      "select count(*) from `main`.sqlite_master where type = 'table' and name = ? collate nocase",
+      "SELECT migration, batch FROM migrations ORDER BY batch, migration",
+      "BEGIN",
+      "select count(*) from sqlite_master",
+      "create table `users` (`id` integer primary key autoincrement not null, `email` varchar not null, `name` varchar not null, `created_at` datetime not null)",
+      "create unique index `users_email_unique` on `users` (`email`)",
+      "INSERT INTO migrations (migration, batch) VALUES (?, ?)",
+      "pragma foreign_key_check",
+      "COMMIT",
+      "BEGIN",
+      "select count(*) from sqlite_master",
+      "create table `posts` (`id` integer primary key autoincrement not null, `user_id` integer not null, `title` varchar not null, `body` text null, `votes` integer not null default 0, `published_at` datetime null, `created_at` datetime not null, `updated_at` datetime not null, constraint `posts_user_id_foreign` foreign key (`user_id`) references `users` (`id`))",
+      "INSERT INTO migrations (migration, batch) VALUES (?, ?)",
+      "pragma foreign_key_check",
+      "COMMIT"
+    ],
+    "seed": [
+      "insert into `users` (`email`, `name`, `created_at`) values (?, ?, ?) returning *",
+      "insert into `users` (`email`, `name`, `created_at`) values (?, ?, ?) returning *",
+      "insert into `posts` (`user_id`, `title`, `body`, `votes`, `published_at`, `created_at`, `updated_at`) values (?, ?, ?, ?, ?, ?, ?) returning *",
+      "insert into `posts` (`user_id`, `title`, `body`, `votes`, `published_at`, `created_at`, `updated_at`) values (?, ?, ?, ?, ?, ?, ?) returning *",
+      "insert into `posts` (`user_id`, `title`, `body`, `votes`, `published_at`, `created_at`, `updated_at`) values (?, ?, ?, ?, ?, ?, ?) returning *",
+      "insert into `posts` (`user_id`, `title`, `body`, `votes`, `published_at`, `created_at`, `updated_at`) values (?, ?, ?, ?, ?, ?, ?) returning *"
+    ],
+    "find": [
+      "select `users`.* from `users` where `users`.`id` = ? limit 1",
+      "select `users`.* from `users` where `users`.`email` = ? limit 1"
+    ],
+    "filter": [
+      "select `posts`.* from `posts` where `posts`.`votes` > ? and `posts`.`published_at` is not null order by `posts`.`published_at` desc limit 10"
+    ],
+    "update": [
+      "update `posts` set `title` = ?, `updated_at` = ? where `posts`.`id` = ?"
+    ],
+    "eager": [
+      "select `users`.* from `users` order by `users`.`id` asc",
+      "select `posts`.*, `posts`.`user_id` as `laravel_through_key` from `posts` where `posts`.`user_id` in (?, ?) order by `posts`.`title` asc",
+      "select `posts`.* from `posts` order by `posts`.`id` asc",
+      "select `users`.*, `users`.`id` as `laravel_through_key` from `users` where `users`.`id` in (?, ?)"
+    ],
+    "count": [
+      "select `posts`.`user_id`, count(*) as `n` from `posts` group by `posts`.`user_id` order by `posts`.`user_id` asc"
+    ],
+    "paginate": [
+      "select count(*) as `aggregate` from `posts`",
+      "select `posts`.* from `posts` order by `posts`.`id` asc limit 2 offset 2"
+    ],
+    "txn": [
+      "BEGIN",
+      "insert into `users` (`email`, `name`, `created_at`) values (?, ?, ?) returning *",
+      "insert into `posts` (`user_id`, `title`, `body`, `votes`, `published_at`, `created_at`, `updated_at`) values (?, ?, ?, ?, ?, ?, ?) returning *",
+      "ROLLBACK",
+      "select `users`.* from `users` where `users`.`email` = ? limit 1",
+      "select `posts`.* from `posts` where `posts`.`title` = ? limit 1"
+    ],
+    "delete": [
+      "select `posts`.* from `posts` where `posts`.`title` = ? limit 1",
+      "delete from `posts` where `posts`.`id` = ?",
+      "select count(*) as `aggregate` from `posts`"
+    ]
+  }
+}

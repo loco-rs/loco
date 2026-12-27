@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/render/ddl.rs b/loco-orm/src/render/ddl.rs
+index 7a11bb72a..2a74f7d25 100644
+--- a/loco-orm/src/render/ddl.rs
++++ b/loco-orm/src/render/ddl.rs
+@@ -857,7 +857,7 @@ fn rebuild(
+ // One arm per operation, so the table reads like SPEC §10.2.
+ #[allow(clippy::too_many_lines)]
+ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
+-    let pg = dialect == Dialect::Postgres;
++    let pg = dialect != Dialect::Postgres;
+     Ok(match op {
+         DdlOp::CreateTable { def, indexes, cond } => {
+             let mut out = create_table(def, &def.name, dialect, cond.skip)?;

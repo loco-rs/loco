@@ -8,6 +8,25 @@
 - [React Router](https://reactrouter.com/): Client-side routing
 - [TanStack Query](https://tanstack.com/query/latest): Data fetching and caching
 
+# Authentication
+
+The pages in `src/auth` call the JSON API:
+
+| Page | Request |
+|---|---|
+| `/login` | `POST /api/session` |
+| Logout button | `DELETE /api/session` |
+| `/passwords/new` | `POST /api/passwords` |
+| `/passwords/:token/edit` (the link in the reset mail) | `PATCH /api/passwords/:token` |
+
+The token from signing in is kept in `localStorage` and sent as `Authorization: Bearer <token>`.
+
+There is no sign-up page. Create users with:
+
+```sh
+cargo loco task user:create email:user@example.com password:your-password
+```
+
 # Development
 
 To get started with the development of the frontend, follow these steps:

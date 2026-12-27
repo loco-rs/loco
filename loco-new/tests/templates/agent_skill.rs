@@ -14,16 +14,18 @@ use rstest::rstest;
 use super::*;
 use crate::assertion;
 
-/// Every file under `base_template/.claude/skills/loco/`. Listed rather than
+/// Every file of the skill in a generated app. Listed rather than
 /// globbed: a new file has to be added here deliberately, and a deleted one has
 /// to fail.
-const SKILL_FILES: [&str; 17] = [
+const SKILL_FILES: [&str; 20] = [
     "SKILL.md",
     "doctrine.md",
     "workflow.md",
     "errors.md",
+    "cli.md",
+    "app.md",
     "api-index.md",
-    "sea-orm-index.md",
+    "orm-index.md",
     "starter-app.md",
     "recipes/auth.md",
     "recipes/background-job.md",
@@ -33,6 +35,7 @@ const SKILL_FILES: [&str; 17] = [
     "recipes/mailer.md",
     "recipes/middleware.md",
     "recipes/model-and-migration.md",
+    "recipes/observability.md",
     "recipes/task-and-schedule.md",
     "recipes/testing.md",
 ];
@@ -48,7 +51,12 @@ fn run_generator(asset: AssetsOption) -> TestGenerator {
 
 #[rstest]
 fn every_app_ships_the_whole_loco_skill(
-    #[values(AssetsOption::None, AssetsOption::Serverside, AssetsOption::Clientside)]
+    #[values(
+        AssetsOption::None,
+        AssetsOption::Serverside,
+        AssetsOption::Clientside,
+        AssetsOption::Inertia
+    )]
     asset: AssetsOption,
 ) {
     let generator = run_generator(asset);
@@ -80,7 +88,12 @@ fn every_app_ships_the_whole_loco_skill(
 
 #[rstest]
 fn every_app_ships_agents_md(
-    #[values(AssetsOption::None, AssetsOption::Serverside, AssetsOption::Clientside)]
+    #[values(
+        AssetsOption::None,
+        AssetsOption::Serverside,
+        AssetsOption::Clientside,
+        AssetsOption::Inertia
+    )]
     asset: AssetsOption,
 ) {
     let generator = run_generator(asset);

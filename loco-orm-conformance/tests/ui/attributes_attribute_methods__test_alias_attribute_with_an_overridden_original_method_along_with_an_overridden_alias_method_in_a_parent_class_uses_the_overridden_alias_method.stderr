@@ -1,0 +1,8 @@
+error[E0599]: no method named `super_alias` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_alias_attribute_with_an_overridden_original_method_along_with_an_overridden_alias_method_in_a_parent_class_uses_the_overridden_alias_method.rs:13:19
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `super_alias` not found for this struct
+...
+13 |     let _ = topic.super_alias();
+   |                   ^^^^^^^^^^^ method not found in `Topic`

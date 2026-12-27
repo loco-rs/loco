@@ -199,15 +199,15 @@ pub mod tests {
 
     #[test]
     fn test_is_path_ignored() {
-        let path = Path::new("/home/user/project/src/main.rs");
+        let path = Path::new("/srv/project/src/main.rs");
         let ignores = vec![
-            Path::new("/home/user/project/target"),
-            Path::new("/home/user/project/src"),
+            Path::new("/srv/project/target"),
+            Path::new("/srv/project/src"),
         ];
 
         assert!(is_path_ignored(path, &ignores));
 
-        let non_ignored_path = Path::new("/home/user/project/docs/readme.md");
+        let non_ignored_path = Path::new("/srv/project/docs/readme.md");
         assert!(!is_path_ignored(non_ignored_path, &ignores));
 
         let empty_ignores: &[&Path] = &[];

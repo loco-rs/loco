@@ -1,0 +1,11 @@
+[package]
+name = "sqlx-copy-repro"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+sqlx = { version = "=0.9.1", features = ["runtime-tokio", "postgres"] }
+tokio = { version = "1", features = ["full"] }
+
+[patch.crates-io]
+sqlx-postgres = { path = "patched/sqlx-postgres" }

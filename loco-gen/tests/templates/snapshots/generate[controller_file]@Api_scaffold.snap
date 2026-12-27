@@ -2,119 +2,85 @@
 source: loco-gen/tests/templates/scaffold.rs
 expression: "fs::read_to_string(controllers_path.join(\"posts.rs\")).expect(\"controller file missing\")"
 ---
-#![allow(clippy::unused_async)]
-use axum::http::StatusCode;
 use loco_rs::prelude::*;
+use serde::Deserialize;
 
 use crate::{
-    dtos::{
-        common::{ApiError, Page},
-        posts::{CreatePost, PostDto, UpdatePost},
-    },
-    models::_entities::posts::{ActiveModel, Column, Entity},
+    models::{post::{self, Post}, user::User},
+    views::posts::{PostStatus, PostView},
 };
 
-/// Build a 404 response shaped as the [`ApiError`] envelope.
-fn not_found(message: &str) -> Response {
-    let error = ApiError {
-        code: "not_found".to_string(),
-        message: message.to_string(),
-        details: None,
-    };
-    (StatusCode::NOT_FOUND, Json(error)).into_response()
+/// What a client may send: the owner is never in it.
+#[derive(Deserialize)]
+pub struct PostParams {
+    pub title: String,
+    pub content: String,
+    pub status: PostStatus,
+    pub price: Decimal,
+    pub published_at: Option<Timestamp>,
 }
 
-#[debug_handler]
-async fn list(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Query(pagination): Query<query::PaginationQuery>,
-) -> Result<Json<Page<PostDto>>> {
-    let res = query::paginate(
-        &ctx.db,
-        Entity::find().order_by_asc(Column::Id),
-        None,
-        &pagination,
-    )
-    .await?;
-
-    Ok(Json(Page::from_query(res)))
-}
-
-#[debug_handler]
-async fn get_one(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
+pub async fn index(
+    CurrentUser(user): CurrentUser<User>,
+    Query(pagination): Query<PaginationQuery>,
 ) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("post not found"));
-    };
-    Ok(Json(PostDto::from(model)).into_response())
+    let page = Post::filter(Post::user_id.eq(user.id))
+        .order(Post::id)
+        .paginate(pagination.page, pagination.page_size)
+        .await?;
+    format::json(Pager::from(page.map(|post| PostView::new(&post))))
 }
 
-#[debug_handler]
-async fn create(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Json(params): Json<CreatePost>,
+pub async fn show(
+    CurrentUser(user): CurrentUser<User>,
+    Record(post): Record<Post>,
 ) -> Result<Response> {
-    let item = ActiveModel {
-        title: Set(params.title),
-        content: Set(params.content),
-        status: Set(params.status.as_str().to_string()),
-        price: Set(params.price),
-        published_at: Set(params.published_at),
-        ..Default::default()
-    };
-    let item = item.insert(&ctx.db).await?;
-
-    Ok((StatusCode::CREATED, Json(PostDto::from(item))).into_response())
+    let post = post.owned_by(&user)?;
+    format::json(PostView::new(&post))
 }
 
-#[debug_handler]
-async fn update(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
-    Json(params): Json<UpdatePost>,
+pub async fn create(
+    CurrentUser(user): CurrentUser<User>,
+    Json(params): Json<PostParams>,
 ) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("post not found"));
-    };
-
-    let mut item = model.into_active_model();
-    item.title = Set(params.title);
-    item.content = Set(params.content);
-    item.status = Set(params.status.as_str().to_string());
-    item.price = Set(params.price);
-    item.published_at = Set(params.published_at);
-    let item = item.update(&ctx.db).await?;
-
-    Ok(Json(PostDto::from(item)).into_response())
+    let post = Post::new()
+        .set(Post::title, params.title)
+        .set(Post::content, params.content)
+        .set(Post::status, post::PostStatus::from(params.status))
+        .set(Post::price, params.price)
+        .set(Post::published_at, params.published_at)
+        .set(Post::user_id, user.id)
+        .create()
+        .await?;
+    let location = path(show, &post)?;
+    format::render()
+        .status(StatusCode::CREATED)
+        .header(header::LOCATION, location)
+        .json(PostView::new(&post))
 }
 
-#[debug_handler]
-async fn remove(
-    _auth: auth::JWT,
-    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
+pub async fn update(
+    CurrentUser(user): CurrentUser<User>,
+    Record(post): Record<Post>,
+    Json(params): Json<PostParams>,
 ) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("post not found"));
-    };
-
-    model.into_active_model().delete(&ctx.db).await?;
-
-    Ok(StatusCode::NO_CONTENT.into_response())
+    let post = post
+        .owned_by(&user)?
+        .change()
+        .set(Post::title, params.title)
+        .set(Post::content, params.content)
+        .set(Post::status, post::PostStatus::from(params.status))
+        .set(Post::price, params.price)
+        .set(Post::published_at, params.published_at)
+        .update()
+        .await?;
+    format::json(PostView::new(&post))
 }
 
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/posts")
-        .add("/", get(list))
-        .add("/", post(create))
-        .add("/{id}", get(get_one))
-        .add("/{id}", put(update))
-        .add("/{id}", delete(remove))
+pub async fn destroy(
+    CurrentUser(user): CurrentUser<User>,
+    Record(post): Record<Post>,
+) -> Result<Response> {
+    post.owned_by(&user)?.destroy().await?;
+    format::render().status(StatusCode::NO_CONTENT).empty()
 }

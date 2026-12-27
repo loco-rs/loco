@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/pool_settings.rs b/loco-orm/src/pool_settings.rs
+index 4a696e602..2eeccdeae 100644
+--- a/loco-orm/src/pool_settings.rs
++++ b/loco-orm/src/pool_settings.rs
+@@ -119,7 +119,7 @@ impl PoolSettings {
+             Some(None) => None,
+             Some(Some(text)) => {
+                 let v = secs("idle_timeout", text)?;
+-                (v > 0.0).then(|| duration(v))
++                (v >= 0.0).then(|| duration(v))
+             }
+         };
+         let threads = match get("max_threads").flatten() {

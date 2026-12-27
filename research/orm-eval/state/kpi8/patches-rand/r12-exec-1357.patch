@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/exec.rs b/loco-orm/src/exec.rs
+index 0356da416..d39955c94 100644
+--- a/loco-orm/src/exec.rs
++++ b/loco-orm/src/exec.rs
+@@ -1354,7 +1354,7 @@ impl Db {
+         let mut attempt = 0u32;
+         loop {
+             let outcome: Result<T, Er> = async {
+-                let tx = self.begin_planned(&options, true).await?;
++                let tx = self.begin_planned(&options, false).await?;
+                 match f(&tx).await {
+                     Ok(value) => {
+                         tx.finish().await?;

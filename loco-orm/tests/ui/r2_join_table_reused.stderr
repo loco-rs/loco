@@ -1,0 +1,15 @@
+error[E0382]: use of moved value: `books_tags`
+ --> tests/ui/r2_join_table_reused.rs:8:5
+  |
+6 |     let books_tags = s.join_table("books", "tags").table_name("taggings");
+  |         ---------- move occurs because `books_tags` has type `JoinTable<'_>`, which does not implement the `Copy` trait
+7 |     books_tags.create(|_| {});
+  |                -------------- `books_tags` moved due to this method call
+8 |     books_tags.drop(|_| {});
+  |     ^^^^^^^^^^ value used here after move
+  |
+note: `JoinTable::<'s, C>::create` takes ownership of the receiver `self`, which moves `books_tags`
+ --> src/migrate/recorder.rs
+  |
+  |     pub fn create(mut self, f: impl FnOnce(&mut TableBuilder)) {
+  |                       ^^^^

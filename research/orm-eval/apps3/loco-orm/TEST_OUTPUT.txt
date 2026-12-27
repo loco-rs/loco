@@ -1,0 +1,36 @@
+     Running unittests src/lib.rs (target/debug/deps/blog-ed854fc8a06dcd60)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/main.rs (target/debug/deps/blog_cli-ae469bd60f09d644)
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/models/main.rs (target/debug/deps/models-be2e501c15472ef8)
+running 11 tests
+test feed_loads_authors_and_tags_and_paginates ... ok
+test destroying_a_post_destroys_its_comments ... ok
+test comment_counter_cache_follows_create_and_destroy ... ok
+test create_with_tags_rolls_back_everything_on_failure ... ok
+test migration_renames_body_to_content_and_is_reversible ... ok
+test post_requires_title_content_and_limits_title_length ... ok
+test post_slug_is_generated_from_title_and_must_be_unique ... ok
+test published_scope_excludes_drafts_and_future_posts ... ok
+test recent_scope_orders_newest_first ... ok
+test tags_attach_to_posts_and_tagged_scope_finds_them ... ok
+test user_rejects_bad_or_duplicate_email ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+     Running tests/requests/main.rs (target/debug/deps/requests-4a7121b360c6781e)
+running 11 tests
+test comment_create_on_missing_post_is_404 ... ok
+test create_invalid_is_422_and_persists_nothing ... ok
+test create_makes_post_with_slug_and_tags ... ok
+test comment_create_bumps_comments_count ... ok
+test delete_removes_post_and_comments ... ok
+test index_filters_by_tag ... ok
+test index_lists_published_newest_first_with_author_tags_and_comment_count ... ok
+test index_paginates ... ok
+test show_missing_is_404 ... ok
+test show_returns_post_with_comments ... ok
+test update_changes_title_and_content ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

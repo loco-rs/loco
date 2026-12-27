@@ -1,0 +1,29 @@
+error[E0277]: `Post` is not part of this query (scope `Comment`); join it or use a relation condition
+ --> tests/ui/p3_loaded_filter_scope.rs:5:35
+  |
+5 |     let _ = Post::comments.filter(Post::votes.gt(1));
+  |                            ------ ^^^^^^^^^^^^^^^^^ this condition or expression reads `Post`, which the query does not
+  |                            |
+  |                            required by a bound introduced by this call
+  |
+help: the trait `loco_orm::scope::Within<Comment, _>` is not implemented for `Post`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct Post {
+  | ^^^^^^^^^^^^^^^
+help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
+ --> src/expr.rs
+  |
+  | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
+  | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |               |
+  |               unsatisfied requirement introduced here: `Post: loco_orm::scope::Within<Comment, _>`
+  = note: required for `Cond<Post>` to implement `loco_orm::expr::IntoCond<Comment, _>`
+note: required by a bound in `loco_orm::RelationOps::filter`
+ --> src/load.rs
+  |
+  |     fn filter<C, I>(self, condition: C) -> Include<Self, ()>
+  |        ------ required by a bound in this associated function
+  |     where
+  |         C: IntoCond<Self::Target, I>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `RelationOps::filter`

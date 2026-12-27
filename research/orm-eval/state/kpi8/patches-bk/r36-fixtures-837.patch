@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..bc64ea198 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -834,7 +834,7 @@ fn plain(sql: &str) -> Statement {
+     Statement {
+         reports: Vec::new(),
+         skip_cache: false,
+-        asynchronous: false,
++        asynchronous: true,
+         internal: false,
+         label: None,
+         sql: sql.to_string().into(),

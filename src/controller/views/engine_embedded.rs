@@ -1,6 +1,6 @@
 use crate::{controller::views::ViewRenderer, Result};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 pub static DEFAULT_ASSET_FOLDER: &str = "assets";
 
@@ -10,9 +10,26 @@ include!(concat!(
     "/generated_code/view_templates.rs"
 ));
 
+/// An embedded view template by its path under `assets/views`
+/// (`"post_mailer/updated.html.tera"`), when the build embedded it.
+#[cfg(feature = "mailer")]
+pub(crate) fn embedded_template(key: &str) -> Option<&'static str> {
+    get_embedded_templates().get(key).copied()
+}
+
+/// The embedded templates whose path starts with `prefix`.
+#[cfg(feature = "mailer")]
+pub(crate) fn embedded_templates_under(prefix: &str) -> Vec<(String, &'static str)> {
+    get_embedded_templates()
+        .into_iter()
+        .filter(|(key, _)| key.starts_with(prefix))
+        .collect()
+}
+
 #[derive(Clone, Debug)]
 pub struct TeraView {
-    pub tera: tera::Tera,
+    /// Shared: a handler gets its own `TeraView` with every request.
+    pub tera: Arc<tera::Tera>,
     pub default_context: tera::Context,
 }
 
@@ -26,12 +43,18 @@ impl TeraView {
         Self::from_embedded_templates()
     }
 
+    /// Whether a template named `key` (`"errors/404.html"`) is embedded.
+    #[must_use]
+    pub fn has_template(&self, key: &str) -> bool {
+        self.tera.get_template_names().any(|name| name == key)
+    }
+
     /// Create a Tera view engine with a post-processing function, used to
     /// register custom filters and functions (e.g. an i18n `t()`).
     ///
     /// Mirrors the non-embedded engine's constructor of the same name so app
     /// code — including the generated view-engine initializer — works
-    /// identically with and without the `embedded_assets` feature.
+    /// identically with and without the `embedded-assets` feature.
     ///
     /// # Errors
     ///
@@ -84,12 +107,12 @@ impl TeraView {
     fn assemble(
         mut post_process: impl FnMut(&mut tera::Tera) -> Result<()> + Send + Sync + 'static,
     ) -> Result<Self> {
-        let mut tera = crate::tera::instance();
+        let mut tera = crate::tera::view_instance();
         post_process(&mut tera)?;
         Self::load_templates_into_tera(&mut tera)?;
 
         Ok(Self {
-            tera,
+            tera: Arc::new(tera),
             default_context: tera::Context::default(),
         })
     }
@@ -141,7 +164,7 @@ impl TeraView {
     /// `body` fills the component's `{{ body }}` slot, as the call-site
     /// contents of `{% component %}...{% endcomponent %}` would.
     ///
-    /// Mirrors the on-disk engine's method so enabling `embedded_assets` does
+    /// Mirrors the on-disk engine's method so enabling `embedded-assets` does
     /// not remove an API the app already calls.
     ///
     /// # Errors
@@ -182,5 +205,16 @@ impl ViewRenderer for TeraView {
                 Err(e.into())
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_clone_shares_the_templates() {
+        let view = TeraView::build().unwrap();
+        assert!(Arc::ptr_eq(&view.tera, &view.clone().tera));
     }
 }

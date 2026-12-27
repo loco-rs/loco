@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `connects_to` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_cannot_call_connects_to_on_non_abstract_or_non_activerecord_base_classes.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `connects_to` not found for this struct
+...
+13 |     Topic::connects_to();
+   |            ^^^^^^^^^^^ associated function or constant not found in `Topic`

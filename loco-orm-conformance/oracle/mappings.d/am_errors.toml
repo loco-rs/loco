@@ -1,0 +1,5 @@
+# Rails error class to loco-orm error, group am_errors. See PORTING.md.
+
+[exceptions]
+# D3861
+"I18n::MissingTranslationData" = "Error::MissingTranslation"

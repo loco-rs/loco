@@ -10,8 +10,7 @@ export function Home() {
         </ul>
       </nav>
       <p>
-        <Link to="/login">Log in</Link> or{' '}
-        <Link to="/register">sign up</Link> to get started.
+        <Link to="/login">Log in</Link> to get started.
       </p>
     </div>
   )

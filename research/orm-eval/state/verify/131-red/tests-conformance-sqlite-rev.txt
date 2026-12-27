@@ -1,0 +1,41 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 424 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.00s
+test result: ok. 252 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.37s
+test strict_loading::strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_if_strict_loading_by_default ... FAILED
+test strict_loading::strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_habtm_relation ... FAILED
+thread 'strict_loading::strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_if_strict_loading_by_default' (31685) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:1229:13:
+oracle: value mismatch in `strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_if_strict_loading_by_default` at L655 (assert_nothing_raised, sqlite), first difference at .attributes.id
+thread 'strict_loading::strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_habtm_relation' (31721) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:1229:13:
+oracle: value mismatch in `strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_habtm_relation` at L647 (assert_nothing_raised, sqlite), first difference at .attributes.id
+test result: FAILED. 1700 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 137.30s
+test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.03s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.82s
+test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.39s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.23s
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.19s
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.41s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.90s
+test result: ok. 81 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.47s
+test result: ok. 186 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 54.43s
+test result: ok. 749 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 94.53s
+test fixtures_loader::fixtures__test_create_fixtures_resets_sequences_when_not_cached ... FAILED
+test fixtures_loader::fixtures__test_resets_to_min_pk_with_default_pk_and_sequence ... FAILED
+test fixtures_loader::fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence ... FAILED
+thread 'fixtures_loader::fixtures__test_create_fixtures_resets_sequences_when_not_cached' (16874) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:560:15:
+oracle: no trace test on line 740 of /home/user/loco/loco-orm-conformance/crates/core/../../oracle/traces/sqlite/fixtures_test.json for `fixtures__test_create_fixtures_resets_sequences_when_not_cached`
+thread 'fixtures_loader::fixtures__test_resets_to_min_pk_with_default_pk_and_sequence' (16930) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:560:15:
+oracle: no trace test on line 729 of /home/user/loco/loco-orm-conformance/crates/core/../../oracle/traces/sqlite/fixtures_test.json for `fixtures__test_resets_to_min_pk_with_default_pk_and_sequence`
+thread 'fixtures_loader::fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence' (16932) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:560:15:
+oracle: no trace test on line 718 of /home/user/loco/loco-orm-conformance/crates/core/../../oracle/traces/sqlite/fixtures_test.json for `fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence`
+test result: FAILED. 615 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 83.71s
+test result: ok. 526 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 77.32s
+test result: ok. 1439 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 204.49s
+test result: ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.14s
+test result: ok. 113 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.81s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 106 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.96s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.81s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.95s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

@@ -1,0 +1,81 @@
+{
+  "file": "test/cases/arel/nodes/named_function_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/nodes/named_function_test.rb::Arel::Nodes::TestNamedFunction#test_construct",
+      "class": "Arel::Nodes::TestNamedFunction",
+      "name": "test_construct",
+      "line": 8,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 10,
+          "at": 10,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "omg",
+          "value": "omg",
+          "passed": true
+        },
+        {
+          "line": 11,
+          "at": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "zomg",
+          "value": "zomg",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/named_function_test.rb::Arel::Nodes::TestNamedFunction#test_equality_with_same_ivars",
+      "class": "Arel::Nodes::TestNamedFunction",
+      "name": "test_equality_with_same_ivars",
+      "line": 14,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 19,
+          "at": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/nodes/named_function_test.rb::Arel::Nodes::TestNamedFunction#test_inequality_with_different_ivars",
+      "class": "Arel::Nodes::TestNamedFunction",
+      "name": "test_inequality_with_different_ivars",
+      "line": 22,
+      "outcome": "pass",
+      "compiles": [
+
+      ],
+      "assertions": [
+        {
+          "line": 27,
+          "at": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

@@ -1,0 +1,42 @@
+---
+source: loco-gen/tests/templates/scaffold.rs
+expression: read(file)
+---
+import { Head, Link, usePage } from '@inertiajs/react'
+import type { PostView } from '../../bindings/PostView'
+
+export default function Show({ item }: { item: PostView }) {
+  const { flash } = usePage()
+
+  return (
+    <main>
+      <Head title="Post" />
+      <h1>Post</h1>
+      {flash.notice && <p role="status">{flash.notice}</p>}
+      <dl>
+        <dt>Title</dt>
+        <dd>{item.title}</dd>
+        <dt>Status</dt>
+        <dd>{item.status}</dd>
+        <dt>Views</dt>
+        <dd>{item.views ?? '—'}</dd>
+        <dt>Live</dt>
+        <dd>{item.live ? 'Yes' : 'No'}</dd>
+        <dt>Published at</dt>
+        <dd>{item.published_at ?? '—'}</dd>
+        <dt>Meta</dt>
+        <dd>{JSON.stringify(item.meta)}</dd>
+        <dt>User id</dt>
+        <dd>{item.user_id}</dd>
+        <dt>Created at</dt>
+        <dd>{item.created_at}</dd>
+        <dt>Updated at</dt>
+        <dd>{item.updated_at}</dd>
+      </dl>
+      <p>
+        <Link href={`/posts/${item.id}/edit`}>Edit</Link>{' '}
+        <Link href="/posts">Back to the list</Link>
+      </p>
+    </main>
+  )
+}

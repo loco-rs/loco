@@ -1,0 +1,236 @@
+//! Bulk writes over a shared table, a default scope, and rows that name one target twice. Every expected row is what
+//! Rails 8.1.4.1 leaves for the same `insert_all` / `upsert_all`; PostgreSQL refuses Rails' one statement for a repeated
+//! target, so there it is the answer of SQLite.
+use loco_orm::sql::concat;
+use loco_orm::write::NewRow;
+use loco_orm::{excluded, raw};
+
+use super::*;
+
+#[db_enum]
+pub enum Kind {
+    #[stored("Tool")]
+    Tool,
+}
+
+#[model(table_name = "bk_goods", sti(column = kind))]
+pub struct Good {
+    pub id: Id<Good>,
+    pub kind: Option<Kind>,
+    pub sku: String,
+    pub qty: i64,
+    pub mood: Option<String>,
+    pub updated_at: Option<Timestamp>,
+}
+
+#[model(table_name = "bk_goods", sti(column = kind, kinds = [Kind::Tool], within = [Good]))]
+pub struct Tool {
+    pub id: Id<Tool>,
+    pub kind: Kind,
+    pub sku: String,
+    pub qty: i64,
+}
+
+#[model(table_name = "bk_goods", record_timestamps = false, default_scope = |q| q.filter(Hot::mood.eq("hot")))]
+pub struct Hot {
+    pub id: Id<Hot>,
+    pub sku: String,
+    pub qty: i64,
+    pub mood: Option<String>,
+    pub updated_at: Option<Timestamp>,
+}
+
+async fn worlds(name: &str) -> Vec<Db> {
+    let mut out = Vec::new();
+    for options in targets(name).await {
+        let db = Db::connect_with(options).await.unwrap();
+        let (key, time) = match db.dialect() {
+            Dialect::Postgres => ("bigserial PRIMARY KEY", "timestamptz"),
+            _ => ("INTEGER PRIMARY KEY", "text"),
+        };
+        for sql in [
+            format!("CREATE TABLE bk_goods (id {key}, kind text, sku text NOT NULL, qty bigint NOT NULL DEFAULT 0, mood text, updated_at {time})"),
+            "CREATE UNIQUE INDEX bk_goods_sku ON bk_goods (sku)".to_owned(),
+            "INSERT INTO bk_goods (kind, sku, qty) VALUES ('Tool', 'saw', 1), (NULL, 'pen', 2)".to_owned(),
+        ] {
+            run(&db, &sql).await;
+        }
+        out.push(db);
+    }
+    out
+}
+
+type Row = (String, Option<String>, i64, Option<String>);
+
+/// `sku`, `kind`, `qty` and `mood` of each row, by `sku`.
+async fn rows(db: &Db) -> Vec<Row> {
+    let sql = "SELECT sku, kind, qty, mood FROM bk_goods ORDER BY sku";
+    raw::query::<Row>(sql).all().on(db).await.unwrap()
+}
+
+fn row(sku: &str, kind: Option<&str>, qty: i64, mood: Option<&str>) -> Row {
+    (sku.into(), kind.map(Into::into), qty, mood.map(Into::into))
+}
+
+fn good(sku: &str, qty: i64) -> impl NewRow<Good> {
+    Good::new().set(Good::sku, sku).set(Good::qty, qty)
+}
+
+#[tokio::test]
+async fn an_upsert_through_the_base_keeps_the_type_of_a_row() {
+    for db in worlds("own_bk_base").await {
+        let upsert = Good::upsert_all([good("saw", 5), good("cup", 6)]);
+        upsert
+            .on_conflict(Good::sku)
+            .update_all_columns()
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+        let tool = Some("Tool");
+        let left = [
+            row("cup", None, 6, None),
+            row("pen", None, 2, None),
+            row("saw", tool, 5, None),
+        ];
+        assert_eq!(rows(&db).await, left);
+        // Given, it is a column like any other.
+        let typeless = Good::new()
+            .set(Good::sku, "saw")
+            .set(Good::qty, 5)
+            .set(Good::kind, None);
+        let upsert = Good::upsert(typeless)
+            .on_conflict(Good::sku)
+            .update_all_columns();
+        upsert.run().on(&db).await.unwrap();
+        assert_eq!(rows(&db).await[2], row("saw", None, 5, None));
+    }
+}
+
+#[tokio::test]
+async fn an_insert_from_a_select_writes_the_type() {
+    for db in worlds("own_bk_select").await {
+        let pens = Good::filter(Good::sku.eq("pen"));
+        let copies = Tool::insert_select(
+            (Tool::sku, Tool::qty),
+            pens.select((concat((Good::sku, "2")), Good::qty)),
+        );
+        assert_eq!(copies.run().on(&db).await.unwrap(), 1);
+        assert_eq!(rows(&db).await[1], row("pen2", Some("Tool"), 2, None));
+        assert_eq!(Tool::query().count().on(&db).await.unwrap(), 2);
+        // A model without managed timestamps gets none.
+        let saws = Good::filter(Good::sku.eq("saw")).select((concat((Good::sku, "2")), Good::qty));
+        Hot::insert_select((Hot::sku, Hot::qty), saws)
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+        let saw = Good::filter(Good::sku.eq("saw2"))
+            .sole()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(saw.updated_at, None);
+    }
+}
+
+#[tokio::test]
+async fn bulk_rows_start_with_the_default_scope() {
+    for db in worlds("own_bk_scope").await {
+        let hot = |sku: &str| Hot::new().set(Hot::sku, sku).set(Hot::qty, 1);
+        Hot::insert_all([hot("a"), hot("b").set(Hot::mood, "mild")])
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+        Hot::upsert_all([hot("pen")])
+            .on_conflict(Hot::sku)
+            .update_all_columns()
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+        let left = rows(&db).await;
+        let hot = Some("hot");
+        assert_eq!(
+            left[..3],
+            [
+                row("a", None, 1, hot),
+                row("b", None, 1, Some("mild")),
+                row("pen", None, 1, hot)
+            ]
+        );
+        let bare = Hot::new().set(Hot::sku, "c").set(Hot::qty, 1);
+        Hot::unscoped()
+            .insert_all([bare])
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(rows(&db).await[2], row("c", None, 1, None));
+    }
+}
+
+#[tokio::test]
+async fn a_target_named_twice_meets_the_row_before_it() {
+    for db in worlds("own_bk_twice").await {
+        let moody = |sku: &str, qty, mood: &str| {
+            Good::new()
+                .set(Good::sku, sku)
+                .set(Good::qty, qty)
+                .set(Good::mood, mood)
+        };
+        // `on_duplicate: Arel.sql("qty = goods.qty + excluded.qty")`
+        let add = Good::upsert_all([good("a", 1), good("pen", 1), good("a", 2), good("a", 3)]);
+        let add = add
+            .on_conflict(Good::sku)
+            .set(Good::qty, Good::qty + excluded(Good::qty));
+        let skus: Vec<_> = add
+            .returning()
+            .on(&db)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|g| (g.sku, g.qty))
+            .collect();
+        assert_eq!(
+            skus,
+            [
+                ("a".into(), 1),
+                ("pen".into(), 3),
+                ("a".into(), 3),
+                ("a".to_owned(), 6)
+            ]
+        );
+        // `update_only: :qty`: the rest is the first row's.
+        let only = Good::upsert_all([moody("b", 1, "m"), moody("b", 2, "n")]);
+        only.on_conflict(Good::sku)
+            .update(Good::qty)
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(rows(&db).await[1], row("b", None, 2, Some("m")));
+        // `on_duplicate: :skip`: the first row went in.
+        let skip = Good::upsert_all([good("c", 1), good("c", 2)])
+            .on_conflict(Good::sku)
+            .ignore();
+        assert_eq!(skip.run().on(&db).await.unwrap(), 1);
+        assert_eq!(rows(&db).await[2], row("c", None, 1, None));
+    }
+}
+
+/// A row of another type does not read as the type asked for. The error leaves nothing written.
+#[tokio::test]
+async fn an_upsert_that_cannot_read_its_row_back_writes_nothing() {
+    for db in worlds("own_bk_undone").await {
+        let pen = || Tool::new().set(Tool::sku, "pen").set(Tool::qty, 9);
+        let many = Tool::upsert_all([pen()])
+            .on_conflict(Tool::sku)
+            .update(Tool::qty);
+        assert!(many.returning().on(&db).await.is_err());
+        let one = Tool::upsert(pen()).on_conflict(Tool::sku).update(Tool::qty);
+        assert!(one.returning().on(&db).await.is_err());
+        assert_eq!(rows(&db).await[0], row("pen", None, 2, None));
+    }
+}

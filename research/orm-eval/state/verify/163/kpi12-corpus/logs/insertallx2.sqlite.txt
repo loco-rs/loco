@@ -1,0 +1,13 @@
+ok   X01
+ok   X02
+ok   X03
+ok   X04
+ok   X05
+ok   X06
+ok   X07
+ok   X08
+ok   X09
+ok   X10
+ok   X11
+ok   X12
+insertallx2: 12 steps, 0 differences

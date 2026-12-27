@@ -8,7 +8,8 @@
 //! "does this symbol exist and what is it called?".
 //!
 //! `skills/loco/` answers both, and this command owns the two parts of it that
-//! a human cannot be trusted to maintain:
+//! a human cannot be trusted to maintain (with `cli.md`, the command
+//! reference, read from the command line parser):
 //!
 //! 1. **`api-index.md`** — the crate's public surface, derived from rustdoc
 //!    JSON. A hand-written API list would rot within one release.
@@ -26,8 +27,13 @@
 //! Both are verified up front — a silently-skipped regeneration would let the
 //! index rot invisibly, which is the exact failure this module exists to
 //! prevent.
+//!
+//! The toolchain defaults to `nightly`; set `LOCO_RUSTDOC_TOOLCHAIN` to pin a
+//! dated one, e.g.
+//! `LOCO_RUSTDOC_TOOLCHAIN=nightly-2026-12-13 cargo xtask agent-skill --check`.
 
 use std::{
+    collections::{BTreeMap, BTreeSet},
     // Writing into a `String` is infallible — the `Result` exists only to
     // satisfy the trait — so the `write!` calls in `emit` discard it.
     fmt::Write as _,
@@ -37,24 +43,107 @@ use std::{
 
 use serde_json::Value;
 
+pub mod imports;
+mod names;
+pub mod snippets;
+
+use names::{Name, Names, Needs};
+
 /// The canonical skill directory, relative to the project root.
 const SKILL_DIR: &str = "skills/loco";
 
 /// The crates an agent needs in order to write a Loco app, and where each
 /// one's index is written.
 ///
-/// A Loco app is Loco *plus Sea-ORM* — the ORM is not an implementation detail
-/// the framework hides, it is API the author writes directly. Indexing only
-/// `loco_rs` left the larger half undocumented, and eval submissions failed on
-/// Sea-ORM query builders (`Expr::like`) that no amount of Loco documentation
-/// could have prevented. Axum is deliberately absent: models already know it
-/// well, and every file added here is context spent.
+/// A Loco app is Loco *plus its ORM* — loco-orm is not an implementation
+/// detail the framework hides, it is API the author writes directly (as
+/// `loco_rs::orm`). Indexing only `loco_rs` left the larger half undocumented,
+/// and eval submissions failed on query builders that no amount of Loco
+/// documentation could have prevented. Axum is deliberately absent: models
+/// already know it well, and every file added here is context spent.
 ///
-/// `(package, crate file stem, output path, workspace member)`
-const CRATES: &[(&str, &str, &str, bool)] = &[
-    ("loco-rs", "loco_rs", "skills/loco/api-index.md", true),
-    ("sea-orm", "sea_orm", "skills/loco/sea-orm-index.md", false),
+/// loco-orm is not indexed with `--all-features`: that would add the `guide`
+/// feature's bookstore models, which are documentation fixtures, not API.
+const CRATES: &[Crate] = &[
+    Crate {
+        package: "loco-rs",
+        // The framework, and the test helpers the published crate adds to it.
+        parts: &["loco-core", "loco-rs"],
+        stem: "loco_rs",
+        out: "skills/loco/api-index.md",
+        features: Features::All,
+        always: &[],
+        root: "loco_rs",
+        style: Style::FULL,
+    },
+    Crate {
+        package: "loco-orm",
+        parts: &["loco-orm"],
+        stem: "loco_orm",
+        out: "skills/loco/orm-index.md",
+        features: Features::DefaultAnd("console"),
+        // Either database feature of loco-rs turns these on.
+        always: &["yaml", "msgpack", "encryption", "fixtures"],
+        root: "loco_rs::orm",
+        style: Style::COMPACT,
+    },
 ];
+
+/// One indexed crate.
+struct Crate {
+    /// The crate apps depend on.
+    package: &'static str,
+    /// The packages its public items are defined in, all with the library name `stem`.
+    parts: &'static [&'static str],
+    /// The crate's file stem, as rustdoc names its JSON output.
+    stem: &'static str,
+    /// Where the index is written, relative to the project root.
+    out: &'static str,
+    features: Features,
+    /// The crate's features an app cannot turn off, so the index does not
+    /// mention them.
+    always: &'static [&'static str],
+    /// The path apps name the crate by.
+    root: &'static str,
+    style: Style,
+}
+
+/// The features a crate is documented with.
+#[derive(Clone, Copy)]
+enum Features {
+    All,
+    DefaultAnd(&'static str),
+}
+
+/// How much of each entry an index spells out.
+///
+/// loco-orm's surface is several times loco-rs's, and rendered in full its
+/// index was ~640 KB — more context than an agent can afford to load for a
+/// lookup. The compact style keeps every name and parameter list (the facts
+/// that stop an agent guessing) and drops the prose and bounds around them.
+#[derive(Clone, Copy)]
+struct Style {
+    /// Cut each summary to its first sentence instead of its first line.
+    first_sentence: bool,
+    /// Render a function's `where` clause after its signature.
+    where_clauses: bool,
+    /// A type with more methods than this lists them one bare line each,
+    /// grouped under the trait or `impl` block they come from.
+    group_methods_over: Option<usize>,
+}
+
+impl Style {
+    const FULL: Self = Self {
+        first_sentence: false,
+        where_clauses: true,
+        group_methods_over: None,
+    };
+    const COMPACT: Self = Self {
+        first_sentence: true,
+        where_clauses: false,
+        group_methods_over: Some(20),
+    };
+}
 
 /// Where `loco new` picks the skill up from, relative to the project root.
 ///
@@ -76,10 +165,32 @@ const SKIP_PREFIXES: &[&str] = &["tests", "testing::prelude::__"];
 /// rustdoc fails, or — in `check` mode — if either the index or the shipped
 /// copy is stale.
 pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
-    for (package, stem, out, workspace) in CRATES {
-        let json = rustdoc_json(project_dir, package, stem, *workspace)?;
-        let doc: Value = serde_json::from_str(&json)?;
-        let rendered = render(&doc, package)?;
+    for Crate {
+        package,
+        parts,
+        stem,
+        out,
+        features,
+        always,
+        root,
+        style,
+    } in CRATES
+    {
+        let docs = parts
+            .iter()
+            .map(|part| {
+                let json = rustdoc_json(project_dir, part, stem, *features)?;
+                // Nested generic types in rustdoc's output pass serde_json's 128 levels.
+                let mut parser = serde_json::Deserializer::from_str(&json);
+                parser.disable_recursion_limit();
+                let doc: Value = parser
+                    .into_iter()
+                    .next()
+                    .ok_or_else(|| eyre::eyre!("rustdoc wrote no JSON for {part}"))??;
+                Ok(doc)
+            })
+            .collect::<eyre::Result<Vec<_>>>()?;
+        let rendered = render(&docs, package, root, always, *style)?;
 
         let target = project_dir.join(out);
         if check {
@@ -103,8 +214,41 @@ pub fn run(project_dir: &Path, check: bool) -> eyre::Result<()> {
         }
     }
 
+    cli_reference(project_dir, check)?;
     mirror(project_dir, check)?;
     root_agents_md(project_dir, check)?;
+    Ok(())
+}
+
+/// Regenerate the command references from the command line parser: `cli.md`,
+/// and the copy `loco new` gives an app without a database.
+///
+/// The parser is private to loco-core, so its own tests write (or check) the
+/// files, each built with the features its reader has.
+fn cli_reference(project_dir: &Path, check: bool) -> eyre::Result<()> {
+    let references: [(&str, &[&str]); 3] = [
+        ("the_skill_describes_this_command_line", &["--all-features"]),
+        (
+            "the_skill_of_an_app_without_a_database_describes_this_command_line",
+            &["--no-default-features", "--features", "cli"],
+        ),
+        (
+            "the_skill_of_an_app_without_a_database_describes_this_command_line",
+            &["--no-default-features", "--features", "cli,sqlite"],
+        ),
+    ];
+    for (name, features) in references {
+        let mut args = vec!["test", "-q", "-p", "loco-core", "--lib"];
+        args.extend(features);
+        args.push(name);
+        let mut test = duct::cmd("cargo", args).dir(project_dir).stdout_null();
+        if !check {
+            test = test.env("LOCO_UPDATE_SKILLS", "1");
+        }
+        test.run().map_err(|e| {
+            eyre::eyre!("a command reference is stale or could not be written ({name}): {e}")
+        })?;
+    }
     Ok(())
 }
 
@@ -228,30 +372,36 @@ fn rustdoc_json(
     project_dir: &Path,
     package: &str,
     stem: &str,
-    workspace: bool,
+    features: Features,
 ) -> eyre::Result<String> {
-    let version = duct::cmd!("rustc", "+nightly", "--version")
+    let toolchain =
+        std::env::var("LOCO_RUSTDOC_TOOLCHAIN").unwrap_or_else(|_| "nightly".to_string());
+    let version = duct::cmd!("rustc", format!("+{toolchain}"), "--version")
         .read()
         .map_err(|e| {
-            eyre::eyre!("nightly toolchain is required for rustdoc JSON: {e}. Run `rustup install nightly`.")
+            eyre::eyre!("the `{toolchain}` toolchain is required for rustdoc JSON: {e}. Run `rustup install {toolchain}`.")
         })?;
     println!("api-index: using {}", version.trim());
 
     let mut args = vec![
-        "+nightly".into(),
+        format!("+{toolchain}"),
         "rustdoc".into(),
         "-p".into(),
         package.to_string(),
+        "--lib".into(),
     ];
-    // Cargo refuses `--all-features` for a package outside the workspace.
-    if workspace {
-        args.push("--all-features".into());
+    match features {
+        Features::All => args.push("--all-features".into()),
+        Features::DefaultAnd(feature) => args.push(format!("--features={feature}")),
     }
     args.extend(
         ["--", "-Zunstable-options", "--output-format", "json"]
             .iter()
             .map(|a| (*a).to_string()),
     );
+    // Packages with one library name write one file, so a package Cargo calls fresh may have had
+    // its file overwritten. A new flag makes rustdoc run every time.
+    args.push(format!("--cfg=api_index_{}", std::process::id()));
 
     duct::cmd("cargo", &args)
         .dir(project_dir)
@@ -287,13 +437,34 @@ struct Item {
     owner: Option<String>,
     name: String,
     signature: Option<String>,
+    /// The function's `where` clause, rendered after the signature when the
+    /// index's style keeps bounds.
+    bounds: Option<String>,
     /// For a struct, its public fields — the thing you need in order to
     /// construct or destructure it.
     fields: Option<String>,
+    /// The first line of the item's doc comment.
     summary: Option<String>,
+    /// The first sentence of the item's doc comment.
+    sentence: Option<String>,
+    /// For a method, the trait or `impl` block it comes from, e.g.
+    /// `impl where M: Writable`.
+    group: Option<String>,
+    /// The rustdoc ids of the types a function's return type names.
+    returns: Vec<String>,
+    /// The cargo features the item needs, its module's and type's included.
+    needs: Needs,
 }
 
 impl Item {
+    /// The signature with its `where` clause, when it has one.
+    fn full_signature(&self) -> Option<String> {
+        match (&self.signature, &self.bounds) {
+            (Some(sig), Some(bounds)) => Some(format!("{sig} where {bounds}")),
+            (sig, _) => sig.clone(),
+        }
+    }
+
     /// Sort key: module, then free items before type sections, then by name.
     fn sort_key(&self) -> (&str, bool, &str, &str) {
         (
@@ -305,175 +476,218 @@ impl Item {
     }
 }
 
-/// Split a full path into its module and final segment.
-fn split_path(path: &str) -> (String, String) {
-    path.rsplit_once("::").map_or_else(
-        || (String::new(), path.to_string()),
-        |(m, n)| (m.to_string(), n.to_string()),
-    )
-}
-
-/// Split a path into `(module, owner, name)`.
-///
-/// Some items nest under a type rather than directly under a module — enum
-/// variants (`model::ModelError::Any`) most visibly. Rust's naming conventions
-/// make these unambiguous: modules are `snake_case` (the `non_snake_case` lint
-/// enforces it) and types are `PascalCase`, so a leading uppercase on the last
-/// module segment means the item belongs in that type's section, not in a
-/// module of its own.
-fn classify(path: &str) -> (String, Option<String>, String) {
-    let (module, name) = split_path(path);
-    let (parent, last) = split_path(&module);
-    if last.chars().next().is_some_and(char::is_uppercase) {
-        (parent, Some(last), name)
-    } else {
-        (module, None, name)
-    }
-}
-
-/// Every module rustdoc reports as a real, public module of this crate.
-///
-/// rustdoc's `paths` map gives each item's *defining* path, which is not always
-/// a path a user can name. `model::query::paginate` is a private module whose
-/// contents are re-exported from `model::query`, and it appears in no module
-/// entry at all — only as a prefix on its items' paths. Publishing that prefix
-/// tells a reader to write `model::query::paginate::PaginationQuery`, which
-/// fails with "module `paginate` is private": the index producing exactly the
-/// invented API it exists to prevent. An eval run caught this.
-///
-/// So the set of nameable modules is a whitelist, not a blacklist — a segment
-/// that never appears as a module is not one.
-fn public_modules(paths: &serde_json::Map<String, Value>) -> std::collections::HashSet<String> {
-    paths
-        .values()
-        .filter(|entry| {
-            entry.get("crate_id").and_then(Value::as_u64) == Some(0)
-                && entry.get("kind").and_then(Value::as_str) == Some("module")
-        })
-        .map(join_path)
-        .collect()
-}
-
-/// The deepest ancestor of `module` that is actually a public module.
-///
-/// Items defined inside a private module are re-exported from somewhere; the
-/// nearest public ancestor is where a reader can name them.
-fn public_module(module: &str, public: &std::collections::HashSet<String>) -> String {
-    let mut segments: Vec<&str> = module.split("::").filter(|s| !s.is_empty()).collect();
-    while !segments.is_empty() {
-        let candidate = segments.join("::");
-        if public.contains(&candidate) {
-            return candidate;
-        }
-        segments.pop();
-    }
-    String::new()
-}
-
 /// Render the whole index, grouped by module.
-fn render(doc: &Value, package: &str) -> eyre::Result<String> {
-    let paths = doc
-        .get("paths")
-        .and_then(Value::as_object)
-        .ok_or_else(|| eyre::eyre!("rustdoc JSON has no `paths` map"))?;
-    let index = doc
-        .get("index")
-        .and_then(Value::as_object)
-        .ok_or_else(|| eyre::eyre!("rustdoc JSON has no `index` map"))?;
+///
+/// `docs` are the rustdoc JSON of the packages the crate is made of. The ids in one mean
+/// nothing in another, so each is read by itself.
+fn render(
+    docs: &[Value],
+    package: &str,
+    root: &str,
+    always: &[&str],
+    style: Style,
+) -> eyre::Result<String> {
+    let mut items = Vec::new();
+    let mut unnamed = Vec::new();
+    let mut in_preludes: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for doc in docs {
+        let index = doc
+            .get("index")
+            .and_then(Value::as_object)
+            .ok_or_else(|| eyre::eyre!("rustdoc JSON has no `index` map"))?;
 
-    let public = public_modules(paths);
-    let mut items = top_level_items(paths, index, &public);
-    items.extend(trait_methods(paths, index, &public));
-    items.extend(inherent_methods(paths, index, &public));
+        let names = Names::resolve(doc, always)?;
+        let mut found = top_level_items(index, &names, always);
+        found.extend(trait_methods(index, &names, always));
+        let (methods, nameless) = inherent_methods(index, &names, always);
+        found.extend(methods);
+        // Only the ones something in the index hands out.
+        let returned: std::collections::HashSet<&String> =
+            found.iter().flat_map(|i| &i.returns).collect();
+        unnamed.extend(
+            nameless
+                .into_iter()
+                .filter(|(id, _)| returned.contains(id))
+                .map(|(_, item)| item),
+        );
+        items.extend(found);
+        for (path, members) in preludes(index, &names) {
+            in_preludes.entry(path).or_default().extend(members);
+        }
+    }
+    unnamed.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
 
     items.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
-    items.dedup_by(|a, b| a.sort_key() == b.sort_key() && a.signature == b.signature);
+    items.dedup_by(|a, b| a.sort_key() == b.sort_key() && a.full_signature() == b.full_signature());
 
-    Ok(emit(&items, &preludes(paths, index), package))
+    let grouped = grouped_owners(&items, style);
+    if !grouped.is_empty() {
+        // Within a grouped section, methods come after the type's other
+        // members, one `impl` block at a time. The sort is stable, so names
+        // stay alphabetical inside each block.
+        items.sort_by(|a, b| {
+            let rank = |i: &Item| {
+                let key = (i.module.clone(), i.owner.clone().unwrap_or_default());
+                if grouped.contains(&key) && i.kind == "fn" {
+                    (1, i.group.clone().unwrap_or_default())
+                } else {
+                    (0, String::new())
+                }
+            };
+            (
+                &a.module,
+                a.owner.is_some(),
+                a.owner.as_deref().unwrap_or(""),
+            )
+                .cmp(&(
+                    &b.module,
+                    b.owner.is_some(),
+                    b.owner.as_deref().unwrap_or(""),
+                ))
+                .then_with(|| rank(a).cmp(&rank(b)))
+        });
+    }
+
+    Ok(emit(
+        &items,
+        &unnamed,
+        &in_preludes,
+        package,
+        root,
+        style,
+        &grouped,
+    ))
 }
 
-/// Structs, enums, traits, free functions and type aliases — everything that
-/// has a path of its own.
+/// Structs, enums and their variants, traits, free functions and type aliases:
+/// everything that has a path of its own.
 fn top_level_items(
-    paths: &serde_json::Map<String, Value>,
     index: &serde_json::Map<String, Value>,
-    public: &std::collections::HashSet<String>,
+    names: &Names,
+    always: &[&str],
 ) -> Vec<Item> {
     let mut items: Vec<Item> = Vec::new();
-    for (id, entry) in paths {
-        if entry.get("crate_id").and_then(Value::as_u64) != Some(0) {
-            continue;
-        }
-        let Some(kind) = entry.get("kind").and_then(Value::as_str) else {
+    for (id, detail) in index {
+        let Some(name) = names.get(id).filter(|n| !skipped(&n.path())) else {
             continue;
         };
-        let path = join_path(entry);
-        if path.is_empty() || skipped(&path) {
-            continue;
+        items.push(item(name, detail, index));
+        let variants = detail.pointer("/inner/enum/variants");
+        for variant in variants.and_then(Value::as_array).into_iter().flatten() {
+            let Some(detail) = variant.as_u64().and_then(|v| index.get(&v.to_string())) else {
+                continue;
+            };
+            let Some(variant) = detail.get("name").and_then(Value::as_str) else {
+                continue;
+            };
+            items.push(Item {
+                owner: Some(name.name.clone()),
+                ..item(
+                    &Name {
+                        name: variant.to_string(),
+                        needs: name.needs.and(&Needs::of(detail, always)),
+                        ..name.clone()
+                    },
+                    detail,
+                    index,
+                )
+            });
         }
-        // Modules become headings, not entries.
-        if kind == "module" {
-            continue;
-        }
-        let detail = index.get(id);
-        let (module, owner, name) = classify(&path);
-        items.push(Item {
-            kind: static_kind(kind),
-            module: public_module(&module, public),
-            owner,
-            name,
-            signature: detail.and_then(signature_of),
-            fields: detail.and_then(|d| struct_fields(d, index)),
-            summary: detail.and_then(summary_of),
-        });
     }
     items
 }
 
-/// Trait methods. Sea-ORM's entire query surface is traits — `ColumnTrait`,
-/// `QueryFilter`, `QueryOrder`, `PaginatorTrait` — so a trait rendered as a
-/// bare name teaches nothing. Both eval arms invented `Expr::like` with
-/// `ColumnTrait::contains` sitting undocumented one line away. This applies
-/// to Loco too: `BackgroundWorker` listed no `perform_later`.
-fn trait_methods(
-    paths: &serde_json::Map<String, Value>,
+/// The entry for the item `detail`, listed as `name`.
+fn item(name: &Name, detail: &Value, index: &serde_json::Map<String, Value>) -> Item {
+    let kind = detail
+        .get("inner")
+        .and_then(Value::as_object)
+        .and_then(|inner| inner.keys().next())
+        .map_or("item", String::as_str);
+    Item {
+        kind: static_kind(kind),
+        module: name.module.clone(),
+        owner: None,
+        name: name.name.clone(),
+        signature: signature_of(detail),
+        bounds: bounds_of(detail),
+        fields: struct_fields(detail, index),
+        summary: summary_of(detail),
+        sentence: sentence_of(detail),
+        group: None,
+        returns: detail
+            .pointer("/inner/function/sig/output")
+            .map(named_types)
+            .unwrap_or_default(),
+        needs: name.needs.clone(),
+    }
+}
+
+/// The rustdoc ids of every type `ty` names, at any depth.
+fn named_types(ty: &Value) -> Vec<String> {
+    let mut found: Vec<String> = type_id(Some(ty)).into_iter().collect();
+    match ty {
+        Value::Array(parts) => found.extend(parts.iter().flat_map(named_types)),
+        Value::Object(parts) => found.extend(parts.values().flat_map(named_types)),
+        _ => {}
+    }
+    found
+}
+
+/// The entry for the method `detail` of `owner`, or `None` when it is not a
+/// function.
+fn method(
+    owner: &Name,
+    section: &str,
+    detail: &Value,
     index: &serde_json::Map<String, Value>,
-    public: &std::collections::HashSet<String>,
+    group: &str,
+    needs: Needs,
+) -> Option<Item> {
+    detail.pointer("/inner/function")?;
+    let name = Name {
+        module: owner.module.clone(),
+        name: detail.get("name")?.as_str()?.to_string(),
+        needs,
+    };
+    Some(Item {
+        owner: Some(section.to_string()),
+        group: Some(group.to_string()),
+        ..item(&name, detail, index)
+    })
+}
+
+/// Trait methods. A trait rendered as a bare name teaches nothing: eval runs
+/// invented query builders with the real trait method sitting undocumented
+/// one line away, and `Job` listed no `perform_later`.
+fn trait_methods(
+    index: &serde_json::Map<String, Value>,
+    names: &Names,
+    always: &[&str],
 ) -> Vec<Item> {
     let mut items: Vec<Item> = Vec::new();
-    for (id, entry) in paths {
-        if entry.get("crate_id").and_then(Value::as_u64) != Some(0)
-            || entry.get("kind").and_then(Value::as_str) != Some("trait")
-        {
-            continue;
-        }
-        let path = join_path(entry);
-        if path.is_empty() || skipped(&path) {
-            continue;
-        }
-        let (module, _, trait_name) = classify(&path);
-        let Some(members) = index.get(id).and_then(|e| e.pointer("/inner/trait/items")) else {
+    for (id, entry) in index {
+        let Some(members) = entry
+            .pointer("/inner/trait/items")
+            .and_then(Value::as_array)
+        else {
             continue;
         };
-        for member in members.as_array().into_iter().flatten() {
+        let Some(name) = names.get(id).filter(|n| !skipped(&n.path())) else {
+            continue;
+        };
+        for member in members {
             let Some(detail) = member.as_u64().and_then(|m| index.get(&m.to_string())) else {
                 continue;
             };
-            let Some(name) = detail.get("name").and_then(Value::as_str) else {
-                continue;
-            };
-            if detail.pointer("/inner/function").is_none() {
-                continue;
-            }
-            items.push(Item {
-                kind: "fn",
-                module: public_module(&module, public),
-                owner: Some(trait_name.clone()),
-                name: name.to_string(),
-                signature: signature_of(detail),
-                fields: None,
-                summary: summary_of(detail),
-            });
+            items.extend(method(
+                name,
+                &name.name,
+                detail,
+                index,
+                &format!("trait {}", name.name),
+                name.needs.and(&Needs::of(detail, always)),
+            ));
         }
     }
     items
@@ -481,16 +695,18 @@ fn trait_methods(
 
 /// Associated functions and methods live inside `impl` blocks, which carry
 /// no path of their own — attribute each back to the type it is `for`.
+///
+/// The second list holds the methods of types no path reaches, with the
+/// type's id: a caller can hold such a value without being able to import its
+/// type.
 fn inherent_methods(
-    paths: &serde_json::Map<String, Value>,
     index: &serde_json::Map<String, Value>,
-    public: &std::collections::HashSet<String>,
-) -> Vec<Item> {
+    names: &Names,
+    always: &[&str],
+) -> (Vec<Item>, Vec<(String, Item)>) {
     let mut items: Vec<Item> = Vec::new();
+    let mut unnamed: Vec<(String, Item)> = Vec::new();
     for entry in index.values() {
-        if entry.get("crate_id").and_then(Value::as_u64) != Some(0) {
-            continue;
-        }
         let Some(imp) = entry.pointer("/inner/impl") else {
             continue;
         };
@@ -499,19 +715,30 @@ fn inherent_methods(
         if imp.get("trait").is_some_and(|t| !t.is_null()) {
             continue;
         }
-        let Some(self_ty) = imp.get("for").map(render_type) else {
+        let Some(owner_id) = type_id(imp.get("for")).filter(|id| index.contains_key(id)) else {
             continue;
         };
-        let Some(owner) = paths
-            .get(&type_id(imp.get("for")).unwrap_or_default())
-            .map(join_path)
-            .filter(|p| !p.is_empty())
-        else {
-            continue;
-        };
-        if skipped(&owner) {
+        let mut section = imp.get("for").map(render_type).unwrap_or_default();
+        let importable = names.get(&owner_id);
+        if let Some(importable) = importable {
+            // The impl can name the type by an alias of its own module.
+            let generics = section.find('<').unwrap_or(section.len());
+            section.replace_range(..generics, &importable.name);
+        }
+        if importable.is_some_and(|n| skipped(&n.path())) {
             continue;
         }
+        let owner = importable.cloned().unwrap_or_else(|| Name {
+            module: String::new(),
+            name: section.clone(),
+            needs: Needs::default(),
+        });
+        let group = imp
+            .get("generics")
+            .map(render_impl_bounds)
+            .filter(|b| !b.is_empty())
+            .map_or_else(|| "impl".to_string(), |b| format!("impl where {b}"));
+        let needs = owner.needs.and(&Needs::of(entry, always));
         for member in imp
             .get("items")
             .and_then(Value::as_array)
@@ -524,25 +751,16 @@ fn inherent_methods(
             if detail.get("visibility").and_then(Value::as_str) != Some("public") {
                 continue;
             }
-            let Some(name) = detail.get("name").and_then(Value::as_str) else {
-                continue;
-            };
-            if detail.pointer("/inner/function").is_none() {
-                continue;
+            let needs = needs.and(&Needs::of(detail, always));
+            let found = method(&owner, &section, detail, index, &group, needs);
+            if importable.is_some() {
+                items.extend(found);
+            } else {
+                unnamed.extend(found.map(|item| (owner_id.clone(), item)));
             }
-            let (module, _) = split_path(&owner);
-            items.push(Item {
-                kind: "fn",
-                module: public_module(&module, public),
-                owner: Some(self_ty.clone()),
-                name: name.to_string(),
-                signature: signature_of(detail),
-                fields: None,
-                summary: summary_of(detail),
-            });
         }
     }
-    items
+    (items, unnamed)
 }
 
 /// Every `prelude` module and the names its glob import brings into scope.
@@ -551,18 +769,11 @@ fn inherent_methods(
 /// would otherwise render as empty headings — yet `use loco_rs::prelude::*` is
 /// the first line of essentially every file in a Loco app. Resolving the
 /// re-exports is what tells a reader which names are *already* in scope.
-fn preludes(
-    paths: &serde_json::Map<String, Value>,
-    index: &serde_json::Map<String, Value>,
-) -> Vec<(String, Vec<String>)> {
-    let mut found: Vec<(String, Vec<String>)> = paths
+fn preludes(index: &serde_json::Map<String, Value>, names: &Names) -> Vec<(String, Vec<String>)> {
+    names
+        .modules
         .iter()
-        .filter(|(_, entry)| {
-            entry.get("crate_id").and_then(Value::as_u64) == Some(0)
-                && entry.get("kind").and_then(Value::as_str) == Some("module")
-        })
-        .filter_map(|(id, entry)| {
-            let path = join_path(entry);
+        .filter_map(|(path, id)| {
             if !path.ends_with("prelude") {
                 return None;
             }
@@ -577,34 +788,70 @@ fn preludes(
             if members.is_empty() {
                 return None;
             }
-            Some((path, members))
+            Some((path.clone(), members))
         })
-        .collect();
-
-    for (_, members) in &mut found {
-        members.sort();
-        members.dedup();
-    }
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    found
+        .collect()
 }
 
 /// Format the collected items as grouped markdown.
-fn emit(items: &[Item], preludes: &[(String, Vec<String>)], package: &str) -> String {
+/// The `(module, owner)` sections whose methods are listed grouped and bare.
+fn grouped_owners(items: &[Item], style: Style) -> std::collections::HashSet<(String, String)> {
+    let Some(limit) = style.group_methods_over else {
+        return std::collections::HashSet::new();
+    };
+    let mut counts: std::collections::HashMap<(String, String), usize> =
+        std::collections::HashMap::new();
+    for item in items {
+        if let (Some(owner), "fn") = (&item.owner, item.kind) {
+            *counts
+                .entry((item.module.clone(), owner.clone()))
+                .or_default() += 1;
+        }
+    }
+    counts
+        .into_iter()
+        .filter(|(_, n)| *n > limit)
+        .map(|(key, _)| key)
+        .collect()
+}
+
+#[allow(clippy::too_many_lines)]
+fn emit(
+    items: &[Item],
+    unnamed: &[Item],
+    preludes: &BTreeMap<String, BTreeSet<String>>,
+    package: &str,
+    root: &str,
+    style: Style,
+    grouped: &std::collections::HashSet<(String, String)>,
+) -> String {
+    let title = if root.replace("::", "_") == package.replace('-', "_") {
+        format!("`{package}`")
+    } else {
+        format!("`{package}` (as `{root}`)")
+    };
     let mut out = format!(
-        "# `{package}` public API index\n\n\
-         GENERATED by `cargo xtask api-index` from rustdoc JSON. Do not edit by hand.\n\n\
-         Every public symbol in `{package}`, grouped by module. If a symbol is not\n\
-         here, it does not exist — do not import it. Inherent methods and trait\n\
-         methods are listed under their type; trait *implementations* are omitted,\n\
-         since they restate the trait's own API.\n"
+        "# {title} public API index\n\n\
+         GENERATED by `cargo xtask agent-skill` from rustdoc JSON. Do not edit by hand.\n\n\
+         Every symbol of `{package}` an app can import, grouped by module; module\n\
+         headings are relative to `{root}`, and every heading plus name is a path that\n\
+         compiles. If a symbol is not here, it does not exist — do not import it.\n\
+         \"(needs feature ..)\" names the cargo feature of `loco-rs` that must be on in\n\
+         `Cargo.toml` for that symbol, module or type; an entry without it needs {rest}.\n\
+         Inherent methods and trait methods are listed under their type; trait\n\
+         *implementations* are omitted, since they restate the trait's own API.\n",
+        rest = if root.contains("::") {
+            "only a\ndatabase driver (`sqlite` or `postgres`)"
+        } else {
+            "none"
+        },
     );
 
     for (path, members) in preludes {
         let _ = write!(
             out,
-            "\n## `loco_rs::{path}`\n\n\
-             `use loco_rs::{path}::*;` brings these into scope. They are already \
+            "\n## `{root}::{path}`\n\n\
+             `use {root}::{path}::*;` brings these into scope. They are already \
              available — importing them again is redundant.\n\n{}\n",
             members
                 .iter()
@@ -614,37 +861,112 @@ fn emit(items: &[Item], preludes: &[(String, Vec<String>)], package: &str) -> St
         );
     }
 
+    // What a whole module or type needs is said once, in its heading.
+    let mut shared: std::collections::HashMap<(&str, Option<&str>), Needs> =
+        std::collections::HashMap::new();
+    for item in items {
+        for section in [None, item.owner.as_deref()] {
+            shared
+                .entry((&item.module, section))
+                .and_modify(|needs| *needs = needs.shared(&item.needs))
+                .or_insert_with(|| item.needs.clone());
+        }
+    }
+    let mark = |needs: &Needs, said: &Needs| {
+        let needs = needs.beyond(said);
+        if needs.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", needs.text())
+        }
+    };
+    let nothing = Needs::default();
+
     let mut current_module: Option<&str> = None;
     let mut current_owner: Option<&str> = None;
+    let mut current_group: Option<&str> = None;
     for item in items {
         let module = if item.module.is_empty() {
-            "loco_rs"
+            root
         } else {
             &item.module
         };
+        let of_module = &shared[&(item.module.as_str(), None)];
+        let of_section = &shared[&(item.module.as_str(), item.owner.as_deref())];
         if current_module != Some(module) {
-            let _ = write!(out, "\n## `{module}`\n");
+            let _ = write!(out, "\n## `{module}`{}\n", mark(of_module, &nothing));
             current_module = Some(module);
             current_owner = None;
         }
         if current_owner != item.owner.as_deref() {
             if let Some(owner) = &item.owner {
-                let _ = write!(out, "\n\n### `{owner}`\n");
+                let _ = write!(out, "\n\n### `{owner}`{}\n", mark(of_section, of_module));
             }
             current_owner = item.owner.as_deref();
+            current_group = None;
         }
-        let _ = write!(out, "\n- `{}` **{}**", item.kind, item.name);
-        if let Some(sig) = &item.signature {
+        let needs = mark(&item.needs, of_section);
+        let signature = if style.where_clauses {
+            item.full_signature()
+        } else {
+            item.signature.clone()
+        };
+        let bare = item.kind == "fn"
+            && item
+                .owner
+                .as_ref()
+                .is_some_and(|o| grouped.contains(&(item.module.clone(), o.clone())));
+        if bare {
+            if current_group != item.group.as_deref() {
+                if let Some(group) = &item.group {
+                    let _ = write!(out, "\n\n#### `{group}`\n");
+                }
+                current_group = item.group.as_deref();
+            }
+            let _ = write!(out, "\n- **{}**{needs}", item.name);
+            if let Some(sig) = &signature {
+                let _ = write!(out, "`{sig}`");
+            }
+            continue;
+        }
+        let _ = write!(out, "\n- `{}` **{}**{needs}", item.kind, item.name);
+        if let Some(sig) = &signature {
             let _ = write!(out, "`{sig}`");
         }
         if let Some(fields) = &item.fields {
             let _ = write!(out, "` {fields}`");
         }
-        if let Some(summary) = &item.summary {
+        let summary = if style.first_sentence {
+            &item.sentence
+        } else {
+            &item.summary
+        };
+        if let Some(summary) = summary {
             let _ = write!(out, " — {summary}");
         }
     }
     out.push('\n');
+    if !unnamed.is_empty() {
+        out.push_str(
+            "\n## Types with no path\n\n\
+             Functions above return these. No path reaches them, so they cannot be\n\
+             imported or written in a signature: call their methods on the returned value.\n",
+        );
+        let mut current: Option<&str> = None;
+        for item in unnamed {
+            if current != item.owner.as_deref() {
+                current = item.owner.as_deref();
+                let _ = write!(out, "\n### `{}`\n\n", current.unwrap_or_default());
+            }
+            let signature = item.signature.as_deref().unwrap_or_default();
+            let _ = writeln!(
+                out,
+                "- **{}**{}`{signature}`",
+                item.name,
+                mark(&item.needs, &nothing)
+            );
+        }
+    }
     out
 }
 
@@ -723,7 +1045,92 @@ fn summary_of(entry: &Value) -> Option<String> {
     if first.is_empty() {
         return None;
     }
-    Some(first.trim_end_matches('.').to_string())
+    Some(unlink(first.trim_end_matches('.')))
+}
+
+/// First sentence of an item's doc comment, if it has one.
+///
+/// The first paragraph is joined before cutting, so a sentence that wraps
+/// across lines is kept whole rather than ending mid-phrase.
+fn sentence_of(entry: &Value) -> Option<String> {
+    let docs = entry.get("docs").and_then(Value::as_str)?;
+    let paragraph = docs
+        .lines()
+        .map(str::trim)
+        .skip_while(|l| l.is_empty())
+        .take_while(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with("```"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let sentence = first_sentence(&paragraph).trim_end_matches('.').trim();
+    (!sentence.is_empty()).then(|| clip(&unlink(sentence), SENTENCE_CAP))
+}
+
+/// Replace a rustdoc intra-doc link, `[text](Self::add)`, with its text: the
+/// target is a Rust path, which resolves to nothing in a Markdown file. URLs,
+/// anchors and file paths are kept.
+fn unlink(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(mid) = rest.find("](") {
+        let (head, tail) = rest.split_at(mid);
+        let target = tail[2..].split_once(')').map(|(target, _)| target);
+        match (head.rfind('['), target) {
+            (Some(open), Some(target)) if !target.starts_with('#') && !target.contains('/') => {
+                out.push_str(&head[..open]);
+                out.push_str(&head[open + 1..]);
+                rest = &tail[target.len() + 3..];
+            }
+            _ => {
+                out.push_str(head);
+                out.push_str("](");
+                rest = &tail[2..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The longest summary the compact style keeps, in characters. A first
+/// sentence is usually far shorter (median ~70); the long tail is prose about
+/// *why*, which a lookup does not need.
+const SENTENCE_CAP: usize = 100;
+
+/// Cut `text` to at most `cap` characters at a word boundary, marking the cut.
+fn clip(text: &str, cap: usize) -> String {
+    if text.chars().count() <= cap {
+        return text.to_string();
+    }
+    let end = text.char_indices().nth(cap).map_or(text.len(), |(i, _)| i);
+    let mut cut = text[..end].rfind(' ').unwrap_or(end);
+    // Never leave a code span open: it would swallow the rest of the line.
+    if text[..cut].matches('`').count() % 2 == 1 {
+        cut = text[..cut].rfind('`').unwrap_or(cut);
+    }
+    format!("{}…", text[..cut].trim_end_matches([',', ';', ':', ' ']))
+}
+
+/// Cut text at the end of its first sentence: a `.`, `!` or `?` followed by
+/// whitespace, outside backticks and not ending a common abbreviation.
+fn first_sentence(text: &str) -> &str {
+    const ABBREVIATIONS: &[&str] = &["e.g", "i.e", "etc", "vs", "cf", "approx"];
+    let mut in_code = false;
+    let mut chars = text.char_indices().peekable();
+    while let Some((at, c)) = chars.next() {
+        match c {
+            '`' => in_code = !in_code,
+            '.' | '!' | '?' if !in_code => {
+                let followed_by_space = chars.peek().is_some_and(|(_, n)| n.is_whitespace());
+                let word = text[..at].rsplit(char::is_whitespace).next().unwrap_or("");
+                let word = word.trim_start_matches(|ch: char| !ch.is_alphanumeric());
+                if followed_by_space && !ABBREVIATIONS.contains(&word.to_lowercase().as_str()) {
+                    return &text[..=at];
+                }
+            }
+            _ => {}
+        }
+    }
+    text
 }
 
 /// Reconstruct a callable's parameter list and return type.
@@ -755,17 +1162,47 @@ fn signature_of(entry: &Value) -> Option<String> {
         .map(render_type)
         .map_or(String::new(), |t| format!(" -> {t}"));
 
-    // Without the where-clause a generic parameter is just a bare letter. Two
-    // independent eval submissions failed to compile against
-    // `Cache::get_or_insert_with_expiry` because `f: F` said nothing about F
-    // being a Future with a particular Output — the one fact needed to call it.
-    let bounds = entry
+    Some(format!("({inputs}){output}"))
+}
+
+/// A callable's `where` clause, without the keyword.
+///
+/// Without the where-clause a generic parameter is just a bare letter. Two
+/// independent eval submissions failed to compile against
+/// `Cache::get_or_insert_with_expiry` because `f: F` said nothing about F
+/// being a Future with a particular Output — the one fact needed to call it.
+fn bounds_of(entry: &Value) -> Option<String> {
+    entry
         .pointer("/inner/function/generics")
         .map(render_where)
         .filter(|w| !w.is_empty())
-        .map_or(String::new(), |w| format!(" where {w}"));
+}
 
-    Some(format!("({inputs}){output}{bounds}"))
+/// An `impl` block's bounds — inline (`impl<M: Model>`) and `where` alike —
+/// as one list, e.g. `M: Writable, S: Selection`. This is what tells a reader
+/// in which states of a typestate builder a method can be called.
+fn render_impl_bounds(generics: &Value) -> String {
+    let inline = generics
+        .get("params")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|param| {
+            let name = param.get("name")?.as_str()?;
+            let traits = param
+                .pointer("/kind/type/bounds")?
+                .as_array()?
+                .iter()
+                .filter_map(render_trait_bound)
+                .collect::<Vec<_>>();
+            (!traits.is_empty()).then(|| format!("{name}: {}", traits.join(" + ")))
+        });
+    let clause = render_where(generics);
+    inline
+        .chain((!clause.is_empty()).then_some(clause))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Render a `where` clause from a rustdoc `generics` block.
@@ -940,4 +1377,37 @@ fn render_type(ty: &Value) -> String {
     }
     // `self` in a method signature arrives as a bare string.
     ty.as_str().unwrap_or("_").to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{clip, first_sentence, unlink};
+
+    #[test]
+    fn first_sentence_skips_abbreviations_and_code() {
+        assert_eq!(
+            first_sentence("Find rows, e.g. by id. Then more."),
+            "Find rows, e.g. by id."
+        );
+        assert_eq!(
+            first_sentence("Calls `a.b()` on it. More."),
+            "Calls `a.b()` on it."
+        );
+        assert_eq!(first_sentence("No terminator"), "No terminator");
+    }
+
+    #[test]
+    fn clip_cuts_at_a_word_and_closes_no_code_span() {
+        assert_eq!(clip("short", 10), "short");
+        assert_eq!(clip("one two three four", 10), "one two…");
+        assert_eq!(clip("see `long_name here` too", 12), "see…");
+    }
+
+    #[test]
+    fn unlink_keeps_the_text_of_rust_paths_only() {
+        assert_eq!(
+            unlink("Like [`add`](Self::add), see [docs](https://loco.rs)."),
+            "Like `add`, see [docs](https://loco.rs)."
+        );
+    }
 }

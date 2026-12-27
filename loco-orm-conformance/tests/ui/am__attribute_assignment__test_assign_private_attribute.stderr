@@ -1,0 +1,16 @@
+warning: unused import: `loco_orm::prelude::*`
+ --> tests/ui/am__attribute_assignment__test_assign_private_attribute.rs:2:5
+  |
+2 | use loco_orm::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0624]: associated constant `metadata` is private
+  --> tests/ui/am__attribute_assignment__test_assign_private_attribute.rs:15:69
+   |
+ 7 |     #[model(primary_key = none)]
+   |     ---------------------------- private associated constant defined here
+...
+15 |     let _ = private_writer::Model::new().set(private_writer::Model::metadata, "a");
+   |                                                                     ^^^^^^^^ private associated constant

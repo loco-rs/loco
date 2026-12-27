@@ -1,0 +1,5 @@
+error: `#[column(secure_token)]` is for a plain `String` column that does not also say `generate`
+  --> tests/ui/rr_token_and_generate.rs:12:5
+   |
+12 |     pub token: String,
+   |     ^^^

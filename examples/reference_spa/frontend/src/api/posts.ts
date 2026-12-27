@@ -5,16 +5,17 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import type { CreatePost } from "../bindings/CreatePost";
-import type { Page } from "../bindings/Page";
-import type { PostDto } from "../bindings/PostDto";
-import type { UpdatePost } from "../bindings/UpdatePost";
+import type { Pager } from "../pager";
+import type { PostView } from "../bindings/PostView";
 import { ApiClientError, del, get, post, put } from "./client";
+
+/** What a client sends: the view without the columns the server owns. */
+export type CreatePost = Omit<PostView, "id" | "created_at" | "updated_at">;
+export type UpdatePost = CreatePost;
 
 export interface ListPostsParams {
   page?: number;
   page_size?: number;
-  status?: string;
 }
 
 export const postKeys = {
@@ -35,38 +36,35 @@ function buildQueryString(params?: ListPostsParams): string {
   if (params.page_size !== undefined) {
     search.set("page_size", String(params.page_size));
   }
-  if (params.status !== undefined) {
-    search.set("status", params.status);
-  }
   const qs = search.toString();
   return qs ? `?${qs}` : "";
 }
 
 export function useListPosts(
   params?: ListPostsParams,
-): UseQueryResult<Page<PostDto>, ApiClientError> {
+): UseQueryResult<Pager<PostView>, ApiClientError> {
   return useQuery({
     queryKey: postKeys.list(params),
-    queryFn: () => get<Page<PostDto>>(`/api/posts${buildQueryString(params)}`),
+    queryFn: () => get<Pager<PostView>>(`/api/posts${buildQueryString(params)}`),
   });
 }
 
-export function usePost(id: number): UseQueryResult<PostDto, ApiClientError> {
+export function usePost(id: number): UseQueryResult<PostView, ApiClientError> {
   return useQuery({
     queryKey: postKeys.detail(id),
-    queryFn: () => get<PostDto>(`/api/posts/${id}`),
+    queryFn: () => get<PostView>(`/api/posts/${id}`),
     enabled: Number.isFinite(id) && id > 0,
   });
 }
 
 export function useCreatePost(): UseMutationResult<
-  PostDto,
+  PostView,
   ApiClientError,
   CreatePost
 > {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: CreatePost) => post<PostDto>("/api/posts", data),
+    mutationFn: (data: CreatePost) => post<PostView>("/api/posts", data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: postKeys.all });
     },
@@ -79,14 +77,14 @@ export interface UpdatePostVariables {
 }
 
 export function useUpdatePost(): UseMutationResult<
-  PostDto,
+  PostView,
   ApiClientError,
   UpdatePostVariables
 > {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, data }: UpdatePostVariables) =>
-      put<PostDto>(`/api/posts/${id}`, data),
+      put<PostView>(`/api/posts/${id}`, data),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: postKeys.all });
       void queryClient.invalidateQueries({

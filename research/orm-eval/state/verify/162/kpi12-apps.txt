@@ -1,0 +1,195 @@
+error[E0599]: no method named `email` found for struct `loco_orm::Build<M>` in the current scope
+  --> loco-orm-corpus/apps/securepass2/src/steps.rs:36:10
+   |
+35 | /     User::new()
+36 | |         .email(email)
+   | |         -^^^^^ method not found in `loco_orm::Build<schema::User>`
+   | |_________|
+   |
+
+error[E0599]: no method named `email` found for struct `UserChangeset<T>` in the current scope
+  --> loco-orm-corpus/apps/securepass2/src/steps.rs:97:24
+   |
+97 |     let u = u.change().email("p02-new@x").update(db).await.unwrap();
+   |                        ^^^^^ method not found in `UserChangeset<OneRow>`
+   |
+  ::: loco-orm-corpus/apps/securepass2/src/schema.rs:53:1
+   |
+53 | #[model]
+   | -------- method `email` not found for this struct
+
+error[E0599]: no method named `password_digest` found for struct `UserChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/securepass2/src/steps.rs:150:10
+    |
+148 |       let u = u
+    |  _____________-
+149 | |         .change()
+150 | |         .password_digest(Some(User::password_digest.digest("other").unwrap()))
+    | |         -^^^^^^^^^^^^^^^ method not found in `UserChangeset<OneRow>`
+    | |_________|
+    |
+    |
+   ::: loco-orm-corpus/apps/securepass2/src/schema.rs:53:1
+    |
+ 53 |   #[model]
+    |   -------- method `password_digest` not found for this struct
+
+error[E0599]: no method named `student_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:141:14
+    |
+140 | /         Enrollment::new()
+141 | |             .student_id(sid)
+    | |             -^^^^^^^^^^ method not found in `loco_orm::Build<schema::Enrollment>`
+    | |_____________|
+    |
+
+error[E0599]: no method named `status` found for struct `EnrollmentChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:241:20
+    |
+241 |         e.change().status("dropped").update(tx).await?;
+    |                    ^^^^^^ method not found in `EnrollmentChangeset<OneRow>`
+    |
+   ::: loco-orm-corpus/apps/school/src/schema.rs:110:1
+    |
+110 | #[model]
+    | -------- method `status` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+    = note: the following trait defines an item `status`, perhaps you need to implement it:
+            candidate #1: `futures_task::spawn::Spawn`
+
+error[E0599]: no method named `status` found for struct `EnrollmentChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:253:28
+    |
+253 |                 w.change().status("enrolled").update(tx).await?;
+    |                            ^^^^^^ method not found in `EnrollmentChangeset<OneRow>`
+    |
+   ::: loco-orm-corpus/apps/school/src/schema.rs:110:1
+    |
+110 | #[model]
+    | -------- method `status` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+    = note: the following trait defines an item `status`, perhaps you need to implement it:
+            candidate #1: `futures_task::spawn::Spawn`
+
+error[E0599]: no method named `email` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:441:53
+    |
+441 |         "dup_email": tryit!(db, |tx| Student::new().email("ana@school.test").name("X").standing("good").insert(tx).await?),
+    |                                                     ^^^^^ method not found in `loco_orm::Build<schema::Student>`
+
+error[E0599]: no method named `email` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:442:56
+    |
+442 |         "bad_standing": tryit!(db, |tx| Student::new().email("x@school.test").name("X").standing("expelled").insert(tx).await?),
+    |                                                        ^^^^^ method not found in `loco_orm::Build<schema::Student>`
+
+error[E0599]: no method named `code` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:443:55
+    |
+443 |         "zero_credits": tryit!(db, |tx| Course::new().code("NEW1").title("New").credits(0).capacity(5).insert(tx).await?),
+    |                                                       ^^^^ method not found in `loco_orm::Build<schema::Course>`
+
+error[E0599]: no method named `course_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:444:60
+    |
+444 | ...   "self_prereq": tryit!(db, |tx| Prerequisite::new().course_id(math).required_id(math).min_grade(Decimal::new(200, 2)).insert(t...
+    |                                                          ^^^^^^^^^ method not found in `loco_orm::Build<schema::Prerequisite>`
+
+error[E0599]: no method named `course_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:445:59
+    |
+445 | ...   "dup_prereq": tryit!(db, |tx| Prerequisite::new().course_id(2).required_id(1).min_grade(Decimal::new(100, 2)).insert(tx).awai...
+    |                                                         ^^^^^^^^^ method not found in `loco_orm::Build<schema::Prerequisite>`
+
+error[E0599]: no method named `name` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/nestedattrsx2/src/steps.rs:175:28
+    |
+175 |     let c = Captain::new().name("Smee").create(db).await.unwrap();
+    |                            ^^^^ method not found in `loco_orm::Build<schema::Captain>`
+
+error[E0599]: no method named `student_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:446:56
+    |
+446 | ...   "no_course": tryit!(db, |tx| Enrollment::new().student_id(ana).course_id(9999).term("2026S").status("enrolled").insert(tx).aw...
+    |                                                      ^^^^^^^^^^ method not found in `loco_orm::Build<schema::Enrollment>`
+
+error[E0599]: no method named `name` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/nestedattrsx2/src/steps.rs:192:42
+    |
+192 |             Graph::create(Captain::new().name("Nibs"))
+    |                                          ^^^^ method not found in `loco_orm::Build<schema::Captain>`
+
+error[E0599]: no method named `student_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:447:58
+    |
+447 | ...   "grade_range": tryit!(db, |tx| Enrollment::new().student_id(ana).course_id(math).term("2030X").status("completed").grade(Some...
+    |                                                        ^^^^^^^^^^ method not found in `loco_orm::Build<schema::Enrollment>`
+
+error[E0599]: no method named `student_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:448:57
+    |
+448 | ...   "bad_status": tryit!(db, |tx| Enrollment::new().student_id(ana).course_id(math).term("2030X").status("ghost").insert(tx).awai...
+    |                                                       ^^^^^^^^^^ method not found in `loco_orm::Build<schema::Enrollment>`
+
+error[E0599]: no method named `name` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/nestedattrsx2/src/steps.rs:208:34
+    |
+208 |     Graph::create(Captain::new().name("Tootles"))
+    |                                  ^^^^ method not found in `loco_orm::Build<schema::Captain>`
+
+error[E0599]: no method named `student_id` found for struct `loco_orm::Build<M>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:487:26
+    |
+486 | /                     Enrollment::new()
+487 | |                         .student_id(fay)
+    | |                         -^^^^^^^^^^ method not found in `loco_orm::Build<schema::Enrollment>`
+    | |_________________________|
+    |
+
+error[E0599]: no method named `status` found for struct `EnrollmentChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:614:14
+    |
+612 | /         Enrollment::filter(Enrollment::course_id.eq(math3) & Enrollment::status.eq("enrolled"))
+613 | |             .change()
+614 | |             .status("completed")
+    | |             -^^^^^^ method not found in `EnrollmentChangeset<ManyRows>`
+    | |_____________|
+    |
+    |
+   ::: loco-orm-corpus/apps/school/src/schema.rs:110:1
+    |
+110 |   #[model]
+    |   -------- method `status` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+    = note: the following trait defines an item `status`, perhaps you need to implement it:
+            candidate #1: `futures_task::spawn::Spawn`
+
+error[E0599]: no method named `status` found for struct `EnrollmentChangeset<T>` in the current scope
+   --> loco-orm-corpus/apps/school/src/steps.rs:626:14
+    |
+622 |               Ok(Enrollment::filter(
+    |  ________________-
+623 | |                 Enrollment::course_id.eq(art) & Enrollment::status.eq("enrolled"),
+624 | |             )
+625 | |             .change()
+626 | |             .status("completed")
+    | |             -^^^^^^ method not found in `EnrollmentChangeset<ManyRows>`
+    | |_____________|
+    |
+    |
+   ::: loco-orm-corpus/apps/school/src/schema.rs:110:1
+    |
+110 |   #[model]
+    |   -------- method `status` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+    = note: the following trait defines an item `status`, perhaps you need to implement it:
+            candidate #1: `futures_task::spawn::Spawn`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `loco-orm-corpus` (bin "securepass2") due to 3 previous errors
+error: could not compile `loco-orm-corpus` (bin "school") due to 14 previous errors
+error: could not compile `loco-orm-corpus` (bin "nestedattrsx2") due to 3 previous errors

@@ -1,0 +1,4 @@
+# Everyone's password is `password`.
+ann:
+  email: ann@example.com
+  password_digest: "$2b$04$IfYdFfWEb65Hy0j8V22lUO.rNPxoDWwbQvXCE1Lz7Ordib97iKxAC"

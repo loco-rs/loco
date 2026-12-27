@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/exec.rs b/loco-orm/src/exec.rs
+--- a/loco-orm/src/exec.rs
++++ b/loco-orm/src/exec.rs
+@@ -1947,7 +1947,7 @@
+                 Ok(value)
+             }
+             Err(error) => {
+-                savepoint.rollback().await.ok();
++                savepoint.commit().await.ok();
+                 Err(error)
+             }
+         }

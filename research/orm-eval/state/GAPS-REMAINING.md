@@ -1,0 +1,43 @@
+# Gaps that stay
+
+Every `known_gap` mark of the conformance tests was taken off and its ports were run on SQLite and PostgreSQL. Marks of
+ports that pass are gone. "runs" means that the port has no mark and passes because it gets the data another way: what the
+row names is still missing. The rows are in `gaps/`.
+
+## Can be built
+
+| gap | what is missing | reason it is open |
+|---|---|---|
+| `aggregation-list` (runs) | a list of the value objects a model is composed of | the port names them by hand |
+| `association-on-selected-column` (runs) | a `belongs_to` over a selected value that is no column | a relation is declared over columns |
+| `association-target-memory` (runs) | the type of a polymorphic parent that is not saved yet | the save writes it; the port reads the saved row |
+| `built-record-inverse` | the owner of a record built for an owner that is not saved | `Built::owner` answers a stored owner; a new record has no association to build from |
+| `dot-node-classes` (runs) | `Group`, `On`, `Ordering`, `TableAlias`, `Casted` in `to_dot` | the ports draw other classes in their place |
+| `keyless-callbacks` (runs) | callbacks on a model without a key | the write code of a model with callbacks reads the key (D4940) |
+| `missing-attribute-name` (no port) | `MissingAttribute` for a runtime attribute that was not loaded | the error holds static names |
+| `nested-target-second-level` (runs) | reading a record nested two levels down before the save | the port reads it after the save |
+| `partial-select` (runs) | a relation whose scope selects a column of the join table | the port writes the join out |
+| `polymorphic-undeclared-type` (no port) | a row whose polymorphic type is not declared cannot be read | the field is an enum of the declared types (D4940) |
+| `private-field-constant` | `responds_to` by name is true for a private field | the model does not list its private fields |
+| `rows-to-xml` | `to_xml` of rows | not decided |
+| `statement-name-not-in-event` (runs) | the name of a prepared statement on its event | the driver keeps the name; the port asks the server |
+
+## Differences by design or by decision
+
+| gap | difference | reason |
+|---|---|---|
+| `arel-abstract-boolean` | SQLite booleans are 1 and 0, not `'t'` and `'f'` | the recorded text is that of Arel's test connection |
+| `arel-caret` | `bit_xor` is not written `^` | `^` is an error on SQLite and a power on PostgreSQL (D2163) |
+| `arel-time-with-zone` | a time in a raw insert has no `+0000` | as Rails' own SQLite adapter |
+| `arel-union-parentheses` | the members of a union are derived tables | Rails' text is a syntax error on SQLite |
+| `authenticate-by-refusal-slower` | with bcrypt a refusal takes longer than a sign-in | both refusals take the same time, which hides whether the user exists |
+| `before-committed-on-all-records` | no setting for the first copy of a record only | a record is a value; Rails' default since 7.1 is what runs here |
+| `bulk-schema-introspection-count` | fewer statements than Rails counts | the columns are known without a query |
+| `counter-cache-in-memory`, `in-memory-counter` | the counter column of the owner in hand does not move | the write borrows the owner; reload it |
+| `failed-migration-message` | the error is the cause, without Rails' sentence before it | the typed cause is kept (D5002) |
+| `raw-bind-as-text` | on PostgreSQL a number bound against a text column in raw SQL is an error | Rails sends it untyped and finds nothing; the error says to cast it (D4943) |
+| `sqlite-real-decimal-readback` | a decimal SQLite would cut is refused | no silent loss of digits |
+| `touch-reads-the-record` | one statement fewer | the row is touched without reading it; the result is the same (D3956) |
+
+Decided and without a mark: an error holds no record (`error.base`, D4878). Not decided: one setting that lowers the bcrypt
+cost of a whole test process (`gaps/am_errors.md`).

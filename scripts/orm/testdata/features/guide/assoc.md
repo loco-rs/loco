@@ -1,0 +1,3 @@
+# Associations
+
+## Belongs to

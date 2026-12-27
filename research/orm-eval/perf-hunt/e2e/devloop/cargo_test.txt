@@ -1,0 +1,9 @@
+# cargo test --no-run after a handler edit (3 runs), then cargo test (run after build)
+C2
+21 build_only=5.158611075 run_after=14.821684797
+22 build_only=5.221334911 run_after=14.396085153
+23 build_only=5.101489189 run_after=14.266178020
+SeaORM
+21 build_only=3.015483237 run_after=11.752863199
+22 build_only=3.169264113 run_after=11.233143302
+23 build_only=3.272805371 run_after=10.906395156

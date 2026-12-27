@@ -1,0 +1,12 @@
+{
+  "orm": "activerecord 8.1.4.1 / ruby 3.3.6",
+  "backend": "postgres",
+  "yjit": null,
+  "unit": "us/op (median of 5 runs)",
+  "b1_find_by_pk": 120.47693050003545,
+  "b2_list_100": 681.401156999982,
+  "b3_insert": 849.3168111999694,
+  "b4_update_one_column": 831.7911011999968,
+  "b5_eager_100_users_posts": 10687.968214999728,
+  "notes": "default AR settings (query cache off outside a request/executor; prepared statements on). b3/b4 each run in AR's implicit per-save transaction (BEGIN/COMMIT). b4: post loaded once, each op = votes += 1; save! (UPDATE votes, updated_at). b5 = includes(:posts) => 2 statements"
+}

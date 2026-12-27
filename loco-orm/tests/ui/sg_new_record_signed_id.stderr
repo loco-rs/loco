@@ -1,0 +1,14 @@
+error[E0599]: the method `signed_id` exists for struct `loco_orm::Build<User>`, but its trait bounds were not satisfied
+  --> tests/ui/sg_new_record_signed_id.rs:12:40
+   |
+12 |     User::new().set(User::name, "ada").signed_id(db)
+   |                                        ^^^^^^^^^ method cannot be called on `loco_orm::Build<User>` due to unsatisfied trait bounds
+   |
+  ::: src/write/build.rs
+   |
+   | pub struct Build<M> {
+   | ------------------- doesn't satisfy `loco_orm::Build<User>: Keyed` or `loco_orm::Build<User>: SignedId`
+   |
+   = note: the following trait bounds were not satisfied:
+           `loco_orm::Build<User>: Keyed`
+           which is required by `loco_orm::Build<User>: SignedId`

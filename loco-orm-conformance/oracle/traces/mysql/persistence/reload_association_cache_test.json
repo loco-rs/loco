@@ -1,0 +1,125 @@
+{
+  "file": "test/cases/persistence/reload_association_cache_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/persistence/reload_association_cache_test.rb::ReloadAssociationCacheTest#test_reload_sets_correct_owner_for_association_cache",
+      "class": "ReloadAssociationCacheTest",
+      "name": "test_reload_sets_correct_owner_for_association_cache",
+      "line": 9,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Rails Way (touched)",
+          "value": "Rails Way (touched)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `editors` (`name`) VALUES ('John Doe')",
+              "name": "Editor Create"
+            },
+            {
+              "sql": "INSERT INTO `publications` (`name`, `editor_in_chief_id`) VALUES ('Rails Way', 0)",
+              "name": "Publication Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Rails Way",
+          "value": "Rails Way",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `publications`.* FROM `publications` WHERE `publications`.`id` = 1 LIMIT 1",
+              "name": "Publication Load"
+            }
+          ]
+        },
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Rails Way (touched)",
+          "value": "Rails Way (touched)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `editors`.* FROM `editors` INNER JOIN `editorships` ON `editors`.`name` = `editorships`.`editor_id` WHERE `editorships`.`publication_id` = '1'",
+              "name": "Editor Load"
+            },
+            {
+              "sql": "INSERT INTO `editors` (`name`) VALUES ('Alex Black')",
+              "name": "Editor Create"
+            },
+            {
+              "sql": "UPDATE `publications` SET `publications`.`editor_in_chief_id` = 0 WHERE `publications`.`id` = 1",
+              "name": "Publication Update"
+            },
+            {
+              "sql": "INSERT INTO `editorships` (`publication_id`, `editor_id`) VALUES ('1', 'Alex Black')",
+              "name": "Editorship Create"
+            },
+            {
+              "sql": "UPDATE `publications` SET `publications`.`editor_in_chief_id` = 0 WHERE `publications`.`id` = 1",
+              "name": "Publication Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 6
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

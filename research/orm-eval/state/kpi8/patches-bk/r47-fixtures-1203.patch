@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..9a88aa69d 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -1200,7 +1200,7 @@ fn group_inserts(rows: Vec<Insert>, chunking: Chunking, dialect: Dialect) -> Vec
+         let fits = batch.first().is_none_or(|first| {
+             first.table == row.table
+                 && first.names == row.names
+-                && chunking.max_rows.is_none_or(|m| batch.len() < m.max(1))
++                && chunking.max_rows.is_none_or(|m| batch.len() <= m.max(1))
+                 && chunking.max_bytes.is_none_or(|m| size + cost <= m)
+         });
+         if !fits {

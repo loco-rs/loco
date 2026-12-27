@@ -1,0 +1,10 @@
+{
+  "set": "courses",
+  "model_class": "Course",
+  "table": "courses",
+  "labels": {
+    "java": 2,
+    "ruby": 1
+  },
+  "error": "ActiveRecord::StatementInvalid: Could not find table 'courses'"
+}

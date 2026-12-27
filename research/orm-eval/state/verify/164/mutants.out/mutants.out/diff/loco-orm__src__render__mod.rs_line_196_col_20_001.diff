@@ -1,0 +1,22 @@
+--- loco-orm/src/render/mod.rs
++++ replace match guard dialect != crate::error::Dialect::Sqlite && chars.peek().is_some_and(char::is_ascii_digit) with true in inline_binds
+@@ -188,18 +188,17 @@
+             (None, '?') if dialect == crate::error::Dialect::Sqlite => {
+                 let bind = binds
+                     .get(next)
+                     .ok_or_else(|| ddl::unsupported("a bind past the end", dialect))?;
+                 next += 1;
+                 out.push_str(&ddl::literal(bind, dialect)?);
+             }
+             (None, '$')
+-                if dialect != crate::error::Dialect::Sqlite
+-                    && chars.peek().is_some_and(char::is_ascii_digit) =>
++                if true /* ~ changed by cargo-mutants ~ */ =>
+             {
+                 let n = dollar_number(&mut chars);
+                 let bind = binds
+                     .get(n.wrapping_sub(1))
+                     .ok_or_else(|| ddl::unsupported("a bind past the end", dialect))?;
+                 out.push_str(&ddl::literal(bind, dialect)?);
+             }
+             (None, c) => out.push(c),

@@ -1,0 +1,9 @@
+E1 on a throw-away copy of loco-orm/ (app C). No generator exists for loco-orm, so every file was written by hand.
+Files created: src/migrations/m20260101_000006_bookmarks.rs (13 lines), src/models/bookmarks.rs (13 lines)
+Files modified: src/migrations/mod.rs (+1), src/models/mod.rs (+1), src/models/users.rs (+2), src/models/posts.rs (+2), tests/models/main.rs (+1 import, +1 test of 10 lines)
+$ cargo test      (cargo fmt run first)
+running 12 tests
+test bookmark_validates_note_length_and_scoped_uniqueness ... ok     <- the new test
+test migration_renames_body_to_content_and_is_reversible ... FAILED  <- existing test, see COMPARE.md
+other 10 ... ok
+assertion failed: db.schema().column_exists("posts", "body").await.unwrap()

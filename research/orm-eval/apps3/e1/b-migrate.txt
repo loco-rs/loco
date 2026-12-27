@@ -1,0 +1,15 @@
+++ cargo loco db migrate
+++ tail -5
+++ sed 's/\x1b\[[0-9;]*m//g'
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 40.25s
+     Running `target/debug/blog-cli db migrate`
+2026-12-14T08:44:36.050087Z  WARN app: loco_rs::boot: migrate: environment=development
+2026-12-14T08:44:36.052101Z  INFO app: sea_orm_migration::migrator::exec: Applying all pending migrations environment=development
+2026-12-14T08:44:36.052180Z  INFO app: sea_orm_migration::migrator::exec: No pending migrations environment=development
+++ cargo loco db entities
+++ sed 's/\x1b\[[0-9;]*m//g'
+++ tail -3
+Writing src/models/_entities/prelude.rs
+... Done.
+2026-12-14T08:44:36.714626Z  WARN app: loco_rs::boot:  environment=development
+++ set +x

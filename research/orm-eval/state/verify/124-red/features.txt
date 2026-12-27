@@ -1,0 +1,17 @@
+scopes: guide anchor 'querying.md#15-scopes' does not resolve
+enums: guide anchor 'querying.md#17-enums' does not resolve
+soft_delete: names no tests
+bulk_insert: guide anchor 'querying.md#28-inserting-without-reading-back' does not resolve
+pagination: test paginate_returns_page_total_and_page_count not run
+aggregates: guide anchor 'querying.md#22-calculations' does not resolve
+typed_joins: test joined_columns_select_as_typed_tuples not run
+raw_sql: test raw_queries_bind_and_decode_typed not run
+raw_sql: guide anchor 'querying.md#20-finding-by-sql' does not resolve
+json_columns: test json_documents_round_trip_typed not run
+uuid_keys: test uuid_keys_generate_find_and_relate not run
+composite_keys: guide anchor 'querying.md#89-composite-primary-keys-ck-d187' does not resolve
+dirty_tracking: guide anchor 'querying.md#59-dirty-tracking-and-createwith' does not resolve
+multiple_databases: test two_databases_stay_apart not run
+read_replicas: test replica_reads_its_own_pool_and_primary_writes not run
+pool_config: test max_connections_and_acquire_timeout_bound_the_pool not run
+features: 18/33 complete

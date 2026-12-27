@@ -1,0 +1,35 @@
+error: a bound is a number, or a function returning one
+ --> tests/ui/am__validations__numericality_validation__test_validates_numericality_with_invalid_args.rs:7:56
+  |
+7 |     #[validate(numericality(greater_than_or_equal_to = "foo"))]
+  |                                                        ^^^^^
+
+error: a bound is a number, or a function returning one
+  --> tests/ui/am__validations__numericality_validation__test_validates_numericality_with_invalid_args.rs:13:53
+   |
+13 |     #[validate(numericality(less_than_or_equal_to = "foo"))]
+   |                                                     ^^^^^
+
+error: a bound is a number, or a function returning one
+  --> tests/ui/am__validations__numericality_validation__test_validates_numericality_with_invalid_args.rs:19:44
+   |
+19 |     #[validate(numericality(greater_than = "foo"))]
+   |                                            ^^^^^
+
+error: a bound is a number, or a function returning one
+  --> tests/ui/am__validations__numericality_validation__test_validates_numericality_with_invalid_args.rs:25:41
+   |
+25 |     #[validate(numericality(less_than = "foo"))]
+   |                                         ^^^^^
+
+error: a bound is a number, or a function returning one
+  --> tests/ui/am__validations__numericality_validation__test_validates_numericality_with_invalid_args.rs:31:40
+   |
+31 |     #[validate(numericality(equal_to = "foo"))]
+   |                                        ^^^^^
+
+error: `in_range` takes a range: `in_range = 1..=5`
+  --> tests/ui/am__validations__numericality_validation__test_validates_numericality_with_invalid_args.rs:37:38
+   |
+37 |     #[validate(numericality(within = "foo"))]
+   |                                      ^^^^^

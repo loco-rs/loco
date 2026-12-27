@@ -1,0 +1,1201 @@
+{
+  "file": "test/cases/adapters/postgresql/connection_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_collation",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_collation",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ],
+            "include_schema": true
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "refute_nil",
+              "value": "C.UTF-8"
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_connection_options",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_connection_options",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "off",
+          "value": "off",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "show geqo",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 18
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_ctype",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_ctype",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ],
+            "include_schema": true
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "refute_nil",
+              "value": "C.UTF-8"
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_current_database_logs_name",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_current_database_logs_name",
+      "line": 114,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SCHEMA",
+          "value": "SCHEMA",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_default_client_min_messages",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_default_client_min_messages",
+      "line": 44,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "warning",
+          "value": "warning",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_encoding",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_encoding",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ],
+            "include_schema": true
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "refute_nil",
+              "value": "UTF8"
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_encoding_logs_name",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_encoding_logs_name",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SCHEMA",
+          "value": "SCHEMA",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_get_and_release_advisory_lock",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_get_and_release_advisory_lock",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 213,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_try_advisory_lock(5295901941911233559)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 216,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": [
+            "advisory",
+            5295901941911233559
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT locktype,\n      (classid::bigint << 32) | objid::bigint AS lock_id\nFROM pg_locks\nWHERE locktype = 'advisory'\n",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 220,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT pg_advisory_unlock(5295901941911233559)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT locktype,\n      (classid::bigint << 32) | objid::bigint AS lock_id\nFROM pg_locks\nWHERE locktype = 'advisory'\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_indexes_logs_name",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_indexes_logs_name",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SCHEMA",
+          "value": "SCHEMA",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_prepare_false_with_binds",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_prepare_false_with_binds",
+      "line": 144,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 148,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 145,
+          "expected": [
+            [
+              42
+            ]
+          ],
+          "value": [
+            [
+              42
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT $1::integer",
+              "name": "SQL",
+              "binds": [
+                42
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_reconnection_after_actual_disconnection_with_verify",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_reconnection_after_actual_disconnection_with_verify",
+      "line": 152,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "active?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "active?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "set idle_in_transaction_session_timeout = '10ms'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 18
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_release_non_existent_advisory_lock",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_release_non_existent_advisory_lock",
+      "line": 227,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 231,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 229,
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT pg_advisory_unlock(2940075057017742022)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_reset",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_reset",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "off",
+          "value": "off",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": null
+            },
+            {
+              "sql": "SET geqo TO off",
+              "name": null
+            },
+            {
+              "sql": "show geqo",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "on",
+          "value": "on",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "show geqo",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 18
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_reset_with_transaction",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_reset_with_transaction",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "off",
+          "value": "off",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": null
+            },
+            {
+              "sql": "SET geqo TO off",
+              "name": null
+            },
+            {
+              "sql": "show geqo",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "on",
+          "value": "on",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": null
+            },
+            {
+              "sql": "show geqo",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 18
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_schema_names_logs_name",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_schema_names_logs_name",
+      "line": 124,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SCHEMA",
+          "value": "SCHEMA",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_set_session_timezone",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_set_session_timezone",
+      "line": 196,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 197,
+          "expected": "America/New_York",
+          "value": "America/New_York",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SHOW TIME ZONE",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 36
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_set_session_variable_default",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_set_session_variable_default",
+      "line": 187,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 190,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 188,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_set_session_variable_false",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_set_session_variable_false",
+      "line": 170,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 171,
+          "expected": [
+            [
+              "off"
+            ]
+          ],
+          "value": [
+            [
+              "off"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SHOW DEBUG_PRINT_PLAN",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_set_session_variable_nil",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_set_session_variable_nil",
+      "line": 178,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "at": 179,
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::ConnectionPool"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 36
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_set_session_variable_true",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_set_session_variable_true",
+      "line": 162,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 166,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 163,
+          "expected": [
+            [
+              "on"
+            ]
+          ],
+          "value": [
+            [
+              "on"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SHOW DEBUG_PRINT_PLAN",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_statement_key_is_logged",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_statement_key_is_logged",
+      "line": 130,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": "a1",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT $1::integer",
+              "name": "SQL",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 1,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "EXPLAIN (FORMAT JSON) EXECUTE a1(1)",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_table_alias_length_logs_name",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_table_alias_length_logs_name",
+      "line": 108,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SCHEMA",
+          "value": "SCHEMA",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_table_exists_logs_name",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_table_exists_logs_name",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SCHEMA",
+          "value": "SCHEMA",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/connection_test.rb::ActiveRecord::PostgresqlConnectionTest#test_tables_logs_name",
+      "class": "ActiveRecord::PostgresqlConnectionTest",
+      "name": "test_tables_logs_name",
+      "line": 93,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SCHEMA",
+          "value": "SCHEMA",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

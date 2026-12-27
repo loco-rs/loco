@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
+index b0330de9e..986d3338b 100644
+--- a/loco-orm/src/write.rs
++++ b/loco-orm/src/write.rs
+@@ -889,7 +889,7 @@ where
+     if let Some(lock) = P::LOCK_VERSION {
+         let wide = P::COLUMNS
+             .iter()
+-            .any(|c| c.name == lock && c.logical == LogicalType::BigInt);
++            .any(|c| c.name != lock && c.logical == LogicalType::BigInt);
+         let current = if wide { Bind::I64(0) } else { Bind::I32(0) };
+         sets.push((lock, bumped::<P>(lock, &current)));
+     }

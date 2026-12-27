@@ -1,0 +1,1 @@
+superseded: see rails_pg_v2.txt (pg gem installed with user approval)

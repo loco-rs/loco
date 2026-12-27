@@ -1,0 +1,17 @@
+target
+.git
+.kamal
+**/.env*
+**/config/local.yaml
+**/config/*.local.yaml
+# Keys are never part of an image; give LOCO_MASTER_KEY at run time.
+config/credentials/*.key
+**/*.sqlite
+**/*.sqlite-*
+storage
+log
+tmp
+frontend/node_modules
+frontend/dist
+Dockerfile
+.dockerignore

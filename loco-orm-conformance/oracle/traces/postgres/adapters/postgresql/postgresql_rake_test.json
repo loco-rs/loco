@@ -1,0 +1,1243 @@
+{
+  "file": "test/cases/adapters/postgresql/postgresql_rake_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLDBCharsetTest#test_db_retrieves_charset",
+      "class": "ActiveRecord::PostgreSQLDBCharsetTest",
+      "name": "test_db_retrieves_charset",
+      "line": 292,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 294,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 293,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLDBCollationTest#test_db_retrieves_collation",
+      "class": "ActiveRecord::PostgreSQLDBCollationTest",
+      "name": "test_db_retrieves_collation",
+      "line": 310,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 312,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 311,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLDBCreateTest#test_create_when_database_exists_outputs_info_to_stderr",
+      "class": "ActiveRecord::PostgreSQLDBCreateTest",
+      "name": "test_create_when_database_exists_outputs_info_to_stderr",
+      "line": 116,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 117,
+          "expected": "Database 'my-app-db' already exists\n",
+          "value": "Database 'my-app-db' already exists\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLDBCreateTest#test_creates_database_with_default_encoding",
+      "class": "ActiveRecord::PostgreSQLDBCreateTest",
+      "name": "test_creates_database_with_default_encoding",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 39,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLDBCreateTest#test_creates_database_with_given_collation_and_ctype",
+      "class": "ActiveRecord::PostgreSQLDBCreateTest",
+      "name": "test_creates_database_with_given_collation_and_ctype",
+      "line": 63,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 64,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLDBCreateTest#test_creates_database_with_given_encoding",
+      "class": "ActiveRecord::PostgreSQLDBCreateTest",
+      "name": "test_creates_database_with_given_encoding",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 51,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLDBCreateTest#test_db_create_with_error_prints_message",
+      "class": "ActiveRecord::PostgreSQLDBCreateTest",
+      "name": "test_db_create_with_error_prints_message",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 100,
+          "expected": {
+            "args": [
+              {
+                "__class": "Exception"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "Exception",
+            "message": "Exception"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 100,
+          "expected": "Couldn't create 'my-app-db' database. Please check your configuration.",
+          "value": "Exception\nCouldn't create 'my-app-db' database. Please check your configuration.\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 10
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLDBCreateTest#test_establishes_connection_to_new_database",
+      "class": "ActiveRecord::PostgreSQLDBCreateTest",
+      "name": "test_establishes_connection_to_new_database",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLDBCreateTest#test_establishes_connection_to_postgresql_database",
+      "class": "ActiveRecord::PostgreSQLDBCreateTest",
+      "name": "test_establishes_connection_to_postgresql_database",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLDBCreateTest#test_when_database_created_successfully_outputs_info_to_stdout",
+      "class": "ActiveRecord::PostgreSQLDBCreateTest",
+      "name": "test_when_database_created_successfully_outputs_info_to_stdout",
+      "line": 108,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 109,
+          "expected": "Created database 'my-app-db'\n",
+          "value": "Created database 'my-app-db'\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLDBDropTest#test_drops_database",
+      "class": "ActiveRecord::PostgreSQLDBDropTest",
+      "name": "test_drops_database",
+      "line": 168,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 170,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 169,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLDBDropTest#test_establishes_connection_to_postgresql_database",
+      "class": "ActiveRecord::PostgreSQLDBDropTest",
+      "name": "test_establishes_connection_to_postgresql_database",
+      "line": 152,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 153,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLDBDropTest#test_when_database_dropped_successfully_outputs_info_to_stdout",
+      "class": "ActiveRecord::PostgreSQLDBDropTest",
+      "name": "test_when_database_dropped_successfully_outputs_info_to_stdout",
+      "line": 180,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 184,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 181,
+          "expected": "Dropped database 'my-app-db'\n",
+          "value": "Dropped database 'my-app-db'\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLPurgeTest#test_clears_active_connections",
+      "class": "ActiveRecord::PostgreSQLPurgeTest",
+      "name": "test_clears_active_connections",
+      "line": 208,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 211,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 209,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLPurgeTest#test_creates_database",
+      "class": "ActiveRecord::PostgreSQLPurgeTest",
+      "name": "test_creates_database",
+      "line": 244,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 247,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 245,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLPurgeTest#test_drops_database",
+      "class": "ActiveRecord::PostgreSQLPurgeTest",
+      "name": "test_drops_database",
+      "line": 234,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 237,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 235,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLPurgeTest#test_establishes_connection",
+      "class": "ActiveRecord::PostgreSQLPurgeTest",
+      "name": "test_establishes_connection",
+      "line": 258,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 271,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLPurgeTest#test_establishes_connection_to_postgresql_database",
+      "class": "ActiveRecord::PostgreSQLPurgeTest",
+      "name": "test_establishes_connection_to_postgresql_database",
+      "line": 218,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 231,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureDumpTest#test_structure_dump",
+      "class": "ActiveRecord::PostgreSQLStructureDumpTest",
+      "name": "test_structure_dump",
+      "line": 335,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 336,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "",
+          "value": "",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 343,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureDumpTest#test_structure_dump_execution_fails",
+      "class": "ActiveRecord::PostgreSQLStructureDumpTest",
+      "name": "test_structure_dump_execution_fails",
+      "line": 500,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 508,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 502,
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "failed to execute:\npg_dump --schema-only --no-privileges --no-owner --file awesome-file.sql my-app-db\n\nPlease check the output above for any errors and make sure that `pg_dump` is installed in your PATH and has proper permissions.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 511,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 502,
+          "expected": "failed to execute:",
+          "value": "failed to execute:\npg_dump --schema-only --no-privileges --no-owner --file awesome-file.sql my-app-db\n\nPlease check the output above for any errors and make sure that `pg_dump` is installed in your PATH and has proper permissions.\n\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 502,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureDumpTest#test_structure_dump_header_comments_removed",
+      "class": "ActiveRecord::PostgreSQLStructureDumpTest",
+      "name": "test_structure_dump_header_comments_removed",
+      "line": 346,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 361,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 347,
+          "expected": "statement\n-- lower comment\n",
+          "value": "statement\n-- lower comment\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureDumpTest#test_structure_dump_header_comments_with_restrict_commands_removed",
+      "class": "ActiveRecord::PostgreSQLStructureDumpTest",
+      "name": "test_structure_dump_header_comments_with_restrict_commands_removed",
+      "line": 365,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 386,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 366,
+          "expected": "statement\n-- lower comment\nother_statement\n",
+          "value": "statement\n-- lower comment\nother_statement\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureDumpTest#test_structure_dump_with_dump_schemas_string",
+      "class": "ActiveRecord::PostgreSQLStructureDumpTest",
+      "name": "test_structure_dump_with_dump_schemas_string",
+      "line": 487,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 488,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureDumpTest#test_structure_dump_with_env",
+      "class": "ActiveRecord::PostgreSQLStructureDumpTest",
+      "name": "test_structure_dump_with_env",
+      "line": 390,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 394,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureDumpTest#test_structure_dump_with_extra_flags",
+      "class": "ActiveRecord::PostgreSQLStructureDumpTest",
+      "name": "test_structure_dump_with_extra_flags",
+      "line": 414,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 417,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureDumpTest#test_structure_dump_with_hash_extra_flags_for_a_different_driver",
+      "class": "ActiveRecord::PostgreSQLStructureDumpTest",
+      "name": "test_structure_dump_with_hash_extra_flags_for_a_different_driver",
+      "line": 424,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 427,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureDumpTest#test_structure_dump_with_hash_extra_flags_for_the_correct_driver",
+      "class": "ActiveRecord::PostgreSQLStructureDumpTest",
+      "name": "test_structure_dump_with_hash_extra_flags_for_the_correct_driver",
+      "line": 434,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 437,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureDumpTest#test_structure_dump_with_ignore_tables",
+      "class": "ActiveRecord::PostgreSQLStructureDumpTest",
+      "name": "test_structure_dump_with_ignore_tables",
+      "line": 444,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 447,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 445,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureDumpTest#test_structure_dump_with_schema_search_path",
+      "class": "ActiveRecord::PostgreSQLStructureDumpTest",
+      "name": "test_structure_dump_with_schema_search_path",
+      "line": 459,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 462,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureDumpTest#test_structure_dump_with_schema_search_path_and_dump_schemas_all",
+      "class": "ActiveRecord::PostgreSQLStructureDumpTest",
+      "name": "test_structure_dump_with_schema_search_path_and_dump_schemas_all",
+      "line": 472,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 475,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureDumpTest#test_structure_dump_with_ssl_env",
+      "class": "ActiveRecord::PostgreSQLStructureDumpTest",
+      "name": "test_structure_dump_with_ssl_env",
+      "line": 402,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 406,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureLoadTest#test_structure_load",
+      "class": "ActiveRecord::PostgreSQLStructureLoadTest",
+      "name": "test_structure_load",
+      "line": 541,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 543,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureLoadTest#test_structure_load_accepts_path_with_spaces",
+      "class": "ActiveRecord::PostgreSQLStructureLoadTest",
+      "name": "test_structure_load_accepts_path_with_spaces",
+      "line": 616,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 618,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureLoadTest#test_structure_load_with_env",
+      "class": "ActiveRecord::PostgreSQLStructureLoadTest",
+      "name": "test_structure_load_with_env",
+      "line": 564,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 569,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureLoadTest#test_structure_load_with_extra_flags",
+      "class": "ActiveRecord::PostgreSQLStructureLoadTest",
+      "name": "test_structure_load_with_extra_flags",
+      "line": 553,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 557,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureLoadTest#test_structure_load_with_hash_extra_flags_for_a_different_driver",
+      "class": "ActiveRecord::PostgreSQLStructureLoadTest",
+      "name": "test_structure_load_with_hash_extra_flags_for_a_different_driver",
+      "line": 594,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 598,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureLoadTest#test_structure_load_with_hash_extra_flags_for_the_correct_driver",
+      "class": "ActiveRecord::PostgreSQLStructureLoadTest",
+      "name": "test_structure_load_with_hash_extra_flags_for_the_correct_driver",
+      "line": 605,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 609,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_rake_test.rb::ActiveRecord::PostgreSQLStructureLoadTest#test_structure_load_with_ssl_env",
+      "class": "ActiveRecord::PostgreSQLStructureLoadTest",
+      "name": "test_structure_load_with_ssl_env",
+      "line": 579,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 584,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

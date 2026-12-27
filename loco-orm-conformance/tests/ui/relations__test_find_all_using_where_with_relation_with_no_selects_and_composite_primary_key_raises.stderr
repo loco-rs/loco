@@ -1,0 +1,25 @@
+error[E0277]: `Query<Order>` is not a one-column select of `i64`
+  --> tests/ui/relations__test_find_all_using_where_with_relation_with_no_selects_and_composite_primary_key_raises.rs:15:46
+   |
+15 |     let _ = Order::filter(Order::id.in_query(subquery));
+   |                                     -------- ^^^^^^^^ `in_query` takes a select of exactly one expression of the column's type
+   |                                     |
+   |                                     required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::query::ValuesOf<i64, _>` is not implemented for `Query<Order>`
+help: the following other types implement trait `loco_orm::query::ValuesOf<T, I>`
+  --> $WORKSPACE/loco-orm/src/query/compose.rs
+   |
+   | impl<S, T> ValuesOf<T, Exact> for Select<S, T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::Select<S, T>` implements `loco_orm::query::ValuesOf<T, loco_orm::query::Exact>`
+...
+   | impl<S, T> ValuesOf<T, Optional> for Select<S, Option<T>> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::Select<S, Option<T>>` implements `loco_orm::query::ValuesOf<T, loco_orm::query::Optional>`
+note: required by a bound in `in_query`
+  --> $WORKSPACE/loco-orm/src/query/compose.rs
+   |
+   |     fn in_query<Q, I>(self, query: Q) -> Cond<Self::Scope>
+   |        -------- required by a bound in this associated function
+   |     where
+   |         Q: ValuesOf<Self::Type, I>,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `InQuery::in_query`

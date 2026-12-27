@@ -1,0 +1,69 @@
+{
+  "file": "test/cases/type/immutable_string_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/type/immutable_string_test.rb::ActiveModel::Type::ImmutableStringTest#test_cast_strings_are_frozen",
+      "class": "ActiveModel::Type::ImmutableStringTest",
+      "name": "test_cast_strings_are_frozen",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/immutable_string_test.rb::ActiveModel::Type::ImmutableStringTest#test_immutable_strings_are_not_duped_coming_out",
+      "class": "ActiveModel::Type::ImmutableStringTest",
+      "name": "test_immutable_strings_are_not_duped_coming_out",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": "foo",
+          "value": "foo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

@@ -1,7 +1,7 @@
 mod jwt;
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 mod jwt_with_user;
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 mod api_token;

@@ -1,0 +1,6 @@
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor: loco writes (a | b) - (a & b) (SQLite has no ^); Rails' text is `a ^ 16`; not on the closed equivalence list
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_select_statements_with_parentheses: loco wraps each member as `SELECT * FROM (..) AS __setN` (SQLite takes no parenthesised member); Rails parenthesises the members; not on the closed list
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses_select_statements_with_parentheses: same as the union row
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_squashes_parenthesis_on_multiple_unions: the port unions raw `SELECT left` texts; Rails unions the bare texts `left`
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_squashes_parenthesis_on_multiple_union_alls: same as the union squash row
+arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_selectmanager_which_is_a_subquery: the equivalence entry (redundant-parentheses, fragment inside a statement) is refused by the checker

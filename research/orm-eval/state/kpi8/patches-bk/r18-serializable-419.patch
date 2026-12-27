@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/serializable.rs b/loco-orm/src/serializable.rs
+index dae766ae9..5bd7ca9d2 100644
+--- a/loco-orm/src/serializable.rs
++++ b/loco-orm/src/serializable.rs
+@@ -416,7 +416,7 @@ fn parse_value(b: &[u8], at: &mut usize) -> Option<Node> {
+         _ => {
+             let start = *at;
+             while *at < b.len()
+-                && !matches!(b[*at], b',' | b'}' | b']')
++                || !matches!(b[*at], b',' | b'}' | b']')
+                 && !b[*at].is_ascii_whitespace()
+             {
+                 *at += 1;

@@ -1,0 +1,4235 @@
+{
+  "outcomes": [
+    {
+      "scenario": "Baseline",
+      "summary": "Success",
+      "log_path": "log/baseline.log",
+      "diff_path": null,
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 237.637955084,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 40.328182189,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:142:5: replace update -> Result<Statement> with Ok(Default::default())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "update",
+            "return_type": "-> Result<Statement>",
+            "span": {
+              "start": {
+                "line": 140,
+                "column": 1
+              },
+              "end": {
+                "line": 143,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 142,
+              "column": 5
+            },
+            "end": {
+              "line": 142,
+              "column": 30
+            }
+          },
+          "replacement": "Ok(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_142_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_142_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 3.260035169,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:108:19: replace || with && in drop_unused_left_joins",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "drop_unused_left_joins",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 93,
+                "column": 1
+              },
+              "end": {
+                "line": 113,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 108,
+              "column": 19
+            },
+            "end": {
+              "line": 108,
+              "column": 21
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_108_col_19.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_108_col_19.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 35.032430396,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.462399131,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:219:28: replace != with == in inline_binds",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 219,
+              "column": 28
+            },
+            "end": {
+              "line": 219,
+              "column": 30
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_219_col_28.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_219_col_28.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 36.824793806,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.362477275,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:108:12: delete ! in drop_unused_left_joins",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "drop_unused_left_joins",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 93,
+                "column": 1
+              },
+              "end": {
+                "line": 113,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 108,
+              "column": 12
+            },
+            "end": {
+              "line": 108,
+              "column": 13
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_108_col_12.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_108_col_12.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 34.446872096,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.307331635,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:185:20: replace + with - in dollar_number",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "dollar_number",
+            "return_type": "-> usize",
+            "span": {
+              "start": {
+                "line": 176,
+                "column": 1
+              },
+              "end": {
+                "line": 189,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 185,
+              "column": 20
+            },
+            "end": {
+              "line": 185,
+              "column": 21
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_185_col_20.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_185_col_20.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 35.266251322,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.359759657,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:117:5: replace select_inline -> Result<String> with Ok(\"xyzzy\".into())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "select_inline",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 115,
+                "column": 1
+              },
+              "end": {
+                "line": 118,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 117,
+              "column": 5
+            },
+            "end": {
+              "line": 117,
+              "column": 40
+            }
+          },
+          "replacement": "Ok(\"xyzzy\".into())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_117_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_117_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 34.356028585,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.459987398,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:202:31: replace == with != in inline_binds",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 202,
+              "column": 31
+            },
+            "end": {
+              "line": 202,
+              "column": 33
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_202_col_31.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_202_col_31.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 35.876364958,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.362084097,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:49:47: replace && with || in read_label",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "read_label",
+            "return_type": "-> &'static crate::ast::Label",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 58,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 49,
+              "column": 47
+            },
+            "end": {
+              "line": 49,
+              "column": 49
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_49_col_47.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_49_col_47.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 34.174710488,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.356965135,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:211:28: replace match guard dialect == crate::error::Dialect::Sqlite with true in inline_binds",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 211,
+              "column": 28
+            },
+            "end": {
+              "line": 211,
+              "column": 68
+            }
+          },
+          "replacement": "true",
+          "genre": "MatchArmGuard"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_211_col_28.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_211_col_28.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 33.227687254,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.361578069,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:185:15: replace * with + in dollar_number",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "dollar_number",
+            "return_type": "-> usize",
+            "span": {
+              "start": {
+                "line": 176,
+                "column": 1
+              },
+              "end": {
+                "line": 189,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 185,
+              "column": 15
+            },
+            "end": {
+              "line": 185,
+              "column": 16
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_185_col_15.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_185_col_15.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 35.939635548,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.356848175,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:215:22: replace += with -= in inline_binds",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 215,
+              "column": 22
+            },
+            "end": {
+              "line": 215,
+              "column": 24
+            }
+          },
+          "replacement": "-=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_215_col_22.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_215_col_22.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 35.877386593,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.361772753,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:196:5: replace inline_binds -> Result<String> with Ok(\"xyzzy\".into())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 196,
+              "column": 5
+            },
+            "end": {
+              "line": 231,
+              "column": 12
+            }
+          },
+          "replacement": "Ok(\"xyzzy\".into())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_196_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_196_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 37.908227115,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.460703392,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:97:5: replace drop_unused_left_joins with ()",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "drop_unused_left_joins",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 93,
+                "column": 1
+              },
+              "end": {
+                "line": 113,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 97,
+              "column": 5
+            },
+            "end": {
+              "line": 112,
+              "column": 22
+            }
+          },
+          "replacement": "()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_97_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_97_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 97.603731356,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.5077023,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:152:5: replace delete -> Result<Statement> with Ok(Default::default())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "delete",
+            "return_type": "-> Result<Statement>",
+            "span": {
+              "start": {
+                "line": 150,
+                "column": 1
+              },
+              "end": {
+                "line": 153,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 152,
+              "column": 5
+            },
+            "end": {
+              "line": 152,
+              "column": 30
+            }
+          },
+          "replacement": "Ok(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_152_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_152_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 3.358796084,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:127:5: replace sanitize_fragment -> Result<String> with Ok(String::new())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "sanitize_fragment",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 120,
+                "column": 1
+              },
+              "end": {
+                "line": 128,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 127,
+              "column": 5
+            },
+            "end": {
+              "line": 127,
+              "column": 50
+            }
+          },
+          "replacement": "Ok(String::new())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_127_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_127_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 91.529622927,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 40.260675412,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:101:56: replace && with || in drop_unused_left_joins",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "drop_unused_left_joins",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 93,
+                "column": 1
+              },
+              "end": {
+                "line": 113,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 101,
+              "column": 56
+            },
+            "end": {
+              "line": 101,
+              "column": 58
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_101_col_56.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_101_col_56.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 36.371786307,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 40.006326609,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:25:5: replace select -> Result<Statement> with Ok(Default::default())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "select",
+            "return_type": "-> Result<Statement>",
+            "span": {
+              "start": {
+                "line": 23,
+                "column": 1
+              },
+              "end": {
+                "line": 30,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 25,
+              "column": 5
+            },
+            "end": {
+              "line": 29,
+              "column": 18
+            }
+          },
+          "replacement": "Ok(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_25_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_25_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 3.659041254,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:211:36: replace == with != in inline_binds",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 211,
+              "column": 36
+            },
+            "end": {
+              "line": 211,
+              "column": 38
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_211_col_36.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_211_col_36.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 34.24064641,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.312074273,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:127:5: replace sanitize_fragment -> Result<String> with Ok(\"xyzzy\".into())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "sanitize_fragment",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 120,
+                "column": 1
+              },
+              "end": {
+                "line": 128,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 127,
+              "column": 5
+            },
+            "end": {
+              "line": 127,
+              "column": 50
+            }
+          },
+          "replacement": "Ok(\"xyzzy\".into())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_127_col_5_001.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_127_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 34.2600635,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 40.416400321,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:49:80: replace == with != in read_label",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "read_label",
+            "return_type": "-> &'static crate::ast::Label",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 58,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 49,
+              "column": 80
+            },
+            "end": {
+              "line": 49,
+              "column": 82
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_49_col_80.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_49_col_80.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 34.911181411,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.311878551,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:117:5: replace select_inline -> Result<String> with Ok(String::new())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "select_inline",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 115,
+                "column": 1
+              },
+              "end": {
+                "line": 118,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 117,
+              "column": 5
+            },
+            "end": {
+              "line": 117,
+              "column": 40
+            }
+          },
+          "replacement": "Ok(String::new())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_117_col_5_001.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_117_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 33.493639654,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.407910595,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:163:5: replace insert_select -> Result<Statement> with Ok(Default::default())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "insert_select",
+            "return_type": "-> Result<Statement>",
+            "span": {
+              "start": {
+                "line": 155,
+                "column": 1
+              },
+              "end": {
+                "line": 164,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 163,
+              "column": 5
+            },
+            "end": {
+              "line": 163,
+              "column": 56
+            }
+          },
+          "replacement": "Ok(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_163_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_163_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 3.761286143,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:108:44: replace || with && in drop_unused_left_joins",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "drop_unused_left_joins",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 93,
+                "column": 1
+              },
+              "end": {
+                "line": 113,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 108,
+              "column": 44
+            },
+            "end": {
+              "line": 108,
+              "column": 46
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_108_col_44.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_108_col_44.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 34.703285475,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.357812016,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:107:35: replace && with || in drop_unused_left_joins",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "drop_unused_left_joins",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 93,
+                "column": 1
+              },
+              "end": {
+                "line": 113,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 107,
+              "column": 35
+            },
+            "end": {
+              "line": 107,
+              "column": 37
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_107_col_35.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_107_col_35.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 34.330432049,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.308954357,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:68:5: replace limited_ids -> Result<(Statement, usize)> with Ok((Default::default(), 1))",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "limited_ids",
+            "return_type": "-> Result<(Statement, usize)>",
+            "span": {
+              "start": {
+                "line": 60,
+                "column": 1
+              },
+              "end": {
+                "line": 91,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 68,
+              "column": 5
+            },
+            "end": {
+              "line": 90,
+              "column": 43
+            }
+          },
+          "replacement": "Ok((Default::default(), 1))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_68_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_68_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 3.611236608,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:101:31: replace && with || in drop_unused_left_joins",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "drop_unused_left_joins",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 93,
+                "column": 1
+              },
+              "end": {
+                "line": 113,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 101,
+              "column": 31
+            },
+            "end": {
+              "line": 101,
+              "column": 33
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_101_col_31.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_101_col_31.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 34.590905417,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 39.478428151,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:132:5: replace insert -> Result<Statement> with Ok(Default::default())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "insert",
+            "return_type": "-> Result<Statement>",
+            "span": {
+              "start": {
+                "line": 130,
+                "column": 1
+              },
+              "end": {
+                "line": 133,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 132,
+              "column": 5
+            },
+            "end": {
+              "line": 132,
+              "column": 30
+            }
+          },
+          "replacement": "Ok(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_132_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_132_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 3.558816723,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:49:65: replace && with || in read_label",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "read_label",
+            "return_type": "-> &'static crate::ast::Label",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 58,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 49,
+              "column": 65
+            },
+            "end": {
+              "line": 49,
+              "column": 67
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_49_col_65.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_49_col_65.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 33.621704449,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.459766942,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:183:5: replace dollar_number -> usize with 1",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "dollar_number",
+            "return_type": "-> usize",
+            "span": {
+              "start": {
+                "line": 176,
+                "column": 1
+              },
+              "end": {
+                "line": 189,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 183,
+              "column": 5
+            },
+            "end": {
+              "line": 188,
+              "column": 6
+            }
+          },
+          "replacement": "1",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_183_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_183_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 35.107246679,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.3584790079999998,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:185:20: replace + with * in dollar_number",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "dollar_number",
+            "return_type": "-> usize",
+            "span": {
+              "start": {
+                "line": 176,
+                "column": 1
+              },
+              "end": {
+                "line": 189,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 185,
+              "column": 20
+            },
+            "end": {
+              "line": 185,
+              "column": 21
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_185_col_20_001.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_185_col_20_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 35.943388878,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.359172196,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:173:5: replace insert_select_ignore -> Result<Statement> with Ok(Default::default())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "insert_select_ignore",
+            "return_type": "-> Result<Statement>",
+            "span": {
+              "start": {
+                "line": 166,
+                "column": 1
+              },
+              "end": {
+                "line": 174,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 173,
+              "column": 5
+            },
+            "end": {
+              "line": 173,
+              "column": 67
+            }
+          },
+          "replacement": "Ok(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_173_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_173_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 3.459485156,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:101:59: delete ! in drop_unused_left_joins",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "drop_unused_left_joins",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 93,
+                "column": 1
+              },
+              "end": {
+                "line": 113,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 101,
+              "column": 59
+            },
+            "end": {
+              "line": 101,
+              "column": 60
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_101_col_59.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_101_col_59.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 35.947239052,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.408022116,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:147:5: replace update_from -> Result<Statement> with Ok(Default::default())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "update_from",
+            "return_type": "-> Result<Statement>",
+            "span": {
+              "start": {
+                "line": 145,
+                "column": 1
+              },
+              "end": {
+                "line": 148,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 147,
+              "column": 5
+            },
+            "end": {
+              "line": 147,
+              "column": 35
+            }
+          },
+          "replacement": "Ok(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_147_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_147_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 3.611675367,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:219:20: replace match guard dialect != crate::error::Dialect::Sqlite && chars.peek().is_some_and(char::is_ascii_digit) with true in inline_binds",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 219,
+              "column": 20
+            },
+            "end": {
+              "line": 220,
+              "column": 70
+            }
+          },
+          "replacement": "true",
+          "genre": "MatchArmGuard"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_219_col_20.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_219_col_20.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 33.655169542,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.357939986,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:196:5: replace inline_binds -> Result<String> with Ok(String::new())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 196,
+              "column": 5
+            },
+            "end": {
+              "line": 231,
+              "column": 12
+            }
+          },
+          "replacement": "Ok(String::new())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_196_col_5_001.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_196_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 36.996562509,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.40767268,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:49:40: replace == with != in read_label",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "read_label",
+            "return_type": "-> &'static crate::ast::Label",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 58,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 49,
+              "column": 40
+            },
+            "end": {
+              "line": 49,
+              "column": 42
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_49_col_40.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_49_col_40.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 37.097675286,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.456871271,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:211:28: replace match guard dialect == crate::error::Dialect::Sqlite with false in inline_binds",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 211,
+              "column": 28
+            },
+            "end": {
+              "line": 211,
+              "column": 68
+            }
+          },
+          "replacement": "false",
+          "genre": "MatchArmGuard"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_211_col_28_001.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_211_col_28_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 36.95175312,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.364358169,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:40:5: replace read_label -> &'static crate::ast::Label with Box::leak(Box::new(Default::default()))",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "read_label",
+            "return_type": "-> &'static crate::ast::Label",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 58,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 40,
+              "column": 5
+            },
+            "end": {
+              "line": 57,
+              "column": 70
+            }
+          },
+          "replacement": "Box::leak(Box::new(Default::default()))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_40_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_40_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 3.858935636,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:183:5: replace dollar_number -> usize with 0",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "dollar_number",
+            "return_type": "-> usize",
+            "span": {
+              "start": {
+                "line": 176,
+                "column": 1
+              },
+              "end": {
+                "line": 189,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 183,
+              "column": 5
+            },
+            "end": {
+              "line": 188,
+              "column": 6
+            }
+          },
+          "replacement": "0",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_183_col_5_001.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_183_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 36.437492717,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.307408406,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:68:5: replace limited_ids -> Result<(Statement, usize)> with Ok((Default::default(), 0))",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "limited_ids",
+            "return_type": "-> Result<(Statement, usize)>",
+            "span": {
+              "start": {
+                "line": 60,
+                "column": 1
+              },
+              "end": {
+                "line": 91,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 68,
+              "column": 5
+            },
+            "end": {
+              "line": 90,
+              "column": 43
+            }
+          },
+          "replacement": "Ok((Default::default(), 0))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_68_col_5_001.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_68_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 3.358400505,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:219:20: replace match guard dialect != crate::error::Dialect::Sqlite && chars.peek().is_some_and(char::is_ascii_digit) with false in inline_binds",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 219,
+              "column": 20
+            },
+            "end": {
+              "line": 220,
+              "column": 70
+            }
+          },
+          "replacement": "false",
+          "genre": "MatchArmGuard"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_219_col_20_001.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_219_col_20_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 33.884463612,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.409900631,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:220:21: replace && with || in inline_binds",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 220,
+              "column": 21
+            },
+            "end": {
+              "line": 220,
+              "column": 23
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_220_col_21.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_220_col_21.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 35.454706071,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.359276962,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:202:29: replace match guard c == q with false in inline_binds",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 202,
+              "column": 29
+            },
+            "end": {
+              "line": 202,
+              "column": 35
+            }
+          },
+          "replacement": "false",
+          "genre": "MatchArmGuard"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_202_col_29.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_202_col_29.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 34.322189073,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.411894866,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:73:40: replace == with != in limited_ids",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "limited_ids",
+            "return_type": "-> Result<(Statement, usize)>",
+            "span": {
+              "start": {
+                "line": 60,
+                "column": 1
+              },
+              "end": {
+                "line": 91,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 73,
+              "column": 40
+            },
+            "end": {
+              "line": 73,
+              "column": 42
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_73_col_40.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_73_col_40.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 38.18898596,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.4143058760000002,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:49:57: replace == with != in read_label",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "read_label",
+            "return_type": "-> &'static crate::ast::Label",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 58,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 49,
+              "column": 57
+            },
+            "end": {
+              "line": 49,
+              "column": 59
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_49_col_57.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_49_col_57.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 65.091588309,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.408747657,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:185:15: replace * with / in dollar_number",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "dollar_number",
+            "return_type": "-> usize",
+            "span": {
+              "start": {
+                "line": 176,
+                "column": 1
+              },
+              "end": {
+                "line": 189,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 185,
+              "column": 15
+            },
+            "end": {
+              "line": 185,
+              "column": 16
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_185_col_15_001.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_185_col_15_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 57.941495114,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.40838571,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:215:22: replace += with *= in inline_binds",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 215,
+              "column": 22
+            },
+            "end": {
+              "line": 215,
+              "column": 24
+            }
+          },
+          "replacement": "*=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_215_col_22_001.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_215_col_22_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 33.110376844,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.360939918,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:202:29: replace match guard c == q with true in inline_binds",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "inline_binds",
+            "return_type": "-> Result<String>",
+            "span": {
+              "start": {
+                "line": 191,
+                "column": 1
+              },
+              "end": {
+                "line": 232,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 202,
+              "column": 29
+            },
+            "end": {
+              "line": 202,
+              "column": 35
+            }
+          },
+          "replacement": "true",
+          "genre": "MatchArmGuard"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_202_col_29_001.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_202_col_29_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 37.185874634,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.411643833,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:137:5: replace insert_owned -> Result<Statement> with Ok(Default::default())",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "insert_owned",
+            "return_type": "-> Result<Statement>",
+            "span": {
+              "start": {
+                "line": 135,
+                "column": 1
+              },
+              "end": {
+                "line": 138,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 137,
+              "column": 5
+            },
+            "end": {
+              "line": 137,
+              "column": 36
+            }
+          },
+          "replacement": "Ok(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_137_col_5.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_137_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 3.258533998,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "loco-orm/src/render/mod.rs:107:29: replace != with == in drop_unused_left_joins",
+          "package": "loco-orm",
+          "file": "loco-orm/src/render/mod.rs",
+          "function": {
+            "function_name": "drop_unused_left_joins",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 93,
+                "column": 1
+              },
+              "end": {
+                "line": 113,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 107,
+              "column": 29
+            },
+            "end": {
+              "line": 107,
+              "column": 31
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/loco-orm__src__render__mod.rs_line_107_col_29.log",
+      "diff_path": "diff/loco-orm__src__render__mod.rs_line_107_col_29.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 34.477832249,
+          "process_status": "Success",
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.458214776,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=loco-orm@0.1.0",
+            "--config",
+            "build.target-dir=\"target\"",
+            "--config",
+            "profile.dev.debug=0",
+            "--config",
+            "profile.test.debug=0",
+            "--lib",
+            "--test",
+            "suite_a",
+            "--test",
+            "suite_b",
+            "--test",
+            "suite_c",
+            "--test",
+            "suite_d",
+            "--test",
+            "suite_e",
+            "--test",
+            "suite_f"
+          ]
+        }
+      ]
+    }
+  ],
+  "total_mutants": 50,
+  "missed": 2,
+  "caught": 37,
+  "timeout": 0,
+  "unviable": 11,
+  "success": 0,
+  "start_time": "2026-12-17T04:35:02.063357389Z",
+  "end_time": "2026-12-17T05:10:22.310771543Z",
+  "cargo_mutants_version": "27.1.0"
+}

@@ -1,0 +1,5 @@
+error: `#[model(hooks)]` is now `#[model(callbacks)]` (and `impl Callbacks for Model`)
+ --> tests/ui/b7m_hooks_keyword.rs:3:9
+  |
+3 | #[model(hooks)]
+  |         ^^^^^

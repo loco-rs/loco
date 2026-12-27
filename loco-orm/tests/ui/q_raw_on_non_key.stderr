@@ -1,0 +1,22 @@
+error[E0599]: the method `raw` exists for struct `loco_orm::col::Col<Post, post::__names::title, 0, 2>`, but its trait bounds were not satisfied
+ --> tests/ui/q_raw_on_non_key.rs:5:25
+  |
+5 |     let _ = Post::title.raw();
+  |                         ^^^ method cannot be called due to unsatisfied trait bounds
+  |
+ ::: src/col.rs
+  |
+  | pub struct Col<M, L, const G: usize, const J: usize>(PhantomData<fn() -> (M, L)>);
+  | ---------------------------------------------------- doesn't satisfy `_: RawKey`
+  |
+  = note: the following trait bounds were not satisfied:
+          `std::string::String: loco_orm::expr::KeyType`
+          which is required by `loco_orm::col::Col<Post, post::__names::title, 0, 2>: RawKey`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: RawKey`
+          `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&loco_orm::col::Col<Post, post::__names::title, 0, 2>: RawKey`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: loco_orm::expr::IntoExpr`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: RawKey`
+          `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: Column`
+          which is required by `&mut loco_orm::col::Col<Post, post::__names::title, 0, 2>: RawKey`

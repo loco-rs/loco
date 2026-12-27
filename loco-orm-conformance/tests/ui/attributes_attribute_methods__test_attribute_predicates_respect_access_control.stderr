@@ -1,0 +1,14 @@
+error[E0599]: no method named `title_predicate` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_attribute_predicates_respect_access_control.rs:13:19
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `title_predicate` not found for this struct
+...
+13 |     let _ = topic.title_predicate();
+   |                   ^^^^^^^^^^^^^^^
+   |
+help: there is a method `predicate` with a similar name, but with different arguments
+  --> $WORKSPACE/loco-orm/src/present.rs
+   |
+   |     fn predicate<C: Column<Model = Self>>(&self, column: C) -> bool {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

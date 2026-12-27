@@ -1,0 +1,17 @@
+loco_orm-rooted total 1237840 of 1576107
+   307676  19.5%  3533 fns load
+   237771  15.1%  2153 fns write
+   214380  13.6%  3669 fns types
+   108376   6.9%   806 fns query
+    92822   5.9%   881 fns migrate
+    79073   5.0%  1040 fns ast
+    75970   4.8%  1284 fns model
+    52677   3.3%  1000 fns driver
+    32098   2.0%   450 fns exec
+    25698   1.6%   642 fns error
+     5071   0.3%   133 fns expr
+     4319   0.3%    51 fns raw
+     1362   0.1%     9 fns encryption
+      509   0.0%    19 fns validate
+       30   0.0%     2 fns crypto
+        8   0.0%     1 fns pg_value

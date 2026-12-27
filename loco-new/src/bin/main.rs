@@ -55,6 +55,10 @@ enum Commands {
         #[arg(long)]
         embedded_assets: bool,
 
+        /// Write `config/deploy.yml` to deploy with Kamal
+        #[arg(long)]
+        kamal: bool,
+
         /// Create the starter in target git repository
         #[arg(short, long)]
         allow_in_git_repo: bool,
@@ -69,6 +73,37 @@ enum Commands {
 const DEFAULT_OS: &str = "linux";
 #[cfg(not(unix))]
 const DEFAULT_OS: &str = "windows";
+
+#[cfg(unix)]
+fn make_executable(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
+}
+
+/// Windows has no executable bit; the Dockerfile sets it in the image.
+#[cfg(not(unix))]
+#[allow(clippy::unnecessary_wraps)]
+fn make_executable(_path: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
+/// Copy the generated app from its temporary directory to `to`, and tidy it up.
+fn move_into_place(from: &Path, to: &Path) -> Result<()> {
+    std::fs::create_dir_all(to)?;
+    let copy_options = fs_extra::dir::CopyOptions::new().content_only(true);
+    fs_extra::dir::copy(from, to, &copy_options)?;
+    make_executable(&to.join("bin").join("docker-entrypoint"))?;
+    tracing::debug!("loco template app generated successfully",);
+    if let Err(err) = cmd!("cargo", "fmt")
+        .dir(to)
+        .stdout_null()
+        .stderr_null()
+        .run()
+    {
+        tracing::debug!(dir = %to.display(), err = %err,"failed to run 'cargo fmt'");
+    }
+    Ok(())
+}
 
 #[allow(clippy::cognitive_complexity)]
 fn main() -> Result<()> {
@@ -88,6 +123,7 @@ fn main() -> Result<()> {
             bg,
             assets,
             embedded_assets,
+            kamal,
             name,
             allow_in_git_repo,
             os,
@@ -132,8 +168,9 @@ fn main() -> Result<()> {
                     temp_to.root.as_path(),
                 );
 
-                let settings =
+                let mut settings =
                     Settings::from_wizard_checked(&app_name, &user_selection, os, embedded_assets)?;
+                settings.kamal = kamal;
 
                 if let Ok(path) = env::var("LOCO_DEV_MODE_PATH") {
                     println!("⚠️ NOTICE: working in dev mode, pointing to local Loco on '{path}'");
@@ -141,19 +178,7 @@ fn main() -> Result<()> {
 
                 let res = match Generator::new(Arc::new(executor), settings).run() {
                     Ok(()) => {
-                        std::fs::create_dir_all(&to)?;
-                        let copy_options = fs_extra::dir::CopyOptions::new().content_only(true);
-                        fs_extra::dir::copy(&temp_to.root, &to, &copy_options)?;
-                        tracing::debug!("loco template app generated successfully",);
-                        if let Err(err) = cmd!("cargo", "fmt")
-                            .dir(&to)
-                            .stdout_null()
-                            .stderr_null()
-                            .run()
-                        {
-                            tracing::debug!(dir = %to.display(), err = %err,"failed to run 'cargo fmt'");
-                        }
-
+                        move_into_place(&temp_to.root, &to)?;
                         CmdExit::ok_with_message(format!(
                             "\n🚂 Loco app generated successfully in:\n{}\n\n{}",
                             to.display(),
@@ -258,5 +283,31 @@ mod tests {
     #[test]
     fn command_tree_is_well_formed() {
         Cli::command().debug_assert();
+    }
+
+    /// The skill shows how to run `loco new`: every such line has to parse.
+    #[test]
+    fn the_skill_names_a_command_line_that_exists() {
+        use clap::Parser;
+
+        let page = include_str!("../../base_template/.claude/skills/loco/starter-app.md");
+        let lines: Vec<_> = page
+            .lines()
+            .filter(|line| line.starts_with("loco new "))
+            .collect();
+        assert!(!lines.is_empty(), "no `loco new` line in starter-app.md");
+        for line in lines {
+            if let Err(error) = Cli::try_parse_from(line.split_whitespace()) {
+                panic!("{line}: {error}");
+            }
+        }
+        for flag in ["db", "bg", "assets", "embedded-assets", "name"] {
+            assert!(
+                Cli::command()
+                    .find_subcommand("new")
+                    .is_some_and(|new| new.get_arguments().any(|arg| arg.get_long() == Some(flag))),
+                "`loco new` has no --{flag}"
+            );
+        }
     }
 }

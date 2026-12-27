@@ -1,3 +1,5 @@
+{%- set pg_db = settings.db and settings.db.kind == "pg" -%}
+{%- set pg_queue = settings.background and settings.background.queue_kind == "Postgres" -%}
 name: CI
 on:
   push:
@@ -69,6 +71,7 @@ jobs:
           --health-retries 5
         ports:
           - "6379:6379"
+      {%- if pg_db or pg_queue %}
       postgres:
         image: postgres
         env:
@@ -82,6 +85,7 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      {%- endif %}
 
     steps:
       - name: Checkout the code
@@ -89,18 +93,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: ${% raw %}{{ env.RUST_TOOLCHAIN }}{% endraw %}
-    
-      {%- if settings.asset %}
-      {%- if settings.asset.kind == "client" %}
-      - name: Setup node
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${% raw %}{{matrix.node-version}}{% endraw %}
-      - name: Build frontend
-        run: npm install && npm run build
-        working-directory: ./frontend
-      {%- endif -%}
-      {%- endif %}
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
       - name: Run cargo test
@@ -110,5 +102,18 @@ jobs:
           args: --all-features --all
         env:
           REDIS_URL: redis://localhost:${% raw %}{{job.services.redis.ports[6379]}}{% endraw %}
+          {%- if pg_db %}
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres_test
-          
+          {%- elif pg_queue %}
+          QUEUE_URL: postgres://postgres:postgres@localhost:5432/postgres_test
+          {%- endif %}
+      {%- if settings.asset and settings.asset.kind in ["client", "inertia"] %}
+      # After the tests: they write the TypeScript types the pages import.
+      - name: Setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build frontend
+        run: npm install && npm run build
+        working-directory: ./frontend
+      {%- endif %}

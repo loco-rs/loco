@@ -13,13 +13,12 @@ Goal: run an ad-hoc, CLI-invokable operation (data fix, report, one-time migrati
 cargo loco generate task user_report
 ```
 
-This creates `src/tasks/user_report.rs`, adds `pub mod user_report;` to `src/tasks/mod.rs`, and registers it in `src/app.rs`:
+This creates `src/tasks/user_report.rs`, adds `pub mod user_report;` to `src/tasks/mod.rs`, registers it in `src/app.rs`, and writes a test in `tests/tasks/user_report.rs`:
 
 ```rust
-use loco_rs::prelude::*;
+use loco_rs::{cli::output::say_args, prelude::*};
 
 pub struct UserReport;
-#[async_trait]
 impl Task for UserReport {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -27,9 +26,14 @@ impl Task for UserReport {
             detail: "Task generator".to_string(),
         }
     }
-    async fn run(&self, _app_context: &AppContext, _vars: &task::Vars) -> Result<()> {
-        println!("Task UserReport generated");
-        Ok(())
+    // Write it as `async fn run(..) -> Result<()>` once the body awaits something.
+    fn run(
+        &self,
+        _ctx: &AppContext,
+        _vars: &task::Vars,
+    ) -> impl std::future::Future<Output = Result<()>> + Send {
+        say_args(format_args!("Task UserReport generated"));
+        std::future::ready(Ok(()))
     }
 }
 ```
@@ -39,57 +43,59 @@ impl Task for UserReport {
 The `Task` trait has two parts: `task()` describes the task (its name and a help blurb shown when listing tasks), and `run()` does the work with access to `AppContext` and CLI arguments:
 
 ```rust
-use loco_rs::prelude::*;
+use loco_rs::{cli::output::say_args, prelude::*};
 
-use crate::{mailers::auth::AuthMailer, models::_entities::users, models::users::RegisterParams};
+use crate::models::user::User;
 
 pub struct UserCreate;
-#[async_trait]
 impl Task for UserCreate {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "user:create".to_string(),
-            detail: "Create a new user with email, name, and password.\n\
-                     Usage: cargo loco task user:create email:user@example.com name:\"John Doe\" password:\"secret\""
+            detail: "Create a user who can sign in.\n\
+                     Usage: cargo loco task user:create email:user@example.com password:securepassword"
                 .to_string(),
         }
     }
 
-    async fn run(&self, app_context: &AppContext, vars: &task::Vars) -> Result<()> {
+    async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
         let email = vars.cli_arg("email").map_err(|_| Error::string("email is mandatory"))?;
-        let name = vars.cli_arg("name").map_err(|_| Error::string("name is mandatory"))?;
         let password = vars.cli_arg("password").map_err(|_| Error::string("password is mandatory"))?;
 
-        let register_params = RegisterParams {
-            email: email.to_string(),
-            password: password.to_string(),
-            name: name.to_string(),
-        };
-        let user = users::Model::create_with_password(&app_context.db, &register_params).await?;
+        let user = User::register(email, password)
+            .await
+            .map_err(|err| Error::string(&format!("could not create the user: {err}")))?;
 
-        AuthMailer::send_welcome(app_context, &user).await?;
-
-        println!("user created: {}", user.email);
+        say_args(format_args!("user created: {}", user.email));
         Ok(())
     }
 }
 ```
 
-(Adapted from `examples/demo/src/tasks/user_create.rs`.)
+(Adapted from the starter's `src/tasks/user_create.rs`.)
 
 `vars.cli_arg("key")` reads a `key:value` pair passed on the command line; it returns a `Result<&str>`, so missing required arguments become a clear task error rather than a panic (and you own no allocation — call `.to_string()` when you need one).
 
-Arguments that are not `key:value` are fine too. `cargo loco task import a.csv b.csv --dry-run` hands the task every token, verbatim and in order, through `vars.args()` (a `&[String]`), which you can feed to `clap` or treat as a file list. A `key:value` token appears in both views, and a token like `C:\data.csv` counts as `key:value`, so a task that takes free-form arguments should read `args()` only.
+Arguments that are not `key:value` are fine too. `cargo loco task import a.csv b.csv --dry-run` hands the task every token but `--yes`, verbatim and in order, through `vars.args()` (a `&[String]`), which you can feed to `clap` or treat as a file list. A `key:value` token appears in both views, and a token like `C:\data.csv` counts as `key:value`, so a task that takes free-form arguments should read `args()` only.
+
+### Ask before something that cannot be undone
+
+```rust
+vars.confirm(&format!("Delete {}?", user.email)).await?;
+user.destroy().await?;
+```
+
+`confirm` returns when the answer is `y` or `yes`, and at once when the command got `--yes`. Any other answer is an error, so the task stops there and never reports a success it did not have. Under `--json`, or without a terminal to ask on, it fails with exit status 3 (`needs_confirmation`) instead of waiting. Under `--json` stdout holds one JSON object: print with `loco_rs::cli::output::say_args(format_args!(..))`, which writes to stderr then and adds the line to the object's `output`. A `println!` goes to stderr too (on Unix), but not into `output`.
 
 ## 3. Confirm registration
 
-The generator injects this automatically — but if you write a task by hand, register it yourself in `register_tasks`:
+The generator injects this automatically — but if you write a task by hand, register it yourself in `Hooks::tasks`:
 
 ```rust
 // src/app.rs
 impl Hooks for App {
     // ..
-    fn register_tasks(tasks: &mut Tasks) {
+    fn tasks(tasks: &mut Tasks) {
         tasks.register(tasks::user_create::UserCreate);
     }
     // ..
@@ -101,7 +107,7 @@ Registering a task under a name that's already taken replaces the previous one �
 ## 4. Run it
 
 ```sh
-cargo loco task user:create email:user@example.com name:"John Doe" password:secret
+cargo loco task user:create email:user@example.com password:securepassword
 ```
 
 General form:
@@ -110,13 +116,17 @@ General form:
 cargo loco task <TASK_NAME> [KEY:VALUE ...]
 ```
 
+Give `-e`/`--environment` before the first argument: what follows that goes to the task. In production a task needs `--write` and [`LOCO_ACTOR`](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production).
+
+Read a password or a token with `vars.secret_arg("password").await?` in place of `cli_arg`: then `password:-` takes it from standard input. An argument is in the shell's history, and any user of the machine can see it while the task runs.
+
 ## 5. List all registered tasks
 
 ```sh
 cargo loco task
 ```
 
-Running `task` with no name lists every task currently registered via `register_tasks` (not a history of past runs) — each with its `name` and `detail`.
+Running `task` with no name lists every task registered in `Hooks::tasks` (not a history of past runs) — each with its `name` and `detail`.
 
 ## Reference
 

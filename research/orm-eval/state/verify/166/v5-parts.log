@@ -1,0 +1,41 @@
+2026-12-18T21:52:16Z part a start at a015fa4ab
+2026-12-18T21:52:16Z   - guide_cov rc=0
+2026-12-18T22:41:13Z   - mutants rc=0
+2026-12-18T22:41:37Z   - rustdoc rc=0
+2026-12-18T22:41:38Z   - api_scan rc=0 api_scan: 0 violations over 5375 public items
+2026-12-18T22:41:38Z part a end
+2026-12-18T22:41:38Z part b start at 5f132adc4
+2026-12-18T22:58:31Z   - repeat-1 8866 lines
+2026-12-18T23:07:05Z   - repeat-2 8866 lines
+2026-12-18T23:15:45Z   - repeat-3 8866 lines
+2026-12-18T23:15:45Z   - repeat identical
+2026-12-18T23:15:45Z part b end
+2026-12-18T23:15:53Z part c start at 3505c83ed
+2026-12-18T23:15:54Z   - redis check: LOCO_TEST_REDIS_SERVER=1, redis-server answered PING
+2026-12-18T23:19:34Z   - loco-rs sqlite: 1524 passed, 0 failed, 49 ignored (tally rc=0)
+2026-12-18T23:19:34Z part c end
+2026-12-18T23:19:34Z part d start at f0b9b4db9
+2026-12-18T23:19:34Z   - redis check: LOCO_TEST_REDIS_SERVER=1, redis-server answered PING
+2026-12-18T23:22:09Z   - loco-rs postgres: 1524 passed, 0 failed, 49 ignored (tally rc=0)
+2026-12-18T23:22:09Z part d end
+2026-12-18T23:22:09Z part e start at f0b9b4db9
+2026-12-18T23:22:10Z   - eval rc=0
+2026-12-18T23:22:10Z   - round: not run here (maturity phase M1; round 1 step 6 reads this run with --verify-run 166)
+2026-12-18T23:22:10Z part e end
+2026-12-18T23:22:10Z part bench start at f0b9b4db9
+2026-12-18T23:27:44Z part bench interrupted by a container restart (bench-interrupted.log); PostgreSQL restarted, bench rerun from the start
+2026-12-18T23:27:52Z part bench start at 7eb8c9f52
+2026-12-18T23:35:55Z   - bench rc=0
+2026-12-18T23:35:55Z part bench end
+2026-12-18T23:35:55Z part kpi12 start at 44c291bd3
+2026-12-18T23:52:01Z   - kpi12 apps rc=0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 105 filtered out; finished in 652.11s 
+2026-12-18T23:52:01Z   - kpi12_apps: dialects sqlite+pg; 197 apps, 394 runs, 0 known-failing still failing, 0 retried, 0 XPASS
+2026-12-18T23:52:01Z part kpi12 end
+2026-12-18T23:52:01Z part clippy start at 44c291bd3
+2026-12-18T23:53:21Z   - clippy loco-orm --all-features rc=0
+2026-12-18T23:57:39Z   - clippy loco-orm-conformance rc=0
+2026-12-18T23:59:07Z   - clippy loco-rs rc=0
+2026-12-18T23:59:15Z   - clippy loco-gen rc=0
+2026-12-18T23:59:16Z   - clippy loco-gen --all-features rc=0
+2026-12-18T23:59:24Z   - fmt check rc=0
+2026-12-18T23:59:24Z part clippy end

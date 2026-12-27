@@ -1,0 +1,7 @@
+total 1576107
+  1236750  78.5% 15660 fns  orm+blog
+   195535  12.4%  3335 fns  +blog
+   142709   9.1%  1939 fns  +blog+rs
+     1090   0.1%    13 fns  orm+blog+rs
+       23   0.0%     2 fns  other
+[('posts', 392036), ('?', 281063), ('users', 237271), ('comments', 175683), ('tags', 133640), ('usersNtB', 5591), ('postsNtB', 5435), ('commentsNtB', 1855), ('tagsNtB', 1371), ('usersINtB', 1067)]

@@ -1,0 +1,17 @@
+error[E0277]: the trait bound `&std::string::String: loco_orm::query::Hints` is not satisfied
+ --> tests/ui/dy_optimizer_hint_not_static.rs:5:43
+  |
+5 |     let _ = Post::query().optimizer_hints(&hint);
+  |                           --------------- ^^^^^ the trait `loco_orm::query::Hints` is not implemented for `&std::string::String`
+  |                           |
+  |                           required by a bound introduced by this call
+  |
+note: required by a bound in `Query::<M, S, L>::optimizer_hints`
+ --> src/query.rs
+  |
+  |     pub fn optimizer_hints<H: Hints>(mut self, hint: H) -> Self {
+  |                               ^^^^^ required by this bound in `Query::<M, S, L>::optimizer_hints`
+help: consider dereferencing here
+  |
+5 |     let _ = Post::query().optimizer_hints(&*hint);
+  |                                            +

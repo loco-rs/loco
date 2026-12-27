@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/insert_select.rs b/loco-orm/src/insert_select.rs
+index d79b457a6..8f635e8ce 100644
+--- a/loco-orm/src/insert_select.rs
++++ b/loco-orm/src/insert_select.rs
+@@ -78,7 +78,7 @@ impl<M: Model> InsertSelect<M> {
+     /// Skip the rows that hit a unique constraint: `ON CONFLICT DO NOTHING`. `run` returns
+     /// the rows that went in.
+     pub const fn on_conflict_ignore(mut self) -> Self {
+-        self.ignore = true;
++        self.ignore = false;
+         self
+     }
+ 

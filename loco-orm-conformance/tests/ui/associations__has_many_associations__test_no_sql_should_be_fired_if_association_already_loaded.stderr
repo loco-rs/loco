@@ -1,0 +1,8 @@
+error[E0599]: no method named `bulbs` found for struct `Car` in the current scope
+  --> tests/ui/associations__has_many_associations__test_no_sql_should_be_fired_if_association_already_loaded.rs:20:17
+   |
+ 7 | pub struct Car {
+   | -------------- method `bulbs` not found for this struct
+...
+20 |     let _ = car.bulbs().first();
+   |                 ^^^^^ method not found in `Car`

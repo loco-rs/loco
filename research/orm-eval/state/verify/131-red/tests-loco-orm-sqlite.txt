@@ -1,0 +1,13 @@
+test result: ok. 129 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.78s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test string_to_array_on_an_empty_table ... FAILED
+test using_replaces_the_default_cast ... FAILED
+thread 'string_to_array_on_an_empty_table' (13238) panicked at loco-orm/tests/ag_change_column.rs:141:56:
+thread 'using_replaces_the_default_cast' (13282) panicked at loco-orm/tests/ag_change_column.rs:51:5:
+test result: FAILED. 4 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s

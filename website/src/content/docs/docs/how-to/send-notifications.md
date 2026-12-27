@@ -23,7 +23,7 @@ Built-in channels:
 cargo loco generate notifier deploy_paused
 ```
 
-This creates `src/notifiers/deploy_paused.rs` (and `src/notifiers/mod.rs` plus `pub mod notifiers;` in `src/lib.rs` the first time), turns on the `notifications` feature of `loco-rs` in `Cargo.toml`, and adds a `notifications:` block to `config/*.yaml`. Without the generator, enable the feature yourself:
+This creates `src/notifiers/deploy_paused.rs` (and `src/notifiers/mod.rs` plus `pub mod notifiers;` in `src/lib.rs` the first time), turns on the `notifications` feature of `loco-rs` in `Cargo.toml`, and adds a `notifications:` block to `config/development.yaml`, `config/production.yaml` and `config/test.yaml`. Without the generator, enable the feature yourself:
 
 ```toml
 loco-rs = { version = "*", features = ["notifications"] }
@@ -79,12 +79,13 @@ impl Notifier for DeployPaused {
 ```rust
 async fn pause(
     State(ctx): State<AppContext>,
+    CurrentUser(user): CurrentUser<User>,
     Json(params): Json<PauseParams>,
 ) -> Result<Response> {
     // .. pause deploys ..
     DeployPaused {
         project: params.project,
-        by: current_user.name,
+        by: user.email,
         reason: params.reason,
     }
     .deliver_later(&ctx)
@@ -93,7 +94,7 @@ async fn pause(
 }
 ```
 
-`deliver_later` returns a `Report` (`accepted`, `skipped`, `failed`), not a `Result`: a channel that cannot be rendered or enqueued is logged and counted, and never fails the request. `deliver_now` sends inline, skipping the queue and its retries, and returns an error if any channel failed. It is meant for tasks and scripts.
+`deliver_later` returns a `Report` (`accepted`, `skipped`, `failed`), not a `Result`: a channel that cannot be enqueued is logged and counted, and never fails the request. A channel that cannot be rendered counts as `failed` too, and the others are still sent. `deliver_now` sends inline, skipping the queue and its retries. It tries every channel, and then returns an error that names each one that failed and why, such as `slack: answered 404 Not Found`. The others have been sent: calling it again sends to them again. `deliver_now` is meant for tasks and scripts.
 
 ## 4. Configure the channels
 
@@ -101,15 +102,15 @@ async fn pause(
 # config/production.yaml
 notifications:
   slack:
-    webhook_url: <%= get_env(name="SLACK_WEBHOOK_URL", default="") %>
+    webhook_url: <%= get_env(name="SLACK_WEBHOOK_URL") %>
   webhook:
     url: https://hooks.example.com/loco
-    secret: <%= get_env(name="WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="WEBHOOK_SECRET") %>
     headers:
-      Authorization: Bearer <%= get_env(name="WEBHOOK_TOKEN", default="") %>
+      Authorization: Bearer <%= get_env(name="WEBHOOK_TOKEN") %>
   email:
     to: [ops@example.com]
-    from: Alerts <alerts@example.com> # default: the mailer default sender
+    from: Alerts <alerts@example.com> # default: System <system@example.com>
   max_retries: 5         # default 5
   retry_backoff_secs: 10 # default 10; doubles on every retry, up to an hour
   timeout_secs: 10       # HTTP timeout per attempt, default 10
@@ -119,9 +120,9 @@ notifications:
     allow: []            # hosts, IPs and CIDRs allowed anyway, e.g. [localhost, "10.20.0.0/16"]
 ```
 
-Every block is optional. A channel without a destination is **skipped with a warning**, not treated as an error: a default channel whose block is missing or whose URL is empty, or an explicit URL that is empty. So leaving `SLACK_WEBHOOK_URL` unset in development turns Slack off.
+Every block is optional. A channel without a destination is **skipped with a warning**, not treated as an error: a default channel whose block is missing or whose URL is empty, or an explicit URL that is empty. The generator writes `get_env(name="SLACK_WEBHOOK_URL", default="")`, so leaving the variable unset turns Slack off. Without the `default`, as above, the app does not start when it is unset.
 
-Destinations and secrets that come from config are read when the job runs, so the Slack URL and the webhook secret never get written to the queue table. URLs and secrets you pass explicitly (`slack_url`, `.signed(..)`) do go into the job payload. An explicit `webhook_url` never receives the configured secret. For URLs and secrets stored per record, use `slack_for` and `webhook_for`, below.
+Destinations and secrets that come from config are read when the job runs, so the Slack URL and the webhook secret never get written to the queue table. URLs, secrets and headers you pass explicitly (`slack_url`, `.signed(..)`, `.header(..)`) do go into the job payload. An explicit `webhook_url` never receives the configured secret. For URLs and secrets stored per record, use `slack_for` and `webhook_for`, below.
 
 ## Per-record destinations
 
@@ -141,7 +142,10 @@ pub struct DeployPaused {
 }
 
 impl Notifier for DeployPaused {
-    // message() as before
+    fn message(&self) -> Message {
+        // as before
+        Message::new(format!("Deploys paused by {}", self.by))
+    }
 
     fn channels(&self, _ctx: &AppContext) -> Vec<Channel> {
         vec![
@@ -157,7 +161,6 @@ Then tell Loco how to turn a key into a destination:
 
 ```rust
 // src/app.rs
-use loco_rs::model::ModelError;
 use loco_rs::notifications::{self, Destination, Destinations};
 
 struct ProjectHooks;
@@ -170,11 +173,12 @@ impl Destinations for ProjectHooks {
         channel: &str, // "slack" or "webhook"
         key: &str,
     ) -> Result<Option<Destination>> {
-        let project = match projects::Model::find_by_pid(&ctx.db, key).await {
-            Ok(project) => project,
-            // The project was deleted after the job was queued.
-            Err(ModelError::EntityNotFound) => return Ok(None),
-            Err(err) => return Err(err.into()),
+        let Ok(pid) = Uuid::parse_str(key) else {
+            return Ok(None);
+        };
+        // `None`: the project was deleted after the job was queued.
+        let Some(project) = Project::find_by(Project::pid.eq(pid)).await? else {
+            return Ok(None);
         };
         Ok(match channel {
             "slack" => project.slack_url.map(Destination::new),
@@ -194,7 +198,7 @@ impl Hooks for App {
 }
 ```
 
-- `Ok(None)`, or an empty URL, means the destination is gone (the project was deleted, the hook removed). The delivery is logged and dropped, not retried. Map "not found" to `Ok(None)` as above: `find_by_pid` returns `Err(ModelError::EntityNotFound)` for a missing row, and passing that on with `?` would retry a delivery that can never succeed.
+- `Ok(None)`, or an empty URL, means the destination is gone (the project was deleted, the hook removed). The delivery is logged and dropped, not retried. Map "not found" to `Ok(None)` as above: `find_by` returns `Ok(None)` for a missing row, whereas `find` (or `.required()`) returns a not-found error, and passing that on with `?` would retry a delivery that can never succeed.
 - When the delivery runs inline (`deliver_now`, `workers.mode: ForegroundBlocking`, or while recording in tests), a destination that is gone counts as `skipped` in the `Report`, not `accepted`. A queued delivery only finds out when the job runs.
 - An error (the database is down) fails the job, and the queue retries it.
 - `Destination::header(name, value)` adds webhook headers. A header set on the channel (`Channel::webhook_for(key).header(..)`) wins over one from the destination.
@@ -208,7 +212,7 @@ Slack and webhook deliveries refuse to connect to loopback, private, link-local 
 
 The check is on the address the connection actually uses. A URL whose host is an IP is checked before sending. A host name is checked every time it resolves, so a name that resolves to a public address when saved and to `127.0.0.1` later (DNS rebinding) is still refused, and so is a redirect to a private address.
 
-Slack and webhook deliveries connect directly and ignore `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`, even for public hosts, because a proxy would look up the name out of the guard's reach. If your servers can only reach the internet through a proxy, deliveries will fail to connect; a warning is logged at startup when one of those variables is set. Either open direct outbound access for Slack and your webhook hosts, or set `allow_private: true`, which turns the guard off and uses the proxy again.
+Slack and webhook deliveries connect directly and ignore `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`, even for public hosts, because a proxy would look up the name out of the guard's reach. If your servers can only reach the internet through a proxy, deliveries will fail to connect; a warning is logged at the first delivery of a process when one of those variables is set. Either open direct outbound access for Slack and your webhook hosts, or set `allow_private: true`, which turns the guard off and uses the proxy again.
 
 A refused delivery cannot succeed on retry, so it is logged as a warning and dropped, never retried. When the delivery runs inline (`deliver_now`, `workers.mode: ForegroundBlocking`, or tests), it counts as `failed` in the `Report`, and `deliver_now` returns an error naming the channel. In development, when the receiver runs on your machine, allow it (`cargo loco generate notifier` adds this to `config/development.yaml` and `config/test.yaml`):
 
@@ -221,7 +225,7 @@ notifications:
 
 A host name in `allow` matches the URL's host exactly and is allowed whatever it resolves to; an IP or a CIDR range allows those addresses for any host. `allow_private: true` allows everything.
 
-The guard is a reusable building block for any outbound request to a user-supplied URL, in `loco_rs::net` (with the `notifications` or `auth_oauth` feature, which bring the HTTP client):
+The guard is a reusable building block for any outbound request to a user-supplied URL, in `loco_rs::net` (with the `notifications` or `oauth` feature, which bring the HTTP client):
 
 ```rust
 use loco_rs::net::OutboundGuard;
@@ -242,7 +246,7 @@ Deliveries run on the background worker, like mail:
 cargo loco start --server-and-worker
 ```
 
-`NotificationWorker` is registered automatically. A delivery that fails with a connection error, a timeout or a retryable answer (`408`, `429` or any `5xx`, such as Slack's `429`) returns an error so the queue retries it with exponential backoff. Any other `4xx` (a revoked Slack URL, a `401` from your endpoint) will never succeed, so it is logged as a warning and the job completes without retrying. Only the Postgres and SQLite queue providers retry. On Redis the worker polls the `notifications` queue by default, and each delivery is tried once; boot logs a warning about that. In `BackgroundAsync` mode deliveries run on a spawned task with no retries. In `ForegroundBlocking` mode they run inline.
+`NotificationWorker` is registered automatically. A delivery that fails with a connection error, a timeout or a retryable answer (`408`, `429` or any `5xx`, such as Slack's `429`) returns an error so the queue retries it with exponential backoff. Any other `4xx` (a revoked Slack URL, a `401` from your endpoint) will never succeed, so the job fails at once, without a retry. `cargo loco jobs show <id>` has the status, and `jobs retry` sends it again once you fixed the cause. Each channel is a job of its own, so a retry never sends to a channel that got the notification. Only the Postgres and SQLite queue providers retry. On Redis the worker polls the `notifications` queue by default, and each delivery is tried once; boot logs a warning about that. In `BackgroundAsync` mode deliveries run on a spawned task with no retries. In `ForegroundBlocking` mode they run inline.
 
 ## Customize payloads
 
@@ -251,6 +255,13 @@ Each channel has a default rendering of the `Message`, and each one can be overr
 ```rust
 impl Notifier for DeployPaused {
     // ..
+    fn message(&self) -> Message {
+        Message::new(format!("Deploys paused by {}", self.by))
+    }
+
+    fn channels(&self, _ctx: &AppContext) -> Vec<Channel> {
+        vec![Channel::slack(), Channel::webhook(), Channel::email()]
+    }
 
     // Slack Block Kit instead of the default `text` message.
     fn slack_payload(&self, message: &Message) -> serde_json::Value {
@@ -271,7 +282,7 @@ impl Notifier for DeployPaused {
 
     // Render mailer templates (subject.t, text.t, html.t) with the notifier as locals.
     fn email(&self, _message: &Message) -> Result<loco_rs::notifications::EmailContent> {
-        loco_rs::notifications::EmailContent::from_template(&deploy_paused_email, self)
+        loco_rs::notifications::EmailContent::from_template(&DEPLOY_PAUSED_EMAIL, self)
     }
 
     // Webhook event name; defaults to the type name in snake_case.
@@ -280,6 +291,8 @@ impl Notifier for DeployPaused {
     }
 }
 ```
+
+`DEPLOY_PAUSED_EMAIL` is the directory of the three templates, built in with the [`include_dir`](https://docs.rs/include_dir) crate: `static DEPLOY_PAUSED_EMAIL: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/src/notifiers/deploy_paused");`.
 
 The default Slack message escapes `&`, `<` and `>` in the title, body and fields, so user text cannot inject `<!channel>` mentions. If you build your own payload, escape user text with `loco_rs::notifications::slack::escape`.
 
@@ -308,7 +321,7 @@ A receiver checks the signature, then rejects old timestamps to stop replays. If
 # receiver's config/<env>.yaml
 webhooks:
   ci:
-    secret: <%= get_env(name="CI_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="CI_WEBHOOK_SECRET") %>
     scheme: loco
 ```
 
@@ -347,8 +360,8 @@ use loco_rs::notifications::testing;
 
 #[tokio::test]
 async fn pausing_notifies_slack() {
-    let boot = boot_test::<App>().await.unwrap();
-    let ctx = &boot.app_context;
+    let app = boot_test::<App>().await.unwrap();
+    let ctx = &app.ctx;
 
     DeployPaused {
         project: "web".into(),
@@ -396,4 +409,4 @@ notifications:
     allow: [localhost, 127.0.0.1]
 ```
 
-Without it, deliveries to the test server are logged as refused and dropped, and the server sees nothing. With `workers.mode: ForegroundBlocking` (the test default), `deliver_later` runs the worker inline, so the request has already happened when it returns, and the `Report` reflects what was sent. Email deliveries then go through the mailer, where `mailer.stub: true` captures them as described in [Send an email](/docs/how-to/send-email#7-test-without-sending-real-email).
+Without it, deliveries to the test server are logged as refused and dropped, and the server sees nothing. With `workers.mode: ForegroundBlocking` (the test default), `deliver_later` runs the worker inline, so the request has already happened when it returns, and the `Report` counts what was sent and what failed. Email deliveries then go through the mailer, where `mailer.stub: true` captures them as described in [Send an email](/docs/how-to/send-email#7-test-without-sending-real-email).

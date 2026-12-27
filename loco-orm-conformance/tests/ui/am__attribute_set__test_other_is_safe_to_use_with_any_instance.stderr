@@ -1,0 +1,7 @@
+error[E0308]: mismatched types
+ --> tests/ui/am__attribute_set__test_other_is_safe_to_use_with_any_instance.rs:7:13
+  |
+7 |     *set == "another object"
+  |     ----    ^^^^^^^^^^^^^^^^ expected `AttributeSet`, found `&str`
+  |     |
+  |     expected because this is `AttributeSet`

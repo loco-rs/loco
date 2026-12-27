@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+ --> tests/ui/associations_associations__deprecation__test_the_backtrace_flag_becomes_a_true_false_singleton.rs:7:67
+  |
+7 |     DeprecatedAssociations::mode(DeprecationMode::Warn).backtrace(1)
+  |                                                         --------- ^ expected `bool`, found integer
+  |                                                         |
+  |                                                         arguments to this method are incorrect
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/exec/instrument.rs
+  |
+  |     pub const fn backtrace(mut self, on: bool) -> Self {
+  |                  ^^^^^^^^^

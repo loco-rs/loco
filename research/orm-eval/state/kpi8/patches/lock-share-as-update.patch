@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/render/compound.rs b/loco-orm/src/render/compound.rs
+--- a/loco-orm/src/render/compound.rs
++++ b/loco-orm/src/render/compound.rs
+@@ -131,7 +131,7 @@
+     out.push(match lock.strength {
+         LockStrength::Update => " FOR UPDATE",
+         LockStrength::NoKeyUpdate => " FOR NO KEY UPDATE",
+-        LockStrength::Share => " FOR SHARE",
++        LockStrength::Share => " FOR UPDATE",
+         LockStrength::KeyShare => " FOR KEY SHARE",
+     });
+     // With joins, lock the rows of the queried table only (`FOR UPDATE OF t`): the

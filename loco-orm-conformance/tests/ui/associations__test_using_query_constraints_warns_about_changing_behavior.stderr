@@ -1,0 +1,11 @@
+error: Setting `query_constraints:` option on `has_many :qc_deprecated_posts` is not allowed. To get the same behavior, use the `foreign_key` option instead.
+ --> tests/ui/associations__test_using_query_constraints_warns_about_changing_behavior.rs:8:39
+  |
+8 | #[has_many(qc_deprecated_posts: Post, query_constraints = (blog_id, blog_post_id))]
+  |                                       ^^^^^^^^^^^^^^^^^
+
+error: setting `query_constraints` on a relation is not allowed. To get the same behavior, use `foreign_key = (a, b)` instead
+  --> tests/ui/associations__test_using_query_constraints_warns_about_changing_behavior.rs:14:40
+   |
+14 | #[belongs_to(qc_deprecated_blog: Blog, query_constraints = (blog_id, blog_post_id))]
+   |                                        ^^^^^^^^^^^^^^^^^

@@ -12,13 +12,13 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "kind")]
 #[non_exhaustive]
 pub enum StorageConfig {
-    #[cfg(feature = "storage_aws_s3")]
+    #[cfg(feature = "storage-s3")]
     /// AWS S3 storage
     Aws(AwsStorageConfig),
-    #[cfg(feature = "storage_gcp")]
+    #[cfg(feature = "storage-gcs")]
     /// Google Cloud Storage
     Gcp(GcpStorageConfig),
-    #[cfg(feature = "storage_azure")]
+    #[cfg(feature = "storage-azure")]
     /// Azure Blob storage
     Azure(AzureStorageConfig),
     /// Local filesystem storage
@@ -30,6 +30,7 @@ pub enum StorageConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct LocalStorageConfig {
     /// Root directory for stored files. Defaults to the process working
     /// directory when omitted.
@@ -37,6 +38,7 @@ pub struct LocalStorageConfig {
 }
 
 #[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct AwsStorageConfig {
     pub bucket: String,
     pub region: String,
@@ -47,12 +49,14 @@ pub struct AwsStorageConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct GcpStorageConfig {
     pub bucket: String,
     pub credential_path: String,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct AzureStorageConfig {
     pub container: String,
     pub account_name: String,
@@ -107,7 +111,7 @@ mod tests {
         assert!(c.path.is_none());
     }
 
-    #[cfg(feature = "storage_aws_s3")]
+    #[cfg(feature = "storage-s3")]
     #[test]
     fn aws_optional_fields_and_empty_strings() {
         let StorageConfig::Aws(c) = parse("kind: Aws\nbucket: b\nregion: r") else {
@@ -123,7 +127,7 @@ mod tests {
         assert_eq!(c.endpoint.as_deref(), Some(""));
     }
 
-    #[cfg(feature = "storage_aws_s3")]
+    #[cfg(feature = "storage-s3")]
     #[test]
     fn debug_hides_secrets() {
         let StorageConfig::Aws(c) = parse(
@@ -140,7 +144,7 @@ mod tests {
         assert!(shown.contains("AKID"));
     }
 
-    #[cfg(feature = "storage_gcp")]
+    #[cfg(feature = "storage-gcs")]
     #[test]
     fn gcp() {
         let StorageConfig::Gcp(c) = parse("kind: Gcp\nbucket: b\ncredential_path: /k.json") else {
@@ -149,7 +153,7 @@ mod tests {
         assert_eq!(c.credential_path, "/k.json");
     }
 
-    #[cfg(feature = "storage_azure")]
+    #[cfg(feature = "storage-azure")]
     #[test]
     fn azure_and_debug_hides_key() {
         let StorageConfig::Azure(c) = parse(

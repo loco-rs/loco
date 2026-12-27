@@ -1,0 +1,4123 @@
+{
+  "file": "test/cases/callbacks_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_after_save_doesnt_allow_on_option",
+      "class": "CallbacksTest",
+      "name": "test_after_save_doesnt_allow_on_option",
+      "line": 494,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 495,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Unknown key: :on. Valid keys are: :if, :unless, :prepend"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 500,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Unknown key: :on. Valid keys are: :if, :unless, :prepend",
+          "value": "Unknown key: :on. Valid keys are: :if, :unless, :prepend",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_around_save_doesnt_allow_on_option",
+      "class": "CallbacksTest",
+      "name": "test_around_save_doesnt_allow_on_option",
+      "line": 485,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 486,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Unknown key: :on. Valid keys are: :if, :unless, :prepend"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 491,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Unknown key: :on. Valid keys are: :if, :unless, :prepend",
+          "value": "Unknown key: :on. Valid keys are: :if, :unless, :prepend",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_before_create_throwing_abort",
+      "class": "CallbacksTest",
+      "name": "test_before_create_throwing_abort",
+      "line": 394,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 397,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 398,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 388,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 399,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 399,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 390,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 399,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_before_destroy_throwing_abort",
+      "class": "CallbacksTest",
+      "name": "test_before_destroy_throwing_abort",
+      "line": 430,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 432,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "DeveloperWithCanceledCallbacks Load"
+            }
+          ]
+        },
+        {
+          "line": 433,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordNotDestroyed"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordNotDestroyed",
+            "message": "Failed to destroy DeveloperWithCanceledCallbacks with id=1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 434,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "DeveloperWithCanceledCallbacks",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "first_name": null,
+              "salary": 80000,
+              "firm_id": null,
+              "mentor_id": null,
+              "legacy_created_at": "2026-12-02T17:15:53.507479Z",
+              "legacy_updated_at": "2026-12-02T17:15:53.507479Z",
+              "legacy_created_on": "2026-12-02T17:15:53.507479Z",
+              "legacy_updated_on": "2026-12-02T17:15:53.507479Z"
+            }
+          },
+          "value": {
+            "__record": "DeveloperWithCanceledCallbacks",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "first_name": null,
+              "salary": 80000,
+              "firm_id": null,
+              "mentor_id": null,
+              "legacy_created_at": "2026-12-02T17:15:53.507479Z",
+              "legacy_updated_at": "2026-12-02T17:15:53.507479Z",
+              "legacy_created_on": "2026-12-02T17:15:53.507479Z",
+              "legacy_updated_on": "2026-12-02T17:15:53.507479Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.legacy_created_at",
+            "expected.attributes.legacy_updated_at",
+            "expected.attributes.legacy_created_on",
+            "expected.attributes.legacy_updated_on",
+            "value.attributes.legacy_created_at",
+            "value.attributes.legacy_updated_at",
+            "value.attributes.legacy_created_on",
+            "value.attributes.legacy_updated_on"
+          ]
+        },
+        {
+          "line": 435,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "ImmutableDeveloper",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "first_name": null,
+              "salary": 80000,
+              "firm_id": null,
+              "mentor_id": null,
+              "legacy_created_at": "2026-12-02T17:15:53.507479Z",
+              "legacy_updated_at": "2026-12-02T17:15:53.507479Z",
+              "legacy_created_on": "2026-12-02T17:15:53.507479Z",
+              "legacy_updated_on": "2026-12-02T17:15:53.507479Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "ImmutableDeveloper Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.legacy_created_at",
+            "value.attributes.legacy_updated_at",
+            "value.attributes.legacy_created_on",
+            "value.attributes.legacy_updated_on"
+          ]
+        },
+        {
+          "line": 439,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "CallbackHaltedDeveloper Load"
+            }
+          ]
+        },
+        {
+          "line": 440,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordNotDestroyed"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordNotDestroyed",
+            "message": "Failed to destroy CallbackHaltedDeveloper with id=1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 441,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_before_save_doesnt_allow_on_option",
+      "class": "CallbacksTest",
+      "name": "test_before_save_doesnt_allow_on_option",
+      "line": 476,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 477,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Unknown key: :on. Valid keys are: :if, :unless, :prepend"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 482,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Unknown key: :on. Valid keys are: :if, :unless, :prepend",
+          "value": "Unknown key: :on. Valid keys are: :if, :unless, :prepend",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_before_save_throwing_abort",
+      "class": "CallbacksTest",
+      "name": "test_before_save_throwing_abort",
+      "line": 402,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 404,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "DeveloperWithCanceledCallbacks Load"
+            }
+          ]
+        },
+        {
+          "line": 405,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 406,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordNotSaved"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordNotSaved",
+            "message": "Failed to save the record"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 407,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "DeveloperWithCanceledCallbacks",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "first_name": null,
+              "salary": 80000,
+              "firm_id": null,
+              "mentor_id": null,
+              "legacy_created_at": "2026-12-02T17:15:53.507479Z",
+              "legacy_updated_at": "2026-12-02T17:15:53.507479Z",
+              "legacy_created_on": "2026-12-02T17:15:53.507479Z",
+              "legacy_updated_on": "2026-12-02T17:15:53.507479Z"
+            }
+          },
+          "value": {
+            "__record": "DeveloperWithCanceledCallbacks",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "first_name": null,
+              "salary": 80000,
+              "firm_id": null,
+              "mentor_id": null,
+              "legacy_created_at": "2026-12-02T17:15:53.507479Z",
+              "legacy_updated_at": "2026-12-02T17:15:53.507479Z",
+              "legacy_created_on": "2026-12-02T17:15:53.507479Z",
+              "legacy_updated_on": "2026-12-02T17:15:53.507479Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.legacy_created_at",
+            "expected.attributes.legacy_updated_at",
+            "expected.attributes.legacy_created_on",
+            "expected.attributes.legacy_updated_on",
+            "value.attributes.legacy_created_at",
+            "value.attributes.legacy_updated_at",
+            "value.attributes.legacy_created_on",
+            "value.attributes.legacy_updated_on"
+          ]
+        },
+        {
+          "line": 411,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "DeveloperWithCanceledCallbacks Load"
+            }
+          ]
+        },
+        {
+          "line": 412,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 413,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::RecordInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::RecordInvalid",
+            "message": "Validation failed: Salary is not included in the list"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 417,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "CallbackHaltedDeveloper Load"
+            }
+          ]
+        },
+        {
+          "line": 418,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 388,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 419,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 419,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 390,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 419,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_before_update_throwing_abort",
+      "class": "CallbacksTest",
+      "name": "test_before_update_throwing_abort",
+      "line": 422,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 425,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "CallbackHaltedDeveloper Load"
+            }
+          ]
+        },
+        {
+          "line": 426,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 388,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 427,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 427,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 390,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 427,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_callback_throwing_abort",
+      "class": "CallbacksTest",
+      "name": "test_callback_throwing_abort",
+      "line": 444,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 447,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "throwing_abort"
+              }
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "throwing_abort"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "CallbackDeveloperWithHaltedValidation Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_create",
+      "class": "CallbacksTest",
+      "name": "test_create",
+      "line": 218,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 220,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_create"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_create"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_create"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_create"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_create"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_create"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_create"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_create"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "method"
+              }
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_create"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_create"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_create"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_create"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_create"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_create"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_create"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_create"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "method"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `developers` (`name`, `salary`) VALUES ('David', 1000000)",
+              "name": "CallbackDeveloper Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_delete",
+      "class": "CallbacksTest",
+      "name": "test_delete",
+      "line": 372,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 375,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "CallbackDeveloper Load"
+            },
+            {
+              "sql": "DELETE FROM `developers` WHERE `developers`.`id` = 1",
+              "name": "CallbackDeveloper Delete All"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_destroy",
+      "class": "CallbacksTest",
+      "name": "test_destroy",
+      "line": 345,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 348,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_destroy"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_destroy"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_destroy"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_destroy"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_destroy"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_destroy"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_destroy"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_destroy"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "method"
+              }
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_destroy"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_destroy"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_destroy"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_destroy"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_destroy"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_destroy"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_destroy"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_destroy"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "method"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "CallbackDeveloper Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM `developers` WHERE `developers`.`id` = 1",
+              "name": "CallbackDeveloper Destroy"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_existing_valid?",
+      "class": "CallbacksTest",
+      "name": "test_existing_valid?",
+      "line": 195,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "CallbackDeveloper Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_find",
+      "class": "CallbacksTest",
+      "name": "test_find",
+      "line": 162,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "CallbackDeveloper Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_inheritance_of_callbacks",
+      "class": "CallbacksTest",
+      "name": "test_inheritance_of_callbacks",
+      "line": 464,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 466,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 468,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `developers` VALUES ()",
+              "name": "ParentDeveloper Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 471,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 473,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `developers` VALUES ()",
+              "name": "ChildDeveloper Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_initialize",
+      "class": "CallbacksTest",
+      "name": "test_initialize",
+      "line": 152,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_new_valid?",
+      "class": "CallbacksTest",
+      "name": "test_new_valid?",
+      "line": 176,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT @@FOREIGN_KEY_CHECKS",
+              "name": null
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 0",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM `developers`;\nDELETE FROM `computers_developers`;\nINSERT INTO `developers` (`id`, `name`, `first_name`, `salary`, `firm_id`, `mentor_id`, `legacy_created_at`, `legacy_updated_at`, `legacy_created_on`, `legacy_updated_on`) VALUES (1, 'David', DEFAULT, 80000, DEFAULT, DEFAULT, '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479'), (2, 'Jamis', DEFAULT, 150000, DEFAULT, DEFAULT, '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479'), (3, 'fixture_3', DEFAULT, 100000, DEFAULT, DEFAULT, '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479'), (4, 'fixture_4', DEFAULT, 100000, DEFAULT, DEFAULT, '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479'), (5, 'fixture_5', DEFAULT, 100000, DEFAULT, DEFAULT, '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479'), (6, 'fixture_6', DEFAULT, 100000, DEFAULT, DEFAULT, '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479'), (7, 'fixture_7', DEFAULT, 100000, DEFAULT, DEFAULT, '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479'), (8, 'fixture_8', DEFAULT, 100000, DEFAULT, DEFAULT, '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479'), (9, 'fixture_9', DEFAULT, 100000, DEFAULT, DEFAULT, '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479'), (10, 'fixture_10', DEFAULT, 100000, DEFAULT, DEFAULT, '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479'), (11, 'Jamis', DEFAULT, 9000, DEFAULT, DEFAULT, '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479');\nINSERT INTO `computers_developers` (`computer_id`, `developer_id`, `created_at`, `updated_at`) VALUES (536958526, 1, '2026-12-02 17:15:53.507479', '2026-12-02 17:15:53.507479')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_update",
+      "class": "CallbacksTest",
+      "name": "test_update",
+      "line": 278,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 281,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_update"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_update"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_update"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_update"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_update"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_update"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_update"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_update"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "method"
+              }
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_find"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_initialize"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_validation"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_save"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "before_update"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "before_update"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "before_update"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "before_update"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_update"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_update"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_update"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_update"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "method"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_save"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "block"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "object"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "proc"
+              }
+            ],
+            [
+              {
+                "__sym": "after_commit"
+              },
+              {
+                "__sym": "method"
+              }
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "CallbackDeveloper Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_validate_on_contextual_create",
+      "class": "CallbacksTest",
+      "name": "test_validate_on_contextual_create",
+      "line": 267,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 269,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "before_validation"
+            },
+            {
+              "__sym": "before_validation_on_create"
+            },
+            {
+              "__sym": "validate"
+            },
+            {
+              "__sym": "after_validation"
+            },
+            {
+              "__sym": "after_validation_on_create"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "before_validation"
+            },
+            {
+              "__sym": "before_validation_on_create"
+            },
+            {
+              "__sym": "validate"
+            },
+            {
+              "__sym": "after_validation"
+            },
+            {
+              "__sym": "after_validation_on_create"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `developers` (`name`, `salary`) VALUES ('David', 1000000)",
+              "name": "ContextualCallbacksDeveloper Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_validate_on_contextual_update",
+      "class": "CallbacksTest",
+      "name": "test_validate_on_contextual_update",
+      "line": 333,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 336,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "before_validation"
+            },
+            {
+              "__sym": "before_validation_on_update"
+            },
+            {
+              "__sym": "validate"
+            },
+            {
+              "__sym": "after_validation"
+            },
+            {
+              "__sym": "after_validation_on_update"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "before_validation"
+            },
+            {
+              "__sym": "before_validation_on_update"
+            },
+            {
+              "__sym": "validate"
+            },
+            {
+              "__sym": "after_validation"
+            },
+            {
+              "__sym": "after_validation_on_update"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "ContextualCallbacksDeveloper Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_validate_on_create",
+      "class": "CallbacksTest",
+      "name": "test_validate_on_create",
+      "line": 256,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 258,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "before_validation"
+            },
+            {
+              "__sym": "before_validation_on_create"
+            },
+            {
+              "__sym": "validate"
+            },
+            {
+              "__sym": "after_validation"
+            },
+            {
+              "__sym": "after_validation_on_create"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "before_validation"
+            },
+            {
+              "__sym": "before_validation_on_create"
+            },
+            {
+              "__sym": "validate"
+            },
+            {
+              "__sym": "after_validation"
+            },
+            {
+              "__sym": "after_validation_on_create"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `developers` (`name`, `salary`) VALUES ('David', 1000000)",
+              "name": "OnCallbacksDeveloper Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/callbacks_test.rb::CallbacksTest#test_validate_on_update",
+      "class": "CallbacksTest",
+      "name": "test_validate_on_update",
+      "line": 321,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 324,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              "__sym": "before_validation"
+            },
+            {
+              "__sym": "before_validation_on_update"
+            },
+            {
+              "__sym": "validate"
+            },
+            {
+              "__sym": "after_validation"
+            },
+            {
+              "__sym": "after_validation_on_update"
+            }
+          ],
+          "value": [
+            {
+              "__sym": "before_validation"
+            },
+            {
+              "__sym": "before_validation_on_update"
+            },
+            {
+              "__sym": "validate"
+            },
+            {
+              "__sym": "after_validation"
+            },
+            {
+              "__sym": "after_validation_on_update"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `developers`.* FROM `developers` WHERE `developers`.`id` = 1 LIMIT 1",
+              "name": "OnCallbacksDeveloper Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

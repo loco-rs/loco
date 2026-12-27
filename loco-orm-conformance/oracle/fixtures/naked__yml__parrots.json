@@ -1,0 +1,4 @@
+{
+  "set": "naked/yml/parrots",
+  "error": "ActiveRecord::StatementInvalid: Could not find table 'naked_yml_parrots'"
+}

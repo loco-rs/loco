@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/pg_value.rs b/loco-orm/src/pg_value.rs
+index 4b67caf49..b66b70258 100644
+--- a/loco-orm/src/pg_value.rs
++++ b/loco-orm/src/pg_value.rs
+@@ -158,7 +158,7 @@ impl PgKind {
+             Self::Path => "path",
+             Self::Polygon => "polygon",
+             Self::Circle => "circle",
+-            Self::Bits => return ty == "bit" || ty == "bit varying",
++            Self::Bits => return ty == "bit" || ty != "bit varying",
+             Self::HstoreArray => return ty == "array",
+             // Ranges and hstore are extension or non-base types.
+             _ => return ty == "user-defined" || ty == self.cast(),

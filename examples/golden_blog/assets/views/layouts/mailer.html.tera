@@ -1,0 +1,6 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    {% block content %}{% endblock content %}
+  </body>
+</html>

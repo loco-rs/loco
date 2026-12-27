@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace insert_select_ignore -> Result<Statement> with Ok(Default::default())
+@@ -142,17 +142,17 @@
+ 
+ /// Render an `INSERT … SELECT … ON CONFLICT DO NOTHING`.
+ pub fn insert_select_ignore(
+     table: &'static str,
+     columns: &[&'static str],
+     select: &SelectAst,
+     dialect: Dialect,
+ ) -> Result<Statement> {
+-    dml::insert_select_with(table, columns, select, true, dialect)
++    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Write each bind into `sql` as a literal where its placeholder stands (`?` on SQLite, `$n` on
+ /// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.
+ ///
+ /// # Errors
+ /// A value with no literal form; the caller then sends the statement as it was.
+ /// The digits after a `$` placeholder as a number; the iterator stops after them.

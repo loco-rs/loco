@@ -1,0 +1,5842 @@
+{
+  "file": "test/cases/associations/has_one_through_associations_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::DeprecatedHasOneThroughAssociationsTest#test_all_deprecated",
+      "class": "DeprecatedHasOneThroughAssociationsTest",
+      "name": "test_all_deprecated",
+      "line": 514,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 515,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 519,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 523,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::DeprecatedHasOneThroughAssociationsTest#test_deprecated_nested_association",
+      "class": "DeprecatedHasOneThroughAssociationsTest",
+      "name": "test_deprecated_nested_association",
+      "line": 528,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 529,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::DeprecatedHasOneThroughAssociationsTest#test_the_has_one_itself_is_deprecated",
+      "class": "DeprecatedHasOneThroughAssociationsTest",
+      "name": "test_the_has_one_itself_is_deprecated",
+      "line": 492,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 493,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT @@FOREIGN_KEY_CHECKS",
+              "name": null
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 0",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM `author_addresses`;\nDELETE FROM `authors`;\nINSERT INTO `author_addresses` (`id`) VALUES (1), (2), (3), (4);\nINSERT INTO `authors` (`id`, `name`, `author_address_id`, `author_address_extra_id`, `organization_id`, `owned_essay_id`, `published_author_id`) VALUES (1, 'David', 1, 2, 'No Such Agency', 'A Modest Proposal', DEFAULT), (2, 'Mary', 3, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (3, 'Bob', 4, DEFAULT, DEFAULT, DEFAULT, DEFAULT)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 497,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::DeprecatedHasOneThroughAssociationsTest#test_the_source_association_is_deprecated",
+      "class": "DeprecatedHasOneThroughAssociationsTest",
+      "name": "test_the_source_association_is_deprecated",
+      "line": 508,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 509,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::DeprecatedHasOneThroughAssociationsTest#test_the_through_association_is_deprecated",
+      "class": "DeprecatedHasOneThroughAssociationsTest",
+      "name": "test_the_through_association_is_deprecated",
+      "line": 502,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 503,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_assigning_association_correctly_assigns_target",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_assigning_association_correctly_assigns_target",
+      "line": 237,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 240,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705294,
+              "name": "LRUG",
+              "category_id": null
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705294,
+              "name": "LRUG",
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `members` (`name`) VALUES ('Chris')",
+              "name": "Member Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `clubs` (`name`) VALUES ('LRUG')",
+              "name": "Club Create"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`club_id` = 1068705294 LIMIT 1",
+              "name": "Membership Load"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 8 LIMIT 1",
+              "name": "CurrentMembership Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `memberships` (`club_id`, `member_id`, `type`, `created_at`, `updated_at`) VALUES (1068705294, 8, 1, '2026-12-02 17:14:21.341217', '2026-12-02 17:14:21.341217')",
+              "name": "CurrentMembership Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.id",
+            "value.attributes.id"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_assigning_has_one_through_belongs_to_with_new_record_owner",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_assigning_has_one_through_belongs_to_with_new_record_owner",
+      "line": 410,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 416,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Dashboard",
+            "attributes": {
+              "dashboard_id": "d1",
+              "name": "my_dashboard"
+            }
+          },
+          "value": {
+            "__record": "Dashboard",
+            "attributes": {
+              "dashboard_id": "d1",
+              "name": "my_dashboard"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `dashboards`.* FROM `dashboards` WHERE `dashboards`.`dashboard_id` = 'd1' LIMIT 1",
+              "name": "Dashboard Load"
+            }
+          ]
+        },
+        {
+          "line": 417,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Dashboard",
+            "attributes": {
+              "dashboard_id": "d1",
+              "name": "my_dashboard"
+            }
+          },
+          "value": {
+            "__record": "Dashboard",
+            "attributes": {
+              "dashboard_id": "d1",
+              "name": "my_dashboard"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_assigning_to_has_one_through_preserves_decorated_join_record",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_assigning_to_has_one_through_preserves_decorated_join_record",
+      "line": 255,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 257,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "MemberDetail.count",
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `organizations`.* FROM `organizations` WHERE `organizations`.`id` = 61818053 LIMIT 1",
+              "name": "Organization Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `member_details`",
+              "name": "MemberDetail Count"
+            },
+            {
+              "sql": "SELECT `member_details`.* FROM `member_details` WHERE `member_details`.`member_id` = 1 LIMIT 1",
+              "name": "MemberDetail Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `member_details` (`member_id`, `extra_data`) VALUES (1, 'Extra')",
+              "name": "MemberDetail Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE `member_details` SET `member_details`.`organization_id` = 61818053 WHERE `member_details`.`id` = 1",
+              "name": "MemberDetail Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `member_details`",
+              "name": "MemberDetail Count"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 262,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Organization",
+            "attributes": {
+              "id": 61818053,
+              "name": "No Such Agency"
+            }
+          },
+          "value": {
+            "__record": "Organization",
+            "attributes": {
+              "id": 61818053,
+              "name": "No Such Agency"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": {
+            "__relation": "Member",
+            "unloaded_sql": "SELECT `members`.* FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 61818053"
+          },
+          "expected": {
+            "__record": "Member",
+            "attributes": {
+              "id": 1,
+              "name": "Groucho Marx",
+              "member_type_id": 1,
+              "admittable_type": null,
+              "admittable_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__relation": "Member",
+                "unloaded_sql": "SELECT `members`.* FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 61818053"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 61818053 AND `members`.`id` = 1 LIMIT 1",
+              "name": "Member Exists?"
+            }
+          ]
+        },
+        {
+          "line": 264,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Extra",
+          "value": "Extra",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_association_build_constructor_builds_through_record",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_association_build_constructor_builds_through_record",
+      "line": 74,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "CurrentMembership",
+            "attributes": {
+              "id": null,
+              "joined_on": null,
+              "club_id": null,
+              "member_id": 4,
+              "favorite": false,
+              "type": "CurrentMembership",
+              "created_at": null,
+              "updated_at": null
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `members` (`name`) VALUES ('Chris')",
+              "name": "Member Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 4 LIMIT 1",
+              "name": "CurrentMembership Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.member_id"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": null,
+              "name": null,
+              "category_id": null
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": null,
+              "name": null,
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "new_record?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "new_record?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `clubs` VALUES ()",
+              "name": "Club Create"
+            },
+            {
+              "sql": "INSERT INTO `memberships` (`club_id`, `member_id`, `type`, `created_at`, `updated_at`) VALUES (1068705289, 4, 1, '2026-12-02 17:14:20.733731', '2026-12-02 17:14:20.733731')",
+              "name": "CurrentMembership Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "persisted?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "persisted?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_association_create_constructor_creates_through_record",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_association_create_constructor_creates_through_record",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "CurrentMembership",
+            "attributes": {
+              "id": null,
+              "joined_on": null,
+              "club_id": 1068705290,
+              "member_id": 5,
+              "favorite": false,
+              "type": "CurrentMembership",
+              "created_at": null,
+              "updated_at": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `members` (`name`) VALUES ('Chris')",
+              "name": "Member Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `clubs` VALUES ()",
+              "name": "Club Create"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`club_id` = 1068705290 LIMIT 1",
+              "name": "Membership Load"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 5 LIMIT 1",
+              "name": "CurrentMembership Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.member_id"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705290,
+              "name": null,
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_building_multiple_associations_builds_through_record",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_building_multiple_associations_builds_through_record",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "new_record?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `member_types` VALUES ()",
+              "name": "MemberType Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `members` VALUES ()",
+              "name": "Member Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "new_record?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_building_works_with_has_one_through_belongs_to",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_building_works_with_has_one_through_belongs_to",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705293,
+              "name": null,
+              "category_id": null
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705293,
+              "name": null,
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `members` (`name`) VALUES ('Joe')",
+              "name": "Member Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `memberships` (`member_id`, `type`, `created_at`, `updated_at`) VALUES (7, 1, '2026-12-02 17:14:21.217475', '2026-12-02 17:14:21.217475')",
+              "name": "CurrentMembership Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 7 LIMIT 1",
+              "name": "CurrentMembership Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `clubs` VALUES ()",
+              "name": "Club Create"
+            },
+            {
+              "sql": "UPDATE `memberships` SET `memberships`.`updated_at` = '2026-12-02 17:14:21.223959' WHERE `memberships`.`id` = 793078949",
+              "name": "CurrentMembership Update"
+            },
+            {
+              "sql": "UPDATE `memberships` SET `memberships`.`club_id` = 1068705293, `memberships`.`updated_at` = '2026-12-02 17:14:21.225478' WHERE `memberships`.`id` = 793078949",
+              "name": "CurrentMembership Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.id",
+            "value.attributes.id"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_cpk_stale_target",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_cpk_stale_target",
+      "line": 470,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 478,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "stale_target?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `cpk_orders` (`shop_id`, `created_at`, `updated_at`) VALUES (1, '2026-12-02 17:14:21.236148', '2026-12-02 17:14:21.236148')",
+              "name": "Cpk::Order Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `cpk_books` (`author_id`, `id`, `order_id`, `shop_id`) VALUES (1, 2, 2, 1)",
+              "name": "Cpk::BookWithOrderAgreements Create"
+            },
+            {
+              "sql": "UPDATE `cpk_orders` SET `cpk_orders`.`books_count` = COALESCE(`cpk_orders`.`books_count`, 0) + 1, `cpk_orders`.`updated_at` = '2026-12-02 17:14:21.243361' WHERE `cpk_orders`.`shop_id` = 1 AND `cpk_orders`.`id` = 2",
+              "name": "Cpk::Order Update All"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `cpk_order_agreements` (`order_id`) VALUES (2)",
+              "name": "Cpk::OrderAgreement Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `cpk_order_agreements`.* FROM `cpk_order_agreements` INNER JOIN `cpk_orders` ON `cpk_order_agreements`.`order_id` = `cpk_orders`.`id` WHERE `cpk_orders`.`shop_id` = 1 AND `cpk_orders`.`id` = 2 LIMIT 1",
+              "name": "Cpk::OrderAgreement Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_creating_association_builds_through_record",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_creating_association_builds_through_record",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "CurrentMembership",
+            "attributes": {
+              "id": null,
+              "joined_on": null,
+              "club_id": null,
+              "member_id": 12,
+              "favorite": false,
+              "type": "CurrentMembership",
+              "created_at": null,
+              "updated_at": null
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `members` (`name`) VALUES ('Chris')",
+              "name": "Member Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 12 LIMIT 1",
+              "name": "CurrentMembership Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.member_id"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": null,
+              "name": null,
+              "category_id": null
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": null,
+              "name": null,
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "new_record?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "new_record?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `clubs` VALUES ()",
+              "name": "Club Create"
+            },
+            {
+              "sql": "INSERT INTO `memberships` (`club_id`, `member_id`, `type`, `created_at`, `updated_at`) VALUES (1068705296, 12, 1, '2026-12-02 17:14:21.434441', '2026-12-02 17:14:21.434441')",
+              "name": "CurrentMembership Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "persisted?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "persisted?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_creating_association_builds_through_record_for_new",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_creating_association_builds_through_record_for_new",
+      "line": 86,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "CurrentMembership",
+            "attributes": {
+              "id": null,
+              "joined_on": null,
+              "club_id": 828473226,
+              "member_id": null,
+              "favorite": false,
+              "type": "CurrentMembership",
+              "created_at": null,
+              "updated_at": null
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 828473226 LIMIT 1",
+              "name": "Club Load"
+            }
+          ]
+        },
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `members` (`name`) VALUES ('Jane')",
+              "name": "Member Create"
+            },
+            {
+              "sql": "INSERT INTO `memberships` (`club_id`, `member_id`, `type`, `created_at`, `updated_at`) VALUES (828473226, 11, 1, '2026-12-02 17:14:21.399680', '2026-12-02 17:14:21.399680')",
+              "name": "CurrentMembership Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_creating_association_creates_through_record",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_creating_association_creates_through_record",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "CurrentMembership",
+            "attributes": {
+              "id": 793078948,
+              "joined_on": null,
+              "club_id": 1068705291,
+              "member_id": 6,
+              "favorite": false,
+              "type": "CurrentMembership",
+              "created_at": "2026-12-02T17:14:21.106721Z",
+              "updated_at": "2026-12-02T17:14:21.106721Z"
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `members` (`name`) VALUES ('Chris')",
+              "name": "Member Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `clubs` (`name`) VALUES ('LRUG')",
+              "name": "Club Create"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`club_id` = 1068705291 LIMIT 1",
+              "name": "Membership Load"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 6 LIMIT 1",
+              "name": "CurrentMembership Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `memberships` (`club_id`, `member_id`, `type`, `created_at`, `updated_at`) VALUES (1068705291, 6, 1, '2026-12-02 17:14:21.106721', '2026-12-02 17:14:21.106721')",
+              "name": "CurrentMembership Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.id",
+            "value.attributes.club_id",
+            "value.attributes.member_id",
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705291,
+              "name": "LRUG",
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.id"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_creating_association_sets_both_parent_ids_for_new",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_creating_association_sets_both_parent_ids_for_new",
+      "line": 122,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": 10,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `members` (`name`) VALUES ('Sean Griffin')",
+              "name": "Member Create"
+            },
+            {
+              "sql": "INSERT INTO `clubs` (`name`) VALUES ('Da Club')",
+              "name": "Club Create"
+            },
+            {
+              "sql": "INSERT INTO `memberships` (`club_id`, `member_id`, `type`, `created_at`, `updated_at`) VALUES (1068705295, 10, 1, '2026-12-02 17:14:21.389581', '2026-12-02 17:14:21.389581')",
+              "name": "CurrentMembership Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": 1068705295,
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1068705295,
+          "value": 1068705295,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_creating_multiple_associations_creates_through_record",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_creating_multiple_associations_creates_through_record",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "new_record?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `member_types` VALUES ()",
+              "name": "MemberType Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `members` VALUES ()",
+              "name": "Member Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `members` (`member_type_id`) VALUES (4)",
+              "name": "Member Create"
+            },
+            {
+              "sql": "INSERT INTO `member_details` (`member_id`) VALUES (14)",
+              "name": "MemberDetail Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 119,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "new_record?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `members` (`member_type_id`, `admittable_type`, `admittable_id`) VALUES (4, 'Member', 13)",
+              "name": "Member Create"
+            },
+            {
+              "sql": "INSERT INTO `member_details` (`member_id`) VALUES (15)",
+              "name": "MemberDetail Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_eager_has_one_through_polymorphic_with_source_type",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_eager_has_one_through_polymorphic_with_source_type",
+      "line": 201,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE (name = 'Moustache and Eyebrow Fancier Club')",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `sponsors`.* FROM `sponsors` WHERE `sponsors`.`sponsorable_type` = 'Member' AND `sponsors`.`club_id` = 828473226",
+              "name": "Sponsor Load"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1",
+              "name": "Member Load"
+            }
+          ]
+        },
+        {
+          "line": 204,
+          "occurrence": 1,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "Member",
+            "attributes": {
+              "id": 1,
+              "name": "Groucho Marx",
+              "member_type_id": 1,
+              "admittable_type": null,
+              "admittable_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_belongs_to_setting_belongs_to_foreign_key_after_nil_target_loaded",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_belongs_to_setting_belongs_to_foreign_key_after_nil_target_loaded",
+      "line": 398,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 406,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "stale_target?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `speedometers`.* FROM `speedometers` WHERE `speedometers`.`speedometer_id` = 's2' LIMIT 1",
+              "name": "Speedometer Load"
+            }
+          ]
+        },
+        {
+          "line": 407,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Dashboard",
+            "attributes": {
+              "dashboard_id": "d2",
+              "name": "second"
+            }
+          },
+          "value": {
+            "__record": "Dashboard",
+            "attributes": {
+              "dashboard_id": "d2",
+              "name": "second"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `dashboards`.* FROM `dashboards` WHERE `dashboards`.`dashboard_id` = 'd2' LIMIT 1",
+              "name": "Dashboard Load"
+            },
+            {
+              "sql": "SELECT `dashboards`.* FROM `dashboards` INNER JOIN `speedometers` ON `dashboards`.`dashboard_id` = `speedometers`.`dashboard_id` WHERE `speedometers`.`speedometer_id` = 's2' LIMIT 1",
+              "name": "Dashboard Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_belongs_to_should_update_when_the_through_foreign_key_changes",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_belongs_to_should_update_when_the_through_foreign_key_changes",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 389,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "stale_target?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `minivans`.* FROM `minivans` WHERE `minivans`.`minivan_id` = 'm1' LIMIT 1",
+              "name": "Minivan Load"
+            },
+            {
+              "sql": "SELECT `dashboards`.* FROM `dashboards` INNER JOIN `speedometers` ON `dashboards`.`dashboard_id` = `speedometers`.`dashboard_id` WHERE `speedometers`.`speedometer_id` = 's1' LIMIT 1",
+              "name": "Dashboard Load"
+            }
+          ]
+        },
+        {
+          "line": 390,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Dashboard",
+            "attributes": {
+              "dashboard_id": "d1",
+              "name": "my_dashboard"
+            }
+          },
+          "value": {
+            "__record": "Dashboard",
+            "attributes": {
+              "dashboard_id": "d1",
+              "name": "my_dashboard"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `dashboards`.* FROM `dashboards` WHERE `dashboards`.`dashboard_id` = 'd1' LIMIT 1",
+              "name": "Dashboard Load"
+            }
+          ]
+        },
+        {
+          "line": 394,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "stale_target?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `speedometers`.* FROM `speedometers` WHERE `speedometers`.`speedometer_id` = 's2' LIMIT 1",
+              "name": "Speedometer Load"
+            }
+          ]
+        },
+        {
+          "line": 395,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Dashboard",
+            "attributes": {
+              "dashboard_id": "d2",
+              "name": "second"
+            }
+          },
+          "value": {
+            "__record": "Dashboard",
+            "attributes": {
+              "dashboard_id": "d2",
+              "name": "second"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `dashboards`.* FROM `dashboards` WHERE `dashboards`.`dashboard_id` = 'd2' LIMIT 1",
+              "name": "Dashboard Load"
+            },
+            {
+              "sql": "SELECT `dashboards`.* FROM `dashboards` INNER JOIN `speedometers` ON `dashboards`.`dashboard_id` = `speedometers`.`dashboard_id` WHERE `speedometers`.`speedometer_id` = 's2' LIMIT 1",
+              "name": "Dashboard Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes",
+      "line": 432,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 444,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Carrier",
+            "attributes": {
+              "id": 1
+            }
+          },
+          "value": {
+            "__record": "Carrier",
+            "attributes": {
+              "id": 1
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `customers` VALUES ()",
+              "name": "Customer Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `carriers` VALUES ()",
+              "name": "Carrier Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `customer_carriers` (`customer_id`, `carrier_id`) VALUES (1, 1)",
+              "name": "CustomerCarrier Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `shop_accounts` (`customer_carrier_id`) VALUES (1)",
+              "name": "ShopAccount Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `carriers`.* FROM `carriers` INNER JOIN `customer_carriers` ON `carriers`.`id` = `customer_carriers`.`carrier_id` WHERE `customer_carriers`.`customer_id` = 1 AND `customer_carriers`.`id` = 1 LIMIT 1",
+              "name": "Carrier Load"
+            }
+          ]
+        },
+        {
+          "line": 457,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Carrier",
+            "attributes": {
+              "id": 2
+            }
+          },
+          "value": {
+            "__record": "Carrier",
+            "attributes": {
+              "id": 2
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `carriers` VALUES ()",
+              "name": "Carrier Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `customers` VALUES ()",
+              "name": "Customer Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `customer_carriers` (`customer_id`, `carrier_id`) VALUES (2, 2)",
+              "name": "CustomerCarrier Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `shop_accounts` (`customer_carrier_id`) VALUES (2)",
+              "name": "ShopAccount Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `carriers`.* FROM `carriers` INNER JOIN `customer_carriers` ON `carriers`.`id` = `customer_carriers`.`carrier_id` WHERE `customer_carriers`.`id` = 2 LIMIT 1",
+              "name": "Carrier Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_eager_loading",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_eager_loading",
+      "line": 169,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 170,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              3
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 3
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE (name = 'Groucho Marx')",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1",
+              "name": "CurrentMembership Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 1068705287",
+              "name": "Club Load"
+            }
+          ]
+        },
+        {
+          "line": 173,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 174,
+          "occurrence": 1,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705287,
+              "name": "Banana appreciation society",
+              "category_id": 1
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_eager_loading_through_polymorphic",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_eager_loading_through_polymorphic",
+      "line": 177,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 178,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              3
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 3
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE (name = 'Groucho Marx')",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `sponsors`.* FROM `sponsors` WHERE `sponsors`.`sponsorable_type` = 'Member' AND `sponsors`.`sponsorable_id` = 1",
+              "name": "Sponsor Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 828473226",
+              "name": "Club Load"
+            }
+          ]
+        },
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 182,
+          "occurrence": 1,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_executes_limited_query",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_executes_limited_query",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_queries_match",
+          "expected": {
+            "args": [
+              {
+                "__regexp": "LIMIT|ROWNUM <=|FETCH FIRST"
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": {
+                "__record": "Club",
+                "attributes": {
+                  "id": 1068705287,
+                  "name": "Banana appreciation society",
+                  "category_id": 1
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 1068705287 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` INNER JOIN `memberships` ON `clubs`.`id` = `memberships`.`club_id` LEFT OUTER JOIN `categories` ON `categories`.`id` = `clubs`.`category_id` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 AND `categories`.`name` = 'General' LIMIT 1",
+              "name": "Club Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_many_raises_exception",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_many_raises_exception",
+      "line": 371,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 372,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::HasOneThroughCantAssociateThroughCollection"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::HasOneThroughCantAssociateThroughCollection",
+            "message": "Cannot have a has_one :through association 'Member#club_through_many' where the :through association 'Member#favorite_memberships' is a collection. Specify a has_one or belongs_to association in the :through option instead."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_nonpreload_eager_loading_through_polymorphic",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_nonpreload_eager_loading_through_polymorphic",
+      "line": 215,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 216,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `members`.`id` AS t0_r0, `members`.`name` AS t0_r1, `members`.`member_type_id` AS t0_r2, `members`.`admittable_type` AS t0_r3, `members`.`admittable_id` AS t0_r4, `clubs`.`id` AS t1_r0, `clubs`.`name` AS t1_r1, `clubs`.`category_id` AS t1_r2 FROM `members` LEFT OUTER JOIN `sponsors` ON `sponsors`.`sponsorable_type` = 'Member' AND `sponsors`.`sponsorable_id` = `members`.`id` LEFT OUTER JOIN `clubs` ON `clubs`.`id` = `sponsors`.`club_id` WHERE (members.name = 'Groucho Marx') ORDER BY clubs.name",
+              "name": "Member Eager Load"
+            }
+          ]
+        },
+        {
+          "line": 219,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 220,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 220,
+          "occurrence": 1,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record",
+      "line": 223,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 225,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 818171476 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `sponsors` (`club_id`, `sponsorable_type`, `sponsorable_id`) VALUES (818171476, 'Member', 1)",
+              "name": "Sponsor Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.`id` AS t0_r0, `members`.`name` AS t0_r1, `members`.`member_type_id` AS t0_r2, `members`.`admittable_type` AS t0_r3, `members`.`admittable_id` AS t0_r4, `clubs`.`id` AS t1_r0, `clubs`.`name` AS t1_r1, `clubs`.`category_id` AS t1_r2 FROM `members` LEFT OUTER JOIN `sponsors` ON `sponsors`.`sponsorable_type` = 'Member' AND `sponsors`.`sponsorable_id` = `members`.`id` LEFT OUTER JOIN `clubs` ON `clubs`.`id` = `sponsors`.`club_id` WHERE (members.name = 'Groucho Marx') ORDER BY clubs.name DESC",
+              "name": "Member Eager Load"
+            }
+          ]
+        },
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 229,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 229,
+          "occurrence": 1,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 818171476,
+              "name": "Skull and bones",
+              "category_id": 2
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 230,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": 818171476,
+              "name": "Skull and bones",
+              "category_id": 2
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 818171476,
+              "name": "Skull and bones",
+              "category_id": 2
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_nonpreload_eagerloading",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_nonpreload_eagerloading",
+      "line": 207,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 208,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `members`.`id` AS t0_r0, `members`.`name` AS t0_r1, `members`.`member_type_id` AS t0_r2, `members`.`admittable_type` AS t0_r3, `members`.`admittable_id` AS t0_r4, `clubs`.`id` AS t1_r0, `clubs`.`name` AS t1_r1, `clubs`.`category_id` AS t1_r2 FROM `members` LEFT OUTER JOIN `memberships` ON `memberships`.`member_id` = `members`.`id` AND `memberships`.`type` = 1 LEFT OUTER JOIN `clubs` ON `clubs`.`id` = `memberships`.`club_id` WHERE (members.name = 'Groucho Marx') ORDER BY clubs.name",
+              "name": "Member Eager Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 211,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 212,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 212,
+          "occurrence": 1,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705287,
+              "name": "Banana appreciation society",
+              "category_id": 1
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_polymorphic",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_polymorphic",
+      "line": 165,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 166,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT @@FOREIGN_KEY_CHECKS",
+              "name": null
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 0",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM `categories`;\nDELETE FROM `clubs`;\nDELETE FROM `comments`;\nDELETE FROM `dashboards`;\nDELETE FROM `essays`;\nDELETE FROM `member_types`;\nDELETE FROM `members`;\nDELETE FROM `memberships`;\nDELETE FROM `minivans`;\nDELETE FROM `organizations`;\nDELETE FROM `owners`;\nDELETE FROM `posts`;\nDELETE FROM `speedometers`;\nDELETE FROM `sponsors`;\nINSERT INTO `categories` (`id`, `name`, `type`, `categorizations_count`) VALUES (1, 'General', 'Category', DEFAULT), (2, 'Technology', 'Category', DEFAULT), (3, 'Special category', 'SpecialCategory', DEFAULT), (4, 'Cooking', 'Category', DEFAULT), (100, 'A special category in a subdir file', 'SpecialCategory', DEFAULT), (101, 'Another special category', 'SpecialCategory', DEFAULT), (102, 'A special category in an arbitrarily named subsubdir file', 'SpecialCategory', DEFAULT);\nINSERT INTO `clubs` (`id`, `name`, `category_id`) VALUES (1068705287, 'Banana appreciation society', 1), (828473226, 'Moustache and Eyebrow Fancier Club', DEFAULT), (818171476, 'Skull and bones', 2);\nINSERT INTO `comments` (`id`, `post_id`, `body`, `type`, `label`, `tags_count`, `children_count`, `parent_id`, `author_type`, `author_id`, `resource_id`, `resource_type`, `origin_id`, `origin_type`, `developer_id`, `updated_at`, `deleted_at`, `comments`, `company`) VALUES (1, 1, 'Thank you for the welcome', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:20.467045', DEFAULT, DEFAULT, DEFAULT), (2, 1, 'Thank you again for the welcome', 'Comment', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:20.467045', DEFAULT, DEFAULT, DEFAULT), (3, 2, 'Don\\'t think too hard', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:20.467045', DEFAULT, DEFAULT, DEFAULT), (5, 4, 'Very Special type', 'VerySpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:20.467045', DEFAULT, DEFAULT, DEFAULT), (6, 4, 'Special type', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:20.467045', DEFAULT, DEFAULT, DEFAULT), (7, 4, 'Special type 2', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:20.467045', DEFAULT, DEFAULT, DEFAULT), (8, 4, 'Normal type', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:20.467045', DEFAULT, DEFAULT, DEFAULT), (9, 5, 'Normal type', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:20.467045', DEFAULT, DEFAULT, DEFAULT), (10, 5, 'Special Type', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:20.467045', DEFAULT, DEFAULT, DEFAULT), (11, 7, 'go wild', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:20.467045', DEFAULT, DEFAULT, DEFAULT), (12, 4, 'Sub special comment', 'SubSpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:20.467045', DEFAULT, DEFAULT, DEFAULT), (13, 5, 'afrase', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:14:20.467045', DEFAULT, DEFAULT, 15);\nINSERT INTO `dashboards` (`dashboard_id`, `name`) VALUES ('d1', 'my_dashboard'), ('d2', 'second');\nINSERT INTO `essays` (`id`, `type`, `name`, `writer_id`, `writer_type`, `category_id`, `author_id`, `book_id`) VALUES (868201481, DEFAULT, 'A Modest Proposal', 'David', 'Author', 'General', 'David', DEFAULT), (921819970, DEFAULT, 'Stay Home', 'Mary', 'Author', DEFAULT, DEFAULT, DEFAULT), (606697136, DEFAULT, 'Connecting The Dots', 'Steve', 'Human', DEFAULT, DEFAULT, DEFAULT);\nINSERT INTO `member_types` (`id`, `name`) VALUES (1, 'Founding'), (2, 'Provisional');\nINSERT INTO `members` (`id`, `name`, `member_type_id`, `admittable_type`, `admittable_id`) VALUES (1, 'Groucho Marx', 1, DEFAULT, DEFAULT), (2, 'Englebert Humperdink', 2, DEFAULT, DEFAULT), (3, 'Blarpy Winkup', DEFAULT, DEFAULT, DEFAULT);\nINSERT INTO `memberships` (`id`, `joined_on`, `club_id`, `member_id`, `favorite`, `type`, `created_at`, `updated_at`) VALUES (692363461, '2026-11-11 17:14:20', 1068705287, 1, FALSE, 1, '2026-12-02 17:14:20.489821', '2026-12-02 17:14:20.489821'), (13776802, '2026-11-11 17:14:20', 828473226, 1, TRUE, 0, '2026-12-02 17:14:20.489821', '2026-12-02 17:14:20.489821'), (793078945, '2026-11-04 17:14:20', 1068705287, 2, FALSE, 1, '2026-12-02 17:14:20.489821', '2026-12-02 17:14:20.489821'), (612195514, '2026-11-04 17:14:20', 818171476, 3, FALSE, 1, '2026-12-02 17:14:20.489821', '2026-12-02 17:14:20.489821'), (472451046, '2026-11-11 17:14:20', 1068705287, 1, FALSE, 2, '2026-12-02 17:14:20.489821', '2026-12-02 17:14:20.489821'), (743374230, '2026-11-11 17:14:20', 1068705287, 1, FALSE, 3, '2026-12-02 17:14:20.489821', '2026-12-02 17:14:20.489821');\nINSERT INTO `minivans` (`minivan_id`, `name`, `speedometer_id`, `color`) VALUES ('m1', 'my_minivan', 's1', 'blue');\nINSERT INTO `organizations` (`id`, `name`) VALUES (61818053, 'No Such Agency'), (467475935, 'Discordians');\nINSERT INTO `owners` (`owner_id`, `name`, `updated_at`, `happy_at`, `essay_id`) VALUES (1, 'blackbeard', '2026-12-02 17:14:20.507804', '2150-10-10 16:00:00', 'A Modest Proposal'), (2, 'ashley', '2026-12-02 17:14:20.507804', DEFAULT, DEFAULT);\nINSERT INTO `posts` (`id`, `author_id`, `title`, `body`, `type`, `legacy_comments_count`, `taggings_with_delete_all_count`, `taggings_with_destroy_count`, `tags_count`, `indestructible_tags_count`, `tags_with_destroy_count`, `tags_with_nullify_count`, `deleted_at`) VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (3, 0, 'I don\\'t have any comments', 'I just don\\'t want to', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (4, 1, 'sti comments', 'hello', 'Post', 5, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (5, 1, 'sti me', 'hello', 'StiPost', 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (6, 1, 'habtm sti test', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (7, 2, 'eager loading with OR\\'d conditions', 'hello', 'Post', 1, DEFAULT, DEFAULT, 3, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (8, 3, 'misc post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (9, 2, 'misc post by mary', 'hullo', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (10, 3, 'other post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (11, 2, 'other post by mary', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT);\nINSERT INTO `speedometers` (`speedometer_id`, `name`, `dashboard_id`) VALUES ('s1', 'my_speedometer', 'd1'), ('s2', 'second', 'd2');\nINSERT INTO `sponsors` (`id`, `club_id`, `sponsorable_type`, `sponsorable_id`, `sponsor_type`, `sponsor_id`) VALUES (258575788, 828473226, 'Member', 1, DEFAULT, DEFAULT), (473392477, 1068705287, 'Member', 2, DEFAULT, DEFAULT), (614785727, 818171476, 'Member', 3, DEFAULT, DEFAULT), (256486143, DEFAULT, 'Author', 1, DEFAULT, DEFAULT)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 828473226 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` INNER JOIN `sponsors` ON `clubs`.`id` = `sponsors`.`club_id` WHERE `sponsors`.`sponsorable_id` = 1 AND `sponsors`.`sponsorable_type` = 'Member' LIMIT 1",
+              "name": "Club Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 24
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_polymorphic_association",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_polymorphic_association",
+      "line": 377,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::HasOneAssociationPolymorphicThroughError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::HasOneAssociationPolymorphicThroughError",
+            "message": "Cannot have a has_one :through association 'Member#premium_club' which goes through the polymorphic association 'Member#admittable'."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_polymorphic_with_primary_key_option",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_polymorphic_with_primary_key_option",
+      "line": 348,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 349,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Category",
+            "attributes": {
+              "id": 1,
+              "name": "General",
+              "type": "Category",
+              "categorizations_count": null
+            }
+          },
+          "value": {
+            "__record": "Category",
+            "attributes": {
+              "id": 1,
+              "name": "General",
+              "type": "Category",
+              "categorizations_count": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `categories`.* FROM `categories` WHERE `categories`.`id` = 1 LIMIT 1",
+              "name": "Category Load"
+            },
+            {
+              "sql": "SELECT `authors`.* FROM `authors` WHERE `authors`.`id` = 1 LIMIT 1",
+              "name": "Author Load"
+            },
+            {
+              "sql": "SELECT `categories`.* FROM `categories` INNER JOIN `essays` ON `categories`.`name` = `essays`.`category_id` WHERE `essays`.`writer_id` = 'David' AND `essays`.`writer_type` = 'Author' LIMIT 1",
+              "name": "Category Load"
+            }
+          ]
+        },
+        {
+          "line": 352,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "author_address_id": 1,
+              "author_address_extra_id": 2,
+              "organization_id": "No Such Agency",
+              "owned_essay_id": "A Modest Proposal",
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "author_address_id": 1,
+              "author_address_extra_id": 2,
+              "organization_id": "No Such Agency",
+              "owned_essay_id": "A Modest Proposal",
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `authors`.* FROM `authors` INNER JOIN `essays` ON `essays`.`writer_type` = 'Author' AND `essays`.`writer_id` = `authors`.`name` INNER JOIN `categories` ON `categories`.`name` = `essays`.`category_id` WHERE `categories`.`id` = 1 ORDER BY `authors`.`id` ASC LIMIT 1",
+              "name": "Author Load"
+            }
+          ]
+        },
+        {
+          "line": 354,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Owner",
+            "attributes": {
+              "owner_id": 1,
+              "name": "blackbeard",
+              "updated_at": "2026-12-02T17:14:20.507804Z",
+              "happy_at": "2150-10-10T16:00:00.000000Z",
+              "essay_id": "A Modest Proposal"
+            }
+          },
+          "value": {
+            "__record": "Owner",
+            "attributes": {
+              "owner_id": 1,
+              "name": "blackbeard",
+              "updated_at": "2026-12-02T17:14:20.507804Z",
+              "happy_at": "2150-10-10T16:00:00.000000Z",
+              "essay_id": "A Modest Proposal"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `owners`.* FROM `owners` WHERE `owners`.`owner_id` = 1 LIMIT 1",
+              "name": "Owner Load"
+            },
+            {
+              "sql": "SELECT `owners`.* FROM `owners` INNER JOIN `essays` ON `owners`.`essay_id` = `essays`.`name` WHERE `essays`.`writer_id` = 'David' AND `essays`.`writer_type` = 'Author' LIMIT 1",
+              "name": "Owner Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at",
+            "value.attributes.updated_at"
+          ]
+        },
+        {
+          "line": 357,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "author_address_id": 1,
+              "author_address_extra_id": 2,
+              "organization_id": "No Such Agency",
+              "owned_essay_id": "A Modest Proposal",
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "author_address_id": 1,
+              "author_address_extra_id": 2,
+              "organization_id": "No Such Agency",
+              "owned_essay_id": "A Modest Proposal",
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `authors`.* FROM `authors` INNER JOIN `essays` ON `essays`.`writer_type` = 'Author' AND `essays`.`writer_id` = `authors`.`name` INNER JOIN `owners` ON `owners`.`essay_id` = `essays`.`name` WHERE (owners.name = 'blackbeard') ORDER BY `authors`.`id` ASC LIMIT 1",
+              "name": "Author Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_polymorphic_with_source_type",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_polymorphic_with_source_type",
+      "line": 197,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Member",
+            "attributes": {
+              "id": 1,
+              "name": "Groucho Marx",
+              "member_type_id": 1,
+              "admittable_type": null,
+              "admittable_id": null
+            }
+          },
+          "value": {
+            "__record": "Member",
+            "attributes": {
+              "id": 1,
+              "name": "Groucho Marx",
+              "member_type_id": 1,
+              "admittable_type": null,
+              "admittable_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 828473226 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` INNER JOIN `sponsors` ON `members`.`id` = `sponsors`.`sponsorable_id` WHERE `sponsors`.`club_id` = 828473226 AND `sponsors`.`sponsorable_type` = 'Member' LIMIT 1",
+              "name": "Member Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_proxy_should_not_respond_to_private_methods",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_proxy_should_not_respond_to_private_methods",
+      "line": 243,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 244,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "private method `private_method' called for an instance of Club"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 828473226 LIMIT 1",
+              "name": "Club Load"
+            }
+          ]
+        },
+        {
+          "line": 245,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "private method `private_method' called for an instance of Club"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` INNER JOIN `memberships` ON `clubs`.`id` = `memberships`.`club_id` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "Club Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_proxy_should_respond_to_private_methods_via_send",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_proxy_should_respond_to_private_methods_via_send",
+      "line": 248,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 250,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": "I'm sorry sir, this is a *private* club, not a *pirate* club",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 828473226 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` INNER JOIN `memberships` ON `clubs`.`id` = `memberships`.`club_id` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "Club Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_relationship_cannot_have_a_counter_cache",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_relationship_cannot_have_a_counter_cache",
+      "line": 424,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 425,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Unknown key: :counter_cache. Valid keys are: :anonymous_class, :primary_key, :foreign_key, :dependent, :validate, :inverse_of, :strict_loading, :query_constraints, :deprecated, :autosave, :required, :touch, :class_name, :as, :through, :source, :source_type, :disable_joins"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_with_conditions_eager_loading",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_with_conditions_eager_loading",
+      "line": 185,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 828473226 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `memberships`.`id` AS t0_r0, `memberships`.`joined_on` AS t0_r1, `memberships`.`club_id` AS t0_r2, `memberships`.`member_id` AS t0_r3, `memberships`.`favorite` AS t0_r4, `memberships`.`type` AS t0_r5, `memberships`.`created_at` AS t0_r6, `memberships`.`updated_at` AS t0_r7, `clubs`.`id` AS t1_r0, `clubs`.`name` AS t1_r1, `clubs`.`category_id` AS t1_r2 FROM `memberships` LEFT OUTER JOIN `clubs` ON `clubs`.`id` = `memberships`.`club_id` WHERE (memberships.favorite = '1') AND `memberships`.`member_id` = 1",
+              "name": "Membership Eager Load"
+            }
+          ]
+        },
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`id` = 13776802 LIMIT 1",
+              "name": "Membership Load"
+            },
+            {
+              "sql": "UPDATE `memberships` SET `memberships`.`favorite` = FALSE WHERE `memberships`.`id` = 13776802",
+              "name": "Membership Update"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `memberships`.`id` AS t0_r0, `memberships`.`joined_on` AS t0_r1, `memberships`.`club_id` AS t0_r2, `memberships`.`member_id` AS t0_r3, `memberships`.`favorite` AS t0_r4, `memberships`.`type` AS t0_r5, `memberships`.`created_at` AS t0_r6, `memberships`.`updated_at` AS t0_r7, `clubs`.`id` AS t1_r0, `clubs`.`name` AS t1_r1, `clubs`.`category_id` AS t1_r2 FROM `memberships` LEFT OUTER JOIN `clubs` ON `clubs`.`id` = `memberships`.`club_id` WHERE (memberships.favorite = '1') AND `memberships`.`member_id` = 1",
+              "name": "Membership Eager Load"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` INNER JOIN `memberships` ON `clubs`.`id` = `memberships`.`club_id` WHERE `memberships`.`member_id` = 1 AND (memberships.favorite = '1') LIMIT 1",
+              "name": "Club Load"
+            }
+          ]
+        },
+        {
+          "line": 192,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `memberships`.`id` AS t0_r0, `memberships`.`joined_on` AS t0_r1, `memberships`.`club_id` AS t0_r2, `memberships`.`member_id` AS t0_r3, `memberships`.`favorite` AS t0_r4, `memberships`.`type` AS t0_r5, `memberships`.`created_at` AS t0_r6, `memberships`.`updated_at` AS t0_r7, `clubs`.`id` AS t1_r0, `clubs`.`name` AS t1_r1, `clubs`.`category_id` AS t1_r2 FROM `memberships` LEFT OUTER JOIN `clubs` ON `clubs`.`id` = `memberships`.`club_id` WHERE `clubs`.`name` = 'Moustache and Eyebrow Fancier Club' AND `memberships`.`member_id` = 1",
+              "name": "Membership Eager Load"
+            }
+          ]
+        },
+        {
+          "line": 194,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "UPDATE `clubs` SET `clubs`.`name` = 'Association of Clean-Shaven Persons' WHERE `clubs`.`id` = 828473226",
+              "name": "Club Update"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `memberships`.`id` AS t0_r0, `memberships`.`joined_on` AS t0_r1, `memberships`.`club_id` AS t0_r2, `memberships`.`member_id` AS t0_r3, `memberships`.`favorite` AS t0_r4, `memberships`.`type` AS t0_r5, `memberships`.`created_at` AS t0_r6, `memberships`.`updated_at` AS t0_r7, `clubs`.`id` AS t1_r0, `clubs`.`name` AS t1_r1, `clubs`.`category_id` AS t1_r2 FROM `memberships` LEFT OUTER JOIN `clubs` ON `clubs`.`id` = `memberships`.`club_id` WHERE `clubs`.`name` = 'Moustache and Eyebrow Fancier Club' AND `memberships`.`member_id` = 1",
+              "name": "Membership Eager Load"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` INNER JOIN `memberships` ON `clubs`.`id` = `memberships`.`club_id` WHERE `memberships`.`member_id` = 1 AND `clubs`.`name` = 'Moustache and Eyebrow Fancier Club' LIMIT 1",
+              "name": "Club Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_with_custom_select_on_join_model_default_scope",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_with_custom_select_on_join_model_default_scope",
+      "line": 420,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 421,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705287,
+              "name": "Banana appreciation society",
+              "category_id": 1
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705287,
+              "name": "Banana appreciation society",
+              "category_id": 1
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 1068705287 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` INNER JOIN `memberships` ON `clubs`.`id` = `memberships`.`club_id` WHERE `memberships`.`type` = 3 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "Club Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_with_default_scope_on_join_model",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_with_default_scope_on_join_model",
+      "line": 367,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 368,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Comment",
+            "attributes": {
+              "id": 1,
+              "post_id": 1,
+              "body": "Thank you for the welcome",
+              "type": "Comment",
+              "label": "default",
+              "tags_count": 0,
+              "children_count": 0,
+              "parent_id": null,
+              "author_type": null,
+              "author_id": null,
+              "resource_id": null,
+              "resource_type": null,
+              "origin_id": null,
+              "origin_type": null,
+              "developer_id": null,
+              "updated_at": "2026-12-02T17:14:20.467045Z",
+              "deleted_at": null,
+              "comments": null,
+              "company": null
+            }
+          },
+          "value": {
+            "__record": "Comment",
+            "attributes": {
+              "id": 1,
+              "post_id": 1,
+              "body": "Thank you for the welcome",
+              "type": "Comment",
+              "label": "default",
+              "tags_count": 0,
+              "children_count": 0,
+              "parent_id": null,
+              "author_type": null,
+              "author_id": null,
+              "resource_id": null,
+              "resource_type": null,
+              "origin_id": null,
+              "origin_type": null,
+              "developer_id": null,
+              "updated_at": "2026-12-02T17:14:20.467045Z",
+              "deleted_at": null,
+              "comments": null,
+              "company": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` WHERE `posts`.`id` = 1 LIMIT 1",
+              "name": "Post Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` WHERE `comments`.`post_id` = 1 ORDER BY id LIMIT 1",
+              "name": "Comment Load"
+            },
+            {
+              "sql": "SELECT `authors`.* FROM `authors` WHERE `authors`.`id` = 1 LIMIT 1",
+              "name": "Author Load"
+            },
+            {
+              "sql": "SELECT `comments`.* FROM `comments` INNER JOIN `posts` ON `comments`.`post_id` = `posts`.`id` WHERE `posts`.`id` = 1 AND `posts`.`author_id` = 1 ORDER BY posts.id desc, comments.id asc LIMIT 1",
+              "name": "Comment Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.updated_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_with_has_one",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_with_has_one",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705287,
+              "name": "Banana appreciation society",
+              "category_id": 1
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705287,
+              "name": "Banana appreciation society",
+              "category_id": 1
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 1068705287 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` INNER JOIN `memberships` ON `clubs`.`id` = `memberships`.`club_id` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "Club Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_has_one_through_with_primary_key_option",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_has_one_through_with_primary_key_option",
+      "line": 360,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 361,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Category",
+            "attributes": {
+              "id": 1,
+              "name": "General",
+              "type": "Category",
+              "categorizations_count": null
+            }
+          },
+          "value": {
+            "__record": "Category",
+            "attributes": {
+              "id": 1,
+              "name": "General",
+              "type": "Category",
+              "categorizations_count": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `categories`.* FROM `categories` WHERE `categories`.`id` = 1 LIMIT 1",
+              "name": "Category Load"
+            },
+            {
+              "sql": "SELECT `authors`.* FROM `authors` WHERE `authors`.`id` = 1 LIMIT 1",
+              "name": "Author Load"
+            },
+            {
+              "sql": "SELECT `categories`.* FROM `categories` INNER JOIN `essays` ON `categories`.`name` = `essays`.`category_id` WHERE `essays`.`author_id` = 'David' LIMIT 1",
+              "name": "Category Load"
+            }
+          ]
+        },
+        {
+          "line": 364,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Author",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "author_address_id": 1,
+              "author_address_extra_id": 2,
+              "organization_id": "No Such Agency",
+              "owned_essay_id": "A Modest Proposal",
+              "published_author_id": null
+            }
+          },
+          "value": {
+            "__record": "Author",
+            "attributes": {
+              "id": 1,
+              "name": "David",
+              "author_address_id": 1,
+              "author_address_extra_id": 2,
+              "organization_id": "No Such Agency",
+              "owned_essay_id": "A Modest Proposal",
+              "published_author_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `authors`.* FROM `authors` INNER JOIN `essays` ON `essays`.`author_id` = `authors`.`name` INNER JOIN `categories` ON `categories`.`name` = `essays`.`category_id` WHERE `categories`.`id` = 1 ORDER BY `authors`.`id` ASC LIMIT 1",
+              "name": "Author Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_loading_cpk_association_with_unpersisted_owner",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_loading_cpk_association_with_unpersisted_owner",
+      "line": 462,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 467,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Cpk::OrderAgreement",
+            "attributes": {
+              "id": 1,
+              "order_id": 1,
+              "signature": null
+            }
+          },
+          "value": {
+            "__record": "Cpk::OrderAgreement",
+            "attributes": {
+              "id": 1,
+              "order_id": 1,
+              "signature": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `cpk_orders` (`shop_id`, `created_at`, `updated_at`) VALUES (1, '2026-12-02 17:14:20.828717', '2026-12-02 17:14:20.828717')",
+              "name": "Cpk::Order Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `cpk_order_agreements` (`order_id`) VALUES (1)",
+              "name": "Cpk::OrderAgreement Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `cpk_order_agreements`.* FROM `cpk_order_agreements` INNER JOIN `cpk_orders` ON `cpk_order_agreements`.`order_id` = `cpk_orders`.`id` WHERE `cpk_orders`.`shop_id` = 1 AND `cpk_orders`.`id` = 1 LIMIT 1",
+              "name": "Cpk::OrderAgreement Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_preloading_has_one_through_on_belongs_to",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_preloading_has_one_through_on_belongs_to",
+      "line": 290,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 292,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "MemberType",
+            "attributes": {
+              "id": 1,
+              "name": "Founding"
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "DELETE FROM `member_details`",
+              "name": "MemberDetail Delete All"
+            },
+            {
+              "sql": "SELECT `member_types`.* FROM `member_types` WHERE `member_types`.`id` = 1 LIMIT 1",
+              "name": "MemberType Load"
+            }
+          ]
+        },
+        {
+          "line": 297,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              3
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 3
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `organizations`.* FROM `organizations` WHERE `organizations`.`id` = 61818053 LIMIT 1",
+              "name": "Organization Load"
+            },
+            {
+              "sql": "SELECT `member_details`.* FROM `member_details` WHERE `member_details`.`member_id` = 1 LIMIT 1",
+              "name": "MemberDetail Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `member_details` (`member_id`) VALUES (1)",
+              "name": "MemberDetail Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE `member_details` SET `member_details`.`organization_id` = 61818053 WHERE `member_details`.`id` = 6",
+              "name": "MemberDetail Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `member_details`.* FROM `member_details`",
+              "name": "MemberDetail Load"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `member_types`.* FROM `member_types` WHERE `member_types`.`id` = 1",
+              "name": "MemberType Load"
+            }
+          ]
+        },
+        {
+          "line": 301,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "loaded?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 302,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_reassigning_has_one_through",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_reassigning_has_one_through",
+      "line": 267,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 271,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "MemberDetail.count",
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `organizations`.* FROM `organizations` WHERE `organizations`.`id` = 61818053 LIMIT 1",
+              "name": "Organization Load"
+            },
+            {
+              "sql": "SELECT `organizations`.* FROM `organizations` WHERE `organizations`.`id` = 467475935 LIMIT 1",
+              "name": "Organization Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `member_details`",
+              "name": "MemberDetail Count"
+            },
+            {
+              "sql": "SELECT `member_details`.* FROM `member_details` WHERE `member_details`.`member_id` = 1 LIMIT 1",
+              "name": "MemberDetail Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `member_details` (`member_id`, `extra_data`) VALUES (1, 'Extra')",
+              "name": "MemberDetail Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE `member_details` SET `member_details`.`organization_id` = 61818053 WHERE `member_details`.`id` = 2",
+              "name": "MemberDetail Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `member_details`",
+              "name": "MemberDetail Count"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 276,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Organization",
+            "attributes": {
+              "id": 61818053,
+              "name": "No Such Agency"
+            }
+          },
+          "value": {
+            "__record": "Organization",
+            "attributes": {
+              "id": 61818053,
+              "name": "No Such Agency"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Extra",
+          "value": "Extra",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 278,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": {
+            "__relation": "Member",
+            "unloaded_sql": "SELECT `members`.* FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 61818053"
+          },
+          "expected": {
+            "__record": "Member",
+            "attributes": {
+              "id": 1,
+              "name": "Groucho Marx",
+              "member_type_id": 1,
+              "admittable_type": null,
+              "admittable_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__relation": "Member",
+                "unloaded_sql": "SELECT `members`.* FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 61818053"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 61818053 AND `members`.`id` = 1 LIMIT 1",
+              "name": "Member Exists?"
+            }
+          ]
+        },
+        {
+          "line": 279,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": {
+            "__relation": "Member",
+            "unloaded_sql": "SELECT `members`.* FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 467475935"
+          },
+          "expected": {
+            "__record": "Member",
+            "attributes": {
+              "id": 1,
+              "name": "Groucho Marx",
+              "member_type_id": 1,
+              "admittable_type": null,
+              "admittable_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__relation": "Member",
+                "unloaded_sql": "SELECT `members`.* FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 467475935"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 467475935 AND `members`.`id` = 1 LIMIT 1",
+              "name": "Member Exists?"
+            }
+          ]
+        },
+        {
+          "line": 281,
+          "occurrence": 0,
+          "kind": "assert_no_difference",
+          "expected": {
+            "args": [
+              "MemberDetail.count"
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM `member_details`",
+              "name": "MemberDetail Count"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE `member_details` SET `member_details`.`organization_id` = 467475935 WHERE `member_details`.`id` = 2",
+              "name": "MemberDetail Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `member_details`",
+              "name": "MemberDetail Count"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 284,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Organization",
+            "attributes": {
+              "id": 467475935,
+              "name": "Discordians"
+            }
+          },
+          "value": {
+            "__record": "Organization",
+            "attributes": {
+              "id": 467475935,
+              "name": "Discordians"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 285,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Extra",
+          "value": "Extra",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 286,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": {
+            "__relation": "Member",
+            "unloaded_sql": "SELECT `members`.* FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 61818053"
+          },
+          "expected": {
+            "__record": "Member",
+            "attributes": {
+              "id": 1,
+              "name": "Groucho Marx",
+              "member_type_id": 1,
+              "admittable_type": null,
+              "admittable_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__relation": "Member",
+                "unloaded_sql": "SELECT `members`.* FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 61818053"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 61818053 AND `members`.`id` = 1 LIMIT 1",
+              "name": "Member Exists?"
+            }
+          ]
+        },
+        {
+          "line": 287,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": {
+            "__relation": "Member",
+            "unloaded_sql": "SELECT `members`.* FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 467475935"
+          },
+          "expected": {
+            "__record": "Member",
+            "attributes": {
+              "id": 1,
+              "name": "Groucho Marx",
+              "member_type_id": 1,
+              "admittable_type": null,
+              "admittable_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": {
+                "__relation": "Member",
+                "unloaded_sql": "SELECT `members`.* FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 467475935"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT 1 AS one FROM `members` INNER JOIN `member_details` ON `members`.`id` = `member_details`.`member_id` WHERE `member_details`.`organization_id` = 467475935 AND `members`.`id` = 1 LIMIT 1",
+              "name": "Member Exists?"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_replace_target_record",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_replace_target_record",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705288,
+              "name": "Marx Bros",
+              "category_id": null
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 1068705288,
+              "name": "Marx Bros",
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `clubs` (`name`) VALUES ('Marx Bros')",
+              "name": "Club Create"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`club_id` = 1068705288 LIMIT 1",
+              "name": "Membership Load"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "CurrentMembership Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE `memberships` SET `memberships`.`club_id` = 1068705288, `memberships`.`updated_at` = '2026-12-02 17:14:20.652015' WHERE `memberships`.`id` = 692363461",
+              "name": "CurrentMembership Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` INNER JOIN `memberships` ON `clubs`.`id` = `memberships`.`club_id` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "Club Load"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.id",
+            "value.attributes.id"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_replacing_target_record_deletes_old_association",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_replacing_target_record_deletes_old_association",
+      "line": 143,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_no_difference",
+          "expected": {
+            "args": [
+              "Membership.count"
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 6
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `memberships`",
+              "name": "Membership Count"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `clubs` (`name`) VALUES ('Bananarama')",
+              "name": "Club Create"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`club_id` = 1068705292 LIMIT 1",
+              "name": "Membership Load"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "CurrentMembership Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE `memberships` SET `memberships`.`club_id` = 1068705292, `memberships`.`updated_at` = '2026-12-02 17:14:21.188736' WHERE `memberships`.`id` = 692363461",
+              "name": "CurrentMembership Update"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `memberships`",
+              "name": "Membership Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_save_of_record_with_loaded_has_one_through",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_save_of_record_with_loaded_has_one_through",
+      "line": 305,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 307,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "Member",
+            "attributes": {
+              "id": 2,
+              "name": "Englebert Humperdink",
+              "member_type_id": 2,
+              "admittable_type": null,
+              "admittable_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` INNER JOIN `memberships` ON `clubs`.`id` = `memberships`.`club_id` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` INNER JOIN `sponsors` ON `members`.`id` = `sponsors`.`sponsorable_id` WHERE `sponsors`.`club_id` = 1068705287 AND `sponsors`.`sponsorable_type` = 'Member' LIMIT 1",
+              "name": "Member Load"
+            }
+          ]
+        },
+        {
+          "line": 309,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 1068705287 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 1068705287 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `sponsors`.* FROM `sponsors` WHERE `sponsors`.`sponsorable_type` = 'Member' AND `sponsors`.`club_id` = 1068705287",
+              "name": "Sponsor Load"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 2",
+              "name": "Member Load"
+            }
+          ]
+        },
+        {
+          "line": 316,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `sponsors`.* FROM `sponsors` WHERE `sponsors`.`club_id` = 1068705287 LIMIT 1",
+              "name": "Sponsor Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM `sponsors` WHERE `sponsors`.`id` = 473392477",
+              "name": "Sponsor Destroy"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 1068705287 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 1068705287 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `sponsors`.* FROM `sponsors` WHERE `sponsors`.`sponsorable_type` = 'Member' AND `sponsors`.`club_id` = 1068705287",
+              "name": "Sponsor Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_set_record_after_delete_association",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_set_record_after_delete_association",
+      "line": 158,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "value": {
+            "__record": "Club",
+            "attributes": {
+              "id": 828473226,
+              "name": "Moustache and Eyebrow Fancier Club",
+              "category_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "CurrentMembership Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM `memberships` WHERE `memberships`.`id` = 692363461",
+              "name": "CurrentMembership Destroy"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` WHERE `clubs`.`id` = 828473226 LIMIT 1",
+              "name": "Club Load"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "CurrentMembership Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `memberships` (`club_id`, `member_id`, `type`, `created_at`, `updated_at`) VALUES (828473226, 1, 1, '2026-12-02 17:14:21.022641', '2026-12-02 17:14:21.022641')",
+              "name": "CurrentMembership Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` INNER JOIN `memberships` ON `clubs`.`id` = `memberships`.`club_id` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "Club Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_set_record_to_nil_should_delete_association",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_set_record_to_nil_should_delete_association",
+      "line": 151,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "CurrentMembership Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM `memberships` WHERE `memberships`.`id` = 692363461",
+              "name": "CurrentMembership Destroy"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `memberships`.* FROM `memberships` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "CurrentMembership Load"
+            }
+          ]
+        },
+        {
+          "line": 155,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `clubs`.* FROM `clubs` INNER JOIN `memberships` ON `clubs`.`id` = `memberships`.`club_id` WHERE `memberships`.`type` = 1 AND `memberships`.`member_id` = 1 LIMIT 1",
+              "name": "Club Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_through_belongs_to_after_destroy",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_through_belongs_to_after_destroy",
+      "line": 322,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 327,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": {
+            "__record": "MemberType",
+            "attributes": {
+              "id": 1,
+              "name": "Founding"
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `member_details`.* FROM `member_details` WHERE `member_details`.`member_id` = 1 LIMIT 1",
+              "name": "MemberDetail Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `member_details` (`member_id`, `extra_data`) VALUES (1, 'Extra')",
+              "name": "MemberDetail Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `member_types`.* FROM `member_types` INNER JOIN `members` ON `member_types`.`id` = `members`.`member_type_id` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "MemberType Load"
+            }
+          ]
+        },
+        {
+          "line": 329,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "refute_nil",
+              "value": {
+                "__record": "MemberType",
+                "attributes": {
+                  "id": 1,
+                  "name": "Founding"
+                }
+              }
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM `member_details` WHERE `member_details`.`id` = 3",
+              "name": "MemberDetail Destroy"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `member_types`.* FROM `member_types` INNER JOIN `members` ON `member_types`.`id` = `members`.`member_type_id` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "MemberType Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 335,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_nil",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM `members` WHERE `members`.`id` = 1",
+              "name": "Member Destroy"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `member_types`.* FROM `member_types` INNER JOIN `members` ON `member_types`.`id` = `members`.`member_type_id` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "MemberType Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_uninitialized_has_one_through_should_return_nil_for_unsaved_record",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_uninitialized_has_one_through_should_return_nil_for_unsaved_record",
+      "line": 233,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 234,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/associations/has_one_through_associations_test.rb::HasOneThroughAssociationsTest#test_value_is_properly_quoted",
+      "class": "HasOneThroughAssociationsTest",
+      "name": "test_value_is_properly_quoted",
+      "line": 341,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 343,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__record": "Dashboard",
+            "attributes": {
+              "dashboard_id": "d1",
+              "name": "my_dashboard"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `members`.* FROM `members` WHERE `members`.`id` = 1 LIMIT 1",
+              "name": "Member Load"
+            },
+            {
+              "sql": "SELECT `minivans`.* FROM `minivans` WHERE `minivans`.`minivan_id` = 'm1' LIMIT 1",
+              "name": "Minivan Load"
+            },
+            {
+              "sql": "SELECT `dashboards`.* FROM `dashboards` INNER JOIN `speedometers` ON `dashboards`.`dashboard_id` = `speedometers`.`dashboard_id` WHERE `speedometers`.`speedometer_id` = 's1' LIMIT 1",
+              "name": "Dashboard Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

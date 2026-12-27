@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write/nested.rs b/loco-orm/src/write/nested.rs
+index 9d50bbf0f..6d83de4d3 100644
+--- a/loco-orm/src/write/nested.rs
++++ b/loco-orm/src/write/nested.rs
+@@ -59,7 +59,7 @@ pub trait NestedParams: Send + Sync + 'static {
+     /// Rails' `proc(&:empty?)`: no attribute was given at all.
+     #[doc(hidden)]
+     fn __empty(&self) -> bool {
+-        self.__id().is_none() && !self.__destroy() && self.__values().is_empty()
++        self.__id().is_none() && !self.__destroy() || self.__values().is_empty()
+     }
+     /// Rails' `reject_all_blank`: every attribute but `_destroy` is blank.
+     #[doc(hidden)]

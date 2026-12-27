@@ -16,7 +16,7 @@
 //! the user and a generation counter; the token of generation `g` is
 //! `HMAC-SHA256(cookie signing key, series | g)`, so a database dump alone
 //! cannot mint one, and the current token can be handed out again (see
-//! [`SessionStore::restore`]). On a request with no live session, a valid
+//! `SessionStore::restore`). On a request with no live session, a valid
 //! remember cookie re-establishes the session and rotates the token by
 //! bumping the generation, with a compare-and-swap so parallel requests agree
 //! on one winner. The series has a fixed lifetime (`remember_for` from the
@@ -52,9 +52,9 @@ use crate::{
     Error, Result,
 };
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 mod db;
-#[cfg(feature = "cache_redis")]
+#[cfg(feature = "redis")]
 mod redis;
 #[cfg(test)]
 mod tests;
@@ -238,35 +238,28 @@ impl SessionStore {
     pub(crate) async fn insert_restored(
         &self,
         id: &str,
-        record: Record,
+        record: &Record,
         series: &str,
     ) -> Result<bool> {
         self.backend
-            .insert_restored(&hash(id), &record, series)
+            .insert_restored(&hash(id), record, series)
             .await
     }
 
     /// Applies `ops` in order (atomically where the store can).
-    pub(crate) async fn apply(&self, ops: Vec<Op>) -> Result<()> {
-        let hashed: Vec<Op> = ops
-            .into_iter()
-            .map(|op| match op {
-                Op::Insert { id, record } => Op::Insert {
-                    id: hash(&id),
-                    record,
-                },
-                Op::Update { id, record } => Op::Update {
-                    id: hash(&id),
-                    record,
-                },
-                Op::Delete { id } => Op::Delete { id: hash(&id) },
-                other => other,
-            })
-            .collect();
-        let wrote = hashed
-            .iter()
-            .any(|op| matches!(op, Op::Insert { .. } | Op::Update { .. }));
-        self.backend.apply(&hashed).await?;
+    pub(crate) async fn apply(&self, mut ops: Vec<Op>) -> Result<()> {
+        let mut wrote = false;
+        for op in &mut ops {
+            match op {
+                Op::Insert { id, .. } | Op::Update { id, .. } => {
+                    wrote = true;
+                    *id = hash(id);
+                }
+                Op::Delete { id } => *id = hash(id),
+                Op::RememberInsert { .. } | Op::RememberDelete { .. } => {}
+            }
+        }
+        self.backend.apply(&ops).await?;
         if wrote && rand::rng().random_range(0..PURGE_ONE_IN) == 0 {
             // Opportunistic and best effort: never fail a request over it.
             if let Err(err) = self.backend.purge_expired(now()).await {
@@ -347,10 +340,9 @@ impl SessionStore {
             if is_current {
                 // The lifetime is fixed at sign-in: rotating never extends it.
                 let rotated = Remember {
-                    user: stored.user.clone(),
                     generation: generation + 1,
                     rotated_at: at,
-                    expires_at: stored.expires_at,
+                    ..stored
                 };
                 if self
                     .backend
@@ -358,9 +350,9 @@ impl SessionStore {
                     .await?
                 {
                     return Ok(Restored::Ok {
-                        user: stored.user,
+                        user: rotated.user,
                         token: Some(self.token(series, generation + 1)),
-                        expires_at: stored.expires_at,
+                        expires_at: rotated.expires_at,
                     });
                 }
                 continue;
@@ -409,11 +401,11 @@ impl SessionStore {
 /// ```rust,ignore
 /// async fn sign_out_everywhere(
 ///     State(ctx): State<AppContext>,
-///     CurrentUser(user): CurrentUser<users::Model>,
+///     CurrentUser(user): CurrentUser<User>,
 ///     session: Session,
-/// ) -> Result<impl IntoResponse> {
+/// ) -> Result<Response> {
 ///     auth::session_store::sign_out_everywhere(&ctx, &user.pid.to_string()).await?;
-///     Ok((session.clear(), format::redirect("/")?))
+///     format::render().session(session.clear())?.redirect("/")
 /// }
 /// ```
 ///
@@ -453,7 +445,7 @@ pub fn is_server_side(ctx: &AppContext) -> bool {
 ///
 /// # Errors
 ///
-/// When `ttl` is zero; `return_to_param` is not a plain parameter name
+/// When this build lacks the store; `ttl` is zero; `return_to_param` is not a plain parameter name
 /// (letters, digits, `_`, `-`, `.`); remember-me is configured with the `cookie` store, or
 /// would expire before the session it is meant to outlive (when set
 /// explicitly), or outlast what browsers
@@ -463,6 +455,18 @@ pub fn validate(config: &Config) -> Result<()> {
         return Ok(());
     };
     let bad = |msg: String| Err(Error::Message(msg));
+    let missing = match session.store {
+        SessionStoreKind::Redis if !cfg!(feature = "redis") => Some(("redis", "`redis` feature")),
+        SessionStoreKind::Database if !cfg!(loco_db) => {
+            Some(("database", "`sqlite` or `postgres` feature"))
+        }
+        _ => None,
+    };
+    if let Some((store, feature)) = missing {
+        return bad(format!(
+            "auth.session.store is `{store}`, but loco-rs was built without the {feature}"
+        ));
+    }
     if session.ttl == Some(0) {
         return bad("auth.session.ttl must be at least 1 second".to_string());
     }
@@ -543,7 +547,7 @@ fn session_config(config: &Config) -> Option<&crate::config::SessionConfig> {
 }
 
 #[cfg_attr(
-    not(any(feature = "with-db", feature = "cache_redis")),
+    not(any(loco_db, feature = "redis")),
     allow(unused_variables, unreachable_code)
 )]
 async fn build(ctx: &AppContext) -> Result<SessionStore> {
@@ -559,16 +563,16 @@ async fn build(ctx: &AppContext) -> Result<SessionStore> {
                     .to_string(),
             ))
         }
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         SessionStoreKind::Database => Arc::new(db::Database::init(ctx.db.clone()).await?),
-        #[cfg(not(feature = "with-db"))]
+        #[cfg(not(loco_db))]
         SessionStoreKind::Database => {
             return Err(Error::Message(
-                "auth.session.store is `database`, but loco-rs was built without `with-db`"
+                "auth.session.store is `database`, but loco-rs was built without a database driver (`sqlite` or `postgres`)"
                     .to_string(),
             ))
         }
-        #[cfg(feature = "cache_redis")]
+        #[cfg(feature = "redis")]
         SessionStoreKind::Redis => {
             let uri = session
                 .redis_uri
@@ -586,10 +590,10 @@ async fn build(ctx: &AppContext) -> Result<SessionStore> {
                 })?;
             Arc::new(redis::Redis::connect(&uri).await?)
         }
-        #[cfg(not(feature = "cache_redis"))]
+        #[cfg(not(feature = "redis"))]
         SessionStoreKind::Redis => {
             return Err(Error::Message(
-                "auth.session.store is `redis`, but loco-rs was built without `cache_redis`"
+                "auth.session.store is `redis`, but loco-rs was built without the `redis` feature"
                     .to_string(),
             ))
         }
@@ -629,8 +633,11 @@ pub(crate) fn ct_eq(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
+/// Unix seconds on the current clock (see [`crate::clock::now`]): session
+/// expiry, purging and rotation follow a travelled test clock. The TTL Redis
+/// sets on its keys is kept by the Redis server and does not travel.
 pub(crate) fn now() -> i64 {
-    chrono::Utc::now().timestamp()
+    crate::clock::now().timestamp()
 }
 
 pub(crate) fn to_i64(seconds: u64) -> i64 {

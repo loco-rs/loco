@@ -2,10 +2,9 @@
 //! are not Rust.
 //!
 //! **This checks syntax, not types.** It will not tell you a snippet calls a
-//! method that no longer exists — for that a block would have to compile
-//! inside a real app, since almost every snippet names app-local types
-//! (`Model`, `App`, `posts::Entity`) that do not exist in `loco-rs`. What it
-//! does catch is the failure mode that actually shows up in a docs tree this
+//! method that no longer exists: `docs-snippets` compiles the blocks in a new
+//! app for that, and takes minutes. What this catches in a second is the
+//! failure mode that actually shows up in a docs tree this
 //! size: a snippet truncated mid-expression, an unbalanced brace from an
 //! edit, a paste that lost its first line. Those render fine and are wrong.
 //!
@@ -39,7 +38,7 @@ const DOCS_DIR: &str = "website/src/content/docs";
 /// type from the user's app rather than from `loco-rs` — are never even
 /// parsed, so this is the only thing standing between them and a truncated
 /// snippet in the published API docs.
-const RUST_DIRS: &[&str] = &["src", "loco-gen/src", "loco-new/src"];
+const RUST_DIRS: &[&str] = &["src", "facade", "loco-gen/src", "loco-new/src"];
 /// The agent skill. Its whole purpose is to stop coding agents inventing Loco
 /// that does not exist, so a snippet in it that is not even valid Rust would
 /// actively teach the thing it was written to prevent. Nothing else checks

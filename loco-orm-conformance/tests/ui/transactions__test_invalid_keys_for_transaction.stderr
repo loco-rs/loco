@@ -1,0 +1,5 @@
+error[E0599]: no method named `nested` found for struct `TxOptions` in the current scope
+  --> tests/ui/transactions__test_invalid_keys_for_transaction.rs:10:26
+   |
+10 |         TxOptions::new().nested(true),
+   |                          ^^^^^^ method not found in `TxOptions`

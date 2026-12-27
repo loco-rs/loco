@@ -1,0 +1,5 @@
+error[E0599]: no method named `bogus` found for mutable reference `&mut ColumnBuilder` in the current scope
+  --> tests/ui/mig_migration__compatibility__test_options_are_not_validated.rs:10:26
+   |
+10 |         t.string("name").bogus(true);
+   |                          ^^^^^ method not found in `&mut ColumnBuilder`

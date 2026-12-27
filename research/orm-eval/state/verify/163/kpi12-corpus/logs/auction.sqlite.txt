@@ -1,0 +1,14 @@
+ok   A01
+ok   A02
+ok   A03
+ok   A04
+ok   A05
+ok   A06
+ok   A07
+ok   A08
+ok   A09
+ok   A10
+ok   R01
+ok   R02
+ok   R03
+auction: 13 steps, 0 differences

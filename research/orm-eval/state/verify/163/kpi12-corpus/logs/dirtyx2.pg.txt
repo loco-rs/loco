@@ -1,0 +1,19 @@
+ok   D01
+ok   D02
+ok   D03
+ok   D04
+ok   D05
+ok   D06
+ok   D07
+ok   D08
+ok   D09
+ok   D10
+ok   D11
+ok   D12
+ok   D13
+ok   D14
+ok   D15
+ok   D16
+ok   D17
+ok   D18
+dirtyx2: 18 steps, 0 differences

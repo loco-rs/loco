@@ -1,0 +1,10 @@
+ok   E01
+ok   E02
+ok   E03
+ok   E04
+DIFF E05
+  loco: {"details":{"email":[{"error":"blank"}]},"full_messages":["Email can't be blank"],"messages":{"email":["can't be blank"]},"valid":false}
+  ar:   {"details":{"handle":[{"error":"invalid","value":"x"}],"name":[{"count":3,"error":"too_short"}],"role":[{"error":"inclusion","value":"boss"}]},"full_messages":["Name needs 3 chars, not ab","Role boss is not a role","Handle Handle is not an address"],"messages":{"handle":["Handle is not an address"],"name":["needs 3 chars, not ab"],"role":["boss is not a role"]},"valid":false}
+ok   E06
+ok   E07
+errorsapi: 7 steps, 1 differences

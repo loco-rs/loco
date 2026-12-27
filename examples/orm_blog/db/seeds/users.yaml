@@ -1,0 +1,17 @@
+---
+- id: 1
+  pid: "00000000-0000-0000-0000-000000000001"
+  email: ada@example.com
+  password: "$argon2id$v=19$m=19456,t=2,p=1$ETQBx4rTgNAZhSaeYZKOZg$eYTdH26CRT6nUJtacLDEboP0li6xUwUF/q5nSlQ8uuc"
+  api_key: lo-00000000-0000-0000-0000-000000000065
+  name: Ada
+  created_at: "2023-11-12T12:34:56Z"
+  updated_at: "2023-11-12T12:34:56Z"
+- id: 2
+  pid: "00000000-0000-0000-0000-000000000002"
+  email: grace@example.com
+  password: "$argon2id$v=19$m=19456,t=2,p=1$ETQBx4rTgNAZhSaeYZKOZg$eYTdH26CRT6nUJtacLDEboP0li6xUwUF/q5nSlQ8uuc"
+  api_key: lo-00000000-0000-0000-0000-000000000066
+  name: Grace
+  created_at: "2023-11-12T12:34:56Z"
+  updated_at: "2023-11-12T12:34:56Z"

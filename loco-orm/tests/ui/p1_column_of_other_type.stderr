@@ -1,0 +1,19 @@
+error[E0277]: column `post::__names::votes` is `i32`; it cannot be compared with `loco_orm::col::Col<Post, post::__names::title, 0, 2>`
+ --> tests/ui/p1_column_of_other_type.rs:5:25
+  |
+5 |     let _ = Post::votes.eq(Post::title);
+  |                         ^^ expected `i32` or an expression of that type
+  |
+  = help: the trait `loco_orm::col::ColOrdered<post::__names::votes, i32, loco_orm::col::Col<Post, post::__names::votes, 0, 4>, _, _>` is not implemented for `loco_orm::col::Col<Post, post::__names::title, 0, 2>`
+note: required by a bound in `loco_orm::col::Col::<M, L, G, J>::eq`
+ --> src/col.rs
+  |
+  |             V: ColOrdered<L, <Self as IntoExpr>::Type, Self, W, O>,
+  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Col::<M, L, G, J>::eq`
+...
+  |     cmp_methods!(eq Eq, ne Ne, gt Gt, ge Ge, lt Lt, le Le);
+  |     ------------------------------------------------------
+  |     |            |
+  |     |            required by a bound in this associated function
+  |     in this macro invocation
+  = note: this error originates in the macro `cmp_methods` (in Nightly builds, run with -Z macro-backtrace for more info)

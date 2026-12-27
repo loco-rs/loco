@@ -1,0 +1,10 @@
+{
+  "b1_find_by_pk": 78.4530879,
+  "b2_list_100": 222.156566,
+  "b3_insert": 184.1976536,
+  "b4_update_one_column": 163.95816059999999,
+  "b5_eager_100_users_posts": 1303.39941,
+  "backend": "postgres",
+  "orm": "sqlx 0.9.1 (raw SQL, query_as + FromRow)",
+  "unit": "us/op (median of 5 runs)"
+}

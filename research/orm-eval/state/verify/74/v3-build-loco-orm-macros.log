@@ -1,0 +1,24 @@
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+warning: unused variable: `record_check_in`
+    --> loco-orm-macros/src/lib.rs:6324:14
+     |
+6324 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `shape_check_in`
+    --> loco-orm-macros/src/lib.rs:6324:31
+     |
+6324 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+
+warning: unused variable: `morph`
+    --> loco-orm-macros/src/lib.rs:7204:37
+     |
+7204 |             if let FieldKind::Morph(morph) = &field.kind {
+     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+
+warning: `loco-orm-macros` (lib test) generated 3 warnings (run `cargo fix --lib -p loco-orm-macros --tests` to apply 3 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 4.75s
+  Executable unittests src/lib.rs (target/debug/deps/loco_orm_macros-53e0fd8b3bad0f21)

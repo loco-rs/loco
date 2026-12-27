@@ -1,0 +1,18 @@
+error[E0277]: comparison of `i32` with `&str` failed
+ --> tests/ui/xv_comparison_types.rs:4:1
+  |
+4 | #[model(table_name = "xv_notes")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Comparable<&str>` is not implemented for `i32`
+  |
+  = help: `i32` implements trait `Comparable<B>`:
+            Comparable<f32>
+            Comparable<f64>
+            Comparable<i16>
+            Comparable<i64>
+            Comparable<loco_orm::Decimal>
+note: required by a bound in `loco_orm::validate::comparison`
+ --> src/validate/comparison.rs
+  |
+  | pub fn comparison<T: Comparable<B>, B>(
+  |                      ^^^^^^^^^^^^^ required by this bound in `comparison`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

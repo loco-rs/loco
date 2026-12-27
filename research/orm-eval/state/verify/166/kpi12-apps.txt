@@ -1,0 +1,405 @@
+warning: unused imports: `Csv`, `Options`, and `Yaml`
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:12:21
+   |
+12 | use crate::schema::{Csv, Map, Options, Profile, Raw, Settings, Yaml};
+   |                     ^^^       ^^^^^^^                          ^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `COLOR` is never used
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:28:7
+   |
+28 | const COLOR: Key<Profile, Settings, Option<String>> =
+   |       ^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `parsed` is never used
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:49:4
+   |
+49 | fn parsed(text: &Option<String>) -> Value {
+   |    ^^^^^^
+
+warning: variable does not need to be mutable
+  --> loco-orm-corpus/apps/schemadumpx/src/../gen.rs:15:9
+   |
+15 |     let mut tx = conn.begin().await?;
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+   |
+   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `avg_decimal`, `avg_distinct_decimal`, `avg`, `coalesce`, `length`, `max`, `min`, and `upper`
+ --> loco-orm-corpus/apps/calcx3/src/steps.rs:8:5
+  |
+8 |     avg, avg_decimal, avg_distinct_decimal, coalesce, count, count_distinct, count_of, length, max,
+  |     ^^^  ^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^                                   ^^^^^^  ^^^
+9 |     min, sum, upper,
+  |     ^^^       ^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `grouped` is never used
+  --> loco-orm-corpus/apps/calcx3/src/steps.rs:82:4
+   |
+82 | fn grouped(mut rows: Vec<(Vec<Value>, Value)>) -> Value {
+   |    ^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `key` is never used
+   --> loco-orm-corpus/apps/calcx3/src/steps.rs:100:4
+    |
+100 | fn key<T: serde::Serialize>(v: &T) -> Value {
+    |    ^^^
+
+warning: function `na` is never used
+  --> loco-orm-corpus/apps/storex/src/steps.rs:28:4
+   |
+28 | fn na(why: &str) -> Value {
+   |    ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `loco_orm::sql::*`
+ --> loco-orm-corpus/apps/polymorphicx3/src/steps.rs:7:5
+  |
+7 | use loco_orm::sql::*;
+  |     ^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `c`
+   --> loco-orm-corpus/apps/dirtyx2/src/steps.rs:486:15
+    |
+486 |         .map(|c| json!([Value::Null, 1]));
+    |               ^ help: if this is intentional, prefix it with an underscore: `_c`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `price_of` is never used
+  --> loco-orm-corpus/apps/decimalx/src/steps.rs:86:4
+   |
+86 | fn price_of(price: Option<Decimal>) -> Option<Decimal> {
+   |    ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `rate_of` is never used
+  --> loco-orm-corpus/apps/decimalx/src/steps.rs:96:4
+   |
+96 | fn rate_of(rate: Option<Decimal>) -> Option<Decimal> {
+   |    ^^^^^^^
+
+warning: unused variable: `made`
+   --> loco-orm-corpus/qgen/loco/main.rs:242:50
+    |
+242 |               pub async fn create<E>(vals: &Value, made: &HashMap<u64, i64>, db: &E) -> Res<i64>
+    |                                                    ^^^^
+...
+766 | / tables! {
+767 | |     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": po...
+768 | |     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ...
+769 | |     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one, "pos...
+770 | | }
+    | |_- in this macro invocation
+    |
+help: `made` is captured in macro and introduced a unused variable
+   --> loco-orm-corpus/qgen/loco/main.rs:242:50
+    |
+242 |               pub async fn create<E>(vals: &Value, made: &HashMap<u64, i64>, db: &E) -> Res<i64>
+    |                                                    ^^^^
+...
+766 | / tables! {
+767 | |     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": po...
+768 | |     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ...
+769 | |     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one, "pos...
+770 | | }
+    | |_- in this macro invocation
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+    = note: this warning originates in the macro `tables` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unused variable: `v`
+   --> loco-orm-corpus/qgen/loco/main.rs:245:68
+    |
+245 |                   $( let n = match vals.get(stringify!($col)) { Some(v) => set_arm!(n, $model, $col, $kind, v, made)?, None => n }; )*
+    |                                                                      ^
+...
+766 | / tables! {
+767 | |     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": po...
+768 | |     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ...
+769 | |     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one, "pos...
+770 | | }
+    | |_- in this macro invocation
+    |
+help: `v` is captured in macro and introduced a unused variable
+   --> loco-orm-corpus/qgen/loco/main.rs:245:68
+    |
+245 |                   $( let n = match vals.get(stringify!($col)) { Some(v) => set_arm!(n, $model, $col, $kind, v, made)?, None => n }; )*
+    |                                                                      ^
+...
+766 | / tables! {
+767 | |     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": po...
+768 | |     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ...
+769 | |     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one, "pos...
+770 | | }
+    | |_- in this macro invocation
+    = note: this warning originates in the macro `tables` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unused variable: `v`
+   --> loco-orm-corpus/qgen/loco/main.rs:251:72
+    |
+251 |                   $( let c = match w["set"].get(stringify!($col)) { Some(v) => upd_arm!(c, $model, $col, $kind, v)?, None => c }; )*
+    |                                                                          ^
+...
+766 | / tables! {
+767 | |     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": po...
+768 | |     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ...
+769 | |     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one, "pos...
+770 | | }
+    | |_- in this macro invocation
+    |
+help: `v` is captured in macro and introduced a unused variable
+   --> loco-orm-corpus/qgen/loco/main.rs:251:72
+    |
+251 |                   $( let c = match w["set"].get(stringify!($col)) { Some(v) => upd_arm!(c, $model, $col, $kind, v)?, None => c }; )*
+    |                                                                          ^
+...
+766 | / tables! {
+767 | |     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": po...
+768 | |     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ...
+769 | |     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one, "pos...
+770 | | }
+    | |_- in this macro invocation
+    = note: this warning originates in the macro `tables` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: function `dd` is never used
+  --> loco-orm-corpus/apps/attrtypes2/src/steps.rs:36:4
+   |
+36 | fn dd(v: Decimal) -> Value {
+   |    ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `WidgetKind`
+  --> loco-orm-corpus/apps/callbackscope/src/steps.rs:10:57
+   |
+10 | use crate::schema::{take_history, Gadget, Part, Widget, WidgetKind};
+   |                                                         ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling futures-util v0.3.34
+   Compiling chrono v0.4.46
+   Compiling chrono-tz v0.10.4
+   Compiling futures-executor v0.3.34
+   Compiling sqlx-core v0.9.1
+   Compiling futures v0.3.34
+   Compiling sqlx-sqlite v0.9.1
+   Compiling sqlx-postgres v0.9.1
+   Compiling sqlx v0.9.1
+   Compiling loco-orm-sqlite-ffi v0.1.0 (/home/user/loco/loco-orm-sqlite-ffi)
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Finished `test` profile [unoptimized] target(s) in 45.16s
+     Running tests/suite_l/main.rs (target/debug/deps/suite_l-ee9c7a78f62b15a9)
+
+running 1 test
+warning: function `price_of` is never used
+  --> loco-orm-corpus/apps/decimalx/src/steps.rs:86:4
+   |
+86 | fn price_of(price: Option<Decimal>) -> Option<Decimal> {
+   |    ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `rate_of` is never used
+  --> loco-orm-corpus/apps/decimalx/src/steps.rs:96:4
+   |
+96 | fn rate_of(rate: Option<Decimal>) -> Option<Decimal> {
+   |    ^^^^^^^
+
+warning: unused variable: `c`
+   --> loco-orm-corpus/apps/dirtyx2/src/steps.rs:486:15
+    |
+486 |         .map(|c| json!([Value::Null, 1]));
+    |               ^ help: if this is intentional, prefix it with an underscore: `_c`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `avg_decimal`, `avg_distinct_decimal`, `avg`, `coalesce`, `length`, `max`, `min`, and `upper`
+ --> loco-orm-corpus/apps/calcx3/src/steps.rs:8:5
+  |
+8 |     avg, avg_decimal, avg_distinct_decimal, coalesce, count, count_distinct, count_of, length, max,
+  |     ^^^  ^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^                                   ^^^^^^  ^^^
+9 |     min, sum, upper,
+  |     ^^^       ^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `grouped` is never used
+  --> loco-orm-corpus/apps/calcx3/src/steps.rs:82:4
+   |
+82 | fn grouped(mut rows: Vec<(Vec<Value>, Value)>) -> Value {
+   |    ^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `key` is never used
+   --> loco-orm-corpus/apps/calcx3/src/steps.rs:100:4
+    |
+100 | fn key<T: serde::Serialize>(v: &T) -> Value {
+    |    ^^^
+
+warning: unused variable: `made`
+   --> loco-orm-corpus/qgen/loco/main.rs:242:50
+    |
+242 |               pub async fn create<E>(vals: &Value, made: &HashMap<u64, i64>, db: &E) -> Res<i64>
+    |                                                    ^^^^
+...
+766 | / tables! {
+767 | |     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": po...
+768 | |     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ...
+769 | |     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one, "pos...
+770 | | }
+    | |_- in this macro invocation
+    |
+help: `made` is captured in macro and introduced a unused variable
+   --> loco-orm-corpus/qgen/loco/main.rs:242:50
+    |
+242 |               pub async fn create<E>(vals: &Value, made: &HashMap<u64, i64>, db: &E) -> Res<i64>
+    |                                                    ^^^^
+...
+766 | / tables! {
+767 | |     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": po...
+768 | |     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ...
+769 | |     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one, "pos...
+770 | | }
+    | |_- in this macro invocation
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+    = note: this warning originates in the macro `tables` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unused variable: `v`
+   --> loco-orm-corpus/qgen/loco/main.rs:245:68
+    |
+245 |                   $( let n = match vals.get(stringify!($col)) { Some(v) => set_arm!(n, $model, $col, $kind, v, made)?, None => n }; )*
+    |                                                                      ^
+...
+766 | / tables! {
+767 | |     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": po...
+768 | |     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ...
+769 | |     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one, "pos...
+770 | | }
+    | |_- in this macro invocation
+    |
+help: `v` is captured in macro and introduced a unused variable
+   --> loco-orm-corpus/qgen/loco/main.rs:245:68
+    |
+245 |                   $( let n = match vals.get(stringify!($col)) { Some(v) => set_arm!(n, $model, $col, $kind, v, made)?, None => n }; )*
+    |                                                                      ^
+...
+766 | / tables! {
+767 | |     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": po...
+768 | |     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ...
+769 | |     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one, "pos...
+770 | | }
+    | |_- in this macro invocation
+    = note: this warning originates in the macro `tables` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unused variable: `v`
+   --> loco-orm-corpus/qgen/loco/main.rs:251:72
+    |
+251 |                   $( let c = match w["set"].get(stringify!($col)) { Some(v) => upd_arm!(c, $model, $col, $kind, v)?, None => c }; )*
+    |                                                                          ^
+...
+766 | / tables! {
+767 | |     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": po...
+768 | |     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ...
+769 | |     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one, "pos...
+770 | | }
+    | |_- in this macro invocation
+    |
+help: `v` is captured in macro and introduced a unused variable
+   --> loco-orm-corpus/qgen/loco/main.rs:251:72
+    |
+251 |                   $( let c = match w["set"].get(stringify!($col)) { Some(v) => upd_arm!(c, $model, $col, $kind, v)?, None => c }; )*
+    |                                                                          ^
+...
+766 | / tables! {
+767 | |     Author => authors["authors"] { id: pk, name: text, age: intn, active: bool, city: textn, posts_count: int } rels ["posts": po...
+768 | |     Post => posts["posts"] { id: pk, author_id: fk, title: text, views: int, rating: intn, status: enm, published_at: tsn } rels ...
+769 | |     Comment => comments["comments"] { id: pk, post_id: fk, body: text, likes: int, flagged: bool } rels ["post": post / one, "pos...
+770 | | }
+    | |_- in this macro invocation
+    = note: this warning originates in the macro `tables` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: function `dd` is never used
+  --> loco-orm-corpus/apps/attrtypes2/src/steps.rs:36:4
+   |
+36 | fn dd(v: Decimal) -> Value {
+   |    ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+  --> loco-orm-corpus/apps/schemadumpx/src/../gen.rs:15:9
+   |
+15 |     let mut tx = conn.begin().await?;
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+   |
+   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `loco_orm::sql::*`
+ --> loco-orm-corpus/apps/polymorphicx3/src/steps.rs:7:5
+  |
+7 | use loco_orm::sql::*;
+  |     ^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `Csv`, `Options`, and `Yaml`
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:12:21
+   |
+12 | use crate::schema::{Csv, Map, Options, Profile, Raw, Settings, Yaml};
+   |                     ^^^       ^^^^^^^                          ^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `COLOR` is never used
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:28:7
+   |
+28 | const COLOR: Key<Profile, Settings, Option<String>> =
+   |       ^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `parsed` is never used
+  --> loco-orm-corpus/apps/serializex2/src/steps.rs:49:4
+   |
+49 | fn parsed(text: &Option<String>) -> Value {
+   |    ^^^^^^
+
+warning: function `na` is never used
+  --> loco-orm-corpus/apps/storex/src/steps.rs:28:4
+   |
+28 | fn na(why: &str) -> Value {
+   |    ^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `WidgetKind`
+  --> loco-orm-corpus/apps/callbackscope/src/steps.rs:10:57
+   |
+10 | use crate::schema::{take_history, Gadget, Part, Widget, WidgetKind};
+   |                                                         ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+test kpi12_apps::every_corpus_app has been running for over 60 seconds
+kpi12_apps: dialects sqlite+pg; 197 apps, 394 runs, 0 known-failing still failing, 0 retried, 0 XPASS
+test kpi12_apps::every_corpus_app ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 105 filtered out; finished in 652.11s
+

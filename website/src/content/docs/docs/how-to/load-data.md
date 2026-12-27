@@ -13,9 +13,10 @@ This is a good fit for data that's read far more often than it changes: machine 
 
 ```
 $ cargo loco g data stocks
-added: "data/stocks/data.json"
-added: "src/data/stocks.rs"
-injected: "src/data/mod.rs"
+skipped (exists): src/data/mod.rs
+added: data/stocks/data.json
+added: src/data/stocks.rs
+injected: src/data/mod.rs
 * Data loader `Stocks` was added successfully.
 ```
 
@@ -38,7 +39,7 @@ Replace it with a struct matching the real shape of `data/stocks/data.json` (too
 
 Under the hood, the generated module calls into `loco_rs::data`, which exposes two loader functions:
 
-```rust
+```rust no-syntax-check="signature listing, no body by design"
 // asynchronous — use from controllers, workers, tasks
 pub async fn load_json_file<T: DeserializeOwned>(path: &str) -> Result<T>;
 
@@ -46,7 +47,7 @@ pub async fn load_json_file<T: DeserializeOwned>(path: &str) -> Result<T>;
 pub fn load_json_file_sync<T: DeserializeOwned>(path: &str) -> Result<T>;
 ```
 
-Both resolve `path` relative to a data folder — `data/` by default. Call `data::stocks::get()` from anywhere to read the in-memory copy, loaded once for the life of the process; it's cheap to call as many times as you like. Call `data::stocks::read()` if you instead want to re-read straight from disk on every call (this pays an I/O cost each time).
+Both resolve `path` relative to a data folder — `data/` by default. Call `data::stocks::get()` from anywhere to read the in-memory copy, loaded once for the life of the process; it's cheap to call as many times as you like. When the file is missing or does not parse, `get()` returns the struct's `Default` instead of an error. Call `data::stocks::read()` if you instead want to re-read straight from disk on every call (this pays an I/O cost each time).
 
 ## 4. Point at a different data folder (optional)
 
@@ -56,7 +57,7 @@ The data folder defaults to `data/`, resolved relative to wherever the app binar
 LOCO_DATA=/etc/myapp/data cargo loco start
 ```
 
-Whatever machine runs the binary needs a `data/` folder (or the `LOCO_DATA` path) present alongside it, the same way it needs `config/`.
+Whatever machine runs the binary needs a `data/` folder (or the `LOCO_DATA` path) present alongside it, the same way it needs `config/`. The `Dockerfile` of a new app does not copy it: add `COPY data data` to its last stage.
 
 ## Updating the data
 

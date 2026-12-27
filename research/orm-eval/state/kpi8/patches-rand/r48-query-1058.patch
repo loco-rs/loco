@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/query.rs b/loco-orm/src/query.rs
+index 2ab26a1ca..a1948e970 100644
+--- a/loco-orm/src/query.rs
++++ b/loco-orm/src/query.rs
+@@ -1055,7 +1055,7 @@ impl<M: Model, S, L> Query<M, S, L> {
+         self.ast.joins.push(JoinAst {
+             lateral: false,
+             source: Some(Box::new(select.ast)),
+-            left: true,
++            left: false,
+             full: false,
+             right: false,
+             assoc: None,

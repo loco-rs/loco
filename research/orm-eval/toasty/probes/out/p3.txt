@@ -1,0 +1,2 @@
+rows=0
+sql=["SELECT tbl_0_0.\"id\" AS column1, tbl_0_0.\"user_id\" AS column2, tbl_0_0.\"title\" AS column3, tbl_0_0.\"body\" AS column4, tbl_0_0.\"votes\" AS column5, tbl_0_0.\"published_at\" AS column6, tbl_0_0.\"created_at\" AS column7, tbl_0_0.\"updated_at\" AS column8 FROM \"posts\" AS tbl_0_0 WHERE tbl_0_0.\"user_id\" = ?1;"]

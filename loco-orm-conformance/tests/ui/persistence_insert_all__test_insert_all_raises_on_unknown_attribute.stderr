@@ -1,0 +1,16 @@
+error[E0599]: no associated function or constant named `unknown_attribute` found for struct `Book` in the current scope
+  --> tests/ui/persistence_insert_all__test_insert_all_raises_on_unknown_attribute.rs:14:45
+   |
+ 8 | pub struct Book {
+   | --------------- associated function or constant `unknown_attribute` not found for this struct
+...
+14 |     Book::insert_all([Book::new().set(Book::unknown_attribute, "Test")]).run().on(db).await?;
+   |                                             ^^^^^^^^^^^^^^^^^ associated function or constant not found in `Book`
+   |
+help: there is an associated function `attribute` with a similar name
+  --> $WORKSPACE/loco-orm/src/model/hints.rs
+   |
+   | /     fn attribute<A>(_name: A)
+   | |     where
+   | |         Self: NoAttribute,
+   | |__________________________^

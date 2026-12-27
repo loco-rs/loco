@@ -124,19 +124,28 @@ async fn trusted_origins_may_post() {
 }
 
 #[tokio::test]
-async fn disabled_by_default() {
-    let (handle, base) = start(ForgeryProtection::default(), post(ok)).await;
-    let res = reqwest::Client::new()
-        .post(&base)
-        .header("sec-fetch-site", "cross-site")
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(res.status(), StatusCode::OK);
-    handle.abort();
+async fn a_block_is_on_unless_it_says_otherwise() {
+    let off = ForgeryProtection {
+        enable: false,
+        ..ForgeryProtection::default()
+    };
+    for (config, status) in [
+        (ForgeryProtection::default(), StatusCode::FORBIDDEN),
+        (off, StatusCode::OK),
+    ] {
+        let (handle, base) = start(config, post(ok)).await;
+        let res = reqwest::Client::new()
+            .post(&base)
+            .header("sec-fetch-site", "cross-site")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), status);
+        handle.abort();
+    }
 }
 
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 mod token {
     use loco_rs::{
         config::{Auth, SessionConfig},

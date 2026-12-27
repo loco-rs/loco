@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/ui/a4_insert_select_type_mismatch.rs:6:46
+  |
+6 |     let _ = Post::insert_select(Post::title, Comment::query().select(Comment::id));
+  |             -------------------              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Select<_, String>`, found `Select<Comment, Id<Comment>>`
+  |             |
+  |             arguments to this function are incorrect
+  |
+  = note: expected struct `loco_orm::Select<_, std::string::String>`
+             found struct `loco_orm::Select<Comment, loco_orm::Id<Comment>>`
+note: associated function defined here
+ --> src/model.rs
+  |
+  |     fn insert_select<C, S, T>(
+  |        ^^^^^^^^^^^^^

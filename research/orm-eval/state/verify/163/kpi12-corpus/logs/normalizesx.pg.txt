@@ -1,0 +1,19 @@
+ok   N01
+ok   N02
+ok   N03
+ok   N04
+ok   N05
+ok   N06
+ok   N07
+ok   N08
+ok   N09
+ok   N10
+ok   N11
+ok   N12
+ok   N13
+ok   N14
+XDIFF table users (expected until D1118: HKDF vs PBKDF2 key derivation, the stored ssn ciphertext differs by design; the steps compare the plain values)
+  row 9
+  loco: [10, 'ssn@x', None, None, 'S', '{"p":"mQFfwuveYd5M","h":{"iv":"T3790Uea/qWGbsS6","at":"X7pL7YwVvq82o2iSGF7sxg=="}}']
+  ar:   [10, 'ssn@x', None, None, 'S', '{"p":"kXXvw0/GjZ7R","h":{"iv":"tU6vEX+h5D3oo233","at":"IWtMYqXBclm19b7p2Z1MAQ=="}}']
+normalizesx: 14 steps, 0 differences

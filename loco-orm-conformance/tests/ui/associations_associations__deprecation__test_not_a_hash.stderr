@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+ --> tests/ui/associations_associations__deprecation__test_not_a_hash.rs:7:36
+  |
+7 |     db.set_deprecated_associations("invalid");
+  |        --------------------------- ^^^^^^^^^ expected `DeprecatedAssociations`, found `&str`
+  |        |
+  |        arguments to this method are incorrect
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/exec.rs
+  |
+  |     pub fn set_deprecated_associations(&self, config: DeprecatedAssociations) {
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^

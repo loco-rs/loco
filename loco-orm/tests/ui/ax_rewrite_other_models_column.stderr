@@ -1,0 +1,13 @@
+error[E0271]: type mismatch resolving `<Col<Member, name, 0, 1> as Column>::Model == Login`
+  --> tests/ui/ax_rewrite_other_models_column.rs:18:22
+   |
+18 |         if column.is(Member::name) { String::new() } else { text }
+   |                   -- ^^^^^^^^^^^^ expected `Login`, found `Member`
+   |                   |
+   |                   required by a bound introduced by this call
+   |
+note: required by a bound in `ColumnRef::<M>::is`
+  --> src/write/dirty.rs
+   |
+   |     pub fn is<C: Column<Model = M>>(&self, _column: C) -> bool {
+   |                         ^^^^^^^^^ required by this bound in `ColumnRef::<M>::is`

@@ -1,19 +1,26 @@
-//! This module defines the email-related functionality, including the `Mailer`
-//! trait and its implementation, `Email` structure, and the `MailerWorker` for
-//! asynchronous email processing.
+//! Sending email: the `Mailer` trait, the `Email` structure and the jobs that
+//! send mail from a queue.
+//!
+//! `deliver_later` queues a [`DeliverMailJob`].
 
 mod email_sender;
+mod mail;
+pub mod preview;
+pub mod render;
 pub(crate) mod template;
 
 use async_trait::async_trait;
+pub use email_sender::Deliveries;
 pub use email_sender::EmailSender;
 use include_dir::Dir;
+pub use mail::{Mail, MailDefaults, RenderedMail, SubjectTranslator};
+pub use preview::MailPreviews;
 use serde::{Deserialize, Serialize};
 use tracing::error;
 
 use self::template::Template;
 use super::{app::AppContext, Result};
-use crate::prelude::BackgroundWorker;
+use crate::jobs::{Job, Json};
 
 pub const DEFAULT_FROM_SENDER: &str = "System <system@example.com>";
 
@@ -97,6 +104,9 @@ pub struct MultiEmail {
     pub cc: Vec<String>,
     /// Custom headers for the email (e.g., References, In-Reply-To, Message-ID)
     pub headers: Option<EmailHeaders>,
+    /// Any other headers, by name (`X-Campaign: spring`).
+    #[serde(default)]
+    pub extra_headers: std::collections::BTreeMap<String, String>,
 }
 
 /// The options struct for configuring the email sender.
@@ -122,6 +132,11 @@ impl Default for MailerOpts {
 /// The `Mailer` trait defines methods for sending emails and processing email
 /// templates.
 #[async_trait]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `Mailer`",
+    label = "this type must implement `Mailer`",
+    note = "generate one with `cargo loco generate mailer <name>`; it provides the `Mailer` impl and its templates"
+)]
 pub trait Mailer {
     /// Returns default options for the mailer.
     #[must_use]
@@ -132,15 +147,43 @@ pub trait Mailer {
         }
     }
 
-    /// Sends an email using the provided [`AppContext`] and email details.
-    async fn mail(ctx: &AppContext, email: &Email) -> Result<()> {
+    /// The sender, `Reply-To`, `Cc`, `Bcc` and headers every [`Mail`] this
+    /// mailer builds starts from, as Rails' `default from: ..`. They apply on
+    /// top of `mailer.defaults` in the config. Defaults to none.
+    #[must_use]
+    fn defaults() -> MailDefaults {
+        MailDefaults::new()
+    }
+
+    /// Starts a [`Mail`] for `action`, rendered with `locals` from the
+    /// templates in `<mailer>/<action>`, beginning with [`Mailer::defaults`].
+    /// Set the recipients, then `deliver_later` or `deliver_now`.
+    fn mail<T: serde::Serialize + Send + Sync>(
+        action: impl Into<std::borrow::Cow<'static, str>>,
+        locals: T,
+    ) -> Mail<T>
+    where
+        Self: Sized,
+    {
+        Mail::new::<Self>(action, locals)
+    }
+
+    /// Queues an already-built email through the background worker, filling
+    /// in the mailer's `from` and `reply_to` when it has none.
+    ///
+    /// # Errors
+    /// Returns an error if enqueuing the email fails.
+    async fn deliver_email(ctx: &AppContext, email: &Email) -> Result<()> {
         let opts = Self::opts();
         let mut email = email.clone();
 
         email.from = Some(email.from.unwrap_or_else(|| opts.from.clone()));
         email.reply_to = email.reply_to.or_else(|| opts.reply_to.clone());
 
-        MailerWorker::perform_later_with_priority(ctx, email.clone(), Some(opts.priority)).await?;
+        MailerWorker::set()
+            .priority(opts.priority)
+            .perform_later(ctx, &Json(email))
+            .await?;
         Ok(())
     }
 
@@ -156,7 +199,10 @@ pub trait Mailer {
         email.from = Some(email.from.unwrap_or_else(|| opts.from.clone()));
         email.reply_to = email.reply_to.or_else(|| opts.reply_to.clone());
 
-        MultiMailerWorker::perform_later(ctx, email.clone()).await?;
+        MultiMailerWorker::set()
+            .priority(opts.priority)
+            .perform_later(ctx, &Json(email))
+            .await?;
         Ok(())
     }
 
@@ -183,18 +229,18 @@ pub trait Mailer {
         args: Args,
     ) -> Result<()> {
         let content = Template::new_with_shared(dir, shared_dirs)?.render(&args.locals)?;
-        Self::mail(
+        Self::deliver_email(
             ctx,
             &Email {
-                from: args.from.clone(),
-                to: args.to.clone(),
-                reply_to: args.reply_to.clone(),
+                from: args.from,
+                to: args.to,
+                reply_to: args.reply_to,
                 subject: content.subject,
                 text: content.text,
                 html: content.html,
-                bcc: args.bcc.clone(),
-                cc: args.cc.clone(),
-                headers: args.headers.clone(),
+                bcc: args.bcc,
+                cc: args.cc,
+                headers: args.headers,
             },
         )
         .await
@@ -210,22 +256,23 @@ pub trait Mailer {
         Self::mail_multi(
             ctx,
             &MultiEmail {
-                from: args.from.clone(),
-                to: args.to.clone(),
-                reply_to: args.reply_to.clone(),
+                from: args.from,
+                to: args.to,
+                reply_to: args.reply_to,
                 subject: content.subject,
                 text: content.text,
                 html: content.html,
-                bcc: args.bcc.clone(),
-                cc: args.cc.clone(),
-                headers: args.headers.clone(),
+                bcc: args.bcc,
+                cc: args.cc,
+                headers: args.headers,
+                ..Default::default()
             },
         )
         .await
     }
 
     /// Sends an email **synchronously**, bypassing the background worker queue
-    /// (Rails' `deliver_now`). Prefer [`Mailer::mail`] (which enqueues, like
+    /// (Rails' `deliver_now`). Prefer [`Mailer::deliver_email`] (which enqueues, like
     /// `deliver_later`) unless you specifically need the send to complete inline.
     ///
     /// # Errors
@@ -249,15 +296,15 @@ pub trait Mailer {
         Self::deliver_now(
             ctx,
             &Email {
-                from: args.from.clone(),
-                to: args.to.clone(),
-                reply_to: args.reply_to.clone(),
+                from: args.from,
+                to: args.to,
+                reply_to: args.reply_to,
                 subject: content.subject,
                 text: content.text,
                 html: content.html,
-                bcc: args.bcc.clone(),
-                cc: args.cc.clone(),
-                headers: args.headers.clone(),
+                bcc: args.bcc,
+                cc: args.cc,
+                headers: args.headers,
             },
         )
         .await
@@ -268,41 +315,25 @@ pub trait Mailer {
 /// configured [`EmailSender`], bypassing the background queue. Errors if no
 /// mailer is configured.
 async fn send_now(ctx: &AppContext, email: &Email) -> Result<()> {
-    if let Some(mailer) = &ctx.mailer {
-        mailer.mail(email).await.inspect_err(|err| {
-            error!(err = err.to_string(), "mailer error");
-        })
-    } else {
-        let err = crate::Error::Message(
-            "attempting to send email but no email sender configured".to_string(),
-        );
+    ctx.mailer.mail(email).await.inspect_err(|err| {
         error!(err = err.to_string(), "mailer error");
-        Err(err)
-    }
+    })
 }
 
-/// The [`MailerWorker`] struct represents a worker responsible for asynchronous
-/// email processing.
+/// The job behind [`Mailer::deliver_email`] and [`Mailer::mail_template`]:
+/// sends one email. The framework registers it at boot.
 #[allow(clippy::module_name_repetitions)]
-pub struct MailerWorker {
-    pub ctx: AppContext,
-}
+pub struct MailerWorker;
 
-/// Implementation of the [`BackgroundWorker`] trait for the [`MailerWorker`].
-#[async_trait]
-impl BackgroundWorker<Email> for MailerWorker {
-    fn queue() -> Option<String> {
-        Some("mailer".to_string())
+impl Job for MailerWorker {
+    type Args = Json<Email>;
+
+    fn queue() -> Option<&'static str> {
+        Some("mailer")
     }
 
-    fn build(ctx: &AppContext) -> Self {
-        Self { ctx: ctx.clone() }
-    }
-
-    /// Performs the email sending operation using the provided [`AppContext`]
-    /// and email details.
-    async fn perform(&self, email: Email) -> crate::Result<()> {
-        send_now(&self.ctx, &email).await
+    async fn perform(ctx: &AppContext, Json(email): Self::Args) -> Result<()> {
+        send_now(ctx, &email).await
     }
 }
 
@@ -310,41 +341,41 @@ impl BackgroundWorker<Email> for MailerWorker {
 /// context's configured [`EmailSender`], bypassing the background queue. Errors
 /// if no mailer is configured.
 async fn send_multi_now(ctx: &AppContext, email: &MultiEmail) -> Result<()> {
-    if let Some(mailer) = &ctx.mailer {
-        mailer.mail_multi(email).await.inspect_err(|err| {
-            error!(err = err.to_string(), "mailer error");
-        })
-    } else {
-        let err = crate::Error::Message(
-            "attempting to send email but no email sender configured".to_string(),
-        );
+    ctx.mailer.mail_multi(email).await.inspect_err(|err| {
         error!(err = err.to_string(), "mailer error");
-        Err(err)
+    })
+}
+
+/// The job behind `deliver_later`: sends one rendered mail. The framework
+/// registers it at boot; an app does not list it in `Hooks::jobs`.
+pub struct DeliverMailJob;
+
+impl Job for DeliverMailJob {
+    type Args = Json<MultiEmail>;
+
+    fn queue() -> Option<&'static str> {
+        Some("mailer")
+    }
+
+    async fn perform(ctx: &AppContext, Json(email): Self::Args) -> Result<()> {
+        send_multi_now(ctx, &email).await
     }
 }
 
-/// The [`MultiMailerWorker`] struct represents a worker responsible for
-/// asynchronous multi-recipient email processing.
+/// The job behind [`Mailer::mail_multi`]: sends one email to several
+/// recipients. The framework registers it at boot.
 #[allow(clippy::module_name_repetitions)]
-pub struct MultiMailerWorker {
-    pub ctx: AppContext,
-}
+pub struct MultiMailerWorker;
 
-/// Implementation of the [`BackgroundWorker`] trait for the [`MultiMailerWorker`].
-#[async_trait]
-impl BackgroundWorker<MultiEmail> for MultiMailerWorker {
-    fn queue() -> Option<String> {
-        Some("mailer".to_string())
+impl Job for MultiMailerWorker {
+    type Args = Json<MultiEmail>;
+
+    fn queue() -> Option<&'static str> {
+        Some("mailer")
     }
 
-    fn build(ctx: &AppContext) -> Self {
-        Self { ctx: ctx.clone() }
-    }
-
-    /// Performs the multi-recipient email sending operation using the provided
-    /// [`AppContext`] and email details.
-    async fn perform(&self, email: MultiEmail) -> crate::Result<()> {
-        send_multi_now(&self.ctx, &email).await
+    async fn perform(ctx: &AppContext, Json(email): Self::Args) -> Result<()> {
+        send_multi_now(ctx, &email).await
     }
 }
 
@@ -355,10 +386,17 @@ mod tests {
     struct TestMailer;
     impl Mailer for TestMailer {}
 
+    #[test]
+    fn mail_starts_a_mail_for_the_action() {
+        let mail = TestMailer::mail("welcome", serde_json::json!({})).to("a@example.com");
+        assert_eq!(mail.action(), "welcome");
+        assert_eq!(mail.recipients(), ["a@example.com"]);
+    }
+
     #[tokio::test]
     async fn deliver_now_sends_synchronously_without_worker() {
         let mut ctx = crate::tests_cfg::app::get_app_context().await;
-        ctx.mailer = Some(EmailSender::stub());
+        ctx.mailer = EmailSender::stub();
 
         let email = Email {
             from: None,
@@ -376,14 +414,14 @@ mod tests {
             .await
             .expect("deliver_now should succeed");
 
-        let deliveries = ctx.mailer.as_ref().unwrap().deliveries();
+        let deliveries = ctx.mailer.deliveries();
         assert_eq!(deliveries.count, 1);
     }
 
     #[tokio::test]
     async fn deliver_now_errors_when_no_mailer_configured() {
         let ctx = crate::tests_cfg::app::get_app_context().await;
-        assert!(ctx.mailer.is_none());
+        assert!(!ctx.mailer.is_configured());
 
         let email = Email {
             from: None,
@@ -402,7 +440,8 @@ mod tests {
             .expect_err("deliver_now should error without a configured mailer");
         assert_eq!(
             err.to_string(),
-            "attempting to send email but no email sender configured"
+            "attempting to send email but no email sender configured: set `mailer.smtp` with \
+             `enable: true` in config/<env>.yaml, or `mailer.stub: true` in a test"
         );
     }
 }

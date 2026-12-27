@@ -1,0 +1,35 @@
+error[E0624]: associated constant `title` is private
+  --> tests/ui/g1_private_column.rs:26:25
+   |
+ 5 |     #[model(alias_attribute(heading = "title"))]
+   |     -------------------------------------------- private associated constant defined here
+...
+26 |     let _ = blog::Post::title;
+   |                         ^^^^^ private associated constant
+
+error[E0624]: associated constant `heading` is private
+  --> tests/ui/g1_private_column.rs:27:25
+   |
+ 5 |     #[model(alias_attribute(heading = "title"))]
+   |     -------------------------------------------- private associated constant defined here
+...
+27 |     let _ = blog::Post::heading;
+   |                         ^^^^^^^ private associated constant
+
+error[E0624]: associated constant `draft` is private
+  --> tests/ui/g1_private_column.rs:28:25
+   |
+ 5 |     #[model(alias_attribute(heading = "title"))]
+   |     -------------------------------------------- private associated constant defined here
+...
+28 |     let _ = blog::Post::draft;
+   |                         ^^^^^ private associated constant
+
+error[E0624]: associated constant `body` is private
+  --> tests/ui/g1_private_column.rs:29:32
+   |
+16 |         #[model]
+   |         -------- private associated constant defined here
+...
+29 |     let _ = blog::admin::Note::body;
+   |                                ^^^^ private associated constant

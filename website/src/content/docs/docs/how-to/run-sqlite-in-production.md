@@ -16,8 +16,11 @@ database:
   enable_logging: false
   min_connections: 1
   max_connections: 8
-  connect_timeout: 500
-  idle_timeout: 500
+  connect_timeout: 5000
+  idle_timeout: 300000
+
+workers:
+  mode: BackgroundQueue
 
 queue:
   kind: Sqlite
@@ -27,17 +30,17 @@ cache:
   kind: Database
 ```
 
-Put the file on a persistent volume, not in the container's writable layer. The job queue gets its own file so job polling never competes with your requests for the app database's write lock. You can also point it at the app file.
+Put the file on a persistent volume, not in the container's writable layer. The `queue` block is read only with `mode: BackgroundQueue`; the config `loco new` writes has `BackgroundAsync` unless you chose a queue. The job queue gets its own file so job polling never competes with your requests for the app database's write lock. You can also point it at the app file.
 
 ## 2. What Loco sets on every connection
 
-Loco applies these PRAGMAs to every connection of the app database pool and of the SQLite queue pool, not only the first one:
+Loco applies these PRAGMAs to every connection of the app database pool and of the SQLite queue pool, not only the first one. An app database in memory (`sqlite::memory:`) gets only `busy_timeout` and `foreign_keys`:
 
 | PRAGMA | Value | Why |
 |---|---|---|
-| `journal_mode` | `WAL` | Readers do not block the writer, and the writer does not block readers. Skipped for `:memory:` databases. |
+| `journal_mode` | `WAL` | Readers do not block the writer, and the writer does not block readers. |
 | `synchronous` | `NORMAL` | Safe with WAL: a power cut can lose the last commits but not corrupt the file. |
-| `busy_timeout` | `5000` | A writer that finds the lock taken waits up to 5 seconds instead of failing with `database is locked`. |
+| `busy_timeout` | `5000` | A writer that finds the lock taken waits up to 5 seconds instead of failing with `database is locked`. The app's own writers in one process take turns in the order they came, and wait up to this long for their turn. The time it waited for its turn counts, so a statement waits 5 seconds in all, also when another program holds the lock. Reads go on meanwhile, even when waiting writers have every connection of the pool. |
 | `foreign_keys` | `ON` | SQLite ignores foreign keys unless asked, per connection. |
 | `journal_size_limit` | `67108864` | Keeps the WAL file from staying huge after a big write. |
 | `mmap_size` | `134217728` | Memory-mapped reads. |
@@ -50,7 +53,7 @@ database:
   sqlite:
     pragmas:
       synchronous: FULL
-      cache_size: -20000 # a negative number is KiB
+      cache_size: "-20000" # a negative number is KiB
       temp_store: MEMORY
 
 queue:
@@ -60,16 +63,19 @@ queue:
     synchronous: FULL
 ```
 
-`database.run_on_start` still works. It runs a SQL string once, after the pool is up, and so only on one connection. Use `sqlite.pragmas` for settings.
+Loco also turns off SQLite's count of the memory it uses, before the first connection, as SQLite recommends: counting takes one lock for the whole process, and queries on several threads wait for it. `PRAGMA soft_heap_limit`, `PRAGMA hard_heap_limit` and `sqlite3_memory_used()` therefore have no effect. To limit SQLite's memory, set `cache_size`. The count stays on when other code opened a SQLite database before Loco did.
+
+`database.run_on_start` runs a SQL string once, after the pool is up, and so only on one connection. Use `sqlite.pragmas` for settings.
 
 ## 3. The single-writer caveat
 
-SQLite lets many connections read at once but only one write at a time, per file. With WAL and `busy_timeout`, writers queue up behind each other instead of failing, and that is fine for the traffic a single server handles. What goes wrong:
+SQLite lets many connections read at once but only one write at a time, per file. With WAL and `busy_timeout`, writers wait for each other instead of failing. Within one process the writes of the app's database pools are served first come, first served, so none is passed over under load; between processes, and between the app and the job queue, SQLite decides who is next. That is fine for the traffic a single server handles. What goes wrong:
 
 - **Long transactions.** A transaction that holds the write lock while it calls an HTTP API stalls every other writer. Keep write transactions short, and do slow work before you begin them.
 - **Big pools.** More connections do not mean more writes. `max_connections` of 5 to 10 is plenty.
 - **More than one machine.** The file lives on one disk. Do not put it on a network filesystem and do not run two app servers against it. If you need that, use Postgres.
 - **Multiple processes on one machine are fine**, for example a web process and a worker process that share the same file.
+- **Jobs and transactions.** With the queue in its own file, a job queued inside `transaction(..)` is stored just after the commit. Point `queue.uri` at the app's file to store both in one transaction, at the price of the worker's writes sharing its write lock. See [inside a transaction](/docs/how-to/add-worker#inside-a-transaction).
 
 ## 4. Back up with Litestream
 
@@ -105,8 +111,10 @@ The Dockerfile from `cargo loco generate deployment docker` builds the app image
 services:
   app:
     build: .
-    command: ["start"]
+    command: ["start", "--all"]
+    env_file: .env.production # HOST, the secrets and the other variables your config reads
     environment:
+      LOCO_ENV: production
       DATABASE_URL: sqlite:///data/app.sqlite?mode=rwc
     volumes:
       - data:/data
@@ -123,19 +131,21 @@ volumes:
   data:
 ```
 
-The `path` entries in `litestream.yml` must be the paths the Litestream container sees. Here that means `/data/app.sqlite` and `/data/queue.sqlite`, not the `/var/lib/myapp` paths above. Both containers see the same files, and WAL mode is what makes it safe for Litestream to read them while the app writes.
+`start --all` runs the server, the worker and the scheduler. The Dockerfile that `loco new` writes does the same without a `command`, after `db prepare`, and runs as a user who, inside `/app`, can write only to `storage` and `log`: leave `command` out there, mount the volume on `/app/storage`, and use that path in `DATABASE_URL` and in `litestream.yml`.
+
+The `path` entries in `litestream.yml` must be the paths the Litestream container sees. Here that means `/data/app.sqlite` and `/data/queue.sqlite`, not the `/var/lib/myapp` paths above; set `queue.uri` to `sqlite:///data/queue.sqlite?mode=rwc` too. Both containers see the same files, and WAL mode is what makes it safe for Litestream to read them while the app writes.
 
 ### Inside the app image
 
 To ship one container instead, add Litestream to the runtime stage of the generated Dockerfile and let it start the app with `-exec`, so that the container stops when the app does:
 
 ```dockerfile
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 WORKDIR /usr/app
 COPY --from=litestream/litestream:latest /usr/local/bin/litestream /usr/local/bin/litestream
 COPY litestream.yml /etc/litestream.yml
-# ... the COPY lines the generator wrote ...
-ENTRYPOINT ["litestream", "replicate", "-exec", "/usr/app/myapp-cli start"]
+# ... the COPY lines the generator wrote, without its ENTRYPOINT and CMD ...
+ENTRYPOINT ["litestream", "replicate", "-exec", "/usr/app/myapp-cli start --all"]
 ```
 
 ### Restore
@@ -150,7 +160,7 @@ The path must be one of the `path` entries in the config, and the command restor
 
 ## 5. No Redis needed
 
-| You used to need Redis for | Now |
+| For | Instead of Redis |
 |---|---|
 | Background jobs | `queue.kind: Sqlite` (or `Postgres`). See [Choose a queue backend](/docs/how-to/choose-queue-backend). |
 | A shared cache | `cache.kind: Database`. See [Use the cache](/docs/how-to/use-cache). |

@@ -61,9 +61,33 @@ jobs:
     steps:
       - name: Checkout the code
         uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@nightly
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-12-13
       - name: Check the agent skill is in sync with the crate
+        env:
+          LOCO_RUSTDOC_TOOLCHAIN: nightly-2026-12-13
         run: cargo run -p xtask -- agent-skill --check
+      - name: Check that every indexed path can be imported
+        run: cargo run -p xtask -- agent-skill-imports
+      - name: Check that every Rust snippet compiles in a generated app
+        run: cargo run -p xtask -- agent-skill-snippets
+
+  # The same for the website's docs: every block in the app its page talks about.
+  docs-snippets:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: Check that every Rust doc example compiles in a generated app
+        run: cargo run -p xtask -- docs-snippets
 
   # Builds the deployed site (Astro/Starlight in website/). The `check` job
   # above verifies the docs source (snipdoc, doc-example syntax); this job

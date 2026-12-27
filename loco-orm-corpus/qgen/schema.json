@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "note": "qgen v1 schema: small, fixed, owned by qgen. Types: int, text, bool, ts (UTC microseconds, stored as ISO text on sqlite).",
+  "tables": {
+    "authors": {"columns": {"id": "pk", "name": "text", "age": "int?", "active": "bool", "city": "text?", "posts_count": "int"}},
+    "posts": {"columns": {"id": "pk", "author_id": "int", "title": "text", "views": "int", "rating": "int?", "status": "enum", "published_at": "ts?"}},
+    "comments": {"columns": {"id": "pk", "post_id": "int", "body": "text", "likes": "int", "flagged": "bool"}}
+  },
+  "assocs": {
+    "authors": {"posts": {"kind": "has_many", "table": "posts", "fk": "author_id"},
+                "comments": {"kind": "has_many", "table": "comments", "through": "posts"}},
+    "posts": {"author": {"kind": "belongs_to", "table": "authors", "fk": "author_id"},
+              "comments": {"kind": "has_many", "table": "comments", "fk": "post_id"}},
+    "comments": {"post": {"kind": "belongs_to", "table": "posts", "fk": "post_id"},
+                 "post_author": {"kind": "has_one", "table": "authors", "through": "post"}}
+  },
+  "enums": {"posts.status": ["draft", "review", "published", "archived"]}
+}

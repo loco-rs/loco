@@ -1,0 +1,4 @@
+{
+  "set": "primary_key_error/primary_key_error",
+  "error": "ActiveRecord::FixtureSet::TableRow::PrimaryKeyError: Unable to set owned_essay to a_modest_proposal because the association has a"
+}

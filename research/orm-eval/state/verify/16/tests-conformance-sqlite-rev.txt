@@ -1,0 +1,477 @@
+    Finished `test` profile [unoptimized] target(s) in 0.21s
+     Running unittests src/lib.rs (target/debug/deps/loco_orm_conformance-ce23ed60336387c9)
+
+running 12 tests
+test oracle::tests::labels ... ok
+test oracle::tests::masks_and_compares ... ok
+test sql::tests::a_fragment_window_reads_the_binds_after_the_placeholders_before_it ... ok
+test sql::tests::bind_vs_literal ... ok
+test sql::tests::bind_vs_literal_needs_the_bound_value_to_equal_the_literal ... ok
+test sql::tests::composed_reasons_and_fragments ... ok
+test sql::tests::literals_normalise_sensibly ... ok
+test sql::tests::normalises_quotes_case_and_placeholders ... ok
+test sql::tests::not_equal_spelling ... ok
+test sql::tests::result_type_cast ... ok
+test sql::tests::star_vs_columns ... ok
+test sql::tests::the_arel_schema_parses_in_order ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/arel/main.rs (target/debug/deps/arel-a314451d3c1945d0)
+
+running 77 tests
+test arel__attributes__attribute::arel__attributes__attribute__test_asc_should_generate_asc_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_desc_should_generate_desc_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql_2 ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_eq_any_should_generate_ors_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_eq_should_generate_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_eq_should_handle_nil ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_equality_to_sql_should_produce_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_gt_all_should_generate_ands_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_gt_any_should_generate_ors_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_gt_should_accept_various_data_types ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_gt_should_generate_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_gteq_all_should_generate_ands_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_gteq_any_should_generate_ors_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_gteq_should_accept_various_data_types ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_gteq_should_generate_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_in_all_should_generate_ands_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_in_any_should_generate_ors_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_in_should_generate_in_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_lt_all_should_generate_ands_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_lt_any_should_generate_ors_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_lt_should_accept_various_data_types ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_lt_should_generate_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_lteq_all_should_generate_ands_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_lteq_any_should_generate_ors_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_lteq_should_accept_various_data_types ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_lteq_should_generate_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_maximum_should_generate_proper_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_minimum_should_generate_proper_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_not_eq_all_should_generate_ands_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_not_eq_any_should_generate_ors_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_not_eq_should_generate_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_not_eq_should_handle_nil ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_not_in_all_should_generate_ands_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_not_in_any_should_generate_ors_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_not_in_can_be_constructed_with_a_union ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_not_in_should_generate_not_in_in_sql ... ok
+test arel__attributes__math::arel__attributes__math__test_count_should_be_compatible_with_math_operator ... ok
+test arel__attributes__math::arel__attributes__math__test_maximum_should_be_compatible_with_math_operator ... ok
+test arel__attributes__math::arel__attributes__math__test_minimum_should_be_compatible_with_math_operator ... ok
+test arel__delete_manager::arel__delete_manager__test_from_uses_from ... ok
+test arel__delete_manager::arel__delete_manager__test_where_uses_where_values ... ok
+test arel__nodes__count::arel__nodes__count__test_eq_should_compare_the_count ... ok
+test arel__select_manager::arel__select_manager__test_delete_copies_from ... ok
+test arel__select_manager::arel__select_manager__test_delete_copies_where ... ok
+test arel__select_manager::arel__select_manager__test_from_makes_sql ... ok
+test arel__select_manager::arel__select_manager__test_order_generates_order_clauses ... ok
+test arel__select_manager::arel__select_manager__test_order_has_order_attributes ... ok
+test arel__select_manager::arel__select_manager__test_order_takes_args ... ok
+test arel__select_manager::arel__select_manager__test_take_knows_take ... ok
+test arel__select_manager::arel__select_manager__test_where_knows_where ... ok
+test arel__table::arel__table__test_take_should_add_a_limit ... ok
+test arel__update_manager::arel__update_manager__test_set_updates_with_null ... ok
+test arel__visitors__postgres::arel__visitors__postgres__test_locking_allows_a_custom_string_to_be_used_as_a_lock ... ok
+test arel__visitors__postgres::arel__visitors__postgres__test_locking_defaults_to_for_update ... ok
+test arel__visitors__postgres::arel__visitors__postgres__test_nodes_doesnotmatch_should_know_how_to_visit_case_sensitive ... ok
+test arel__visitors__postgres::arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit_case_sensitive ... ok
+test arel__visitors__sqlite::arel__visitors__sqlite__test_does_not_support_locking ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_escape_strings ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_ranges_bounded_by_infinity ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_three_dot_ranges ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_should_know_how_to_visit ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_should_return_1_0_when_empty_right_which_is_always_false ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_addition ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_division ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_subtraction ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_ranges_bounded_by_infinity ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_three_dot_ranges ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_two_dot_ranges ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_should_know_how_to_visit ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_should_return_1_1_when_empty_right_which_is_always_true ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_first ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_first_reversed ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_last_reversed ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_know_how_to_visit ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_date ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_float ... ok
+
+test result: ok. 77 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+
+     Running tests/associations/main.rs (target/debug/deps/associations-89682ea4dbd779ec)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/callbacks/main.rs (target/debug/deps/callbacks-9ee2287bbd7c456a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/migrations/main.rs (target/debug/deps/migrations-ed8a807f1e4f8947)
+
+running 280 tests
+test invertible_migration::invertible_migration__test_down ... ok
+test invertible_migration::invertible_migration__test_exception_on_removing_index_without_column_option ... ok
+test invertible_migration::invertible_migration__test_legacy_down ... ok
+test invertible_migration::invertible_migration__test_legacy_up ... ok
+test invertible_migration::invertible_migration__test_migrate_down ... ok
+test invertible_migration::invertible_migration__test_migrate_revert ... ok
+test invertible_migration::invertible_migration__test_migrate_revert_add_foreign_key_with_invalid_option ... ok
+test invertible_migration::invertible_migration__test_migrate_revert_add_index_with_name ... ok
+test invertible_migration::invertible_migration__test_migrate_revert_add_index_without_name_on_expression ... ok
+test invertible_migration::invertible_migration__test_migrate_revert_change_column_default ... ok
+test invertible_migration::invertible_migration__test_migrate_revert_drop_table ... ok
+test invertible_migration::invertible_migration__test_migrate_revert_transaction ... ok
+test invertible_migration::invertible_migration__test_migrate_up ... ok
+test invertible_migration::invertible_migration__test_no_reverse ... ok
+test invertible_migration::invertible_migration__test_revert_order ... ok
+test invertible_migration::invertible_migration__test_up ... ok
+test migration::migration__test_add_column_with_if_not_exists_not_set ... ok
+test migration::migration__test_any_migrations ... ok
+test migration::migration__test_create_table_raises_if_already_exists ... ok
+test migration::migration__test_create_table_with_binary_column ... ok
+test migration::migration__test_drop_index_by_name ... ok
+test migration::migration__test_drop_index_from_table_named_values ... ok
+test migration::migration__test_instance_based_migration_up ... ok
+test migration::migration__test_migration_context_with_default_schema_migration ... ok
+test migration::migration__test_migration_detection_without_schema_migration_table ... ok
+test migration::migration__test_migration_version ... ok
+test migration::migration__test_migration_without_transaction ... ok
+test migration::migration__test_migrator_one_up_with_exception_and_rollback ... ok
+test migration::migration__test_migrator_one_up_with_exception_and_rollback_using_run ... ok
+test migration::migration__test_migrator_one_up_with_unavailable_lock ... ok
+test migration::migration__test_migrator_one_up_with_unavailable_lock_using_run ... ok
+test migration::migration__test_migrator_versions ... ok
+test migration::migration__test_name_collision_across_dbs ... ok
+test migration::migration__test_out_of_range_binary_limit_should_raise ... ok
+test migration::migration__test_out_of_range_integer_limit_should_raise ... ok
+test migration::migration__test_out_of_range_text_limit_should_raise ... ok
+test migration::migration__test_remove_column_with_if_not_exists_not_set ... ok
+test migration::migration__test_with_advisory_lock_closes_connection ... ok
+test migration__change_schema::migration__change_schema__test_add_column_not_null_with_default ... ok
+test migration__change_schema::migration__change_schema__test_add_column_not_null_without_default ... ok
+test migration__change_schema::migration__change_schema__test_add_column_with_array ... ok
+test migration__change_schema::migration__change_schema__test_add_column_with_postgresql_datetime_type ... ok
+test migration__change_schema::migration__change_schema__test_add_column_with_primary_key_attribute ... ok
+test migration__change_schema::migration__change_schema__test_change_column_null ... ok
+test migration__change_schema::migration__change_schema__test_change_column_quotes_column_names ... ok
+test migration__change_schema::migration__change_schema__test_create_table_adds_id ... ok
+test migration__change_schema::migration__change_schema__test_create_table_with_array_column ... ok
+test migration__change_schema::migration__change_schema__test_create_table_with_bigint ... ok
+test migration__change_schema::migration__change_schema__test_create_table_with_defaults ... ok
+test migration__change_schema::migration__change_schema__test_create_table_with_limits ... ok
+test migration__change_schema::migration__change_schema__test_create_table_with_not_null_column ... ok
+test migration__change_schema::migration__change_schema__test_create_table_with_timestamps_should_create_datetime_columns ... ok
+test migration__change_schema::migration__change_schema__test_create_table_without_a_block ... ok
+test migration__change_schema::migration__change_schema__test_create_table_without_id ... ok
+test migration__change_schema::migration__change_schema__test_keeping_default_and_notnull_constraints_on_change ... ok
+test migration__change_table::migration__change_table__test_add_belongs_to_works_like_add_references ... ok
+test migration__change_table::migration__change_table__test_bigint_creates_bigint_column ... ok
+test migration__change_table::migration__change_table__test_change_changes_column ... ok
+test migration__change_table::migration__change_table__test_change_changes_column_with_options ... ok
+test migration__change_table::migration__change_table__test_change_default_changes_column ... ok
+test migration__change_table::migration__change_table__test_change_null_changes_column ... ok
+test migration__change_table::migration__change_table__test_check_constraint_creates_check_constraint ... ok
+test migration__change_table::migration__change_table__test_column_creates_column ... ok
+test migration__change_table::migration__change_table__test_column_creates_column_with_index ... ok
+test migration__change_table::migration__change_table__test_column_creates_column_with_options ... ok
+test migration__change_table::migration__change_table__test_index_creates_index_with_options ... ok
+test migration__change_table::migration__change_table__test_integer_creates_integer_column ... ok
+test migration__change_table::migration__change_table__test_json_creates_json_column ... ok
+test migration__change_table::migration__change_table__test_references_column_type_adds_id ... ok
+test migration__change_table::migration__change_table__test_references_column_type_with_polymorphic_adds_type ... ok
+test migration__change_table::migration__change_table__test_references_column_type_with_polymorphic_and_options_null_is_false_adds_table_flag ... ok
+test migration__change_table::migration__change_table__test_remove_belongs_to_works_like_remove_references ... ok
+test migration__change_table::migration__change_table__test_remove_check_constraint_removes_check_constraint ... ok
+test migration__change_table::migration__change_table__test_remove_drops_multiple_columns ... ok
+test migration__change_table::migration__change_table__test_remove_drops_multiple_columns_when_column_options_are_given ... ok
+test migration__change_table::migration__change_table__test_remove_drops_single_column ... ok
+test migration__change_table::migration__change_table__test_remove_index_removes_index_with_options ... ok
+test migration__change_table::migration__change_table__test_remove_references_column_type_removes_id ... ok
+test migration__change_table::migration__change_table__test_remove_timestamps_creates_updated_at_and_created_at ... ok
+test migration__change_table::migration__change_table__test_rename_renames_column ... ok
+test migration__change_table::migration__change_table__test_string_creates_string_column ... ok
+test migration__change_table::migration__change_table__test_timestamps_creates_updated_at_and_created_at ... ok
+test migration__check_constraint::migration__check_constraint__test_add_check_constraint_with_non_existent_table_raises ... ok
+test migration__check_constraint::migration__check_constraint__test_add_constraint_from_change_table_with_options ... ok
+test migration__check_constraint::migration__check_constraint__test_added_check_constraint_ensures_valid_values ... ok
+test migration__check_constraint::migration__check_constraint__test_check_constraint_violation_on_insert ... ok
+test migration__check_constraint::migration__check_constraint__test_check_constraint_violation_on_update ... ok
+test migration__check_constraint::migration__check_constraint__test_remove_check_constraint ... ok
+test migration__check_constraint::migration__check_constraint__test_remove_constraint ... ok
+test migration__column_attributes::migration__column_attributes__test_add_column_newline_default ... ok
+test migration__column_attributes::migration__column_attributes__test_add_column_with_precision_and_scale ... ok
+test migration__column_attributes::migration__column_attributes__test_add_column_without_limit ... ok
+test migration__column_attributes::migration__column_attributes__test_add_remove_single_field_using_string_arguments ... ok
+test migration__column_attributes::migration__column_attributes__test_add_remove_single_field_using_symbol_arguments ... ok
+test migration__column_attributes::migration__column_attributes__test_change_column_preserve_other_column_precision_and_scale ... ok
+test migration__column_attributes::migration__column_attributes__test_change_column_with_new_precision_and_scale ... ok
+test migration__column_attributes::migration__column_attributes__test_native_decimal_insert_manual_vs_automatic ... ok
+test migration__column_attributes::migration__column_attributes__test_native_types ... ok
+test migration__column_attributes::migration__column_attributes__test_out_of_range_limit_should_raise ... ok
+test migration__column_attributes::migration__column_attributes__test_unabstracted_database_dependent_types ... ok
+test migration__columns::migration__columns__test_add_rename ... ok
+test migration__columns::migration__columns__test_change_column ... ok
+test migration__columns::migration__columns__test_change_column_default ... ok
+test migration__columns::migration__columns__test_change_column_default_preserves_existing_column_default_function ... ok
+test migration__columns::migration__columns__test_change_column_default_supports_default_function_with_concatenation_operator ... ok
+test migration__columns::migration__columns__test_change_column_default_to_null ... ok
+test migration__columns::migration__columns__test_change_column_default_to_null_with_not_null ... ok
+test migration__columns::migration__columns__test_change_column_default_with_from_and_to ... ok
+test migration__columns::migration__columns__test_change_column_null_false ... ok
+test migration__columns::migration__columns__test_change_column_null_true ... ok
+test migration__columns::migration__columns__test_change_column_nullability ... ok
+test migration__columns::migration__columns__test_change_column_to_drop_default_with_null_false ... ok
+test migration__columns::migration__columns__test_change_column_with_custom_index_name ... ok
+test migration__columns::migration__columns__test_change_column_with_new_default ... ok
+test migration__columns::migration__columns__test_change_column_with_nil_default ... ok
+test migration__columns::migration__columns__test_change_type_of_not_null_column ... ok
+test migration__columns::migration__columns__test_column_with_index ... ok
+test migration__columns::migration__columns__test_remove_column_with_index ... ok
+test migration__columns::migration__columns__test_removing_and_renaming_column_preserves_custom_primary_key ... ok
+test migration__columns::migration__columns__test_rename_column ... ok
+test migration__columns::migration__columns__test_rename_column_does_not_rename_custom_named_index ... ok
+test migration__columns::migration__columns__test_rename_column_preserves_default_value_not_null ... ok
+test migration__columns::migration__columns__test_rename_column_using_symbol_arguments ... ok
+test migration__columns::migration__columns__test_rename_column_with_sql_reserved_word ... ok
+test migration__columns::migration__columns__test_rename_nonexistent_column ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_add_belongs_to_alias ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_add_check_constraint ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_add_column ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_add_enum_value ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_add_foreign_key ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_add_foreign_key_with_column ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_add_foreign_key_with_column_and_name ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_add_index ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_add_index_with_algorithm_option ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_add_index_with_name ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_change_column ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_change_column_default_with_from_and_to ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_change_column_default_with_from_and_to_with_boolean ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_change_column_null ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_change_table ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_create_enum ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_create_table ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_create_table_with_options_and_block ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_drop_enum ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_drop_table ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_drop_table_without_a_block_nor_option ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_belongs_to_alias ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_check_constraint ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_column ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_column_with_options_but_no_type ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_column_without_type ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_foreign_key ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_foreign_key_with_column ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_foreign_key_with_column_and_name ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_foreign_key_with_on_delete_on_update ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_foreign_key_with_primary_key ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_foreign_key_with_primary_key_and_to_table_in_options ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_foreign_key_with_to_table_in_options ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_index ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_index_with_name ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_index_with_no_special_options ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_remove_reference_with_index_and_foreign_key ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_rename_column ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_rename_table ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_transaction_with_irreversible_inside_is_irreversible ... ok
+test migration__command_recorder::migration__command_recorder__test_inverted_commands_are_reversed ... ok
+test migration__command_recorder::migration__command_recorder__test_irreversible_commands_raise_exception ... ok
+test migration__command_recorder::migration__command_recorder__test_record ... ok
+test migration__command_recorder::migration__command_recorder__test_revert_order ... ok
+test migration__create_join_table::migration__create_join_table__test_create_join_table ... ok
+test migration__create_join_table::migration__create_join_table__test_create_join_table_set_not_null_by_default ... ok
+test migration__create_join_table::migration__create_join_table__test_create_join_table_with_index ... ok
+test migration__create_join_table::migration__create_join_table__test_create_join_table_with_strings ... ok
+test migration__create_join_table::migration__create_join_table__test_create_join_table_with_symbol_and_string ... ok
+test migration__create_join_table::migration__create_join_table__test_create_join_table_with_the_proper_order ... ok
+test migration__create_join_table::migration__create_join_table__test_create_join_table_without_indexes ... ok
+test migration__create_join_table::migration__create_join_table__test_drop_join_table ... ok
+test migration__create_join_table::migration__create_join_table__test_drop_join_table_with_strings ... ok
+test migration__create_join_table::migration__create_join_table__test_drop_join_table_with_the_proper_order ... ok
+test migration__foreign_key::migration__foreign_key__test_add_foreign_key_inferes_column ... ok
+test migration__foreign_key::migration__foreign_key__test_add_foreign_key_is_reversible ... ok
+test migration__foreign_key::migration__foreign_key__test_add_foreign_key_preserves_existing_column_types ... ok
+test migration__foreign_key::migration__foreign_key__test_add_foreign_key_with_column ... ok
+test migration__foreign_key::migration__foreign_key__test_add_foreign_key_with_non_standard_primary_key ... ok
+test migration__foreign_key::migration__foreign_key__test_add_foreign_key_with_on_update ... ok
+test migration__foreign_key::migration__foreign_key__test_add_on_delete_cascade_foreign_key ... ok
+test migration__foreign_key::migration__foreign_key__test_add_on_delete_nullify_foreign_key ... ok
+test migration__foreign_key::migration__foreign_key__test_add_on_delete_restrict_foreign_key ... ok
+test migration__foreign_key::migration__foreign_key__test_change_column_of_parent_table ... ok
+test migration__foreign_key::migration__foreign_key__test_deferrable_initially_deferred_foreign_key ... ok
+test migration__foreign_key::migration__foreign_key__test_foreign_keys ... ok
+test migration__foreign_key::migration__foreign_key__test_foreign_keys_2 ... ok
+test migration__foreign_key::migration__foreign_key__test_not_deferrable_foreign_key ... ok
+test migration__foreign_key::migration__foreign_key__test_remove_constraint ... ok
+test migration__foreign_key::migration__foreign_key__test_remove_foreign_key_by_column ... ok
+test migration__foreign_key::migration__foreign_key__test_remove_foreign_key_by_column_2 ... ok
+test migration__foreign_key::migration__foreign_key__test_remove_foreign_key_by_name ... ok
+test migration__foreign_key::migration__foreign_key__test_remove_foreign_key_by_symbol_column ... ok
+test migration__foreign_key::migration__foreign_key__test_remove_foreign_key_by_the_select_one_on_the_same_table ... ok
+test migration__foreign_key::migration__foreign_key__test_remove_foreign_key_with_multiple_keys_between_tables ... ok
+test migration__foreign_key::migration__foreign_key__test_remove_foreign_key_with_restrict_action ... ok
+test migration__foreign_key::migration__foreign_key__test_remove_reference_column_of_child_table ... ok
+test migration__foreign_key::migration__foreign_key__test_rename_column_of_child_table ... ok
+test migration__foreign_key::migration__foreign_key__test_rename_reference_column_of_child_table ... ok
+test migration__index::migration__index__test_add_index ... ok
+test migration__index::migration__index__test_add_index_does_not_accept_too_long_index_names ... ok
+test migration__index::migration__index__test_add_index_fallback_to_short_name ... ok
+test migration__index::migration__index__test_add_index_with_nulls_not_distinct_assert_exists_with_different_values ... ok
+test migration__index::migration__index__test_add_index_with_nulls_not_distinct_assert_exists_with_same_values ... ok
+test migration__index::migration__index__test_add_index_works_with_long_index_names ... ok
+test migration__index::migration__index__test_add_partial_index ... ok
+test migration__index::migration__index__test_index_symbol_names ... ok
+test migration__index::migration__index__test_internal_index_with_name_matching_database_limit ... ok
+test migration__index::migration__index__test_remove_named_index ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_deferrable_deferred_option_can_be_passed ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_deferrable_false_option_can_be_passed ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_foreign_key_column_can_be_removed ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_foreign_keys_accept_options_when_changing_the_table ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_foreign_keys_are_not_added_by_default_when_changing_the_table ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_foreign_keys_can_be_created_while_changing_the_table ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_foreign_keys_can_be_created_with_the_table ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_multiple_foreign_keys_can_be_added_to_the_same_table ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_multiple_foreign_keys_can_be_removed_to_the_selected_one ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_no_foreign_key_is_created_by_default ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_options_hash_can_be_passed ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_removing_column_removes_foreign_key ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_to_table_option_can_be_passed ... ok
+test migration__references_index::migration__references_index__test_creates_index ... ok
+test migration__references_index::migration__references_index__test_creates_index_by_default_even_if_index_option_is_not_passed ... ok
+test migration__references_index::migration__references_index__test_creates_index_for_existing_table ... ok
+test migration__references_index::migration__references_index__test_creates_index_for_existing_table_even_if_index_option_is_not_passed ... ok
+test migration__references_index::migration__references_index__test_creates_index_with_options ... ok
+test migration__references_index::migration__references_index__test_creates_polymorphic_index ... ok
+test migration__references_index::migration__references_index__test_creates_polymorphic_index_for_existing_table ... ok
+test migration__references_index::migration__references_index__test_creates_polymorphic_index_for_existing_table_with_custom_name ... ok
+test migration__references_index::migration__references_index__test_creates_polymorphic_index_with_custom_name ... ok
+test migration__references_index::migration__references_index__test_does_not_create_index_explicit ... ok
+test migration__references_index::migration__references_index__test_does_not_create_index_for_existing_table_explicit ... ok
+test migration__references_statements::migration__references_statements__test_add_belongs_to_alias ... ok
+test migration__references_statements::migration__references_statements__test_create_reference_id_index_even_if_index_option_is_not_passed ... ok
+test migration__references_statements::migration__references_statements__test_creates_named_index ... ok
+test migration__references_statements::migration__references_statements__test_creates_named_unique_index ... ok
+test migration__references_statements::migration__references_statements__test_creates_polymorphic_index ... ok
+test migration__references_statements::migration__references_statements__test_creates_reference_id_column ... ok
+test migration__references_statements::migration__references_statements__test_creates_reference_type_column ... ok
+test migration__references_statements::migration__references_statements__test_deletes_polymorphic_index ... ok
+test migration__references_statements::migration__references_statements__test_deletes_reference_id_column ... ok
+test migration__references_statements::migration__references_statements__test_deletes_reference_id_index ... ok
+test migration__references_statements::migration__references_statements__test_deletes_reference_type_column ... ok
+test migration__references_statements::migration__references_statements__test_does_not_create_reference_id_index_if_index_is_false ... ok
+test migration__references_statements::migration__references_statements__test_does_not_create_reference_type_column ... ok
+test migration__references_statements::migration__references_statements__test_does_not_delete_reference_type_column ... ok
+test migration__references_statements::migration__references_statements__test_primary_key_and_references_columns_should_be_identical_type ... ok
+test migration__references_statements::migration__references_statements__test_remove_belongs_to_alias ... ok
+test migration__rename_table::migration__rename_table__test_rename_table ... ok
+test migration__rename_table::migration__rename_table__test_rename_table_does_not_rename_custom_named_index ... ok
+test migration__rename_table::migration__rename_table__test_rename_table_raises_for_long_table_names ... ok
+test migration__rename_table::migration__rename_table__test_rename_table_should_work_with_reserved_words ... ok
+test migration__rename_table::migration__rename_table__test_rename_table_with_an_index ... ok
+test migration__rename_table::migration__rename_table__test_rename_table_with_long_table_name_and_index ... ok
+test migrator::migrator__test_current_version ... ok
+test migrator::migrator__test_down_calls_down ... ok
+test migrator::migrator__test_finds_pending_migrations ... ok
+test migrator::migrator__test_get_all_versions ... ok
+test migrator::migrator__test_migrations_status ... ok
+test migrator::migrator__test_migrations_status_order_new_and_old_version ... ok
+test migrator::migrator__test_migrations_status_order_new_and_old_version_applied_out_of_order ... ok
+test migrator::migrator__test_migrator_db_has_no_schema_migrations_table ... ok
+test migrator::migrator__test_migrator_double_down ... ok
+test migrator::migrator__test_migrator_double_up ... ok
+test migrator::migrator__test_migrator_forward ... ok
+test migrator::migrator__test_migrator_going_down_due_to_version_target ... ok
+test migrator::migrator__test_migrator_interleaved_migrations ... ok
+test migrator::migrator__test_migrator_one_down ... ok
+test migrator::migrator__test_migrator_one_up ... ok
+test migrator::migrator__test_migrator_one_up_one_down ... ok
+test migrator::migrator__test_migrator_rollback ... ok
+test migrator::migrator__test_only_loads_pending_migrations ... ok
+test migrator::migrator__test_target_version_zero_should_run_only_once ... ok
+test migrator::migrator__test_up_calls_up ... ok
+
+test result: ok. 280 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.38s
+
+     Running tests/persistence/main.rs (target/debug/deps/persistence-fc68fe700611aa98)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/querying/main.rs (target/debug/deps/querying-8bd1cd276adb3346)
+
+running 4 tests
+test calculations::calculations__test_count_with_column_parameter ... ok
+test calculations::calculations__test_pluck_and_distinct ... ok
+test calculations::calculations__test_should_count_manual_with_count_all ... ok
+test calculations::calculations__test_should_sum_field_with_conditions ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+
+     Running tests/transactions/main.rs (target/debug/deps/transactions-f6f8f343dbf4801b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ui.rs (target/debug/deps/ui-3872c920982fa609)
+
+running 1 test
+test ui ...     Checking loco-orm-conformance-tests v0.0.0 (/home/user/loco/target/tests/trybuild/loco-orm-conformance)
+    Finished `dev` profile [unoptimized] target(s) in 0.13s
+
+
+test [0m[1mtests/ui/mig_migration__columns__test_add_column_without_column_name.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__columns__test_change_column_null_with_non_boolean_arguments_raises.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__columns__test_remove_column_no_second_parameter_raises_exception.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__command_recorder__test_invert_drop_enum_without_values.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__command_recorder__test_invert_drop_table_with_multiple_tables.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__command_recorder__test_invert_drop_table_with_multiple_tables_and_block.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__command_recorder__test_invert_drop_table_with_multiple_tables_and_options.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__command_recorder__test_invert_remove_check_constraint_without_expression.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__command_recorder__test_invert_remove_foreign_key_is_irreversible_without_to_table.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__command_recorder__test_invert_remove_index_with_no_column.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__index__test_valid_index_options.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__invalid_options__test_add_column_with_invalid_options.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__invalid_options__test_add_index_with_invalid_options.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__invalid_options__test_add_reference_with_invalid_options.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__invalid_options__test_change_column_with_invalid_options.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__invalid_options__test_create_table_with_invalid_options.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__references_foreign_key__test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_changing_the_table.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__references_foreign_key__test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_creating_the_table.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__test_allows_sqlite3_rollback_on_invalid_column_type.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__test_create_table_with_force_and_if_not_exists.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__test_decimal_scale_without_precision_should_raise.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migration__test_invalid_text_size_should_raise.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migrator__test_migrator_with_duplicate_names.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migrator__test_migrator_with_duplicate_versions.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/arel__select_manager__test_update_copies_where_clauses.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/arel__select_manager__test_update_copies_where_clauses_when_nesting_is_triggered.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/arel__select_manager__test_update_creates_an_update_statement.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/arel__update_manager__test_set_takes_a_list_of_lists.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/arel__visitors__postgres__test_should_escape_limit.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_should_escape_limit.rs[0m ... [0m[32mok
+[0m
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.09s
+
+     Running tests/validations/main.rs (target/debug/deps/validations-800c5598de9fc6ae)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests loco_orm_conformance
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

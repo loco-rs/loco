@@ -1,0 +1,45 @@
+---
+- id: 1
+  author_id: 1
+  title: "Hello from the ORM by Ada"
+  slug: hello-from-the-orm-by-ada
+  body: "Some words about typed queries."
+  status: published
+  published_at: "2023-11-12T12:34:56Z"
+  comments_count: 1
+  reading_minutes: null
+  created_at: "2023-11-12T12:34:56Z"
+  updated_at: "2023-11-12T12:34:56Z"
+- id: 2
+  author_id: 1
+  title: "Tags and transactions by Ada"
+  slug: tags-and-transactions-by-ada
+  body: "Some words about typed queries."
+  status: published
+  published_at: "2023-11-12T12:34:56Z"
+  comments_count: 0
+  reading_minutes: null
+  created_at: "2023-11-12T12:34:56Z"
+  updated_at: "2023-11-12T12:34:56Z"
+- id: 3
+  author_id: 2
+  title: "Hello from the ORM by Grace"
+  slug: hello-from-the-orm-by-grace
+  body: "Some words about typed queries."
+  status: published
+  published_at: "2023-11-12T12:34:56Z"
+  comments_count: 0
+  reading_minutes: null
+  created_at: "2023-11-12T12:34:56Z"
+  updated_at: "2023-11-12T12:34:56Z"
+- id: 4
+  author_id: 2
+  title: "Tags and transactions by Grace"
+  slug: tags-and-transactions-by-grace
+  body: "Some words about typed queries."
+  status: published
+  published_at: "2023-11-12T12:34:56Z"
+  comments_count: 0
+  reading_minutes: null
+  created_at: "2023-11-12T12:34:56Z"
+  updated_at: "2023-11-12T12:34:56Z"

@@ -2,11 +2,10 @@ use loco_rs::prelude::*;
 
 use crate::{
     mailers::auth::AuthMailer,
-    models::{_entities::users, users::RegisterParams},
+    models::user::{RegisterParams, User},
 };
 
 pub struct UserCreate;
-#[async_trait]
 impl Task for UserCreate {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -32,7 +31,7 @@ impl Task for UserCreate {
         };
 
         // Create user with password using the same logic as register controller
-        let res = users::Model::create_with_password(&app_context.db, &register_params).await;
+        let res = User::create_with_password(&register_params).await;
 
         let user = match res {
             Ok(user) => {
@@ -50,25 +49,19 @@ impl Task for UserCreate {
                     user_email = &register_params.email,
                     "could not create user via task"
                 );
-                return Err(Error::string(&format!(
-                    "Failed to create user. err: {err}"
-                )));
+                return Err(Error::string(&format!("Failed to create user. err: {err}")));
             }
         };
 
         // Set email verification sent (same as register controller)
-        let user = user
-            .into_active_model()
-            .set_email_verification_sent(&app_context.db)
-            .await
-            .map_err(|err| {
-                tracing::error!(
-                    message = err.to_string(),
-                    user_email = &register_params.email,
-                    "could not set email verification"
-                );
-                Error::string("Failed to set email verification")
-            })?;
+        let user = user.set_email_verification_sent().await.map_err(|err| {
+            tracing::error!(
+                message = err.to_string(),
+                user_email = &register_params.email,
+                "could not set email verification"
+            );
+            Error::string("Failed to set email verification")
+        })?;
 
         // Send welcome email (same as register controller)
         AuthMailer::send_welcome(app_context, &user)

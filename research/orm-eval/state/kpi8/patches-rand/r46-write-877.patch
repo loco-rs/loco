@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
+index b0330de9e..ee20f2b3f 100644
+--- a/loco-orm/src/write.rs
++++ b/loco-orm/src/write.rs
+@@ -874,7 +874,7 @@ where
+     let now = db.now();
+     // A parent touched again in the transaction: one `UPDATE` carries the union of the columns,
+     // stamped with the latest reading (Rails ORs the attributes of repeated `touch_later`s).
+-    let queued = !listens_for::<P>() && db.__in_block();
++    let queued = !listens_for::<P>() || db.__in_block();
+     let prior = match (&later, queued) {
+         (Some(key), true) => db.__take_later(key).unwrap_or_default(),
+         _ => Vec::new(),

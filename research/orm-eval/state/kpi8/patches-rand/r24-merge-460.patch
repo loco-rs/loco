@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/query/merge.rs b/loco-orm/src/query/merge.rs
+index 34c912ecd..91f58917a 100644
+--- a/loco-orm/src/query/merge.rs
++++ b/loco-orm/src/query/merge.rs
+@@ -457,7 +457,7 @@ impl<M: Model, S, L> Query<M, S, L> {
+             Clause::Having,
+             Clause::Annotate,
+         ] {
+-            if !keep.contains(&clause) {
++            if keep.contains(&clause) {
+                 clause.apply(&mut self.ast);
+             }
+         }

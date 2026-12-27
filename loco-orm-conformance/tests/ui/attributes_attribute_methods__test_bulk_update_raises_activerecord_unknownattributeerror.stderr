@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `hello` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_bulk_update_raises_activerecord_unknownattributeerror.rs:14:37
+   |
+ 8 | pub struct Topic {
+   | ---------------- associated function or constant `hello` not found for this struct
+...
+14 |     let _ = Topic::new().set(Topic::hello, "world");
+   |                                     ^^^^^ associated function or constant not found in `Topic`

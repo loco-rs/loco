@@ -7,19 +7,29 @@
 
 use std::time::Duration;
 
-use axum::Router as AXRouter;
+use axum::{extract::Request, response::Response, Router as AXRouter};
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use tower_http::cors::{self, Any};
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Error, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{self, Next, Step},
+        MiddlewareLayer,
+    },
+    Error, Result,
+};
 
 /// CORS middleware configuration
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Cors {
     #[serde(default)]
     pub enable: bool,
-    /// Allow origins
-    #[serde(default = "default_allow_origins")]
+    /// The origins that may read the responses: `https://app.example.com`, or
+    /// `*` alone for every one. There is no default: an enabled `cors` without
+    /// origins is an error.
+    #[serde(default)]
     pub allow_origins: Vec<String>,
     /// Allow headers
     #[serde(default = "default_allow_headers")]
@@ -38,10 +48,6 @@ pub struct Cors {
     // Vary headers
     #[serde(default = "default_vary_headers")]
     pub vary: Vec<String>,
-}
-
-fn default_allow_origins() -> Vec<String> {
-    vec!["*".to_string()]
 }
 
 fn default_allow_headers() -> Vec<String> {
@@ -71,12 +77,31 @@ impl Default for Cors {
 }
 
 impl Cors {
+    /// Refuses a list of origins that says nothing, or `*` next to others.
+    pub(crate) fn check_origins(&self) -> Result<()> {
+        let key = "server.middlewares.cors.allow_origins";
+        if self.allow_origins.is_empty() {
+            return Err(Error::Message(format!(
+                "{key} is not set. List the origins that may call this app, such as \
+                 `https://app.example.com`, or write `[\"*\"]` to allow every site"
+            )));
+        }
+        if self.allow_origins.len() > 1 && self.allow_origins.iter().any(|o| o == "*") {
+            return Err(Error::Message(format!(
+                "{key} lists `*` with other origins. `*` allows every site: write it alone, or \
+                 remove it"
+            )));
+        }
+        Ok(())
+    }
+
     /// Creates cors layer
     ///
     /// # Errors
     ///
     /// This function returns an error in the following cases:
     ///
+    /// - If `allow_origins` is empty, or lists `*` with other origins.
     /// - If any of the provided origins in `allow_origins` cannot be parsed as
     ///   a valid URI, the function will return a parsing error.
     /// - If any of the provided headers in `allow_headers` cannot be parsed as
@@ -84,25 +109,24 @@ impl Cors {
     /// - If any of the provided methods in `allow_methods` cannot be parsed as
     ///   valid HTTP methods, the function will return a parsing error.
     ///
-    /// In all of these cases, the error returned will be the result of the
+    /// In the parsing cases, the error returned will be the result of the
     /// `parse` method of the corresponding type.
     pub fn cors(&self) -> Result<cors::CorsLayer> {
+        self.check_origins()?;
         let mut cors: cors::CorsLayer = cors::CorsLayer::new();
 
         // testing CORS, assuming https://example.com in the allow list:
         // $ curl -v --request OPTIONS 'localhost:5150/api/_ping' -H 'Origin: https://example.com' -H 'Acces
         // look for '< access-control-allow-origin: https://example.com' in response.
         // if it doesn't appear (test with a bogus domain), it is not allowed.
-        if self.allow_origins == default_allow_origins() {
+        if self.allow_origins == ["*"] {
             cors = cors.allow_origin(Any);
         } else {
             let mut list = vec![];
             for origin in &self.allow_origins {
                 list.push(origin.parse()?);
             }
-            if !list.is_empty() {
-                cors = cors.allow_origin(list);
-            }
+            cors = cors.allow_origin(list);
         }
 
         if self.allow_headers == default_allow_headers() {
@@ -192,9 +216,21 @@ impl MiddlewareLayer for Cors {
         serde_json::to_value(self)
     }
 
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        Ok(Some(Box::new(AllowOrigins(self.cors()?))))
+    }
+
     /// Applies the CORS middleware layer to the Axum router.
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(self.cors()?))
+        steps::apply(self, app)
+    }
+}
+
+struct AllowOrigins(cors::CorsLayer);
+
+impl Step for AllowOrigins {
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(steps::through(&self.0, req, next))
     }
 }
 
@@ -228,7 +264,10 @@ mod tests {
         #[case] expose_headers: Option<Vec<String>>,
         #[case] max_age: Option<u64>,
     ) {
-        let mut middleware = Cors::default();
+        let mut middleware = Cors {
+            allow_origins: vec!["*".to_string()],
+            ..Cors::default()
+        };
         if let Some(allow_headers) = allow_headers {
             middleware.allow_headers = allow_headers;
         }
@@ -277,6 +316,28 @@ mod tests {
                 format!("allow: {:?}", response.headers().get("allow")),
             )
         );
+    }
+
+    #[test]
+    fn every_origin_is_allowed_only_when_written() {
+        let with = |origins: &[&str]| {
+            Cors {
+                enable: true,
+                allow_origins: origins.iter().map(ToString::to_string).collect(),
+                ..Cors::default()
+            }
+            .cors()
+        };
+        assert!(with(&["*"]).is_ok());
+        assert!(with(&["https://a.example.com", "https://b.example.com"]).is_ok());
+
+        for refused in [vec![], vec!["*", "https://a.example.com"]] {
+            let err = with(&refused).unwrap_err().to_string();
+            assert!(
+                err.contains("server.middlewares.cors.allow_origins"),
+                "{err}"
+            );
+        }
     }
 
     #[tokio::test]
