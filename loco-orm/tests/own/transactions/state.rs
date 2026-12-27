@@ -50,7 +50,7 @@ fn no_transaction(on: &impl Executor) {
     assert!(!on.__in_block());
     assert!(on.__deleting().is_none());
     assert!(on.__destroyed().is_none());
-    assert_eq!(on.__take_later("rows_of:1"), None);
+    assert_eq!(on.__take_later("rows_of:1", false), None);
 }
 
 /// Outside a transaction no handle is in a block, and none keeps rows or touches for a commit.

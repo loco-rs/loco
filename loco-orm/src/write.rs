@@ -2235,7 +2235,7 @@ where
     // stamped with the latest reading (Rails ORs the attributes of repeated `touch_later`s).
     let queued = !listens_for::<P>() && db.__in_block();
     let prior = match (&later, queued) {
-        (Some(key), true) => db.__take_later(key),
+        (Some(key), true) => db.__take_later(key, false),
         _ => None,
     };
     let merged = prior.is_some();
@@ -5734,7 +5734,7 @@ async fn delete_body(
     let model = kind.facts;
     // A record deleted in the transaction is no longer persisted: its queued touch is dropped
     // (Rails skips `touch_later` of a record that is not `persisted?`).
-    db.__take_later(&format!("{}:{}", model.table, record.key_text()));
+    db.__take_later(&format!("{}:{}", model.table, record.key_text()), false);
     let soft = model.soft_delete.filter(|_| !force);
     // A `before_destroy` that throws `:abort` is Rails' `RecordNotDestroyed`, "Failed to destroy
     // Note with id=5" (`persistence.rb:984`); `Error::Aborted` stays for the save paths.
@@ -6015,7 +6015,7 @@ fn touch_sets<M: Model, E: Executor>(
     now: Timestamp,
     db: &E,
 ) -> Vec<(&'static str, Node)> {
-    if let Some(waiting) = db.__take_later(key) {
+    if let Some(waiting) = db.__take_later(key, true) {
         named.extend(waiting.into_iter().filter(|c| !M::UPDATED_AT.contains(c)));
     }
     let mut sets: Vec<(&'static str, Node)> = Vec::new();

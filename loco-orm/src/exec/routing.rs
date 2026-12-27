@@ -1195,8 +1195,8 @@ impl Executor for Routed {
     fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
         self.db.__later(key, columns, statement)
     }
-    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
-        self.db.__take_later(key)
+    fn __take_later(&self, key: &str, for_good: bool) -> Option<Vec<&'static str>> {
+        self.db.__take_later(key, for_good)
     }
     fn __in_transaction(&self) -> bool {
         self.db.__in_transaction()
