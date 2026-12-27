@@ -50,11 +50,21 @@ impl crate::ser::Ser for Developer {
     join_table = "developers_projects",
     scope = |q| q.order(Developer::name.desc()).order(Developer::id.desc())
 )]
-// `-> { where("name = 'David'").distinct }` and `-> { where(name: "David").distinct }`
+// `-> { where("name = 'David'").distinct }`
 #[has_and_belongs_to_many(
     developers_named_david: Developer,
     join_table = "developers_projects",
+    scope = |q| q.filter(loco_orm::raw::condition("name = 'David'")).distinct()
+)]
+// `-> { where(name: "David").distinct }`
+#[has_and_belongs_to_many(
+    developers_named_david_with_hash_conditions: Developer,
+    join_table = "developers_projects",
     scope = |q| q.filter(Developer::name.eq("David")).distinct()
+)]
+#[has_and_belongs_to_many(
+    developers_required_by_default: Developer,
+    join_table = "developers_projects"
 )]
 // `-> { limit 1 }`
 #[has_and_belongs_to_many(

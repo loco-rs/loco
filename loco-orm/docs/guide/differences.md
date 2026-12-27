@@ -15,6 +15,9 @@ Reading:
 - `merge` on a `disable_joins` relation cannot replace the condition that ties the records to their owner.
 - `find` on the base of a single-table family answers the base type, not the subtype.
 - A raw query through a subtype fails with `Error::Decode` when it returns a row of another type. Rails answers the record.
+- A relation's `scope` adds no column. Where Rails writes `-> { select("posts.*, 1 as marker") }`, name the column where you read the relation, with `select` or `select_as`, or in a method of the model.
+- The `includes` in a relation's `scope` is read when the relation is preloaded. `post.related(Post::tags)` answers plain tags: name what it loads there, `.includes(Tag::tagging)`.
+- A `Preloader` reads every relation it is given. Rails leaves out a nested relation that the records already hold.
 
 Writing a row:
 
