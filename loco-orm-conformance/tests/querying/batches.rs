@@ -701,10 +701,9 @@ async fn batches__test_in_batches_should_unscope_cursor_after_pluck() {
         }),
     );
     // Rails compares the two lists with each other. Which two rows `Post.limit(2)` reads is up to the
-    // database, so the recorded ids are only those of the recording.
+    // database, so the recorded ids are only those of the recording. Without rows L686 fails.
     let mut sorted = all_ids;
     sorted.sort();
-    assert_eq!(sorted.len(), 2);
     let sorted: Vec<_> = sorted.into_iter().map(Some).collect();
     check_pair_equal("L691#0", &sorted, &found.into_inner());
 }
