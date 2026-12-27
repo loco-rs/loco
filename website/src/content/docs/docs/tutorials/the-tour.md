@@ -80,21 +80,13 @@ pub struct Comment {
 $ cargo loco generate controller comments --no-auth
 ```
 
-With no action names given, this stubs a single `index` action returning an empty body — it has no idea about your model's columns. Replace `src/controllers/comments.rs` entirely with a small, purpose-built API: comments can only be **added** through a shallow route, and **listed** through a nested route under their post — never fetched singly, updated, or deleted:
+With no action names given, this stubs a single `index` action returning an empty body — it has no idea about your model's columns. First write what a comment looks like on the wire, in `src/views/comments.rs`, and add `pub mod comments;` to `src/views/mod.rs`:
 
 ```rust
-#![allow(clippy::unused_async)]
-use axum::http::StatusCode;
 use loco_rs::prelude::*;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::models::comment::Comment;
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct CommentParams {
-    pub content: Option<String>,
-    pub post_id: i64,
-}
 
 /// What a comment looks like on the wire — the model itself is never serialized.
 #[derive(Serialize)]
@@ -113,6 +105,21 @@ impl CommentView {
         }
     }
 }
+```
+
+Then replace `src/controllers/comments.rs` entirely with a small, purpose-built API: comments can only be **added** through a shallow route, and **listed** through a nested route under their post — never fetched singly, updated, or deleted:
+
+```rust
+use loco_rs::prelude::*;
+use serde::Deserialize;
+
+use crate::{models::comment::Comment, views::comments::CommentView};
+
+#[derive(Deserialize)]
+pub struct CommentParams {
+    pub content: Option<String>,
+    pub post_id: i64,
+}
 
 pub async fn create(Json(params): Json<CommentParams>) -> Result<Response> {
     let comment = Comment::new()
@@ -129,7 +136,7 @@ Now add the nested read on the `posts` side. In `src/controllers/posts.rs` (gene
 
 ```rust
 // add to the existing imports
-use crate::{controllers::comments::CommentView, models::comment::Comment};
+use crate::{models::comment::Comment, views::comments::CommentView};
 
 // `Record` loads the post the path's `{id}` names, or answers 404.
 pub async fn comments_for_post(Record(post): Record<Post>) -> Result<Response> {
@@ -247,7 +254,7 @@ impl Task for PostsReport {
             detail: "Print every post's title".to_string(),
         }
     }
-    async fn run(&self, app_context: &AppContext, _vars: &task::Vars) -> Result<()> {
+    async fn run(&self, _ctx: &AppContext, _vars: &task::Vars) -> Result<()> {
         let posts = Post::query().all().await?;
         for post in &posts {
             println!("- {}", post.title);

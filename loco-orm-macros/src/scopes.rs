@@ -437,7 +437,7 @@ mod tests {
         .to_string();
         assert!(out.contains("fn __scope_recent"), "{out}");
         assert!(out.contains("pub trait PostScopes"), "{out}");
-        assert!(out.contains("impl PostScopes for Query < Post >"), "{out}");
+        assert!(out.contains("impl PostScopes for Query < Post , "), "{out}");
         assert!(
             out.contains("< Self as loco_rs :: orm :: Model > :: query ()"),
             "{out}"

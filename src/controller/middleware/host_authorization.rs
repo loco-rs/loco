@@ -87,6 +87,7 @@ impl HostAuthorization {
 
 /// A host the app answers to, for a request made inside the process: the first
 /// of the allowed ones, or `localhost` when every host is.
+#[cfg(any(test, all(feature = "console", loco_db)))]
 pub(crate) fn a_host(ctx: &AppContext) -> String {
     let authority = |host: String, port: Option<u16>| match port {
         Some(port) => format!("{host}:{port}"),

@@ -88,6 +88,7 @@ pub mod encryption_case;
 /// nothing to protect.
 #[cfg(not(feature = "encryption"))]
 mod encryption {
+    pub(crate) const NO_KEYS: &str = "no encryption keys are set";
     /// Rails `ActiveRecord::Encryption` declares a model's encrypted attributes on first use; with none possible,
     /// there is nothing to declare.
     pub(crate) fn declare_encrypted_attributes<M: crate::model::Model>() {}

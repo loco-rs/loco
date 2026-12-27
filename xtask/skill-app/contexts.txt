@@ -25,7 +25,7 @@ pub struct User {
 }
 {{snippet}}
 === doctrine.md: async fn register
-use crate::{jobs::notify_commenters::OnboardingJob, mailers::account::AccountMailer, models::user::User, views::users::UserView};
+use crate::{jobs::notify_commenters_job::OnboardingJob, mailers::account_mailer::AccountMailer, models::user::User, views::users::UserView};
 #[derive(serde::Deserialize)]
 struct RegisterParams { email: String, password: String }
 impl User {
@@ -85,7 +85,7 @@ async fn body(user: User) -> Result<SignIn> {
 {{snippet}}
 }
 === recipes/background-job.md: jobs.register
-use crate::jobs::notify_commenters::NotifyCommentersJob;
+use crate::jobs::notify_commenters_job::NotifyCommentersJob;
 {{hooks}}
 {{snippet}}
 }
@@ -97,7 +97,7 @@ async fn perform(_ctx: &AppContext, _comment: Comment) -> Result<()> { Ok(()) }
 }
 {{snippet}}
 === recipes/background-job.md: perform_now
-use crate::{jobs::{notify_commenters::NotifyCommentersJob, resize::{ResizeArgs, ResizeJob}}, models::post::Post};
+use crate::{jobs::{notify_commenters_job::NotifyCommentersJob, resize_job::{ResizeArgs, ResizeJob}}, models::post::Post};
 async fn body(ctx: AppContext, post: Post, upload_id: i64) -> Result<()> {
 {{snippet}}
 Ok(())
@@ -110,20 +110,20 @@ async fn perform(_ctx: &AppContext, _args: Json<i64>) -> Result<()> { Ok(()) }
 {{snippet}}
 }
 === recipes/background-job.md: wait_until
-use crate::{jobs::{notify_commenters::ReminderJob, resize::{ResizeArgs, ResizeJob}}, models::user::User};
+use crate::{jobs::{notify_commenters_job::ReminderJob, resize_job::{ResizeArgs, ResizeJob}}, models::user::User};
 struct Invoice { due_at: Timestamp }
 async fn body(ctx: AppContext, user: User, invoice: Invoice, args: Json<ResizeArgs>) -> Result<()> {
 {{snippet}}
 Ok(())
 }
 === recipes/background-job.md: perform_all_later
-use crate::jobs::resize::{ResizeArgs, ResizeJob};
+use crate::jobs::resize_job::{ResizeArgs, ResizeJob};
 async fn body(ctx: AppContext, args_list: Vec<Json<ResizeArgs>>) -> Result<()> {
 {{snippet}}
 Ok(())
 }
 === recipes/background-job.md: .unique(
-use crate::{jobs::notify_commenters::OnboardingJob, models::user::User};
+use crate::{jobs::notify_commenters_job::OnboardingJob, models::user::User};
 async fn body(ctx: AppContext, user: User) -> Result<()> {
 {{snippet}}
 Ok(())
@@ -286,7 +286,7 @@ Ok(())
 use crate::{controllers::posts::{new, show, PostParams}, models::post::Post};
 {{snippet}}
 === recipes/mailer.md: AccountMailer::welcome(&ctx
-use crate::{mailers::account::AccountMailer, models::user::User};
+use crate::{mailers::account_mailer::AccountMailer, models::user::User};
 struct Params { email: String, password: String }
 async fn body(ctx: AppContext, params: Params) -> Result<()> {
 {{snippet}}

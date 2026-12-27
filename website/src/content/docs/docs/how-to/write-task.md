@@ -29,7 +29,7 @@ impl Task for UserReport {
     // Write it as `async fn run(..) -> Result<()>` once the body awaits something.
     fn run(
         &self,
-        _app_context: &AppContext,
+        _ctx: &AppContext,
         _vars: &task::Vars,
     ) -> impl std::future::Future<Output = Result<()>> + Send {
         say_args(format_args!("Task UserReport generated"));
@@ -58,7 +58,7 @@ impl Task for UserCreate {
         }
     }
 
-    async fn run(&self, _app_context: &AppContext, vars: &task::Vars) -> Result<()> {
+    async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
         let email = vars.cli_arg("email").map_err(|_| Error::string("email is mandatory"))?;
         let password = vars.cli_arg("password").map_err(|_| Error::string("password is mandatory"))?;
 
