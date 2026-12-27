@@ -1,10 +1,5 @@
-error[E0308]: mismatched types
-  --> tests/ui/attributes_attribute_methods__test_alias_attribute_with_an_association_method_raises_an_error.rs:22:45
+error: `Book` aliases `author`, but `author` is not an attribute: name a column, or write a method `written_by` of your own
+  --> tests/ui/attributes_attribute_methods__test_alias_attribute_with_an_association_method_raises_an_error.rs:10:60
    |
-22 |     pub const written_by: book::author_id = Book::author;
-   |                           ---------------   ^^^^^^^^^^^^ expected `Col<Book, author_id, 0, 1>`, found `author`
-   |                           |
-   |                           expected because of the type of the associated constant
-   |
-   = note: expected struct `loco_orm::col::Col<Book, book::__names::author_id, 0, 1>`
-              found struct `book::author`
+10 | #[model(table_name = "books", alias_attribute(written_by = "author"))]
+   |                                                            ^^^^^^^^

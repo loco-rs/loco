@@ -1,16 +1,8 @@
-// statement_cache_test.rb:150 `Liquid.table_name = :birds` after a cached `find`: a table cannot be changed at run time.
+// statement_cache_test.rb:150 `Liquid.table_name = :birds` after a cached `find`: the next statement must read `birds`. A model's
+// table is a constant of its type, so a cached statement cannot name an old one.
+use loco_orm::Model;
+use loco_orm_conformance::models::FunnyJoke;
 
-use loco_orm::prelude::*;
-
-#[model(table_name = "funny_jokes")]
-pub struct Joke {
-    pub id: Id<Joke>,
-    pub name: Option<String>,
+fn main() {
+    <FunnyJoke as Model>::TABLE = "birds";
 }
-
-fn f() {
-    Joke::set_table_name("birds");
-}
-
-fn main() {}
-// probe-expects: E0599

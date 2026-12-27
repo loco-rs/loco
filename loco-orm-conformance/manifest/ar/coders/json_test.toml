@@ -30,8 +30,9 @@ area = "serialization"
 ruby = "test_coder_with_symbolize_names"
 class = "ActiveRecord::Coders::JSONTest"
 kind = "def"
-status = "compile-fail"
-decision = "D255"
+status = "na(R09)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "coders__json__test_dump_does_not_html_escape"

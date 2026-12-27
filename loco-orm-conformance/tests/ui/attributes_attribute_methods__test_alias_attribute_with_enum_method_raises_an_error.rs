@@ -1,18 +1,20 @@
-// attribute_methods_test.rb:1562 `alias_attribute :is_pending?, :pending?` (an enum predicate)
-// raises `ArgumentError` ("`pending?` is not an attribute"). An alias is a second const of a
-// column's type; an enum's predicate is not a column, so there is nothing of that name to alias.
-
+// attribute_methods_test.rb:1548 `alias_attribute :is_pending?, :pending?` (an enum's predicate) raises `ArgumentError`
+// ("`pending?` is not an attribute"). An alias names a field of the model; the predicate is a method.
 use loco_orm::prelude::*;
 
-#[model(table_name = "books")]
-pub struct Book {
-    pub id: Id<Book>,
-    pub status: Option<String>,
+#[db_enum(on(Book::status))]
+pub enum Status {
+    #[stored("0")]
+    Pending,
+    #[stored("1")]
+    Completed,
 }
 
-impl Book {
-    pub const is_pending: book::status = book::pending;
+#[model(table_name = "books", alias_attribute(waiting = "is_pending"))]
+pub struct Book {
+    pub id: Id<Book>,
+    #[column(default)]
+    pub status: Option<Status>,
 }
 
 fn main() {}
-// probe-expects: E0425

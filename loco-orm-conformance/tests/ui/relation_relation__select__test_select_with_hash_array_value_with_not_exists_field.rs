@@ -22,4 +22,3 @@ async fn select(db: &Db) -> Result<Option<(Option<String>, Id<Post>)>> {
 }
 
 fn main() {}
-// probe-expects: E0599

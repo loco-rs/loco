@@ -11,9 +11,9 @@ area = "associations"
 ruby = "test_base_should_have_an_empty_nested_attributes_options"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "compile-fail"
-decision = "D2533"
-tags = ["was:na(R18)"]
+status = "na(R18)"
+decision = "D5101"
+tags = ["was:na(R18)", "was:compile-fail"]
 
 [[test]]
 id = "nested_attributes__test_should_add_a_proc_to_nested_attributes_options"
@@ -22,9 +22,9 @@ area = "associations"
 ruby = "test_should_add_a_proc_to_nested_attributes_options"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "compile-fail"
-decision = "D2533"
-tags = ["was:na(R18)"]
+status = "na(R18)"
+decision = "D5101"
+tags = ["was:na(R18)", "was:compile-fail"]
 
 [[test]]
 id = "nested_attributes__test_should_not_build_a_new_record_using_reject_all_even_if_destroy_is_given"

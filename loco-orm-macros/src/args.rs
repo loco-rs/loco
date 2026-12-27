@@ -32,6 +32,8 @@ pub struct ModelArgs {
     pub(crate) select_star: bool,
     /// `#[model(alias_attribute(new_name = "name"))]`: Rails `alias_attribute :new_name, :name`.
     pub(crate) aliases: Vec<(String, String)>,
+    /// Where each of `aliases` names its attribute.
+    pub(crate) alias_spans: Vec<proc_macro2::Span>,
     /// `#[model(table_prefix = "..", table_suffix = "..", singular)]`: Rails `table_name_prefix`,
     /// `table_name_suffix` and `pluralize_table_names = false`, fixed at the macro. They shape the
     /// derived table name only; an explicit `table_name = ".."` is used as written.
@@ -410,10 +412,12 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                         .get_ident()
                         .map(std::string::ToString::to_string)
                         .unwrap_or_default();
+                    let value = pair.value.span();
                     let pair = (alias, string_value(&pair.value)?);
                     // Rails: declaring the same alias again changes nothing.
                     if !out.aliases.contains(&pair) {
                         out.aliases.push(pair);
+                        out.alias_spans.push(value);
                     }
                 }
             }

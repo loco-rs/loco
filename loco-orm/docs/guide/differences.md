@@ -49,6 +49,10 @@ Counters, touches and lock versions:
 - Emptying a collection that is empty writes nothing. Rails sends an update that moves the owner's lock version.
 - `dependent = restrict_with_error` and `restrict_with_exception` look at the rows. Rails looks at the counter column of the record in memory, so a wrong count can refuse the delete, or leave children without an owner.
 
+Log events:
+
+- The event of `on_statement` does not have the name of the prepared statement (Rails' `payload[:statement_name]`). PostgreSQL lists the names in `pg_prepared_statements`.
+
 ## 603. Not in loco-orm
 
 These parts of the Rails guides on Active Record have no counterpart:

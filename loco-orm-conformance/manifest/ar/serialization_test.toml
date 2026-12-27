@@ -52,9 +52,9 @@ area = "serialization"
 ruby = "test_include_root_in_json_allows_inheritance"
 class = "SerializationTest"
 kind = "def"
-status = "compile-fail"
-decision = "D205"
-tags = ["spec:12.32"]
+status = "na(R09)"
+decision = "D5101"
+tags = ["spec:12.32", "was:compile-fail"]
 
 [[test]]
 id = "serialization__test_read_attribute_for_serialization_with_format_without_method_missing"

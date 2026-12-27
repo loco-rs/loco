@@ -8,4 +8,3 @@ fn main() {
     let base = Base("ActiveRecord::Base");
     let _scope = Scope::new().on(&[base]).connected_to();
 }
-// probe-expects: E0061

@@ -15,4 +15,3 @@ async fn bump(db: &Db) -> Result<Topic> {
 }
 
 fn main() {}
-// probe-expects: E0599

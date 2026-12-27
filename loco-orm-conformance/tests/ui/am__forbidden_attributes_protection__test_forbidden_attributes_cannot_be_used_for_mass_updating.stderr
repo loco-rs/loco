@@ -1,5 +1,34 @@
-error[E0599]: no method named `sanitize_for_mass_assignment` found for struct `loco_orm::Build<M>` in the current scope
-  --> tests/ui/am__forbidden_attributes_protection__test_forbidden_attributes_cannot_be_used_for_mass_updating.rs:18:26
+error[E0277]: `.set` takes a column of `Account` and a value, or a `belongs_to` of `Account` and `&record`
+  --> tests/ui/am__forbidden_attributes_protection__test_forbidden_attributes_cannot_be_used_for_mass_updating.rs:12:32
    |
-18 |     let _ = Model::new().sanitize_for_mass_assignment(params());
-   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method not found in `loco_orm::Build<Model>`
+12 |     let _ = Account::new().set(params);
+   |                            --- ^^^^^^ not a column of `Account`, nor a `belongs_to` given a `&` of its target
+   |                            |
+   |                            required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::write::SetKey<Account, _, _>` is not implemented for `HashMap<std::string::String, std::string::String>`
+   = note: a `has_one` keeps its key on the other row
+note: required by a bound in `loco_orm::Build::<M>::set`
+  --> $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+   |            --- required by a bound in this associated function
+   |     where
+   |         K: SetKey<M, V, W>,
+   |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`
+
+error[E0061]: this method takes 2 arguments but 1 argument was supplied
+  --> tests/ui/am__forbidden_attributes_protection__test_forbidden_attributes_cannot_be_used_for_mass_updating.rs:12:28
+   |
+12 |     let _ = Account::new().set(params);
+   |                            ^^^-------- argument #2 is missing
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+   |            ^^^
+help: provide the argument
+   |
+12 |     let _ = Account::new().set(params, /* value */);
+   |                                      +++++++++++++

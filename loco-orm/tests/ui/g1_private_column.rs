@@ -28,4 +28,3 @@ fn main() {
     let _ = blog::Post::draft;
     let _ = blog::admin::Note::body;
 }
-// probe-expects: E0624

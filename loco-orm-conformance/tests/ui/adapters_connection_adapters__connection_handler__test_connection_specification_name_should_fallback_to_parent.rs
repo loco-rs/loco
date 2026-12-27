@@ -1,10 +1,8 @@
-// connection_adapters/connection_handler_test.rb:303: `connection_specification_name` of a class falls back to its parent class's. connections belong to a `Db` value the caller holds, not to a model class: a class has no pool to establish, remove, or name (D61).
-
+// connection_handler_test.rb:303 `klassA.connection_specification_name = "readonly"` changes the name for its subclasses too. The
+// name is the database of the model, a constant of its type.
+use loco_orm::Model;
 use loco_orm_conformance::models::Post;
-use loco_orm_conformance::prelude::*;
 
 fn main() {
-    let _ = Post::connection_specification_name();
+    <Post as Model>::DATABASE = loco_orm::Base("readonly");
 }
-
-// probe-expects: E0599

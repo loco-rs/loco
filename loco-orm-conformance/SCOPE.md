@@ -10,10 +10,10 @@ a loop, or a string of code), so Rails counts more runs than the manifest has ro
 
 | suite | directory | files | no tests | rows | `port` | `compile-fail` | `na` | `deferred` | `untriaged` |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Active Record | `activerecord/test/cases` | 369 | 1 | 9491 | 8380 | 510 | 601 | 0 | 0 |
+| Active Record | `activerecord/test/cases` | 369 | 1 | 9491 | 8412 | 436 | 643 | 0 | 0 |
 | Active Record with Active Job | `activerecord/test/activejob` | 4 | 0 | 30 | 21 | 0 | 9 | 0 | 0 |
-| Arel | `activerecord/test/cases/arel` | 59 | 0 | 709 | 627 | 22 | 60 | 0 | 0 |
-| Active Model | `activemodel/test/cases` | 58 | 1 | 986 | 908 | 35 | 43 | 0 | 0 |
+| Arel | `activerecord/test/cases/arel` | 59 | 0 | 709 | 627 | 17 | 65 | 0 | 0 |
+| Active Model | `activemodel/test/cases` | 58 | 1 | 986 | 909 | 30 | 47 | 0 | 0 |
 
 "No tests" counts the files that define no test themselves. They are listed, with the reason, in
 `manifest/files-without-tests.toml`. `scripts/orm/manifest.py lint` fails when a test file of these suites is
@@ -32,9 +32,9 @@ neither in the manifest nor in that list.
 
 | status | meaning | rows |
 |---|---|---:|
-| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 9936 |
-| `compile-fail` | Rails fails or coerces at run time; in Rust the code must not compile, and a test checks that | 567 |
-| `na` | not applicable: the test is about something loco-orm does not have by design; it names a reason | 713 |
+| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 9969 |
+| `compile-fail` | Rails fails or coerces at run time; in Rust the code must not compile, and a test checks that | 483 |
+| `na` | not applicable: the test is about something loco-orm does not have by design; it names a reason | 764 |
 | `deferred` | applicable, but waits for the feature it names | 0 |
 | `untriaged` | not looked at yet | 0 |
 
@@ -44,21 +44,21 @@ see `research/orm-eval/state/KPI.md`. The reasons for `na` are a closed list, `m
 | reason | meaning | rows |
 |---|---|---:|
 | R01 | lazy loading | 0 |
-| R02 | dynamic finder / method_missing | 2 |
+| R02 | dynamic finder / method_missing | 5 |
 | R03 | string or hash condition is the subject of the test | 0 |
 | R04 | runtime coercion with no single expression to make fail | 1 |
 | R05 | STI | 0 |
 | R06 | default_scope / unscoped | 0 |
-| R07 | ambient connection handling | 2 |
+| R07 | ambient connection handling | 3 |
 | R08 | implicit transaction around save | 1 |
-| R09 | Ruby object protocol (dup, freeze, inspect, marshal, ractor) | 184 |
-| R10 | runtime schema reflection | 4 |
-| R11 | dynamic attribute API / serialized coders / store | 4 |
-| R12 | Arel node internals | 27 |
+| R09 | Ruby object protocol (dup, freeze, inspect, marshal, ractor) | 206 |
+| R10 | runtime schema reflection | 5 |
+| R11 | dynamic attribute API / serialized coders / store | 17 |
+| R12 | Arel node internals | 32 |
 | R13 | instrumentation, explain, query cache, async load | 0 |
 | R14 | Rails framework coupling (I18n, GlobalID, signed ids, encryption) | 43 |
-| R15 | adapter feature outside the supported set | 410 |
-| R16 | deprecated Rails behaviour | 2 |
+| R15 | adapter feature outside the supported set | 412 |
+| R16 | deprecated Rails behaviour | 4 |
 | R17 | intentional divergence (needs a decision id) | 23 |
-| R18 | object-graph autosave / nested attributes | 1 |
+| R18 | object-graph autosave / nested attributes | 3 |
 | R19 | duplicate run of a shared module | 9 |

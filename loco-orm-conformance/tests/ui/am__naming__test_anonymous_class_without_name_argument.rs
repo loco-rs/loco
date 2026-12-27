@@ -8,4 +8,3 @@ fn anonymous() -> ModelName {
 }
 
 fn main() {}
-// probe-expects: E0061

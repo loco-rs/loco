@@ -15,4 +15,3 @@ async fn find(db: &Db) -> Result<Option<Matey>> {
 }
 
 fn main() {}
-// probe-expects: E0599

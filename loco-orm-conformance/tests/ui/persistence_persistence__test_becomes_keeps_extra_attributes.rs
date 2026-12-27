@@ -14,4 +14,3 @@ fn read(company: Company) -> Option<i64> {
 }
 
 fn main() {}
-// probe-expects: E0609

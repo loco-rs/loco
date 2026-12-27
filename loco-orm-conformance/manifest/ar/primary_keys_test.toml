@@ -191,8 +191,9 @@ area = "persistence"
 ruby = "test_primary_key_prefix"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "compile-fail"
-tags = ["spec:12.32"]
+status = "na(R10)"
+decision = "D5101"
+tags = ["spec:12.32", "was:compile-fail"]
 
 [[test]]
 id = "primary_keys__test_delete_should_quote_pkey"

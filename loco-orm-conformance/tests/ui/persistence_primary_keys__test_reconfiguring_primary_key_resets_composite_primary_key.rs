@@ -1,7 +1,6 @@
-// primary_keys_test.rb:259 `klass.primary_key = :id` on a class over `cpk_books` turns its composite
-// key into a single column at run time. A model's key is fixed by its declaration: there is no key
-// setter.
-
+// primary_keys_test.rb:259 `klass.primary_key = :id` on a class over `cpk_books` makes a composite key a single one. A model's
+// key is a constant of its type.
+use loco_orm::model::Keyed;
 use loco_orm::prelude::*;
 
 #[model(table_name = "cpk_books", primary_key = (author_id, id))]
@@ -11,6 +10,5 @@ pub struct Book {
 }
 
 fn main() {
-    Book::set_primary_key("id");
+    <Book as Keyed>::KEY_COLUMNS = &["id"];
 }
-// probe-expects: E0599

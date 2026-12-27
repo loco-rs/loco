@@ -1,0 +1,508 @@
+# The reviewed list of `ui_probe_lint.py` (D5100): probes that fail only because a name does not exist, where that absence is
+# the refusal. `names` holds every absent name of the messages; `why` says what makes the absence the point: the Rails
+# test itself uses the name and Rails refuses it too, or the rule under test is that the thing is not there. A made-up
+# method of loco-orm is never a reason.
+
+["loco-orm-conformance/tests/ui/adapters__postgresql__active_schema__test_remove_index_with_wrong_option"]
+names = ["coulmn"]
+why = "Rails raises ArgumentError for the misspelt option `coulmn:`, and an option is a method of the builder"
+
+["loco-orm-conformance/tests/ui/adapters__postgresql__deferred_constraints__test_set_constraints_requires_valid_value"]
+names = ["Invalid"]
+why = "Rails raises ArgumentError for `set_constraints(:invalid)`: the mode is not one of the two"
+
+["loco-orm-conformance/tests/ui/am__serialization__test_should_raise_nomethoderror_for_non_existing_method"]
+names = ["nada"]
+why = "Rails raises NoMethodError for `methods: [:nada]`: the user has no such method"
+
+["loco-orm-conformance/tests/ui/am__validations__test_invalid_validator"]
+names = ["i_dont_exist"]
+why = "Rails raises NoMethodError when `validate :i_dont_exist` runs: there is no such function"
+
+["loco-orm-conformance/tests/ui/associations__belongs_to_associations__test_building_the_belonging_object_with_an_invalid_type"]
+names = ["NoSuchKind"]
+why = "Rails raises SubclassNotFound for `type: \"InvalidType\"`: no class of the family has that name"
+
+["loco-orm-conformance/tests/ui/associations__eager__test_eager_with_has_many_through_join_model_with_include"]
+names = ["comments"]
+why = "a record has the accessor of an association only when it was read with it, so nothing can be read lazily"
+
+["loco-orm-conformance/tests/ui/associations__eager__test_eager_with_invalid_association_reference"]
+names = ["monkeys"]
+why = "Rails raises AssociationNotFoundError for `includes(:monkeys)`: Post has no such association"
+
+["loco-orm-conformance/tests/ui/associations__eager__test_exceptions_have_suggestions_for_fix"]
+names = ["taggingz"]
+why = "Rails raises AssociationNotFoundError for `includes(:taggingz)` and suggests `tagging`; rustc names `taggings` for the same slip"
+
+["loco-orm-conformance/tests/ui/associations__eager__test_preloading_a_regular_association_with_a_typo_through_a_polymorphic_association_still_raises"]
+names = ["fist_comment"]
+why = "Rails raises AssociationNotFoundError for the typo `fist_comment` below a polymorphic association"
+
+["loco-orm-conformance/tests/ui/associations__has_many_associations__test_building_the_associated_object_with_an_invalid_type"]
+names = ["NoSuchKind"]
+why = "Rails raises SubclassNotFound for `type: \"Invalid\"`: no class of the family has that name"
+
+["loco-orm-conformance/tests/ui/associations__has_many_associations__test_get_ids_for_loaded_associations"]
+names = ["clients"]
+why = "a record has the accessor of an association only when it was read with it, so nothing can be read lazily"
+
+["loco-orm-conformance/tests/ui/associations__has_many_associations__test_no_sql_should_be_fired_if_association_already_loaded"]
+names = ["bulbs"]
+why = "a record has the accessor of an association only when it was read with it, so nothing can be read lazily"
+
+["loco-orm-conformance/tests/ui/associations__has_one_associations__test_building_the_associated_object_with_an_invalid_type"]
+names = ["NoSuchKind"]
+why = "Rails raises SubclassNotFound for `type: \"Invalid\"`: no class of the family has that name"
+
+["loco-orm-conformance/tests/ui/associations__has_one_associations__test_create_with_inexistent_foreign_key_failing"]
+names = ["inexistent"]
+why = "Rails raises UnknownAttributeError for `foreign_key: \"inexistent\"`: Account has no such column"
+
+["loco-orm-conformance/tests/ui/associations__inner_join_association__test_find_with_implicit_inner_joins_does_not_set_associations"]
+names = ["posts_with_extension"]
+why = "the test asserts that a join leaves no loaded association on the record; the same probe calls the accessor on a row of `includes`, which has it"
+
+["loco-orm-conformance/tests/ui/associations__inverse_associations__test_trying_to_set_polymorphic_inverses_that_dont_exist_at_all_should_raise_an_error"]
+names = ["puzzled_polymorphic_face"]
+why = "Rails raises InverseOfAssociationNotFoundError: no model has an association `puzzled_polymorphic_face`"
+
+["loco-orm-conformance/tests/ui/associations__inverse_associations__test_trying_to_set_polymorphic_inverses_that_dont_exist_on_the_instance_being_set_should_raise_an_error"]
+names = ["Interest"]
+why = "Rails raises InverseOfAssociationNotFoundError for a record of a class the association does not go to; `Human`, which it does go to, compiles in the same probe"
+
+["loco-orm-conformance/tests/ui/associations__inverse_associations__test_trying_to_use_inverses_that_dont_exist_should_have_suggestions_for_fix"]
+names = ["humn"]
+why = "Rails raises InverseOfAssociationNotFoundError for a misspelt `inverse_of` and suggests the right name, as rustc does"
+
+["loco-orm-conformance/tests/ui/associations__inverse_associations__test_trying_to_use_inverses_that_dont_exist_should_have_suggestions_for_fix_2"]
+names = ["fac"]
+why = "Rails raises InverseOfAssociationNotFoundError for a misspelt `inverse_of` and suggests the right name, as rustc does"
+
+["loco-orm-conformance/tests/ui/associations__inverse_associations__test_trying_to_use_inverses_that_dont_exist_should_raise_an_error"]
+names = ["confused_human"]
+why = "Rails raises InverseOfAssociationNotFoundError for `inverse_of: :confused_human`: Face has no such association"
+
+["loco-orm-conformance/tests/ui/associations__inverse_associations__test_trying_to_use_inverses_that_dont_exist_should_raise_an_error_2"]
+names = ["secret_human"]
+why = "Rails raises InverseOfAssociationNotFoundError for `inverse_of: :secret_human`: Interest has no such association"
+
+["loco-orm-conformance/tests/ui/associations__inverse_associations__test_trying_to_use_inverses_that_dont_exist_should_raise_an_error_3"]
+names = ["confused_face"]
+why = "Rails raises InverseOfAssociationNotFoundError for `inverse_of: :confused_face`: Human has no such association"
+
+["loco-orm-conformance/tests/ui/associations__join_model__test_exceptions_have_suggestions_for_fix"]
+names = ["kateggorizatons"]
+why = "Rails raises HasManyThroughAssociationNotFoundError for a misspelt `through` and suggests the right name, as rustc does"
+
+["loco-orm-conformance/tests/ui/associations__join_model__test_proper_error_message_for_eager_load_and_includes_association_errors"]
+names = ["nonexistent_relation"]
+why = "Rails raises ConfigurationError (\"Can't join 'Post' to association named 'nonexistent_relation'\")"
+
+["loco-orm-conformance/tests/ui/associations__join_model__test_unavailable_through_reflection"]
+names = ["kateggorizatons"]
+why = "Rails raises HasManyThroughAssociationNotFoundError for `through: :kateggorizatons`: Author has no such association"
+
+["loco-orm-conformance/tests/ui/associations__test_associations_raise_with_name_error_if_associated_to_classes_that_do_not_exist"]
+names = ["NonExistentClass", "NonExistentHasManyClass", "NonExistentHasOneClass"]
+why = "Rails raises NameError for an association to a class that does not exist"
+
+["loco-orm-conformance/tests/ui/associations__test_prepend_is_not_defined"]
+names = ["prepend"]
+why = "Rails raises NoMethodError for `posts.prepend`: a collection has no such method there either"
+
+["loco-orm-conformance/tests/ui/associations_associations__deprecation__test_invalid_keys"]
+names = ["invalid"]
+why = "Rails raises ArgumentError for the key `invalid:`, and an option is a method of the builder"
+
+["loco-orm-conformance/tests/ui/associations_associations__deprecation__test_invalid_mode"]
+names = ["Invalid"]
+why = "Rails raises ArgumentError for `mode: :invalid`: the mode is not one of the three"
+
+["loco-orm-conformance/tests/ui/associations_associations__deprecation__test_invalid_values"]
+names = ["Invalid"]
+why = "Rails raises ArgumentError for `Deprecation.mode = :invalid`: the mode is not one of the three"
+
+["loco-orm-conformance/tests/ui/associations_nested_attributes__test_should_raise_an_argumenterror_for_non_existing_associations"]
+names = ["honesty"]
+why = "Rails raises ArgumentError for `accepts_nested_attributes_for :honesty`: Pirate has no such association"
+
+["loco-orm-conformance/tests/ui/associations_nested_attributes__test_should_raise_an_unknownattributeerror_for_non_existing_nested_attributes"]
+names = ["sail"]
+why = "Rails raises UnknownAttributeError for `ship_attributes: { sail: true }`: Ship has no such column"
+
+["loco-orm-conformance/tests/ui/associations_nested_attributes__test_should_raise_an_unknownattributeerror_for_non_existing_nested_attributes_for_has_many"]
+names = ["peg_leg"]
+why = "Rails raises UnknownAttributeError for `parrots_attributes: [{ peg_leg: true }]`: Parrot has no such column"
+
+["loco-orm-conformance/tests/ui/associations_reflection__test_automatic_inverse_suppresses_name_error_for_association"]
+names = ["NotAClass"]
+why = "the test asks an association to a class that does not exist for its inverse; such an association cannot be declared"
+
+["loco-orm-conformance/tests/ui/associations_reflection__test_reflection_klass_not_found_with_no_class_name_option"]
+names = ["NotAClass"]
+why = "Rails raises NameError for an association to a class that does not exist"
+
+["loco-orm-conformance/tests/ui/associations_reflection__test_reflection_klass_not_found_with_pointer_to_non_existent_class_name"]
+names = ["NotAClass"]
+why = "Rails raises NameError for an association to a class that does not exist"
+
+["loco-orm-conformance/tests/ui/attributes_attribute_methods__test_attribute_keys_on_a_new_instance"]
+names = ["title2"]
+why = "Rails raises NoMethodError for `title2`: the table has no such column"
+
+["loco-orm-conformance/tests/ui/attributes_attribute_methods__test_bulk_update_raises_activerecord_unknownattributeerror"]
+names = ["hello"]
+why = "Rails raises UnknownAttributeError for `Topic.new(hello: ..)`: the table has no such column"
+
+["loco-orm-conformance/tests/ui/attributes_attribute_methods__test_calling_super_when_the_parent_does_not_define_method_raises_nomethoderror"]
+names = ["some_method_that_is_not_on_super"]
+why = "Rails raises NoMethodError for `super` in a method the parent does not have; a method the parent has compiles in the same probe"
+
+["loco-orm-conformance/tests/ui/attributes_attribute_methods__test_non_attribute_read_and_write"]
+names = ["mumbo"]
+why = "Rails raises NoMethodError for `topic.mumbo`: the table has no such column"
+
+["loco-orm-conformance/tests/ui/attributes_attribute_methods__test_write_attribute_raises_activemodel_missingattributeerror_when_the_attribute_does_not_exist"]
+names = ["no_column_exists"]
+why = "Rails raises MissingAttributeError or UnknownAttributeError for a write to `no_column_exists`"
+
+["loco-orm-conformance/tests/ui/attributes_enum__test_assign_non_existing_value_raises_an_error"]
+names = ["Unknown"]
+why = "Rails raises ArgumentError for `status = :unknown`: the enum has no such value"
+
+["loco-orm-conformance/tests/ui/attributes_enum__test_default_methods_can_be_disabled_by_instance_methods"]
+names = ["is_proposed", "set_proposed"]
+why = "Rails raises NoMethodError: with `instance_methods: false` the predicate and the setter are not defined"
+
+["loco-orm-conformance/tests/ui/attributes_enum__test_raises_for_attributes_with_undeclared_type"]
+names = ["typeless_genre"]
+why = "Rails raises \"Undeclared attribute type for enum 'typeless_genre'\": the model has no such attribute"
+
+["loco-orm-conformance/tests/ui/attributes_enum__test_scopes_can_be_disabled_by_scopes"]
+names = ["proposed"]
+why = "Rails raises NoMethodError: with `scopes: false` the scope `proposed` is not defined"
+
+["loco-orm-conformance/tests/ui/encryption__scheme__test_validates_config_options_when_using_encrypted_attributes__compressor_and_encryptor"]
+names = ["compressor"]
+why = "Rails raises ConfigError for `compressor:` beside `encryptor:`; a scheme that gives its own codec has no compressor to set"
+
+["loco-orm-conformance/tests/ui/encryption__scheme__test_validates_config_options_when_using_encrypted_attributes__key_and_key_provider"]
+names = ["key"]
+why = "Rails raises ConfigError for `key:` beside `key_provider:`; a scheme has the provider and no second place for a key"
+
+["loco-orm-conformance/tests/ui/mig_active_record_schema__test_schema_raises_an_error_for_invalid_column_type"]
+names = ["unknown"]
+why = "Rails raises NoMethodError for `t.unknown :color`: no column type has that name"
+
+["loco-orm-conformance/tests/ui/mig_migration__change_table__test_add_column_with_if_not_exists_raises_error"]
+names = ["if_not_exists"]
+why = "Rails raises ArgumentError for `t.string :nickname, if_not_exists: true`: the option is not taken there"
+
+["loco-orm-conformance/tests/ui/mig_migration__change_table__test_remove_column_with_if_exists_raises_error"]
+names = ["if_exists"]
+why = "Rails raises ArgumentError for `t.remove :name, if_exists: true`: the option is not taken there"
+
+["loco-orm-conformance/tests/ui/mig_migration__command_recorder__test_send_calls_super"]
+names = ["non_existing_method"]
+why = "Rails raises NoMethodError for `non_existing_method`"
+
+["loco-orm-conformance/tests/ui/mig_migration__compatibility__test_options_are_not_validated"]
+names = ["bogus"]
+why = "the test gives an old migration an option nobody knows, which Rails ignores; an option is a method of the builder, so an unknown one is refused"
+
+["loco-orm-conformance/tests/ui/mig_migration__index__test_valid_index_options"]
+names = ["unqiue"]
+why = "Rails raises ArgumentError for the misspelt option `unqiue:`, and an option is a method of the builder"
+
+["loco-orm-conformance/tests/ui/mig_migration__invalid_options__test_add_column_with_invalid_options"]
+names = ["nema", "preccision"]
+why = "Rails raises ArgumentError for the options `preccision:` and `nema:`, and an option is a method of the builder"
+
+["loco-orm-conformance/tests/ui/mig_migration__invalid_options__test_add_index_with_invalid_options"]
+names = ["nema"]
+why = "Rails raises ArgumentError for the option `nema:`, and an option is a method of the builder"
+
+["loco-orm-conformance/tests/ui/mig_migration__invalid_options__test_add_reference_with_invalid_options"]
+names = ["boring_key"]
+why = "Rails raises ArgumentError for the option `boring_key:`, and an option is a method of the builder"
+
+["loco-orm-conformance/tests/ui/mig_migration__invalid_options__test_change_column_with_invalid_options"]
+names = ["liimit"]
+why = "Rails raises ArgumentError for the option `liimit:`, and an option is a method of the builder"
+
+["loco-orm-conformance/tests/ui/mig_migration__references_foreign_key__test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_changing_the_table"]
+names = ["foreign_key"]
+why = "Rails raises ArgumentError for a foreign key on a polymorphic reference; a plain reference takes the option in the same probe"
+
+["loco-orm-conformance/tests/ui/mig_migration__references_foreign_key__test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_creating_the_table"]
+names = ["foreign_key"]
+why = "Rails raises ArgumentError for a foreign key on a polymorphic reference; a plain reference takes the option in the same probe"
+
+["loco-orm-conformance/tests/ui/mig_migration__test_create_table_with_force_and_if_not_exists"]
+names = ["if_not_exists"]
+why = "Rails raises ArgumentError for `force:` together with `if_not_exists:`; each option is a call of its own, and the first compiles alone in the same probe"
+
+["loco-orm-conformance/tests/ui/mig_migration__unique_constraint__test_add_unique_constraint_with_columns_and_using_index"]
+names = ["using_index"]
+why = "Rails raises ArgumentError for columns together with `using_index:`; `add_unique_constraint_using_index` is the call for an index"
+
+["loco-orm-conformance/tests/ui/numeric_data__test_numeric_fields_with_nan"]
+names = ["NAN"]
+why = "the test assigns `BigDecimal(\"NaN\")`; a `Decimal` is always a number, so there is no such value"
+
+["loco-orm-conformance/tests/ui/persistence__test_becomes_keeps_extra_attributes"]
+names = ["extra_size"]
+why = "the test reads an attribute of the subclass on a record of the parent class, which has no such column"
+
+["loco-orm-conformance/tests/ui/persistence__test_create_columns_not_equal_attributes"]
+names = ["does_not_exist"]
+why = "the test hands a record an attribute that is no column of its table"
+
+["loco-orm-conformance/tests/ui/persistence__test_reset_column_information_resets_children"]
+names = ["foo"]
+why = "the test adds a column to the table while the program runs; the model does not declare it"
+
+["loco-orm-conformance/tests/ui/persistence__test_update_columns_not_equal_attributes"]
+names = ["does_not_exist"]
+why = "the test hands a record an attribute that is no column of its table"
+
+["loco-orm-conformance/tests/ui/persistence_inheritance__test_new_with_invalid_type"]
+names = ["NoSuchKind"]
+why = "Rails raises SubclassNotFound for `type: \"InvalidType\"`: no class of the family has that name"
+
+["loco-orm-conformance/tests/ui/persistence_inheritance__test_where_create_bang_with_invalid_type"]
+names = ["NoSuchKind"]
+why = "Rails raises SubclassNotFound for `type: \"InvalidType\"`: no class of the family has that name"
+
+["loco-orm-conformance/tests/ui/persistence_inheritance__test_where_create_with_invalid_type"]
+names = ["NoSuchKind"]
+why = "Rails raises SubclassNotFound for `type: \"InvalidType\"`: no class of the family has that name"
+
+["loco-orm-conformance/tests/ui/persistence_inheritance__test_where_new_with_invalid_type"]
+names = ["NoSuchKind"]
+why = "Rails raises SubclassNotFound for `type: \"InvalidType\"`: no class of the family has that name"
+
+["loco-orm-conformance/tests/ui/persistence_insert_all__test_insert_all_has_many_through"]
+names = ["insert_all"]
+why = "Rails raises ArgumentError for `insert_all!` through a `has_many :through`; the collection of a plain `has_many` has the method"
+
+["loco-orm-conformance/tests/ui/persistence_insert_all__test_insert_all_raises_on_unknown_attribute"]
+names = ["unknown_attribute"]
+why = "Rails raises UnknownAttributeError for the row's `unknown_attribute`: the table has no such column"
+
+["loco-orm-conformance/tests/ui/persistence_insert_all__test_upsert_all_has_many_through"]
+names = ["upsert_all"]
+why = "Rails raises ArgumentError for `upsert_all` through a `has_many :through`; the collection of a plain `has_many` has the method"
+
+["loco-orm-conformance/tests/ui/persistence_persistence__test_becomes_keeps_extra_attributes"]
+names = ["extra_size"]
+why = "the test reads an attribute of the subclass on a record of the parent class, which has no such column"
+
+["loco-orm-conformance/tests/ui/persistence_persistence__test_create_columns_not_equal_attributes"]
+names = ["does_not_exist"]
+why = "the test hands a record an attribute that is no column of its table"
+
+["loco-orm-conformance/tests/ui/persistence_persistence__test_update_columns_not_equal_attributes"]
+names = ["does_not_exist"]
+why = "the test hands a record an attribute that is no column of its table"
+
+["loco-orm-conformance/tests/ui/persistence_primary_keys__test_assign_id_raises_error_if_primary_key_doesnt_exist"]
+names = ["id"]
+why = "Rails raises MissingAttributeError for `dashboard.id = ..`: the model has no primary key"
+
+["loco-orm-conformance/tests/ui/persistence_primary_keys__test_customized_primary_key_can_be_get_before_saving"]
+names = ["key_number"]
+why = "a record that is not saved has no key to read as a field"
+
+["loco-orm-conformance/tests/ui/persistence_primary_keys__test_reading_composite_primary_key_after_partial_select_returns_nil"]
+names = ["author_id"]
+why = "what a query did not select is not in what it answers"
+
+["loco-orm-conformance/tests/ui/querying_relation__where__test_where_error"]
+names = ["author_id"]
+why = "the test writes a column below the column `id`; a column has no columns in it"
+
+["loco-orm-conformance/tests/ui/querying_relations__test_unscope_with_unknown_column"]
+names = ["unknown_column"]
+why = "the test unscopes `unknown_column`, which the table does not have"
+
+["loco-orm-conformance/tests/ui/relation__mutation__test_create_with"]
+names = ["foo"]
+why = "the test names an attribute `foo` that the model does not have"
+
+["loco-orm-conformance/tests/ui/relation__mutation__test_regroup"]
+names = ["bar"]
+why = "the test groups by `bar`, which is no column of the table"
+
+["loco-orm-conformance/tests/ui/relation_batches__test_each_should_raise_if_select_is_set_without_id"]
+names = ["batch_size"]
+why = "Rails raises ArgumentError for `find_each` after `select(:title)`: a list of plain columns has no batches, while a query has"
+
+["loco-orm-conformance/tests/ui/relation_calculations__test_pluck_with_hash_argument_containing_non_existent_field"]
+names = ["non_existent"]
+why = "Rails raises StatementInvalid for `pluck(topics: [:non_existent])`: the table has no such column"
+
+["loco-orm-conformance/tests/ui/relation_finder__test_find_by_invalid_method_syntax"]
+names = ["fail_to_find_by_title", "fail_to_find_or_create_by_title", "find_by_title_q", "find_or_create_by_title_q"]
+why = "Rails raises NoMethodError for these names, which are no finders"
+
+["loco-orm-conformance/tests/ui/relation_finder__test_find_by_one_missing_attribute"]
+names = ["undertitle"]
+why = "Rails raises NoMethodError for `find_by_undertitle`: the table has no such column"
+
+["loco-orm-conformance/tests/ui/relation_finder__test_hash_condition_find_malformed"]
+names = ["dhh"]
+why = "Rails raises StatementInvalid for `where(dhh: true)`: the table has no such column"
+
+["loco-orm-conformance/tests/ui/relation_finder_respond_to__test_should_not_respond_to_find_by_invalid_method_syntax"]
+names = ["fail_to_find_by_title", "fail_to_find_or_create_by_title", "find_by_title_q", "find_or_create_by_title_q"]
+why = "the test asserts that Topic does not respond to these names"
+
+["loco-orm-conformance/tests/ui/relation_finder_respond_to__test_should_not_respond_to_find_by_one_missing_attribute"]
+names = ["find_by_undertitle"]
+why = "the test asserts that Topic does not respond to `find_by_undertitle`"
+
+["loco-orm-conformance/tests/ui/relation_relation__select__test_select_with_hash_array_value_with_not_exists_field"]
+names = ["bar"]
+why = "Rails raises StatementInvalid for `select(posts: [:bar, :id])`: the table has no such column"
+
+["loco-orm-conformance/tests/ui/relation_relation__select__test_select_with_hash_with_not_exists_field"]
+names = ["boo"]
+why = "Rails raises StatementInvalid for `select(posts: { boo: .. })`: the table has no such column"
+
+["loco-orm-conformance/tests/ui/relation_relation__select__test_select_with_not_exists_field"]
+names = ["foo"]
+why = "Rails raises StatementInvalid for `select(foo: ..)`: the table has no such column"
+
+["loco-orm-conformance/tests/ui/relation_relation__where_chain__test_associated_with_invalid_association_name"]
+names = ["cars"]
+why = "Rails raises ArgumentError (\"An association named `:cars` does not exist on the model `Post`\")"
+
+["loco-orm-conformance/tests/ui/relation_relation__where_chain__test_missing_with_invalid_association_name"]
+names = ["cars"]
+why = "Rails raises ArgumentError (\"An association named `:cars` does not exist on the model `Post`\")"
+
+["loco-orm-conformance/tests/ui/relation_relations__test_delegations_do_not_leak_to_other_classes"]
+names = ["by_lifo"]
+why = "the test asserts that `by_lifo`, a scope of Topic, is no method of Post's relations; it compiles on Topic's in the same probe"
+
+["loco-orm-conformance/tests/ui/transaction_isolation__test_invalid_isolation_level_raises_transactionisolationerror"]
+names = ["UnknownLevel"]
+why = "Rails raises TransactionIsolationError for `isolation: :unknown_level`: no level has that name"
+
+["loco-orm-conformance/tests/ui/transactions__test_invalid_keys_for_transaction"]
+names = ["nested"]
+why = "Rails raises ArgumentError for the option `nested:`, and an option is a method of `TxOptions`"
+
+["loco-orm/tests/ui/g1_private_node"]
+names = ["Node"]
+why = "an application cannot name the type of a node: `Node` is not exported, not even from `__private`"
+
+["loco-orm/tests/ui/hb_extension_of_another_relation"]
+names = ["find_most_recent"]
+why = "an extension written for one association is no method of another's collection"
+
+["loco-orm/tests/ui/mg_change_table_remove_if_exists"]
+names = ["if_exists"]
+why = "`change_table` refuses `if_exists`, as Rails does; `remove_column_if_exists` is the call for it"
+
+["loco-orm/tests/ui/mg_unique_columns_and_using_index"]
+names = ["using_index"]
+why = "Rails raises ArgumentError for columns together with `using_index:`"
+
+["loco-orm/tests/ui/p2_column_of_other_model"]
+names = ["email"]
+why = "a column of another model is no column of this one"
+
+["loco-orm/tests/ui/p2_unknown_change_setter"]
+names = ["titel"]
+why = "a misspelt column is an error at the place where it is written"
+
+["loco-orm/tests/ui/p2_unknown_column"]
+names = ["vots"]
+why = "a misspelt column is an error at the place where it is written"
+
+["loco-orm/tests/ui/p2_unknown_create_setter"]
+names = ["titel"]
+why = "a misspelt column is an error at the place where it is written"
+
+["loco-orm/tests/ui/p2_unknown_in_order"]
+names = ["publishd_at"]
+why = "a misspelt column is an error at the place where it is written"
+
+["loco-orm/tests/ui/p2_unknown_in_select"]
+names = ["voets"]
+why = "a misspelt column is an error at the place where it is written"
+
+["loco-orm/tests/ui/p2_unknown_relation"]
+names = ["commentz"]
+why = "a misspelt association is an error at the place where it is written"
+
+["loco-orm/tests/ui/p5_plain_after_find"]
+names = ["user"]
+why = "a record that was read without an association has no accessor for it"
+
+["loco-orm/tests/ui/p5_plain_record"]
+names = ["comments"]
+why = "a record that was read without an association has no accessor for it"
+
+["loco-orm/tests/ui/r2_morph_column_type"]
+names = ["text"]
+why = "the key of a polymorphic reference is `bigint`, `uuid` or `string` and no other type"
+
+["loco-orm/tests/ui/r2_reversible_without_direction"]
+names = ["execute"]
+why = "an operation in a `reversible` block goes to `up` or to `down`, never to the block's own value"
+
+["loco-orm/tests/ui/sa_has_many_default_foreign_key_unknown"]
+names = ["firm_id"]
+why = "the target of a `has_many` must have the column the association reads"
+
+["loco-orm/tests/ui/sa_has_many_foreign_key_unknown"]
+names = ["inexistent_foreign_key"]
+why = "the target of a `has_many` must have the column the association reads"
+
+["loco-orm/tests/ui/sa_has_one_foreign_key_unknown"]
+names = ["inexistent_foreign_key"]
+why = "the target of a `has_one` must have the column the association reads"
+
+["loco-orm/tests/ui/sc_default_load_unknown_relation"]
+names = ["missing"]
+why = "`default_load` names associations of the model, and this is none"
+
+["loco-orm/tests/ui/sc_unscoped_has_no_default_load"]
+names = ["comments"]
+why = "an unscoped read does not load the associations of `default_load`, so its records have no accessor"
+
+["loco-orm/tests/ui/vi_unknown_attribute"]
+names = ["non_existent_decimal"]
+why = "an attribute that the model does not declare cannot be named"
+
+["loco-orm/tests/ui/w2a_upsert_expr_target_after_on_conflict"]
+names = ["on_conflict_expr"]
+why = "an upsert has one conflict target: after `on_conflict` there is no second one to name"
+
+["loco-orm/tests/ui/xa_02_dynamic_finder"]
+names = ["find_by_title"]
+why = "there are no dynamic finders: the message is what someone who comes from Rails reads"
+
+["loco-orm/tests/ui/xa_07_lazy_association_field"]
+names = ["comments"]
+why = "an association is not a field: the message is what someone who comes from Rails reads"
+
+["loco-orm/tests/ui/xa_08_missing_await"]
+names = ["title"]
+why = "a call without `.await` is not a record yet: the message is what someone who forgot it reads"
+
+["loco-orm/tests/ui/xa_20_has_many_without_inverse"]
+names = ["owner_id"]
+why = "the target of a `has_many` must have the column the association reads"
+
+["loco-orm/tests/ui/xf_partial_with_loads"]
+names = ["select_partial"]
+why = "a partial record cannot carry loaded associations, so a query with `includes` has no `select_partial`"
+
+["tests/ui/path_renamed_handler"]
+names = ["show"]
+why = "`path(..)` names the handler itself, so the link breaks at compile time when the handler was renamed"

@@ -439,7 +439,9 @@ area = "associations"
 ruby = "test_create_when_parent_is_new_raises"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D5102"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "associations__has_one_associations__test_reload_association"

@@ -1,11 +1,5 @@
-error[E0425]: cannot find type `title_in_database` in module `topic`
-  --> tests/ui/attributes_attribute_methods__test_alias_attribute_with_an_in_database_method_issues_raises_an_error.rs:14:35
-   |
-14 |     pub const saved_title: topic::title_in_database = topic::title_in_database;
-   |                                   ^^^^^^^^^^^^^^^^^ not found in `topic`
-
-error[E0425]: cannot find value `title_in_database` in module `topic`
-  --> tests/ui/attributes_attribute_methods__test_alias_attribute_with_an_in_database_method_issues_raises_an_error.rs:14:62
-   |
-14 |     pub const saved_title: topic::title_in_database = topic::title_in_database;
-   |                                                              ^^^^^^^^^^^^^^^^^ not found in `topic`
+error: `Topic` aliases `title_in_database`, but `title_in_database` is not an attribute: name a column, or write a method `saved_title` of your own
+ --> tests/ui/attributes_attribute_methods__test_alias_attribute_with_an_in_database_method_issues_raises_an_error.rs:5:62
+  |
+5 | #[model(table_name = "topics", alias_attribute(saved_title = "title_in_database"))]
+  |                                                              ^^^^^^^^^^^^^^^^^^^

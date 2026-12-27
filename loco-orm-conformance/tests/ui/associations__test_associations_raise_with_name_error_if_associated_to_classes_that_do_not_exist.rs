@@ -23,4 +23,3 @@ pub struct HasManyThing {
 }
 
 fn main() {}
-// probe-expects: E0425
