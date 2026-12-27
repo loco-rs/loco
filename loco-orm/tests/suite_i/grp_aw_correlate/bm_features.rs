@@ -424,14 +424,11 @@ fn dialects_are_the_two_we_run() {
 }
 
 /// SPEC §12 row 35: the literals each dialect prints for what Rails' `quoted_true`, `quoted_false`
-/// and `quote_string` return. Loco prints `1`/`0` on SQLite and `TRUE`/`FALSE` on Postgres, and
-/// leaves a backslash single (it is not an escape in a standard-conforming string).
+/// and `quote_string` return. A boolean is `TRUE`/`FALSE` on both, as Rails 8.1 writes it (D6151). A
+/// backslash stays single (it is not an escape in a standard-conforming string).
 #[test]
 fn inline_literals_per_dialect() {
-    for (dialect, yes, no) in [
-        (Dialect::Sqlite, "1", "0"),
-        (Dialect::Postgres, "TRUE", "FALSE"),
-    ] {
+    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
         let t = Note::query()
             .select(loco_orm::sql::val(true))
             .to_sql_inline(dialect)
@@ -440,8 +437,8 @@ fn inline_literals_per_dialect() {
             .select(loco_orm::sql::val(false))
             .to_sql_inline(dialect)
             .unwrap();
-        assert_eq!(t, format!(r#"SELECT {yes} FROM "bm_notes""#));
-        assert_eq!(f, format!(r#"SELECT {no} FROM "bm_notes""#));
+        assert_eq!(t, r#"SELECT TRUE FROM "bm_notes""#);
+        assert_eq!(f, r#"SELECT FALSE FROM "bm_notes""#);
         let s = Note::query()
             .select(loco_orm::sql::val("a\\b'c".to_owned()))
             .to_sql_inline(dialect)

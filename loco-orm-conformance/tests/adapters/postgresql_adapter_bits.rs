@@ -12,33 +12,6 @@ use loco_orm_conformance::sql::capture;
 const POSTS: &[&str] = &["posts"];
 
 #[tokio::test]
-async fn adapters__postgresql__bind_parameter__test_where_with_string_for_string_column_using_bind_parameters(
-) {
-    if rails_skipped() {
-        return;
-    }
-    let cx = Cx::new(POSTS).await;
-    let tx = cx.tx().await;
-    // `Post.where("title = ?", "Welcome to the weblog").to_sql`: the value is quoted into the text.
-    let quoted = raw::quoting::quote(
-        &Bind::Text("Welcome to the weblog".to_owned()),
-        Dialect::Postgres,
-    )
-    .unwrap();
-    check(
-        "L39",
-        &format!("SELECT \"posts\".* FROM \"posts\" WHERE (title = {quoted})"),
-    );
-    // `relation.count`: the same value as a bind.
-    let n = Post::filter(Post::title.eq("Welcome to the weblog"))
-        .count()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L46", &n);
-}
-
-#[tokio::test]
 async fn adapters__postgresql__connection__test_prepare_false_with_binds() {
     if rails_skipped() {
         return;

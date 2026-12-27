@@ -2,7 +2,9 @@
 use loco_orm::crypto::{Header, JsonSerializer, Message};
 use loco_orm::exec::DefaultTimezone;
 use loco_orm::msgpack::MessagePackSerializer;
+use loco_orm::prelude::*;
 use loco_orm::raw::quoting::quoted_time;
+use loco_orm::Dialect;
 
 use super::support::alone;
 
@@ -44,5 +46,20 @@ fn a_header_holds_a_float_or_nothing() {
         for (name, header) in &headers {
             assert_eq!(read.headers.get(name), Some(header));
         }
+    }
+}
+
+/// `to_sql` writes a value as `quote` does on both databases, not as `SQLite` is sent it.
+#[test]
+fn to_sql_writes_a_boolean_and_a_decimal_as_rails_does() {
+    let price = "1.50".parse::<loco_orm::Decimal>().unwrap();
+    let query = super::Shop::filter(
+        loco_orm::raw::condition("a = ? AND b = ?")
+            .bind(true)
+            .bind(price),
+    );
+    for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+        let text = query.to_sql_inline(dialect).unwrap();
+        assert!(text.ends_with("WHERE (a = TRUE AND b = 1.50)"), "{text}");
     }
 }
