@@ -39,6 +39,7 @@ Before the first `cargo loco db prepare`, the database, its tables or the queue'
 | Database | `sqlite` or `postgres` enabled | Connects and pings, using `config.database`, and reports column values that Loco 1.x wrote and 2.0 does not read. |
 | Migrations | `sqlite` or `postgres` enabled | Names the migrations of the code that the database does not have. |
 | Schema | `sqlite` or `postgres` enabled | Compares every model of `Hooks::models` with its table: a missing table or column, and a nullable column behind a field that is not an `Option`. `cargo loco db migrate` and a boot in development log the same. |
+| Rights | `postgres` enabled, on a PostgreSQL database | Asks whether the database user may read the table or view of every model of `Hooks::models`, also through a role it is a member of. One it may not read fails the check; a table without `INSERT`, `UPDATE` or `DELETE` is a warning, and so is one that takes an `INSERT` while the sequence of its key may not be used. Each gives the `GRANT` to run |
 | Queue | `workers.mode` is `BackgroundQueue` | Creates the queue provider and pings it; fails if the config has no `queue:` block. |
 | Initializer checks | any registered `Initializer` implements `check()` | Runs each one, prefixing its message with `Initializer {name}: `. |
 | Dotenv | always | Reports which `.env*` files fed config rendering, and whether they are safe. |

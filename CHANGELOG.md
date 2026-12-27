@@ -52,7 +52,11 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 
   | Before | After |
   |---|---|
-  | `db::{entities, get_tables, dump_tables, reset_autoincrement, verify_access, run_app_seed, run_app_dump}` | gone |
+  | `db::dump::<users::ActiveModel>(&ctx.db, "path")` | `db::dump::<User>(&ctx.db, &base.join("users.yaml"))`; the model needs `Deserialize`, not `Serialize` |
+  | `db::get_tables(&db)` | `db.schema().tables()` |
+  | `db::reset_autoincrement(..)` | `db.reset_key_sequence::<User>()` |
+  | `db::verify_access(&db)` | gone: it only asked PostgreSQL whether the user owns a table, so it failed for a user with granted rights and for an empty database. `cargo loco doctor` says which tables the user may not read; in code, run a query on the table you need |
+  | `db::{entities, dump_tables, run_app_seed, run_app_dump}` | gone |
   | `db::dump_schema(&ctx, file)` | `db::dump_schema(&db)`, which returns a `SchemaDump`; `render()` gives the text |
   | `db::{connect, converge, migrate, down, reset, status}`, `boot::run_db` with a `Migrator` type | no `Migrator` type; `Db` in place of `DatabaseConnection`; `connect` also takes the app's `Clock` |
   | `boot::RunDbCommand::{Down(u32), Entities, Seed { dump_tables, .. }}` | `Down(Option<u32>)`; `Entities` and `dump_tables` are gone |
@@ -62,7 +66,11 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
   | `CacheError::Database(DbErr)` | holds a `loco_rs::orm::Error` |
   | `validation::{into_db_error, ModelValidationMessage}` | gone; a failed save returns `ModelError::Validation` |
   | `MailerWorker`, `MultiMailerWorker`, `NotificationWorker` | `Job`s without fields, which Loco registers; `build(ctx)` is gone |
-  | `doctor::check_seaorm_cli`, `doctor::Resource::SeaOrmCLI`, the module `cargo_config`, `db::EXTRACT_DB_NAME` | gone |
+  | `doctor::check_seaorm_cli`, `doctor::Resource::SeaOrmCLI`, the module `cargo_config` | gone |
+  | `db::EXTRACT_DB_NAME` | `db::extract_db_name(uri)` |
+  | `Box<dyn Task>` | not possible: `Task::run` is an `async fn`. Register the type in `Hooks::tasks` |
+  | a `match` over `boot::RunDbCommand` or `logger::Format` | both have new variants |
+  | `bgworker::{pg, sqlt, redis}::JobRegistry::run` | takes one more argument, the id of the worker process, or `None` |
   | `controller::monitoring::routes()` | gone: every app has the health checks |
   | `testing::request::boot_test` | the same function in `testing::prelude` |
   | a `Config` built in code | new fields, such as `errors`, `server.hosts` and `logger.filter_parameters` |
@@ -232,7 +240,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `cargo loco describe [--json]` prints the app's models (columns, associations, scopes), routes, jobs and tasks. `cargo loco skills [--check]` writes the agent skill files `cli.md` and `app.md` from the command line parser and that description.
 - Compiler diagnostics for the traits an app implements (`Hooks`, `Initializer`, `Job`, `Task`, `SessionUser`, `Validatable`, `Mailer`, `Notifier`, `ViewRenderer`, `TenantModel`, `WebhookSource`, `OAuthHandler`): a missing impl now says what to write, via `#[diagnostic::on_unimplemented]`.
 - Delayed jobs, like Active Job's `set(wait:)`: `Job::set()` with `wait` and `wait_until`, backed by `Queue::enqueue_at` and `QueueProvider::enqueue_at` (Postgres, SQLite and Redis implement it; other providers get a provided default).
-- `cargo loco doctor --wiring` reports jobs, tasks and controller files that exist but are not declared in `mod.rs` or registered in `src/app.rs`. It also reports unlisted models and migrations, and `doctor` compares each listed model with its table.
+- `cargo loco doctor --wiring` reports jobs, tasks and controller files that exist but are not declared in `mod.rs` or registered in `src/app.rs`. It also reports unlisted models and migrations, and `doctor` compares each listed model with its table. On PostgreSQL it also names the tables that the database user may not read or write, with the `GRANT` to run.
 - `ctx.clock` (`loco_rs::clock::Clock`), Rails' `travel_to` for Loco: the app's source of the current time. Tests move it with `freeze`, `travel`, `travel_to` and `travel_back` (feature `testing`), and every request runs inside it, including routes an initializer adds in `after_routes`. JWT, sessions, sealed cookies, webhook and notification timestamps, and the InMem and Database caches follow it. `loco_rs::clock::now()` reads it where no ctx is in reach. Redis TTLs, background jobs (including `BackgroundAsync` and `tokio::spawn`), the scheduler and streamed SSE/Turbo bodies stay on wall time.
 - Flash messages for HTML apps, like Rails' `flash`: `Session::flash`, `flash_errors` and `flash_input` carry a notice, field errors and the submitted form across one redirect in a separate encrypted cookie. Read them with the `Flash` extractor or the `flash()`, `old()` and `field_errors()` Tera functions, which are registered on the view engines only, not in mailer templates. `flash_input` leaves out secrets, recursively and by case-insensitive name part (`passw`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`), as Rails' filter parameters do. A new `flash` middleware (default stack, active when `auth.session` is configured) removes the cookie after the first non-redirect HTML page. HEAD and prefetch requests do not use up the flash, `Session::clear()` and renew drop an unshown one, and the cookie is limited to about 2 KB.
 - Typed services and settings: the `Service<T>` extractor reads a value from `ctx.shared_store` (a `500` naming the type when it is unregistered), `Db` is the loco-orm database handle, and `Settings<T>` is your `settings:` block as `Arc<T>`. `AppContext::settings::<T>()` parses the block once and caches it, so `after_context` can validate it at boot. Starters ship `src/settings.rs` (`AppSettings { support_email }`), validate it at boot and read it in the home controller.

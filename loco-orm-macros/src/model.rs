@@ -779,6 +779,11 @@ impl<'a> Generator<'a> {
                 const IGNORED_COLUMN_NAMES: &'static [&'static str] = &[#(#ignored_names),*];
             }
         });
+        let view = (!self.writable).then(|| {
+            quote!(
+                const WRITABLE: bool = false;
+            )
+        });
         let delimiter = x.param_delimiter.as_ref().map(|d| {
             quote! { const PARAM_DELIMITER: &'static str = #d; }
         });
@@ -803,6 +808,7 @@ impl<'a> Generator<'a> {
             #format
             const CACHE_KEY_NAME: &'static str = #name;
             #ignored
+            #view
             #delimiter
             #model_name
             #timestamp

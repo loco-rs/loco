@@ -126,6 +126,9 @@ pub enum Resource {
     /// Models whose table lacks a column, or takes `NULL` where the field is
     /// not an `Option`.
     Schema,
+    /// Tables of the models that the database user may not read or write
+    /// (PostgreSQL).
+    Rights,
 }
 
 /// Fails when a migration file exists that is not listed. See
@@ -230,6 +233,83 @@ async fn check_schema_in(hooks: crate::app::object::AnyApp, db: &loco_orm::Db) -
             description: Some(err.to_string()),
         },
     }
+}
+
+/// Whether the database user may read the table of each model of `Hooks::models`, and write to it.
+/// `None` where a database has no users (SQLite), and without a model.
+///
+/// A table that is not readable fails the check. One that is not writable is a warning: an
+/// app may read a database with a user that has no more rights than that.
+#[cfg(loco_db)]
+async fn check_rights(hooks: crate::app::object::AnyApp, db: &loco_orm::Db) -> Option<Check> {
+    let missing = match crate::describe::models_of(hooks).missing_rights(db).await {
+        Ok(missing) => missing?,
+        Err(err) => {
+            return Some(Check {
+                status: CheckStatus::NotConfigure,
+                message: "rights: not read".to_string(),
+                description: Some(err.to_string()),
+            })
+        }
+    };
+    let role = &missing.role;
+    let mut lines = Vec::new();
+    if !missing.read.is_empty() {
+        lines.push(format!(
+            "`{role}` may not read {}. Run as their owner: {}",
+            missing.read.join(", "),
+            missing.grant("SELECT", &missing.read)
+        ));
+    }
+    // Rights that the same tables lack go on one line.
+    let mut writes: Vec<(Vec<&str>, &Vec<String>)> = Vec::new();
+    for (right, tables) in &missing.write {
+        match writes.iter_mut().find(|(_, same)| *same == tables) {
+            Some((rights, _)) => rights.push(right),
+            None => writes.push((vec![right], tables)),
+        }
+    }
+    for (rights, tables) in writes {
+        let rights = rights.join(", ");
+        lines.push(format!(
+            "`{role}` has no {rights} on {}. If the app writes to them: {}",
+            tables.join(", "),
+            missing.grant(&rights, tables)
+        ));
+    }
+    if !missing.sequences.is_empty() {
+        lines.push(format!(
+            "`{role}` may insert rows and not use the sequence of their key ({}), so the insert fails: {}",
+            missing.sequences.join(", "),
+            missing
+                .grant("USAGE", &missing.sequences)
+                .replacen(" ON ", " ON SEQUENCE ", 1)
+        ));
+    }
+    let (status, message) = if !missing.read.is_empty() {
+        (
+            CheckStatus::NotOk,
+            format!("rights: {} table(s) cannot be read", missing.read.len()),
+        )
+    } else if !(missing.write.is_empty() && missing.sequences.is_empty()) {
+        (
+            CheckStatus::NotConfigure,
+            format!("rights: `{role}` may read every table, and not write to all"),
+        )
+    } else {
+        (
+            CheckStatus::Ok,
+            format!(
+                "rights: `{role}` may read and write {} table(s)",
+                missing.tables
+            ),
+        )
+    };
+    Some(Check {
+        status,
+        message,
+        description: (!lines.is_empty()).then(|| lines.join("\n   ")),
+    })
 }
 
 /// The boot-time route check, without booting: every conflict the router
@@ -362,6 +442,11 @@ async fn run_all_in(
         Resource::Schema,
         check_schema_of(hooks, &app_context.db).await,
     );
+
+    #[cfg(loco_db)]
+    if let Some(check) = check_rights(hooks, &app_context.db).await {
+        checks.insert(Resource::Rights, check);
+    }
 
     if app_context.config.workers.mode == config::WorkerMode::BackgroundQueue {
         checks.insert(Resource::Queue, check_queue(&app_context.config).await);
