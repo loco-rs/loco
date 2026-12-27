@@ -1,5 +1,6 @@
 //! In production a command that changes something needs `--write` and an actor
-//! (`LOCO_ACTOR`), and is recorded in the audit file before it runs.
+//! (`LOCO_ACTOR`), and is recorded in the audit file before it runs. So does one that reaches a
+//! database of production, whatever the environment it runs in is called.
 //!
 //! The record is a line of JSON in `log/audit.jsonl`, in the app's folder. A
 //! file needs neither the config nor the database, so it also covers
@@ -37,6 +38,52 @@ pub(super) enum Effect {
     /// Changes the app's data, queue or credentials: needs `--write` in
     /// production. Holds the command's name for messages.
     Changes(String),
+}
+
+/// Why a command counts as one in production.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Target {
+    /// The environment is `production`.
+    Environment,
+    /// The command reaches a database of production, in an environment of another name.
+    #[cfg(loco_db)]
+    Database(crate::db::Belongs, Environment),
+}
+
+impl Target {
+    pub(super) fn of(environment: &Environment) -> Option<Self> {
+        (*environment == Environment::Production).then_some(Self::Environment)
+    }
+
+    /// `production`, or which database it is and how that is known.
+    pub(super) fn describe(&self) -> String {
+        match self {
+            Self::Environment => "production".to_string(),
+            #[cfg(loco_db)]
+            Self::Database(crate::db::Belongs::Marked(name), environment) => format!(
+                "production: the database `{name}` is marked `production` in \
+                 `ar_internal_metadata`, though this runs in `{environment}`"
+            ),
+            #[cfg(loco_db)]
+            Self::Database(crate::db::Belongs::Unmarked(name), environment) => format!(
+                "production: LOCO_ENV says so, and the database `{name}` does not say which \
+                 environment it belongs to, though this runs in `{environment}`"
+            ),
+        }
+    }
+
+    fn hint(&self, then: &str) -> String {
+        match self {
+            Self::Environment => then.to_string(),
+            #[cfg(loco_db)]
+            Self::Database(..) => format!(
+                "check `database.uri` and `queue.uri`; if this is the database you mean, {then}. \
+                 For a copy that is not in production any more, run `cargo loco db migrate` once \
+                 with {}=1: it marks the copy as one of this environment",
+                env_vars::DISABLE_ENVIRONMENT_CHECK
+            ),
+        }
+    }
 }
 
 /// A production write that was allowed. It must be recorded before it runs.
@@ -366,36 +413,47 @@ pub fn require_write(
 }
 
 /// [`require_write`] for the command `name` that was typed as `args`.
-pub(super) fn check(
+fn check(
     name: &str,
     args: Vec<String>,
     write: bool,
     environment: &Environment,
     actor: Option<String>,
 ) -> Result<Option<Audit>, CliError> {
-    if *environment != Environment::Production {
-        return Ok(None);
-    }
-    let refuse = |code: &'static str, message: String, hint: &str| {
+    Target::of(environment)
+        .map(|target| check_on(&target, name, args, write, actor))
+        .transpose()
+}
+
+/// Allow the command `name`, typed as `args`, which changes something in `target`.
+pub(super) fn check_on(
+    target: &Target,
+    name: &str,
+    args: Vec<String>,
+    write: bool,
+    actor: Option<String>,
+) -> Result<Audit, CliError> {
+    let production = target.describe();
+    let refuse = |code: &'static str, message: String, then: &str| {
         Err(CliError::new(code, message)
             .exit(ExitCode::NeedsConfirmation)
-            .hint(hint))
+            .hint(target.hint(then)))
     };
     if !write {
         return refuse(
             "write_required",
-            format!("`{name}` writes to production"),
+            format!("`{name}` writes to {production}"),
             "rerun with --write",
         );
     }
     match actor {
-        Some(actor) if !actor.trim().is_empty() => Ok(Some(Audit {
+        Some(actor) if !actor.trim().is_empty() => Ok(Audit {
             actor,
             command: args,
-        })),
+        }),
         _ => refuse(
             "actor_required",
-            format!("`{name}` writes to production, and LOCO_ACTOR does not say who runs it"),
+            format!("`{name}` writes to {production}. LOCO_ACTOR does not say who runs it"),
             "set LOCO_ACTOR to your name, or to the name of the program that runs the command",
         ),
     }

@@ -631,6 +631,7 @@ async fn set_up_queue(app_context: &AppContext) -> Result<()> {
     if let Some(queue) = &app_context.queue_provider {
         let set_up = queue.setup().await;
         set_up.map_err(|err| db::explain_queue_refusal(err, &app_context.config))?;
+        db::mark_queue_database(&app_context.config, &app_context.environment).await;
     }
     Ok(())
 }
@@ -1222,6 +1223,8 @@ async fn create_app_in(
 
     if let (Some(queue), Some(config)) = (&app_context.queue_provider, &app_context.config.queue) {
         Box::pin(bgworker::converge(queue, config)).await?;
+        #[cfg(loco_db)]
+        Box::pin(db::mark_queue_database(&app_context.config, environment)).await;
     }
 
     Box::pin(run_app_of(hooks, &mode, app_context)).await

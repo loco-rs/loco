@@ -10,7 +10,7 @@ Every command also takes:
 - `--json`: Print one JSON object on stdout instead of text
 - `-y, --yes`: Answer yes to every confirmation instead of prompting
 - `-e, --environment <ENVIRONMENT>`: Specify the environment [default: development]
-- `--write`: Allow a command that writes to run in production
+- `--write`: Allow a command that writes to run in production, or on a database of production
 
 ## `cargo loco logs`
 
@@ -556,7 +556,7 @@ Every command also takes:
 - `--json`: Print one JSON object on stdout instead of text
 - `-y, --yes`: Answer yes to every confirmation instead of prompting
 - `-e, --environment <ENVIRONMENT>`: Specify the environment [default: development]
-- `--write`: Allow a command that writes to run in production
+- `--write`: Allow a command that writes to run in production, or on a database of production
 
 ## `cargo loco logs`
 

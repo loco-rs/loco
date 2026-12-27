@@ -81,8 +81,13 @@ pub async fn create_cache_provider(config: &config::Config) -> crate::Result<Arc
         )),
         #[cfg(feature = "redis")]
         config::CacheConfig::Redis(config) => {
-            let cache = crate::cache::drivers::redis::new(config).await?;
-            Ok(Arc::new(cache))
+            let cache = Arc::new(crate::cache::drivers::redis::new(config).await?);
+            // Other processes share it.
+            #[cfg(all(feature = "console", loco_db))]
+            if let Some(held) = crate::console::held() {
+                return Ok(held.cache(cache));
+            }
+            Ok(cache)
         }
         config::CacheConfig::InMem(config) => {
             let cache = crate::cache::drivers::inmem::new(config);

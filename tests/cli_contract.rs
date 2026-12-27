@@ -1198,6 +1198,240 @@ fn stdout_is_json_when_the_log_is() {
     }
 }
 
+/// `-e development` names another environment, and the database stays the one it is.
+#[test]
+fn a_database_of_production_is_guarded_under_any_name() {
+    for app in Production::each("marked") {
+        let config = app.dir.join("config");
+        std::fs::copy(
+            config.join("production.yaml"),
+            config.join("development.yaml"),
+        )
+        .unwrap();
+        std::fs::write(app.dir.join("in.yml"), "a: 1\n").unwrap();
+        // Told to be in production and not, and with `-e` or without.
+        let named = |env: &str, args: &[&str]| {
+            let mut command = app.command(args);
+            command.env("LOCO_ENV", env).args(["--json", "--yes"]);
+            command
+        };
+        let development = |args: &[&str]| named("development", args);
+        let overridden =
+            |args: &[&str]| named("production", &[&["-e", "development"], args].concat());
+        let ran = |mut command: Command| Production::ran(command.output().unwrap());
+        let insert =
+            r#"User::create(#{name: "ada", email: "a@example.com", password: "12341234"})"#;
+
+        let before = app.records().len();
+        let version = ran(overridden(&["db", "version"])).code;
+        assert_eq!(version, 0);
+        // The credentials are those of the environment that is named, not of the database.
+        for args in &PRODUCTION_WRITES[1..] {
+            for refused in [ran(development(args)), ran(overridden(args))] {
+                let got = (refused.code, &*refused.error);
+                assert_eq!(got, (3, "write_required"), "{args:?}: {}", refused.stderr);
+            }
+        }
+        for args in [&["db", "rollback"][..], &["runner", "1"], &["eval", "1"]] {
+            let mut command = development(&[args, &["--write"]].concat());
+            command.env_remove("LOCO_ACTOR");
+            let refused = ran(command);
+            assert_eq!(
+                (refused.code, &*refused.error),
+                (3, "actor_required"),
+                "{args:?}"
+            );
+            let mut command = development(&[args, &["--write"]].concat());
+            command.env("LOCO_AUDIT_LOG", &app.dir);
+            let refused = ran(command);
+            assert_eq!(
+                (refused.code, &*refused.error),
+                (3, "audit_failed"),
+                "{args:?}"
+            );
+        }
+        // Reading needs no permission, and a console is one that reads.
+        for args in [
+            &["db", "status"][..],
+            &["jobs", "--help"],
+            &["eval", "User::count()"],
+        ] {
+            let read = ran(overridden(args));
+            assert_eq!(read.code, 0, "{args:?}: {}", read.stderr);
+        }
+        for (flags, code) in [(&[][..], 3), (&["--sandbox"], 0), (&["--read-only"], 3)] {
+            let flags = [&["-e", "development"], flags].concat();
+            let console = app.console(&flags, &format!("{insert}\n"));
+            assert_eq!(console.code, code, "{flags:?}: {}", console.stderr);
+        }
+        let post = app.console(
+            &["-e", "development", "--sandbox"],
+            "app.post(\"/api/users\", #{}).status\n",
+        );
+        assert_eq!(post.code, 3, "{}", post.stderr);
+        assert_eq!(app.records().len(), before, "nothing was written");
+        assert_eq!(app.users(), "0");
+
+        // With both it runs and is recorded, and the database stays marked.
+        for args in [
+            &["db", "rollback"][..],
+            &["db", "migrate"],
+            &["eval", insert],
+        ] {
+            let done = ran(development(&[args, &["--write"]].concat()));
+            assert_eq!(done.code, 0, "{args:?}: {}", done.stderr);
+        }
+        let records = app.records();
+        assert_eq!(records.len(), before + 3, "{records:?}");
+        assert_eq!(records[before]["actor"], "ada");
+        assert_eq!(
+            records[before]["command"],
+            "db rollback --write --json --yes"
+        );
+        assert_eq!(app.users(), "1");
+        assert_eq!(ran(development(&["db", "migrate"])).error, "write_required");
+        // What never runs in production does not here.
+        for args in [
+            &["db", "reset"][..],
+            &["db", "truncate"],
+            &["db", "schema", "load"],
+        ] {
+            let refused = ran(development(&[args, &["--write"]].concat()));
+            assert_ne!(refused.code, 0, "{args:?}");
+        }
+        assert_eq!(app.users(), "1");
+
+        // No mark, as in a database of Loco 1.x: LOCO_ENV says what it is.
+        let unmark = r#"sql("DELETE FROM ar_internal_metadata")"#;
+        assert_eq!(app.run(&["eval", unmark, "--write"]).code, 0);
+        let refused = ran(overridden(&["db", "rollback"]));
+        assert_eq!(refused.error, "write_required", "{}", refused.stderr);
+        assert_eq!(app.users(), "1");
+        // Nothing does: it is one of development, and marked so.
+        let done = ran(development(&["db", "migrate"]));
+        assert_eq!(done.code, 0, "{}", done.stderr);
+        let done = ran(overridden(&["db", "rollback"]));
+        assert_eq!(done.code, 0, "{}", done.stderr);
+    }
+}
+
+/// The start of an app in development does not migrate a database of production either, and a
+/// copy of one can be made a database of development.
+#[test]
+fn a_start_does_not_migrate_production_under_another_name() {
+    for app in Production::each("marked_start") {
+        let config = app.dir.join("config");
+        let yaml = std::fs::read_to_string(config.join("production.yaml")).unwrap();
+        let yaml = yaml
+            .replace("dangerously_truncate: true", "dangerously_truncate: false")
+            .replace("dangerously_recreate: true", "dangerously_recreate: false");
+        assert!(yaml.contains("auto_migrate: true"), "{yaml}");
+        std::fs::write(config.join("development.yaml"), yaml).unwrap();
+        assert_eq!(app.run(&["db", "rollback", "--write"]).code, 0);
+
+        let mut start = app
+            .command(&["-e", "development", "start", "--no-banner", "--json"])
+            .args(["--port", "0"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        // A server that did start is stopped.
+        let started = std::time::Instant::now();
+        while start.try_wait().unwrap().is_none() {
+            if started.elapsed() > std::time::Duration::from_secs(30) {
+                start.kill().unwrap();
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let out = start.wait_with_output().unwrap();
+        let said = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert_eq!(out.status.code(), Some(1), "{said}");
+        assert!(said.contains("marked `production`"), "{said}");
+        let pending = |env: &str| {
+            let mut command = app.command(&["db", "abort-if-pending-migrations"]);
+            command.env("LOCO_ENV", env).output().unwrap().status.code()
+        };
+        assert_eq!(pending("production"), Some(1));
+
+        let mut copied = app.command(&["-e", "development", "db", "migrate"]);
+        copied.env("DISABLE_DATABASE_ENVIRONMENT_CHECK", "1");
+        assert_eq!(copied.output().unwrap().status.code(), Some(0));
+        assert_eq!(pending("production"), Some(0));
+        let ran = app.run(&["-e", "development", "db", "rollback"]);
+        assert_eq!(ran.code, 0, "{}", ran.stderr);
+    }
+}
+
+/// The queue's database is another one, and the only one of production.
+#[test]
+fn the_queue_of_production_is_guarded_too() {
+    let mut stores = vec![(
+        "queue_sqlite",
+        "Sqlite",
+        format!(
+            "sqlite://{}?mode=rwc",
+            scratch().join("the-queue.sqlite").display()
+        ),
+    )];
+    if let Ok(server) = std::env::var("LOCO_TEST_POSTGRES_URL") {
+        let name = format!("loco_cli_marked_queue_{}", std::process::id());
+        let uri = format!("{}/{name}", server.trim_end_matches('/'));
+        stores.push(("queue_postgres", "Postgres", uri));
+    }
+    for (name, kind, uri) in stores {
+        let dir = scratch().join(name);
+        let config = dir.join("config");
+        std::fs::create_dir_all(&config).unwrap();
+        let test = std::fs::read_to_string(example().join("config/test.yaml")).unwrap();
+        for environment in ["production", "development"] {
+            let own = format!("sqlite://{environment}.sqlite?mode=rwc");
+            let yaml: String = test
+                .replace(
+                    "mode: ForegroundBlocking",
+                    &format!("mode: BackgroundQueue\n\nqueue:\n  kind: {kind}\n  # {uri}"),
+                )
+                .lines()
+                .map(|line| match line.trim_start() {
+                    line if line.starts_with("uri:") => format!("  uri: \"{own}\"\n"),
+                    line if line.starts_with("# ") => format!("  uri: \"{}\"\n", &line[2..]),
+                    _ => format!("{line}\n"),
+                })
+                .collect();
+            std::fs::write(config.join(format!("{environment}.yaml")), yaml).unwrap();
+        }
+        let app = Production {
+            dir,
+            uri: uri.clone(),
+        };
+        let ran = app.run(&["db", "prepare", "--write"]);
+        assert_eq!(ran.code, 0, "{}", ran.stderr);
+        let mut exists = vec![
+            &["jobs", "tidy"][..],
+            &["jobs", "purge"],
+            &["db", "migrate"],
+        ];
+        exists.push(&["task", "prune_drafts"]);
+        for args in exists {
+            let ran = app.run(&[&["-e", "development"], args].concat());
+            assert_eq!(
+                (ran.code, &*ran.error),
+                (3, "write_required"),
+                "{args:?}: {}",
+                ran.stderr
+            );
+        }
+        // Allowed or not, it is not dropped.
+        let ran = app.run(&["-e", "development", "db", "drop", "--write"]);
+        assert_ne!(ran.code, 0);
+        let ran = app.run(&["jobs", "tidy", "--write"]);
+        assert_eq!(ran.code, 0, "{}", ran.stderr);
+        let mut drop = app.command(&["-e", "development", "db", "drop", "--write"]);
+        drop.env("DISABLE_DATABASE_ENVIRONMENT_CHECK", "1");
+        let _ = drop.output();
+    }
+}
+
 /// A `credentials edit` whose editor saves nothing and waits to be stopped.
 /// It needs a terminal, which `script` gives it (Linux has it everywhere, and
 /// other systems take other arguments).

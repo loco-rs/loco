@@ -20,6 +20,7 @@ mod clock;
 mod dump;
 pub mod encryption;
 pub(crate) mod own;
+mod owner;
 #[cfg(test)]
 mod run_tests;
 mod runs;
@@ -29,6 +30,9 @@ mod selector;
 
 pub use clock::OrmClock;
 pub use dump::dump;
+pub(crate) use owner::mark_queue_database;
+#[cfg(feature = "cli")]
+pub(crate) use owner::{production_database, Belongs};
 
 pub(crate) use runs::explain_queue_refusal;
 pub use runs::MigrationFailed;
@@ -172,7 +176,8 @@ pub(crate) fn install_message_verifiers(
 /// for the test first.
 ///
 /// Called by the app in a console session that may not write (`--read-only`,
-/// `--sandbox`, `eval` without `--write`), the database is held as the app's own is.
+/// `--sandbox`, `eval` without `--write`), the database is held as the app's own is, also in
+/// a task the app spawned and while the app starts.
 ///
 /// # Errors
 ///
@@ -181,6 +186,10 @@ pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> 
     let current = loco_orm::Current::db();
     if let Some(session) = current.as_ref().filter(|db| db.protection().is_some()) {
         return Ok(session.__protect(open(config, clock).await?).await?);
+    }
+    #[cfg(feature = "console")]
+    if let Some(held) = crate::console::held() {
+        return held.database(open(config, clock).await?).await;
     }
     if let Some(test) = current.filter(Db::is_pinned)
         && let Some(open) = NAMED.get()
@@ -466,6 +475,8 @@ pub(crate) async fn drop_all(
         .flatten()
         .collect();
     check_databases(&all, environment).await?;
+    // The one of the queue has no migrations, so that check lets it pass.
+    owner::refuse_production_queue(config).await?;
     let app = Db::drop_database(&config.database.uri).await?;
     let queue = match queue {
         Some(uri) => Db::drop_database(uri).await?.then_some(uri),
@@ -516,14 +527,26 @@ pub async fn load_fixtures(db: &Db, dir: &Path) -> Result<usize> {
         .await?)
 }
 
+/// Leaves a database marked as production marked so, whatever the environment of the run is
+/// called: the commands ask it whether they may write. With `run` off, a run of another
+/// environment ends with an error before it migrates one.
+fn keep_production(migrator: Migrator<'_>, run: bool) -> Migrator<'_> {
+    if environment_check_disabled() {
+        return migrator;
+    }
+    migrator.__keep_environments(&[&Environment::Production.to_string()], run)
+}
+
 /// The app's migrator: `Migrator::new(db, H::migrations())`, logging each migration at INFO.
+/// It does not migrate a production database for another environment.
 pub fn migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
     migrator_of(hooks_of::<H>(), db)
 }
 
 pub(crate) fn migrator_of(hooks: AnyApp, db: &Db) -> Migrator<'_> {
     use loco_orm::migrate::Event;
-    Migrator::new(db, hooks.migrations()).on_event(|event| match event {
+    // Not a command, which would have asked for `--write`: this is the app that starts.
+    keep_production(Migrator::new(db, hooks.migrations()), false).on_event(|event| match event {
         Event::MigrationStarted {
             version,
             name,
@@ -601,7 +624,8 @@ where
 
 /// The migrator `cargo loco db` uses: one plain [`progress_line`] per migration on stdout.
 pub(crate) fn cli_migrator(hooks: AnyApp, db: &Db) -> Migrator<'_> {
-    with_progress(Migrator::new(db, hooks.migrations()), |line| {
+    let migrator = keep_production(Migrator::new(db, hooks.migrations()), true);
+    with_progress(migrator, |line| {
         // One line on stdout (stderr under `--json`).
         crate::say::say_args(format_args!("{line}"));
     })
@@ -1021,7 +1045,7 @@ pub(crate) fn is_unprepared(hooks: AnyApp, db: &Db) -> BoxFuture<'_, bool> {
 }
 
 /// Whether `message` is a database's error about a table it does not have.
-#[cfg(feature = "cli")]
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn names_missing_table(message: &str) -> bool {
     message.contains("no such table")
         || (message.contains("relation \"") && message.contains("does not exist"))
