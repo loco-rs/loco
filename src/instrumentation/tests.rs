@@ -1097,6 +1097,7 @@ fn leaking_router(ctx: &AppContext) -> Router {
         .route("/leak/chosen", route(post(chosen)))
         .route("/leak/by_hand", route(post(read_by_hand)))
         .route("/leak/literal", route(post(literal)))
+        .route("/leak/written/{place}", route(post(written_in)))
         .route("/leak/upload", route(post(upload)))
         .route("/leak/headers_error", route(post(headers_error)))
         .route("/leak/headers_panic", route(post(headers_panic)))
@@ -1574,6 +1575,109 @@ async fn nothing_leaks_in_rails_development() {
 #[tokio::test]
 async fn nothing_leaks_in_pretty_development() {
     assert_nothing_leaks(Format::Pretty, Environment::Development).await;
+}
+
+/// Raw SQL and texts that hold a password as it was sent.
+async fn written_in(
+    axum::extract::Path(place): axum::extract::Path<String>,
+    State(ctx): State<AppContext>,
+    Json(body): Json<serde_json::Value>,
+) -> Result<String> {
+    let password = body["password"].as_str().expect("password");
+    let sql = match place.as_str() {
+        "like" => format!("SELECT nope FROM notes WHERE title LIKE '%{password}%' LIMIT 5"),
+        "debug" => format!("SELECT nope FROM notes WHERE title = {password:?}"),
+        "bare" => format!("SELECT nope FROM notes ORDER BY {password}"),
+        _ => format!("SELECT nope FROM notes WHERE title = 'first' AND secret_code = '{password}'"),
+    };
+    if place == "text" {
+        let encoded: String = url::form_urlencoded::byte_serialize(password.as_bytes()).collect();
+        tracing::warn!("password={password} and secret_code = '{password}'");
+        tracing::warn!(%sql, note = ?password, "{encoded} {}", encoded.replace("%D", "%d"));
+        return Err(crate::Error::Message(format!(
+            "cannot run {sql}: {encoded}"
+        )));
+    }
+    let error = loco_orm::raw::execute(&sql)
+        .run()
+        .on(&ctx.db)
+        .await
+        .expect_err("refused");
+    tracing::warn!(%error, ?error, "{error} {error:?}");
+    Err(error.into())
+}
+
+#[tokio::test]
+async fn no_part_of_a_filtered_value_is_left_whatever_it_holds() {
+    crate::logger::filter::install(None);
+    // Each piece has a letter that nothing else in a log has.
+    let values = [
+        "\u{436}HZQ\"\\'\u{e9}+ ..\u{449}TZQ",
+        "\u{436}HZQ' OR \u{449}TZQ = '\u{e9}",
+        "\u{436}HZQ', '\u{449}TZQ",
+        "\u{436}HZQ'; \u{449}TZQ -- ",
+        "\u{436}HZQ\\'\u{449}TZQ",
+        "\u{436}HZQ\"\u{449}TZQ",
+        "\u{436}HZQ''\u{449}TZQ",
+        "\u{436}HZQ\n'\r\n\t\u{449}TZQ",
+        "\u{436}HZQ%27'%20\u{449}TZQ%",
+        "\u{436}HZQ \u{449}TZQ",
+        "\u{436}HZQ`$a$'$\u{449}TZQ",
+        "\u{436}'\u{449}",
+        "'\u{436}",
+        "\u{436}'",
+        "\u{436}\"'\u{449}",
+        "\u{436}' \u{449}'",
+    ];
+    for (format, environment) in [
+        (Format::Rails, Environment::Development),
+        (Format::Compact, Environment::Production),
+        (Format::Json, Environment::Production),
+    ] {
+        let ctx = context(format.clone(), environment.clone()).await;
+        let mut left = Vec::new();
+        for place in ["equal", "like", "debug", "bare", "text"] {
+            for value in values {
+                let body = serde_json::json!({ "password": value }).to_string();
+                let buffer = Buffer::default();
+                let subscriber = tracing_subscriber::registry()
+                    .with(crate::logger::init_layer(buffer.clone(), &format, false))
+                    .with(tracing_subscriber::EnvFilter::new(
+                        "loco_rs=debug,loco_orm=debug,sqlx=debug",
+                    ));
+                let guard = tracing::subscriber::set_default(subscriber);
+                let request = Request::post(format!("/leak/written/{place}"))
+                    .header("content-type", "application/json")
+                    .header("content-length", body.len())
+                    .body(Body::from(body))
+                    .expect("request");
+                let response = leaking_router(&ctx)
+                    .oneshot(request)
+                    .await
+                    .expect("response");
+                assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+                let page = axum::body::to_bytes(response.into_body(), usize::MAX)
+                    .await
+                    .expect("body");
+                drop(guard);
+                let page = String::from_utf8_lossy(&page).into_owned();
+                let log = buffer.text();
+                assert!(log.contains("[FILTERED]"), "{place} {value:?}\n{log}");
+                for text in [log, page] {
+                    let low = text.to_lowercase();
+                    let pieces = [
+                        "hzq", "tzq", "\u{436}", "\u{449}", "\u{e9}", "%d0%", "%d1%", "\\u{4",
+                        "\\u04",
+                    ];
+                    if let Some(at) = pieces.iter().find_map(|piece| low.find(piece)) {
+                        let near: String = low[at..].chars().take(50).collect();
+                        left.push(format!("{place} {value:?}: {near:?}"));
+                    }
+                }
+            }
+        }
+        assert!(left.is_empty(), "{format:?}:\n{}", left.join("\n"));
+    }
 }
 
 #[tokio::test]

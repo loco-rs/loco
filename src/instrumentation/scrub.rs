@@ -1,10 +1,12 @@
 //! Hides filtered values in text written by code that does not know the
 //! filter: a panic message, an error, a job's last error.
 //!
-//! Two passes. The names in `logger.filter_parameters` are looked for in the
-//! text, as in a log line (`token: "abc"`). Then the values the running
-//! request or job received under those names are looked for as they are, which
-//! also finds `invalid input syntax for type bigint: "abc"`.
+//! Two things are looked for: the names in `logger.filter_parameters`, as in a
+//! log line (`token: "abc"`), and the values the running request or job
+//! received under those names as they are, which also finds `invalid input
+//! syntax for type bigint: "abc"`. A value with a quote or a space in it goes
+//! first: behind a name it would be taken to end there, and the rest be left.
+//! One that is a word goes after the names, because it may be one of them.
 //!
 //! A value too long to keep, or in a body too broken to read, cannot be looked
 //! for. Then the text of an error is not shown at all, and other text only up
@@ -21,7 +23,8 @@ use serde_json::Value;
 use super::{filter, CURRENT};
 use crate::logger::filter::FILTERED;
 
-/// A value shorter than this, or a blank one, is only replaced between quotes.
+/// A value shorter than this, or a blank one, is only replaced between quotes,
+/// unless it has a quote in it: no text ends such a one where it ends.
 const SHORT: usize = 4;
 /// A value shorter than this is only replaced as a whole word.
 const LONG: usize = 8;
@@ -99,12 +102,13 @@ pub fn with_secrets_of_job<F: Future>(
 
 /// `text` without the values of filtered names.
 pub fn text(text: &str) -> String {
-    values(filter_names(text))
+    owned(text.to_string())
 }
 
 /// [`text`] for one that is not needed any more: it is copied only if it
 /// names a filtered value.
-pub fn owned(text: String) -> String {
+pub fn owned(mut text: String) -> String {
+    with_secrets(|secrets| replace_all(&mut text, secrets, Which::Broken, false));
     let masked = crate::logger::filter::with_current(|filter| match filter.line(&text) {
         Cow::Owned(masked) => Some(masked),
         Cow::Borrowed(_) => None,
@@ -122,15 +126,16 @@ pub fn values(clean: String) -> String {
 }
 
 fn known_in(mut clean: String) -> String {
-    with_secrets(|secrets| replace_all(&mut clean, secrets, false));
+    with_secrets(|secrets| replace_all(&mut clean, secrets, Which::All, false));
     clean
 }
 
-/// [`values`] for a written log line. One that is a JSON object stays one.
-/// `ours` is the line of the request, whose parts are clean already.
-pub fn line(line: Cow<'_, str>, ours: bool) -> Cow<'_, str> {
+/// [`text`] for a written log line, whose names `scan` looks for. One that is a
+/// JSON object stays one. `ours` is the line of the request, whose parts are
+/// clean already.
+pub fn line<'a>(line: &'a str, scan: impl Fn(&str) -> Cow<'_, str>, ours: bool) -> Cow<'a, str> {
     let json = line.starts_with('{');
-    let line = without(line, json);
+    let line = named(line, scan, json);
     if ours || line.contains(UNREAD) || !missed() {
         return line;
     }
@@ -176,21 +181,51 @@ fn up_to_quotes(value: Value) -> Value {
     }
 }
 
-fn without(line: Cow<'_, str>, json: bool) -> Cow<'_, str> {
+/// `text` without the secrets known here and what `scan` finds.
+fn named<'a>(text: &'a str, scan: impl Fn(&str) -> Cow<'_, str>, json: bool) -> Cow<'a, str> {
+    let mut broken = false;
+    with_secrets(|secrets| broken = broken || holds_any(text, secrets, Which::Broken));
+    let text = if broken {
+        let mut clean = text.to_owned();
+        with_secrets(|secrets| replace_all(&mut clean, secrets, Which::Broken, json));
+        Cow::Owned(clean)
+    } else {
+        Cow::Borrowed(text)
+    };
+    let scanned = match scan(&text) {
+        Cow::Owned(scanned) => Some(scanned),
+        Cow::Borrowed(_) => None,
+    };
+    let text = scanned.map_or(text, Cow::Owned);
     let mut found = false;
-    with_secrets(|secrets| found = found || holds_any(&line, secrets));
+    with_secrets(|secrets| found = found || holds_any(&text, secrets, Which::Words));
     if !found {
-        return line;
+        return text;
     }
-    let mut clean = line.into_owned();
-    with_secrets(|secrets| replace_all(&mut clean, secrets, json));
+    let mut clean = text.into_owned();
+    with_secrets(|secrets| replace_all(&mut clean, secrets, Which::Words, json));
     Cow::Owned(clean)
+}
+
+/// A statement without the secrets known here that a quote or a space could
+/// make look like more than one value; `None` when it has none. Any other is
+/// inside its literal, where it is hidden with it.
+#[cfg(loco_db)]
+pub fn statement(sql: &str) -> Option<String> {
+    let mut found = false;
+    with_secrets(|secrets| found = found || holds_any(sql, secrets, Which::Broken));
+    found.then(|| {
+        let mut clean = sql.to_owned();
+        with_secrets(|secrets| replace_all(&mut clean, secrets, Which::Broken, false));
+        clean
+    })
 }
 
 /// A piece of JSON, a whole value, without the values of filtered names and
 /// the secrets known here. It stays JSON.
 pub(super) fn written(json: &str) -> Cow<'_, str> {
-    without(crate::logger::filter::current().scan(json, false), true)
+    let filter = crate::logger::filter::current();
+    named(json, |json| filter.scan(json, false), true)
 }
 
 /// [`values`] in every string and number of `value`.
@@ -248,8 +283,11 @@ fn with_secrets(mut f: impl FnMut(&[String])) {
 /// `text` without the values of filtered names and of the filtered members of
 /// `params`.
 pub fn text_about(text: &str, params: &Value) -> String {
-    let mut clean = filter_names(text);
-    replace_all(&mut clean, &secrets(params), false);
+    let secrets = secrets(params);
+    let mut clean = text.to_owned();
+    replace_all(&mut clean, &secrets, Which::Broken, false);
+    clean = filter_names(&clean);
+    replace_all(&mut clean, &secrets, Which::Words, false);
     clean
 }
 
@@ -264,11 +302,40 @@ fn is_plain(secret: &str) -> bool {
         .all(|b| matches!(b, b' '..=b'~') && b != b'"' && b != b'\\')
 }
 
+/// Which of the secrets to look for.
+#[derive(Clone, Copy, PartialEq)]
+enum Which {
+    All,
+    /// Those that hold more than a word, so that part of one can be taken for
+    /// the whole.
+    Broken,
+    Words,
+}
+
+impl Which {
+    fn takes(self, secret: &str) -> bool {
+        let is_word = || {
+            secret
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+        };
+        match self {
+            Self::All => true,
+            Self::Broken => !is_word(),
+            Self::Words => is_word(),
+        }
+    }
+}
+
 /// `secret` as it is, and as `Debug` or JSON writes it inside a string, also
-/// one that is itself in a string (`error.details` of a wrapped message).
+/// one that is itself in a string (`error.details` of a wrapped message). Each
+/// also as SQL writes it, with its quotes doubled.
 fn forms(secret: &str) -> Vec<String> {
     let mut forms = vec![secret.to_string()];
-    for at in 0..=2 {
+    if secret.contains('\'') {
+        forms.push(secret.replace('\'', "''"));
+    }
+    for at in 0..=5 {
         let Some(form) = forms.get(at) else { break };
         for quoted in [format!("{form:?}"), Value::from(form.as_str()).to_string()] {
             let escaped = &quoted[1..quoted.len() - 1];
@@ -278,29 +345,76 @@ fn forms(secret: &str) -> Vec<String> {
         }
     }
     // The most escaped first: it holds the others.
-    forms.reverse();
+    forms.sort_by_key(|form| std::cmp::Reverse(form.len()));
     forms
 }
 
-fn holds_any(text: &str, secrets: &[String]) -> bool {
-    secrets.iter().any(|secret| {
-        if is_plain(secret) {
-            return text.contains(secret.as_str());
-        }
-        forms(secret)
-            .iter()
-            .any(|form| text.contains(form.as_str()))
-    })
+/// Whether a JSON string can hold `text` as it is written.
+fn is_in_json(text: &str) -> bool {
+    serde_json::from_str::<serde::de::IgnoredAny>(&format!("\"{text}\"")).is_ok()
 }
 
-fn replace_all(text: &mut String, secrets: &[String], json: bool) {
-    for secret in secrets {
+/// Where `secret` stands in `text` percent-encoded, whatever is encoded of it
+/// and in either case; a space may be a `+`.
+fn encoded(text: &str, secret: &str) -> Option<std::ops::Range<usize>> {
+    let bytes = text.as_bytes();
+    let hex = |at: usize| char::from(*bytes.get(at)?).to_digit(16);
+    let ends = |start: usize| {
+        let (mut at, mut any) = (start, false);
+        for &wanted in secret.as_bytes() {
+            match (*bytes.get(at)?, wanted) {
+                (b'%', _)
+                    if hex(at + 1).zip(hex(at + 2))
+                        == Some((u32::from(wanted >> 4), u32::from(wanted & 15))) =>
+                {
+                    any = true;
+                    at += 3;
+                }
+                (b'+', b' ') => at += 1,
+                (byte, _) if byte == wanted => at += 1,
+                _ => return None,
+            }
+        }
+        any.then_some(at)
+    };
+    (0..bytes.len()).find_map(|start| ends(start).map(|end| start..end))
+}
+
+fn holds_any(text: &str, secrets: &[String], which: Which) -> bool {
+    let percent = text.contains('%');
+    secrets
+        .iter()
+        .filter(|secret| which.takes(secret))
+        .any(|secret| {
+            if percent && encoded(text, secret).is_some() {
+                return true;
+            }
+            if is_plain(secret) {
+                return text.contains(secret.as_str());
+            }
+            forms(secret)
+                .iter()
+                .any(|form| text.contains(form.as_str()))
+        })
+}
+
+fn replace_all(text: &mut String, secrets: &[String], which: Which, json: bool) {
+    for secret in secrets.iter().filter(|secret| which.takes(secret)) {
+        if text.contains('%') {
+            while let Some(at) = encoded(text, secret) {
+                text.replace_range(at, FILTERED);
+            }
+        }
         if is_plain(secret) {
             replace(text, secret, json);
             continue;
         }
         for form in forms(secret) {
-            replace(text, &form, json);
+            // As it is, it is not in a string of the JSON, but could run over the
+            // end of one.
+            if !json || is_in_json(&form) {
+                replace(text, &form, json);
+            }
         }
     }
 }
@@ -321,6 +435,8 @@ fn replace(text: &mut String, secret: &str, json: bool) {
         let fits = if quoted {
             // A member's name stays.
             !(json && before.ends_with('"') && after.starts_with("\":"))
+                // Nor is it what a backslash escapes.
+                && strings.at <= at
                 && stands_alone(before, secret, after)
         } else {
             before.ends_with([':', ',', '[']) && after.starts_with([',', '}', ']'])
@@ -363,6 +479,9 @@ fn stands_alone(before: &str, secret: &str, after: &str) -> bool {
     let length = secret.chars().count();
     let blank = secret.trim().is_empty();
     if length >= LONG && !blank {
+        return true;
+    }
+    if secret.contains(['\'', '"', '`', '\\']) && secret.contains(char::is_alphanumeric) {
         return true;
     }
     if length < SHORT || blank {
@@ -421,6 +540,21 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_value_with_a_quote_leaves_a_json_line_whole() {
+        for secret in [
+            "on\"", "open\"", "n\\", "\"},", "a'b", "a\nb", ",\"b\":", "nseason",
+        ] {
+            let line =
+                json!({ "a": format!("\nseason open {secret}"), "b": "open\n", "c": secret });
+            let mut line = line.to_string();
+            replace_all(&mut line, &[secret.to_string()], Which::All, true);
+            let read: Value = serde_json::from_str(&line).expect(&line);
+            assert_eq!(read["b"], "open\n", "{line}");
+            assert_eq!(read["c"], FILTERED, "{line}");
+        }
+    }
 
     #[test]
     fn debug_output_loses_the_values_of_filtered_names() {
@@ -507,7 +641,12 @@ mod tests {
         let mut line =
             r#"{"action":"action","ms":1234.5,"code":1234,"codes":[1234],"text":"a \"1234\" b"}"#
                 .to_string();
-        replace_all(&mut line, &["action".to_string(), "1234".to_string()], true);
+        replace_all(
+            &mut line,
+            &["action".to_string(), "1234".to_string()],
+            Which::All,
+            true,
+        );
         assert_eq!(
             line,
             r#"{"action":"[FILTERED]","ms":1234.5,"code":"[FILTERED]","codes":["[FILTERED]"],"text":"a \"[FILTERED]\" b"}"#
@@ -537,8 +676,8 @@ mod tests {
     fn a_plain_secret_is_looked_for_without_a_copy() {
         let secrets = ["abc-marker-1".to_string()];
         let counted = allocation_counter::measure(|| {
-            assert!(!holds_any("GET /posts/1", &secrets));
-            assert!(holds_any("GET /posts/abc-marker-1", &secrets));
+            assert!(!holds_any("GET /posts/1", &secrets, Which::All));
+            assert!(holds_any("GET /posts/abc-marker-1", &secrets, Which::All));
         });
         assert_eq!(counted.count_total, 0);
     }
