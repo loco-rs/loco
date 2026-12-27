@@ -148,6 +148,9 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `CookieOptions::from_config` also takes the environment. Cookies are `Secure` in production unless the config turns it off.
 - `redirect` percent-encodes characters that are not ASCII.
 - Sending a mail over SMTP has a time limit, 60 seconds plus 1 for every 100 kB. A mail server that never answered used to hang the job.
+- Finished jobs on Redis expire: completed and cancelled ones after a day, failed ones after 180 days. They were kept forever, so Redis grew with every job. `queue.retention` changes the times, and `null` keeps a status forever. The jobs 1.x left expire too. `config::RedisQueueConfig` and `bgworker::redis::RunOpts` have the new field `retention`, and `bgworker::redis::cancel_jobs_by_name` takes it. The Redis queue needs Redis 5 or later.
+- `logger.file_appender.level` is the level of the log files. The lines followed `logger.level` whatever it said, so a file may now get fewer or more of them.
+- With `embedded-assets` the `static` middleware serves the files of `folder.path` under `folder.uri`, as it does from disk. It ignored `folder.path` and found no file under a `folder.uri` other than `/static`; with `/` it served all of `assets/`.
 - With `BackgroundAsync` at most `workers.max_concurrent_jobs` jobs run at once in a process, five for each processor by default, and the others wait in the order they were queued. There was no limit, so a burst of jobs could take every database connection. `config::Workers` has the new field `max_concurrent_jobs`.
 - With `BackgroundAsync` a process that ends waits up to `shutdown_timeout` for its jobs that are due and logs `job lost` for the rest. A job that panics is logged as failed.
 - A worker of 1.x that shares a queue with 2.0 no longer takes the jobs 2.0 queued, which it failed, or completed without their arguments. The queue tables store a waiting job as `ready` and a running one as `running` in place of `queued` and `processing`, and Redis keeps them under `ready:<queue>` and `running:<queue>`. 2.0 still runs what 1.x queued, and `cargo loco jobs` prints the same names as before. Change your own SQL that reads the `status` column. To go back to 1.x, let 2.0 empty the queue first; the upgrade guide has the steps.
@@ -295,6 +298,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `credentials edit` removes its decrypted file when it is stopped by a signal, and the next `credentials` command removes what a killed run left behind (Unix).
 - `logger.pretty_backtrace` no longer sets `RUST_BACKTRACE`, so child processes do not see it.
 - Delayed jobs never start early.
+- On Redis, `queue.reaper` and `cargo loco jobs requeue` count the age of a job from when a worker took it, and with a reaper from its last heartbeat. It counted from when the job was queued, so a job that had waited was taken from a live worker and ran twice.
 - A job that runs in the app's own process (`BackgroundAsync`), and any future given to `loco_rs::spawn`, no longer overflows the 2 MB stack of its thread in a debug build.
 - A test with a database of its own runs in it when the URL starts with `postgresql://` too; in 1.x it ran in the shared one. A passing test no longer panics when its PostgreSQL database cannot be dropped at once, and the next run removes the databases that are left, those of killed runs included.
 - A response that cannot be serialized is answered like any other error, and the log names its type.

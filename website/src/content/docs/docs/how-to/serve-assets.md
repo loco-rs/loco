@@ -148,7 +148,7 @@ This is a **compile-time swap**, not a separate API — the `static` middleware 
 - the `static` middleware's implementation swaps from reading `assets/static/` off disk to serving files baked into the binary at build time
 - the Tera view engine (`TeraView`) likewise swaps to an embedded variant that serves compiled-in templates instead of reading `assets/views/` off disk
 
-Of the `static` keys, `enable`, `folder.uri`, `fallback` and `cache_control` matter in such a build. Leave `folder.uri` at `/static`: a file is served under its path in `assets/`. `must_exist`, `folder.path` and `precompressed` do nothing.
+`folder.path` and `fallback` are looked up among the embedded files, so they must be in `assets/`. `must_exist` and `precompressed` do nothing.
 
 The build looks for `assets/` in the directory `LOCO_APP_DIR` names. `loco new` sets it for apps with server-rendered pages:
 

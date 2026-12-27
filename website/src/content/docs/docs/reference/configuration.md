@@ -327,7 +327,7 @@ logger:
 | `logger.file_appender` | `Option<LoggerFileAppender>` | optional | Writes the log to files too |
 | `logger.file_appender.enable` | `bool` | required within block | |
 | `logger.file_appender.non_blocking` | `bool` | optional — `#[serde(default)]` | Default `false` |
-| `logger.file_appender.level` | `logger::LogLevel` | required within block | |
+| `logger.file_appender.level` | `logger::LogLevel` | required within block | The level of the files, whatever `logger.level` is. `RUST_LOG` and `logger.override_filter` are used in place of both |
 | `logger.file_appender.format` | `logger::Format` | required within block | |
 | `logger.file_appender.rotation` | `logger::Rotation` | required within block | Variants: `minutely`, `hourly`, `daily`, `never` |
 | `logger.file_appender.dir` | `Option<String>` | optional, defaults to `"./logs"` when unset | |
@@ -404,6 +404,10 @@ queue:
   # reaper:                             # optional, disabled by default (opt-in)
   #   age_minutes: 10                   # requeue jobs stuck in `processing` for longer than this
   #   interval_seconds: 60              # optional, default 60 — how often to sweep
+  # retention:                          # optional — how long finished jobs are kept
+  #   completed_days: 1                 # optional, default 1
+  #   cancelled_days: 1                 # optional, default 1
+  #   failed_days: 180                  # optional, default 180; `null` keeps them forever
 
 # kind: Postgres
 queue:
@@ -449,6 +453,7 @@ queue:
 | `queue.num_workers` | `u32` | optional, default `2` (`num_workers()`) | |
 | `queue.process` | `WorkerProcessConfig` | optional | See below |
 | `queue.reaper` | `Option<ReaperConfig>` | optional, default `None` (disabled) | See below |
+| `queue.retention` | `RedisRetentionConfig` | optional, on by default | How long finished jobs are kept. See below |
 | **Postgres** (`PostgresQueueConfig`) | | | |
 | `queue.uri` | `String` | required | |
 | `queue.dangerously_flush` | `bool` | optional, default `false` | |
@@ -462,7 +467,7 @@ queue:
 | `queue.num_workers` | `u32` | optional, default `2` | |
 | `queue.process` | `WorkerProcessConfig` | optional | See below |
 | `queue.reaper` | `Option<ReaperConfig>` | optional, default `None` (disabled) | See below |
-| `queue.retention` | `Option<RetentionConfig>` | optional, default `None` (disabled) | Postgres and Sqlite only. See below |
+| `queue.retention` | `Option<RetentionConfig>` | optional, default `None` (disabled) | See below |
 | **Sqlite** (`SqliteQueueConfig`) | | | |
 | `queue.pragmas` | `Map<String, String>` | optional, default empty | SQLite PRAGMAs merged over the same defaults as `database.sqlite.pragmas`, on every connection of the queue's own pool |
 | — | otherwise identical fields to Postgres except `enable_listen_notify`, including `queue.process`, `queue.reaper` and `queue.retention` | | `poll_interval_sec` defaults via its own `sqlt_poll_interval()=1`; all other defaults are shared with Postgres via the same `db_*` helper functions |
@@ -471,13 +476,17 @@ queue:
 | `queue.process.alive_threshold_seconds` | `u64` | optional, default `300` | A process silent for longer counts as dead, and its jobs go back to the queue. Must be more than the interval, or the app does not start |
 | `queue.process.max_recoveries` | `u32` | optional, default `3` | How often in a row a job is taken back from a dead worker before it is marked `failed` |
 | **`ReaperConfig`** (`queue.rs`, all three backends) | | | Opt-in visibility-timeout reaper: when set, the queue provider spawns a background task that periodically requeues jobs that have been `processing` for longer than an age you give. Jobs of a dead worker are recovered without it, see `queue.process`. |
-| `queue.reaper.age_minutes` | `i64` | required (only if `reaper` is set) | Requeue jobs that have been `processing` for longer than this many minutes |
+| `queue.reaper.age_minutes` | `i64` | required (only if `reaper` is set) | Requeue jobs that have been `processing` for longer than this many minutes. While a reaper is configured a running job reports every quarter of this time, and its age counts from the last report, so a long job is left alone |
 | `queue.reaper.interval_seconds` | `u64` | optional, default `60` (`default_reaper_interval_seconds()`) | How often the reaper sweeps for stale jobs |
 | **`RetentionConfig`** (`queue.rs`, Postgres and Sqlite) | | | Opt-in: when set, a background task deletes finished jobs older than the age set for their status, in batches of 1000. Age counts from when the job finished (`updated_at`). `queued` and `processing` jobs are never deleted. Unset keeps every job, as before. |
 | `queue.retention.completed_days` | `Option<i64>` | optional | Delete `completed` jobs this many days after they completed; unset keeps them |
 | `queue.retention.cancelled_days` | `Option<i64>` | optional | Same, for `cancelled` |
 | `queue.retention.failed_days` | `Option<i64>` | optional | Same, for `failed` (keep these longer if you retry them with `jobs retry`) |
 | `queue.retention.interval_seconds` | `u64` | optional, default `3600` | How often the sweep runs |
+| **`RedisRetentionConfig`** (`queue.rs`, Redis) | | | Redis holds the jobs in memory, so a finished one always expires unless you say otherwise. The expiry is set when the job finishes: a change applies to the jobs that finish after it. For each key `null` keeps the jobs forever and `0` deletes them as they finish. `queued` and `processing` jobs never expire. |
+| `queue.retention.completed_days` | `Option<u32>` | optional, default `1` | Days a `completed` job is kept |
+| `queue.retention.cancelled_days` | `Option<u32>` | optional, default `1` | Same, for `cancelled` |
+| `queue.retention.failed_days` | `Option<u32>` | optional, default `180` | Same, for `failed`. Until then `jobs retry` can run it again |
 
 ## `cache`
 
