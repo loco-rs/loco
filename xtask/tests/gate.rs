@@ -399,7 +399,8 @@ fn the_snippets_of_the_docs_and_of_the_skill_are_compiled() {
 }
 
 /// A feature list written down in the gate or in CI goes stale silently where
-/// nothing builds it; each name in one exists.
+/// nothing builds it; each name in one exists in a package its command names
+/// (`loco-rs` where it names none).
 #[test]
 fn the_features_named_exist() {
     let metadata = cargo_metadata::MetadataCommand::new()
@@ -407,15 +408,12 @@ fn the_features_named_exist() {
         .no_deps()
         .exec()
         .expect("cargo metadata");
-    let known: BTreeSet<String> = metadata
-        .packages
-        .iter()
-        .find(|p| p.name.as_str() == "loco-rs")
-        .expect("loco-rs")
-        .features
-        .keys()
-        .cloned()
-        .collect();
+    let has = |package: &str, feature: &str| {
+        metadata
+            .packages
+            .iter()
+            .any(|p| p.name.as_str() == package && p.features.contains_key(feature))
+    };
     let run = Scratch::new("features").gate(&["tests", "hack"], &[]);
     let ci = read(CI);
     let lists = run
@@ -423,12 +421,26 @@ fn the_features_named_exist() {
         .iter()
         .map(String::as_str)
         .chain(ci.lines())
-        .filter_map(|l| l.split_once("--features ")?.1.split_whitespace().next())
-        .filter(|l| !l.contains('$') && !l.contains('/'));
+        .filter_map(|l| {
+            let (before, after) = l.split_once("--features ")?;
+            Some((l, before, after.split_whitespace().next()?))
+        })
+        .filter(|(_, _, list)| !list.contains('$') && !list.contains('/'));
     let mut seen = 0;
-    for list in lists {
+    for (line, before, list) in lists {
+        let mut packages: Vec<&str> = before
+            .split(" -p ")
+            .skip(1)
+            .filter_map(|rest| rest.split_whitespace().next())
+            .collect();
+        if packages.is_empty() {
+            packages.push("loco-rs");
+        }
         for feature in list.trim_matches('"').split(',') {
-            assert!(known.contains(feature), "no feature `{feature}` in {list}");
+            assert!(
+                packages.iter().any(|package| has(package, feature)),
+                "no feature `{feature}` in {packages:?}: {line}"
+            );
             seen += 1;
         }
     }
