@@ -1116,7 +1116,7 @@ logger:
                  replace(from=get_env(name=\"PATH\"), to=\"fatal\") %>
 server: { port: 5150, host: http://localhost, middlewares: {} }
 database:
-  uri: sqlite::memory:
+  uri: 'sqlite::memory:'
   enable_logging: false
   connect_timeout: 500
   idle_timeout: 500

@@ -2197,35 +2197,8 @@ async fn without_connecting(
             force,
             fields,
         } => {
-            // `destroy task posts publish` is the task `posts:publish`.
-            if let ("task", Some(namespace), [first, rest @ ..]) =
-                (generator.as_str(), &name, &fields[..])
-            {
-                let mut text = Vec::new();
-                let mut json = Vec::new();
-                for action in std::iter::once(first).chain(rest) {
-                    let name = format!("{namespace}:{action}");
-                    let config = config.clone();
-                    let done =
-                        destroy_generated(hooks, "task", Some(&name), force, environment, config);
-                    let reply = done.await?;
-                    text.push(reply.text);
-                    json.push(reply.json);
-                }
-                return Ok(Reply {
-                    json: merged(json),
-                    text: text.join("\n"),
-                });
-            }
-            return destroy_generated(
-                hooks,
-                &generator,
-                name.as_deref(),
-                force,
-                environment,
-                config,
-            )
-            .await;
+            let names = destroyed_names(&generator, name, &fields);
+            return destroy_all(hooks, &generator, &names, force, environment, &config).await;
         }
         Commands::Doctor { config: true, .. } => {
             let shown = config
@@ -3070,6 +3043,55 @@ fn handle_generate_command(
     Ok(())
 }
 
+/// The names a `destroy` is about: `destroy task posts publish` is the task
+/// `posts:publish`. The fields of the other generators are not needed.
+#[cfg(debug_assertions)]
+fn destroyed_names(
+    generator: &str,
+    name: Option<String>,
+    fields: &[String],
+) -> Vec<Option<String>> {
+    match name {
+        Some(namespace) if generator == "task" && !fields.is_empty() => fields
+            .iter()
+            .map(|action| Some(format!("{namespace}:{action}")))
+            .collect(),
+        name => vec![name],
+    }
+}
+
+/// [`destroy_generated`] for each of `names`, as one reply.
+#[cfg(debug_assertions)]
+async fn destroy_all(
+    hooks: AnyApp,
+    generator: &str,
+    names: &[Option<String>],
+    force: bool,
+    environment: &Environment,
+    config: &Config,
+) -> Result<Reply, CliError> {
+    let mut text = Vec::new();
+    let mut json = Vec::new();
+    for name in names {
+        let config = config.clone();
+        let done = destroy_generated(
+            hooks,
+            generator,
+            name.as_deref(),
+            force,
+            environment,
+            config,
+        );
+        let reply = done.await?;
+        text.push(reply.text);
+        json.push(reply.json);
+    }
+    Ok(Reply {
+        json: merged(json),
+        text: text.join("\n"),
+    })
+}
+
 /// `cargo loco destroy`: takes back a recorded `generate`.
 #[cfg(debug_assertions)]
 #[cfg_attr(
@@ -3465,6 +3487,25 @@ mod tests {
             Commands::Db { command, .. } => command.into(),
             _ => panic!("expected db"),
         }
+    }
+
+    #[test]
+    fn a_namespace_of_tasks_is_destroyed_by_its_actions() {
+        let words =
+            |words: &[&str]| -> Vec<String> { words.iter().map(ToString::to_string).collect() };
+        let names = |generator: &str, fields: &[&str]| {
+            destroyed_names(generator, Some("posts".to_string()), &words(fields))
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            names("task", &["publish", "tidy"]),
+            ["posts:publish", "posts:tidy"]
+        );
+        assert_eq!(names("task", &[]), ["posts"]);
+        assert_eq!(names("scaffold", &["title:string"]), ["posts"]);
+        assert_eq!(destroyed_names("scheduler", None, &[]), [None]);
     }
 
     #[cfg(loco_db)]
