@@ -249,8 +249,15 @@ async fn a_boolean_in_a_document() {
             [Some(true), Some(false), None, None]
         );
         // A quote does not end the key.
-        let odd = Letter::query().select(Letter::meta.bool_at(&["o\"pen"]));
-        assert_eq!(odd.all().on(&db).await.unwrap(), [None; 4]);
+        let quoted = json!({ "o\"pen": true, "o": { "pen": false } });
+        run(&db, &format!("INSERT INTO letters VALUES (5, '{quoted}')")).await;
+        let odd = Letter::query()
+            .order(Letter::id.asc())
+            .select(Letter::meta.bool_at(&["o\"pen"]));
+        assert_eq!(
+            odd.all().on(&db).await.unwrap(),
+            [None, None, None, None, Some(true)]
+        );
     }
 }
 
