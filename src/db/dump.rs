@@ -19,8 +19,9 @@ use crate::{errors::Error, Result};
 /// }
 /// ```
 ///
-/// The rows are in the order of their key, if `M` has one, without the default scope of `M`, and those
-/// that are soft-deleted are among them. A model of a single-table family writes the rows it reads:
+/// The rows are in the order of their key; those of a model without a key are in no fixed order, so
+/// two dumps of the same table may differ. They are read without the default scope of `M`, and
+/// those that are soft-deleted are among them. A model of a single-table family writes the rows it reads:
 /// the base class those of every subtype, each with its type. One statement reads
 /// them all as they are written, so memory does not grow with the table, and the file is replaced when
 /// the last one is written, so a failure leaves the old file as it was.

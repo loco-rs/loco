@@ -343,7 +343,6 @@ pub(crate) fn already_exists(db_uri: &str) -> String {
 }
 
 /// An error when the URI names a SQLite file that is not there: connecting would create it.
-#[cfg(any(test, feature = "cli"))]
 pub(crate) async fn refuse_missing_file(db_uri: &str) -> Result<()> {
     if db_uri.starts_with("sqlite:") && !Db::database_exists(db_uri).await? {
         return Err(Error::string(&format!(
@@ -1049,6 +1048,8 @@ where
 /// `M::insert_all(rows).run().on(db)`, then the key sequence moves past the largest key on
 /// PostgreSQL, so a later default insert does not collide. The key may be a UUID, a text or several
 /// columns, and `M` may have none.
+///
+/// The rows go in as the file lists them. A table without a key keeps no order, so they may be read in another.
 ///
 /// # Errors
 ///
