@@ -350,14 +350,14 @@ fn insert(
     }
     let cols = ident_list(&names);
     let mut marks = Vec::with_capacity(binds.len());
-    let mut sent = Vec::with_capacity(binds.len());
+    let mut bound = Vec::with_capacity(binds.len());
     for (name, bind) in names.iter().zip(binds) {
         // A bound NULL has a type, which need not be the column's.
         if matches!(bind, Bind::Null(_)) {
             marks.push("NULL".to_owned());
             continue;
         }
-        let n = sent.len() + 1;
+        let n = bound.len() + 1;
         marks.push(match dialect {
             Dialect::Postgres => match column(name).and_then(|c| cast_of(c, &bind)) {
                 Some(ty) => format!("CAST(${n} AS {ty})"),
@@ -365,7 +365,7 @@ fn insert(
             },
             Dialect::Sqlite => "?".to_owned(),
         });
-        sent.push(bind);
+        bound.push(bind);
     }
     let marks = marks.join(", ");
     let sql = if names.is_empty() {
@@ -376,7 +376,7 @@ fn insert(
             ident(&set.table)
         )
     };
-    Ok(Statement::new(sql, sent))
+    Ok(Statement::new(sql, bound))
 }
 
 /// The type a text has to be cast to before PostgreSQL stores it in `column`: Rails sends a quoted
