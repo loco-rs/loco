@@ -579,12 +579,19 @@ fn read(kind: &Kind, record: &Held, at: usize, info: &ColumnInfo) -> Dynamic {
     if is_opaque(kind, info) {
         return "[FILTERED]".into();
     }
-    let Some(bind) = record.now(at) else {
-        return Dynamic::UNIT;
-    };
-    match plaintext(info, &bind) {
+    record
+        .now(at)
+        .map_or(Dynamic::UNIT, |bind| shown(kind, info, &bind))
+}
+
+/// The value of a column as the script reads it.
+fn shown(kind: &Kind, info: &ColumnInfo, bind: &Bind) -> Dynamic {
+    if is_opaque(kind, info) {
+        return "[FILTERED]".into();
+    }
+    match plaintext(info, bind) {
         Some(text) => text.into(),
-        None => to_dynamic(&bind),
+        None => to_dynamic(bind),
     }
 }
 
@@ -610,7 +617,7 @@ fn attributes(kind: &Kind, record: &Held) -> Map {
 }
 
 /// The values of `columns`, one entry per row: the value itself for one column, an array for
-/// several (Rails `pluck`). The rows are read whole, so a value is what the record shows.
+/// several (Rails `pluck`). Only these columns are selected, unless one has a type that the model alone can read.
 fn pluck(kind: &'static Kind, ast: SelectAst, columns: &[Dynamic]) -> ScriptResult<rhai::Array> {
     let columns = columns
         .iter()
@@ -625,13 +632,32 @@ fn pluck(kind: &'static Kind, ast: SelectAst, columns: &[Dynamic]) -> ScriptResu
                 .ok_or_else(|| error(format!("{} has no column `{name}`", kind.name)))
         })
         .collect::<ScriptResult<Vec<_>>>()?;
-    let values = |record: &Held| match columns.as_slice() {
-        [(at, info)] => read(kind, record, *at, info),
-        several => several
-            .iter()
+    let row = |mut values: Vec<Dynamic>| match (columns.len(), values.pop()) {
+        (1, Some(value)) => value,
+        (_, last) => {
+            values.extend(last);
+            values.into()
+        }
+    };
+    if columns.iter().all(|(_, info)| info.logical.is_readable()) {
+        let infos: Vec<_> = columns.iter().map(|(_, info)| *info).collect();
+        let found = wait(async {
+            let db = Current::get()?;
+            crate::query::pluck_columns(ast, kind.facts, infos, &db).await
+        })?;
+        let plucked = |binds: Vec<Bind>| {
+            let each = binds.iter().zip(&columns);
+            row(each
+                .map(|(bind, (_, info))| shown(kind, info, bind))
+                .collect())
+        };
+        return Ok(found.into_iter().map(plucked).collect());
+    }
+    let values = |record: &Held| {
+        let each = columns.iter();
+        row(each
             .map(|(at, info)| read(kind, record, *at, info))
-            .collect::<Vec<_>>()
-            .into(),
+            .collect())
     };
     kind.load(ast)?
         .iter()
