@@ -327,7 +327,7 @@ assert!(created && bird.color.as_deref() == Some("teal"));
 ```
 
 `record.related(Post::comments).filter(Comment::body.eq("hi")).create(..)` creates a child
-with the owner's key and the condition's values. Run examples: `loco-orm/tests/suite_k/grp_xf_z1/y1_features.rs`.
+with the owner's key and the condition's values.
 
 ## 60. Nested attributes: saving what a form sends
 
@@ -469,7 +469,6 @@ a `has_many` go (`remove`, `clear`, `dependent = nullify`) still sets the key to
 `Pirate::query_constraints_list()` is `None` for a model with one key column, and the columns of
 `#[model(query_constraints = (..))]` or of a composite key otherwise. A class-level verb inside `scoping { }` is an
 explicit query: `Topic::filter(scope).filter(Topic::id.eq(id)).first().on(db).await.required()`.
-Tested in `loco-orm/tests/suite_f/grp_d1838_dy/d2_features.rs`.
 
 ## 71. Counter updates: `update_counters`, `increment_counter`, `reset_counters`
 
@@ -531,8 +530,7 @@ assert!(Topic::counter_cache_columns().contains(&"replies_count"));
 
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the
 model); a string name or a string id is not a form here. `increment_counter`/`decrement_counter`
-are `add(col, n)` with the sign of `n`. A `counter_cache` over a composite foreign key is kept too
-(`tests/suite_h/grp_e3_filter/ea_composite_counter.rs`).
+are `add(col, n)` with the sign of `n`. A `counter_cache` over a composite foreign key is kept too.
 
 ## 72. `annotate` and `create_all`
 
@@ -646,8 +644,6 @@ PriceEstimate::filter(PriceEstimate::estimate_of.any_of([Estimated::Treasure(tre
 # Ok(()) }
 ```
 
-`tests/suite_a/grp_qgen_sr/r4_features.rs` runs this page on SQLite and Postgres (`guide_inline_and_grouped`).
-
 ## 81. Persistence recipes
 
 Rails' `Topic.destroy(1)` is a find and a `destroy` of the record (its `dependent = delete` replies go
@@ -732,8 +728,6 @@ Post::query().in_order_of_unfiltered(Post::id, [Id::new(3)]);              // th
 `delete_all` over a model with a composite key and a join, a group or a limit selects the key row
 value: `DELETE FROM t WHERE (a, b) IN (SELECT a, b FROM t JOIN ..)`. A grouped query
 (`group(..).having(..)`) has `delete_all` too.
-`tests/suite_a/grp_qgen_sr/rq_features.rs` runs this page on SQLite and Postgres (`guide_excluding_page`,
-`guide_in_order_of_page`, `guide_composite_delete_page`).
 
 ## 101. `new`, `build` and `first_or_initialize` on a relation, `find_or_create_by` that survives a race
 
@@ -773,8 +767,6 @@ let rows = Post::filter(Post::title.eq(t)).having(Post::id.eq(id)).group(Post::i
 # Ok(()) }
 ```
 
-`tests/suite_a/grp_qgen_sr/rt_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
-
 ## 103. A draft that reads back, and a hook that writes
 
 A create draft answers `attribute(column)` with what it holds (Rails' reader on an unsaved
@@ -810,8 +802,6 @@ impl Callbacks for Note {
 }
 # Ok(()) }
 ```
-
-`tests/suite_h/grp_e3_filter/fc_features.rs` runs this page on SQLite and Postgres (`guide_draft_and_hook`).
 
 A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `after_write_in` instead: it receives a `Primary + Lockable` executor, so `lock` is available inside the write's own transaction.
 
@@ -951,8 +941,6 @@ s.add_index("posts", ["title"]).unique().where_("deleted_at IS NULL");
 # }
 ```
 
-<!-- `tests/suite_a/grp_qgen_sr/so_features.rs` runs this page on SQLite and Postgres (`guide_soft_delete`); `tests/ui/so_*.rs` are the compile-fail probes. -->
-
 ## 119. Rows that cannot be written, values that tidy themselves, tokens, and touches that wait
 
 Five Rails record features that a record-as-value model can state in types.
@@ -1030,7 +1018,7 @@ A normalizer of a nullable column returns an `Option` (`None` stores NULL). Rail
 `.set(Model::nick, None::<String>)`, on a create shape or a changeset, goes through `f`; a column the create shape never
 sets stays NULL, and `Model::normalize_nick(None::<String>)` is `normalize_value_for(:nick, nil)`. `normalizes`
 over an `Option<Encrypted<S>>` column takes `fn(Encrypted<S>) -> Option<Encrypted<S>>` and runs before the value
-is sealed. `tests/suite_k/grp_xf_z1/xj_trial.rs`, corpus app `normalizes`.
+is sealed.
 
 **`has_secure_token` is `#[column(secure_token)]`.** A `String` column gets a random base58 token on
 create unless the caller set one; `secure_token(length = 36)` sets the length (under 24 does not
@@ -1110,8 +1098,7 @@ from the database holds the field's default.
 `Readonly<Toy>` rows. `#[column(normalize = f)]` columns normalize in `eq`, `ne`, `in_list`, `update_all`
 and `insert_all` as well. A virtual `attribute :x, :decimal` with precision and scale is
 `#[transient(decimal(precision = p, scale = s))]`, and a hook that writes is
-[section 103](#103-a-draft-that-reads-back-and-a-hook-that-writes). `tests/suite_l/rr_features.rs` runs this page on SQLite and
-Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must not compile.
+[section 103](#103-a-draft-that-reads-back-and-a-hook-that-writes).
 
 ## 144. Write SQL, touches and the remaining STI rows
 
@@ -1124,8 +1111,6 @@ Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must no
 **Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched. Inside the block the parent still reads its old stamp (`invoice.reload().on(&block)`), and the `UPDATE` goes out when the block commits; a parent with callbacks or `touch` parents of its own is touched at once.
 
 **Counter and touch in one `UPDATE`.** `belongs_to(topic, counter_cache = replies_count, touch)` (and `#[polymorphic(.., counter_cache = c, touch = col)]`) keeps the count, the stamps and the lock in one statement: `UPDATE cars SET wheels_count = COALESCE(wheels_count, 0) + 1, lock_version = COALESCE(lock_version, 0) + 1, updated_at = ?, wheels_owned_at = ? WHERE id = ?`. A wheel update that does not move its car (`size = 42`) touches alone, as before; moving the reference counts and stamps both cars, one `UPDATE` each.
-
-`tests/suite_f/grp_d1838_dy/d262_features.rs` runs this page (`long_in_list_is_written_as_literals`, `unbounded_decimal_column_declares_numeric`, `parent_touches_in_a_transaction_are_one_update`, `counter_and_touch_are_one_update`).
 
 ## 150. Drafts from a record and table-name settings
 
@@ -1301,7 +1286,7 @@ category_id`) reads like any other `through`.
 
 ## 529. update_attribute, toggle!, increment!
 
-`save(validate: false)` and `update_attribute` are `.skip_validation()` on the changeset: callbacks still run and every pending change is written. `toggle!` is `record.toggle_now(col).on(db)`: that with the flag flipped. `increment!` / `decrement!` are `record.increment_now(col, n).on(db)` and `decrement_now`, which answer the stored row; `counters([id]).add(col, n)` is the same statement for keys, where `updated_at` moves only with `.touch()` or `.touch_columns(..)`. Neither runs callbacks. `toggle`, `increment` and `decrement` without `_now` give the changeset. Saving a changeset with no change sends no statement. `loco-orm-corpus/apps/persistx` matches ActiveRecord on SQLite and PostgreSQL.
+`save(validate: false)` and `update_attribute` are `.skip_validation()` on the changeset: callbacks still run and every pending change is written. `toggle!` is `record.toggle_now(col).on(db)`: that with the flag flipped. `increment!` / `decrement!` are `record.increment_now(col, n).on(db)` and `decrement_now`, which answer the stored row; `counters([id]).add(col, n)` is the same statement for keys, where `updated_at` moves only with `.touch()` or `.touch_columns(..)`. Neither runs callbacks. `toggle`, `increment` and `decrement` without `_now` give the changeset. Saving a changeset with no change sends no statement.
 
 ## 537. `normalizes` with `apply_to_nil`
 
@@ -1310,7 +1295,7 @@ category_id`) reads like any other `through`.
 what `f(None)` returns (`"anon"`), and `User::normalize_nickname(None::<String>)` is Rails' `normalize_value_for(:nickname, nil)`.
 Like Rails, only an assigned value is normalized: a column the create shape never sets stays NULL, and a finder asked for `is_null()` looks
 for NULL. Without `apply_to_nil` a nil is never passed to `f`. A normalizer on an encrypted column takes and returns the column's type
-(`fn(Encrypted<Ssn>) -> Option<Encrypted<Ssn>>`) and the deterministic lookup compares normalized values. Corpus app `normalizesx`.
+(`fn(Encrypted<Ssn>) -> Option<Encrypted<Ssn>>`) and the deterministic lookup compares normalized values.
 
 ## 547. `create_or_find_by` and a failed validation
 
@@ -1349,12 +1334,11 @@ assert!(!created && user.name.as_deref() == Some("Ann"));
 
 `Select::exactly_one` is Rails' `select(..).one?` (counts at most two rows), next to `many` and `is_empty`. A column that has a database
 default shows that default on an unsaved row in Rails (`User.new.logins` is 0); Loco does not read the schema, so the model says it with
-`#[column(default, initial = zero)]`. `tests/suite_f/grp_xc_xe/xe_find_create.rs` runs the validation and index forms on SQLite and PostgreSQL; the corpus
-app `findcreate` diffs 16 steps against ActiveRecord.
+`#[column(default, initial = zero)]`.
 
 ## 565. A partial unique index as the upsert target, and a given `created_at`
 
-`upsert_all(..).on_conflict(Item::sku).target_where_sql("active")` is Rails' `upsert_all(rows, unique_by: :index_items_on_sku_active)` over a partial unique index: the SQL text is the index's own predicate (`WHERE active`), which SQLite and PostgreSQL have to find again in the statement. A typed `target_where(cond)` binds its values and only matches an index whose predicate has none. `update_all_columns()` updates the columns the rows give, as Rails' `updatable_columns = keys - readonly - unique_by`: a `created_at` you give (usually with `record_timestamps(false)`) is updated on a conflict; the `created_at` Loco stamps itself is not. Corpus app `insertallx2`.
+`upsert_all(..).on_conflict(Item::sku).target_where_sql("active")` is Rails' `upsert_all(rows, unique_by: :index_items_on_sku_active)` over a partial unique index: the SQL text is the index's own predicate (`WHERE active`), which SQLite and PostgreSQL have to find again in the statement. A typed `target_where(cond)` binds its values and only matches an index whose predicate has none. `update_all_columns()` updates the columns the rows give, as Rails' `updatable_columns = keys - readonly - unique_by`: a `created_at` you give (usually with `record_timestamps(false)`) is updated on a conflict; the `created_at` Loco stamps itself is not.
 
 ## 557. `clear_changes()`: Rails' `clear_changes_information`
 
@@ -1383,13 +1367,11 @@ assert!(!saved.has_saved_changes());
 ```
 
 Values that Rails mutates in place (`title << "!"`, `meta["c"] = 3`, `list << "z"`) are new values here: a JSON value is a change when it differs from the stored
-document (key order and whitespace are not), a string that is built back to the stored text is no change. `loco-orm/tests/suite_k/grp_xf_z1/xi_clear_changes.rs` runs this on
-SQLite and Postgres; the corpus app `dirtyx2` (18 steps) diffs `changes_to_save`, `attributes_in_database`, `will_save_change_to_x?(from:, to:)`, restore,
-clear, in-place JSON / array / string, `saved_change_to_x?` after a reload and equal values of other types against ActiveRecord.
+document (key order and whitespace are not), a string that is built back to the stored text is no change.
 
 ## 562. Nested transactions and failing callbacks
 
-A `requires_new` block (`tx.transaction(..)`) is a savepoint, as deep as you nest it: the innermost failing rolls back only itself, the blocks around it commit, and each rolled-back record runs `after_rollback` once. A block that returns `Err(Error::RolledBack)` is Rails' `raise ActiveRecord::Rollback`: the savepoint rolls back and the caller drops the error with `.ok()` (Rails' nil). An `after_rollback` that raises (`try_after_rollback`) stops the callbacks of the records after it, and its error is the error of the transaction (Rails `rollback_records`); an `after_commit` that raises leaves the transaction committed and is the error of the write. On SQLite an isolation level other than `read_uncommitted` is `TransactionIsolation` ("SQLite3 only supports the `read_uncommitted` transaction isolation level"), and `read_uncommitted` without shared cache says "You need to enable the shared-cache mode in SQLite mode .."; inside a transaction any level is refused. `Db::flush_idle(0)` is `disconnect!`: the next transaction reconnects. `loco-orm-corpus/apps/transactionsx3` matches ActiveRecord on SQLite and PostgreSQL.
+A `requires_new` block (`tx.transaction(..)`) is a savepoint, as deep as you nest it: the innermost failing rolls back only itself, the blocks around it commit, and each rolled-back record runs `after_rollback` once. A block that returns `Err(Error::RolledBack)` is Rails' `raise ActiveRecord::Rollback`: the savepoint rolls back and the caller drops the error with `.ok()` (Rails' nil). An `after_rollback` that raises (`try_after_rollback`) stops the callbacks of the records after it, and its error is the error of the transaction (Rails `rollback_records`); an `after_commit` that raises leaves the transaction committed and is the error of the write. On SQLite an isolation level other than `read_uncommitted` is `TransactionIsolation` ("SQLite3 only supports the `read_uncommitted` transaction isolation level"), and `read_uncommitted` without shared cache says "You need to enable the shared-cache mode in SQLite mode .."; inside a transaction any level is refused. `Db::flush_idle(0)` is `disconnect!`: the next transaction reconnects.
 
 ## 599. Reference: the remaining public names
 

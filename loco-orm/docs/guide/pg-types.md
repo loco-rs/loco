@@ -295,7 +295,6 @@ Span::query().filter(Span::r.merge(PgRange::from(30..40)).lower_bound().eq(1));
 form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
 quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
 (compare `lower(col)` instead), the same answer the column form gives.
-Test: `tests/suite_a/grp_qgen_sr/sr_generated.rs` (`guide_collate`).
 
 ## 201. PostgreSQL value types
 
@@ -690,7 +689,7 @@ waits while another session holds it (`pg_advisory_lock`; wrap it in `tokio::tim
 `conn.release_advisory_lock(key)` releases it and returns `false` when it was not held. All take a pinned
 `Connection` (`db.acquire().await?`), because the lock belongs to one session, and are `Unsupported` on SQLite.
 (`raw::try_advisory_lock` and `raw::advisory_unlock` do not exist; the typed expressions are `pg::try_advisory_lock`
-and `pg::advisory_unlock`.) Corpus app `concurrency`.
+and `pg::advisory_unlock`.)
 
 ## 236. A JSON array column, `Vec<Json<T>>`
 
@@ -719,7 +718,7 @@ SQLite has no arrays: reading or binding one is `Unsupported`.
 
 ## 320. Listings: ranges, exclusion constraints, geometry and saved searches
 
-The `listings` corpus app (`loco-orm-corpus/apps/listings`) is the worked example. A booking window is a
+ A booking window is a
 `PgRange<Timestamp>` (`tstzrange`); the "no two bookings of a listing overlap" rule is an exclusion constraint,
 added after the table with `s.add_exclusion_constraint("availabilities", "listing_id WITH =, period WITH &&").using("gist")`
 (needs `s.enable_extension("btree_gist")`; inside a table block `t.exclusion_constraint` works in `change_table`, not in
@@ -904,7 +903,7 @@ Shape::query().filter(Shape::axis.parallel(Line { a: 1.0, b: 0.0, c: 0.0 }));
 ## 327. xml queries
 
 `Xml` columns get XPath predicates and extraction (PostgreSQL only; SQLite returns `Unsupported`).
-`xml[]` now reads and writes as `Vec<Xml>`.
+`xml[]` reads and writes as `Vec<Xml>`.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1026,7 +1025,7 @@ column ([section 321](#321-full-text-extras-tsquery-columns-and-operators)).
 ## 402. Money: Decimal columns, rounding modes, FX tables
 
 Amounts are `Decimal` columns (`decimal(18,4)`), rates `decimal(18,8)`. Arithmetic stays in SQL and
-stays exact on PostgreSQL; the `payments` corpus app runs every pattern below against ActiveRecord.
+stays exact on PostgreSQL.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1128,9 +1127,6 @@ change.attribute_change_key(LANGUAGE);           // Rails language_change
 # Ok(()) }
 ```
 
-The 45 `hstore_test.rb` rows are ported in `loco-orm-conformance/tests/adapters` (`pg_hstore_rows.rs`, `xq_hstore_coder.rs`), checked against the
-recorded Rails run on PostgreSQL; `tests/suite_h/grp_e3_filter/ea_pg_hstore.rs` tests the types here (and the SQLite refusal).
-
 ## 423. Geometric columns read as Rails reads them
 
 `Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon` and `Circle` parse every text form Rails accepts
@@ -1138,7 +1134,7 @@ recorded Rails run on PostgreSQL; `tests/suite_h/grp_e3_filter/ea_pg_hstore.rs` 
 `Point::from([x, y])` is the array form. A blank string is no value (`parse_blank_as_none`). PostgreSQL
 stores its own canonical text: a box is reordered to its upper-right corner first, a line given by two
 points becomes `{a,b,c}`. A column default is `.default_sql("'(12.2,13.3)'")` and the schema dump keeps
-the type and the default. `tests/suite_h/grp_e3_filter/ea_pg_geometric.rs` runs this on PostgreSQL.
+the type and the default.
 
 ## 424. Hstore values cast, serialize and take a coder
 
@@ -1147,7 +1143,7 @@ the type and the default. `tests/suite_h/grp_e3_filter/ea_pg_geometric.rs` runs 
 round-trips through serde and the `Key::hstore` accessors keep working on the restored store. For a
 typed value over an hstore column, implement `HstoreCodec` (`dump`/`load`) and declare the column as
 `CodedHstore<MyCoder>`; the value is `.0` and the column is `Clone`. A point column also takes a
-`Point { x, y }` literal or `Point::from((x, y))`. `tests/suite_h/grp_e3_filter/ea_pg_hstore.rs` and `ea_pg_geometric.rs` run this.
+`Point { x, y }` literal or `Point::from((x, y))`.
 
 ## 425. Range columns read and write as Rails' do
 
@@ -1156,7 +1152,6 @@ typed value over an hstore column, implement `HstoreCodec` (`dump`/`load`) and d
 empty ranges, with microseconds and BC years. PostgreSQL canonicalises discrete ranges: `1..=10` reads back as
 `1..11`. An empty range is `Some(PgRange::empty())` (Rails reads `nil`), and `3..3` is written as it. Filter with
 `Model::col.eq(range)` and `in_list([range])`, and assign with `change().set(Model::col, range).update_all()`.
-`tests/suite_h/grp_e3_filter/ea_pg_range.rs` runs this.
 
 ## 428. Range text and time zones
 
@@ -1398,9 +1393,7 @@ The class is a name (`schema.name` too) with optional parameters, `gist_trgm_ops
 
 ## 517. Building a small tracker: the pieces a Rails developer reaches for first
 
-A bug tracker (projects, issues, comments, labels, assignees) written from this guide alone is
-`loco-orm-corpus/apps/trial_xj`, mirrored line by line in ActiveRecord. This page is the shortlist of
-what that app needed, in the order a Rails developer asks for it.
+The pieces a project tracker with issues, labels and comments needs, and where each is described.
 
 | Rails | Loco | Where |
 |---|---|---|
@@ -1455,7 +1448,7 @@ impl Ticket {
 }
 ```
 
-Things that cost the trial time, now in the text above or fixed: a field called `key` collides with a
+Worth knowing: a field called `key` collides with a
 model verb (`#[column(name = "key")]` on a field named otherwise); a soft `destroy` keeps habtm join rows so
 `restore` returns the labels; a bulk soft `delete_all` moves no counter cache ([writes, section 115](writes.md#115-soft-delete)); `#[model(..)]`
 errors list `timestamps`, `record_timestamps`, `validate` and `implicit_order_column`.
@@ -1464,8 +1457,6 @@ errors list `timestamps`, `record_timestamps`, `validate` and `implicit_order_co
 
 Rails' `x.tags << "three"; x.save!` changes the array in place. A record here never changes, so copy the array, edit
 the copy and set it on a changeset; the changeset compares it with the stored row and updates only if it differs.
-
-`tests/suite_d/grp_st_w4/st_array_mutate.rs` runs this on PostgreSQL.
 
 ```rust
 # use loco_orm::prelude::*;
