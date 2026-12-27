@@ -46,6 +46,7 @@ mod quoted;
 mod ranges;
 mod removed;
 mod repeated;
+mod replaced;
 mod retry;
 mod scoped;
 mod select;

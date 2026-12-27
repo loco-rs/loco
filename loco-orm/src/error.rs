@@ -974,6 +974,8 @@ pub enum Error {
         association: &'static str,
         /// `true` when the record that could not be released is the existing target; `false` when the new record could not be saved.
         existing: bool,
+        /// Why that record could not be saved (Rails `error.record.errors`); [`Error::validation`] answers it too.
+        errors: Box<ValidationErrors>,
     },
     /// A row was to be created through a relation of an owner that is not saved, so there is no key
     /// to link it to (Rails `RecordNotSaved`, `You cannot call create unless the parent is saved`).
@@ -1514,6 +1516,7 @@ impl Error {
     pub const fn validation(&self) -> Option<&ValidationErrors> {
         match self {
             Self::Validation(errors) => Some(errors),
+            Self::HasOneNotSaved { errors, .. } => Some(errors),
             Self::StrictValidation { errors, .. } | Self::StrictCustom { errors, .. } => {
                 Some(errors)
             }
@@ -1746,10 +1749,12 @@ impl fmt::Display for Error {
             Self::HasOneNotSaved {
                 association,
                 existing: false,
+                ..
             } => write!(f, "Failed to save the new associated {association}."),
             Self::HasOneNotSaved {
                 association,
                 existing: true,
+                ..
             } => write!(
                 f,
                 "Failed to remove the existing associated {association}. The record failed to save after its foreign key was set to nil."

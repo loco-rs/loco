@@ -3238,10 +3238,11 @@ where
         }
         match child.__persist(inject, mode_, skip, db).await {
             // A stored record that cannot join stops the save; a new one is left unsaved.
-            Err(Error::Validation(_)) if before.is_some() && !linked && !validates::<R>() => {
+            Err(Error::Validation(errors)) if before.is_some() && !linked && !validates::<R>() => {
                 Err(Error::HasOneNotSaved {
                     association: R::NAME,
                     existing: false,
+                    errors: Box::new(errors),
                 })
             }
             Err(error) if leaves_invalid_unsaved::<R>(&error) => Ok(()),

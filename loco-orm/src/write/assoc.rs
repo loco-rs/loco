@@ -1218,9 +1218,10 @@ where
         write_columns::<R::Target, E>(child, sets, false, false, db)
             .await
             .map_err(|e| match e {
-                Error::Validation(_) => Error::HasOneNotSaved {
+                Error::Validation(errors) => Error::HasOneNotSaved {
                     association: R::NAME,
                     existing: true,
+                    errors: Box::new(errors),
                 },
                 e => e,
             })?;
@@ -2314,6 +2315,18 @@ where
 
 // ---- has_one ----------------------------------------------------------------------------------
 
+/// The error of an assignment whose new record its rules refuse.
+fn not_saved<R: Relation>(error: Error) -> Error {
+    match error {
+        Error::Validation(errors) => Error::HasOneNotSaved {
+            association: R::NAME,
+            existing: false,
+            errors: Box::new(errors),
+        },
+        error => error,
+    }
+}
+
 /// What `record.assoc(Rel)` answers for a `has_one` over one link.
 pub struct HasOneOf<'a, R: Relation> {
     owner: &'a R::Source,
@@ -2407,7 +2420,9 @@ where
     }
 
     /// Insert the new target (`create_account`), then take the old one out as `dependent`
-    /// says, as Rails does: the old target goes even when the new one fails to save.
+    /// says, as Rails does: the old target goes even when the new one fails to save. An old target
+    /// that is only let go is saved without its key: when its rules refuse that, this fails with
+    /// `Error::HasOneNotSaved`, as [`set`](Self::set) and [`clear`](Self::clear) do.
     pub async fn create<E, N>(&self, new: N, db: &E) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
@@ -2422,7 +2437,7 @@ where
             key: &R::Key,
             mut values: Vec<(&'static str, Bind)>,
             db: &E,
-        ) -> Result<R::Target>
+        ) -> Result<Result<R::Target>>
         where
             R: Owns,
             R::Target: Keyed + Writable,
@@ -2437,16 +2452,17 @@ where
             if let Err(e) = &created
                 && !matches!(e, Error::Validation(_) | Error::Aborted { .. })
             {
-                return created;
+                return created.map(Ok);
             }
             let keep = created.as_ref().ok().map(Keyed::key);
             let old = held_one::<R, E>(owner, key, keep.as_ref(), db).await?;
-            remove_children::<R, E>(&one_hop::<R>(), &old, R::DEPENDENT, true, db).await?;
-            created
+            release_old_one::<R, E>(&one_hop::<R>(), &old, db).await?;
+            // The old target is gone also when the new one was not saved: the transaction commits.
+            Ok(created)
         }
         let key = self.key();
         watch::one(with_owner::<R, _>(self.owner, async {
-            in_tx!(db, run::<R, _>; self.owner, &key, values)
+            in_tx!(db, run::<R, _>; self.owner, &key, values)?
         }))
         .await
     }
@@ -2455,8 +2471,8 @@ where
     /// as `dependent` says, *then* the new row is inserted with this owner's key. Rails' `replace`
     /// removes the old target before it saves the new one (`has_one_association.rb`
     /// `replace`: `remove_target!` then `record.save`), so a unique index on the key does not
-    /// refuse the swap, which [`create`](Self::create) (save first) would. The old target goes
-    /// even when the new row fails to save.
+    /// refuse the swap, which [`create`](Self::create) (save first) would. When either cannot be
+    /// saved the assignment is undone: `Error::HasOneNotSaved`.
     pub async fn set_new<E, N>(&self, new: N, db: &E) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
@@ -2482,13 +2498,7 @@ where
             release_old_one::<R, E>(&one_hop::<R>(), &old, db).await?;
             insert_in::<R::Target, E>(values, db)
                 .await
-                .map_err(|e| match e {
-                    Error::Validation(_) => Error::HasOneNotSaved {
-                        association: R::NAME,
-                        existing: false,
-                    },
-                    e => e,
-                })
+                .map_err(not_saved::<R>)
         }
         let key = self.key();
         // Rails wraps the assignment in a transaction: a failed save restores the old target.
@@ -2500,7 +2510,8 @@ where
 
     /// Make `target` this owner's one (`firm.account = account`): the current target, when
     /// it is another row, leaves as `dependent` says; then the key is set on `target` and it
-    /// is saved. Answers `target` as stored.
+    /// is saved. Answers `target` as stored. A record that its rules keep from being saved, the one
+    /// that leaves or `target`, undoes the assignment: `Error::HasOneNotSaved` says which and why.
     pub async fn set<E>(&self, target: &R::Target, db: &E) -> Result<R::Target>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
@@ -2549,7 +2560,9 @@ where
             if sets.is_empty() {
                 Ok(record.clone())
             } else {
-                write_columns::<R::Target, E>(record, sets, false, false, db).await
+                write_columns::<R::Target, E>(record, sets, false, false, db)
+                    .await
+                    .map_err(not_saved::<R>)
             }
         }
         // The changes are written against the record as it was read, so the `UPDATE` sees them as changes.
@@ -2636,6 +2649,7 @@ where
             }
             write_columns::<R::Target, E>(target, link, false, false, db)
                 .await
+                .map_err(not_saved::<R>)
                 .map(|stored| (stored, was_linked))
         }
         let key = self.key();
@@ -2679,9 +2693,10 @@ where
         {
             let hop = one_hop::<R>();
             let old: Vec<R::Target> = held.into_iter().cloned().collect();
-            remove_children::<R, E>(&hop, &old, R::DEPENDENT, true, db).await?;
+            release_old_one::<R, E>(&hop, &old, db).await?;
             write_columns::<R::Target, E>(target, link_values::<R>(&hop, key), false, false, db)
                 .await
+                .map_err(not_saved::<R>)
         }
         let key = self.key();
         watch::one(async { in_tx!(db, run::<R, _>; &key, held, target) }).await
@@ -2700,7 +2715,7 @@ where
             E: Executor,
         {
             let old = held_one::<R, E>(owner, key, None, db).await?;
-            remove_children::<R, E>(&one_hop::<R>(), &old, R::DEPENDENT, true, db).await?;
+            release_old_one::<R, E>(&one_hop::<R>(), &old, db).await?;
             Ok(!old.is_empty())
         }
         self.may_load(db)?;
@@ -2726,14 +2741,7 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            remove_children::<R, E>(
-                &one_hop::<R>(),
-                std::slice::from_ref(held),
-                R::DEPENDENT,
-                true,
-                db,
-            )
-            .await?;
+            release_old_one::<R, E>(&one_hop::<R>(), std::slice::from_ref(held), db).await?;
             Ok(true)
         }
         in_tx!(db, run::<R, _>; held)
