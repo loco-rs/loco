@@ -11,6 +11,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
+use std::{future::Future, time::Instant};
 
 /// Every path [`draw`] draws. They answer whatever the `Host` header is: a load
 /// balancer calls them by address.
@@ -38,65 +39,106 @@ pub async fn health() -> Result<Response> {
     format::json(Health { ok: true })
 }
 
-/// Check the readiness of the application by sending a ping request to
-/// Redis or the DB (depending on feature flags) to ensure connection liveness.
+/// What `/_readiness` answers. Anybody can read it, so a part that fails says
+/// only that; the log has the error.
+#[derive(Debug, Serialize)]
+struct Readiness {
+    /// Whether every part answered.
+    ok: bool,
+    checks: Checks,
+}
+
+/// The parts the app is configured with.
+#[derive(Debug, Serialize)]
+struct Checks {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    database: Option<Check>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    queue: Option<Check>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cache: Option<Check>,
+}
+
+#[derive(Debug, Serialize)]
+struct Check {
+    ok: bool,
+    /// How long the part took to answer, to a tenth of a millisecond.
+    latency_ms: f64,
+}
+
+/// Waits for `ping`, logs its error under `event` and times it.
+async fn check<E>(event: &'static str, ping: impl Future<Output = Result<(), E>>) -> Check
+where
+    E: std::fmt::Display + std::fmt::Debug,
+{
+    let start = Instant::now();
+    let answer = ping.await;
+    let latency_ms = (start.elapsed().as_secs_f64() * 10_000.0).round() / 10.0;
+    if let Err(error) = &answer {
+        tracing::error!(err.msg = %error, err.detail = ?error, "{event}");
+    }
+    Check {
+        ok: answer.is_ok(),
+        latency_ms,
+    }
+}
+
+/// Whether the database, the queue and the cache answer, those the app has.
+///
+/// 200 when all of them do, else 503. The body has the state and the time of each:
+/// `{"ok":true,"checks":{"database":{"ok":true,"latency_ms":0.3}}}`.
 ///
 /// # Errors
 /// All errors are logged, and the readiness status is returned as a JSON response.
 pub async fn readiness(State(ctx): State<AppContext>) -> (StatusCode, Response) {
-    // Check database connection
-    #[cfg(loco_db)]
-    if let Err(error) = &ctx.db.ping().await {
-        tracing::error!(err.msg = %error, err.detail = ?error, "readiness_db_ping_error");
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            format::json(Health { ok: false }).into_response(),
-        );
-    }
-
-    // Check queue connection
-    if let Some(queue) = &ctx.queue_provider
-        && let Err(error) = queue.ping().await
-    {
-        tracing::error!(err.msg = %error, err.detail = ?error, "readiness_queue_ping_error");
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            format::json(Health { ok: false }).into_response(),
-        );
-    }
-
-    // Check cache connection
-    {
-        match ctx.config.cache {
-            config::CacheConfig::InMem(_) => {
-                if let Err(error) = &ctx.cache.driver.ping().await {
-                    tracing::error!(err.msg = %error, err.detail = ?error, "readiness_cache_ping_error");
-                    return (
-                        StatusCode::SERVICE_UNAVAILABLE,
-                        format::json(Health { ok: false }).into_response(),
-                    );
-                }
-            }
-            #[cfg(feature = "redis")]
-            config::CacheConfig::Redis(_) => {
-                if let Err(error) = &ctx.cache.driver.ping().await {
-                    tracing::error!(err.msg = %error, err.detail = ?error, "readiness_cache_ping_error");
-                    return (
-                        StatusCode::SERVICE_UNAVAILABLE,
-                        format::json(Health { ok: false }).into_response(),
-                    );
-                }
-            }
-            // The database itself is checked above.
-            #[cfg(loco_db)]
-            config::CacheConfig::Database(_) => (),
-            config::CacheConfig::Null => (),
+    let database = async {
+        #[cfg(loco_db)]
+        let checked = Some(check("readiness_db_ping_error", ctx.db.ping()).await);
+        #[cfg(not(loco_db))]
+        let checked = None;
+        checked
+    };
+    let queue = async {
+        match &ctx.queue_provider {
+            Some(queue) => Some(check("readiness_queue_ping_error", queue.ping()).await),
+            None => None,
         }
-    }
+    };
+    let cache = async {
+        let answers = match ctx.config.cache {
+            config::CacheConfig::InMem(_) => true,
+            #[cfg(feature = "redis")]
+            config::CacheConfig::Redis(_) => true,
+            // It is in the database, which has a check of its own.
+            #[cfg(loco_db)]
+            config::CacheConfig::Database(_) => false,
+            config::CacheConfig::Null => false,
+        };
+        if answers {
+            Some(check("readiness_cache_ping_error", ctx.cache.driver.ping()).await)
+        } else {
+            None
+        }
+    };
+    let (database, queue, cache) = tokio::join!(database, queue, cache);
 
+    let ok = [&database, &queue, &cache]
+        .into_iter()
+        .flatten()
+        .all(|check| check.ok);
+    let status = if ok {
+        StatusCode::OK
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
+    };
+    let checks = Checks {
+        database,
+        queue,
+        cache,
+    };
     (
-        StatusCode::OK,
-        format::json(Health { ok: true }).into_response(),
+        status,
+        format::json(Readiness { ok, checks }).into_response(),
     )
 }
 
@@ -274,6 +316,54 @@ mod tests {
             .unwrap();
         let res_json: Value = serde_json::from_slice(&body).expect("Valid JSON response");
         assert_eq!(res_json["ok"], true);
+    }
+
+    async fn ready(ctx: crate::app::AppContext) -> (u16, Value) {
+        let router = axum::Router::new()
+            .route("/_readiness", get(monitoring::readiness))
+            .with_state(ctx);
+        let request = axum::http::Request::builder()
+            .uri("/_readiness")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let response = router.oneshot(request).await.unwrap();
+        let status = response.status().as_u16();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (status, serde_json::from_slice(&body).unwrap())
+    }
+
+    /// Each part with its own state and time, and no more: anybody can read it.
+    #[cfg(loco_db)]
+    #[tokio::test]
+    async fn readiness_names_the_part_that_failed_and_nothing_about_it() {
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.cache =
+            cache::drivers::inmem::new(&loco_rs::config::InMemCacheConfig { max_capacity: 1024 })
+                .into();
+        ctx.config.cache =
+            config::CacheConfig::InMem(loco_rs::config::InMemCacheConfig { max_capacity: 1024 });
+        let (status, body) = ready(ctx.clone()).await;
+        assert_eq!((status, &body["ok"]), (200, &true.into()), "{body}");
+        let checks = body["checks"].as_object().expect("checks");
+        assert_eq!(checks.keys().collect::<Vec<_>>(), ["database", "cache"]);
+        for check in checks.values() {
+            assert_eq!(check["ok"], true, "{body}");
+            assert!(check["latency_ms"].as_f64().unwrap() >= 0.0, "{body}");
+        }
+
+        ctx.db = fail_connection().await;
+        let (status, body) = ready(ctx).await;
+        assert_eq!((status, &body["ok"]), (503, &false.into()), "{body}");
+        assert_eq!(body["checks"]["database"]["ok"], false, "{body}");
+        assert_eq!(body["checks"]["cache"]["ok"], true, "{body}");
+        let keys: Vec<_> = body["checks"]["database"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .collect();
+        assert_eq!(keys, ["ok", "latency_ms"]);
     }
 
     #[cfg(loco_db)]

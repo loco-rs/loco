@@ -67,7 +67,7 @@ The app's shape decides the flavour. With `src/initializers/view_engine.rs` it w
 
 A reset link lasts 15 minutes and sets one password: a second request with it, even at the same moment, gets the answer for an invalid link.
 
-It adds `routes.layer(RequireAuthentication)` to `src/routes.rs`, so every route needs a signed-in user except the ones drawn in `routes.allow_unauthenticated(..)`, where the sign-in routes go. It also writes `tests/requests/prepare_data.rs` (`sign_in_ann`), which scaffolded request tests use. See [Protect a route](/docs/how-to/jwt-auth).
+It adds `routes.layer(RequireAuthentication)` to `src/routes.rs`, so every route needs a signed-in user except the ones drawn in `routes.allow_unauthenticated(..)`, where the sign-in routes go. In an app that had no sign-in, the page or JSON at `/` is closed too, so the tests of `loco new` in `tests/requests/home.rs` fail until you draw their routes in `allow_unauthenticated`. It also writes `tests/requests/prepare_data.rs` (`sign_in_ann`), which scaffolded request tests use. See [Protect a route](/docs/how-to/jwt-auth).
 
 The routes `scaffold` and `controller` draw are protected by `RequireAuthentication`. A `references` column to `user` makes the scaffold take `CurrentUser<User>` and scope rows to that user, and `--no-auth`, on either generator, draws the routes in `routes.allow_unauthenticated(..)`.
 

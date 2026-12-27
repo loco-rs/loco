@@ -225,6 +225,27 @@ async fn registering_sends_a_welcome() -> Result<()> {
 
 `app.deliveries()` holds the messages, to assert on their content.
 
+## 8. Look at a mail in the browser
+
+A preview shows a rendered mail at `http://localhost:5150/_loco/mailers`, as Rails' `/rails/mailers` does, and sends nothing. Give each mail a name and sample data in `src/app.rs`:
+
+```rust
+use loco_rs::{app::Hooks, mailer::MailPreviews, prelude::*};
+
+use crate::{mailers::user_mailer::UserMailer, models::user::User};
+
+async fn after_context(ctx: AppContext) -> Result<AppContext> {
+    ctx.shared_store
+        .insert(MailPreviews::new().add("user_mailer/welcome", |_ctx| async {
+            let user = User::query().first().await?.or_err("create a user first")?;
+            Ok(UserMailer::welcome(&user))
+        }));
+    Ok(ctx)
+}
+```
+
+Production does not serve them.
+
 ## Reference
 
 - All `mailer:` YAML keys: [Configuration reference](/docs/reference/configuration#mailer)

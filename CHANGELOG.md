@@ -192,6 +192,8 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 
 ### Added
 
+- `/_readiness` answers with the state and the time of each part: `{"ok":true,"checks":{"database":{"ok":true,"latency_ms":0.3}}}`, with `queue` and `cache` when the app has them. `ok` and the status codes are as before, and the reason of a failure is only in the log.
+- `routes.resolve::<Post, _>(posts::show)` links a model to its route, as Rails' `resolve`, so `ctx.routes.path_for(&post)` finds it.
 - `db::SelectDatabase` runs the `GET` and `HEAD` requests on the read replica and the others on the primary (Rails' `DatabaseSelector` middleware). A browser reads its own write from the primary for a time you choose.
 - Connections: `Error::binds()` answers the values sent with a statement that failed; `Display`, `Debug` and the log do not show them. `Error::connection_pool()` names the pool of any error of a statement. `DatabaseConfigs::with_urls` lays `<NAME>_DATABASE_URL` over each database of an environment, and `named_url` adds one given as a URL. `SchemaCache::write_to` writes what a cache holds. `Db::canceller` returns a `Canceller` that stops the statements a `Db` is running. `Db::on_statement_when(wants, hook)` is `Db::on_statement` for a subscriber that only sometimes needs a statement's values and the line that called it: while `wants` says no, they are not copied. `Connection::raw_connection` makes the transactions of one connection eager until it is given back.
 - PostgreSQL: a statement whose caller is gone is cancelled. `pg::columns_for_distinct_by` takes typed order terms, and `InfinitableZoned` is a time-zone-aware column that can hold `infinity`.

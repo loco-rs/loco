@@ -1,6 +1,6 @@
 //! [`RouteSet`]: the app's routes as data, drawn in `Hooks::routes`.
 
-use std::{borrow::Cow, convert::Infallible};
+use std::{any::TypeId, borrow::Cow, convert::Infallible};
 
 use axum::{
     extract::Request, http::request::Parts, response::IntoResponse, routing::Route as AxumRoute,
@@ -75,6 +75,14 @@ impl Scope {
 pub struct RouteSet {
     routes: Vec<Route>,
     scope: Vec<Scope>,
+    /// Model type and the handler [`resolve`](Self::resolve) links it to.
+    linked: Vec<(TypeId, TypeId)>,
+}
+
+/// The type of a value whose type has no name here.
+#[cfg(loco_db)]
+fn type_id_of<T: 'static>(_: T) -> TypeId {
+    TypeId::of::<T>()
 }
 
 impl Default for RouteSet {
@@ -90,6 +98,7 @@ impl RouteSet {
         Self {
             routes: Vec::new(),
             scope: vec![Scope::new(Pattern::root(), None, 0)],
+            linked: Vec::new(),
         }
     }
 
@@ -204,6 +213,33 @@ impl RouteSet {
     {
         self.push(Route::handler(Verbs::GET, "/", handler))
             .name("root")
+    }
+
+    /// Links records of type `M` to the route of `handler`, so `ctx.routes.path_for(&post)`
+    /// knows where a `Post` lives: Rails' `resolve("Post")`. The route itself is drawn as usual.
+    ///
+    /// ```rust
+    /// # use loco_rs::prelude::*;
+    /// # mod posts { pub async fn show() -> &'static str { "" } }
+    /// # #[model(crate = loco_rs::orm)]
+    /// # pub struct Post { pub id: Id<Post> }
+    /// # fn main() {
+    /// # let mut routes = RouteSet::new();
+    /// routes.resources(resources!(posts, only: [show]));
+    /// routes.resolve::<Post, _>(posts::show);
+    /// # }
+    /// ```
+    #[cfg(loco_db)]
+    pub fn resolve<M, T>(
+        &mut self,
+        handler: impl crate::controller::routing::RouteHandler<T>,
+    ) -> &mut Self
+    where
+        M: 'static,
+        T: 'static,
+    {
+        self.linked.push((TypeId::of::<M>(), type_id_of(handler)));
+        self
     }
 
     /// `GET path` redirects to `to`, with each `{param}` of `to` filled from
@@ -507,7 +543,8 @@ impl RouteSet {
     /// app's, except at the paths the app draws itself. The app's scope does
     /// not cover them, so a login layer on every route leaves them open.
     #[must_use]
-    pub(crate) fn with_framework_routes(self) -> Self {
+    pub(crate) fn with_framework_routes(mut self) -> Self {
+        let linked = std::mem::take(&mut self.linked);
         let app = self.into_routes();
         let mut framework = Self::new();
         crate::controller::monitoring::draw(&mut framework);
@@ -517,6 +554,7 @@ impl RouteSet {
         routes.extend(app);
         Self {
             routes,
+            linked,
             ..Self::new()
         }
     }
@@ -571,6 +609,11 @@ impl RouteSet {
     #[allow(dead_code)]
     pub(crate) fn current_path(&self) -> &Pattern {
         &self.current().path
+    }
+
+    /// What [`resolve`](Self::resolve) linked.
+    pub(crate) fn linked(&self) -> &[(TypeId, TypeId)] {
+        &self.linked
     }
 
     /// The routes, with the set-wide name prefix, layers, constraints and
