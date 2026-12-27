@@ -17,6 +17,7 @@ mod based;
 mod binds;
 mod blank;
 mod bool_enum;
+mod bulk;
 mod cached;
 mod catalog;
 mod copied;

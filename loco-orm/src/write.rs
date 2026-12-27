@@ -764,11 +764,25 @@ pub(crate) fn sti_default<M: Model>(row: &mut Vec<(&'static str, Bind)>) {
     }
 }
 
+/// [`sti_default`] of a type that has a discriminator; the base of a family writes none.
+pub(crate) fn sti_type<M: Model>(row: &mut Vec<(&'static str, Bind)>) {
+    let given = row.len();
+    sti_default::<M>(row);
+    if matches!(row.get(given), Some((_, Bind::Null(_)))) {
+        row.truncate(given);
+    }
+}
+
 /// A record created through a default scope starts with the scope's equality conditions
 /// as column values (Rails `scope_attributes`): `where(name: "Jamis")` makes a
 /// new row's name `Jamis` unless the create sets it.
 fn scope_defaults<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
     sti_default::<M>(given);
+    default_values::<M>(given);
+}
+
+/// [`scope_defaults`] of the default scope alone.
+pub(crate) fn default_values<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
     if !M::SCOPED {
         return;
     }
@@ -3567,6 +3581,20 @@ impl<M: Writable> InsertMany<M> {
             refused: None,
             _model: PhantomData,
         }
+    }
+
+    /// [`new`](Self::new) for `Post::insert_all`: the rows start with the default scope's values, as every new row does.
+    #[doc(hidden)]
+    pub fn __of_model<R>(rows: R) -> Self
+    where
+        R: IntoIterator,
+        R::Item: NewRow<M>,
+    {
+        let mut this = Self::new(rows);
+        if M::SCOPED {
+            this.rows.iter_mut().for_each(default_values::<M>);
+        }
+        this
     }
 
     /// Rails `insert` (one row) rather than `insert_all`: the statement is named `Book Insert`

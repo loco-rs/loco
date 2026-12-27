@@ -1761,9 +1761,11 @@ columns of the unique index (or the primary key), in any order; a partial index 
 `.target_where(cond)` (or `target_where_sql("active")`, the predicate as the index has it, which SQLite and
 PostgreSQL need when it holds a value). Rails' `unique_by: :index_name` is that index's columns plus its
 predicate. A target that is neither the primary key nor a unique index of the table is
-`Error::Configuration` ("No unique index found for ..") before the statement. There is no `ON CONSTRAINT` (Postgres only). Rows whose target values are
-equal collapse into the last, since a database refuses to touch one row twice in a
-statement. `update_all_columns` updates every column the rows set except the target, the
+`Error::Configuration` ("No unique index found for ..") before the statement. There is no `ON CONSTRAINT` (Postgres only). With
+`update_all_columns` rows whose target values are equal collapse into the last, since a database refuses to touch one
+row twice in a statement; with `update(cols)`, `set` or a `filter` such a row starts another statement, so it meets
+what the one before it wrote (PostgreSQL gives Rails an error there); `ignore` keeps the first. The rows start with the
+default scope's values, and the base of a shared table does not write its empty type column. `update_all_columns` updates every column the rows set except the target, the
 primary key, `#[column(readonly)]` columns and a `created_at` Loco stamps itself; with it and with `update`, `updated_at` is set from the clock **only when a value
 the conflict writes changes** (`CASE WHEN stored IS NOT DISTINCT FROM proposed … THEN
 updated_at ELSE now END`, as Rails), unless the rows set `updated_at` themselves; `set` writes what it is given
