@@ -9,7 +9,9 @@ use std::sync::{Arc, OnceLock};
 use loco_orm::{Db, Protection};
 
 use super::{contain, session::Mode};
-use crate::{bgworker::Queue, cache::Cache, storage::Storage, Result};
+#[cfg(any(feature = "redis", test))]
+use crate::cache::Cache;
+use crate::{bgworker::Queue, storage::Storage, Result};
 
 static HELD: OnceLock<Held> = OnceLock::new();
 
@@ -58,6 +60,7 @@ impl Held {
     }
 
     /// `cache`, for reads.
+    #[cfg(any(feature = "redis", test))]
     pub fn cache(&self, cache: Arc<Cache>) -> Arc<Cache> {
         match &self.refusals {
             Some(refusals) => Arc::new(contain::read_only_cache(cache, refusals)),
