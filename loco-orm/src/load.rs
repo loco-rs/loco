@@ -862,7 +862,7 @@ impl ScopeLoads {
         // automatic scope inversing seeds it from the rows that were read), so there is
         // nothing left to load.
         let names = loads.relation_names();
-        if loads.size() == 0 || inverse.is_some_and(|inverse| names.iter().all(|n| *n == inverse)) {
+        if L::SIZE == 0 || inverse.is_some_and(|inverse| names.iter().all(|n| *n == inverse)) {
             return None;
         }
         let tag = names.join(",");
@@ -1527,7 +1527,6 @@ pub fn uses_inside<R: Relation>(
     const { RelationFacts::of::<R>() }.uses_within(outer, Some(outer))
 }
 
-#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 pub(crate) fn push_forward_joins<R: Relation>(
     ast: &mut SelectAst,
     left: bool,
@@ -1538,11 +1537,33 @@ pub(crate) fn push_forward_joins<R: Relation>(
 ) -> &'static str {
     ast.reports
         .extend(uses_of_type::<R>(crate::ast::UseContext::Join));
+    let mut hops = R::hops();
+    apply_deleted(&mut hops, deleted);
+    push_hops(
+        ast,
+        &hops,
+        plural_name::<R>,
+        left,
+        alias_target,
+        from,
+        target_alias,
+    )
+}
+
+/// [`push_forward_joins`] of a relation's links; `plural` is its `plural_name`.
+#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
+fn push_hops(
+    ast: &mut SelectAst,
+    hops: &[Hop],
+    plural: fn() -> &'static str,
+    left: bool,
+    alias_target: bool,
+    from: Option<&'static str>,
+    target_alias: Option<&'static str>,
+) -> &'static str {
     // A table the chain reaches again (the source table, or one a join already brought in)
     // is read under an alias, one per extra visit. The target is the
     // table typed columns name, so it keeps its own name.
-    let mut hops = R::hops();
-    apply_deleted(&mut hops, deleted);
     // The relation is already joined (Rails' JoinDependency merges `joins(:posts)` and
     // `left_outer_joins(:posts)` into one join, and the inner one wins): every link is a join
     // of the query with the same table and condition, read under whatever name it has (an
@@ -1557,7 +1578,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
     {
         let mut from_name = resume;
         let mut found: Vec<usize> = Vec::new();
-        for hop in &hops {
+        for hop in hops {
             let at = ast.joins.iter().position(|j| {
                 j.table == hop.to_table
                     && (alias_target || j.alias.is_none())
@@ -1576,7 +1597,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
         let shared = found.len() == hops.len()
             || found
                 .iter()
-                .zip(&hops)
+                .zip(hops)
                 .all(|(_, hop)| !hop.scope.joins.is_empty());
         if !hops.is_empty() && !found.is_empty() && shared {
             for &at in &found {
@@ -1622,10 +1643,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
             // Rails' `alias_candidate`: `<relation plural>_<table the chain starts from>`
             // (`children_categories`), counted `_2`, `_3` when taken (`relation.rb` JoinDependency).
             names[at] = target_alias.unwrap_or_else(|| {
-                rails_alias(
-                    &format!("{}_{}", plural_name::<R>(), hops[0].from_table),
-                    &used,
-                )
+                rails_alias(&format!("{}_{}", plural(), hops[0].from_table), &used)
             });
         }
         target_taken = false;
@@ -1686,7 +1704,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
         });
         ast.joins.push(JoinAst {
             left,
-            assoc: (hop_at + 1 == hops.len()).then(|| plural_name::<R>()),
+            assoc: (hop_at + 1 == hops.len()).then(plural),
             alias: (name != hop.to_table).then_some(name),
             ..plain_join(hop.to_table, on)
         });
@@ -4056,7 +4074,7 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     }
     /// How many relations this set loads.
     #[doc(hidden)]
-    fn size(&self) -> usize;
+    const SIZE: usize;
     /// [`Load::promote`] for every load of the set.
     #[doc(hidden)]
     fn promote(&mut self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
@@ -4092,13 +4110,17 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
         async move {
-            if self.size() < 2 {
-                return self.load(parents, db).await;
+            if const { Self::SIZE >= 2 } {
+                // Boxed, so that a set of one relation does not compile it.
+                return crate::facts::rare(async move {
+                    let mut plan = Plan::default();
+                    self.plan_grouped(parents, &mut plan);
+                    let fetched = plan.run(db).await?;
+                    self.load_grouped(parents, &fetched, db).await
+                })
+                .await;
             }
-            let mut plan = Plan::default();
-            self.plan_grouped(parents, &mut plan);
-            let fetched = plan.run(db).await?;
-            self.load_grouped(parents, &fetched, db).await
+            self.load(parents, db).await
         }
     }
     fn load_planned<E: Executor>(
@@ -4125,6 +4147,7 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
 }
 
 impl<M: Model> LoadSet<M> for () {
+    const SIZE: usize = 0;
     type Values = ();
     type Output = M;
     type Mode = M::StrictMode;
@@ -4155,9 +4178,6 @@ impl<M: Model> LoadSet<M> for () {
         async move { Ok(vec![(); n]) }
     }
     fn plan(&self, _parents: &[M], _plan: &mut Plan) {}
-    fn size(&self) -> usize {
-        0
-    }
     fn plan_grouped(&self, _parents: &[M], _plan: &mut Plan) {}
     fn load_grouped<E: Executor>(
         &self,
@@ -4204,6 +4224,7 @@ where
     H: Load<M>,
     T: LoadSet<M>,
 {
+    const SIZE: usize = 1 + T::SIZE;
     type Values = (H::Value, T::Values);
     type Output = M::Loaded<(H, T)>;
     type Mode = H::Mode<T::Mode>;
@@ -4243,9 +4264,6 @@ where
         let mut names: Vec<&'static str> = self.0.relation_name().into_iter().collect();
         names.extend(self.1.relation_names());
         names
-    }
-    fn size(&self) -> usize {
-        1 + self.1.size()
     }
     fn promote(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
         self.1.promote(ast, from);
@@ -4862,7 +4880,7 @@ where
             // An owner-dependent scope reads its own statements in `load_with`.
             return;
         }
-        if self.hop_mode() {
+        if const { many_links::<R>() } && self.hop_mode() {
             self.plan_hops(parents, plan, self.nests_planned());
             return;
         }
@@ -5388,15 +5406,16 @@ fn distinct_by<T, K: Hash + Eq>(
 /// The `(match key, next key)` pairs of each middle stage `fetched` holds for `owners`, stopping
 /// after `stage` stages, and the keys the next stage reads.
 #[allow(clippy::significant_drop_tightening, reason = "guard scope kept")]
-fn walk_stages<R: Relation>(
+fn walk_stages(
+    t: TargetMeta,
+    relation: std::any::TypeId,
     hops: &[Hop],
     owners: &[Bind],
     fetched: &Fetched,
     from: usize,
     stage: usize,
 ) -> Result<Arc<Walked>> {
-    let t = TargetMeta::of::<R::Target>();
-    let at = (std::any::TypeId::of::<R>(), from, stage);
+    let at = (relation, from, stage);
     let shapes: Vec<SelectAst> = (from..stage.min(hops.len() - 1))
         .map(|k| stage_select(t, hops, k, None))
         .collect();
@@ -5463,6 +5482,118 @@ fn walk_stages<R: Relation>(
         walked.clone(),
     ));
     Ok(walked)
+}
+
+/// The last stage of a hop-by-hop read: the rows to build targets of, and for each owner in turn the
+/// targets it reaches, as `(owner, target)`. A target is a place among those rows, or past them among
+/// `pooled`, the keys of the targets already in hand.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one relation's facts, apart from its types"
+)]
+fn walk_hops<'f>(
+    t: TargetMeta,
+    relation: std::any::TypeId,
+    hops: &[Hop],
+    owners: &[Bind],
+    skipped: Option<&(usize, Vec<Bind>)>,
+    middle: &[(Bind, Bind)],
+    pooled: &[BindKey],
+    fetched: &'f Fetched,
+) -> Result<(Vec<&'f crate::driver::Row>, Vec<(usize, usize)>)> {
+    let last = hops.len() - 1;
+    let (start, first_keys) = skipped.map_or((0, owners), |(at, keys)| (*at, &keys[..]));
+    let walked = walk_stages(t, relation, hops, first_keys, fetched, start, last)?;
+    let place: FxHashMap<BindKey, usize> = walked.1.iter().map(bkey).zip(0..).collect();
+    let decode_last = hops[last].key.ok_or_else(no_decoder)?;
+    let width = target_slot(t, hops[last].to_table, hops[last].to_col).unwrap_or(t.columns.len());
+    // Every target the last stage read (a pooled key's row stands in for them): the place of its
+    // key, its place in the statement and its place in the answer.
+    let shape = stage_select(t, hops, last, None);
+    let in_hand: FxHashSet<&BindKey> = pooled.iter().collect();
+    let mut read = Vec::with_capacity(fetched.rows(&shape).count());
+    let mut items: Vec<(usize, usize, usize)> = Vec::with_capacity(read.capacity() + pooled.len());
+    for (index, row) in fetched.rows(&shape).enumerate() {
+        if let Some(key) = decode_last(row, width)?.map(|key| bkey(&key))
+            && !in_hand.contains(&key)
+            && let Some(&at) = place.get(&key)
+        {
+            items.push((at, index, read.len()));
+            read.push(row);
+        }
+    }
+    for (at, key) in pooled.iter().enumerate() {
+        if let Some(&place) = place.get(key) {
+            items.push((place, 0, read.len() + at));
+        }
+    }
+    items.sort_by_key(|item| item.0);
+    // Rails' `ThroughAssociation` sorts an owner's records by the order the target statement
+    // returned them when the scope has an order (`through_association.rb:33`).
+    let scope = &hops[last].scope;
+    let mut out = Vec::with_capacity(owners.len());
+    let (mut mine, mut seen) = (Vec::new(), FxHashSet::default());
+    for (owner, bind) in owners.iter().enumerate() {
+        let mut reached = |start: usize| {
+            reach(&walked.0, start, &mut |n| {
+                let at = items.partition_point(|item| item.0 < n);
+                mine.extend(items[at..].iter().take_while(|item| item.0 == n));
+            });
+        };
+        if skipped.is_some() {
+            middle
+                .iter()
+                .filter(|(k, _)| bkey(k) == bkey(bind))
+                .filter_map(|(_, n)| first_keys.iter().position(|f| bkey(f) == bkey(n)))
+                .for_each(reached);
+        } else {
+            reached(owner);
+        }
+        if scope.distinct {
+            // `records.uniq!`: one entry per row the target statement returned.
+            seen.clear();
+            mine.retain(|(_, index, _)| seen.insert(*index));
+        }
+        if !scope.order.is_empty() {
+            mine.sort_by_key(|(_, index, _)| *index);
+        }
+        out.extend(mine.drain(..).map(|(_, _, target)| (owner, target)));
+    }
+    Ok((read, out))
+}
+
+/// The places among `columns` of the columns the first link compares, in key order.
+fn link_slots(hops: &[Hop], columns: &[ColumnInfo]) -> Option<Vec<usize>> {
+    let compared = hops.first()?.to_cols().into_iter();
+    compared
+        .map(|column| columns.iter().position(|c| c.name == column))
+        .collect()
+}
+
+/// The values at `slots` as one bind, a row for a composite link.
+fn bind_at(binds: &[Bind], slots: &[usize]) -> Option<Bind> {
+    let parts: Option<Vec<Bind>> = slots.iter().map(|&at| binds.get(at).cloned()).collect();
+    let mut parts = parts?;
+    Some(if parts.len() == 1 {
+        parts.remove(0)
+    } else {
+        Bind::Row(parts)
+    })
+}
+
+/// Whether `R` can be read hop by hop: its chain has more than one link. As a constant, so that the
+/// code of such a chain is not compiled for every plain relation.
+const fn many_links<R: Relation>() -> bool {
+    const HABTM: &[u8] = b"has_and_belongs_to_many";
+    if R::THROUGH {
+        return true;
+    }
+    let kind = R::KIND.as_bytes();
+    let mut at = 0;
+    while at < kind.len() && at < HABTM.len() && kind[at] == HABTM[at] {
+        at += 1;
+    }
+    at == kind.len() && at == HABTM.len()
 }
 
 /// Call `found` with each key `key` reaches through `levels` (pairs sorted by from key), in walk order.
@@ -5639,6 +5770,11 @@ where
     /// links with no filter, order or composite key of its own.
     fn hop_mode(&self) -> bool {
         let hops = self.hops();
+        debug_assert!(
+            const { many_links::<R>() } || hops.len() < 2,
+            "{} has more than one link",
+            R::NAME
+        );
         hops.len() > 1
             && !R::DISABLE_JOINS
             && !R::OWNER_SCOPED
@@ -5839,8 +5975,16 @@ where
                 } else {
                     let Some(fetched) = fetched else { return };
                     // A decode error ends the chain here; `hop_rows` walks the same rows and re-raises it.
-                    walked =
-                        walk_stages::<R>(&hops, &owners, fetched, start, k).unwrap_or_default();
+                    walked = walk_stages(
+                        TargetMeta::of::<R::Target>(),
+                        std::any::TypeId::of::<R>(),
+                        &hops,
+                        &owners,
+                        fetched,
+                        start,
+                        k,
+                    )
+                    .unwrap_or_default();
                     &walked.1
                 };
                 let mut kept = Vec::with_capacity(keys.len());
@@ -5933,11 +6077,9 @@ where
 
     /// The targets of each owner, read stage by stage from `fetched` (the pool covers the keys of
     /// the last link it holds a row for).
-    #[allow(clippy::iter_with_drain, reason = "`drain(..)` keeps the buffer")]
     fn hop_rows(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
-        let last = hops.len() - 1;
         let keyed = parents
             .iter()
             .filter_map(R::source_key)
@@ -5945,61 +6087,26 @@ where
         let owner_keys = distinct_by(keyed, |(bind, _)| bkey(bind));
         let owners: Vec<Bind> = owner_keys.iter().map(|(bind, _)| bind.clone()).collect();
         let skipped = self.middle_start(&owners);
-        let start = skipped.as_ref().map_or(0, |s| s.0);
-        let first_keys = skipped.as_ref().map_or(&owners[..], |s| &s.1);
-        let walked = walk_stages::<R>(&hops, first_keys, fetched, start, last)?;
-        let place: FxHashMap<BindKey, usize> = walked.1.iter().map(bkey).zip(0..).collect();
-        let decode_last = hops[last].key.ok_or_else(no_decoder)?;
-        let t = TargetMeta::of::<R::Target>();
-        let width = target_slot(t, hops[last].to_table, hops[last].to_col)
-            .unwrap_or(<R::Target as Model>::COLUMNS.len());
-        // Every target the last stage read (a pooled key's row stands in for them), by key.
-        let pooled = self.pool_by_key(&hops[last]);
-        let shape = stage_select(t, &hops, last, None);
-        let mut items: Vec<(usize, usize, R::Target)> =
-            Vec::with_capacity(fetched.rows(&shape).count() + pooled.len());
-        for (index, row) in fetched.rows(&shape).enumerate() {
-            if let Some(key) = decode_last(row, width)?.map(|key| bkey(&key))
-                && !pooled.contains_key(&key)
-                && let Some(&at) = place.get(&key)
-            {
-                items.push((at, index, <R::Target as Model>::__found(row, 0)?));
-            }
+        let (pool_keys, pooled): (Vec<BindKey>, Vec<R::Target>) =
+            self.pool_by_key(&hops[hops.len() - 1]).into_iter().unzip();
+        let (read, reached) = walk_hops(
+            TargetMeta::of::<R::Target>(),
+            std::any::TypeId::of::<R>(),
+            &hops,
+            &owners,
+            skipped.as_ref(),
+            self.middle.as_ref().map_or(&[], |(_, pairs)| pairs),
+            &pool_keys,
+            fetched,
+        )?;
+        let mut targets: Vec<R::Target> = Vec::with_capacity(read.len() + pooled.len());
+        for row in read {
+            targets.push(<R::Target as Model>::__found(row, 0)?);
         }
-        let pooled = pooled.into_iter();
-        items.extend(pooled.filter_map(|(key, row)| Some((*place.get(&key)?, 0, row))));
-        items.sort_by_key(|item| item.0);
-        // Rails' `ThroughAssociation` sorts an owner's records by the order the target statement
-        // returned them when the scope has an order (`through_association.rb:33`).
-        let scope = &hops[last].scope;
-        let mut rows = Vec::with_capacity(owner_keys.len());
-        let (mut mine, mut seen) = (Vec::new(), FxHashSet::default());
-        for (at, (bind, key)) in owner_keys.into_iter().enumerate() {
-            let mut reached = |start: usize| {
-                reach(&walked.0, start, &mut |n| {
-                    let at = items.partition_point(|item| item.0 < n);
-                    mine.extend(items[at..].iter().take_while(|item| item.0 == n));
-                });
-            };
-            match (&skipped, &self.middle) {
-                (Some(_), Some((_, pairs))) => pairs
-                    .iter()
-                    .filter(|(k, _)| bkey(k) == bkey(&bind))
-                    .filter_map(|(_, n)| first_keys.iter().position(|f| bkey(f) == bkey(n)))
-                    .for_each(reached),
-                _ => reached(at),
-            }
-            if scope.distinct {
-                // `records.uniq!`: one entry per row the target statement returned.
-                seen.clear();
-                mine.retain(|(_, index, _)| seen.insert(*index));
-            }
-            if !scope.order.is_empty() {
-                mine.sort_by_key(|(_, index, _)| *index);
-            }
-            for (_, _, row) in mine.drain(..) {
-                rows.push((row.clone(), Some(key.clone())));
-            }
+        targets.extend(pooled);
+        let mut rows = Vec::with_capacity(reached.len());
+        for (owner, target) in reached {
+            rows.push((targets[target].clone(), Some(owner_keys[owner].1.clone())));
         }
         Ok(rows)
     }
@@ -6069,30 +6176,10 @@ where
         if self.pool_applies() {
             // A pool row's key is read from every column of the link (`to_cols`), in key order,
             // and matched as one bind (a row for a composite link).
-            let hops = self.hops();
-            let indexes: Option<Vec<usize>> = hops.first().and_then(|hop| {
-                hop.to_cols()
-                    .into_iter()
-                    .map(|column| {
-                        <R::Target as Model>::COLUMNS
-                            .iter()
-                            .position(|c| c.name == column)
-                    })
-                    .collect()
-            });
-            if let Some(indexes) = indexes {
+            if let Some(slots) = link_slots(&self.hops(), <R::Target as Model>::COLUMNS) {
                 for row in &self.pool {
-                    let binds = row.__binds();
-                    let parts: Option<Vec<Bind>> =
-                        indexes.iter().map(|&i| binds.get(i).cloned()).collect();
-                    let key = parts.and_then(|mut parts| {
-                        let bind = if parts.len() == 1 {
-                            parts.remove(0)
-                        } else {
-                            Bind::Row(parts)
-                        };
-                        <R::Key as SqlType>::from_bind(&bind)
-                    });
+                    let key = bind_at(&row.__binds(), &slots)
+                        .and_then(|bind| <R::Key as SqlType>::from_bind(&bind));
                     if let Some(key) = key
                         && seen.contains(&key)
                     {
@@ -6118,7 +6205,86 @@ where
         }
     }
 
+    /// The targets of a relation whose scope reads the owner.
     #[allow(clippy::expect_used, reason = "`scopes` entry was `Some` above")]
+    fn load_owner_scoped<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<<Self as Load<R::Source>>::Value>>> + Send {
+        async move {
+            // An owner-dependent scope reads one statement per owner and keeps each owner's
+            // rows apart (Rails `Preloader::Branch`: a scope that takes the owner gets a
+            // preloader per record), also for a `belongs_to`, where owners may share a key.
+            if !self.pool.is_empty() {
+                return Err(Error::Configuration(
+                    "`available` does not combine with a relation scope that reads the owner"
+                        .into(),
+                ));
+            }
+            // Owners whose scope renders equal share one statement (Rails groups the preloader
+            // branches by the merged scope relation): `... LIKE '%david%' AND author_id IN (1, 4)`.
+            let scopes: Vec<Option<SelectAst>> = parents
+                .iter()
+                .map(|parent| owner_stamp(crate::query::owner_scope_ast::<R>(parent)))
+                .collect();
+            let keys = bind_keys::<R>(parents);
+            let shared = share_groups(&scopes, &keys);
+            let mut read: Vec<(Vec<usize>, OwnedTargets<R>)> = Vec::new();
+            let width = owner_slot(TargetMeta::of::<R::Target>(), &self.hops());
+            for (at, binds) in &shared {
+                // reason: `shared` holds only owners whose `scopes` entry was `Some` above.
+                let stamp = scopes[*at].as_ref().expect("grouped owners carry a scope");
+                let members: Vec<usize> = (0..parents.len())
+                    .filter(|i| scopes[*i].as_ref() == Some(stamp))
+                    .collect();
+                let read_rows = self.read_chunks(binds, Some(stamp), db).await?;
+                let mut rows = Vec::with_capacity(read_rows.len());
+                for row in &read_rows {
+                    rows.push((
+                        <R::Target as Model>::__found(row, 0)?,
+                        <R::Key as SqlType>::decode(row, width)?,
+                    ));
+                }
+                read.push((members, rows));
+            }
+            let mut per_parent: Vec<Vec<R::Target>> = Vec::with_capacity(parents.len());
+            for (at, parent) in parents.iter().enumerate() {
+                if let Some((_, rows)) = read.iter().find(|(members, _)| members.contains(&at)) {
+                    let key = R::source_key(parent);
+                    let mut found: Vec<R::Target> = rows
+                        .iter()
+                        .filter(|(_, owner)| owner.is_some() && *owner == key)
+                        .map(|(target, _)| target.clone())
+                        .collect();
+                    if <R::Card as Cardinality>::SINGLE {
+                        found.truncate(1);
+                    }
+                    per_parent.push(found);
+                    continue;
+                }
+                let mut found = match R::source_key(parent) {
+                    Some(key) => {
+                        crate::query::owner_scope_rows::<R, E>(
+                            parent,
+                            &key,
+                            self.filter.as_ref(),
+                            &self.order,
+                            db,
+                        )
+                        .await?
+                    }
+                    None => Vec::new(),
+                };
+                if <R::Card as Cardinality>::SINGLE {
+                    found.truncate(1);
+                }
+                per_parent.push(found);
+            }
+            self.finish_per_parent(parents, per_parent, db).await
+        }
+    }
+
     #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
     fn load_erased<E: Executor>(
         &self,
@@ -6129,80 +6295,14 @@ where
         async move {
             db.__report(&uses_of_type::<R>(crate::ast::UseContext::Preload))?;
             if R::LINK_OWNER_SCOPED && !R::DISABLE_JOINS && !self.joined {
-                let per_parent = self.link_scoped_rows(parents, db).await?;
-                return self.finish_per_parent(parents, per_parent, db).await;
+                return crate::facts::rare(async move {
+                    let per_parent = self.link_scoped_rows(parents, db).await?;
+                    self.finish_per_parent(parents, per_parent, db).await
+                })
+                .await;
             }
             if R::OWNER_SCOPED && !R::DISABLE_JOINS {
-                // An owner-dependent scope reads one statement per owner and keeps each owner's
-                // rows apart (Rails `Preloader::Branch`: a scope that takes the owner gets a
-                // preloader per record), also for a `belongs_to`, where owners may share a key.
-                if !self.pool.is_empty() {
-                    return Err(Error::Configuration(
-                        "`available` does not combine with a relation scope that reads the owner"
-                            .into(),
-                    ));
-                }
-                // Owners whose scope renders equal share one statement (Rails groups the preloader
-                // branches by the merged scope relation): `... LIKE '%david%' AND author_id IN (1, 4)`.
-                let scopes: Vec<Option<SelectAst>> = parents
-                    .iter()
-                    .map(|parent| owner_stamp(crate::query::owner_scope_ast::<R>(parent)))
-                    .collect();
-                let keys = bind_keys::<R>(parents);
-                let shared = share_groups(&scopes, &keys);
-                let mut read: Vec<(Vec<usize>, OwnedTargets<R>)> = Vec::new();
-                let width = owner_slot(TargetMeta::of::<R::Target>(), &self.hops());
-                for (at, binds) in &shared {
-                    // reason: `shared` holds only owners whose `scopes` entry was `Some` above.
-                    let stamp = scopes[*at].as_ref().expect("grouped owners carry a scope");
-                    let members: Vec<usize> = (0..parents.len())
-                        .filter(|i| scopes[*i].as_ref() == Some(stamp))
-                        .collect();
-                    let read_rows = self.read_chunks(binds, Some(stamp), db).await?;
-                    let mut rows = Vec::with_capacity(read_rows.len());
-                    for row in &read_rows {
-                        rows.push((
-                            <R::Target as Model>::__found(row, 0)?,
-                            <R::Key as SqlType>::decode(row, width)?,
-                        ));
-                    }
-                    read.push((members, rows));
-                }
-                let mut per_parent: Vec<Vec<R::Target>> = Vec::with_capacity(parents.len());
-                for (at, parent) in parents.iter().enumerate() {
-                    if let Some((_, rows)) = read.iter().find(|(members, _)| members.contains(&at))
-                    {
-                        let key = R::source_key(parent);
-                        let mut found: Vec<R::Target> = rows
-                            .iter()
-                            .filter(|(_, owner)| owner.is_some() && *owner == key)
-                            .map(|(target, _)| target.clone())
-                            .collect();
-                        if <R::Card as Cardinality>::SINGLE {
-                            found.truncate(1);
-                        }
-                        per_parent.push(found);
-                        continue;
-                    }
-                    let mut found = match R::source_key(parent) {
-                        Some(key) => {
-                            crate::query::owner_scope_rows::<R, E>(
-                                parent,
-                                &key,
-                                self.filter.as_ref(),
-                                &self.order,
-                                db,
-                            )
-                            .await?
-                        }
-                        None => Vec::new(),
-                    };
-                    if <R::Card as Cardinality>::SINGLE {
-                        found.truncate(1);
-                    }
-                    per_parent.push(found);
-                }
-                return self.finish_per_parent(parents, per_parent, db).await;
+                return crate::facts::rare(self.load_owner_scoped(parents, db)).await;
             }
             let planned = fetched;
             let keys: Vec<Option<R::Key>> = parents.iter().map(R::source_key).collect();
@@ -6212,7 +6312,7 @@ where
             // A through chain of plain links goes hop by hop (Rails' preloader reads the middle rows,
             // then the targets: `Post.includes(:tags)` is posts, taggings, tags), so a `has_one`
             // link hands one row per owner on and the statement count is Rails'.
-            let own = if fetched.is_none() && !R::DISABLE_JOINS && self.hop_mode() {
+            let own = if const { many_links::<R>() } && fetched.is_none() && self.hop_mode() {
                 let mut plan = Plan::default();
                 self.plan_hops(parents, &mut plan, false);
                 Some(plan.run(db).await?)
@@ -6224,16 +6324,18 @@ where
                 // `disable_joins`: one statement per link over every owner's key.
                 let binds: Vec<Bind> = unique.iter().map(SqlType::to_bind).collect();
                 rows.extend(
-                    crate::query::disabled::preload_rows::<R, E>(
+                    crate::facts::rare(crate::query::disabled::preload_rows::<R, E>(
                         &binds,
                         self.filter.as_ref(),
                         &self.order,
                         self.deleted,
                         db,
-                    )
+                    ))
                     .await?,
                 );
-            } else if let (Some(fetched), true) = (fetched, self.hop_mode()) {
+            } else if const { many_links::<R>() }
+                && let (Some(fetched), true) = (fetched, self.hop_mode())
+            {
                 let mut hop = self.hop_rows(parents, fetched)?;
                 hop.splice(..0, rows);
                 rows = hop;
