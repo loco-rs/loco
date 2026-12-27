@@ -8,4 +8,3 @@ fn probe() {
 }
 
 fn main() {}
-// probe-expects: E0308

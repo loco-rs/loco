@@ -25,6 +25,7 @@ Writing a row:
 - `#[belongs_to(author: Author)]` does not check that the author exists. Rails does, and says "Author must exist". Add `required` for the
   same check and message. Without it a foreign key in the database refuses the row with `Error::ForeignKeyViolation`, and without that key the row is stored.
 - `dependent = delete` destroys each child with its callbacks, as `dependent: :destroy` does in Rails. Rails' `dependent: :delete_all` is `delete_all`.
+- After a rollback, a record that `create` answered inside the transaction keeps its key, although its row is gone. Rails sets the `id` of the object back to `nil`.
 
 Saving a `Graph`:
 
@@ -46,6 +47,10 @@ Counters, touches and lock versions:
 - `create` on a `has_one` replaces the old record in the same transaction, so the owner is touched once. Rails saves the new record first and removes the old one after that commit.
 - Emptying a collection that is empty writes nothing. Rails sends an update that moves the owner's lock version.
 - `dependent = restrict_with_error` and `restrict_with_exception` look at the rows. Rails looks at the counter column of the record in memory, so a wrong count can refuse the delete, or leave children without an owner.
+
+Log events:
+
+- The event of `on_statement` does not have the name of the prepared statement (Rails' `payload[:statement_name]`). PostgreSQL lists the names in `pg_prepared_statements`.
 
 ## 603. Not in loco-orm
 

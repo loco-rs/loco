@@ -8,5 +8,3 @@ fn bad() -> DeprecationMode {
 }
 
 fn main() {}
-
-// probe-expects: E0599

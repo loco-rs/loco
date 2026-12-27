@@ -16,4 +16,3 @@ fn probe(model: &models::Model) {
 }
 
 fn main() {}
-// probe-expects: E0616

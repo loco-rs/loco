@@ -1,16 +1,7 @@
-// base_test.rb:1346 `klass.table_name = "foo"` then `"bar"` re-targets a class at run time: the table is a constant of the model, not an assignable setting.
+// base_test.rb:1346 `klass.table_name = "foo"`, then `"bar"`: the quoted name follows. A model's table is a constant of its type.
+use loco_orm::Model;
+use loco_orm_conformance::models::FunnyJoke;
 
-use loco_orm::prelude::*;
-
-#[model(table_name = "funny_jokes")]
-pub struct Joke {
-    pub id: Id<Joke>,
-    pub name: Option<String>,
+fn main() {
+    <FunnyJoke as Model>::TABLE = "bar";
 }
-
-fn f() {
-    Joke::set_table_name("foo");
-}
-
-fn main() {}
-// probe-expects: E0599

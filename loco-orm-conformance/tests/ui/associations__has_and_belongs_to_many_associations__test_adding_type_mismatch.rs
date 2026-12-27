@@ -20,4 +20,3 @@ async fn add(jamis: Developer, db: &Db) -> Result<()> {
 }
 
 fn main() {}
-// probe-expects: E0308

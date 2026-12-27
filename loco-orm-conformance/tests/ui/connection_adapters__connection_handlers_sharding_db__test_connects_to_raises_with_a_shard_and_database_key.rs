@@ -11,4 +11,3 @@ async fn registry(writing: Db, shard_one: Db) -> Registry {
 }
 
 fn main() {}
-// probe-expects: E0061

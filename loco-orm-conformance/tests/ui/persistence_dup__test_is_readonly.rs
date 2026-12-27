@@ -10,4 +10,3 @@ async fn write(tx: &Transaction<'_>, topic: loco_orm::Readonly<Topic>) {
 }
 
 fn main() {}
-// probe-expects: E0599

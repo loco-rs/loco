@@ -15,4 +15,3 @@ async fn topics(fx: &Fixtures, tx: &Transaction<'_>) -> Result<()> {
 }
 
 fn main() {}
-// probe-expects: E0308

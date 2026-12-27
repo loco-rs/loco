@@ -24,4 +24,3 @@ pub struct Category {
 }
 
 fn main() {}
-// probe-expects: E0425

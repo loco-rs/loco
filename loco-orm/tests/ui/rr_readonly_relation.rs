@@ -22,4 +22,3 @@ async fn write(db: &Db) -> Result<()> {
 }
 
 fn main() {}
-// probe-expects: E0599

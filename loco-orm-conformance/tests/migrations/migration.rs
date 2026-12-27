@@ -13,7 +13,7 @@ use loco_orm::migrate::{Change, Direction, MigrationState, Migrations, Migrator,
 use loco_orm::raw;
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::mig::{self, FixtureTree, Mig, Step};
-use loco_orm_conformance::oracle::{check_holds, check_passes, unchecked, Dialect};
+use loco_orm_conformance::oracle::{check_held, check_holds, check_passes, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// The `people` fixture table.
@@ -2943,4 +2943,25 @@ async fn migration__test_with_advisory_lock_raises_the_right_error_when_it_fails
     check_err("L1132", &r);
     let message = r.err().map(|e| e.to_string()).unwrap_or_default();
     check_match("L1140", &message, "Failed to release advisory lock");
+}
+
+/// SQLite takes a column of any type name. The builder has no method for one, so the table is made with `execute`;
+/// what the row is about is that `remove_column` then rebuilds the table without it.
+#[tokio::test]
+async fn migration__test_allows_sqlite3_rollback_on_invalid_column_type() {
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| s.execute("CREATE TABLE something (id INTEGER PRIMARY KEY, number integer, name varchar, foo bar)"))
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let before = names(&mut m, "something").await;
+    check("L957", &before.contains(&"foo".to_owned()));
+    let removed = m.apply(|s| s.remove_column("something", "foo")).await;
+    check_held("L958", &["assert_nothing_raised"], removed.is_ok());
+    let after = names(&mut m, "something").await;
+    check("L959", &after.contains(&"foo".to_owned()));
+    check("L960", &after.contains(&"name".to_owned()));
+    check("L961", &after.contains(&"number".to_owned()));
 }

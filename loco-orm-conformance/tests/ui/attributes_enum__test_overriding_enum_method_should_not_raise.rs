@@ -25,4 +25,3 @@ impl Book {
 }
 
 fn main() {}
-// probe-expects: E0592

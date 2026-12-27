@@ -25,36 +25,6 @@ async fn rollback_after<T: Send>(
 }
 
 #[tokio::test]
-async fn transactions__test_restore_id_after_rollback() {
-    let cx = Cx::new(&["topics"]).await;
-    let tx = cx.tx().await;
-    let before = Topic::query().all().on(&tx).await.unwrap().len();
-    rollback_after(&tx, async |sp| Topic::new().create().on(sp).await).await;
-    // `assert_nil topic.id`: no row was kept, so there is no new key to read.
-    let after = Topic::query().all().on(&tx).await.unwrap();
-    check(
-        "L1225",
-        &(after.len() > before).then(|| after.last().map(|t| t.id.into_inner())),
-    );
-}
-
-#[tokio::test]
-async fn transactions__test_restore_custom_primary_key_after_rollback() {
-    let cx = Cx::new(&["movies"]).await;
-    let tx = cx.tx().await;
-    let before = Movy::query().all().on(&tx).await.unwrap().len();
-    rollback_after(&tx, async |sp| {
-        Movy::new().set(Movy::name, "foo").create().on(sp).await
-    })
-    .await;
-    let after = Movy::query().all().on(&tx).await.unwrap();
-    check(
-        "L1236",
-        &(after.len() > before).then(|| after.last().map(|m| m.movieid)),
-    );
-}
-
-#[tokio::test]
 async fn transactions__test_rollback_for_freshly_persisted_records() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;

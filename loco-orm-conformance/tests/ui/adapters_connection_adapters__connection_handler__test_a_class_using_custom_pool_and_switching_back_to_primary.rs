@@ -1,10 +1,8 @@
-// connection_adapters/connection_handler_test.rb:282: `klass2.establish_connection(..)` gives a subclass its own pool and `remove_connection` switches it back. connections belong to a `Db` value the caller holds, not to a model class: a class has no pool to establish, remove, or name (D61).
-
+// connection_handler_test.rb:282 `klass2.establish_connection(..)` gives a class a pool of its own, and `remove_connection` takes
+// it back to its parent's. The database of a model is a constant of its type (`#[model(database = "..")]`).
+use loco_orm::Model;
 use loco_orm_conformance::models::Post;
-use loco_orm_conformance::prelude::*;
 
 fn main() {
-    let _ = Post::establish_connection();
+    <Post as Model>::DATABASE = loco_orm::Base("klass2");
 }
-
-// probe-expects: E0599

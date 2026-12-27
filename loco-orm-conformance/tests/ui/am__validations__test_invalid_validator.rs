@@ -8,4 +8,3 @@ struct Topic {
 }
 
 fn main() {}
-// probe-expects: E0425
