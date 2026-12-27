@@ -256,7 +256,8 @@ assert_eq!(saved.name, cock);                 // the record, as stored
 
 `update_saved` and a create shape's `create_saved` answer a `Saved<M>`, which dereferences
 to the record. After a create the saved changes are the columns the row was given, its key
-and its managed timestamps.
+and its managed timestamps. A `Saved` also knows whether a rollback took its write back:
+[The state after a rollback](connections-and-schema.md#131-dirty-tracking-remainders-raw-connections-optimizer-hints-and-like-escapes).
 
 A model without a table, or any record you change in place, is wrapped in `Tracked` (Rails'
 `ActiveModel::Dirty`). It holds the record and its original values, and a `save` of your own calls
@@ -1156,7 +1157,7 @@ There is no run-time setter and a subclass does not inherit a prefix; an explici
 
 `AsText<Json<T>>` (or `AsText<Serialized<T>>`) is a document in a `text` column, Rails' `serialize :content` over `text`: it binds as the JSON text, so `Topic::content.eq(AsText(Json(doc)))` and `in_list` compare text with text on PostgreSQL (a bare `Json<T>` binds `jsonb`, and `text = jsonb` does not exist).
 
-`loco_orm::after_all_commit(&[&outer, &inner], f)` is Rails' `ActiveRecord.after_all_transactions_commit`: the blocks (a `Transaction` or `Savepoint`, of any `Db`) are named because there is no ambient connection to ask; `f` runs once every one has committed, is dropped if any rolls back, and runs at once for an empty list.
+`loco_orm::after_all_commit(&[&outer, &inner], f)` is Rails' `ActiveRecord.after_all_transactions_commit`: the blocks (a `Transaction` or `Savepoint`, of any `Db`) are named because there is no ambient connection to ask; `f` runs once every one has committed, is dropped if any rolls back, and runs at once for an empty list. A transaction PostgreSQL has ended (a deadlock, a serialization failure) is not waited for.
 
 A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_save_in`; it gets an executor that can write, and an `Err` stops the save. On a pool the rows the hook wrote go back with it. Inside a transaction of yours they stay until you roll it back, as in Rails, unless it was begun with `joinable(false)`:
 

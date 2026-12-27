@@ -7,7 +7,8 @@
 //! the events and checks them after the block, one `check` per event, which counts
 //! the same occurrences. `payload[:transaction]` and `payload[:connection]` are Ruby
 //! objects: they are compared as the recorded opaque class, and `assert_same` on them
-//! becomes the event's `id` (the same transaction starts and finishes with one id).
+//! becomes the event's `id` (the same transaction starts and finishes with one id). `[t1, t2]`, the
+//! blocks' own transactions, are the ids their statements name (`StatementEvent::transaction`).
 
 use std::sync::{Arc, Mutex};
 
@@ -54,6 +55,35 @@ fn subscribe(cx: &Cx) -> Log {
 
 fn events(log: &Log) -> Vec<Ev> {
     log.lock().unwrap().clone()
+}
+
+/// The transaction of the last statement sent: inside a block, after a statement in it, the block's own.
+#[derive(Clone, Default)]
+struct Current(Arc<Mutex<Option<u64>>>);
+
+impl Current {
+    fn of(cx: &Cx) -> Self {
+        let current = Self::default();
+        let sink = Arc::clone(&current.0);
+        cx.db()
+            .on_statement(move |e| *sink.lock().unwrap() = e.transaction());
+        current
+    }
+
+    fn get(&self) -> u64 {
+        self.0.lock().unwrap().expect("a statement in a block")
+    }
+}
+
+/// `transactions`: the ids of the transactions that started.
+fn transactions(log: &Log) -> Vec<u64> {
+    events(log)
+        .iter()
+        .filter_map(|e| match e {
+            Ev::Started { id, .. } => Some(*id),
+            Ev::Finished { .. } => None,
+        })
+        .collect()
 }
 
 fn started(log: &Log) -> Vec<Opaque> {
@@ -117,6 +147,7 @@ async fn transaction_instrumentation__test_start_transaction_is_triggered_when_t
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
+    let current = Current::of(&cx);
     let first = RrTopic::find(Id::new(topics::FIRST))
         .on(cx.db())
         .await
@@ -126,15 +157,8 @@ async fn transaction_instrumentation__test_start_transaction_is_triggered_when_t
             // A transaction call, per se, does not trigger the event.
             check("L18", &started(&log));
             first.touch().on(tx).await?;
-            // The first statement starts one real transaction.
-            let real = matches!(
-                events(&log)[..],
-                [Ev::Started {
-                    kind: TransactionKind::Real,
-                    ..
-                }]
-            );
-            check_held("L20", &["assert_equal"], real);
+            let same = transactions(&log) == [current.get()];
+            check_held("L20", &["assert_equal"], same);
             Ok(())
         })
         .await
@@ -149,6 +173,7 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
+    let current = Current::of(&cx);
     let first = RrTopic::find(Id::new(topics::FIRST))
         .on(cx.db())
         .await
@@ -156,22 +181,21 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |t1| {
             first.touch().on(t1).await?;
-            check("L35", &started(&log).len());
+            let t1 = current.get();
+            check_held("L35", &["assert_equal"], transactions(&log) == [t1]);
             // `Topic.transaction` inside the block: a plain nested call joins its parent.
             cx.db()
                 .transaction::<_, _, loco_orm::Error>(async |t2| {
                     first.touch().on(t2).await?;
-                    check("L39", &started(&log).len());
+                    check_held("L39", &["assert_equal"], transactions(&log) == [t1]);
                     Ok(())
                 })
                 .await
         })
         .await
         .unwrap();
-    for e in events(&log) {
-        if matches!(e, Ev::Started { .. }) {
-            check("L29", &matches!(e, Ev::Started { .. }));
-        }
+    for _ in started(&log) {
+        no_connection("L29");
     }
 }
 
@@ -179,6 +203,7 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
 async fn transaction_instrumentation__test_start_transaction_is_triggered_for_requires_new() {
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
+    let current = Current::of(&cx);
     let first = RrTopic::find(Id::new(topics::FIRST))
         .on(cx.db())
         .await
@@ -186,32 +211,21 @@ async fn transaction_instrumentation__test_start_transaction_is_triggered_for_re
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |t1| {
             first.touch().on(t1).await?;
-            check("L55", &started(&log).len());
+            let one = current.get();
+            check_held("L55", &["assert_equal"], transactions(&log) == [one]);
             t1.transaction::<_, _, loco_orm::Error>(async |t2| {
                 first.touch().on(t2).await?;
-                check("L59", &started(&log).len());
+                let two = current.get();
+                let both = one != two && transactions(&log) == [one, two];
+                check_held("L59", &["assert_equal"], both);
                 Ok(())
             })
             .await
         })
         .await
         .unwrap();
-    let starts: Vec<_> = events(&log)
-        .into_iter()
-        .filter_map(|e| match e {
-            Ev::Started { id, kind } => Some((id, kind)),
-            Ev::Finished { .. } => None,
-        })
-        .collect();
-    // A real one and a savepoint, each with an id of its own.
-    let two = matches!(
-        starts[..],
-        [(a, TransactionKind::Real), (b, TransactionKind::Savepoint)] if a != b
-    );
-    for e in events(&log) {
-        if matches!(e, Ev::Started { .. }) {
-            check("L49", &two);
-        }
+    for _ in started(&log) {
+        no_connection("L49");
     }
 }
 
@@ -606,5 +620,8 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_failed
     let rolled = conn.rollback_transaction().await;
     check_held("L402", &["assert_raises"], rolled.is_err());
     let outcomes = finished(&log);
-    check("L411", &(outcomes == vec![Out::Incomplete]));
+    for outcome in &outcomes {
+        check("L402/0:assert_equal", &sym(*outcome));
+    }
+    check("L411", &!outcomes.is_empty());
 }
