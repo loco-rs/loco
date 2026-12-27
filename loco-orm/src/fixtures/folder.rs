@@ -349,13 +349,25 @@ fn insert(
         }
     }
     let cols = ident_list(&names);
-    let marks = (1..=binds.len())
-        .map(|n| match dialect {
-            Dialect::Postgres => format!("${n}"),
-            Dialect::Sqlite => "?".to_string(),
-        })
-        .collect::<Vec<_>>()
-        .join(", ");
+    let mut marks = Vec::with_capacity(binds.len());
+    let mut sent = Vec::with_capacity(binds.len());
+    for (name, bind) in names.iter().zip(binds) {
+        // A bound NULL has a type, which need not be the column's.
+        if matches!(bind, Bind::Null(_)) {
+            marks.push("NULL".to_owned());
+            continue;
+        }
+        let n = sent.len() + 1;
+        marks.push(match dialect {
+            Dialect::Postgres => match column(name).and_then(|c| cast_of(c, &bind)) {
+                Some(ty) => format!("CAST(${n} AS {ty})"),
+                None => format!("${n}"),
+            },
+            Dialect::Sqlite => "?".to_owned(),
+        });
+        sent.push(bind);
+    }
+    let marks = marks.join(", ");
     let sql = if names.is_empty() {
         format!("INSERT INTO {} DEFAULT VALUES", ident(&set.table))
     } else {
@@ -364,7 +376,36 @@ fn insert(
             ident(&set.table)
         )
     };
-    Ok(Statement::new(sql, binds))
+    Ok(Statement::new(sql, sent))
+}
+
+/// The type a text has to be cast to before PostgreSQL stores it in `column`: Rails sends a quoted
+/// literal, which takes the type of its column, and a bound text is a text. `None` where it is
+/// stored as it is.
+///
+/// A cast cuts a value to the length it names and an `INSERT` refuses it, so the type goes
+/// without one: the column checks the length.
+fn cast_of(column: &DbColumn, bind: &Bind) -> Option<String> {
+    if column.ty != DbColumnType::Other
+        || !matches!(bind, Bind::Text(_) | Bind::Array(Element::Text, _))
+    {
+        return None;
+    }
+    let (ty, array) = match column.sql_type.strip_suffix("[]") {
+        Some(ty) => (ty, "[]"),
+        None => (column.sql_type.as_str(), ""),
+    };
+    // `interval(0)`, `time(3) with time zone`; a quoted name may hold a parenthesis of its own.
+    let ty = match (ty.ends_with('"'), ty.find('('), ty.find(')')) {
+        (false, Some(from), Some(to)) if from < to => format!("{}{}", &ty[..from], &ty[to + 1..]),
+        _ => ty.to_owned(),
+    };
+    match ty.as_str() {
+        "character" | "bpchar" => None,
+        // `bit` alone is `bit(1)`.
+        "bit" => Some(format!("bit varying{array}")),
+        _ => Some(format!("{ty}{array}")),
+    }
 }
 
 /// A key Rails fills from the label: an integer or a uuid.

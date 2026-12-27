@@ -1,0 +1,224 @@
+//! What a fixture file writes as text goes into a PostgreSQL column of any type.
+use loco_orm::fixtures::{FixtureFolder, Fixtures};
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+use super::common::pg;
+use super::run;
+
+/// The files of `folder`, each a table, loaded into `db`.
+async fn load(db: &Db, name: &str, files: &[(&str, String)]) -> Result<usize> {
+    let dir = std::env::temp_dir().join(format!("own_fixture_{name}_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (table, yaml) in files {
+        std::fs::write(dir.join(format!("{table}.yml")), yaml).unwrap();
+    }
+    let folder = FixtureFolder::read(&dir);
+    std::fs::remove_dir_all(&dir).unwrap();
+    folder?.load().on(db).await
+}
+
+/// `@` is the schema the extension is in. `(column type, YAML, the text PostgreSQL shows)`.
+const TYPES: [(&str, &str, &str); 39] = [
+    ("ticket_priority", "high", "high"),
+    ("ticket_priority[]", "[low, high]", "{low,high}"),
+    ("\"Odd Kind\"", "\"it's\"", "it's"),
+    ("\"Odd Kind\"[]", "[\"it's\"]", "{it's}"),
+    ("own_elsewhere.mood", "calm", "calm"),
+    ("own_elsewhere.mood[]", "[calm]", "{calm}"),
+    ("own_elsewhere.\"Mood 2\"", "a", "a"),
+    (
+        "uuid",
+        "5a2b8b0e-3a3c-4a57-9d3c-2d6d1c1b7a11",
+        "5a2b8b0e-3a3c-4a57-9d3c-2d6d1c1b7a11",
+    ),
+    ("inet", "10.0.0.1/8", "10.0.0.1/8"),
+    ("inet[]", "[10.0.0.1]", "{10.0.0.1}"),
+    ("cidr", "10.0.0.0/8", "10.0.0.0/8"),
+    ("macaddr", "'08:00:2b:01:02:03'", "08:00:2b:01:02:03"),
+    ("@citext", "Ann", "Ann"),
+    ("@citext[]", "[Ann]", "{Ann}"),
+    ("int4range", "'[1,5)'", "[1,5)"),
+    (
+        "daterange",
+        "'[2024-01-01,2024-02-01)'",
+        "[2024-01-01,2024-02-01)",
+    ),
+    ("tstzrange", "'[,)'", "(,)"),
+    ("int4multirange", "'{[1,3),[5,7)}'", "{[1,3),[5,7)}"),
+    ("interval", "1 day 02:00:00", "P1DT2H"),
+    ("interval", "3 days", "P3D"),
+    ("interval(0)", "1 minute", "PT1M"),
+    ("bit(4)", "'0101'", "0101"),
+    ("bit", "'1'", "1"),
+    ("bit varying(5)", "'101'", "101"),
+    ("money", "12.5", "$12.50"),
+    ("score", "7", "7"),
+    ("short_name", "abc", "abc"),
+    ("loud", "high", "high"),
+    ("network", "10.0.0.1", "10.0.0.1/32"),
+    ("point", "'(1,2)'", "(1,2)"),
+    ("tsvector", "'a b'", "'a' 'b'"),
+    ("xml", "<a/>", "<a/>"),
+    ("@hstore", "'a=>1'", "\"a\"=>\"1\""),
+    ("@ltree", "a.b", "a.b"),
+    ("pair", "'(1,x)'", "(1,x)"),
+    ("time with time zone", "'10:00:00+02'", "10:00:00+02"),
+    ("character(4)", "ab", "ab  "),
+    ("character varying(3)", "abc", "abc"),
+    ("character varying[]", "[a, b]", "{a,b}"),
+];
+
+async fn types(db: &Db) {
+    for sql in [
+        "CREATE TYPE ticket_priority AS ENUM ('low', 'high')",
+        "CREATE TYPE \"Odd Kind\" AS ENUM ('it''s')",
+        "CREATE TYPE pair AS (a integer, b text)",
+        "CREATE DOMAIN score AS integer CHECK (VALUE > 0)",
+        "CREATE DOMAIN short_name AS varchar(3)",
+        "CREATE DOMAIN loud AS ticket_priority CHECK (VALUE = 'high')",
+        "CREATE DOMAIN network AS inet",
+    ] {
+        run(db, sql).await;
+    }
+}
+
+#[tokio::test]
+async fn a_text_goes_into_a_column_of_any_type() {
+    let Some(db) = pg("own_fixture_types").await else {
+        return;
+    };
+    let db = &db;
+    types(db).await;
+    for extension in ["citext", "hstore", "ltree"] {
+        let sql = format!("CREATE EXTENSION IF NOT EXISTS {extension} SCHEMA public");
+        // Refused when another test makes it at the same time; then it is there.
+        raw::execute(&sql).run().on(db).await.ok();
+    }
+    for sql in [
+        "DROP SCHEMA IF EXISTS own_elsewhere CASCADE",
+        "CREATE SCHEMA own_elsewhere",
+        "CREATE TYPE own_elsewhere.mood AS ENUM ('calm', 'loud')",
+        "CREATE TYPE own_elsewhere.\"Mood 2\" AS ENUM ('a')",
+    ] {
+        run(db, sql).await;
+    }
+    let mut wrong = Vec::new();
+    for (at, (ty, yaml, want)) in TYPES.into_iter().enumerate() {
+        let ty = match ty.strip_prefix('@') {
+            Some(ty) => {
+                let name = ty.trim_end_matches("[]");
+                let schema =
+                    "SELECT extnamespace::regnamespace::text FROM pg_extension WHERE extname = $1";
+                let schema = raw::query::<(String,)>(schema).bind(name);
+                let (schema,) = schema.one().on(db).await.unwrap();
+                format!("{schema}.{ty}")
+            }
+            None => ty.to_owned(),
+        };
+        let table = format!("holders_{at}");
+        run(
+            db,
+            &format!("CREATE TABLE {table} (id bigserial PRIMARY KEY, \"a b\" {ty})"),
+        )
+        .await;
+        let file = format!("one: {{ \"a b\": {yaml} }}\nnone: {{ \"a b\": null }}\n");
+        if let Err(error) = load(db, "types", &[(&table, file)]).await {
+            wrong.push(format!("{ty}: {error}"));
+            continue;
+        }
+        let read = format!("SELECT \"a b\"::text FROM {table} WHERE \"a b\" IS NOT NULL");
+        let (got,) = raw::query::<(String,)>(&read).one().on(db).await.unwrap();
+        // `bpchar` loses its blanks as a text.
+        if got.trim_end() != want.trim_end() {
+            wrong.push(format!("{ty}: {got}, not {want}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// A value its column has no room for is refused, as an `INSERT` refuses it, and never cut.
+#[tokio::test]
+async fn a_text_that_does_not_fit_is_refused() {
+    let Some(db) = pg("own_fixture_misfits").await else {
+        return;
+    };
+    types(&db).await;
+    let values = [
+        ("ticket_priority", "none"),
+        ("bit(4)", "'01'"),
+        ("bit(4)", "'010101'"),
+        ("bit varying(2)", "'010101'"),
+        ("character varying(3)", "abcdef"),
+        ("character(3)", "abcdef"),
+        ("short_name", "abcdef"),
+        ("loud", "low"),
+        ("inet", "nowhere"),
+    ];
+    for (at, (ty, yaml)) in values.into_iter().enumerate() {
+        let table = format!("misfits_{at}");
+        run(
+            &db,
+            &format!("CREATE TABLE {table} (id bigserial PRIMARY KEY, v {ty})"),
+        )
+        .await;
+        let file = format!("one: {{ v: {yaml} }}\n");
+        let loaded = load(&db, "misfits", &[(&table, file)]).await;
+        assert!(loaded.is_err(), "{ty} took {yaml}");
+    }
+}
+
+/// The type a polymorphic reference names, and a key that is a text.
+#[tokio::test]
+async fn a_polymorphic_type_may_be_an_enum() {
+    let Some(db) = pg("own_fixture_morphs").await else {
+        return;
+    };
+    for sql in [
+        "CREATE TYPE owner_kind AS ENUM ('User', 'Team')",
+        "CREATE TABLE owned (id bigserial PRIMARY KEY, owner_id bigint, owner_type owner_kind)",
+    ] {
+        run(&db, sql).await;
+    }
+    let file = "one: { owner: ann (User) }\n".to_owned();
+    load(&db, "morphs", &[("owned", file)]).await.unwrap();
+    let read = "SELECT owner_type::text FROM owned";
+    let (got,) = raw::query::<(String,)>(read).one().on(&db).await.unwrap();
+    assert_eq!(got, "User");
+}
+
+#[db_enum(native = "typed_priority")]
+pub enum Priority {
+    Low,
+    High,
+}
+
+#[model(table_name = "typed_tickets")]
+pub struct TypedTicket {
+    pub id: Id<TypedTicket>,
+    pub priority: Priority,
+    pub before: Option<Priority>,
+    pub seen: Vec<Priority>,
+}
+
+/// The files that go through a model.
+#[tokio::test]
+async fn a_native_enum_of_a_model_takes_its_text() {
+    let Some(db) = pg("own_fixture_typed").await else {
+        return;
+    };
+    for sql in [
+        "CREATE TYPE typed_priority AS ENUM ('low', 'high')",
+        "CREATE TABLE typed_tickets (id bigserial PRIMARY KEY, \
+         priority typed_priority NOT NULL, before typed_priority, seen typed_priority[] NOT NULL)",
+    ] {
+        run(&db, sql).await;
+    }
+    let file = "a: { priority: high, before: low, seen: [low, high] }\nb: { priority: low, before: null, seen: [] }\n";
+    let set = Fixtures::new().table::<TypedTicket>(file).unwrap();
+    set.load().on(&db).await.unwrap();
+    let high = TypedTicket::filter(TypedTicket::priority.eq(Priority::High));
+    let high = high.first().on(&db).await.unwrap().unwrap();
+    assert_eq!(high.before, Some(Priority::Low));
+    assert_eq!(high.seen, [Priority::Low, Priority::High]);
+}
