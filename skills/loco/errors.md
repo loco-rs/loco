@@ -339,6 +339,14 @@ order; most of these disappear a step at a time.
 | `expected an expression` at `inclusion(in = [..])` | The list comes first, without a name: `inclusion(["draft", "live"], message = "..")`. |
 | `` expected `u64`, found `i64` `` at `.count()` (E0308) | `count()` gives an `i64`. |
 | `unresolved import loco_rs::model::query`; `cannot find module or crate query` | `Post::query()`, with `PaginationQuery` from the prelude and `.paginate(page, page_size)`. |
+| `this function takes 1 argument but 2 arguments were supplied` (E0061) | Queries and finders take no `db`. Drop the argument, in the finder and its callers. |
+| `no method named into_active_model` (E0599) | Drop the call: what was `impl ActiveModel` is now on the model. |
+| `cannot find module or crate auth` (E0433) | `CurrentUser(user): CurrentUser<User>` replaces `auth::JWT`, `auth::JWTWithUser` and `auth::ApiToken`. |
+| `cannot find type JsonValidate`, `JsonValidateWithMessage`, `SharedStore` | `Valid(Json(params)): Valid<Json<T>>`; `Service(svc): Service<T>`. |
+| `Page<..> cannot be sent as JSON` (E0277) | `Pager::from(page)`, or a struct of your own with the fields clients read. |
+| `` expected `i64`, found `Id<..>` `` (E0308) | `id.into_inner()`. |
+| `no method named unwrap` / `as_ref` on `EmailSender` (E0599) | `ctx.mailer` is no `Option`: drop the call. |
+| `a composite-key model has no single key column` (E0080) at `reset_key_sequence`, only from `cargo build` | `db::seed` does not take a model with a composite key. Insert its rows with `ProductTag::insert_all(rows).run().on(&ctx.db)`. |
 | `cannot find function Set` (E0425) | `Post::new().set(Post::title, title)` or `post.change().set(..).update()`. |
 | `cannot find type Routes` / `unresolved import loco_rs::controller::AppRoutes` | Draw the route in `src/routes.rs`; remove `routes()` from the controller and make its handlers `pub`. |
 | `lifetime parameters or bounds on associated function boot do not match the trait declaration` (E0195) | A leftover `#[async_trait]`. Remove it from `impl Hooks`, `impl Task` and `impl Job`. |
@@ -359,8 +367,10 @@ At run time:
 | `migration .. stopped half way` | It does not run in a transaction and failed. Read the cause above the message, correct it, run `cargo loco db migrations repair`, then `cargo loco db migrate`. If parts of the migration are in the database, undo them by hand and add `--reverted`, or finish them by hand and add `--applied`. |
 | `migration .. failed and was undone` from `db rollback` | Nothing of the failed migration is left. Correct it and run `cargo loco db migrate`. `cargo loco db rollback 1` reverts the migration before it. |
 | `cannot decode User.pid: invalid utf-8 sequence` | A UUID that 1.x stored on SQLite as bytes. Add the conversion migration of the guide's step 3; without it, date ranges are wrong too. |
+| `can't be blank` for a column that has a default in the database | `#[column(default)]` on the field; with a scale `#[column(decimal(10, 2), default)]`. |
+| `column .. is of type .. but expression is of type text` (42804) while fixtures load | A fixture cannot fill a native PostgreSQL enum column. Leave the table out of `tests/fixtures/` and call `db::seed` in the test. |
 | `fixture is not a hash` | `tests/fixtures/users.yml` is `user1: {..}`, not a list. |
-| ``no job named `X` is registered`` | A queued 1.x job whose name no job has. Name the struct as before or return the old name from `Job::job_name`, register it, then `cargo loco jobs requeue`. |
+| ``no job named `X` is registered`` | A queued 1.x job whose name no job has. Name the struct as before or return the old name from `Job::job_name`, register it, then `cargo loco jobs retry`. |
 
 ## 16. A write that did not happen, or did not roll back
 

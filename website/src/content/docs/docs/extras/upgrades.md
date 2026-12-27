@@ -1372,18 +1372,28 @@ The starters are part of `loco new`, which writes 2.0 apps.
 | `duplicate definitions with name ..` (E0592), `multiple .. found` (E0034) on a model | 4: a method has the name of a column |
 | `expected Vec<Post>, found Vec<LoadedPost<..>>` | 5: `post::With<(post::user,)>` |
 | `unresolved import loco_rs::model::query`; `cannot find type DatabaseConnection` | 5 |
+| `this function takes 1 argument but 2 arguments were supplied` (E0061); `no method named into_active_model` | 5: drop `db`, and the call |
 | `method find_by_api_key has an incompatible type for trait` (E0053) | 5 |
 | `cannot find type Routes`; `unresolved import loco_rs::controller::AppRoutes` | 6 |
+| `cannot find function routes in module controllers::..` | 6 |
 | `cannot find module or crate query`; `cannot find function Set` | 7 |
+| `cannot find module or crate auth`; `cannot find type JsonValidate`, `SharedStore` | 7: `CurrentUser`, [`Valid` and `Service`](#removed-extractors) |
+| `Page<..> cannot be sent as JSON` | 7: a struct of your own, or `Pager` |
+| `expected i64, found Id<..>` | 8: `id.into_inner()` |
+| `no method named unwrap` or `as_ref` on `EmailSender` | 9: `ctx.mailer` is no `Option` |
+| `cannot find workers in the crate root`; `method connect_workers is not a member of trait Hooks` | 10, 11 |
 | `column .. is Id<..> and NOT NULL; it cannot take i64` | 7 |
 | `lifetime parameters or bounds on associated function .. do not match the trait declaration` (E0195) | 10 for a task, 11 for `Hooks` |
 | `not all trait items implemented, missing: migrations`; `method register_tasks is not a member of trait Hooks` | 11 |
 | `cannot move out of dereference of AppContext` (E0507) | 11: clone the field |
+| `a composite-key model has no single key column` (E0080) at `reset_key_sequence` | 11: `insert_all` in place of `db::seed` |
 | `cannot find function seed`; `unresolved import serial_test`; `fixture is not a hash` | 12 |
 | `Run<..> is not a future` at `app.scope` | 12: `app.scope(async { .. })` |
 | `Orm(UnimportedMigrations { .. })` in a test | 12: delete the old test database |
 | the same at boot or from a `db` command | 13 |
 | `cannot decode User.pid: invalid utf-8 sequence` | 3 |
+| `can't be blank` for a column with a database default | 4: `#[column(default)]` |
+| `column .. is of type .. but expression is of type text` (42804) in every test | 12: no fixture for a native enum |
 | `the statement returned no column of that name` from `raw::query::<Post>(..)` | 5: select every column of the struct |
 
 `skills/loco/errors.md` has the fix for each one.
