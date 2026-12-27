@@ -184,7 +184,19 @@ async fn fixtures__test_broken_yaml_exception() {
 // `FixturesResetPkSequenceTest` (`fixtures_test.rb:706`): PostgreSQL only (Rails guards the class
 // with `respond_to?(:reset_pk_sequence!)`); the manifest rows say `dialects = ["postgres"]`.
 
-async fn reset_then_save(tx: &loco_orm::Transaction<'_>, which: usize) -> i64 {
+/// `reset_pk_sequence!(table)`, or with the key and the sequence of the model when `named`.
+async fn reset<M: loco_orm::Model>(tx: &loco_orm::Transaction<'_>, named: bool) {
+    let schema = tx.schema();
+    if named {
+        let sequence = schema.sequence_name::<M>().await.unwrap().unwrap();
+        let named = schema.reset_pk_sequence_named(M::TABLE, "id", &sequence);
+        named.await.unwrap();
+    } else {
+        schema.reset_pk_sequence(M::TABLE).await.unwrap();
+    }
+}
+
+async fn reset_then_save(tx: &loco_orm::Transaction<'_>, which: usize, named: bool) -> i64 {
     use loco_orm_conformance::models::{Account, Company};
     match which {
         0 => {
@@ -194,7 +206,7 @@ async fn reset_then_save(tx: &loco_orm::Transaction<'_>, which: usize) -> i64 {
                 .on(tx)
                 .await
                 .unwrap();
-            tx.schema().reset_pk_sequence("accounts").await.unwrap();
+            reset::<Account>(tx, named).await;
             Account::new()
                 .set(Account::credit_limit, 50)
                 .create()
@@ -212,7 +224,7 @@ async fn reset_then_save(tx: &loco_orm::Transaction<'_>, which: usize) -> i64 {
                 .on(tx)
                 .await
                 .unwrap();
-            tx.schema().reset_pk_sequence("companies").await.unwrap();
+            reset::<Company>(tx, named).await;
             Company::new()
                 .set(Company::name, "RoR Consulting")
                 .create()
@@ -230,7 +242,7 @@ async fn reset_then_save(tx: &loco_orm::Transaction<'_>, which: usize) -> i64 {
                 .on(tx)
                 .await
                 .unwrap();
-            tx.schema().reset_pk_sequence("courses").await.unwrap();
+            reset::<Course>(tx, named).await;
             Course::new()
                 .set(Course::name, "Test")
                 .create()
@@ -246,14 +258,14 @@ async fn reset_then_save(tx: &loco_orm::Transaction<'_>, which: usize) -> i64 {
 
 #[tokio::test]
 async fn fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence() {
-    // `reset_pk_sequence!(table, primary_key, sequence_name)`: `reset_pk_sequence` takes the table only.
+    // `reset_pk_sequence!(model.table_name, model.primary_key, model.sequence_name)`.
     let cx = Cx::new(&[]).await;
     if oracle::rails_skipped() {
         return;
     }
     let tx = cx.tx().await;
     for which in 0..3 {
-        check("L725", &reset_then_save(&tx, which).await);
+        check("L725", &reset_then_save(&tx, which, true).await);
     }
 }
 
@@ -265,7 +277,7 @@ async fn fixtures__test_resets_to_min_pk_with_default_pk_and_sequence() {
     }
     let tx = cx.tx().await;
     for which in 0..3 {
-        check("L736", &reset_then_save(&tx, which).await);
+        check("L736", &reset_then_save(&tx, which, false).await);
     }
 }
 

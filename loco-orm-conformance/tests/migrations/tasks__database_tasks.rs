@@ -994,6 +994,12 @@ fn recording_for(scheme: &str) -> (DatabaseTasks, Recording, Recording) {
     (tasks, mock, unused)
 }
 
+/// How often `mock` got `call`, or nothing when the task of the other adapter got any.
+fn only(mock: &Recording, other: &Recording, call: &str) -> Option<usize> {
+    let calls = mock.calls().iter().filter(|c| *c == call).count();
+    other.calls().is_empty().then_some(calls)
+}
+
 /// `ADAPTERS_TASKS.each { |k, v| define_method("test_#{k}_create") .. }`: the task registered
 /// for the adapter gets the call once.
 #[tokio::test]
@@ -1006,10 +1012,7 @@ async fn tasks__database_tasks__test_k_create() {
             .create_with(&DbConfig::primary(&format!("{scheme}://adapter")))
             .await
             .unwrap_or_else(|e| panic!("create: {e}"));
-        check(
-            "L312",
-            &(mock.calls().iter().filter(|c| *c == "create").count() + other.calls().len()),
-        );
+        check("L312", &only(&mock, &other, "create"));
     }
 }
 
@@ -1023,10 +1026,7 @@ async fn tasks__database_tasks__test_k_drop() {
             .drop_with(&DbConfig::primary(&format!("{scheme}://adapter")))
             .await
             .unwrap_or_else(|e| panic!("drop: {e}"));
-        check(
-            "L791",
-            &(mock.calls().iter().filter(|c| *c == "drop").count() + other.calls().len()),
-        );
+        check("L791", &only(&mock, &other, "drop"));
     }
 }
 
@@ -1040,10 +1040,7 @@ async fn tasks__database_tasks__test_k_purge() {
             .purge_with(&DbConfig::primary(&format!("{scheme}://adapter")))
             .await
             .unwrap_or_else(|e| panic!("purge: {e}"));
-        check(
-            "L1266",
-            &(mock.calls().iter().filter(|c| *c == "purge").count() + other.calls().len()),
-        );
+        check("L1266", &only(&mock, &other, "purge"));
     }
 }
 
@@ -1057,10 +1054,7 @@ async fn tasks__database_tasks__test_k_charset() {
             .charset_with(&DbConfig::primary(&format!("{scheme}://adapter")))
             .await
             .unwrap_or_else(|e| panic!("charset: {e}"));
-        check(
-            "L1483",
-            &(mock.calls().iter().filter(|c| *c == "charset").count() + other.calls().len()),
-        );
+        check("L1483", &only(&mock, &other, "charset"));
     }
 }
 
@@ -1074,10 +1068,7 @@ async fn tasks__database_tasks__test_k_collation() {
             .collation_with(&DbConfig::primary(&format!("{scheme}://adapter")))
             .await
             .unwrap_or_else(|e| panic!("collation: {e}"));
-        check(
-            "L1516",
-            &(mock.calls().iter().filter(|c| *c == "collation").count() + other.calls().len()),
-        );
+        check("L1516", &only(&mock, &other, "collation"));
     }
 }
 

@@ -59,13 +59,13 @@ fn duplicates_are_configuration_errors() {
     assert!(Migrations::from_dir(&dir)
         .unwrap_err()
         .to_string()
-        .contains("version 1"));
+        .contains("Multiple migrations have the version number 1."));
     std::fs::remove_file(dir.join("1_b.rb")).unwrap();
     touch(&dir, "2_a.rb", "");
     assert!(Migrations::from_dir(&dir)
         .unwrap_err()
         .to_string()
-        .contains("named A"));
+        .contains("Multiple migrations have the name A."));
 }
 
 #[test]
