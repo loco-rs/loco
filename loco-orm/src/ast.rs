@@ -1193,6 +1193,8 @@ pub struct SelectAst {
     /// query still reads its model, but not whole rows; `all`/`first` report an error, the
     /// aggregates count the one column, `select`/`reselect` read it as Rails does.
     pub narrowed: bool,
+    /// The select list `narrow_select` replaced, for `unscope(Clause::Select)`.
+    pub whole: Vec<Node>,
     /// An existence probe (Rails `exists?`): an empty select list is `1 AS one`.
     pub probe: bool,
     /// The clauses `unscope` took off (Rails `unscope_values`): a merge applies them to the
@@ -1270,6 +1272,8 @@ pub enum Clause {
     /// The row source `from_raw` or `from_table` set (Rails `unscope(:from)`): the model's
     /// table again.
     From,
+    /// The select list `narrow_select` set (Rails `unscope(:select)`): whole records again.
+    Select,
 }
 
 /// Add an `annotate` note or an optimizer hint to `notes` unless it is there already. A blank one is
@@ -1294,6 +1298,7 @@ impl SelectAst {
         out.from_table = Some(self.from_table.unwrap_or(from));
         out.table = alias;
         out.columns = self.columns.iter().map(sub).collect::<Option<_>>()?;
+        out.whole = self.whole.iter().map(sub).collect::<Option<_>>()?;
         out.filter = match &self.filter {
             Some(n) => Some(sub(n)?),
             None => None,
@@ -1343,6 +1348,7 @@ impl SelectAst {
             tableless: false,
             probe: false,
             narrowed: false,
+            whole: Vec::new(),
             unscoped: Vec::new(),
             unscoped_columns: Vec::new(),
             disabled: None,

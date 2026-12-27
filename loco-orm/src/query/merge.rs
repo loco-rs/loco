@@ -571,6 +571,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             Clause::With,
             Clause::OptimizerHints,
             Clause::From,
+            Clause::Select,
         ] {
             if !keep.contains(&clause) {
                 clause.apply(&mut self.ast);

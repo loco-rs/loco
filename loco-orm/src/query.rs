@@ -697,7 +697,7 @@ fn counting(mut ast: SelectAst, what: Counting, dialect: Dialect) -> SelectAst {
         };
         ast.columns = vec![Node::Func(func, vec![column])];
         ast.distinct = false;
-    } else if windowed || ast.distinct {
+    } else if windowed || ast.distinct || ast.columns.first().is_some_and(says_distinct) {
         ast.order.clear();
         return ast.counted_as(Node::CountStar);
     } else {
@@ -705,6 +705,16 @@ fn counting(mut ast: SelectAst, what: Counting, dialect: Dialect) -> SelectAst {
     }
     ast.order.clear();
     ast
+}
+
+/// Whether the first selected column is a text that makes the select distinct (`select("DISTINCT accounts.firm_id")`).
+fn says_distinct(column: &Node) -> bool {
+    let Node::Fragment { text, .. } = column else {
+        return false;
+    };
+    let word = text.trim_start().split(|c: char| !c.is_ascii_alphabetic());
+    word.take(1)
+        .any(|word| word.eq_ignore_ascii_case("distinct"))
 }
 
 /// [`counting`] for a select whose joins repeat the records of `parent`: its distinct keys.
@@ -1123,6 +1133,12 @@ impl Unscope for Clause {
             Self::With => ast.ctes.clear(),
             Self::OptimizerHints => ast.optimizer_hints.clear(),
             Self::From => (ast.from, ast.from_table, ast.from_raw) = (None, None, None),
+            Self::Select => {
+                if ast.narrowed && !ast.whole.is_empty() {
+                    ast.columns = std::mem::take(&mut ast.whole);
+                    ast.narrowed = false;
+                }
+            }
         }
     }
 }
@@ -2307,6 +2323,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// scope is still `fn(Query<M>) -> Query<M>`, but it no longer reads whole records.
     /// `all` and `first` report an error; `select` adds to the list, `reselect` replaces it,
     /// `count` counts its column, NULLs left out (`size` counts rows), and a merge or a join ignores it.
+    /// <code>[unscope](Self::unscope)(Clause::Select)</code> takes the list off again.
     #[must_use]
     pub fn narrow_select<P, I>(mut self, projection: P) -> Self
     where
@@ -2321,7 +2338,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             return self;
         }
         if !self.ast.narrowed {
-            self.ast.columns.clear();
+            self.ast.whole = std::mem::take(&mut self.ast.columns);
         }
         self.ast.columns.extend(nodes);
         self.ast.narrowed = true;
@@ -2333,8 +2350,10 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         P: Projection<S, I>,
         M: Model,
+        L: LoadSet<M>,
     {
         self.ast.refined();
+        promote_loads::<M, L>(&mut self.ast, &mut self.loads);
         let mut ast = self.ast;
         stash_reverse_fallback(crate::facts::facts::<M>(), &mut ast);
         let mut nodes = Vec::new();
@@ -2353,7 +2372,20 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Select expressions instead of whole rows. A select list a scope narrowed stays, and
     /// these follow it (Rails `PostWithDefaultSelect.select(:title)`: `author_id, title`).
-    pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
+    ///
+    /// Relations of `includes(..)` join as they do for whole rows, when the query already refers to their table
+    /// (`references`, a raw order).
+    pub fn select<P, I>(mut self, projection: P) -> Select<S, P::Output>
+    where
+        L: LoadSet<M>,
+        P: Projection<S, I>,
+    {
+        promote_loads::<M, L>(&mut self.ast, &mut self.loads);
+        self.projected(projection)
+    }
+
+    /// [`select`](Self::select) with the joins as they are.
+    fn projected<P, I>(self, projection: P) -> Select<S, P::Output>
     where
         P: Projection<S, I>,
     {
@@ -2391,7 +2423,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     ///
     /// As in Rails, relations of `includes` and `eager_load` are read through a `LEFT JOIN`, so
     /// `Post::query().includes(Post::comments).pluck(Post::title)` has a title for each comment (and one for a post
-    /// without comments); a limit counts the posts. `preload` and [`select`](Self::select) join nothing.
+    /// without comments); a limit counts the posts. `preload` joins nothing.
     pub async fn pluck<P, I, E>(mut self, projection: P, db: &E) -> Result<Vec<P::Output>>
     where
         L: LoadSet<M>,
@@ -2404,7 +2436,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         if !self.window_joined(db).await? {
             return Ok(Vec::new());
         }
-        let mut select = self.select(projection);
+        let mut select = self.projected(projection);
         select.ast.strict_violation = mark;
         select.read(false, db).await
     }
@@ -2424,7 +2456,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             self.ast.cap(1);
             return Ok(self.__in_pluck(projection, db).await?.into_iter().next());
         }
-        let mut select = self.select(projection);
+        let mut select = self.projected(projection);
         select.ast.strict_violation = mark;
         select.ast.cap_rows(1);
         Ok(select.read(false, db).await?.into_iter().next())
@@ -2457,7 +2489,10 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Select the columns and expressions a `#[projection(M)]` struct declares, and read each row
     /// into it (Rails `select(:a, :b)`, as a type of its own):
     /// `Book::query().select_as::<BookLine>().all().on(&db)`.
-    pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
+    pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T>
+    where
+        L: LoadSet<M>,
+    {
         self.select::<AsProjection<M, T>, ByProjection>(AsProjection(PhantomData))
     }
     /// `GROUP BY` on a query that still reads whole records, with its loads (Rails
@@ -2678,11 +2713,14 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Read the rows of this query from another query of the same model instead of its table
     /// (Rails `Model.from(relation, Model.quoted_table_name)`): the derived table is
     /// aliased as the model's table, so the conditions, joins and projection of this query
-    /// still name `table.column`.
+    /// still name `table.column`. An `includes(..)` the inner query refers to is joined in it.
     #[must_use]
-    pub fn from_query<S2, L2>(mut self, inner: Query<M, S2, L2>) -> Self {
+    pub fn from_query<S2, L2>(mut self, inner: Query<M, S2, L2>) -> Self
+    where
+        L2: LoadSet<M>,
+    {
         self.ast.refined();
-        self.ast.from = Some(Box::new(inner.ast));
+        self.ast.from = Some(Box::new(inner.resolved().ast));
         self
     }
 
@@ -4810,17 +4848,34 @@ impl<S, T> Select<S, T> {
     /// The select list as Rails' `select_values` reads it: a column by its name, an alias by
     /// its alias, a SQL fragment by its text, anything else by `"?"`.
     pub fn select_values(&self) -> Vec<String> {
-        fn name(node: &crate::ast::Node) -> String {
-            match node {
-                crate::ast::Node::Column { column, .. } => (*column).to_string(),
-                crate::ast::Node::Aliased(_, alias) => (*alias).to_string(),
-                crate::ast::Node::Fragment { text, .. } => text.clone(),
-                crate::ast::Node::Keyed(inner, _) => name(inner),
-                _ => "?".to_string(),
-            }
-        }
-        self.ast.columns.iter().map(name).collect()
+        named_nodes(&self.ast.columns)
     }
+}
+
+impl<M, S, L> Query<M, S, L> {
+    /// The select list a scope narrowed the query to, as [`Select::select_values`]; empty for a query of whole
+    /// records, as Rails' `select_values` without a `select`.
+    #[must_use]
+    pub fn select_values(&self) -> Vec<String> {
+        if self.ast.narrowed {
+            named_nodes(&self.ast.columns)
+        } else {
+            Vec::new()
+        }
+    }
+}
+
+fn named_nodes(nodes: &[Node]) -> Vec<String> {
+    fn name(node: &Node) -> String {
+        match node {
+            Node::Column { column, .. } => (*column).to_string(),
+            Node::Aliased(_, alias) => (*alias).to_string(),
+            Node::Fragment { text, .. } => text.clone(),
+            Node::Keyed(inner, _) => name(inner),
+            _ => "?".to_string(),
+        }
+    }
+    nodes.iter().map(name).collect()
 }
 
 impl<S, T> Select<S, T> {

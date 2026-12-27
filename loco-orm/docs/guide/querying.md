@@ -257,6 +257,8 @@ let q = Book::filter(Book::created_at.gt(since));
 let q = Book::filter(Book::year_published.between(1990, 1999));          // BETWEEN ? AND ?, inclusive
 let q = Book::filter(Book::year_published.ge(1990) & Book::year_published.lt(2000));   // half-open
 let q = Book::filter(Book::author_id.in_list([Id::new(1), Id::new(2)]));
+# let authors = Author::query().all().on(db).await?;
+let q = Book::filter(Book::author_id.in_list(&authors));   // records stand for their keys
 # let _ = q.all().on(db).await?;
 # Ok(()) }
 ```
@@ -2864,6 +2866,7 @@ Rails `default_scope { select(:name) }` narrows every query of the model. In Loc
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::Clause;
 fn names_only(q: Query<Shop>) -> Query<Shop> {
     q.narrow_select(Shop::name)
 }
@@ -2875,16 +2878,20 @@ let rows = names_only(Shop::query()).select(Shop::id).all().on(db).await?; // na
 let ids = names_only(Shop::query()).reselect(Shop::id).all().on(db).await?; // id only
 let n = names_only(Shop::query()).count().on(db).await?; // counts the name column
 assert_eq!((rows.len(), ids.len(), n), (1, 1, 1));
+let whole = names_only(Shop::query()).unscope(Clause::Select).all().on(db).await?; // whole records again
+assert_eq!(whole.len(), 1);
 # Ok(()) }
 ```
 
-`select` adds to a narrowed list, `reselect` replaces it, and a merge or a join ignores it. **merge_select**
+`select` adds to a narrowed list, `reselect` replaces it, `unscope(Clause::Select)` takes it off, and a merge or a join ignores it.
+`query.select_values()` names its columns. **merge_select**
 (`posts.merge(comments.select(:body))`) merges another projection's conditions and appends its columns:
 `Shop::query().joins(Shop::items).select(Shop::name).merge_select(Item::query().select(Item::name))` reads
 `(String, String)` rows.
 
 A projected select can also carry loads: `Post::query().select(upper(Post::title)).eager_load(Post::comments)`
 joins the relation (rows stay the projected value), while `.includes(Post::comments)` is a no-op there: a value has no record to hold the loaded rows.
+An `includes` before the `select` joins when the query refers to the relation's table by then (`references`, a raw order), as it does for whole records.
 
 ## 170. Lateral joins, `join_lateral`
 
