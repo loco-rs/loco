@@ -378,7 +378,8 @@ fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check
             vec![all_good(kind, files.len())]
         };
     }
-    if files.is_empty() {
+    let has_namespaces = kind == Kind::Controllers && !folders_in(&dir).is_empty();
+    if files.is_empty() && !has_namespaces {
         return vec![];
     }
     let Ok(mod_rs) = fs::read_to_string(dir.join("mod.rs")) else {
@@ -425,6 +426,10 @@ fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check
         }
     }
 
+    if kind == Kind::Controllers {
+        found.extend(undeclared_below(&src, dir_name));
+    }
+
     if kind == Kind::Models
         && let Some(recorded) = recorded
     {
@@ -447,6 +452,48 @@ fn check_kind(kind: Kind, root: &Path, recorded: Option<&Recorded>) -> Vec<Check
     } else {
         found
     }
+}
+
+/// The modules directly in `dir` that are folders, by name.
+fn folders_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.join("mod.rs").is_file())
+        .filter_map(|path| Some(path.file_name()?.to_str()?.to_string()))
+        .collect();
+    names.sort();
+    names
+}
+
+/// What the namespaces in `folder` (`controllers`, `controllers/admin`) do not
+/// declare: a folder with a `mod.rs`, or a file in one.
+fn undeclared_below(src: &Path, folder: &str) -> Vec<Check> {
+    let mut found = Vec::new();
+    let parent = fs::read_to_string(src.join(folder).join("mod.rs")).unwrap_or_default();
+    for name in folders_in(&src.join(folder)) {
+        let inner = format!("{folder}/{name}");
+        if !declares(&parent, &name) {
+            found.push(not_ok(
+                format!("Wiring: src/{inner} is not declared in src/{folder}/mod.rs"),
+                format!("add: pub mod {name};"),
+            ));
+            continue;
+        }
+        let list = fs::read_to_string(src.join(&inner).join("mod.rs")).unwrap_or_default();
+        for (stem, _) in module_files(&src.join(&inner)) {
+            if !declares(&list, &stem) {
+                found.push(not_ok(
+                    format!("Wiring: src/{inner}/{stem}.rs is not declared in src/{inner}/mod.rs"),
+                    format!("add: pub mod {stem};"),
+                ));
+            }
+        }
+        found.extend(undeclared_below(src, &inner));
+    }
+    found
 }
 
 fn all_good(kind: Kind, files: usize) -> Check {
@@ -627,6 +674,33 @@ mod tests {
             checks[0].description.as_deref(),
             Some("add: pub mod report;")
         );
+    }
+
+    #[test]
+    fn a_namespace_is_checked_too() {
+        let app = app(&[
+            ("src/lib.rs", "pub mod controllers;"),
+            ("src/controllers/mod.rs", "pub mod home;\npub mod admin;"),
+            ("src/controllers/home.rs", ""),
+            ("src/controllers/admin/mod.rs", "pub mod posts;"),
+            ("src/controllers/admin/posts.rs", ""),
+            ("src/controllers/admin/users.rs", ""),
+            ("src/controllers/shop/mod.rs", ""),
+        ]);
+        let text = check_kind(Kind::Controllers, &app.root, None)
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            text.contains("src/controllers/admin/users.rs is not declared"),
+            "{text}"
+        );
+        assert!(
+            text.contains("src/controllers/shop is not declared"),
+            "{text}"
+        );
+        assert!(!text.contains("posts"), "{text}");
     }
 
     #[test]

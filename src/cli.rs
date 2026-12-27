@@ -22,6 +22,8 @@ use {
 #[cfg(debug_assertions)]
 mod app_update;
 mod credentials;
+#[cfg(loco_db)]
+mod dbconsole;
 mod logs;
 pub mod output;
 pub mod schema;
@@ -331,6 +333,34 @@ stops the command, and nothing is deleted, unless `--force` is given. Roll back 
         #[arg(long, value_name = "N")]
         limit: Option<usize>,
     },
+    /// Open the database's own prompt, `psql` or `sqlite3`, on the app's
+    /// database. In production it is read-only unless `--write` is given
+    #[cfg(loco_db)]
+    Dbconsole {
+        /// Give `psql` the password of the config, instead of letting it ask
+        #[arg(short = 'p', long)]
+        include_password: bool,
+        /// How `sqlite3` prints rows
+        #[arg(long, value_enum)]
+        mode: Option<dbconsole::Mode>,
+        /// Let `sqlite3` print the names of the columns
+        #[arg(long)]
+        header: bool,
+        /// Allow writes in production
+        #[arg(long)]
+        write: bool,
+    },
+    /// Run the app's tests: `cargo test` with the arguments given
+    #[cfg(debug_assertions)]
+    #[command(after_help = format!("{}
+  $ cargo loco test
+  $ cargo loco test requests::posts
+  $ cargo loco test -- --nocapture", "Examples:".bold().underline()))]
+    Test {
+        /// Passed to `cargo test` as they are
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
     /// Compile a Rust file against the app and run it, with `ctx` and `db` in
     /// scope
     #[cfg(all(feature = "console", loco_db))]
@@ -506,8 +536,11 @@ After running the migration, follow these steps to complete the process:
   - Generate an empty controller:
       $ cargo loco generate controller posts
 
-  - Generate a controller with actions:
-      $ cargo loco generate controller posts list remove update
+  - Generate a controller with actions. An app with pages gets one for each:
+      $ cargo loco generate controller pages about contact
+
+  - Generate `src/controllers/admin/posts.rs`, at `/admin/posts`:
+      $ cargo loco generate controller admin/posts index
 
   - Generate a controller anyone can reach, in an app with authentication:
       $ cargo loco generate controller posts --no-auth
@@ -528,9 +561,17 @@ After running the migration, follow these steps to complete the process:
         actions: Vec<String>,
     },
     /// Generate a Task based on the given name
+    #[command(after_help = format!("{}
+  - Generate the task `posts:publish`, either way:
+      $ cargo loco generate task posts publish
+      $ cargo loco generate task posts:publish
+", "Examples:".bold().underline()))]
     Task {
         /// Name of the thing to generate
         name: String,
+
+        /// The tasks in the namespace of that name, eg. publish
+        actions: Vec<String>,
     },
     /// Generate a scheduler jobs configuration template
     Scheduler {},
@@ -543,7 +584,7 @@ After running the migration, follow these steps to complete the process:
         /// Name of the thing to generate
         name: String,
     },
-    /// Generate a mailer, with a method and two templates for each mail
+    /// Generate a mailer, with a method, two templates and a test for each mail
     #[command(after_help = format!("{}
   - Generate `src/mailers/user_mailer.rs` with the mail `welcome`:
       $ cargo loco generate mailer user welcome
@@ -660,7 +701,7 @@ impl ComponentArg {
                 actions,
                 auth: !no_auth,
             }),
-            Self::Task { name } => Ok(loco_gen::Component::Task { name }),
+            Self::Task { name, .. } => Ok(loco_gen::Component::Task { name }),
             Self::Scheduler {} => Ok(loco_gen::Component::Scheduler {}),
             #[cfg(loco_db)]
             Self::Attachments {} => Ok(loco_gen::Component::Attachments {}),
@@ -884,6 +925,9 @@ impl Commands {
                 ConfigCommands::Show => Effect::Reads,
             },
             Self::Start { .. } | Self::Watch { .. } => Effect::RunsApp,
+            // Against the test database.
+            #[cfg(debug_assertions)]
+            Self::Test { .. } => Effect::RunsApp,
             Self::Scheduler { list: true, .. } => Effect::Reads,
             // Runs the commands of any file, not only the deployed schedule.
             Self::Scheduler {
@@ -914,6 +958,11 @@ impl Commands {
             Self::Eval { write: true, .. } => changes("eval"),
             #[cfg(all(feature = "console", loco_db))]
             Self::Console { .. } | Self::Eval { .. } => Effect::Reads,
+            // Read-only in production, unless `--write` is given.
+            #[cfg(loco_db)]
+            Self::Dbconsole { write: true, .. } => changes("dbconsole"),
+            #[cfg(loco_db)]
+            Self::Dbconsole { .. } => Effect::Reads,
             // Runs any code against the app.
             #[cfg(all(feature = "console", loco_db))]
             Self::Runner { .. } => changes("runner"),
@@ -1011,12 +1060,16 @@ fn gate(
             write |= passed.len() != count;
         }
     }
-    // `console` and `eval` declare a `--write` of their own.
+    // `console`, `eval` and `dbconsole` declare a `--write` of their own.
     #[cfg(all(feature = "console", loco_db))]
     if matches!(
         cli.command,
         Commands::Console { write: true, .. } | Commands::Eval { write: true, .. }
     ) {
+        write = true;
+    }
+    #[cfg(loco_db)]
+    if matches!(cli.command, Commands::Dbconsole { write: true, .. }) {
         write = true;
     }
     match cli.command.effect() {
@@ -1538,6 +1591,8 @@ async fn before_boot(
     match command {
         #[cfg(debug_assertions)]
         Commands::App { command } => Ok(Some(app_update::run(command, *output)?)),
+        #[cfg(debug_assertions)]
+        Commands::Test { args } => run_tests(args, output.format()).map(Some),
         Commands::Credentials { command } => Ok(Some(match command {
             CredentialsCommands::Edit { from_file } => {
                 if let Some(audit) = audit {
@@ -1702,6 +1757,14 @@ fn exit_despite_stopped_jobs() {
             std::thread::sleep(std::time::Duration::from_secs(1));
             std::process::exit(0);
         });
+    }
+}
+
+/// `doctor` says it too, but a server that ignores a variable of Rails says so
+/// where it is seen.
+fn warn_of_rails_variables(config: &Config) {
+    if let Some(unread) = doctor::check_rails_variables(config) {
+        tracing::warn!("{}", unread.description.unwrap_or(unread.message));
     }
 }
 
@@ -1872,6 +1935,22 @@ async fn run_command(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
         return Ok(reply);
     }
 
+    if let Commands::Dbconsole {
+        include_password,
+        mode,
+        header,
+        write,
+    } = cli.command
+    {
+        db::refuse_missing_file(&config.database.uri).await?;
+        let options = dbconsole::Options {
+            include_password,
+            mode,
+            header,
+            read_only: environment == Environment::Production && !write,
+        };
+        exit(dbconsole::run(&config.database.uri, &options)?);
+    }
     // `runner` compiles a program that boots the app itself.
     #[cfg(feature = "console")]
     if let Commands::Runner { source, args } = &cli.command {
@@ -1936,6 +2015,7 @@ async fn run_command(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
                 binding: binding
                     .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
             };
+            warn_of_rails_variables(&boot_result.app_context.config);
             exit_after_shutdown(&boot_result.app_context);
             start_of(hooks, boot_result, serve_params, no_banner).await?;
             exit_despite_stopped_jobs();
@@ -1997,6 +2077,29 @@ fn run_program(
     })
 }
 
+/// `cargo loco test`: `cargo test`, whose exit status is the command's own.
+#[cfg(debug_assertions)]
+fn run_tests(args: &[String], format: OutputFormat) -> Result<Reply, CliError> {
+    let status = std::process::Command::new("cargo")
+        .arg("test")
+        .args(args)
+        .status()
+        .map_err(|err| CliError::new("tests_failed", format!("cannot run `cargo test`: {err}")))?;
+    if status.success() {
+        return Ok(Reply::silent());
+    }
+    // Killed by a signal: no code.
+    let code = status.code().unwrap_or(1);
+    if matches!(format, OutputFormat::Text) {
+        exit(code);
+    }
+    Err(CliError::new(
+        "tests_failed",
+        format!("`cargo test` ended with status {code}"),
+    )
+    .hint("what it printed is on stderr"))
+}
+
 /// The commands that read the app and its files. They connect to nothing, so
 /// they work while the database is down or does not exist yet.
 const fn reads_only_the_app(command: &Commands) -> bool {
@@ -2031,7 +2134,7 @@ impl ComponentArg {
             #[cfg(loco_db)]
             Self::Scaffold { name, .. } => ("scaffold", name),
             Self::Controller { name, .. } => ("controller", name),
-            Self::Task { name } => ("task", name),
+            Self::Task { name, .. } => ("task", name),
             Self::Job { name } => ("job", name),
             Self::Mailer { name, .. } => ("mailer", name),
             Self::Notifier { name } => ("notifier", name),
@@ -2092,8 +2195,28 @@ async fn without_connecting(
             generator,
             name,
             force,
-            ..
+            fields,
         } => {
+            // `destroy task posts publish` is the task `posts:publish`.
+            if let ("task", Some(namespace), [first, rest @ ..]) =
+                (generator.as_str(), &name, &fields[..])
+            {
+                let mut text = Vec::new();
+                let mut json = Vec::new();
+                for action in std::iter::once(first).chain(rest) {
+                    let name = format!("{namespace}:{action}");
+                    let config = config.clone();
+                    let done =
+                        destroy_generated(hooks, "task", Some(&name), force, environment, config);
+                    let reply = done.await?;
+                    text.push(reply.text);
+                    json.push(reply.json);
+                }
+                return Ok(Reply {
+                    json: merged(json),
+                    text: text.join("\n"),
+                });
+            }
             return destroy_generated(
                 hooks,
                 &generator,
@@ -2495,6 +2618,7 @@ async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
                 binding: binding
                     .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
             };
+            warn_of_rails_variables(&boot_result.app_context.config);
             exit_after_shutdown(&boot_result.app_context);
             start_of(hooks, boot_result, serve_params, no_banner).await?;
             exit_despite_stopped_jobs();
@@ -2858,6 +2982,21 @@ fn handle_generate_command(
     config: &Config,
 ) -> Result<(), CliError> {
     use std::path::Path;
+    // Rails' `generate task posts publish` is the task `posts:publish`.
+    if let ComponentArg::Task { name, actions } = &component
+        && !actions.is_empty()
+    {
+        for (at, action) in actions.iter().enumerate() {
+            if !actions[..at].contains(action) {
+                let task = ComponentArg::Task {
+                    name: format!("{name}:{action}"),
+                    actions: Vec::new(),
+                };
+                handle_generate_command(hooks, task, config)?;
+            }
+        }
+        return Ok(());
+    }
     if let ComponentArg::Override {
         template_path,
         info,
@@ -3017,6 +3156,26 @@ async fn destroy_generated(
         }),
         text: text.trim_end().to_string(),
     })
+}
+
+/// One object with the lists of all of `replies`.
+#[cfg(debug_assertions)]
+fn merged(replies: Vec<serde_json::Value>) -> serde_json::Value {
+    let mut merged = serde_json::Map::new();
+    for reply in replies {
+        let serde_json::Value::Object(lists) = reply else {
+            continue;
+        };
+        for (name, list) in lists {
+            let all = merged
+                .entry(name)
+                .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+            if let (Some(all), serde_json::Value::Array(list)) = (all.as_array_mut(), list) {
+                all.extend(list);
+            }
+        }
+    }
+    merged.into()
 }
 
 /// Best-effort `cargo fmt` over the app after a generator run.
@@ -3711,6 +3870,10 @@ mod tests {
             reads   console --sandbox
             reads   console --read-only
             writes  console --write
+            reads   dbconsole
+            writes  dbconsole --write
+            app     test
+            app     test --release
             reads   eval 1
             writes  eval 1 --write
             writes  runner script.rs

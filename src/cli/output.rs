@@ -258,7 +258,7 @@ pub(super) fn claim_stdout() {
 }
 
 /// Undoes `claim_stdout`, for a program that takes this one's place.
-#[cfg(all(unix, feature = "console"))]
+#[cfg(all(unix, loco_db))]
 pub fn release_stdout() {
     if let Some(own) = OWN_STDOUT.get() {
         let _ = rustix::stdio::dup2_stdout(own);

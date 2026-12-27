@@ -36,8 +36,8 @@ pub type BoxedLayer = Box<dyn Layer<Registry> + Sync + Send>;
 // Define an enumeration for log levels
 #[derive(Debug, Default, Clone, Deserialize, Serialize)]
 pub enum LogLevel {
-    /// The "off" level.
-    #[serde(rename = "off")]
+    /// The "off" level. Rails' `unknown` is above every level Loco logs at.
+    #[serde(rename = "off", alias = "unknown")]
     Off,
     /// The "trace" level.
     #[serde(rename = "trace")]
@@ -52,8 +52,8 @@ pub enum LogLevel {
     /// The "warn" level.
     #[serde(rename = "warn")]
     Warn,
-    /// The "error" level.
-    #[serde(rename = "error")]
+    /// The "error" level; Rails' `fatal` too, which Loco does not tell apart.
+    #[serde(rename = "error", alias = "fatal")]
     Error,
 }
 
