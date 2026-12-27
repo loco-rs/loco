@@ -4849,6 +4849,7 @@ impl<S, T> Clone for Select<S, T> {
 impl<S, T> Select<S, T> {
     /// The select list as Rails' `select_values` reads it: a column by its name, an alias by
     /// its alias, a SQL fragment by its text, anything else by `"?"`.
+    #[must_use]
     pub fn select_values(&self) -> Vec<String> {
         select_names(&self.ast)
     }
