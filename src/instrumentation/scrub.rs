@@ -183,26 +183,14 @@ fn up_to_quotes(value: Value) -> Value {
 
 /// `text` without the secrets known here and what `scan` finds.
 fn named(text: &str, scan: impl Fn(&str) -> Cow<'_, str>, json: bool) -> Cow<'_, str> {
-    let mut broken = false;
-    with_secrets(|secrets| broken = broken || holds_any(text, secrets, Which::Broken));
-    let text = if broken {
-        let mut clean = text.to_owned();
-        with_secrets(|secrets| replace_all(&mut clean, secrets, Which::Broken, json));
-        Cow::Owned(clean)
-    } else {
-        Cow::Borrowed(text)
-    };
-    let scanned = match scan(&text) {
-        Cow::Owned(scanned) => Some(scanned),
-        Cow::Borrowed(_) => None,
-    };
-    let text = scanned.map_or(text, Cow::Owned);
     let mut found = false;
-    with_secrets(|secrets| found = found || holds_any(&text, secrets, Which::Words));
+    with_secrets(|secrets| found = found || holds_any(text, secrets, Which::All));
     if !found {
-        return text;
+        return scan(text);
     }
-    let mut clean = text.into_owned();
+    let mut clean = text.to_owned();
+    with_secrets(|secrets| replace_all(&mut clean, secrets, Which::Broken, json));
+    clean = scan(&clean).into_owned();
     with_secrets(|secrets| replace_all(&mut clean, secrets, Which::Words, json));
     Cow::Owned(clean)
 }
