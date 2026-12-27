@@ -469,7 +469,7 @@ fn take_out(
     }
     let newline = if now.contains("\r\n") { "\r\n" } else { "\n" };
     let mut updated = lines.join(newline);
-    if now.ends_with('\n') && !updated.is_empty() {
+    if now.ends_with('\n') && !lines.is_empty() {
         updated.push_str(newline);
     }
     if updated != now {
@@ -704,6 +704,9 @@ fn undo_within_line(lines: &mut [String], hunk: &Hunk) -> bool {
     let Some(line) = lines.iter_mut().find(|line| {
         line.split_once('=')
             .is_some_and(|(other, _)| other.trim() == key.trim())
+            && added
+                .iter()
+                .all(|word| line.contains(&format!("\"{word}\"")))
     }) else {
         return false;
     };
@@ -1126,7 +1129,7 @@ mod tests {
             .drop(true)
             .add(
                 "Cargo.toml",
-                "[dependencies]\nloco-rs = { features = [\"cli\"] }\n",
+                "[workspace.dependencies]\nloco-rs = { version = \"2\" }\n\n[dependencies]\nloco-rs = { features = [\"cli\"] }\n",
             )
             .add("config/test.yaml", "a: 1\n")
             .create()
@@ -1207,6 +1210,18 @@ mod tests {
         before.record("task", Some("run"), || {}).unwrap();
         destroy(root, "task", Some("run"), false).unwrap();
         assert_eq!(read(root, "src/app.rs"), crlf);
+    }
+
+    #[test]
+    fn a_file_with_one_empty_line_keeps_it() {
+        let tree = app();
+        let root = &tree.root;
+        write(root, "src/data/mod.rs", "\n");
+        let before = Snapshot::take(root).unwrap();
+        write(root, "src/data/mod.rs", "\npub mod cities;\n");
+        before.record("data", Some("cities"), || {}).unwrap();
+        destroy(root, "data", Some("cities"), false).unwrap();
+        assert_eq!(read(root, "src/data/mod.rs"), "\n");
     }
 
     #[test]
