@@ -320,10 +320,15 @@ user:create                   [Create a user who can sign in. ...]
 user:delete                   [...]
 
 $ cargo loco task posts_report
+  SQL (0.2ms) SELECT 1 FROM sqlite_master WHERE type = '[FILTERED]' AND name = ?  [["name", "seaql_migrations"]]
+  SQL (0.1ms) SELECT 1 FROM sqlite_master WHERE type = '[FILTERED]' AND name = ?  [["name", "seaql_migrations"]]
+  Post Load (0.4ms) SELECT "posts"."id", "posts"."title", "posts"."content", "posts"."created_at", "posts"."updated_at" FROM "posts" ↳ src/tasks/posts_report.rs:14
 - Tour post
 - Second post
 done: 2 posts
 ```
+
+The first lines are the log of a development app: each statement with its time and, for yours, the line that sent it. The first two look for a database of Loco 1.x. `LOG_LEVEL=info cargo loco task posts_report` leaves them out.
 
 Tasks are compiled into your app binary and are environment-aware (`LOCO_ACTOR=you cargo loco task posts_report -e production --write` runs it against the production config) — a safer alternative to ad-hoc SQL against a live database. Tasks can also be triggered on a schedule; see [Write a one-off task](/docs/how-to/write-task) and [Schedule recurring jobs](/docs/how-to/schedule-jobs).
 
