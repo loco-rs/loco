@@ -37,6 +37,7 @@ mod small;
 mod spelling;
 mod stopped;
 mod tasks;
+mod together;
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Applied;
