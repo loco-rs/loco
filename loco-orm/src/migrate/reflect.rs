@@ -243,8 +243,8 @@ pub struct DbColumn {
     pub serial: bool,
     /// The catalog's own text of the default, before it is read into `default`.
     pub default_sql: Option<String>,
-    /// The base type of a domain (PostgreSQL); `sql_type` is then the domain's name.
-    pub(crate) domain_base: Option<String>,
+    /// The base type of a domain (PostgreSQL); `sql_type` is then the domain's name. `None` for every other type.
+    pub domain_base: Option<String>,
 }
 
 impl DbColumn {
