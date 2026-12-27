@@ -1213,7 +1213,14 @@ async fn validation_phase(
     let checked = check_all(kind, draft, db).await;
     // Rails runs `after_validation` whether or not the rules passed; a failed rule still wins.
     if let Some(chain) = chain {
-        let after = chain.run_after_validation(&mut draft.core());
+        let mut after = chain.run_after_validation(&mut draft.core());
+        if after.is_ok() && !probe::Idle::of(kind).has(probe::Hook::AfterValidationIn) {
+            after = draft
+                .after_validation_in(&crate::exec::AsPrimary::over(db))
+                .await
+                .map_err(callbacks::halted_validation);
+        }
+        probe::reported(kind.facts.type_id, probe::Hook::Validated);
         checked?;
         after?;
     } else {
@@ -1333,6 +1340,11 @@ async fn check_all(kind: &Kind, draft: &mut dyn steps::Drafted, db: &Erased<'_>)
         chain.validate_all(&draft.core(), &mut errors);
     }
     draft.validate(db, &mut errors).await?;
+    if kind.hooked && !probe::Idle::of(kind).has(probe::Hook::ValidateIn) {
+        draft
+            .validate_in(&mut errors, &crate::exec::AsPrimary::over(db))
+            .await?;
+    }
     missing_relations(&draft.core(), &mut errors);
     validation_result(errors)
 }

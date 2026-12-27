@@ -1304,25 +1304,11 @@ async fn associations__has_many_associations__test_replace_returns_target() {
     check("L2720", &result);
 }
 
-/// `Bulb.after_validation { |record| record.car.bulbs.load }` has no loco-orm counterpart (a
-/// callback cannot lazy-load); what the test asserts of the stored state is that the bulb
-/// created through the car is the car's only bulb.
+/// `Bulb.after_validation { |record| record.car.bulbs.load }` is `after_validation_in` of
+/// `HLoadingBulb`: the load finds no bulb, and the one created through the car is stored all the same.
 #[tokio::test]
 async fn associations__has_many_associations__test_loading_association_in_validate_callback_doesnt_affect_persistence(
 ) {
-    // Known gap: a validation callback has no database, so `after_validation { car.bulbs.load }` has no counterpart (D130).
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "hook-without-database",
-    ) {
-        return;
-    }
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "hook-without-database",
-    ) {
-        return;
-    }
     let cx = Cx::new(CAR_FIXTURES).await;
     let tx = cx.tx().await;
     let car = HCar::new()
@@ -1331,22 +1317,28 @@ async fn associations__has_many_associations__test_loading_association_in_valida
         .on(&tx)
         .await
         .unwrap();
-    let bulb = car
-        .assoc(HCar::bulbs)
-        .create(HBulb::new())
+    let (bulb, sql) = capture(async {
+        car.assoc(HCar::loading_bulbs)
+            .create(HLoadingBulb::new())
+            .on(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    let loads = |s: &str| s.starts_with("SELECT") && s.contains("bulbs");
+    let load = sql.statements.iter().position(|s| loads(s));
+    let insert = sql.statements.iter().position(|s| s.starts_with("INSERT"));
+    assert!(load.is_some() && load < insert, "{:?}", sql.statements);
+    let bulbs = car
+        .related(HCar::loading_bulbs)
+        .order(HLoadingBulb::id)
+        .all()
         .on(&tx)
         .await
         .unwrap();
-    drop(bulb);
-    let bulbs = car
-        .related(HCar::bulbs)
-        .order(HBulb::id)
-        .all()
-        .on(&tx)
-        .await;
-    check("L3173", &relation("Bulb", &bulbs));
-    // Until then the checks above hold only a part of the row.
-    unreachable!("the gap is built: load the association in the validation callback");
+    assert_eq!(bulbs.len(), 1);
+    assert_eq!(bulbs[0].id, bulb.id);
+    check("L3173", &relation("Bulb", &Ok(bulbs)));
 }
 
 // A row that was `na(R04)` (unit XN, D3302): the id given as text is cast to the key first.

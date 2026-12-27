@@ -11,6 +11,7 @@ use std::marker::PhantomData;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
+use super::graph::hooks;
 use super::{
     delete_record, insert_in, ungrouped, watch, Changes, Dependent, NewRow, OneRow, Writable,
 };
@@ -375,10 +376,13 @@ where
         };
         let hops = through_hops::<R>(db.dialect())?;
         match step {
-            LinkStep::Before(values) => super::graph::before_add::<R>(
-                owner,
-                super::graph::Member::New(super::graph::NewValues::of(values)),
-            ),
+            LinkStep::Before(values) => {
+                hooks!(before_add::<R>(
+                    owner,
+                    super::graph::Member::New(super::graph::NewValues::of(values)),
+                    db
+                ));
+            }
             LinkStep::After(made) => {
                 let Some(target) = made.downcast_ref::<R::Target>() else {
                     return Ok(());
@@ -386,9 +390,14 @@ where
                 let bind = join_target_bind::<R>(&hops.1, target)?;
                 let join = join_values::<R>(&hops.0, &hops.1, &key, bind);
                 insert_join::<R, _>(owner, join, db).await?;
-                super::graph::after_add::<R>(owner, super::graph::Member::Stored(target))
+                hooks!(after_add::<R>(
+                    owner,
+                    super::graph::Member::Stored(target),
+                    db
+                ));
             }
         }
+        Ok(())
     })
 }
 
@@ -419,19 +428,27 @@ where
             return Ok(());
         };
         match step {
-            LinkStep::Before(values) => super::graph::before_add::<R>(
-                owner,
-                super::graph::Member::New(super::graph::NewValues::of(values)),
-            ),
+            LinkStep::Before(values) => {
+                hooks!(before_add::<R>(
+                    owner,
+                    super::graph::Member::New(super::graph::NewValues::of(values)),
+                    db
+                ));
+            }
             LinkStep::After(made) => {
                 let Some(target) = made.downcast_ref::<R::Target>() else {
                     return Ok(());
                 };
                 let hops = through_hops::<R>(db.dialect())?;
                 habtm_link(&hops, &via.key, vec![target.key().to_bind()], db).await?;
-                super::graph::after_add::<R>(owner, super::graph::Member::Stored(target))
+                hooks!(after_add::<R>(
+                    owner,
+                    super::graph::Member::Stored(target),
+                    db
+                ));
             }
         }
+        Ok(())
     })
 }
 
@@ -1557,21 +1574,28 @@ where
         {
             let mut values = built.into_values();
             super::scope_defaults::<R::Target>(&mut values);
-            super::graph::before_add::<R>(
+            hooks!(before_add::<R>(
                 owner,
                 super::graph::Member::New(super::graph::NewValues::of(&values)),
-            )?;
+                db
+            ));
             super::mark_owner::<R::Target, _>(&mut values, owner);
             let made = insert_in::<R::Target, E>(values, db).await?;
             move_owner_counter::<R, E>(owner, 1, db).await?;
-            super::graph::after_add::<R>(owner, super::graph::Member::Stored(&made))?;
+            hooks!(after_add::<R>(
+                owner,
+                super::graph::Member::Stored(&made),
+                db
+            ));
             Ok(made)
         }
         let built = Built::new(settled::<R::Target, _>(self.shaped(new).into_values()).await?);
         self.moves.note(1);
         // The add callbacks, the insert and the owner's counter are one unit: an `after_add`
         // that fails undoes the row, and the counter moves with it.
-        if one_statement::<R::Target>() && R::AFTER_ADD.is_empty() && owner_counter::<R>().is_none()
+        if one_statement::<R::Target>()
+            && super::graph::one_add::<R>()
+            && owner_counter::<R>().is_none()
         {
             return run::<R, E>(self.owner, built, db).await;
         }
@@ -1633,11 +1657,19 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            super::graph::before_add::<R>(owner, super::graph::Member::Stored(child))?;
+            hooks!(before_add::<R>(
+                owner,
+                super::graph::Member::Stored(child),
+                db
+            ));
             let joins = !is_linked::<R::Target>(child, &sets);
             let saved = write_columns(child, sets, false, false, db).await?;
             move_owner_counter::<R, E>(owner, i64::from(joins), db).await?;
-            super::graph::after_add::<R>(owner, super::graph::Member::Stored(&saved))?;
+            hooks!(after_add::<R>(
+                owner,
+                super::graph::Member::Stored(&saved),
+                db
+            ));
             Ok(saved)
         }
         self.moves.note(1);
@@ -1683,13 +1715,21 @@ where
                 E: Executor,
             {
                 for child in children {
-                    super::graph::before_remove::<R>(owner, super::graph::Member::Stored(child))?;
+                    hooks!(before_remove::<R>(
+                        owner,
+                        super::graph::Member::Stored(child),
+                        db
+                    ));
                 }
                 let ast = member_query::<R>(owner, key, Some(keys));
                 let deleted =
                     crate::write::delete_matching::<R::Target, E>(ungrouped(ast), db).await?;
                 for child in children {
-                    super::graph::after_remove::<R>(owner, super::graph::Member::Stored(child))?;
+                    hooks!(after_remove::<R>(
+                        owner,
+                        super::graph::Member::Stored(child),
+                        db
+                    ));
                 }
                 Ok(deleted)
             }
@@ -1720,13 +1760,21 @@ where
             let is_member = |child: &&R::Target| found.iter().any(|f| f.key() == child.key());
             let others: Vec<_> = children.iter().filter(|child| !is_member(child)).collect();
             for child in &others {
-                super::graph::before_remove::<R>(owner, super::graph::Member::Stored(*child))?;
+                hooks!(before_remove::<R>(
+                    owner,
+                    super::graph::Member::Stored(*child),
+                    db
+                ));
             }
             leave::<R, E>(owner, &found, R::DEPENDENT, db).await?;
             let count = i64::try_from(found.len()).unwrap_or(i64::MAX);
             move_owner_counter::<R, E>(owner, -count, db).await?;
             for child in &others {
-                super::graph::after_remove::<R>(owner, super::graph::Member::Stored(*child))?;
+                hooks!(after_remove::<R>(
+                    owner,
+                    super::graph::Member::Stored(*child),
+                    db
+                ));
             }
             Ok(found.len() as u64)
         }
@@ -1952,11 +2000,19 @@ where
             for child in children {
                 if !current.iter().any(|c| c.key() == child.key()) {
                     let sets = link_values::<R>(hop, key);
-                    super::graph::before_add::<R>(owner, super::graph::Member::Stored(child))?;
+                    hooks!(before_add::<R>(
+                        owner,
+                        super::graph::Member::Stored(child),
+                        db
+                    ));
                     let saved =
                         write_columns::<R::Target, E>(child, sets, false, false, db).await?;
                     move_owner_counter::<R, E>(owner, 1, db).await?;
-                    super::graph::after_add::<R>(owner, super::graph::Member::Stored(&saved))?;
+                    hooks!(after_add::<R>(
+                        owner,
+                        super::graph::Member::Stored(&saved),
+                        db
+                    ));
                     added += 1;
                 }
             }
@@ -1980,10 +2036,11 @@ where
             for built in fresh {
                 let mut values = built.values().to_vec();
                 super::scope_defaults::<R::Target>(&mut values);
-                super::graph::before_add::<R>(
+                hooks!(before_add::<R>(
                     owner,
                     super::graph::Member::New(super::graph::NewValues::of(&values)),
-                )?;
+                    db
+                ));
                 let made = match insert_in::<R::Target, E>(values, db).await {
                     Err(Error::Validation(_) | Error::Aborted { .. }) => {
                         return Err(Error::ReplaceNotSaved {
@@ -1993,7 +2050,11 @@ where
                     other => other?,
                 };
                 move_owner_counter::<R, E>(owner, 1, db).await?;
-                super::graph::after_add::<R>(owner, super::graph::Member::Stored(&made))?;
+                hooks!(after_add::<R>(
+                    owner,
+                    super::graph::Member::Stored(&made),
+                    db
+                ));
                 wanted.push(made.key());
                 added += 1;
             }
@@ -2101,7 +2162,11 @@ where
     E: Executor,
 {
     for child in found {
-        super::graph::before_remove::<R>(owner, super::graph::Member::Stored(child))?;
+        hooks!(before_remove::<R>(
+            owner,
+            super::graph::Member::Stored(child),
+            db
+        ));
     }
     let hop = one_hop::<R>();
     for child in found {
@@ -2121,7 +2186,11 @@ where
         }
     }
     for child in found {
-        super::graph::after_remove::<R>(owner, super::graph::Member::Stored(child))?;
+        hooks!(after_remove::<R>(
+            owner,
+            super::graph::Member::Stored(child),
+            db
+        ));
     }
     Ok(())
 }
@@ -2962,7 +3031,7 @@ where
     R::Target: Keyed + Writable,
     E: Executor,
 {
-    if keys.is_empty() || (R::BEFORE_REMOVE.is_empty() && R::AFTER_REMOVE.is_empty()) {
+    if keys.is_empty() || super::graph::removes_plainly::<R>() {
         return Ok(Vec::new());
     }
     // The members were found through every scope: they are read by key alone.
@@ -3105,8 +3174,7 @@ where
 fn unwatched<R: ThroughJoin>(how: Option<Dependent>) -> bool {
     matches!(how, None | Some(Dependent::DeleteAll))
         && !<R::Join as Model>::COUNTS
-        && R::BEFORE_REMOVE.is_empty()
-        && R::AFTER_REMOVE.is_empty()
+        && super::graph::removes_plainly::<R>()
 }
 
 /// Rails' `delete_all` of the join rows (`collection.delete` / `clear` of a `through` with no
@@ -3167,7 +3235,11 @@ where
         None => loaded_keys::<R, E>(owner_row, owner, &hops.1, db).await?,
     };
     if let Some(gone) = named {
-        super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
+        hooks!(before_remove::<R>(
+            owner_row,
+            super::graph::Member::Stored(gone),
+            db
+        ));
     }
     let n = nullify_join_rows::<R, E>(&hops.0, &hops.1, owner, &Links::Targets(keys), db).await?;
     if let Some(column) = R::counter() {
@@ -3175,7 +3247,11 @@ where
         super::counters::bump::<R::Source, E>(column, by, counted, db).await?;
     }
     if let Some(gone) = named {
-        super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
+        hooks!(after_remove::<R>(
+            owner_row,
+            super::graph::Member::Stored(gone),
+            db
+        ));
     }
     Ok(n)
 }
@@ -3317,15 +3393,13 @@ where
     R: ThroughJoin,
     E: Executor,
 {
-    if <R::JoinRel as Relation>::BEFORE_ADD.is_empty()
-        && <R::JoinRel as Relation>::AFTER_ADD.is_empty()
-    {
+    if super::graph::adds_plainly::<R::JoinRel>() {
         return insert_in::<R::Join, E>(values, db).await;
     }
     let new = |values| super::graph::Member::New(super::graph::NewValues::of(values));
-    super::graph::before_add::<R::JoinRel>(owner, new(&values))?;
+    hooks!(before_add::<R::JoinRel>(owner, new(&values), db));
     let joined = insert_in::<R::Join, E>(values.clone(), db).await?;
-    super::graph::after_add::<R::JoinRel>(owner, new(&values))?;
+    hooks!(after_add::<R::JoinRel>(owner, new(&values), db));
     Ok(joined)
 }
 
@@ -3475,10 +3549,11 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            super::graph::before_add::<R>(
+            hooks!(before_add::<R>(
                 owner_row,
                 super::graph::Member::New(super::graph::NewValues::of(&values)),
-            )?;
+                db
+            ));
             let target = insert_in::<R::Target, E>(values, db).await?;
             let join = join_values::<R>(
                 &hops.0,
@@ -3487,7 +3562,11 @@ where
                 join_target_bind::<R>(&hops.1, &target)?,
             );
             insert_join::<R, E>(owner_row, join, db).await?;
-            super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;
+            hooks!(after_add::<R>(
+                owner_row,
+                super::graph::Member::Stored(&target),
+                db
+            ));
             Ok(target)
         }
         let hops = (to_join, to_target);
@@ -3542,16 +3621,24 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            super::graph::before_add::<R>(owner, super::graph::Member::Stored(target))?;
+            hooks!(before_add::<R>(
+                owner,
+                super::graph::Member::Stored(target),
+                db
+            ));
             super::scope_defaults::<R::Join>(&mut values);
             let joined = insert_join::<R, E>(owner, values, db).await?;
-            super::graph::after_add::<R>(owner, super::graph::Member::Stored(target))?;
+            hooks!(after_add::<R>(
+                owner,
+                super::graph::Member::Stored(target),
+                db
+            ));
             Ok(joined)
         }
         self.moves.note(1);
         if one_statement::<R::Join>()
-            && R::AFTER_ADD.is_empty()
-            && <R::JoinRel as Relation>::AFTER_ADD.is_empty()
+            && super::graph::one_add::<R>()
+            && super::graph::one_add::<R::JoinRel>()
         {
             return run::<R, E>(self.owner, target, values, db).await;
         }
@@ -3603,10 +3690,11 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            super::graph::before_add::<R>(
+            hooks!(before_add::<R>(
                 owner_row,
                 super::graph::Member::New(super::graph::NewValues::of(&values)),
-            )?;
+                db
+            ));
             let target = insert_in::<R::Target, E>(values, db).await?;
             extend_missing(
                 &mut join,
@@ -3618,7 +3706,11 @@ where
                 ),
             );
             insert_join::<R, E>(owner_row, join, db).await?;
-            super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;
+            hooks!(after_add::<R>(
+                owner_row,
+                super::graph::Member::Stored(&target),
+                db
+            ));
             Ok(target)
         }
         let hops = (to_join, to_target);
@@ -3666,17 +3758,17 @@ where
             use super::graph::Member;
             let targets = ThroughManyOf::<R>::__new(owner);
             // Rails' `destroy(load_target)`. Without a callback nothing asks for the targets.
-            let gone = if R::BEFORE_REMOVE.is_empty() && R::AFTER_REMOVE.is_empty() {
+            let gone = if super::graph::removes_plainly::<R>() {
                 Vec::new()
             } else {
                 targets.related().__in_all(db).await?
             };
             for target in &gone {
-                super::graph::before_remove::<R>(owner, Member::Stored(target))?;
+                hooks!(before_remove::<R>(owner, Member::Stored(target), db));
             }
             let rows = targets.unlink(db, None, Some(Dependent::Delete)).await?;
             for target in &gone {
-                super::graph::after_remove::<R>(owner, Member::Stored(target))?;
+                hooks!(after_remove::<R>(owner, Member::Stored(target), db));
             }
             Ok(rows)
         }
@@ -3727,8 +3819,7 @@ where
         let how = <R as ThroughJoin>::DEPENDENT;
         let (_, to_target) = through_hops::<R>(db.dialect())?;
         let mut gone = 0;
-        if R::BEFORE_REMOVE.is_empty()
-            && R::AFTER_REMOVE.is_empty()
+        if super::graph::removes_plainly::<R>()
             && to_target.to_cols() == <R::Target as Keyed>::KEY_COLUMNS
         {
             for key in keys {
@@ -3817,12 +3908,20 @@ where
             // The record named runs its remove callbacks, linked or not. `clear` is Rails' `delete_all`: it fires
             // none.
             if let Some(gone) = named {
-                super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
+                hooks!(before_remove::<R>(
+                    owner_row,
+                    super::graph::Member::Stored(gone),
+                    db
+                ));
             }
             remove_join_rows::<R::Join, E>(&rows, &hops.0, &hops.1, how, db).await?;
             move_counter::<R, E>(counted, rows.len(), how, db).await?;
             if let Some(gone) = named {
-                super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
+                hooks!(after_remove::<R>(
+                    owner_row,
+                    super::graph::Member::Stored(gone),
+                    db
+                ));
             }
             Ok(rows.len() as u64)
         }
@@ -3907,11 +4006,11 @@ where
         {
             for &at in joining {
                 let target = super::graph::Member::Stored(&targets[at]);
-                super::graph::before_add::<R>(owner_row, target)?;
+                hooks!(before_add::<R>(owner_row, target, db));
                 let join = join_values::<R>(&hops.0, &hops.1, owner, wanted[at].clone());
                 insert_join::<R, E>(owner_row, join, db).await?;
                 let target = super::graph::Member::Stored(&targets[at]);
-                super::graph::after_add::<R>(owner_row, target)?;
+                hooks!(after_add::<R>(owner_row, target, db));
             }
             Ok(())
         }
@@ -3965,7 +4064,11 @@ where
                 leaving_targets::<R, E>(&hops.1, &keys, db).await?
             };
             for target in &gone {
-                super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
+                hooks!(before_remove::<R>(
+                    owner_row,
+                    super::graph::Member::Stored(target),
+                    db
+                ));
             }
             if !keys.is_empty() {
                 // Rails' `delete_records`: the leaving links go in one `DELETE` by key, unless
@@ -3999,7 +4102,11 @@ where
                 }
             }
             for target in &gone {
-                super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
+                hooks!(after_remove::<R>(
+                    owner_row,
+                    super::graph::Member::Stored(target),
+                    db
+                ));
             }
             link_missing::<R, E>(owner_row, hops, owner, targets, &wanted, &joining, db).await?;
             Ok(joining.len() as u64)
@@ -4904,8 +5011,7 @@ where
             // unloaded collection), then one counter UPDATE by the rows deleted.
             if how == Dependent::DeleteAll
                 && (owner_counter::<R>().is_some() || !<R::Target as Model>::COUNTS)
-                && R::BEFORE_REMOVE.is_empty()
-                && R::AFTER_REMOVE.is_empty()
+                && super::graph::removes_plainly::<R>()
             {
                 let ast = ungrouped(member_query::<R>(owner, key, None));
                 let n = crate::write::delete_matching::<R::Target, E>(ast, db).await?;
@@ -5251,13 +5357,18 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            super::graph::before_add::<R>(
+            hooks!(before_add::<R>(
                 owner_row,
                 super::graph::Member::New(super::graph::NewValues::of(&values)),
-            )?;
+                db
+            ));
             let target = insert_in::<R::Target, E>(values, db).await?;
             habtm_link(hops, &key.to_bind(), vec![target.key().to_bind()], db).await?;
-            super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(&target))?;
+            hooks!(after_add::<R>(
+                owner_row,
+                super::graph::Member::Stored(&target),
+                db
+            ));
             Ok(target)
         }
         let key = self.key();
@@ -5298,7 +5409,11 @@ where
             E: Executor,
         {
             for target in targets {
-                super::graph::before_add::<R>(owner_row, super::graph::Member::Stored(target))?;
+                hooks!(before_add::<R>(
+                    owner_row,
+                    super::graph::Member::Stored(target),
+                    db
+                ));
             }
             habtm_link(
                 hops,
@@ -5308,12 +5423,16 @@ where
             )
             .await?;
             for target in targets {
-                super::graph::after_add::<R>(owner_row, super::graph::Member::Stored(target))?;
+                hooks!(after_add::<R>(
+                    owner_row,
+                    super::graph::Member::Stored(target),
+                    db
+                ));
             }
             Ok(())
         }
         let key = self.key();
-        if R::AFTER_ADD.is_empty() {
+        if super::graph::one_add::<R>() {
             return run::<R, E>(self.owner, &hops, &key, targets, db).await;
         }
         in_tx!(db, run::<R, _>; self.owner, &hops, &key, targets)
@@ -5341,7 +5460,7 @@ where
         K: Into<<R::Target as Keyed>::Key>,
     {
         let keys: Vec<<R::Target as Keyed>::Key> = keys.into_iter().map(Into::into).collect();
-        if R::BEFORE_REMOVE.is_empty() && R::AFTER_REMOVE.is_empty() {
+        if super::graph::removes_plainly::<R>() {
             let hops = through_hops::<R>(db.dialect())?;
             let binds = keys.iter().map(SqlType::to_bind).collect();
             return habtm_unlink(&hops, &self.key().to_bind(), binds, db).await;
@@ -5370,7 +5489,11 @@ where
             E: Executor,
         {
             for target in targets {
-                super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
+                hooks!(before_remove::<R>(
+                    owner_row,
+                    super::graph::Member::Stored(target),
+                    db
+                ));
             }
             let n = habtm_unlink(
                 hops,
@@ -5380,12 +5503,16 @@ where
             )
             .await?;
             for target in targets {
-                super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
+                hooks!(after_remove::<R>(
+                    owner_row,
+                    super::graph::Member::Stored(target),
+                    db
+                ));
             }
             Ok(n)
         }
         let key = self.key();
-        if R::BEFORE_REMOVE.is_empty() && R::AFTER_REMOVE.is_empty() {
+        if super::graph::removes_plainly::<R>() {
             return run::<R, E>(self.owner, &hops, &key, targets, db).await;
         }
         in_tx!(db, run::<R, _>; self.owner, &hops, &key, targets)
@@ -5474,21 +5601,29 @@ where
             let leaving: Vec<Bind> = leaving.into_iter().map(|i| had[i].clone()).collect();
             let gone = leaving_targets::<R, E>(&hops.1, &leaving, db).await?;
             for target in &gone {
-                super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
+                hooks!(before_remove::<R>(
+                    owner_row,
+                    super::graph::Member::Stored(target),
+                    db
+                ));
             }
             habtm_unlink(hops, &owner, keys, db).await?;
             for target in &gone {
-                super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
+                hooks!(after_remove::<R>(
+                    owner_row,
+                    super::graph::Member::Stored(target),
+                    db
+                ));
             }
             for &at in &joining {
                 let target = super::graph::Member::Stored(&targets[at]);
-                super::graph::before_add::<R>(owner_row, target)?;
+                hooks!(before_add::<R>(owner_row, target, db));
             }
             let added = joining.iter().map(|&at| wanted[at].clone()).collect();
             habtm_link(hops, &owner, added, db).await?;
             for &at in &joining {
                 let target = super::graph::Member::Stored(&targets[at]);
-                super::graph::after_add::<R>(owner_row, target)?;
+                hooks!(after_add::<R>(owner_row, target, db));
             }
             Ok(joining.len() as u64)
         }

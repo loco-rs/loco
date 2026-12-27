@@ -2136,6 +2136,17 @@ pub(crate) fn reaches(hops: &[Hop], target: &'static str) -> Node {
 /// Reads a row's key at a column.
 pub type KeyFn = fn(&crate::driver::Row, usize) -> Result<Option<Bind>>;
 
+/// Where a collection runs a callback with a database.
+#[doc(hidden)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum CollectionPoint {
+    BeforeAdd = 1,
+    AfterAdd = 2,
+    BeforeRemove = 4,
+    AfterRemove = 8,
+}
+
 /// A `before_add`-style collection callback.
 pub type CollectionHook<S, T> =
     fn(crate::write::Owner<'_, S>, crate::write::Member<'_, T>) -> Result<()>;
@@ -2330,6 +2341,20 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// `after_remove = f`: runs after a record was removed.
     #[doc(hidden)]
     const AFTER_REMOVE: &'static [CollectionHook<Self::Source, Self::Target>] = &[];
+    /// The points that have a callback with a database (`before_add_in = f`): the sum of their
+    /// [`CollectionPoint`]s.
+    #[doc(hidden)]
+    const POINTS_IN: u8 = 0;
+    /// Run the callbacks with a database of `point`, in the order they were written.
+    #[doc(hidden)]
+    fn __collection_in<E: crate::exec::Primary>(
+        _point: CollectionPoint,
+        _owner: crate::write::Owner<'_, Self::Source>,
+        _member: crate::write::Member<'_, Self::Target>,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        std::future::ready(Ok(()))
+    }
     /// What `inverse_of = ..` declared: [`NoInverse`] or [`InverseOf`].
     #[doc(hidden)]
     type Inv: Inverse<Self>;

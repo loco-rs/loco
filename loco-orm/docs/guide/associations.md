@@ -860,7 +860,7 @@ ask of a relation, which is a query; a `Collection` has it ([section 7.1](#71-ca
 | `deprecated` | all | report each use ([associations-loading, section 66](associations-loading.md#66-deprecated-associations-scoping-blocks-and-events)) | `deprecated:` |
 
 There are also `autosave`, `validate`, `nested` and the association callbacks `before_add` / `after_add` /
-`before_remove` / `after_remove`
+`before_remove` / `after_remove`, each also with `_in` for one that gets the database
 ([writes, section 51](writes.md#51-autosave-saving-a-record-with-what-it-owns), [callbacks-and-validations, section 110](callbacks-and-validations.md#110-through-in-a-graph-where-an-autosave-runs-association-callbacks)), `readonly` ([writes, section 119](writes.md#119-rows-that-cannot-be-written-values-that-tidy-themselves-tokens-and-touches-that-wait)), and `presence` and `size(min = n, max = m)` ([callbacks-and-validations, section 120](callbacks-and-validations.md#120-what-loco-orm-refuses-that-rails-refuses)).
 Two Rails options need no counterpart: `class_name` (the type is written in the attribute) and `polymorphic` (the
 `#[polymorphic]` field).

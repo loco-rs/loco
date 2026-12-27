@@ -39,6 +39,21 @@ impl Generator<'_> {
                     <Self as #p::Callbacks>::before_save_in(draft, op, db)
                 }
                 #[inline]
+                fn __validate_in<E: #p::Primary>(
+                    draft: &#p::Draft<'_, Self>,
+                    errors: &mut #p::ValidationErrors,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::validate_in(draft, errors, db)
+                }
+                #[inline]
+                fn __after_validation_in<E: #p::Primary>(
+                    draft: &mut #p::Draft<'_, Self>,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::after_validation_in(draft, db)
+                }
+                #[inline]
                 fn __before_delete(&self) -> #p::Result<()> {
                     <Self as #p::Callbacks>::before_destroy(self)
                 }

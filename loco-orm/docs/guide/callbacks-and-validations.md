@@ -398,6 +398,41 @@ and before anything is written, with `Owner::New` and `Member::New` (a stored re
 (`category.categorizations.size` of the join records a through attach builds) before it is saved, and `Graph::detach(rel, shape)` takes back a
 record that was attached as a create shape and not saved yet (Rails `post.people.delete(built)`).
 
+`before_add_in`, `after_add_in`, `before_remove_in` and `after_remove_in` name an `async fn` that also gets the database, to
+read or write other rows (Rails' `before_add` that does `post.readers.to_a`). They run right after the option of the same name without `_in`:
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::{Member, Op, Owner};
+# #[model(table_name = "readers")]
+# #[belongs_to(post: Post, foreign_key = post_id)]
+# pub struct Reader { pub id: Id<Reader>, pub post_id: Option<Id<Post>> }
+#[model(table_name = "posts")]
+#[has_many(readers: Reader, foreign_key = post_id, before_add_in = seats_left)]
+pub struct Post { pub id: Id<Post>, pub title: Option<String> }
+
+async fn seats_left<E: Primary>(owner: Owner<'_, Post>, _: Member<'_, Reader>, db: &E) -> Result<()> {
+    if let Owner::Stored(post) = owner
+        && post.related(Post::readers).count().on(db).await? >= 2
+    {
+        return Err(Error::aborted::<Post>(Op::Create));
+    }
+    Ok(())
+}
+# #[tokio::main] async fn main() -> Result<()> {
+# let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+# loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?;
+# loco_orm::guide::bookstore::worlds::create_table::<Reader>(&db).await?;
+# let post = Post::new().create().on(&db).await?;
+post.assoc(Post::readers).create(Reader::new()).on(&db).await?;
+post.assoc(Post::readers).create(Reader::new()).on(&db).await?;
+assert!(post.assoc(Post::readers).create(Reader::new()).on(&db).await.is_err());
+# Ok(()) }
+```
+
+What they write is undone with the operation. They always run at the write, so under a new owner of a `Graph` they are told
+`Owner::Stored`, and `build_added`, which has no database, does not run them.
+
 `tests/suite_b/grp_a1_au/au_features.rs` runs this page on SQLite and Postgres (`guide_example` and the checks around it), with the statements as sent snapshotted.
 
 ## 120. What loco-orm refuses that Rails refuses
@@ -744,8 +779,8 @@ graph.save().on(db).await?;
 `before_add` / `after_add` of a nested relation run for each **new** entry, entry by entry, and not for an update or a
 destroy entry. Rails runs them while the attributes are assigned; a graph runs nothing until `save`, so here they run
 inside the save, just before the entry is inserted, with `Member::New(values)`. An `Err` from either aborts the whole
-save and nothing is written (`tests/suite_b/grp_a1_au/ag_nested_callbacks.rs`). A hook is a plain `fn` with no database handle, so a hook
-that loads the target (Rails' `before_add` doing `birds.to_a`) is not expressible.
+save and nothing is written (`tests/suite_b/grp_a1_au/ag_nested_callbacks.rs`). A hook
+that loads the target (Rails' `before_add` doing `birds.to_a`) is a `before_add_in`.
 
 ## 160. Association callbacks on built records, and `after_initialize` with the key
 

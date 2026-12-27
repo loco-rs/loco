@@ -1823,7 +1823,7 @@ impl ChainCore {
 
 /// A `before_validation` / `after_validation` that throws `:abort` makes `valid?` false with no errors, so
 /// `save!` raises `RecordInvalid` ("Validation failed: "), not `RecordNotSaved`.
-fn halted_validation(error: Error) -> Error {
+pub(super) fn halted_validation(error: Error) -> Error {
     match error {
         Error::Aborted { .. } => Error::Validation(ValidationErrors::default()),
         other => other,

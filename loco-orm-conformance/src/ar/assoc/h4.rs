@@ -319,6 +319,7 @@ fn defaulty(query: Query<HBulb>) -> Query<HBulb> {
 /// `Car`: `bulbs` and `awesome_bulbs` of `car.rb`.
 #[model(table_name = "cars")]
 #[has_many(bulbs: HBulb, foreign_key = car_id)]
+#[has_many(loading_bulbs: HLoadingBulb, foreign_key = car_id)]
 #[has_many(awesome_bulbs: HBulb, foreign_key = car_id, scope = |q| q.filter(HBulb::frickinawesome.eq(true)))]
 pub struct HCar {
     pub id: Id<HCar>,
@@ -350,6 +351,35 @@ pub struct HBulb {
     pub color: Option<String>,
 }
 crate::ser_model!(HBulb);
+
+/// `HBulb` with `Bulb.after_validation { |record| record.car.bulbs.load }`, which the test adds.
+#[model(table_name = "bulbs", default_scope = defaulty_loading, callbacks)]
+#[belongs_to(car: HCar)]
+pub struct HLoadingBulb {
+    #[column(name = "ID")]
+    pub id: Id<HLoadingBulb>,
+    pub car_id: Option<Id<HCar>>,
+    #[column(default)]
+    pub name: Option<String>,
+    #[column(default)]
+    pub frickinawesome: bool,
+    pub color: Option<String>,
+}
+crate::ser_model!(HLoadingBulb);
+
+fn defaulty_loading(query: Query<HLoadingBulb>) -> Query<HLoadingBulb> {
+    query.filter(HLoadingBulb::name.eq("defaulty"))
+}
+
+impl Callbacks for HLoadingBulb {
+    async fn after_validation_in<E: Primary>(draft: &mut Draft<'_, Self>, db: &E) -> Result<()> {
+        if let Some(car) = draft.get(Self::car_id) {
+            let car = HCar::find(car).on(db).await?;
+            car.related(HCar::loading_bulbs).all().on(db).await?;
+        }
+        Ok(())
+    }
+}
 
 // ---- FirstPost: a default scope on the join model (`where(id: 1)`) -----------------------------
 

@@ -46,6 +46,17 @@ pub(super) trait Drafted: Send {
         op: Op,
         db: &'a AsPrimary<'a, Erased<'a>>,
     ) -> DynFuture<'a, ()>;
+    /// `validate_in` of the model's `Callbacks`.
+    fn validate_in<'a>(
+        &'a self,
+        errors: &'a mut ValidationErrors,
+        db: &'a AsPrimary<'a, Erased<'a>>,
+    ) -> DynFuture<'a, ()>;
+    /// `after_validation_in` of the model's `Callbacks`.
+    fn after_validation_in<'a>(
+        &'a mut self,
+        db: &'a AsPrimary<'a, Erased<'a>>,
+    ) -> DynFuture<'a, ()>;
     fn defaults<'a>(&'a mut self, db: &'a Erased<'a>) -> DynFuture<'a, ()>;
     fn validate<'a>(
         &'a mut self,
@@ -73,6 +84,19 @@ impl<M: Model> Drafted for ([M; 0], Draft<'_, M>) {
         db: &'a AsPrimary<'a, Erased<'a>>,
     ) -> DynFuture<'a, ()> {
         Box::pin(M::__before_write_in(&mut self.1, op, db))
+    }
+    fn validate_in<'a>(
+        &'a self,
+        errors: &'a mut ValidationErrors,
+        db: &'a AsPrimary<'a, Erased<'a>>,
+    ) -> DynFuture<'a, ()> {
+        Box::pin(M::__validate_in(&self.1, errors, db))
+    }
+    fn after_validation_in<'a>(
+        &'a mut self,
+        db: &'a AsPrimary<'a, Erased<'a>>,
+    ) -> DynFuture<'a, ()> {
+        Box::pin(M::__after_validation_in(&mut self.1, db))
     }
     fn defaults<'a>(&'a mut self, db: &'a Erased<'a>) -> DynFuture<'a, ()> {
         Box::pin(M::__defaults(&mut self.1, db))
