@@ -344,9 +344,10 @@ impl Config {
             let value: serde_yaml::Value = serde_yaml::from_str(&rendered)
                 .map_err(|err| Error::YAMLFile(err, path.display().to_string()))?;
             if let Some(value) = value.get("scheduler").filter(|value| !value.is_null()) {
-                found = Some(match found {
-                    Some(base) => merge_yaml(base, value.clone()),
-                    None => value.clone(),
+                let value = value.clone();
+                found = Some(match found.take() {
+                    None => value,
+                    Some(base) => merge_yaml(base, value),
                 });
             }
         }
