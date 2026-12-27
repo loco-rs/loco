@@ -630,6 +630,15 @@ async fn every_orm_error_maps_to_a_status() {
             StatusCode::BAD_REQUEST,
             "bad_request",
         ),
+        // The app has no validation of the length: its mistake, a 500 as in Rails.
+        (
+            E::ValueTooLong {
+                column: Some("title".into()),
+                message: "x".into(),
+            },
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_server_error",
+        ),
         (
             E::Deadlock,
             StatusCode::INTERNAL_SERVER_ERROR,

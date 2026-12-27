@@ -565,7 +565,8 @@ An `orm::Error` (or `ModelError::Orm` wrapping one) maps the same way: `NotFound
 is 404, a validation failure is the validation response, `UniqueViolation` and
 `Stale` are 409, a callback's `Aborted` is 422, a value the database cannot store
 (`InvalidText`, `UnstorableValue`) is 400, `PasswordQueueFull` is 503, anything
-else 500.
+else 500. A value too long or out of range for its column (`ValueTooLong`,
+`ValueOutOfRange`) is a 500 as in Rails: validate it (`length(maximum = 5)`) to answer 422.
 
 ```rust
 // The 404 is already correct — there is nothing to add.

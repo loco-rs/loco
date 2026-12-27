@@ -273,7 +273,8 @@ struct RefusedWrite<'a> {
 /// write or a failed validation `422` (validation follows `errors.validation_response`,
 /// like every other validation failure), a value the database cannot store (such as a NUL
 /// in text on PostgreSQL) `400`, a full password queue `503` with `Retry-After`, and anything
-/// else a generic `500`. Validation errors the body has yet to list are left in `refused`.
+/// else a generic `500`: a value too long for its column too, as in Rails, for the app lacks a
+/// validation then. Validation errors the body has yet to list are left in `refused`.
 #[cfg(loco_db)]
 fn orm_error_response<'a>(
     err: &'a loco_orm::Error,

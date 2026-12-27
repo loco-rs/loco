@@ -56,6 +56,8 @@ In practice this means: if you `?`-propagate an `std::io::Error`, a failed query
 
 An ORM error (`Orm`, or `Model` wrapping one) has a status by its kind: a missing row (`NotFound`, e.g. from `Post::find` or `.required()`) becomes 404, a unique violation or stale update 409, an aborted change 422, a value the database cannot store (such as a NUL character in a text on PostgreSQL; SQLite stores it) 400, a full password-hashing queue 503, and a model validation failure gets the same response as `Validation`. Every other ORM error is a 500.
 
+Two of these are easy to mix up. A NUL is a 400, because no app takes one: a scanner that sends it to your sign-in form raises no server error. A text that is too long for its column on PostgreSQL (`ValueTooLong`), or a number out of its range (`ValueOutOfRange`), is a 500 as in Rails, because the app lacks a validation. Add one, for example `length(maximum = 5)`, and the client gets a 422 that names the field.
+
 The full variant → status table, including `Validation` (→ 422 by default, from the `validator` crate) and `JsonRejection` (→ axum's own rejection status), is in the [Error model reference](/docs/reference/errors).
 
 A response body that does not serialize is one of these. The log names the type and the reason, and the client gets the plain 500. As in Rails when a view raises, it happens after the handler's work: a row the handler saved stays saved. Where the two belong together, build the response inside the `transaction(..)` block, so that its error rolls the write back:
