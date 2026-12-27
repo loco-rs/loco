@@ -1900,7 +1900,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **create_if_missing**`(db_uri: &str) -> Result<Option<String>>` — Create the database unless it is there (`db prepare`)
 - `fn` **down**`(db: &Db, steps: u32) -> Result<()>` — Roll back the last `steps` migrations
 - `fn` **drop**`(db_uri: &str, environment: &Environment) -> Result<String>` — Drop the database (Rails `db:drop`): `Dropped database 'name'`
-- `fn` **dump**`(db: &Db, path: &Path) -> Result<()> where M: Keyed + DeserializeOwned` — Write every row of `M` to a YAML file, which `seed` loads back unchanged
+- `fn` **dump**`(db: &Db, path: &Path) -> Result<()> where M: Model + DeserializeOwned` — Write every row of `M` to a YAML file, which `seed` loads back unchanged
 - `fn` **dump_schema**`(db: &Db) -> Result<SchemaDump>` — The live schema, to write as loco-orm migration source with
 - `fn` **extract_db_name**`(conn_str: &str) -> Result<&str>` — The database name of a connection string (`postgres://u:p@host/name?x=y` → `name`)
 - `fn` **load_fixtures**`(db: &Db, dir: &Path) -> Result<usize>` — Load the fixture folder `dir` (`tests/fixtures/<table>.yml`, Rails' fixture files) in
@@ -1909,7 +1909,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **redo**`(db: &Db, steps: u32) -> Result<()>` — Roll back the last `steps` migrations and apply them again
 - `fn` **refuse_in_production**`(environment: &Environment, command: &str) -> Result<()>` — Rails' protected environments: a command that destroys data does not run in production
 - `fn` **reset**`(db: &Db) -> Result<()>` — Drop every table, then apply every migration
-- `fn` **seed**`(db: &Db, path: &Path) -> Result<()> where M: Writable + Keyed + DeserializeOwned + NewRow<M>, Db: Writes<M>, Current: Writes<M>` — Load a YAML file (a list of rows) into `M`; [`dump`] writes one
+- `fn` **seed**`(db: &Db, path: &Path) -> Result<()> where M: Writable + DeserializeOwned + NewRow<M>, Db: Writes<M>, Current: Writes<M>` — Load a YAML file (a list of rows) into `M`; [`dump`] writes one
 - `fn` **status**`(db: &Db) -> Result<Vec<Status>>` — Every migration in the code or the database, in version order
 - `fn` **status_table**`(db: &Db) -> Result<String>` — The table `cargo loco db status` prints: `Migrator::status_table`
 - `fn` **truncate**`(db: &Db) -> Result<u64> where Db: Writes<M>, Current: Writes<M>` — Delete every row of `M` with one `DELETE` (no hooks, no callbacks) and say how many
