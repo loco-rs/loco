@@ -2022,6 +2022,26 @@ fn migrations_run_to_a_version_and_one_at_a_time() {
     }
 }
 
+/// As in Rails, `db create` says what it did, and a database that is there is no error.
+#[test]
+fn a_database_is_created_once() {
+    for app in AppCopy::each("create") {
+        for says in ["Created database", "already exists"] {
+            let out = app.command(&["db", "create"]).output().unwrap();
+            let text = String::from_utf8_lossy(&out.stdout);
+            assert_eq!(out.status.code(), Some(0), "{text}");
+            assert!(text.contains(says), "{text}");
+        }
+        for (before, created) in [(None, false), (Some("drop"), true)] {
+            if let Some(command) = before {
+                assert_eq!(app.json(&["db", command]).1, 0);
+            }
+            let (value, code) = app.json(&["db", "create"]);
+            assert_eq!((value["created"].as_bool(), code), (Some(created), 0));
+        }
+    }
+}
+
 /// Before `db prepare`: `routes` needs no database, and `doctor` names the
 /// command that makes one, also in an app with no `Cargo.lock`.
 #[test]

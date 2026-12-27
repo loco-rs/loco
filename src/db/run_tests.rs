@@ -212,6 +212,8 @@ async fn a_rollback_after_the_failure_was_corrected_works() {
 async fn a_rollback_says_when_there_is_less_than_asked() {
     on_both(async |db| {
         up(db, two()).await.unwrap();
+        let lines = rollback(db, two(), Some(0)).await.unwrap();
+        assert_eq!(lines, ["Rolled back nothing: 0 migrations were asked for"]);
         let lines = rollback(db, two(), Some(5)).await.unwrap();
         assert_eq!(
             lines,

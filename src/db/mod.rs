@@ -321,6 +321,12 @@ pub async fn create_if_missing(db_uri: &str) -> Result<Option<String>> {
     }))
 }
 
+/// Rails' line for `db create` when there is nothing to create.
+#[cfg(feature = "cli")]
+pub(crate) fn already_exists(db_uri: &str) -> String {
+    loco_orm::migrate::TaskMessage::AlreadyExists(DbConfig::primary(db_uri).database()).to_string()
+}
+
 /// An error when the URI names a SQLite file that is not there: connecting would create it.
 #[cfg(any(test, feature = "cli"))]
 pub(crate) async fn refuse_missing_file(db_uri: &str) -> Result<()> {
