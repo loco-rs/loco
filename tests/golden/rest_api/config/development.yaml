@@ -7,7 +7,7 @@ logger:
   # Enable pretty backtrace (as RUST_BACKTRACE=1)
   pretty_backtrace: true
   # Log level, options: trace, debug, info, warn or error.
-  level: <%= get_env(name="LOG_LEVEL", default="debug") %>
+  level: <%= get_env(name="LOG_LEVEL", default=get_env(name="RAILS_LOG_LEVEL", default="debug")) %>
   # Define the logging format. options: rails, compact, pretty or json
   # `rails` prints one block per request with its SQL.
   format: rails
@@ -102,7 +102,7 @@ database:
   min_connections: <%= get_env(name="DB_MIN_CONNECTIONS", default="1") %>
   # Maximum number of connections for a pool. One for SQLite: it has a single
   # writer, and a second pooled connection only waits on `busy_timeout`.
-  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="1") %>
+  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default=get_env(name="RAILS_MAX_THREADS", default="1")) %>
   # End each statement with a comment naming the controller and action.
   query_log_tags: true
   # Run migration up when application loaded
@@ -120,7 +120,7 @@ auth:
   session:
     # Signs the session cookie. Production reads SESSION_SECRET and needs at least
     # 32 random characters: `openssl rand -hex 64`.
-    secret: development-only-qvbNsTVtYFsdf4aYmhFuK3loJpJyauagSkuPnVn8haI9v4sN
+    secret: development-only-VlOLEMFSUxEePfO3UfkaJXTAuFHp9haEGvJMHc94vXHN1FFU
     # Where sessions live: `cookie` (the cookie holds the data), or `database` /
     # `redis` for server-side sessions you can revoke, with remember-me.
     store: cookie
@@ -128,7 +128,7 @@ auth:
   jwt:
     # Secret key for token generation and verification. Made for this app, and
     # for development only: production reads JWT_SECRET and refuses this one.
-    secret: DevelopmentOnly/IjsBvf04i0MWKy68bY78Xo3ekUwkezY4wN24dzPwTZJ5JoCH
+    secret: DevelopmentOnly/3WaXY9Mlq0Xm8nNyVl8csG7kWtelSWOtYKyZ4XclAUKYhQfb
     # Token expiration time in seconds
     expiration: 604800 # 7 days
     # Where to read the token from. Omitted => `Authorization: Bearer <token>`.

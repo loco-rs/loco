@@ -100,7 +100,7 @@ database:
   min_connections: <%= get_env(name="DB_MIN_CONNECTIONS", default="1") %>
   # Maximum number of connections for a pool. One for SQLite: it has a single
   # writer, and a second pooled connection only waits on `busy_timeout`.
-  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="1") %>
+  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default=get_env(name="RAILS_MAX_THREADS", default="1")) %>
   # Run migration up when application loaded
   auto_migrate: true
   # Truncate database when application loaded. This is a dangerous operation, make sure that you using this flag only on dev environments or test mode
@@ -116,7 +116,7 @@ auth:
   session:
     # Signs the session cookie. Production reads SESSION_SECRET and needs at least
     # 32 random characters: `openssl rand -hex 64`.
-    secret: test-only-L99HPDQTmZmfYE5T9xEJwaKn2dqFbd20nqgQjW1K6YBjNK6W
+    secret: test-only-iLvq2BFtlqZITJzVlMcm1NZKGWWRcggd9lEgBHxPMgRvcIPe
     # Where sessions live: `cookie` (the cookie holds the data), or `database` /
     # `redis` for server-side sessions you can revoke, with remember-me.
     store: cookie
@@ -125,7 +125,7 @@ auth:
   # JWT authentication
   jwt:
     # Secret key for token generation and verification
-    secret: TestOnlyUvc3XtGca0yXCP3IMGgoyWh5j4tFHRsh5c5h95ZCtjoOM9ps
+    secret: TestOnlyrRmQxKSlSeiNy80fj3bShB2grUVjrkFmf64qVzFZs7QE0NE1
     # Token expiration time in seconds
     expiration: 604800 # 7 days
 
