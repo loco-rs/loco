@@ -32,8 +32,6 @@ type BuildRouter = dyn Fn() -> ScriptResult<Router>;
 #[derive(Clone)]
 pub(super) struct App {
     build: Rc<BuildRouter>,
-    /// What requests ask for, unless they say: the app refuses a host it does not know.
-    host: Rc<str>,
     /// Built by the first request: it runs `before_run` and the initializers.
     router: Rc<RefCell<Option<Router>>>,
     cookies: Rc<RefCell<BTreeMap<String, String>>>,
