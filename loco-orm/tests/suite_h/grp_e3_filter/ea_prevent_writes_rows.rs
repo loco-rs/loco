@@ -34,7 +34,12 @@ fn classifier_ignores_comments_and_their_contents() {
     for sql in READS.iter().chain(&["(SELECT 1)"]) {
         assert!(is_read_statement(sql), "{sql:?} reads");
     }
-    for sql in WRITES {
+    // PostgreSQL's comments nest and SQLite's do not: a write for one of them is no read.
+    let nested = [
+        "/* a /* b */ SELECT */ DELETE FROM ea_pw_rows",
+        "/* a /* b */ DELETE FROM ea_pw_rows -- */ SELECT 1",
+    ];
+    for sql in WRITES.iter().chain(&nested) {
         assert!(!is_read_statement(sql), "{sql:?} writes");
     }
 }
