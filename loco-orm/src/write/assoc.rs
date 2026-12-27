@@ -1299,7 +1299,7 @@ fn counts_on_owner_alone<R: Relation>() -> bool {
 
 /// Let members of `owner`'s collection go by one statement over the association's scope, as Rails' `delete_records` does:
 /// a `DELETE`, or an `update_all` that clears their link. No callback runs, no timestamp moves and no parent is touched; a
-/// lock version moves up, and the counts a child keeps on this owner move down (the relation's own count is the caller's).
+/// lock version moves up, and the count a child keeps on this owner moves down (the relation's own is the caller's).
 /// Answers how many rows it wrote.
 async fn release_members<R, E>(
     owner: &R::Source,
@@ -1314,19 +1314,34 @@ where
     R::Target: Keyed + Writable,
     E: Executor,
 {
-    let ast = ungrouped(member_query::<R>(owner, key, only));
+    // Rails' `where(id: [..])`: `=` for one key, `IN` for several.
+    let ast = match only {
+        Some([one]) => {
+            let mut ast = member_query::<R>(owner, key, None);
+            ast.and_filter(key_filter::<R::Target>(one));
+            ast
+        }
+        only => member_query::<R>(owner, key, only),
+    };
+    let ast = ungrouped(ast);
     let n = if how == Dependent::DeleteAll {
         crate::write::delete_matching::<R::Target, E>(ast, db).await?
     } else {
         let sets = nullify_sets::<R::Target>(&one_hop::<R>());
         clear_columns::<R::Target, E>(ast, sets, db).await?
     };
-    let own = owner_counter::<R>();
-    for column in moved_counters::<R>() {
-        if n > 0 && Some(column) != own {
-            let by = -i64::try_from(n).unwrap_or(i64::MAX);
-            super::counters::bump::<R::Source, E>(column, by, &owner.key(), db).await?;
-        }
+    // One count follows the collection: the one the relation names, else the one its child's `belongs_to` keeps
+    // (Rails `reflection.counter_cache_column`).
+    let column = if owner_counter::<R>().is_some() {
+        None
+    } else {
+        let named = R::COUNTER_CACHE.map(crate::load::RelColumn::name);
+        let kept = moved_counters::<R>();
+        kept.into_iter().find(|c| named.is_none_or(|n| n == *c))
+    };
+    if let (Some(column), true) = (column, n > 0) {
+        let by = -i64::try_from(n).unwrap_or(i64::MAX);
+        super::counters::bump::<R::Source, E>(column, by, &owner.key(), db).await?;
     }
     Ok(n)
 }

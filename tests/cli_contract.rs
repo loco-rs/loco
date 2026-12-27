@@ -323,6 +323,17 @@ fn failures_have_one_shape_and_documented_exit_codes() {
     assert!(String::from_utf8_lossy(&out.stderr).starts_with("error:"));
 }
 
+/// A free port, and on Linux the socket that keeps it for the server a test starts: it never listens, and
+/// the kernel gives the port to nobody else.
+fn held_port() -> (u16, Option<tokio::net::TcpSocket>) {
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_reuseaddr(true).unwrap();
+    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = socket.local_addr().unwrap().port();
+    // Elsewhere a second socket cannot use the port.
+    (port, cfg!(target_os = "linux").then_some(socket))
+}
+
 /// A stop is a success, and a client in the middle of a request does not keep
 /// the process alive.
 #[cfg(unix)]
@@ -330,15 +341,11 @@ fn failures_have_one_shape_and_documented_exit_codes() {
 fn sigterm_stops_the_server_with_status_0() {
     use std::{
         io::{Read, Write},
-        net::{TcpListener, TcpStream},
+        net::TcpStream,
         time::{Duration, Instant},
     };
 
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    let (port, _held) = held_port();
     let dir = scratch().join("sigterm");
     std::fs::create_dir_all(&dir).unwrap();
     let mut server = Command::new(binary())
