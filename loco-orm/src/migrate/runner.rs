@@ -970,7 +970,7 @@ impl<'a> Migrator<'a> {
     /// Create the ledger table unless it is there: PostgreSQL refuses `CREATE TABLE IF NOT
     /// EXISTS` to a role that may not create tables, whether or not there is one to create.
     async fn ensure_ledger(&self, session: &Session) -> Result<()> {
-        session.refuse_unimported().await?;
+        session.refuse_unimported(&self.metadata).await?;
         if !session.has_ledger().await? {
             session
                 .execute(ledger_ddl(&self.ledger, session.dialect))
@@ -1102,7 +1102,7 @@ impl<'a> Migrator<'a> {
         f: impl FnOnce(&BTreeMap<i64, Recorded>) -> Result<T>,
     ) -> Result<T> {
         Self::finish(self.reader().await?, async |s| {
-            s.refuse_unimported().await?;
+            s.refuse_unimported(&self.metadata).await?;
             f(&s.rows_if_any().await?)
         })
         .await
