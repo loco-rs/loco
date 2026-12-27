@@ -1,9 +1,9 @@
 //! What a fixture file writes as text goes into a PostgreSQL column of any type.
-use loco_orm::fixtures::{FixtureFolder, Fixtures};
+use loco_orm::fixtures::{identify, identify_uuid, FixtureFolder, Fixtures};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
-use super::common::pg;
+use super::common::{dbs, pg};
 use super::run;
 
 /// The files of `folder`, each a table, loaded into `db`.
@@ -223,4 +223,182 @@ async fn a_native_enum_of_a_model_takes_its_text() {
     let high = high.first().on(&db).await.unwrap().unwrap();
     assert_eq!(high.before, Some(Priority::Low));
     assert_eq!(high.seen, [Priority::Low, Priority::High]);
+}
+
+#[model(table_name = "joined_posts")]
+#[has_and_belongs_to_many(tags: JoinedTag, join_table = "joined_posts_tags", foreign_key = "post_id", association_foreign_key = "tag_id")]
+pub struct JoinedPost {
+    pub id: Id<JoinedPost>,
+}
+
+#[model(table_name = "joined_tags")]
+pub struct JoinedTag {
+    pub id: Id<JoinedTag>,
+}
+
+const JOINED_FILE: &str = "\
+one: { post: hello, tag: rust, kind: high, kinds: [low, high], token: 7d444840-9dc0-11d1-b245-5ffdce74fad2, \
+seen_on: 2024-02-03, weight: 2, \"a b\": 10.0.0.1 }
+two: { post: hello, tag: orm, kind: null, kinds: null, token: null, seen_on: null, weight: null, \"a b\": null }
+";
+
+fn joined(yaml: &str) -> Fixtures {
+    Fixtures::new()
+        .table::<JoinedPost>("hello: {}\n")
+        .unwrap()
+        .table::<JoinedTag>("rust: {}\norm: {}\n")
+        .unwrap()
+        .join_table(JoinedPost::tags, yaml)
+        .unwrap()
+        .join_source_ref(JoinedPost::tags, "post")
+        .join_target_ref(JoinedPost::tags, "tag")
+}
+
+/// The columns a join table has beside its two keys, which no model describes.
+#[tokio::test]
+async fn a_join_table_takes_the_types_of_its_columns() {
+    let Some(db) = pg("own_fixture_joined").await else {
+        return;
+    };
+    for sql in [
+        "CREATE TYPE joined_kind AS ENUM ('low', 'high')",
+        "CREATE TABLE joined_posts (id bigserial PRIMARY KEY)",
+        "CREATE TABLE joined_tags (id bigserial PRIMARY KEY)",
+        "CREATE TABLE joined_posts_tags (post_id bigint, tag_id bigint, kind joined_kind, \
+         kinds joined_kind[], token uuid, seen_on date, weight numeric, \"a b\" inet, \
+         created_at timestamp)",
+    ] {
+        run(&db, sql).await;
+    }
+    joined(JOINED_FILE).load().on(&db).await.unwrap();
+    let read = "SELECT concat_ws(' ', kind, kinds, token, seen_on, weight, \"a b\", \
+                created_at IS NOT NULL) FROM joined_posts_tags ORDER BY kind";
+    let got = raw::query::<(String,)>(read).all().on(&db).await.unwrap();
+    let got: Vec<&str> = got.iter().map(|(row,)| row.as_str()).collect();
+    assert_eq!(
+        got,
+        [
+            "high {low,high} 7d444840-9dc0-11d1-b245-5ffdce74fad2 2024-02-03 2 10.0.0.1 t",
+            "t",
+        ]
+    );
+    let wrong = joined("one: { post: hello, tag: rust, kind: none }\n");
+    assert!(wrong.load().on(&db).await.is_err());
+}
+
+#[model(table_name = "keyed_books")]
+#[has_and_belongs_to_many(tags: KeyedTag, join_table = "keyed_books_tags", foreign_key = "book_id", association_foreign_key = "tag_id")]
+#[has_and_belongs_to_many(marks: KeyedMark, join_table = "keyed_books_marks", foreign_key = "book_id", association_foreign_key = "mark_id")]
+pub struct KeyedBook {
+    pub id: Id<KeyedBook, Uuid>,
+}
+
+#[model(table_name = "keyed_tags")]
+#[has_and_belongs_to_many(marks: KeyedMark, join_table = "keyed_tags_marks", foreign_key = "tag_id", association_foreign_key = "mark_id")]
+pub struct KeyedTag {
+    pub id: Id<KeyedTag, Uuid>,
+}
+
+#[model(table_name = "keyed_marks")]
+#[has_and_belongs_to_many(tags: KeyedTag, join_table = "keyed_tags_marks", foreign_key = "mark_id", association_foreign_key = "tag_id")]
+pub struct KeyedMark {
+    pub id: Id<KeyedMark, String>,
+}
+
+#[model(table_name = "keyed_notes")]
+#[belongs_to(mark: KeyedMark)]
+pub struct KeyedNote {
+    pub id: Id<KeyedNote>,
+    pub mark_id: Id<KeyedMark, String>,
+}
+
+/// A label is the key of the row it names, as the type of that key.
+#[tokio::test]
+async fn a_label_is_a_uuid_or_a_text_where_the_key_is_one() {
+    for db in dbs("own_fixture_keyed").await {
+        let db = &db;
+        let uuid = if db.dialect() == loco_orm::Dialect::Postgres {
+            "uuid"
+        } else {
+            "char(36)"
+        };
+        for sql in [
+            format!("CREATE TABLE keyed_books (id {uuid} PRIMARY KEY NOT NULL)"),
+            format!("CREATE TABLE keyed_tags (id {uuid} PRIMARY KEY NOT NULL)"),
+            "CREATE TABLE keyed_marks (id varchar PRIMARY KEY NOT NULL)".to_owned(),
+            format!(
+                "CREATE TABLE keyed_books_tags (book_id {uuid} NOT NULL REFERENCES keyed_books, \
+                 tag_id {uuid} NOT NULL REFERENCES keyed_tags)"
+            ),
+            format!(
+                "CREATE TABLE keyed_books_marks (book_id {uuid} NOT NULL REFERENCES keyed_books, \
+                 mark_id varchar NOT NULL REFERENCES keyed_marks)"
+            ),
+            format!(
+                "CREATE TABLE keyed_tags_marks (tag_id {uuid} NOT NULL REFERENCES keyed_tags, \
+                 mark_id varchar NOT NULL REFERENCES keyed_marks)"
+            ),
+            "CREATE TABLE keyed_notes (id bigint PRIMARY KEY, \
+             mark_id varchar NOT NULL REFERENCES keyed_marks)"
+                .to_owned(),
+        ] {
+            run(db, &sql).await;
+        }
+        let (rust, orm) = (identify_uuid("rust"), identify_uuid("orm"));
+        let bold = identify("bold").to_string();
+        let set = Fixtures::new()
+            .table::<KeyedBook>("one: { tags: [rust, orm], marks: bold }\n")
+            .unwrap()
+            .habtm(KeyedBook::tags)
+            .habtm(KeyedBook::marks)
+            .table::<KeyedTag>("rust: {}\norm: {}\n")
+            .unwrap()
+            .table::<KeyedMark>("bold: { tags: [orm] }\nthin: { id: mine, tags: orm }\n")
+            .unwrap()
+            .habtm(KeyedMark::tags)
+            .table::<KeyedNote>("a: { mark: bold }\n")
+            .unwrap()
+            .refer(KeyedNote::mark)
+            .join_table(KeyedTag::marks, "a: { tag: rust, mark: bold }\n")
+            .unwrap()
+            .join_source_ref(KeyedTag::marks, "tag")
+            .join_target_ref(KeyedTag::marks, "mark");
+        let rows = set.table_rows::<KeyedBook>(chrono::Utc::now()).unwrap();
+        let shown = |table: &str| {
+            let (_, rows) = rows.iter().find(|(t, _)| *t == table).unwrap();
+            rows.iter().map(|r| r[0].1.clone()).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            shown("keyed_books_tags"),
+            [rust.to_string(), orm.to_string()]
+        );
+        assert_eq!(shown("keyed_books_marks"), [identify("bold")]);
+
+        set.load().on(db).await.unwrap();
+        let book = KeyedBook::find(Id::new(identify_uuid("one")));
+        let book = book.on(db).await.unwrap();
+        let tags = book.related(KeyedBook::tags).all().on(db).await.unwrap();
+        let mut tags: Vec<_> = tags.iter().map(|t| t.id.into_inner()).collect();
+        tags.sort_unstable();
+        let mut want = [rust, orm];
+        want.sort_unstable();
+        assert_eq!(tags, want);
+        let marks = book.related(KeyedBook::marks).all().on(db).await.unwrap();
+        assert_eq!(
+            marks.iter().map(|m| m.id.to_string()).collect::<Vec<_>>(),
+            [bold.as_str()]
+        );
+        let note = KeyedNote::query().first().on(db).await.unwrap().unwrap();
+        assert_eq!(note.mark_id.to_string(), bold);
+        for (tag, want) in [
+            (rust, vec![bold.clone()]),
+            (orm, vec![bold.clone(), "mine".to_owned()]),
+        ] {
+            let tag = KeyedTag::find(Id::new(tag)).on(db).await.unwrap();
+            let marks = tag.related(KeyedTag::marks).all().on(db).await.unwrap();
+            let mut marks: Vec<_> = marks.iter().map(|m| m.id.to_string()).collect();
+            marks.sort_unstable();
+            assert_eq!(marks, want);
+        }
+    }
 }

@@ -64,6 +64,7 @@ use crate::ast::Statement;
 use crate::error::{Error, Result};
 use crate::exec::{atomically, Dialect, Erased, Executor, Primary};
 use crate::load::{foreign_key_columns, Relation};
+use crate::migrate::reflect::{DbColumn, Reflect};
 use crate::model::{ColumnInfo, Keyed, Model, Morph};
 use crate::render::quote::{ident, ident_list, text};
 use crate::types::{Bind, DbBoolEnum, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
@@ -144,28 +145,31 @@ fn reset_sequence_sql(table: &str, column: &str) -> String {
     )
 }
 
-/// The `created_at` / `updated_at` / `created_on` / `updated_on` columns a join table has.
-async fn join_timestamp_columns(db: Erased<'_>, table: &str) -> Result<Vec<String>> {
-    let sql = match db.dialect() {
-        Dialect::Postgres => format!(
-            "SELECT column_name::text FROM information_schema.columns \
-             WHERE table_schema = current_schema() AND table_name = {}",
-            text(table)
-        ),
-        _ => format!("SELECT name FROM pragma_table_info({})", text(table)),
-    };
-    let mut found = Vec::new();
-    for row in &db.__fetch(plain(&sql)).await? {
-        if let Some(name) = row.get_string(0)?
-            && matches!(
-                name.as_str(),
-                "created_at" | "updated_at" | "created_on" | "updated_on"
-            )
-        {
-            found.push(name);
-        }
+/// The key of the row labelled `label` as a column of type `kind` stores it: [`identify`], or
+/// [`identify_uuid`] for a uuid (Rails' `identify(label, column_type)`).
+fn label_bind(kind: LogicalType, label: &str) -> Bind {
+    match kind {
+        LogicalType::Uuid => Bind::Uuid(identify_uuid(label)),
+        LogicalType::Text => Bind::Text(identify(label).to_string()),
+        _ => Bind::I64(identify(label)),
     }
-    Ok(found)
+}
+
+/// [`label_bind`] as a fixture file would write it.
+fn label_yaml(kind: LogicalType, label: &str) -> Yaml {
+    match kind {
+        LogicalType::Uuid => Yaml::String(identify_uuid(label).to_string()),
+        _ => Yaml::Number(identify(label).into()),
+    }
+}
+
+/// The type of `M`'s primary key; an integer when it has several columns or none.
+fn key_type<M: Model>() -> LogicalType {
+    let mut keys = M::COLUMNS.iter().filter(|c| c.primary_key);
+    match (keys.next(), keys.next()) {
+        (Some(key), None) => key.logical,
+        _ => LogicalType::BigInt,
+    }
 }
 
 /// One part of a composite key, `None` when `text` is no value of the column's type.
@@ -249,9 +253,23 @@ impl std::fmt::Debug for TemplateHook {
 #[derive(Clone, Debug)]
 struct JoinSet {
     table: &'static str,
-    /// `(key in the YAML, column it fills)`: the key's value is a label.
-    refs: Vec<(&'static str, &'static str)>,
+    /// `(key in the YAML, column it fills, type of the key it points at)`: the key's value is a
+    /// label.
+    refs: Vec<(&'static str, &'static str, LogicalType)>,
     rows: Vec<Row>,
+}
+
+/// A key of the YAML that lists labels of a `has_and_belongs_to_many` target.
+#[derive(Clone, Debug)]
+struct InlineList {
+    key: &'static str,
+    join: &'static str,
+    /// `(join column, owner column)`: the owner's key, several for a composite one (Rails' array
+    /// `lhs_key`).
+    owner: Vec<(&'static str, &'static str)>,
+    target: &'static str,
+    /// The type of the target's key.
+    target_type: LogicalType,
 }
 
 /// See [`TableSet::custom_keys`].
@@ -303,15 +321,7 @@ struct TableSet {
     /// `PrimaryKeyError`): `(key in the YAML, target column, target primary key, foreign key,
     /// target model)`. A label under such a key is refused.
     custom_keys: Vec<CustomKey>,
-    /// `has_and_belongs_to_many`: `(key in the YAML, join table, owner column, target column)`.
-    /// `(key in the YAML, join table, [(join column, owner column)], target column)`: the owner
-    /// columns are the owner's key, several for a composite key (Rails' array `lhs_key`).
-    habtm: Vec<(
-        &'static str,
-        &'static str,
-        Vec<(&'static str, &'static str)>,
-        &'static str,
-    )>,
+    habtm: Vec<InlineList>,
     /// `#[polymorphic]`: `(key in the YAML, type column, id column)`.
     morphs: Vec<(&'static str, &'static str, &'static str)>,
     /// Integer enum names: `(column, [(name, stored)])`.
@@ -517,11 +527,10 @@ impl Fixtures {
 
     /// Add the fixture file of the join table of a `has_and_belongs_to_many` `relation`, a table
     /// that has no model (Rails' `categories_posts.yml`): a map of label to a map of column to
-    /// value. The table is the one the relation names (`Post::cats` for `cats_posts`). Columns
-    /// are not checked against a model, so a scalar is written as its YAML type (integer, float,
-    /// boolean, string, null); a key made a label with [`join_source_ref`](Self::join_source_ref)
-    /// or [`join_target_ref`](Self::join_target_ref) is written as [`identify`]. `created_at` /
-    /// `updated_at` / `created_on` / `updated_on` columns the table has are filled with the load
+    /// value. The table is the one the relation names (`Post::cats` for `cats_posts`). A value
+    /// is written as the type its column has in the database; a key made a label with [`join_source_ref`](Self::join_source_ref)
+    /// or [`join_target_ref`](Self::join_target_ref) is written as [`identify`], or
+    /// [`identify_uuid`] for a model whose key is a uuid. `created_at` / `updated_at` / `created_on` / `updated_on` columns the table has are filled with the load
     /// time unless the row gives them. The rows are written after every model table, and
     /// [`clear`](Self::clear) empties the table before the model tables.
     pub fn join_table<R: Relation>(mut self, relation: R, yaml: &str) -> Result<Self> {
@@ -558,7 +567,7 @@ impl Fixtures {
     #[must_use]
     pub fn join_source_ref<R: Relation>(self, relation: R, key: &'static str) -> Self {
         let column = habtm_columns::<R>().0;
-        self.join_ref_to(relation, key, column)
+        self.join_ref_to(relation, key, column, key_type::<R::Source>())
     }
 
     /// [`join_source_ref`](Self::join_source_ref) for the join column that points at the relation's
@@ -566,7 +575,7 @@ impl Fixtures {
     #[must_use]
     pub fn join_target_ref<R: Relation>(self, relation: R, key: &'static str) -> Self {
         let column = habtm_columns::<R>().1;
-        self.join_ref_to(relation, key, column)
+        self.join_ref_to(relation, key, column, key_type::<R::Target>())
     }
 
     #[allow(clippy::panic, reason = "documented call-order contract")]
@@ -575,6 +584,7 @@ impl Fixtures {
         relation: R,
         key: &'static str,
         column: &'static str,
+        kind: LogicalType,
     ) -> Self {
         let table = join_table_of(relation);
         let set = self
@@ -584,7 +594,7 @@ impl Fixtures {
             .find(|j| j.table == table)
             // reason: a builder call-order contract (documented on the method), a programming error in test setup, never request data
             .unwrap_or_else(|| panic!("fixtures: `join_*_ref({table}.{key})` before `join_table`"));
-        set.refs.push((key, column));
+        set.refs.push((key, column, kind));
         self
     }
 
@@ -904,7 +914,7 @@ impl Fixtures {
 
     /// Make the key named like the `has_and_belongs_to_many` `relation` a list of labels of the
     /// target: `projects: [rails, loco]` writes one join row per label, with both ids from
-    /// [`identify`]. Rails' inline habtm fixtures; the join table needs no file of its own. A
+    /// [`identify`], or [`identify_uuid`] for a model whose key is a uuid. Rails' inline habtm fixtures; the join table needs no file of its own. A
     /// `has_many :through` a join model (`has_many :treasures, through: :parrot_treasures`)
     /// takes the same list and fills the join model's table.
     #[must_use]
@@ -937,8 +947,13 @@ impl Fixtures {
             });
         let mut owner = vec![(hops[0].to_col, hops[0].from_col)];
         owner.extend(hops[0].rest.iter().map(|(from, to)| (*to, *from)));
-        set.habtm
-            .push((R::NAME, hops[0].to_table, owner, hops[1].from_col));
+        set.habtm.push(InlineList {
+            key: R::NAME,
+            join: hops[0].to_table,
+            owner,
+            target: hops[1].from_col,
+            target_type: key_type::<R::Target>(),
+        });
         self
     }
 
@@ -977,7 +992,10 @@ impl Fixtures {
 
     /// Every table [`clear`](Self::clear) empties.
     fn cleared_tables(&self) -> Vec<&'static str> {
-        let joins = self.tables.iter().flat_map(|t| t.habtm.iter().map(|h| h.1));
+        let joins = self
+            .tables
+            .iter()
+            .flat_map(|t| t.habtm.iter().map(|h| h.join));
         joins
             .chain(self.joins.iter().map(|j| j.table))
             .chain(self.tables.iter().map(|t| t.table))
@@ -1105,35 +1123,35 @@ impl Fixtures {
         let mut rows = inserts.len();
         // Rails' `insert_fixtures_set`: one multi-row `INSERT` per table.
         let mut statements = group_inserts(inserts, self.chunking, db.dialect())?;
-        let stamps = self.join_stamps(db).await?;
+        let columns = self.join_columns(db).await?;
         for set in &self.tables {
             for row in &set.rows {
-                let joins = set.joins(row, db.dialect(), now, &stamps)?;
+                let joins = set.joins(row, db.dialect(), now, &columns)?;
                 rows += joins.len();
                 statements.extend(joins);
             }
         }
         for set in &self.joins {
-            let extra = join_timestamp_columns(db, set.table).await?;
+            let columns = db.schema().columns(set.table).await?;
             for row in &set.rows {
-                statements.push(set.insert(row, db.dialect(), now, &extra)?);
+                statements.push(set.insert(row, db.dialect(), now, &columns)?);
                 rows += 1;
             }
         }
         Ok((statements, rows))
     }
 
-    /// The timestamp columns of each habtm join table of the fixture tables, by table.
-    async fn join_stamps(&self, db: Erased<'_>) -> Result<BTreeMap<&str, Vec<String>>> {
-        let mut stamps: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    /// The columns of each habtm join table of the fixture tables, by table.
+    async fn join_columns(&self, db: Erased<'_>) -> Result<BTreeMap<&str, Vec<DbColumn>>> {
+        let mut columns: BTreeMap<&str, Vec<DbColumn>> = BTreeMap::new();
         for set in &self.tables {
-            for (_, join, ..) in &set.habtm {
-                if !stamps.contains_key(join) {
-                    stamps.insert(join, join_timestamp_columns(db, join).await?);
+            for InlineList { join, .. } in &set.habtm {
+                if !columns.contains_key(join) {
+                    columns.insert(join, db.schema().columns(join).await?);
                 }
             }
         }
-        Ok(stamps)
+        Ok(columns)
     }
 
     /// The Postgres tail of [`Self::load`]: each serial sequence of a loaded table moved past its ids.
@@ -1170,7 +1188,7 @@ impl Fixtures {
         disable_referential_integrity(db).await?;
         let mut joins: Vec<&str> = Vec::new();
         for set in &self.tables {
-            for (_, join, ..) in &set.habtm {
+            for InlineList { join, .. } in &set.habtm {
                 if !joins.contains(join) {
                     joins.push(join);
                 }
@@ -1814,13 +1832,13 @@ fn scalar_text(value: &Yaml) -> Option<String> {
 }
 
 impl JoinSet {
-    /// One `INSERT` for the row; `stamps` are the timestamp columns the table has.
+    /// One `INSERT` for the row; `columns` are the table's as the database has them.
     fn insert(
         &self,
         row: &Row,
         dialect: Dialect,
         now: Timestamp,
-        stamps: &[String],
+        columns: &[DbColumn],
     ) -> Result<Statement> {
         let at = |detail: String| {
             Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
@@ -1828,55 +1846,41 @@ impl JoinSet {
         let mut names: Vec<String> = Vec::new();
         let mut binds: Vec<Bind> = Vec::new();
         for (key, value) in &row.values {
-            if let Some((_, column)) = self.refs.iter().find(|(name, _)| name == key) {
+            if let Some((_, column, kind)) = self.refs.iter().find(|(name, ..)| name == key) {
                 let label =
                     scalar_text(value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
                 names.push((*column).to_string());
-                binds.push(Bind::I64(identify(&label)));
+                binds.push(label_bind(*kind, &label));
                 continue;
             }
-            let bind = match value {
-                Yaml::Null => Bind::Null(LogicalType::Text),
-                Yaml::Bool(b) => Bind::Bool(*b),
-                Yaml::Number(n) => match (n.as_i64(), n.as_f64()) {
-                    (Some(i), _) => Bind::I64(i),
-                    (None, Some(f)) => Bind::F64(f),
-                    _ => return Err(at(format!("`{key}`: unreadable number"))),
-                },
-                Yaml::String(s) => Bind::Text(s.clone()),
-                _ => return Err(at(format!("`{key}` must be a scalar"))),
+            let Some(column) = columns.iter().find(|c| c.name == *key) else {
+                return Err(Error::Configuration(format!(
+                    "table \"{}\" has no columns named {key:?}.",
+                    self.table
+                )));
             };
+            let bind = bind_of(&folder::info(column), value);
+            binds.push(bind.map_err(|e| at(format!("`{key}`: {e}")))?);
             names.push(key.clone());
-            binds.push(bind);
         }
-        for column in stamps {
-            if !names.contains(column) {
-                names.push(column.clone());
-                binds.push(Bind::Timestamp(now));
-            }
-        }
-        let cols = ident_list(&names);
-        let mut marks = Vec::with_capacity(binds.len());
-        let mut sent = Vec::with_capacity(binds.len());
-        for bind in binds {
-            // As in `render_insert`.
-            if matches!(bind, Bind::Null(_)) {
-                marks.push("NULL".to_owned());
-                continue;
-            }
-            sent.push(bind);
-            marks.push(match dialect {
-                Dialect::Postgres => format!("${}", sent.len()),
-                Dialect::Sqlite => "?".to_owned(),
-            });
-        }
-        let marks = marks.join(", ");
-        let sql = format!(
-            "INSERT INTO {} ({cols}) VALUES ({marks})",
-            ident(self.table)
-        );
-        Ok(Statement::new(sql, sent))
+        Ok(insert_into(self.table, columns, names, binds, now, dialect))
     }
+}
+
+/// The `INSERT` of one join row, the timestamp columns it leaves out filled.
+fn insert_into(
+    table: &str,
+    columns: &[DbColumn],
+    mut names: Vec<String>,
+    mut binds: Vec<Bind>,
+    now: Timestamp,
+    dialect: Dialect,
+) -> Statement {
+    folder::add_stamps(columns, now, &mut names, &mut binds);
+    let cols = ident_list(&names);
+    let (marks, sent) = folder::marks(columns, &names, binds, dialect);
+    let sql = format!("INSERT INTO {} ({cols}) VALUES ({marks})", ident(table));
+    Statement::new(sql, sent)
 }
 
 impl TableSet {
@@ -2032,7 +2036,8 @@ impl TableSet {
             Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
         };
         let mut joins = Vec::new();
-        for (key, join, owner_columns, target_column) in &self.habtm {
+        for list in &self.habtm {
+            let key = list.key;
             let Some(value) = values.remove(key) else {
                 continue;
             };
@@ -2043,17 +2048,17 @@ impl TableSet {
             };
             for target in targets {
                 let mut join_row = vec![(
-                    (*target_column).to_string(),
-                    json_of(&Yaml::Number(identify(&target).into())),
+                    list.target.to_string(),
+                    json_of(&label_yaml(list.target_type, &target)),
                 )];
-                for (join_column, owner_column) in owner_columns {
+                for (join_column, owner_column) in &list.owner {
                     let value = values
                         .get(owner_column)
                         .cloned()
                         .unwrap_or_else(|| Yaml::Number(identify(&row.label).into()));
                     join_row.push(((*join_column).to_string(), json_of(&value)));
                 }
-                joins.push((*join, join_row));
+                joins.push((list.join, join_row));
             }
         }
         Ok(joins)
@@ -2079,12 +2084,7 @@ impl TableSet {
 
     /// The YAML value a label stands for in `column` (see [`id_bind`](Self::id_bind)).
     fn id_yaml(&self, column: &str, label: &str) -> Yaml {
-        match self.columns.iter().find(|c| c.name == column) {
-            Some(c) if c.logical == LogicalType::Uuid => {
-                Yaml::String(identify_uuid(label).to_string())
-            }
-            _ => Yaml::Number(identify(label).into()),
-        }
+        label_yaml(self.type_of(column), label)
     }
 
     /// Rails' `table "parrots" has no columns named "arrr", "foobar".`: every key of every row
@@ -2095,7 +2095,7 @@ impl TableSet {
         for row in &self.rows {
             for key in row.values.keys() {
                 let known = self.columns.iter().any(|c| c.name == key)
-                    || self.habtm.iter().any(|(name, ..)| name == key)
+                    || self.habtm.iter().any(|list| list.key == key)
                     || self.morphs.iter().any(|(name, ..)| name == key)
                     || self.refs.iter().any(|(name, _)| name == key);
                 if !known && !unknown.contains(&key.as_str()) {
@@ -2117,12 +2117,15 @@ impl TableSet {
         )))
     }
 
-    /// The key a label stands for in `column`: `identify(label)`, or its uuid for a uuid column.
+    /// The key a label stands for in `column` (see [`label_bind`]).
     fn id_bind(&self, column: &str, label: &str) -> Bind {
-        match self.columns.iter().find(|c| c.name == column) {
-            Some(c) if c.logical == LogicalType::Uuid => Bind::Uuid(identify_uuid(label)),
-            _ => Bind::I64(identify(label)),
-        }
+        label_bind(self.type_of(column), label)
+    }
+
+    /// The type of `column`; an integer when the model has no such column.
+    fn type_of(&self, column: &str) -> LogicalType {
+        let column = self.columns.iter().find(|c| c.name == column);
+        column.map_or(LogicalType::BigInt, |c| c.logical)
     }
 
     /// The join rows of the row's `habtm` keys.
@@ -2131,10 +2134,13 @@ impl TableSet {
         row: &Row,
         dialect: Dialect,
         now: Timestamp,
-        stamps: &BTreeMap<&str, Vec<String>>,
+        columns: &BTreeMap<&str, Vec<DbColumn>>,
     ) -> Result<Vec<Statement>> {
         let mut out = Vec::new();
-        for (key, join, owner, target) in &self.habtm {
+        for list in &self.habtm {
+            let InlineList {
+                key, join, owner, ..
+            } = list;
             // The owner's key is the one the row was written with: its own `id:` when it gave
             // one (Rails `join[lhs_key] = @row[pk]`, each column of a composite key).
             let owner_binds = owner
@@ -2144,6 +2150,7 @@ impl TableSet {
             let Some(value) = row.values.get(key) else {
                 continue;
             };
+            let columns = columns.get(join).map(Vec::as_slice).unwrap_or_default();
             // Rails (`table_row.rb:194`): a list, or a string split on commas.
             let split: Vec<Yaml>;
             let labels = match value {
@@ -2169,28 +2176,12 @@ impl TableSet {
                         self.table, row.label
                     ))
                 })?;
-                // Timestamp columns the join table happens to have are filled, as Rails does.
-                let extra = stamps.get(join).map(Vec::as_slice).unwrap_or_default();
-                let mut names = String::new();
-                for (column, _) in owner {
-                    let _ = write!(names, "{}, ", ident(column));
-                }
-                let _ = write!(names, "{}", ident(target));
+                let mut names: Vec<String> = owner.iter().map(|(c, _)| (*c).to_string()).collect();
+                names.push(list.target.to_string());
                 let mut binds = owner_binds.clone();
-                binds.push(Bind::I64(identify(&label)));
-                for column in extra {
-                    let _ = write!(names, ", {}", ident(column));
-                    binds.push(Bind::Timestamp(now));
-                }
-                let marks = (1..=binds.len())
-                    .map(|n| match dialect {
-                        Dialect::Postgres => format!("${n}"),
-                        _ => "?".to_string(),
-                    })
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let sql = format!("INSERT INTO {} ({names}) VALUES ({marks})", ident(join));
-                out.push(Statement::new(sql, binds));
+                binds.push(label_bind(list.target_type, &label));
+                // Timestamp columns the join table happens to have are filled, as Rails does.
+                out.push(insert_into(join, columns, names, binds, now, dialect));
             }
         }
         Ok(out)
@@ -2200,7 +2191,7 @@ impl TableSet {
     fn insert(&self, row: &Row, now: Timestamp) -> Result<Insert> {
         let mut given: BTreeMap<&str, Bind> = BTreeMap::new();
         for (key, value) in &row.values {
-            if self.habtm.iter().any(|(name, ..)| name == key) {
+            if self.habtm.iter().any(|list| list.key == key) {
                 continue;
             }
             if let Some((_, type_column, id_column)) =
@@ -2364,8 +2355,11 @@ impl TableSet {
             if given.contains_key(column.name) {
                 continue;
             }
-            if column.primary_key && column.logical == LogicalType::Uuid && pk_width == 1 {
-                given.insert(column.name, Bind::Uuid(identify_uuid(&row.label)));
+            if column.primary_key
+                && matches!(column.logical, LogicalType::Uuid | LogicalType::Text)
+                && pk_width == 1
+            {
+                given.insert(column.name, label_bind(column.logical, &row.label));
             } else if (column.logical == LogicalType::Integer
                 || column.logical == LogicalType::BigInt)
                 && column.primary_key
