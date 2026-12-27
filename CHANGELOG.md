@@ -52,7 +52,11 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 
   | Before | After |
   |---|---|
-  | `db::{entities, get_tables, dump_tables, reset_autoincrement, verify_access, run_app_seed, run_app_dump}` | gone |
+  | `db::dump::<users::ActiveModel>(&ctx.db, "path")` | `db::dump::<User>(&ctx.db, &base.join("users.yaml"))`; the model needs `Deserialize`, not `Serialize` |
+  | `db::get_tables(&db)` | `db.schema().tables()` |
+  | `db::reset_autoincrement(..)` | `db.reset_key_sequence::<User>()` |
+  | `db::verify_access(&db)` | gone: it only asked PostgreSQL whether the user owns a table, so it failed for a user with granted rights and for an empty database. Run a query on the table you need |
+  | `db::{entities, dump_tables, run_app_seed, run_app_dump}` | gone |
   | `db::dump_schema(&ctx, file)` | `db::dump_schema(&db)`, which returns a `SchemaDump`; `render()` gives the text |
   | `db::{connect, converge, migrate, down, reset, status}`, `boot::run_db` with a `Migrator` type | no `Migrator` type; `Db` in place of `DatabaseConnection`; `connect` also takes the app's `Clock` |
   | `boot::RunDbCommand::{Down(u32), Entities, Seed { dump_tables, .. }}` | `Down(Option<u32>)`; `Entities` and `dump_tables` are gone |
@@ -62,7 +66,11 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
   | `CacheError::Database(DbErr)` | holds a `loco_rs::orm::Error` |
   | `validation::{into_db_error, ModelValidationMessage}` | gone; a failed save returns `ModelError::Validation` |
   | `MailerWorker`, `MultiMailerWorker`, `NotificationWorker` | `Job`s without fields, which Loco registers; `build(ctx)` is gone |
-  | `doctor::check_seaorm_cli`, `doctor::Resource::SeaOrmCLI`, the module `cargo_config`, `db::EXTRACT_DB_NAME` | gone |
+  | `doctor::check_seaorm_cli`, `doctor::Resource::SeaOrmCLI`, the module `cargo_config` | gone |
+  | `db::EXTRACT_DB_NAME` | `db::extract_db_name(uri)` |
+  | `Box<dyn Task>` | not possible: `Task::run` is an `async fn`. Register the type in `Hooks::tasks` |
+  | a `match` over `boot::RunDbCommand` or `logger::Format` | both have new variants |
+  | `bgworker::{pg, sqlt, redis}::JobRegistry::run` | takes one more argument, the id of the worker process, or `None` |
   | `controller::monitoring::routes()` | gone: every app has the health checks |
   | `testing::request::boot_test` | the same function in `testing::prelude` |
   | a `Config` built in code | new fields, such as `errors`, `server.hosts` and `logger.filter_parameters` |

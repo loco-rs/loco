@@ -14,6 +14,7 @@
 mod callback_context;
 mod convert_sqlite_values;
 mod cut_short;
+mod dump;
 mod isolation;
 mod key_rotation;
 mod loco_1;

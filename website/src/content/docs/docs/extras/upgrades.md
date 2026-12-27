@@ -987,7 +987,10 @@ impl Hooks for App {
 - `truncate_table(&db, users::Entity)` is `db::truncate::<User>(&db)`, and
   `db::seed` takes the model and a `&Path`. `db::migrate::<Migrator>(&db)`, `reset`,
   `down` and `status` take the app: `db::migrate::<App>(&db)`. `reset_autoincrement`,
-  `dump`, `dump_tables`, `get_tables`, `entities`, `run_app_seed` and `run_app_dump` are gone.
+  `dump_tables`, `get_tables`, `entities`, `run_app_seed` and `run_app_dump` are gone.
+- `db::dump::<users::ActiveModel>(&ctx.db, "path")` in `Hooks::dump` is
+  `db::dump::<User>(&ctx.db, &base.join("users.yaml"))`. It needs `Deserialize` on the
+  model and no `Serialize`.
 - `Hooks::seed` reads `db/seeds/` now: run `mkdir -p db && git mv src/fixtures
   db/seeds`. While YAML files are left in `src/fixtures/`, `cargo loco db seed`
   stops with an error.
