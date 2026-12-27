@@ -108,3 +108,23 @@ fn a_cast_that_keeps_the_value_is_no_change() {
     s.size = Attr::cast(AttributeInput::from("5.1")).unwrap();
     assert!(s.attribute_changed(Signup::size));
 }
+
+#[test]
+fn a_change_is_asked_for_its_two_sides() {
+    let mut s = signup();
+    assert!(!s.attribute_changed_from(Signup::name, "Ann"));
+    s.name = text("Bo");
+    s.note = text("new");
+    assert!(s.attribute_changed_from(Signup::name, "Ann"));
+    assert!(!s.attribute_changed_from(Signup::name, None));
+    assert!(s.attribute_changed_into(Signup::name, "Bo"));
+    assert!(!s.attribute_changed_into(Signup::name, "Ann"));
+    assert!(!s.attribute_changed_into(Signup::color, None));
+    assert!(s.attribute_changed_into(Signup::note, "new"));
+
+    s.changes_applied();
+    assert!(!s.attribute_changed_into(Signup::name, "Bo"));
+    assert!(s.attribute_previously_changed_from(Signup::name, "Ann"));
+    assert!(s.attribute_previously_changed_into(Signup::name, "Bo"));
+    assert!(!s.attribute_previously_changed_into(Signup::name, None));
+}

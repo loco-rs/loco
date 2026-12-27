@@ -237,6 +237,9 @@ impl ValidationError {
         if let ErrorKind::NotANumber { value } = &self.kind {
             out.insert("value".to_owned(), value.clone().into());
         }
+        if let ErrorKind::Confirmation { attribute } = &self.kind {
+            out.insert("attribute".to_owned(), attribute.clone().into());
+        }
         if let Some(value) = &self.value {
             out.insert("value".to_owned(), value.clone());
         }

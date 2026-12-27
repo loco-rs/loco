@@ -4063,8 +4063,8 @@ impl<M: Model, T> Changes<M, T> {
     }
 }
 
-/// What `Changes::set` takes: a settable column and a value, a `#[polymorphic]` reference and its
-/// target, or a decimal column and a [`DecimalInput`](crate::validate::DecimalInput). `W` is an
+/// What `Changes::set` takes: a settable column and a value, a `belongs_to` and the record it points at,
+/// a `#[polymorphic]` reference and its target, or a decimal column and a [`DecimalInput`](crate::validate::DecimalInput). `W` is an
 /// inferred witness; its shapes differ per impl, which keeps the impls apart.
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
@@ -4084,6 +4084,24 @@ where
 {
     fn __change<T>(self, value: V, changes: Changes<C::Model, T>) -> Changes<C::Model, T> {
         changes.put_node(C::NAME, value.set_node())
+    }
+}
+
+/// Rails `post.author = author`: the foreign key of the record it points at.
+impl<'t, R> ChangeKey<R::Source, &'t R::Target, ()> for R
+where
+    R: crate::load::Relation + for<'a> assoc::Assoc<Proxy<'a> = BelongsToOf<'a, R>>,
+    R::Target: Keyed,
+{
+    fn __change<T>(
+        self,
+        target: &'t R::Target,
+        changes: Changes<R::Source, T>,
+    ) -> Changes<R::Source, T> {
+        let sets = assoc::linked_sets::<R>(&assoc::one_hop::<R>(), target);
+        sets.into_iter().fold(changes, |changes, (column, key)| {
+            changes.put_node(column, Node::Bind(key))
+        })
     }
 }
 
@@ -4174,6 +4192,20 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             }
         }
         pending
+    }
+
+    /// A changeset over `record` with the values of a [`Tracked`](tracked::Tracked) one.
+    pub(crate) fn of_tracked(
+        record: M,
+        sets: Vec<(&'static str, Bind)>,
+        forced: Vec<(&'static str, Bind)>,
+    ) -> Self {
+        let mut changes = Self::for_record(record);
+        changes.sets = (sets.into_iter())
+            .map(|(name, bind)| (name, Node::Bind(bind)))
+            .collect();
+        changes.forced = forced;
+        changes
     }
 
     /// The write of a graph: it checked the children it attached with those that are stored.

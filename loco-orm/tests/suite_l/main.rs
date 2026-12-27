@@ -95,6 +95,7 @@ mod stale_delete;
 mod statement_names;
 mod strict_aggregates;
 mod through_annotations;
+mod tracked_change;
 mod tracked_dirty;
 mod tracked_normalize;
 mod unawaited_write;
