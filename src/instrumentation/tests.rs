@@ -451,7 +451,7 @@ async fn development_says_why_a_body_was_refused() {
         let (status, body, _) = serve(&ctx, &Format::Json, request).await;
         assert!(status.is_client_error(), "{status}");
         let body: serde_json::Value = serde_json::from_str(&body).expect("json");
-        assert_eq!(body["error"], "Bad Request");
+        assert_eq!(body["error"], "unprocessable_entity");
         let reason = body["debug"]["exception"].as_str().unwrap_or_default();
         assert_eq!(reason.contains("missing field `title`"), shown, "{body}");
         // An answer the handler chose is not an exception.
@@ -461,6 +461,104 @@ async fn development_says_why_a_body_was_refused() {
         let (_, body, _) = serve(&ctx, &Format::Json, request).await;
         assert!(!body.contains("debug"), "{body}");
     }
+}
+
+/// Whichever extractor refuses a request, the answer has the shape and the name
+/// of its status, and nothing that was sent.
+#[tokio::test]
+async fn a_refused_request_is_answered_in_the_shape_of_an_error() {
+    use crate::controller::views::pagination::PaginationQuery;
+    use axum::{
+        extract::{Form, Multipart, Path, Query},
+        routing::post,
+    };
+
+    const SENT: &str = "zqxsent";
+    let ctx = context(Format::Json, Environment::Production).await;
+    let route = |method| super::instrument(method, Some(RouteInfo::new("some", "some")), None);
+    let router = Router::new()
+        .route(
+            "/loco",
+            route(post(|_: crate::controller::Json<Titled>| async {})),
+        )
+        .route("/axum", route(post(|_: Json<Titled>| async {})))
+        .route("/form", route(post(|_: Form<Titled>| async {})))
+        .route("/form", route(get(|_: Form<Titled>| async {})))
+        .route("/multipart", route(post(|_: Multipart| async {})))
+        .route("/text", route(post(|_: String| async {})))
+        .route("/page", route(get(|_: Query<PaginationQuery>| async {})))
+        .route("/id/{id}", route(get(|_: Path<i64>| async {})))
+        .route(
+            "/own",
+            route(get(|| async {
+                (StatusCode::BAD_REQUEST, "Failed, says the app")
+            })),
+        );
+    let router = crate::controller::scope_requests(router, &ctx).with_state(ctx.clone());
+    let answer = async |method: &str, path: &str, kind: &str, body: Vec<u8>| {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("content-type", kind)
+            .body(Body::from(body))
+            .expect("request");
+        let response = router.clone().oneshot(request).await.expect("response");
+        let status = response.status().as_u16();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        (status, String::from_utf8_lossy(&body).into_owned())
+    };
+
+    let json = "application/json";
+    let form = "application/x-www-form-urlencoded";
+    let deep = format!(
+        r#"{{"title":{}"{SENT}"{}}}"#,
+        "[".repeat(200),
+        "]".repeat(200)
+    );
+    let wrong = format!(r#"{{"title":{{"{SENT}":1}}}}"#);
+    let cases: Vec<(u16, &str, String, &str, Vec<u8>)> = vec![
+        (400, "GET", format!("/page?page_size={SENT}"), "", vec![]),
+        (400, "GET", format!("/id/{SENT}"), "", vec![]),
+        (400, "GET", format!("/form?other={SENT}"), "", vec![]),
+        (400, "POST", "/loco".into(), json, SENT.into()),
+        (400, "POST", "/axum".into(), json, SENT.into()),
+        (400, "POST", "/multipart".into(), json, SENT.into()),
+        (400, "POST", "/text".into(), "text/plain", vec![0xff]),
+        (413, "POST", "/loco".into(), json, vec![b' '; 3_000_000]),
+        (413, "POST", "/axum".into(), json, vec![b' '; 3_000_000]),
+        (413, "POST", "/form".into(), form, vec![b'a'; 3_000_000]),
+        (
+            413,
+            "POST",
+            "/text".into(),
+            "text/plain",
+            vec![b'a'; 3_000_000],
+        ),
+        (415, "POST", "/loco".into(), "text/zqxsent", vec![]),
+        (415, "POST", "/axum".into(), "text/zqxsent", vec![]),
+        (415, "POST", "/form".into(), "text/zqxsent", vec![]),
+        (422, "POST", "/loco".into(), json, wrong.clone().into()),
+        (422, "POST", "/axum".into(), json, wrong.into()),
+        (422, "POST", "/loco".into(), json, deep.into()),
+        (422, "POST", "/form".into(), form, SENT.into()),
+    ];
+    for (status, method, path, kind, body) in cases {
+        let (answered, text) = answer(method, &path, kind, body).await;
+        assert_eq!(answered, status, "{path} {text}");
+        let shown: serde_json::Value = serde_json::from_str(&text).expect(&text);
+        let name = match status {
+            400 => "Bad Request",
+            status => crate::errors::canonical_code(StatusCode::from_u16(status).unwrap()),
+        };
+        assert_eq!(shown["error"], name, "{path} {text}");
+        assert!(!text.contains(SENT), "{path} {text}");
+        let described = status != 400 || path.contains("page_size") || path.contains("/id/");
+        assert_eq!(shown["description"].is_string(), described, "{path} {text}");
+    }
+    let own = answer("GET", "/own", "", vec![]).await;
+    assert_eq!(own, (400, "Failed, says the app".to_string()));
 }
 
 fn get_request(path: &str) -> Request<Body> {

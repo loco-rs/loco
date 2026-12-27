@@ -791,8 +791,8 @@ is the default):
 The same shape answers a failed `#[validate(..)]` rule on a model's write,
 so input rules and model rules look alike to a client. A struct-level
 (`#[validate(schema(..))]`) failure is keyed `base`. A body that cannot be
-parsed at all is not a validation failure: it keeps axum's status and
-`{"error":"Bad Request"}`. In development the reason is in `debug.exception`.
+parsed at all is not a validation failure: it keeps axum's status, with
+`error` and no `errors`. In development the reason is in `debug.exception`.
 
 A rule without a `message` answers in Rails' words (`is too short (minimum is
 3 characters)`, `is invalid`); a custom rule without one, with its code.
