@@ -916,6 +916,11 @@ impl ForeignKeyBuilder {
         fk
     }
 
+    /// The key on these columns, whatever its name and table.
+    fn by_column(table: &str, columns: Vec<String>) -> Self {
+        Self::new(table, columns, "", Vec::new())
+    }
+
     /// The referencing column(s) instead of the inferred ones (Rails `column:`).
     pub fn column(&mut self, columns: impl Columns) -> &mut Self {
         self.def.columns = columns.__columns();
@@ -1005,7 +1010,8 @@ impl ForeignKeyBuilder {
                 keys => keys.iter().map(|key| format!("{stem}_{key}")).collect(),
             };
         }
-        if def.columns.len() != def.ref_columns.len() {
+        // A key found by its name or its column alone names no referenced table.
+        if !def.ref_table.is_empty() && def.columns.len() != def.ref_columns.len() {
             errors.push(format!(
                 "For composite primary keys, specify :column and :primary_key, where :column must \
                  reference all the :primary_key columns from {:?} (table '{}': ({}) for ({}))",
@@ -1880,7 +1886,14 @@ impl TableBuilder {
     #[must_use]
     pub fn index_exists(&self, columns: impl Columns) -> bool {
         let wanted = columns.__columns();
-        self.now().indexes.contains(&wanted)
+        self.now().index_on(&wanted)
+    }
+
+    /// `change_table` only: Rails `t.index_exists?(columns, unique: true)`, an index with
+    /// everything `wanted` gives; see [`TableBuilder::column_exists`].
+    #[must_use]
+    pub fn has_index(&self, wanted: &super::reflect::IndexMatch) -> bool {
+        self.now().indexes.iter().any(|index| wanted.matches(index))
     }
 
     /// `change_table` only: Rails `t.foreign_key_exists?(to_table)`; see
@@ -2274,6 +2287,13 @@ impl TableBuilder {
     /// ".."`), as `Schema::remove_foreign_key_named`; no inverse.
     pub fn remove_foreign_key_named(&mut self, name: &str) -> &mut ForeignKeyBuilder {
         self.push_foreign_key(ForeignKeyBuilder::by_name(&self.name, name), true)
+    }
+
+    /// `change_table` only: remove the foreign key on these columns (Rails `t.remove_foreign_key
+    /// column: ".."`), as `Schema::remove_foreign_key_on`; no inverse.
+    pub fn remove_foreign_key_on(&mut self, columns: impl Columns) -> &mut ForeignKeyBuilder {
+        let fk = ForeignKeyBuilder::by_column(&self.name, columns.__columns());
+        self.push_foreign_key(fk, true)
     }
 
     fn push_foreign_key(&mut self, fk: ForeignKeyBuilder, remove: bool) -> &mut ForeignKeyBuilder {
@@ -3962,7 +3982,7 @@ impl Schema {
     pub fn index_exists(&self, table: &str, columns: impl Columns) -> bool {
         let wanted = columns.__columns();
         self.table_state(table)
-            .is_some_and(|state| state.indexes.contains(&wanted))
+            .is_some_and(|state| state.index_on(&wanted))
     }
 
     /// The table as the live schema has it, with what this migration recorded so far done to it:
@@ -4526,6 +4546,18 @@ impl Schema {
         self.push_foreign_key(ForeignKeyBuilder::by_name(table, name), false)
     }
 
+    /// Remove the foreign key on these columns, whatever it points at (Rails `remove_foreign_key
+    /// table, column: ".."`): no referenced table, so no inverse. One the table does not have is
+    /// `Error::Configuration` unless `if_exists()`.
+    pub fn remove_foreign_key_on(
+        &mut self,
+        table: &str,
+        columns: impl Columns,
+    ) -> &mut ForeignKeyBuilder {
+        let fk = ForeignKeyBuilder::by_column(table, columns.__columns());
+        self.push_foreign_key(fk, false)
+    }
+
     /// Remove a constraint of any kind by its name (Rails `remove_constraint table, name`); no
     /// inverse.
     pub fn remove_constraint(&mut self, table: &str, name: &str) {
@@ -4637,6 +4669,14 @@ impl Schema {
         let mut fk = ForeignKeyBuilder::by_name(table, name);
         fk.legacy_deferrable = self.compat <= Compat::V7_0;
         self.foreign_keys.push(fk);
+        self.items.push(Item::ValidateForeignKey(at));
+    }
+
+    /// `validate_foreign_key table, column: ".."`: the key on these columns.
+    pub fn validate_foreign_key_on(&mut self, table: &str, columns: impl Columns) {
+        let at = self.foreign_keys.len();
+        self.foreign_keys
+            .push(ForeignKeyBuilder::by_column(table, columns.__columns()));
         self.items.push(Item::ValidateForeignKey(at));
     }
 

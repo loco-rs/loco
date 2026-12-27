@@ -21,6 +21,8 @@ use crate::model::{Column, Model};
 use crate::render::reflect::{statement, Reflect as Read};
 use crate::types::{Bind, LogicalType};
 
+pub use super::wanted::{CheckMatch, ColumnMatch, ForeignKeyMatch, IndexMatch};
+
 /// A primary key's column and the sequence behind it (Rails' `pk_and_sequence_for`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PkSequence {
@@ -1930,6 +1932,13 @@ impl SchemaReader<'_> {
         Ok(self.column(table, name).await?.is_some())
     }
 
+    /// Rails' `column_exists?(table, column, type, **options)`: a column with everything `wanted` gives.
+    #[boxed]
+    pub async fn has_column(&self, table: &str, wanted: &ColumnMatch) -> Result<bool> {
+        let column = self.column(table, wanted.name()).await?;
+        Ok(column.is_some_and(|column| wanted.matches(&column)))
+    }
+
     /// The primary key's columns in key order; empty for a table or view without one.
     #[boxed]
     pub async fn primary_key(&self, table: &str) -> Result<Vec<String>> {
@@ -2054,6 +2063,13 @@ impl SchemaReader<'_> {
             .is_empty())
     }
 
+    /// Rails' `index_exists?(table, columns, **options)`: an index with everything `wanted` gives.
+    #[boxed]
+    pub async fn has_index(&self, table: &str, wanted: &IndexMatch) -> Result<bool> {
+        let indexes = self.indexes(table).await?;
+        Ok(indexes.iter().any(|index| wanted.matches(index)))
+    }
+
     /// Rails' `index_name_exists?`.
     #[boxed]
     pub async fn index_name_exists(&self, table: &str, name: &str) -> Result<bool> {
@@ -2094,6 +2110,13 @@ impl SchemaReader<'_> {
             .await?
             .iter()
             .any(|k| k.to_table == to_table))
+    }
+
+    /// Rails' `foreign_key_exists?(from, to, **options)`: a key with everything `wanted` gives.
+    #[boxed]
+    pub async fn has_foreign_key(&self, table: &str, wanted: &ForeignKeyMatch) -> Result<bool> {
+        let keys = self.foreign_keys(table).await?;
+        Ok(keys.iter().any(|key| wanted.matches(key)))
     }
 
     /// Rails' `foreign_key_exists?(from, column: ..)`.
@@ -2200,6 +2223,14 @@ impl SchemaReader<'_> {
             });
         }
         Ok(out)
+    }
+
+    /// Rails' `check_constraint_exists?(table, name: .., validate: ..)`: a check with everything
+    /// `wanted` gives.
+    #[boxed]
+    pub async fn has_check(&self, table: &str, wanted: &CheckMatch) -> Result<bool> {
+        let checks = self.check_constraints(table).await?;
+        Ok(checks.iter().any(|check| wanted.matches(check)))
     }
 
     /// Rails' `check_constraint_exists?(table, name:)`.

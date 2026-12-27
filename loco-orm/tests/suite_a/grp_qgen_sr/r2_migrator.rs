@@ -251,17 +251,17 @@ async fn check_pending() {
         let m = Migrator::new(&db, three());
         let err = m.check_pending().await.unwrap_err();
         assert!(
-            matches!(&err, Error::PendingMigrations { versions } if versions == &[1, 2, 4]),
+            matches!(&err, Error::PendingMigrations { versions, .. } if versions == &[1, 2, 4]),
             "{err:?}"
         );
         assert_eq!(
             err.to_string(),
-            "migrations are pending; run them before continuing: 1 2 4"
+            "migrations are pending; run them before continuing: 1_things 2_extra 4_more"
         );
         m.up_to(2).await.unwrap();
         assert!(matches!(
             m.check_pending().await,
-            Err(Error::PendingMigrations { versions }) if versions == [4]
+            Err(Error::PendingMigrations { versions, .. }) if versions == [4]
         ));
         m.up().await.unwrap();
         m.check_pending().await.unwrap();
@@ -273,7 +273,7 @@ async fn guide_boot(db: &loco_orm::Db, all: Migrations) -> loco_orm::Result<()> 
     use loco_orm::prelude::*;
     match Migrator::new(db, all).check_pending().await {
         Ok(()) => {}
-        Err(Error::PendingMigrations { versions }) => {
+        Err(Error::PendingMigrations { versions, .. }) => {
             eprintln!("run `cargo loco db migrate` first: {versions:?} pending");
         }
         Err(other) => return Err(other),

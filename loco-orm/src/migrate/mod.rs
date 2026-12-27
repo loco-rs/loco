@@ -40,6 +40,7 @@ pub(crate) use schema_cache::{load_schema_file, schema_file_read};
 pub use schema_cache::{CachedIndex, SchemaCache};
 mod schema_migration;
 mod tasks;
+mod wanted;
 
 use std::sync::Arc;
 
@@ -239,7 +240,7 @@ impl Entry {
                 table,
                 TableState {
                     columns: columns.into_iter().map(|c| c.name).collect(),
-                    indexes: indexes.into_iter().map(|i| i.columns).collect(),
+                    indexes,
                     foreign_keys: foreign_keys
                         .iter()
                         .map(|k| live::foreign_key(&k.from_table, k))

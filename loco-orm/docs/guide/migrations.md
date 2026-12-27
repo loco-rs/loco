@@ -334,7 +334,8 @@ is found by its name alone, and so is an exclusion constraint that is given one.
 migrations did not make, or that `execute()` changed, is read from the database first.
 
 With a name alone: `s.remove_foreign_key_named(table, name)`, `s.remove_index_named(table, name)` and, for a constraint of
-any kind, `s.remove_constraint(table, name)`. They have no inverse, as in Rails.
+any kind, `s.remove_constraint(table, name)`. With its columns alone: `s.remove_foreign_key_on(table, columns)` and
+`s.validate_foreign_key_on(table, columns)`. The removals have no inverse, as in Rails.
 
 ```rust
 # use loco_orm::migrate::prelude::*;
@@ -365,7 +366,7 @@ s.change_table("books", |t| {
 `s.change_table("books", |t| …)` gives the same `TableBuilder`, plus `t.remove(name)`,
 `t.rename(from, to)`, `t.remove_index(columns)`, `t.remove_check_constraint(name, sql)`,
 `t.remove_foreign_key(ref_table).column(columns).primary_key(ref_columns)`,
-`t.remove_foreign_key(ref_table)`, `t.remove_foreign_key_named(name)`, `t.remove_index_named(name)`, `t.remove_columns(columns)`,
+`t.remove_foreign_key(ref_table)`, `t.remove_foreign_key_named(name)`, `t.remove_foreign_key_on(columns)`, `t.remove_index_named(name)`, `t.remove_columns(columns)`,
 `t.remove_columns_with(columns, |c| ..)` (reversible), `t.remove_morph(name)`, `t.remove_reference(name,
 table)` (Rails `t.remove_references` / `t.remove_belongs_to`: the foreign key with `.foreign_key(true)`, and the column with every index on it),
 `t.remove_timestamps()` (`updated_at`, then `created_at`; give the options they were added
@@ -416,6 +417,8 @@ one definition and is reversible), `s.rename_column`,
 `s.column_exists(table, c)` / `s.index_exists(table, cols)` outside a block) answer from the
 database being migrated, so a migration can be re-run safely. Inside a block they also
 see the block's own earlier `column`, `remove`, `rename`, `index`, `remove_index`, `timestamps`, `references`, `morph`, `foreign_key` and `check` (and their removals);
+`t.has_index(&IndexMatch::on("email").unique(true))` asks for an index with options (see
+[Reading the schema back](#reading-the-schema-back)).
 Every probe also sees what the migration did earlier (tables made, dropped or renamed;
 columns and indexes added, removed or renamed), as in Rails where each operation runs at
 once. Where there is no database (`Migrator::plan`, `recorded`, catalog replay) that is all they
@@ -742,7 +745,7 @@ migration whatever else is pending, and returns `None` when it is already in tha
 state.
 
 To refuse to start on an old schema, as Rails' `CheckPending` does, call
-`check_pending()` at boot: it is `Error::PendingMigrations { versions }` while a
+`check_pending()` at boot: it is `Error::PendingMigrations { versions, names }` while a
 migration in the code is not applied.
 
 ```rust
@@ -751,7 +754,7 @@ migration in the code is not applied.
 # async fn boot(db: &Db, all: Migrations) -> Result<()> {
 match Migrator::new(db, all).check_pending().await {
     Ok(()) => {}
-    Err(Error::PendingMigrations { versions }) => {
+    Err(Error::PendingMigrations { versions, .. }) => {
         eprintln!("run `cargo loco db migrate` first: {versions:?} pending");
     }
     Err(other) => return Err(other),
@@ -1042,6 +1045,29 @@ assert!(schema.index_exists_of(Post::slug).await?);          // an index on exac
 assert!(!schema.index_exists_of(Post::author_id).await?);
 assert!(schema.foreign_key_exists_of(Post::author_id).await?);
 assert!(schema.index_name_exists("sr_posts", "by_slug").await?);
+# Ok(()) }
+```
+
+Rails' `column_exists?`, `index_exists?`, `foreign_key_exists?` and `check_constraint_exists?` take
+options. Here `has_column`, `has_index`, `has_foreign_key` and `has_check` do, as a value that says what
+to look for; what it does not say is not asked about.
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::raw;
+use loco_orm::reflect::{ColumnMatch, DbColumnType, ForeignKeyMatch, IndexMatch};
+# #[tokio::main]
+# async fn main() -> Result<()> {
+# let db = Db::connect("sqlite::memory:").await?;
+# raw::execute("CREATE TABLE hx_authors (id INTEGER PRIMARY KEY)").run().on(&db).await?;
+# raw::execute("CREATE TABLE hx_posts (id INTEGER PRIMARY KEY, writer_id INTEGER REFERENCES hx_authors(id), slug varchar(80) NOT NULL)").run().on(&db).await?;
+# raw::execute("CREATE UNIQUE INDEX by_slug ON hx_posts (slug)").run().on(&db).await?;
+let schema = db.schema();
+let slug = ColumnMatch::named("slug").ty(DbColumnType::Varchar).limit(80).null(false);
+assert!(schema.has_column("hx_posts", &slug).await?);
+let by_slug = IndexMatch::on("slug").unique(true).name("by_slug");
+assert!(schema.has_index("hx_posts", &by_slug).await?);
+let writer = ForeignKeyMatch::to("hx_authors").column("writer_id");
+assert!(schema.has_foreign_key("hx_posts", &writer).await?);
 # Ok(()) }
 ```
 
@@ -1432,7 +1458,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `sqlite_cast_decimal` | Rails `connection.type_map.lookup(sql_type).cast(value)` for a SQLite `decimal(p, s)` / `numeric(p)` / `number(p, s)` column: the float read as a decimal at the declared scale. |
 | `sqlite_lookup_limit` | Rails `connection.type_map.lookup(sql_type).send(:_limit)` for SQLite: `bigint` is an 8-byte integer; every other integer type reports no limit of its own. |
 | `sqlite_lookup_type` | Rails `connection.type_map.lookup(sql_type).type` for SQLite: `"varchar(255)"` is `"string"`, `"NUMBER(2,8)"` is `"decimal"`. |
-| `structure_load` | Rails `structure_load(filename, extra_flags)`, through the adapter's task. |
+| `structure_load` | Rails `structure_load(filename, extra_flags)`, through the adapter's task; the built-in ones run `structure::load_with`. |
 | `truncate_current` | Rails `truncate_all(environment)`: empty the tables of the current environment's databases. |
 | `type_to_sql` | Rails `connection.type_to_sql(type)`: the column type as `dialect` spells it, with the default precision. |
 | `version_check` | Replace the check `DatabaseTasks::migrate` makes of `VERSION`. |

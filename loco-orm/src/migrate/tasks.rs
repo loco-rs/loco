@@ -499,8 +499,7 @@ fn adapter_name(config: &DbConfig) -> &str {
 }
 
 /// The tasks loco-orm has built in: SQLite and PostgreSQL, over the functions on
-/// [`DatabaseTasks`]. They have no `structure_dump` or `structure_load`: those shell out to the
-/// database's own client in Rails, and loco-orm dumps `schema.rs` instead.
+/// [`DatabaseTasks`] and [`structure`](crate::structure).
 #[derive(Debug)]
 struct BuiltinTask;
 
@@ -519,6 +518,34 @@ impl AdapterTask for BuiltinTask {
     }
     fn collation<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, Option<String>> {
         Box::pin(DatabaseTasks::collation(config))
+    }
+    fn structure_dump<'a>(
+        &'a self,
+        config: &'a DbConfig,
+        filename: &'a str,
+        extra_flags: Option<&'a str>,
+    ) -> TaskFuture<'a, ()> {
+        let options = crate::structure::StructureDump {
+            extra_flags: extra_flags.map(str::to_owned).into_iter().collect(),
+            ..Default::default()
+        };
+        Box::pin(
+            async move { crate::structure::dump(&config.url, Path::new(filename), &options).await },
+        )
+    }
+    fn structure_load<'a>(
+        &'a self,
+        config: &'a DbConfig,
+        filename: &'a str,
+        extra_flags: Option<&'a str>,
+    ) -> TaskFuture<'a, ()> {
+        let options = crate::structure::StructureLoad {
+            extra_flags: extra_flags.map(str::to_owned).into_iter().collect(),
+            ..Default::default()
+        };
+        Box::pin(async move {
+            crate::structure::load_with(&config.url, Path::new(filename), &options).await
+        })
     }
 }
 
@@ -633,7 +660,9 @@ impl DatabaseTasks {
         self.adapter_task(config)?.collation(config).await
     }
 
-    /// Rails `DatabaseTasks.structure_dump(config, filename, extra_flags)`.
+    /// Rails `DatabaseTasks.structure_dump(config, filename, extra_flags)`: the built-in
+    /// tasks run [`structure::dump`](crate::structure::dump), with `extra_flags` as one more
+    /// argument of `pg_dump`.
     #[boxed]
     pub async fn structure_dump(
         &self,
@@ -646,7 +675,9 @@ impl DatabaseTasks {
             .await
     }
 
-    /// Rails `DatabaseTasks.structure_load(config, filename, extra_flags)`.
+    /// Rails `DatabaseTasks.structure_load(config, filename, extra_flags)`: the built-in
+    /// tasks run [`structure::load_with`](crate::structure::load_with), with `extra_flags` as one
+    /// more argument of `psql`.
     #[boxed]
     pub async fn structure_load(
         &self,
