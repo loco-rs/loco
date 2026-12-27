@@ -2499,7 +2499,6 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.may_load(db)?;
         async fn run<R, E>(owner: &R::Source, key: &R::Key, db: &E) -> Result<bool>
         where
             R: Owns,
@@ -2510,6 +2509,7 @@ where
             remove_children::<R, E>(&one_hop::<R>(), &old, R::DEPENDENT, true, db).await?;
             Ok(!old.is_empty())
         }
+        self.may_load(db)?;
         let key = self.key();
         in_tx!(db, run::<R, _>; self.owner, &key)
     }
@@ -4460,12 +4460,11 @@ where
     {
         if self.find_from_target() {
             let stored = self.__in_load(db).await?;
-            return Ok(match stored.get(n) {
-                Some(row) => Some(Entry::Stored(row.clone())),
-                None => {
-                    let built = n - stored.len();
-                    self.built.get(built).cloned().map(Entry::Built)
-                }
+            return Ok(if let Some(row) = stored.get(n) {
+                Some(Entry::Stored(row.clone()))
+            } else {
+                let built = n - stored.len();
+                self.built.get(built).cloned().map(Entry::Built)
             });
         }
         self.may_load(db)?;

@@ -408,8 +408,9 @@ async fn check_environment_of_boot(db: &Db, environment: &Environment) -> Result
     }
 }
 
-/// Drop the database (Rails `db:drop`): `Dropped database 'name'`. Refused in production,
-/// for a database that was last migrated in another environment, and while another session is
+/// Drop the database (Rails `db:drop`): `Dropped database 'name'`.
+///
+/// Refused in production, for a database that was last migrated in another environment, and while another session is
 /// connected to a PostgreSQL database.
 ///
 /// # Errors

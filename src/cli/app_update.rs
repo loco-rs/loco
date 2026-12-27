@@ -96,6 +96,7 @@ pub(super) fn run(command: &AppCommands, flags: OutputArgs) -> Result<Reply, Cli
         let left_out = app_update::main_left_out(&root);
         let mut reply =
             run_files(&root, &plan, mode, &mut prompt).map_err(|e| unanswered(e, *all))?;
+        drop(prompt);
         if let Some(why) = left_out {
             reply.text = format!("{}\n\n{why}", reply.text);
             reply.json["left_out"] = json!([{ "path": "src/bin/main.rs", "reason": why }]);

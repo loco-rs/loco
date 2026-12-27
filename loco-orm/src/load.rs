@@ -2752,11 +2752,14 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
                 return Err(no_owner(db.dialect()));
             };
             let key = linked_value::<I>(owner);
-            let owned = |row: &I::Source| {
+            let of_owner = |row: &I::Source| {
                 key.is_some() && I::source_key(row).map(|key| key.to_bind()) == key
             };
-            let others: Vec<I::Source> =
-                parents.iter().filter(|row| !owned(row)).cloned().collect();
+            let others: Vec<I::Source> = parents
+                .iter()
+                .filter(|row| !of_owner(row))
+                .cloned()
+                .collect();
             let mut theirs = if others.is_empty() {
                 Vec::new()
             } else {
@@ -2765,7 +2768,7 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
             .into_iter();
             let mut out = Vec::with_capacity(parents.len());
             for row in parents {
-                if owned(row) {
+                if of_owner(row) {
                     found_through::<I>(row, owner);
                     out.push(<I::Card as Cardinality>::single(owner.clone()));
                 } else if let Some(theirs) = theirs.next() {
