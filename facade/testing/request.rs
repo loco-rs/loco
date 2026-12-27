@@ -101,8 +101,10 @@ pub fn get_base_url_port(port: i32) -> String {
 
 /// Returns a port number that no other call and no other process gets while this process runs.
 ///
-/// On Linux a socket that never listens keeps the port, and a server can still listen on it. On other
-/// systems the port is only free at the time of the call.
+/// On Linux each call opens a socket that never listens and keeps the port until the process ends. A server
+/// can listen on the port beside it if it sets `SO_REUSEADDR`, as the listeners of tokio and of the standard
+/// library do; one that does not is told that the address is in use. On other systems the port is only
+/// free at the time of the call.
 ///
 /// # Panics
 ///
