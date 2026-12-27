@@ -3,6 +3,7 @@ use loco_rs::prelude::*;
 use super::{comment::Comment, post::Post};
 
 #[model(crate = loco_rs::orm, timestamps)]
+#[has_secure_password(algorithm = argon2id)]
 #[has_many(posts: Post)]
 #[has_many(comments: Comment)]
 pub struct User {

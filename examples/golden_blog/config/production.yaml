@@ -1,0 +1,45 @@
+# A secret or an address has no default: the app does not start without it.
+logger:
+  enable: true
+  level: info
+  format: json
+
+server:
+  port: <%= get_env(name="PORT", default="5150") %>
+  binding: 0.0.0.0
+  host: <%= get_env(name="HOST") %>
+  middlewares: {}
+
+workers:
+  mode: BackgroundAsync
+
+cache:
+  kind: Database
+
+errors:
+  validation_response: unprocessable_entity
+
+database:
+  uri: <%= get_env(name="DATABASE_URL") %>
+  enable_logging: false
+  connect_timeout: 5000
+  idle_timeout: 300000
+  min_connections: 1
+  max_connections: 10
+  auto_migrate: true
+  dangerously_truncate: false
+  dangerously_recreate: false
+
+auth:
+  session:
+    secret: <%= get_env(name="SESSION_SECRET") %>
+
+mailer:
+  smtp:
+    enable: true
+    host: <%= get_env(name="MAILER_HOST") %>
+    port: 587
+    tls: starttls
+    auth:
+      user: <%= get_env(name="MAILER_USER") %>
+      password: <%= get_env(name="MAILER_PASSWORD") %>
