@@ -1335,7 +1335,7 @@ where
     let column = if owner_counter::<R>().is_some() {
         None
     } else {
-        let named = R::COUNTER_CACHE.map(|column| column.name());
+        let named = R::COUNTER_CACHE.map(crate::load::RelColumn::name);
         let kept = moved_counters::<R>();
         kept.into_iter().find(|c| named.is_none_or(|n| n == *c))
     };
