@@ -5094,6 +5094,15 @@ enum Undo {
     Restart,
 }
 
+/// A savepoint's name as SQL: one that is a keyword (`order`) is quoted.
+fn savepoint_sql(name: &str) -> std::borrow::Cow<'_, str> {
+    if name.starts_with("loco_sp_") {
+        name.into()
+    } else {
+        crate::render::quote::bare_column(name).into()
+    }
+}
+
 /// Drop the comments and blanks a statement starts with (`-- note`, `/* hint */`).
 fn without_leading_comments(mut sql: &str) -> &str {
     loop {
@@ -5607,8 +5616,7 @@ impl TxCore {
             .await
     }
 
-    /// A savepoint under a name the caller chose. The name is a plain identifier, so it
-    /// is written without quoting, and it stays out of the `loco_sp_` names the blocks use.
+    /// A savepoint under a name the caller chose. The name is a plain identifier, and it stays out of the `loco_sp_` names the blocks use.
     async fn begin_named(
         self: &Arc<Self>,
         name: &'static str,
@@ -5657,7 +5665,11 @@ impl TxCore {
             let Some(name) = next else {
                 return Ok(());
             };
-            Box::pin(self.traced_execute(tx, self.control(format!("SAVEPOINT {name}")))).await?;
+            Box::pin(self.traced_execute(
+                tx,
+                self.control(format!("SAVEPOINT {}", savepoint_sql(&name))),
+            ))
+            .await?;
             if let Some(block) = lock(&self.blocks).stack.iter_mut().find(|b| b.name == name) {
                 block.sent = true;
             }
@@ -5768,7 +5780,10 @@ impl TxCore {
         match self.undo_plan(name, tx.is_pending()) {
             Undo::Nothing => Ok(()),
             Undo::To(sp) => self
-                .traced_execute(&mut tx, self.control(format!("ROLLBACK TO SAVEPOINT {sp}")))
+                .traced_execute(
+                    &mut tx,
+                    self.control(format!("ROLLBACK TO SAVEPOINT {}", savepoint_sql(&sp))),
+                )
                 .await
                 .map(|_| ()),
             Undo::Restart => {
@@ -6631,7 +6646,7 @@ impl Savepoint<'_> {
             .rfind(|b| b.name == self.name)
             .is_some_and(|b| b.sent && !b.restart);
         if sent {
-            let sql = format!("RELEASE SAVEPOINT {}", self.name);
+            let sql = format!("RELEASE SAVEPOINT {}", savepoint_sql(&self.name));
             self.releasing = true;
             once(self.core.execute_from(plain(sql), true)).await?;
         }
@@ -6762,7 +6777,8 @@ impl Drop for Savepoint<'_> {
             match self.core.undo_plan(&self.name, pending) {
                 Undo::Nothing => {}
                 Undo::To(sp) => {
-                    lock(&self.core.pending).push(format!("ROLLBACK TO SAVEPOINT {sp}"));
+                    lock(&self.core.pending)
+                        .push(format!("ROLLBACK TO SAVEPOINT {}", savepoint_sql(&sp)));
                 }
                 Undo::Restart => {
                     let mut queue = lock(&self.core.pending);
