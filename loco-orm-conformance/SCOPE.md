@@ -10,7 +10,7 @@ a loop, or a string of code), so Rails counts more runs than the manifest has ro
 
 | suite | directory | files | no tests | rows | `port` | `compile-fail` | `na` | `deferred` | `untriaged` |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Active Record | `activerecord/test/cases` | 369 | 1 | 9491 | 8408 | 438 | 645 | 0 | 0 |
+| Active Record | `activerecord/test/cases` | 369 | 1 | 9491 | 8412 | 436 | 643 | 0 | 0 |
 | Active Record with Active Job | `activerecord/test/activejob` | 4 | 0 | 30 | 21 | 0 | 9 | 0 | 0 |
 | Arel | `activerecord/test/cases/arel` | 59 | 0 | 709 | 627 | 17 | 65 | 0 | 0 |
 | Active Model | `activemodel/test/cases` | 58 | 1 | 986 | 909 | 30 | 47 | 0 | 0 |
@@ -32,9 +32,9 @@ neither in the manifest nor in that list.
 
 | status | meaning | rows |
 |---|---|---:|
-| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 9965 |
-| `compile-fail` | Rails fails or coerces at run time; in Rust the code must not compile, and a test checks that | 485 |
-| `na` | not applicable: the test is about something loco-orm does not have by design; it names a reason | 766 |
+| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 9969 |
+| `compile-fail` | Rails fails or coerces at run time; in Rust the code must not compile, and a test checks that | 483 |
+| `na` | not applicable: the test is about something loco-orm does not have by design; it names a reason | 764 |
 | `deferred` | applicable, but waits for the feature it names | 0 |
 | `untriaged` | not looked at yet | 0 |
 
@@ -59,7 +59,7 @@ The reasons for `na` are a closed list, `manifest/reasons.toml`:
 | R14 | Rails framework coupling (I18n, GlobalID, signed ids, encryption) | 43 |
 | R15 | adapter feature outside the supported set | 412 |
 | R16 | deprecated Rails behaviour | 4 |
-| R17 | intentional divergence (needs a decision id) | 25 |
+| R17 | intentional divergence (needs a decision id) | 23 |
 | R18 | object-graph autosave / nested attributes | 3 |
 | R19 | duplicate run of a shared module | 9 |
 

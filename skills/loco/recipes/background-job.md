@@ -81,7 +81,8 @@ impl Job for ResizeJob {
 ```
 
 Keep `Json` arguments to ids and small values; a struct copied into the queue
-goes stale.
+goes stale. Never pass a password or a token: the queue and `cargo loco jobs
+dump` keep the arguments in clear. Pass the record or its id.
 
 Register every job in `src/app.rs` (the generator does this for you):
 

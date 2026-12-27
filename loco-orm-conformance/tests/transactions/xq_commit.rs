@@ -134,6 +134,68 @@ fn in_pool(db: &Db, slot: u64) -> bool {
         .any(|c| c.id == slot)
 }
 
+/// The one connection of a pool, watched from outside (Rails `connection.active?` on the object the test
+/// holds; the pool gives no hold on a slot it dropped).
+enum Watched {
+    /// The write lock its open transaction has on the file: a connection that is closed has none.
+    Sqlite(WriteLock),
+    /// Its backends, looked for on the server.
+    Postgres { server: Db, backends: Vec<i32> },
+}
+
+impl Watched {
+    /// Before the transaction, with the pool's connection open.
+    async fn new(cx: &Cx) -> Self {
+        fifth_title(cx.db()).await;
+        match cx.dialect() {
+            Dialect::Sqlite => Self::Sqlite(WriteLock::on(cx.db()).await),
+            Dialect::Postgres => {
+                let server = cx.second_pool().await;
+                let backends = backends(&server).await;
+                if backends.is_empty() {
+                    panic!("no connection to watch");
+                }
+                Self::Postgres { server, backends }
+            }
+        }
+    }
+
+    /// `connection.active?`, asked for up to two seconds until the answer is no.
+    async fn active(&self) -> bool {
+        for _ in 0..200 {
+            let closed = match self {
+                Self::Sqlite(lock) => {
+                    let closed = lock.take().await;
+                    if closed {
+                        lock.give_back().await;
+                    }
+                    closed
+                }
+                Self::Postgres {
+                    server,
+                    backends: watched,
+                } => {
+                    let now = backends(server).await;
+                    !watched.iter().any(|pid| now.contains(pid))
+                }
+            };
+            if closed {
+                return false;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        true
+    }
+}
+
+/// The server processes of the other connections to the database.
+async fn backends(server: &Db) -> Vec<i32> {
+    let sql = "SELECT pid FROM pg_stat_activity WHERE datname = current_database() \
+               AND backend_type = 'client backend' AND pid <> pg_backend_pid()";
+    let rows = raw::query::<(i32,)>(sql).all().on(server).await.unwrap();
+    rows.into_iter().map(|(pid,)| pid).collect()
+}
+
 /// `topic.update(title: ..)` inside a transaction that is then rolled back (`raise ActiveRecord::Rollback`).
 async fn update_then_roll_back(db: &Db, title: &str) -> Result<()> {
     db.transaction::<_, _, Error>(async |tx| {
@@ -176,11 +238,11 @@ async fn fifth_title(db: &Db) -> Option<String> {
 async fn transactions__test_rollback_dirty_changes_even_with_raise_during_rollback_removes_from_pool(
 ) {
     let cx = Cx::isolated_file(FIXTURES).await;
+    let connection = Watched::new(&cx).await;
     cx.db().fail_next_tx(TxStep::Rollback, "rollback failed");
     let _ = update_then_roll_back(cx.db(), "Rails is broken").await;
     let slot = cx.db().tx_fault_fired(TxStep::Rollback).await;
-    // `assert_not connection.active?` and `assert_not pool.connections.include?(connection)`.
-    check_held("L245", &["refute"], !in_pool(cx.db(), slot));
+    check_held("L245", &["refute"], !connection.active().await);
     check_held("L246", &["refute"], !in_pool(cx.db(), slot));
 }
 
@@ -210,6 +272,7 @@ async fn transactions__test_rollback_dirty_changes_even_with_raise_during_rollba
 #[tokio::test]
 async fn transactions__test_connection_removed_from_pool_when_commit_raises_and_rollback_raises() {
     let cx = Cx::isolated_file(FIXTURES).await;
+    let connection = Watched::new(&cx).await;
     cx.db().fail_next_tx(TxStep::Commit, "commit failed");
     cx.db().fail_next_tx(TxStep::Rollback, "rollback failed");
     let outcome = cx
@@ -219,7 +282,7 @@ async fn transactions__test_connection_removed_from_pool_when_commit_raises_and_
     let slot = cx.db().tx_fault_fired(TxStep::Rollback).await;
     check_held("L279", &["assert_raises"], outcome.is_err());
     check("L288", &message(&outcome));
-    check_held("L289", &["refute"], !in_pool(cx.db(), slot));
+    check_held("L289", &["refute"], !connection.active().await);
     check_held("L290", &["refute"], !in_pool(cx.db(), slot));
     check("L291", &fifth_title(cx.db()).await);
 }
@@ -228,6 +291,7 @@ async fn transactions__test_connection_removed_from_pool_when_commit_raises_and_
 async fn transactions__test_connection_removed_from_pool_when_begin_raises_after_successfully_beginning_a_transaction(
 ) {
     let cx = Cx::isolated_file(FIXTURES).await;
+    let connection = Watched::new(&cx).await;
     // `connection.disable_lazy_transactions!`: the BEGIN goes out before the first write.
     let _ = cx.db().raw_connection();
     cx.db().fail_next_tx(TxStep::Begin, "begin failed");
@@ -235,7 +299,7 @@ async fn transactions__test_connection_removed_from_pool_when_begin_raises_after
     let slot = cx.db().tx_fault_fired(TxStep::Begin).await;
     check_held("L302", &["assert_raises"], outcome.is_err());
     check("L307", &message(&outcome));
-    check_held("L308", &["refute"], !in_pool(cx.db(), slot));
+    check_held("L308", &["refute"], !connection.active().await);
     check_held("L309", &["refute"], !in_pool(cx.db(), slot));
     cx.db().enable_lazy_transactions();
 }
@@ -365,6 +429,17 @@ async fn transactions__test_connection_removed_from_pool_when_thread_killed_in_b
     };
     // The connection is open before the transaction, so the first thing the block waits for is its `BEGIN`.
     fifth_title(&db).await;
+    let connection = match cx.dialect() {
+        Dialect::Sqlite => Watched::new(&cx).await,
+        Dialect::Postgres => {
+            let sql = "SELECT pg_backend_pid()";
+            let (pid,) = raw::query::<(i32,)>(sql).one().on(&db).await.unwrap();
+            Watched::Postgres {
+                server: cx.db().clone(),
+                backends: vec![pid],
+            }
+        }
+    };
     // `connection.disable_lazy_transactions!`
     let _ = db.raw_connection();
     let began = std::cell::Cell::new(false);
@@ -401,8 +476,7 @@ async fn transactions__test_connection_removed_from_pool_when_thread_killed_in_b
         }
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
-    // `assert_not connection.active?` and `assert_not pool.connections.include?(connection)`.
-    check_held("L331", &["refute"], !in_pool(&db, slot));
+    check_held("L331", &["refute"], !connection.active().await);
     check_held("L332", &["refute"], !in_pool(&db, slot));
     db.enable_lazy_transactions();
 }

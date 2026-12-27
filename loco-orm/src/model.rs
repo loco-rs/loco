@@ -3422,6 +3422,23 @@ pub trait Record: Keyed {
         async move { crate::write::delete_record::<Self, E>(&self, db).await }
     }
 
+    /// [`destroy`](Self::destroy) that hands the record back, to ask later whether the row is gone
+    /// (Rails `destroyed?`): after a rollback [`Saved::persisted`](crate::Saved::persisted) is `true` again.
+    fn destroy_saved<E>(
+        self,
+        db: &E,
+    ) -> impl Future<Output = Result<crate::write::dirty::Saved<Self>>> + Send
+    where
+        Self: Writable,
+        E: Executor + Suits<Self::Write>,
+    {
+        async move {
+            crate::write::delete_record::<Self, E>(&self, db).await?;
+            let wrote = crate::write::dirty::Wrote::Destroyed;
+            Ok(crate::write::dirty::Saved::new(self, Vec::new(), wrote).on(db))
+        }
+    }
+
     /// [`destroy`](Self::destroy) with the parent record in hand (Rails `reply.destroy` of a reply
     /// whose `belongs_to :topic, counter_cache: true, touch: true` target is loaded): the counter
     /// goes down silently, and the given parent runs its touch callbacks. By id
@@ -3526,7 +3543,7 @@ pub trait Record: Keyed {
     {
         async move {
             let stored = crate::write::touch_record::<Self, E>(self, Vec::new(), db).await?;
-            Ok(crate::write::touched(self, stored))
+            Ok(crate::write::touched(self, stored).on(db))
         }
     }
 

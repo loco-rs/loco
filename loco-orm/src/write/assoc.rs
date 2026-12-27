@@ -2905,7 +2905,8 @@ where
                 .map(|c| c.name)
                 .zip(stored.__binds().into_iter().map(Some)),
         );
-        Ok(crate::write::dirty::Saved::new(stored, changes))
+        let wrote = crate::write::dirty::Wrote::Updated;
+        Ok(crate::write::dirty::Saved::new(stored, changes, wrote).on(db))
     }
 
     /// `comment.create_post(..)`: insert `new`, point the owner at it and save the owner.

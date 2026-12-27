@@ -59,7 +59,7 @@ use crate::names::Names;
 use crate::query::Projection;
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::validate::{DecimalInput, Number};
-use dirty::{AttributeChange, ColumnRef, Key, Saved};
+use dirty::{AttributeChange, ColumnRef, Key, Saved, Wrote};
 use row::{
     Begun, Create, Creating, Destroys, Edit, KeyedRow, Kind, New, Row, Sets, Update, Updating,
     Values,
@@ -542,7 +542,7 @@ where
     let given = crate::password::settled::<M, _>(given).await?;
     let names: Vec<&'static str> = given.iter().map(|(name, _)| *name).collect();
     let stored = insert::<M, E>(given, db).await?;
-    Ok(saved_of_insert::<M>(&names, stored))
+    Ok(saved_of_insert::<M>(&names, stored).on(db))
 }
 
 /// What an insert of a row given `names` changed (Rails `saved_changes` after `create`).
@@ -566,7 +566,7 @@ pub(crate) fn saved_of_insert<M: Model>(names: &[&'static str], stored: M) -> Sa
             })
             .map(|(c, bind)| (c.name, Some(bind))),
     );
-    Saved::new(stored, changes)
+    Saved::new(stored, changes, Wrote::Created)
 }
 
 /// [`insert`] without the default scope's values: the caller has settled every column
@@ -4160,7 +4160,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             dialect: db.dialect(),
         })?;
         let stored = touch_record_moving(record, Vec::new(), None, self.unsaved(), db).await?;
-        Ok(touched(record, stored))
+        Ok(touched(record, stored).on(db))
     }
 
     /// A changeset over `record` holding what a rolled-back write changed (`Saved::rolled_back`).
@@ -4380,7 +4380,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         E: Executor + Suits<M::Write>,
     {
         let (record, changes) = self.update_flow(db, true).await?;
-        Ok(Saved::new(record, changes))
+        Ok(Saved::new(record, changes, Wrote::Updated).on(db))
     }
 
     /// The digest of a password set here is made now instead of at the write (it takes tens of
@@ -6134,7 +6134,7 @@ pub(crate) fn touched<M: Keyed + Writable>(record: &M, stored: M) -> Saved<M> {
             .map(|c| c.name)
             .zip(stored.__binds().into_iter().map(Some)),
     );
-    Saved::new(stored, changes)
+    Saved::new(stored, changes, Wrote::Touched)
 }
 
 /// [`touch_record_at`] of a record that a pending change makes `pending`.
