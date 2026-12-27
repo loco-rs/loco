@@ -509,10 +509,10 @@ async fn orm_errors_answer_with_their_status() {
     .await;
 }
 
-/// A NUL in a text value: PostgreSQL cannot store it, which is the client's mistake (400);
-/// SQLite can, so the note is created.
+/// A NUL in a text value: PostgreSQL refuses it, a 500 as in Rails and as every value a database
+/// refuses; SQLite can store it, so the note is created.
 #[tokio::test]
-async fn a_nul_in_a_text_value_is_a_bad_request() {
+async fn a_nul_in_a_text_value_is_an_error_of_the_database() {
     on_each_dialect(|test_db| async move {
         let (ctx, server) = boot(&test_db).await;
         let postgres = test_db.uri.starts_with("postgres");
@@ -522,8 +522,15 @@ async fn a_nul_in_a_text_value_is_a_bad_request() {
             .json(&serde_json::json!({"slug": "nul", "title": "one\0two"}))
             .await;
         if postgres {
-            assert_eq!(res.status_code(), StatusCode::BAD_REQUEST);
-            assert_eq!(res.json::<serde_json::Value>()["error"], "bad_request");
+            assert_eq!(res.status_code(), StatusCode::INTERNAL_SERVER_ERROR);
+            // The answer says nothing about the database.
+            assert_eq!(
+                res.json::<serde_json::Value>(),
+                serde_json::json!({
+                    "error": "internal_server_error",
+                    "description": "Internal Server Error",
+                })
+            );
         } else {
             assert_eq!(res.status_code(), StatusCode::CREATED);
             assert_eq!(res.json::<serde_json::Value>()["title"], "one\0two");
@@ -535,7 +542,7 @@ async fn a_nul_in_a_text_value_is_a_bad_request() {
             .json(&serde_json::json!({"slug": "a\0b", "title": ""}))
             .await;
         let expected = if postgres {
-            StatusCode::BAD_REQUEST
+            StatusCode::INTERNAL_SERVER_ERROR
         } else {
             StatusCode::NOT_FOUND
         };
