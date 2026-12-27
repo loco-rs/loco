@@ -222,7 +222,8 @@ Customer::query()
 
 `async |customers| { all.extend(customers); .. }` does not compile: the future would keep `all` borrowed.
 
-`stream(db)` is the other tool: one statement, read row by row, for exports that must not hold rows in memory:
+`stream(db)` is the other tool: one statement, read row by row, for exports that must not hold rows in memory. Call it
+outside a transaction: inside one it reads all rows first, and `find_each` is the better tool there:
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
