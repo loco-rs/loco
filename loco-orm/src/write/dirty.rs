@@ -694,6 +694,7 @@ impl<M: Model> Saved<M> {
     /// assert_eq!(post.current_key(), Some(id));
     /// # Ok(())
     /// # }
+    /// # fn main() {}
     /// ```
     #[must_use]
     pub fn and_then(self, later: Self) -> Self {
