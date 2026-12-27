@@ -10,9 +10,7 @@ error[E0277]: column `loco_orm::col::Col<loco_orm_conformance::ar::assoc::Accoun
  --> tests/ui/associations__belongs_to_associations__test_stale_tracking_doesn_t_care_about_the_type.rs:9:32
   |
 9 |     let _ = Account::new().set(Account::firm_id, "5");
-  |                            --- ^^^^^^^^^^^^^^^^ expected a `loco_orm::Id<loco_orm_conformance::ar::assoc::Company>` value
-  |                            |
-  |                            required by a bound introduced by this call
+  |                                ^^^^^^^^^^^^^^^^ expected a `loco_orm::Id<loco_orm_conformance::ar::assoc::Company>` value
   |
   = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<loco_orm_conformance::ar::assoc::Account, loco_orm_conformance::ar::assoc::account::__names::firm_id, 0, 1>, loco_orm::Id<loco_orm_conformance::ar::assoc::Company>>` is not implemented for `&str`
 help: the trait `loco_orm::expr::Value<X, std::string::String>` is implemented for `&str`

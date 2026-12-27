@@ -7,7 +7,7 @@ error[E0061]: this method takes 1 argument but 0 arguments were supplied
 note: method defined here
   --> $WORKSPACE/loco-orm/src/query.rs
    |
-   |     pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
+   |     pub fn select<P, I>(mut self, projection: P) -> Select<S, P::Output>
    |            ^^^^^^
 help: provide the argument
    |
