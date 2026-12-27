@@ -75,6 +75,8 @@ async fn insert_all__test_insert_all_with_unpersisted_records_triggers_deprecati
 
 #[tokio::test]
 async fn insert_all__test_insert_with_unpersisted_records_triggers_deprecation() {
+    // `books.insert(..)`: a collection has the bulk form only, which Rails' `insert` calls with a list of
+    // one. The deprecation names that form.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mut books = with_unpersisted!(&tx);
@@ -125,6 +127,8 @@ async fn insert_all__test_upsert_all_with_unpersisted_record_triggers_deprecatio
 
 #[tokio::test]
 async fn insert_all__test_upsert_with_unpersisted_record_triggers_deprecation() {
+    // `books.upsert(..)`: a collection has the bulk form only, which Rails' `upsert` calls with a list of
+    // one. The deprecation names that form.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mut books = with_unpersisted!(&tx);

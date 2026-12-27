@@ -13,6 +13,8 @@ async fn notifications(db: &impl Executor) -> i64 {
 
 #[tokio::test]
 async fn suppressor__test_suppresses_create() {
+    // A suppressed write answers `Error::Suppressed`, where Rails' answers true: here there is no record
+    // to give back.
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
     let before = notifications(&tx).await;
@@ -45,6 +47,8 @@ async fn suppressor__test_suppresses_create() {
 
 #[tokio::test]
 async fn suppressor__test_suppresses_update() {
+    // A suppressed write answers `Error::Suppressed`, where Rails' answers true: here there is no stored
+    // record to give back.
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
     let user = RrUser::new()
@@ -157,6 +161,8 @@ async fn suppressor__test_suppresses_validations_on_create() {
 
 #[tokio::test]
 async fn suppressor__test_suppresses_when_nested_multiple_times() {
+    // A suppressed write answers `Error::Suppressed`, where Rails' answers true: here there is no record
+    // to give back.
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
     let before = notifications(&tx).await;

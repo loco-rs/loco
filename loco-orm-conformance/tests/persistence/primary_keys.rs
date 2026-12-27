@@ -154,7 +154,7 @@ async fn primary_keys__test_serial_with_quoted_sequence_name() {
         &col.as_ref()
             .and_then(|c| c.default_expression().map(str::to_owned)),
     );
-    check("L285", &col.is_some_and(|c| c.auto_increment));
+    check("L285", &col.is_some_and(|c| c.serial));
 }
 
 #[tokio::test]
@@ -170,7 +170,7 @@ async fn primary_keys__test_serial_with_unquoted_sequence_name() {
         &col.as_ref()
             .and_then(|c| c.default_expression().map(str::to_owned)),
     );
-    check("L291", &col.is_some_and(|c| c.auto_increment));
+    check("L291", &col.is_some_and(|c| c.serial));
 }
 
 #[tokio::test]

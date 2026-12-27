@@ -207,6 +207,7 @@ async fn validations__association_validation__test_validates_associated_with_cus
 
 #[tokio::test]
 async fn validations__association_validation__test_validates_associated_with_create_context() {
+    // The rule is a call, so `create` does not run it: it is run by hand before, in the create context.
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     // `Reply.validates_associated :topic, on: :create`; `Topic.validates_presence_of :content, on: :create`

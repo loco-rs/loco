@@ -1,9 +1,10 @@
 //! `validations/i18n_generate_message_validation_test.rb`: the default messages (D68.18) are
 //! `ErrorKind::message()`. Rails' translation lookup (`I18n.backend.store_translations`,
-//! locale fallback) is `loco_orm::messages::Messages`, a typed catalog passed explicitly; locale
-//! switching is not built (known gap `i18n-locale`).
+//! is `loco_orm::messages::Messages`, a typed catalog passed explicitly, and `loco_orm::locale::Locales` holds
+//! one for each locale.
 
 use loco_orm::error::{ErrorKind, ValidationErrors};
+use loco_orm::locale::{with_locale_sync, Locales};
 use loco_orm::messages::Messages;
 use loco_orm_conformance::ar::va::VaTopic;
 use loco_orm_conformance::prelude::*;
@@ -133,15 +134,17 @@ async fn validations__i18n_generate_message_validation__test_translation_for_tak
 async fn validations__i18n_generate_message_validation__test_activerecord_attributes_scope_falls_back_to_parent_locale_before_it_falls_back_to_the_errors_namespace(
 ) {
     let _cx = Cx::new(&[]).await;
-    // `store_translations "en", ..title.taken` and `"en-US", errors.messages.taken`, read in
-    // `en-US`: the `en-US` catalogue names `en` as its parent, which it asks for the attribute scope
-    // before it falls back to its own `errors` namespace. `generate_message(:heading, ..)` is a
-    // column of the model here.
+    // `store_translations "en", ..title.taken` and `"en-US", errors.messages.taken`: `en-US` asks its parent
+    // for the attribute scope before it falls back to its own `errors` namespace. `generate_message(:heading, ..)`
+    // is a column of the model here.
     let en =
         Messages::new().attribute_message(VaTopic::title, &ErrorKind::Taken, "custom en message");
-    let en_us = Messages::new()
-        .default_message(&ErrorKind::Taken, "generic en-US fallback")
-        .fallback(en);
+    let en_us = Messages::new().default_message(&ErrorKind::Taken, "generic en-US fallback");
+    let locales = Locales::new()
+        .locale("en", en)
+        .locale("en-US", en_us)
+        .fallback("en-US", "en");
+    let en_us = with_locale_sync("en-US", || locales.current_messages()).unwrap();
     check(
         "L97",
         &en_us.generate_message(VaTopic::title, &ErrorKind::Taken, None, Some("title")),

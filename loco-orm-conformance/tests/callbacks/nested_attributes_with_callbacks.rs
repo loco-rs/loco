@@ -64,23 +64,17 @@ async fn callbacks_not_called(
     params: String,
 ) {
     let params: Vec<AuBirdParams> = serde_json::from_str(&params).unwrap();
-    Graph::of(pirate)
-        .nested(AuPirate::birds_with_add, params)
-        .save()
-        .on(tx)
-        .await
-        .unwrap();
-    let after = AuBird::filter(AuBird::pirate_id.eq(pirate.id))
-        .order(AuBird::id)
-        .all()
-        .on(tx)
-        .await
-        .unwrap();
-    let new_birds: Vec<_> = after
+    let graph = Graph::of(pirate).nested(AuPirate::birds_with_add, params);
+    // `birds_with_add.to_a - @birds`: the records of the target that are none of the two.
+    let targets = graph.targets(AuPirate::birds_with_add);
+    let old: Vec<_> = birds.iter().map(|bird| Some(bird.id.to_string())).collect();
+    let new_birds = targets
         .iter()
-        .filter(|b| !birds.iter().any(|old| old.id == b.id))
-        .collect();
-    check("L107", &new_birds);
+        .filter(|t| !old.contains(&t.key_text()))
+        .count();
+    check("L107", &vec![0; new_birds]);
+    drop(targets);
+    graph.save().on(tx).await.unwrap();
     check("L108", &take_ship_log());
 }
 
@@ -334,6 +328,8 @@ async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_ta
 #[tokio::test]
 async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded_and_callback_loads_target(
 ) {
+    // The assignment is made to a graph, which does not read the collection loaded here: that the callback
+    // finds it loaded is not checked.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;

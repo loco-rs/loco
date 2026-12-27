@@ -19,24 +19,23 @@ async fn primary_keys__test_read_attribute_id() {
     let tx = cx.tx().await;
     // `topic.read_attribute(:id)`; the deprecation assertion (L41) has no counterpart.
     let topic = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
-    check("L45", &topic.key());
+    let Some(loco_orm::types::Bind::I64(id)) =
+        loco_orm::write::tracked::read_attribute(&topic, "id")
+    else {
+        panic!("a topic has an integer key");
+    };
+    check("L45", &id);
 }
 
 #[tokio::test]
 async fn primary_keys__test_read_attribute_with_composite_primary_key() {
-    let cx = Cx::new(&["cpk_books"]).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(&["cpk_books"]).await;
     // `Cpk::Book.new(id: [1, 2]).read_attribute(:id)` is the `id` part of the key; the
-    // deprecation assertion (L57) has no counterpart. The row is stored to read it back.
+    // deprecation assertion (L57) has no counterpart.
     let book = CpkBook::new()
         .set(CpkBook::author_id, 1)
-        .set(CpkBook::id, 2)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let stored = book.reload().on(&tx).await.unwrap();
-    check("L61", &stored.id);
+        .set(CpkBook::id, 2);
+    check("L61", &book.attribute(CpkBook::id));
 }
 
 #[tokio::test]

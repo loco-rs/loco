@@ -206,6 +206,8 @@ async fn insert_all__test_insert_all_and_upsert_all_finds_index_with_inverted_un
 
 #[tokio::test]
 async fn insert_all__test_insert_all_and_upsert_all_with_aliased_attributes() {
+    // `result.columns`: the answer is typed by the column asked for and has no names, so its value is
+    // looked at.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let before = book_count(&tx).await.unwrap();

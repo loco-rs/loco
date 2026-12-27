@@ -134,10 +134,8 @@ async fn inheritance__test_class_with_blank_sti_name() {
         .await
         .unwrap()
         .unwrap();
-    let dup = MiBlankCompany::new()
+    let dup = MiBlankCompany::new_from(&first)
         .set(MiBlankCompany::type_, "  ")
-        .set(MiBlankCompany::firm_id, first.firm_id)
-        .set(MiBlankCompany::name, first.name.clone())
         .create()
         .on(&tx)
         .await
@@ -402,11 +400,10 @@ async fn inheritance__test_inheritance_with_default_scope() {
 
 #[tokio::test]
 async fn inheritance__test_inheritance_new_with_default_class() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(FIXTURES).await;
     check(
         "L282",
-        &class(&Company::new().create().on(&tx).await.unwrap()),
+        &class_of_new(&Company::query().build(Company::new())),
     );
 }
 
@@ -460,18 +457,9 @@ async fn inheritance__test_where_create_bang_with_subclass() {
 async fn inheritance__test_sti_type_from_attributes_disabled_in_non_sti_class() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let phone = ProductType::new()
-        .set(ProductType::name, "Phone")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let saved = ShopProduct::new()
-        .set(ShopProduct::type_id, phone.id)
-        .create()
-        .on(&tx)
-        .await;
-    check("L541", &saved.is_ok());
+    let phone = ProductType::new().set(ProductType::name, "Phone");
+    let product = Graph::create(ShopProduct::new()).belongs_to(ShopProduct::type_, phone);
+    check("L541", &product.save().on(&tx).await.is_ok());
 }
 
 #[tokio::test]
@@ -549,54 +537,37 @@ pub enum DefaultedAny {
     Client(DefaultedClient),
 }
 
-/// `[firm.type, firm.class]` of a `DefaultedCompany` the create wrote.
-fn defaulted(row: DefaultedCompany) -> (Value, Value) {
-    let kind = row.type_.map(|k| loco_orm::__private::DbEnum::as_db(&k));
-    let class = DefaultedAny::from_base(row)
-        .unwrap()
-        .kind()
-        .map_or("Company", |k| loco_orm::__private::DbEnum::as_db(&k));
+/// `[firm.type, firm.class]` of an unsaved company: a value of the base type holds the kind, which says what a find will answer.
+fn defaulted(company: &loco_orm::write::Built<DefaultedCompany>) -> (Value, Value) {
+    let kind = company.read(DefaultedCompany::type_);
+    let kind = kind.map(|k| loco_orm::__private::DbEnum::as_db(&k));
+    let class = kind.as_deref().unwrap_or("Company");
     (json!(kind), json!({ "__class": class }))
 }
 
 #[tokio::test]
 async fn inheritance__test_inheritance_new_with_subclass_as_default() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(FIXTURES).await;
+    let company = |new| defaulted(&DefaultedCompany::query().build(new));
     // `Company.new` without arguments, and with them: the default kind either way.
-    let (ty, class) = defaulted(DefaultedCompany::new().create().on(&tx).await.unwrap());
+    let (ty, class) = company(DefaultedCompany::new());
     check("L550", &ty);
     check("L551", &class);
-    let (ty, class) = defaulted(
-        DefaultedCompany::new()
-            .set(DefaultedCompany::firm_name, "Shri Hans Plastic")
-            .create()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    let named = DefaultedCompany::new().set(DefaultedCompany::firm_name, "Shri Hans Plastic");
+    let (ty, class) = company(named);
     check("L554", &ty);
     check("L555", &class);
     // `Client.new` is a client; `Company.new(type: "Client")` overwrites the default.
-    let (ty, class) = defaulted(
-        DefaultedClient::new()
-            .create()
-            .on(&tx)
-            .await
-            .unwrap()
-            .becomes()
-            .unwrap(),
+    let client = DefaultedClient::query().build(DefaultedClient::new());
+    let kind = client.read(DefaultedClient::type_);
+    let kind = json!(kind.map(|k| loco_orm::__private::DbEnum::as_db(&k)));
+    check("L558", &kind);
+    check(
+        "L559",
+        &json!({ "__class": DefaultedClient::NAME.trim_start_matches("Defaulted") }),
     );
-    check("L558", &ty);
-    check("L559", &class);
-    let (ty, class) = defaulted(
-        DefaultedCompany::new()
-            .set(DefaultedCompany::type_, Some(DefaultedKind::Client))
-            .create()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    let client = DefaultedCompany::new().set(DefaultedCompany::type_, Some(DefaultedKind::Client));
+    let (ty, class) = company(client);
     check("L562", &ty);
     check("L563", &class);
 }
@@ -643,32 +614,27 @@ pub enum StartupAny {
     Empire(Empire),
 }
 
-fn startup(row: StartupCompany) -> (Value, Value) {
-    let kind = row.type_.map(|k| loco_orm::__private::DbEnum::as_db(&k));
-    let class = match StartupAny::from_base(row).unwrap().kind() {
+fn startup(company: &loco_orm::write::Built<StartupCompany>) -> (Value, Value) {
+    let kind = company.read(StartupCompany::type_);
+    let class = match kind {
         None => "Company",
         Some(StartupKind::Startup) => "InheritanceAttributeTest::Startup",
         Some(StartupKind::Empire) => "InheritanceAttributeTest::Empire",
     };
+    let kind = kind.map(|k| loco_orm::__private::DbEnum::as_db(&k));
     (json!(kind), json!({ "__class": class }))
 }
 
 #[tokio::test]
 async fn inheritance__test_inheritance_new_with_subclass_as_default_2() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(FIXTURES).await;
+    let company = |new| startup(&StartupCompany::query().build(new));
     // `attribute :type, :string, default: "..Startup"`: `Company.new` is a startup.
-    let (ty, class) = startup(StartupCompany::new().create().on(&tx).await.unwrap());
+    let (ty, class) = company(StartupCompany::new());
     check("L596", &ty);
     check("L597", &class);
-    let (ty, class) = startup(
-        StartupCompany::new()
-            .set(StartupCompany::type_, Some(StartupKind::Empire))
-            .create()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    let empire = StartupCompany::new().set(StartupCompany::type_, Some(StartupKind::Empire));
+    let (ty, class) = company(empire);
     check("L600", &ty);
     check("L601", &class);
 }

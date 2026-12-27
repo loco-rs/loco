@@ -385,6 +385,7 @@ pub struct WibbleTopic {
 
 #[tokio::test]
 async fn validations__test_numericality_validation_with_mutation() {
+    // The topic is a stored one with the text in its title: a draft hands out no value to change in place.
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let first = WibbleTopic::first().on(&tx).await.unwrap().unwrap();

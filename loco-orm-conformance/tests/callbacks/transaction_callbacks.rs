@@ -1253,6 +1253,8 @@ async fn save_two_new(db: &Db, rollback: bool) -> (Option<i64>, Option<i64>, Res
 
 #[tokio::test]
 async fn transaction_callbacks__test_after_commit_callback_when_raise_should_not_restore_state() {
+    // The records are values, whose ids nothing takes back: L402 and L403 can say no more than L396 and
+    // L398, and L404 that the rows are there.
     let cx = Cx::isolated(FIXTURES).await;
     tx::arm(Plan {
         commit: vec![(None, Act::Raise("boom"))],

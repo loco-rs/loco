@@ -368,9 +368,9 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_pa
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     let toy1 = LtToy::find(Id::new(1)).on(&tx).await.unwrap();
-    let old_pet = LtPet::find(toy1.pet_id.unwrap()).on(&tx).await.unwrap();
+    let old_pet = toy1.related(LtToy::pet).sole().on(&tx).await.unwrap();
     let toy2 = LtToy::find(Id::new(2)).on(&tx).await.unwrap();
-    let new_pet = LtPet::find(toy2.pet_id.unwrap()).on(&tx).await.unwrap();
+    let new_pet = toy2.related(LtToy::pet).sole().on(&tx).await.unwrap();
     let time = earlier();
     let old_pet = old_pet
         .change()
@@ -387,7 +387,7 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_pa
         .await
         .unwrap();
     toy1.change()
-        .set(LtToy::pet_id, Some(new_pet.pet_id))
+        .set(LtToy::pet, &new_pet)
         .update()
         .on(&tx)
         .await
@@ -496,7 +496,7 @@ async fn timestamp__test_clearing_association_touches_the_old_record() {
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     let toy = LtToy::find(Id::new(1)).on(&tx).await.unwrap();
-    let pet = LtPet::find(toy.pet_id.unwrap()).on(&tx).await.unwrap();
+    let pet = toy.related(LtToy::pet).sole().on(&tx).await.unwrap();
     let time = earlier();
     let pet = pet
         .change()
@@ -505,6 +505,7 @@ async fn timestamp__test_clearing_association_touches_the_old_record() {
         .on(&tx)
         .await
         .unwrap();
+    // `toy.pet = nil`: the key says it.
     toy.change()
         .set(LtToy::pet_id, None)
         .update()

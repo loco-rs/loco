@@ -819,7 +819,8 @@ async fn persistence__test_decrement_attribute_by() {
 }
 
 /// `travel(1.second) { topic.increment!(:replies_count, by, touch: true) }`; `touch: :written_on` when
-/// the fourth key, the `written_on` assertion, is there.
+/// the fourth key, the `written_on` assertion, is there. `increment!` of a record has no `touch` here: it is the counter
+/// update that Rails' `increment!` sends.
 async fn touch_counts(keys: [&str; 3], written_on: Option<&str>, by: i64) {
     let cx = Cx::travelling(FIXTURES).await;
     let tx = cx.tx().await;
@@ -1190,7 +1191,7 @@ async fn persistence__test_update_attribute_2() {
 }
 
 /// `t = Topic.first; t.update_attribute(:title, "super_title")`
-async fn update_attribute_with_one_updated(keys: [&str; 2], clean: [(&str, &str); 3]) {
+async fn update_attribute_with_one_updated(keys: [&str; 2], clean: [&str; 3]) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let updated = Topic::first()
@@ -1206,37 +1207,24 @@ async fn update_attribute_with_one_updated(keys: [&str; 2], clean: [(&str, &str)
         .await
         .unwrap();
     check(keys[0], &updated.title);
-    // `changed?`, `title_changed?`, `title_change`
-    for (key, kind) in clean {
-        unchecked(key, &[kind], "a stored record holds no pending change");
-    }
+    let updated = loco_orm::write::tracked::Tracked::new(updated);
+    check(clean[0], &updated.changed());
+    check(clean[1], &updated.attribute_changed(Topic::title));
+    check(
+        clean[2],
+        &updated.attribute_change(Topic::title).map(|_| "a change"),
+    );
     check(keys[1], &updated.reload().on(&tx).await.map(|t| t.title));
 }
 
 #[tokio::test]
 async fn persistence__test_update_attribute_with_one_updated() {
-    update_attribute_with_one_updated(
-        ["L1071", "L1077"],
-        [
-            ("L1072", "refute"),
-            ("L1073", "refute"),
-            ("L1074", "assert_nil"),
-        ],
-    )
-    .await;
+    update_attribute_with_one_updated(["L1071", "L1077"], ["L1072", "L1073", "L1074"]).await;
 }
 
 #[tokio::test]
 async fn persistence__test_update_attribute_with_one_updated_2() {
-    update_attribute_with_one_updated(
-        ["L1114", "L1120"],
-        [
-            ("L1115", "refute"),
-            ("L1116", "refute"),
-            ("L1117", "assert_nil"),
-        ],
-    )
-    .await;
+    update_attribute_with_one_updated(["L1114", "L1120"], ["L1115", "L1116", "L1117"]).await;
 }
 
 #[tokio::test]
@@ -2020,8 +2008,8 @@ async fn persistence__test_query_constraints_list_equals_to_composite_primary_ke
     check("L1766", &CpkBook::query_constraints_list());
 }
 
-/// `Topic.find(1)`, `delete`, then `Topic.find` raises. `delete` consumes the record, so
-/// "returns self" is the row as it stood and `frozen?` holds by construction.
+/// `Topic.find(1)`, `delete`, then `Topic.find` raises. `delete` takes the record and answers nothing, so what is compared
+/// for "returns self" is the row as it stood before; that the call returns it is not checked.
 async fn delete_returns_the_row_and_removes_it(keys: [&str; 3], destroy: bool) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -2178,7 +2166,7 @@ async fn persistence__test_save_with_duping_of_destroyed_object() {
         .await
         .unwrap();
     check("L722", &row_exists(&tx, copy.id).await);
-    // `destroyed?` of the copy: it was never deleted, its row exists (L722).
+    // `destroyed?` of the copy: a record does not say so itself (D6282); its row is there, as for L722.
     check("L723", &row_exists(&tx, copy.id).await);
 }
 
@@ -2232,6 +2220,7 @@ async fn persistence__test_update_all() {
 
 #[tokio::test]
 async fn persistence__test_update_column_should_not_use_setter_method() {
+    // The test's `salary=`, which doubles the value, is left out: a field has no setter to override.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // A column write goes straight to the column: there is no setter to double the value.
@@ -2250,6 +2239,7 @@ async fn persistence__test_update_column_should_not_use_setter_method() {
 
 #[tokio::test]
 async fn persistence__test_update_columns_should_not_use_setter_method() {
+    // The test's `salary=`, which doubles the value, is left out: a field has no setter to override.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let dev = Developer::find(Id::new(1)).on(&tx).await.unwrap();

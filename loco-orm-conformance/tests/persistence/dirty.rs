@@ -171,28 +171,12 @@ async fn dirty__test_object_should_be_changed_if_any_attribute_is_changed() {
 async fn dirty__test_reload_should_clear_changed_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::new()
-        .set(Pirate::catchphrase, "shiver me timbers")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
-        "L412",
-        &pirate
-            .clone()
-            .change()
-            .set(Pirate::catchphrase, "*hic*")
-            .has_changes_to_save(),
-    );
-    // `reload` is a fresh find of the row.
-    let reloaded = Pirate::query()
-        .filter(Pirate::id.eq(pirate.id))
-        .sole()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L414", &!reloaded.change().has_changes_to_save());
+    let pirate = Pirate::new().set(Pirate::catchphrase, "shiver me timbers");
+    let mut pirate = Tracked::new(pirate.create().on(&tx).await.unwrap());
+    pirate.set(Pirate::catchphrase, "*hic*");
+    check("L412", &pirate.changed());
+    let pirate = Tracked::new(pirate.reload().on(&tx).await.unwrap());
+    check("L414", &!pirate.changed());
 }
 
 // ---- saved changes (Person: lock_version, created_at, updated_at) -----------------------
@@ -872,8 +856,7 @@ async fn dirty__test_changed_in_after_callbacks_returns_false() {
 }
 
 /// `parrot.breed = :australian` after `create!(breed: :african)`: the change reads from African to
-/// Australian. A typed column takes the enum itself, so the three spellings Rails accepts
-/// (names as strings, symbols, integers) are the variants and `as_int`.
+/// Australian. A question takes the enum itself; a name and a number are read into it first.
 #[tokio::test]
 async fn dirty__test_attribute_changed_properly_type_casts_enum_values() {
     let cx = Cx::new(FIXTURES).await;
@@ -885,20 +868,21 @@ async fn dirty__test_attribute_changed_properly_type_casts_enum_values() {
         .on(&tx)
         .await
         .unwrap();
-    let change = parrot
-        .change()
-        .set(CdLiveParrot::breed, Some(ZdBreed::Australian));
-    let (was, now) = change.attribute_change(CdLiveParrot::breed).unwrap();
-    // Each `breed_changed?(from:, to:)` is two comparisons; a recorded `true` is held by both.
-    // By name (`from: "african", to: "australian"`): the variant's name.
-    check("L989#0", &(format!("{was:?}") == "Some(African)"));
-    check("L989#0", &(format!("{now:?}") == "Some(Australian)"));
-    // By symbol (`from: :african, to: :australian`): the variants themselves.
-    check("L990#0", &(was == Some(ZdBreed::African)));
-    check("L990#0", &(now == Some(ZdBreed::Australian)));
-    // By number (`from: 0, to: 1`): the stored integers.
-    check("L991#0", &(was.map(|b| b.as_int()) == Some(0)));
-    check("L991#0", &(now.map(|b| b.as_int()) == Some(1)));
+    let mut parrot = Tracked::new(parrot);
+    parrot.set(CdLiveParrot::breed, Some(ZdBreed::Australian));
+    // `breed_changed?(from:, to:)`, the two breeds given by name, as symbols and by number.
+    let from_to = |from: Option<ZdBreed>, to: Option<ZdBreed>| {
+        parrot.attribute_changed_from(CdLiveParrot::breed, from)
+            && parrot.attribute_changed_into(CdLiveParrot::breed, to)
+    };
+    let named = |name: &str| ZdBreed::from_label(name);
+    check("L989#0", &from_to(named("african"), named("australian")));
+    check(
+        "L990#0",
+        &from_to(Some(ZdBreed::African), Some(ZdBreed::Australian)),
+    );
+    let numbered = |number: i32| ZdBreed::from_int(number);
+    check("L991#0", &from_to(numbered(0), numbered(1)));
 }
 
 /// `Topic.create!(content: { "a" => "a" })`: the hash is the JSON text the port keeps in `content`.
@@ -1072,6 +1056,8 @@ async fn dirty__test_partial_insert_with_empty_values() {
 /// `id` is a database identity: `#[column(default)]` leaves the component to the database.
 #[tokio::test]
 async fn dirty__test_partial_insert_off_with_changed_composite_identity_primary_key_attribute() {
+    // `with_partial_writes(klass, false)`: there is no such switch (D163), an insert always names the
+    // columns that are set. That one with every column works too is left out.
     // PostgreSQL only.
     if rails_skipped() {
         return;
@@ -1092,21 +1078,21 @@ async fn dirty__test_partial_insert_off_with_changed_composite_identity_primary_
     );
 }
 
-/// Why the saves with partial writes off have no check.
-const ALWAYS_PARTIAL: &str =
-    "a write names the changed columns; there is no switch that writes them all (D163)";
-
 #[tokio::test]
 async fn dirty__test_partial_update() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = StampedPirate::new()
-        .set(StampedPirate::catchphrase, "foo")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    unchecked("L365", &["assert_queries_count"], ALWAYS_PARTIAL);
+    // `with_partial_writes Pirate, false`: there is no such switch (D163), so the second save says that the
+    // column will change. Each save is one statement in a savepoint (`WRAP`).
+    let (pirate, sql) = Box::pin(capture(async {
+        let pirate = StampedPirate::new().set(StampedPirate::catchphrase, "foo");
+        let pirate = pirate.create().on(&tx).await?;
+        let again = pirate.change().will_change(StampedPirate::catchphrase);
+        again.update().on(&tx).await
+    }))
+    .await;
+    let pirate = pirate.unwrap();
+    check("L365", &(sql.statements.len() + 2 * WRAP));
     // `1.hour.ago.beginning_of_day`.
     let old = (pirate.updated_on.unwrap() - chrono::Duration::hours(1))
         .date()

@@ -12,6 +12,8 @@ use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn dirty__test_partial_insert_off_with_unchanged_default_function_attribute() {
+    // `with_partial_writes Aircraft, false`: there is no such switch (D163), an insert always leaves an
+    // unset column to its default. That one with every column works too is left out.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let aircraft = Aircraft::new().set(Aircraft::name, "Boeing");
@@ -29,6 +31,8 @@ async fn dirty__test_partial_insert_off_with_unchanged_default_function_attribut
 
 #[tokio::test]
 async fn dirty__test_partial_insert_off_with_changed_default_function_attribute() {
+    // `with_partial_writes Aircraft, false`: there is no such switch (D163), an insert always names the
+    // columns that are set. That one with every column works too is left out.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let when = (Utc::now() - Duration::days(365))

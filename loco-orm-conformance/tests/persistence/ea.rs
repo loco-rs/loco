@@ -300,6 +300,7 @@ async fn topic_stored(title: &str, tx: &Transaction<'_>) -> bool {
 /// `Topic.build(title: ..)` (D93): a value of `Topic::new()`, nothing written.
 #[tokio::test]
 async fn persistence__test_build() {
+    // `persisted?`: a draft does not say so itself (D6282), so the table is asked.
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let topic = Topic::new().set(Topic::title, "New Topic");
@@ -309,6 +310,7 @@ async fn persistence__test_build() {
 
 #[tokio::test]
 async fn persistence__test_build_many() {
+    // `persisted?`: a draft does not say so itself (D6282), so the table is asked.
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let topics: Vec<_> = ["first", "second"]

@@ -398,6 +398,8 @@ async fn callbacks__test_callback_throwing_abort() {
 
 #[tokio::test]
 async fn callbacks__test_inheritance_of_callbacks() {
+    // A model does not inherit (D6283): the two name the same callback. That a child gets it from its
+    // parent is not checked.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     PARENT_CALLED.store(false, Ordering::SeqCst);

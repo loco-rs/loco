@@ -84,6 +84,8 @@ async fn inheritance__test_alt_becomes_works_with_sti() {
 
 #[tokio::test]
 async fn inheritance__test_alt_becomes_bang_resets_inheritance_type_column() {
+    // `becomes!` changes the record it is called on too; `becomes_as` answers a new one and leaves the old
+    // as it was, so the type is read from the answer.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let pepper = Vegetable::new()

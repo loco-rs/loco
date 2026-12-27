@@ -917,6 +917,7 @@ async fn locking__test_lock_when_preventing_writes() {
 
 #[tokio::test]
 async fn locking__test_custom_lock_when_preventing_writes() {
+    // `lock!` with a clause of its own is a query here: the row is found again `FOR SHARE`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let person = last_person(&tx).await;
@@ -1111,15 +1112,10 @@ async fn locking__test_lock_sending_custom_lock_statement() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `person.lock!("FOR SHARE NOWAIT")`
-    let (locked, sql) = capture(tx.transaction(async |sp| {
-        People::query()
-            .for_share()
-            .nowait()
-            .find(Id::new(1))
-            .on(sp)
-            .await
-    }))
-    .await;
+    let person = People::find(Id::new(1)).on(&tx).await.unwrap();
+    let lock = TxOptions::default().lock_for_share().lock_nowait();
+    let (locked, sql) =
+        capture(tx.with_lock(&person, lock, async |_, person| Ok::<_, Error>(person))).await;
     locked.unwrap();
     // Rails' window also holds the fixture load, so its statements are volatile; what the
     // assertion says is that one statement matches `/LIMIT \$?\d FOR SHARE NOWAIT/`.

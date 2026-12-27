@@ -205,6 +205,8 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_objec
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_uniqueness_with_polymorphic_object_scope(
 ) {
+    // `a.essays.create`: the two columns of `writer` are set by hand; the rule and its scope are what is
+    // checked.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `scope: :writer` on a polymorphic belongs_to is `writer_id` and `writer_type`.
@@ -637,6 +639,8 @@ async fn validations__uniqueness_validation__test_changing_non_unique_attribute_
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_uniqueness_on_custom_relation_primary_key() {
+    // A rule stands on a field, not on a relation: the error is filed under the key, where Rails has
+    // `errors[:keyboard]`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `validates_uniqueness_of :keyboard` is the key of the keyboard it names (`name`).
@@ -1519,6 +1523,7 @@ async fn validations__uniqueness_validation__test_expression_index() {
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_case_sensitive_uniqueness_with_attribute_passed_as_integer(
 ) {
+    // A `String` column takes no integer: the cast is the caller's `to_string`, and is not checked.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.create!("title" => 101)`: the title is `"101"`.

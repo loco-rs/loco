@@ -8,6 +8,8 @@ use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn dup__test_is_readonly() {
+    // `new_from` makes a draft, which has no `readonly?`: the copy that keeps the mark is `clone()`, and
+    // is no new record.
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let topic = Topic::query()
