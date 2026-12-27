@@ -27,6 +27,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `struct` **AggregateInfo**` { name: &str, model: &str, class: &str, mapping: Vec<(RelColumn, &str)>, allow_nil: bool }` — Rails' `AggregateReflection` of one `composed_of`: `Customer.reflect_on_aggregation(:address)` is…
 - `trait` **AsDbError** — The error type of a `Db::transaction_with` block can say whether it carries a database error that…
+- `trait` **AssembledInput** — A column type assembled from several parameters: a date, a date and time or a time of day
 - `struct` **Attached** — One record attached under a relation of a graph that is being built, read back before the save…
 - `struct` **Base** — A family of models that share one `connects_to` (a Rails abstract class such as `PrimaryBase`)
 - `struct` **Batch** — One batch of [`Query::in_batches`]: a relation selecting exactly the batch's rows, and the rows…
@@ -37,10 +38,12 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **Cached** — An executor with a query cache over it
 - `enum` **CallbackPhase** — Which transaction event a `DynamicCallbacks` entry runs after
 - `struct` **Canceller** — Stops the statements a [`Db`] is running, from another task: what Ctrl-C needs in a console
+- `trait` **CastInput** — A column type an untyped value can be assigned to: `Post::new().assign(Post::views, "12")?`
 - `enum` **Clause** — A clause of a query that `Query::unscope` can remove
 - `struct` **Collection** — A collection read into memory on purpose: `post.assoc(Post::comments).load().await?`
 - `trait` **Composed** — A value object `Self` that model `M` stores across one or more columns
 - `trait` **ComposedNil** — An aggregate with `allow_nil: true`: it can be assigned nil (every mapped column NULL)
+- `trait` **ComposedParts** — A value object that is assembled from several parameters (Rails `"address(1)" => "The Street"` of a…
 - `trait` **ComposedWrite** — A value object a changeset can assign (`customer.address = address`): the write of every column the…
 - `struct` **ConnectEvent**` { config: Dialect, connection_name: &str, role: &str, shard: ShardKey }` — What a connect subscriber sees (Rails' `!connection.active_record` payload: `config`…
 - `trait` **Convert** — Rails `converter:`: build the value object from an input that is not one (a string, a hash)
@@ -149,6 +152,10 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `fn` **as_db_error**`(self: &Self) -> Option<&Error>` — The database error inside, if any
 
+### `AssembledInput`
+
+- `fn` **assemble**`(name: &str, pairs: &[(String, String)]) -> Result<Option<Self>, MultiparameterErrors>` — The value of the parameters `pairs`, which are all of the attribute `name`; `None` when they are…
+
 ### `Attached<T>`
 
 - `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the draft will be written with in `column`; `None` when it sets none, is NULL, or the…
@@ -182,11 +189,17 @@ Inherent methods and trait methods are listed under their type; trait
 
 #### `impl where M: Model`
 
+- **assign**`(self: Self, _column: C, input: impl Trait) -> Result<Self>`
+- **assign_composed_parts**`(self: Self, pairs: impl Trait) -> Result<Self>`
+- **assign_parts**`(self: Self, _column: C, pairs: impl Trait) -> Result<Self>`
+- **assign_validated**`(self: Self, column: C, input: impl Trait) -> Result<Self>`
 - **attribute**`(self: &Self, column: C) -> Option<C::Type>`
 - **attribute_binds**`(self: &Self) -> Vec<Bind>`
 - **attribute_change**`(self: &Self, column: C) -> Option<(Option<C::Type>, Option<C::Type>)>`
-- **attribute_change_key**`(self: &Self, key: Key<M, T, V>) -> Option<(V, V)>`
-- **attribute_was_key**`(self: &Self, key: Key<M, T, V>) -> Option<V>`
+- **attribute_change_key**`(self: &Self, key: Key<M, T, V, A>) -> Option<(V, V)>`
+- **attribute_was_key**`(self: &Self, key: Key<M, T, V, A>) -> Option<V>`
+- **before_type_cast**`(self: &Self, _column: C) -> AttributeInput`
+- **came_from_user**`(self: &Self, _column: C) -> bool`
 - **changes**`(self: &Self) -> Vec<AttributeChange<M>>`
 - **context**`(self: Self, context: impl Trait) -> Self`
 - **create**`(self: Self) -> Run<impl Trait, PrimaryOnly<M::Write>>`
@@ -203,7 +216,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **validate_with**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **will_change**`(self: Self, column: C) -> Self`
 - **will_save_change_to**`(self: &Self, column: C) -> bool`
-- **will_save_change_to_key**`(self: &Self, key: Key<M, T, V>) -> bool`
+- **will_save_change_to_key**`(self: &Self, key: Key<M, T, V, A>) -> bool`
 
 ### `CacheHit`
 
@@ -251,6 +264,10 @@ Inherent methods and trait methods are listed under their type; trait
 ### `Canceller`
 
 - `fn` **cancel**`(self: &Self)` — Asks the database to stop what runs now (Rails `cancel_any_running_query`)
+
+### `CastInput`
+
+- `fn` **cast_input**`(input: AttributeInput) -> Result<Option<Self>>` — The value an assignment of `input` makes, as the Rails type's `cast` does; `None` is nil
 
 ### `Clause`
 
@@ -320,6 +337,10 @@ Inherent methods and trait methods are listed under their type; trait
 ### `ComposedNil`
 
 - `fn` **nil**`() -> Vec<Part<M>>` — One NULL [`Part`] per mapped column
+
+### `ComposedParts`
+
+- `fn` **from_parts**`(parts: Vec<Option<String>>) -> Self` — The value object of the parts in their order; a blank one is `None`
 
 ### `ComposedWrite`
 
@@ -4571,19 +4592,27 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `fn` **dump**`(row: &T) -> Result<Vec<u8>>` — The bytes of the record: extension 120 holding `[class, new_record, {column => value}]`, and a…
 - `fn` **dump_as**`(class: &str, row: &T) -> Result<Vec<u8>>` — `dump` under another class name (a record whose class has since been removed)
+- `fn` **dump_unsaved**`(record: &Unsaved<M>) -> Result<Vec<u8>>` — The bytes of a record that is not saved (`Post::new().unsaved(&db)`)
 - `fn` **extension_types**`(bytes: &[u8]) -> Vec<i8>` — The extension types `dump` uses for `record`, sorted: Rails' `registered_types`
 - `fn` **load**`(bytes: &[u8]) -> Result<T>` — The record the bytes hold
+- `fn` **load_unsaved**`(bytes: &[u8]) -> Result<Unsaved<M>>` — The new record of `dump_unsaved`: still not saved, and unchanged, as the format holds no earlier…
 
 ### `RailsYaml`
 
 - `fn` **dump**`(record: &M) -> Result<String>` — `YAML.dump(record)`
 - `fn` **dump_binds**`(binds: &[Bind], new_record: bool) -> Result<String>` — The YAML of column values in column order (`new_record` is true for a record not yet saved)
+- `fn` **dump_list**`(records: impl Trait) -> Result<String>` — `YAML.dump` of a list of records, such as the rows of a query (Rails `[Topic.all].to_yaml`)
+- `fn` **dump_partial**`(record: &Partial<M>) -> Result<String>` — `YAML.dump` of a record that was loaded with some of its columns…
 - `fn` **dump_tracked**`(record: &Tracked<M>) -> Result<String>` — `YAML.dump(record)` of a record with changes: each changed column has its value and the one it was…
 - `fn` **dump_unsaved**`(record: &Unsaved<M>) -> Result<String>` — `YAML.dump(Model.new(..))`: a record that is not saved
+- `fn` **dump_with_values**`(row: &WithValues<M, V>) -> Result<String>` — `YAML.dump` of a record with values beside its columns (…
 - `fn` **load**`(text: &str) -> Result<M>` — `YAML.unsafe_load(text)` of a record dumped by Active Record 6.0 (the `attributes` format) or 7+
 - `fn` **load_binds**`(text: &str) -> Result<Vec<Bind>>` — The column values (in column order) a document holds, for a record that is not saved and so is not…
+- `fn` **load_list**`(text: &str) -> Result<Vec<M>>` — The records of `dump_list`
+- `fn` **load_partial**`(text: &str) -> Result<Partial<M>>` — The record of `dump_partial`: it has the columns the document has
 - `fn` **load_tracked**`(text: &str) -> Result<Tracked<M>>` — The record of `dump_tracked`, with its changes
 - `fn` **load_unsaved**`(text: &str) -> Result<Unsaved<M>>` — The new record of `dump_unsaved`: still not saved
+- `fn` **load_with_values**`(text: &str) -> Result<WithValues<M, V>>` — The record of `dump_with_values`, with its values
 ## `password`
 
 - `enum` **Algorithm** — How a `#[column(secure_password)]` column makes its digests
@@ -6523,13 +6552,19 @@ Inherent methods and trait methods are listed under their type; trait
 
 #### `trait ChangeSetOne`
 
+- **assign**`(self: Self, column: C, input: impl Trait) -> Result<Self>`
+- **assign_composed_parts**`(self: Self, pairs: impl Trait) -> Result<Self>`
+- **assign_parts**`(self: Self, column: C, pairs: impl Trait) -> Result<Self>`
+- **assign_validated**`(self: Self, column: C, input: impl Trait) -> Result<Self>`
 - **association_changed**`(self: &Self, relation: R) -> bool`
 - **association_changed_on**`(self: &Self, relation: R, db: &E) -> Result<bool>`
 - **attribute**`(self: &Self, column: C) -> Option<C::Type>`
 - **attribute_change**`(self: &Self, column: C) -> Option<(Option<C::Type>, Option<C::Type>)>`
-- **attribute_change_key**`(self: &Self, key: Key<Self::Model, T, V>) -> Option<(V, V)>`
+- **attribute_change_key**`(self: &Self, key: Key<Self::Model, T, V, A>) -> Option<(V, V)>`
 - **attribute_was**`(self: &Self, column: C) -> Option<C::Type>`
-- **attribute_was_key**`(self: &Self, key: Key<Self::Model, T, V>) -> Option<V>`
+- **attribute_was_key**`(self: &Self, key: Key<Self::Model, T, V, A>) -> Option<V>`
+- **before_type_cast**`(self: &Self, column: C) -> AttributeInput`
+- **came_from_user**`(self: &Self, column: C) -> bool`
 - **cascade**`(self: Self, relation: R) -> Self`
 - **changed**`(self: &Self) -> Vec<ColumnRef<Self::Model>>`
 - **changes**`(self: &Self) -> Vec<AttributeChange<Self::Model>>`
@@ -6539,6 +6574,8 @@ Inherent methods and trait methods are listed under their type; trait
 - **has_changes_to_save**`(self: &Self) -> bool`
 - **hash_passwords**`(self: Self) -> impl Trait`
 - **morph_changed**`(self: &Self, field: P) -> bool`
+- **predicate**`(self: &Self, column: C) -> bool`
+- **present**`(self: &Self, column: C) -> bool`
 - **rekey**`(self: Self, key: impl Trait) -> Self`
 - **restore**`(self: Self, column: C) -> Self`
 - **restore_all**`(self: Self) -> Self`
@@ -6553,7 +6590,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **validate**`(self: &Self) -> Result<(), ValidationErrors>`
 - **will_change**`(self: Self, column: C) -> Self`
 - **will_save_change_to**`(self: &Self, column: C) -> bool`
-- **will_save_change_to_key**`(self: &Self, key: Key<Self::Model, T, V>) -> bool`
+- **will_save_change_to_key**`(self: &Self, key: Key<Self::Model, T, V, A>) -> bool`
 
 ### `Dependent`
 
@@ -6760,13 +6797,16 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **attribute_inspect**`(self: &Self, _column: C) -> String` — Rails' `attribute_for_inspect(:name)` of the new record (see [`Model::attribute_inspect`])
 - `fn` **attributes**`(self: &Self) -> Vec<(&str, Bind)>` — Rails `attributes`: every column and its value, in column order (`NULL` for a column nothing set)
 - `fn` **becomes**`(self: &Self) -> Unsaved<T>` — Rails `becomes` of a new record: the same values read as another model over the same table
+- `fn` **change_in_place**`(self: &mut Self, column: C, change: impl Trait)` — Change the value of a column in place (Rails `topic.content["beer"] = ..` of a serialized…
 - `fn` **changed**`(self: &Self) -> Vec<ColumnRef<M>>` — The columns that hold a value other than the table's default (Rails `changed` of a new record)
 - `fn` **errors**`(self: &Self) -> ValidationErrors` — Rails `errors`: what the last `validate` found, none before it
 - `fn` **full_inspect**`(self: &Self) -> String` — Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists
 - `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — The value the new record holds for `column` (Rails `record.attribute` on a new record): what the…
 - `fn` **inspect**`(self: &Self) -> String` — Rails' `inspect` of the new record: `#<Topic id: nil, title: nil, ..>` (see [`crate::inspect`])
+- `fn` **into_build**`(self: Self) -> Build<M>` — The new record as a builder of what it holds beyond the table's defaults, to save it…
 - `fn` **pretty_print**`(self: &Self) -> String` — Ruby's `PP.pp` of the new record (see [`Model::pretty_print`])
 - `fn` **primary_key_values_present**`(self: &Self) -> bool` — Rails `primary_key_values_present?`: every part of the key is set (`Topic.new(id: 1)`, not…
+- `fn` **set**`(self: &mut Self, key: K, value: V)` — Set a column of the new record (Rails `topic.title = ..`), as `Build::set` does
 - `fn` **validate**`(self: &mut Self) -> bool` — Rails `valid?` of the new record: the model's rules over its values (those that need no query)
 ## `write::callbacks`
 
@@ -6863,7 +6903,9 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **AttributeChange** — One column that differs: the value it held and the value it holds (or will hold)
 - `struct` **ColumnRef** — One column of model `M`, as a changeset or a save reports it
 - `struct` **Key** — A field of a `Json<T>` (or `hstore`, see [`Key::hstore`]) document column, as a typed projection…
+- `enum` **Reads** — A [`Key`] that is read only
 - `struct` **Saved** — A record just written by `update_saved`, with what that write changed (Rails `saved_changes`)
+- `enum` **Writes** — A [`Key`] that can be set
 
 ### `AttributeChange<M>`
 
@@ -6883,9 +6925,11 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `Key<M, T, V>`
 
+- `fn` **coded**`(_column: C, read: _) -> Self` — The key `read` of a store with a codec of its own (`Coded<Yaml<T>>`, Rails `store :settings` with…
 - `fn` **new**`(_column: C, read: _) -> Self` — The key `read` of the document column `column`
 - `fn` **text_json**`(_column: C, read: _) -> Self` — The key `read` of a JSON document kept in a `text` column (`AsText<Json<T>>`), Rails' default…
 - `fn` **text_serialized**`(_column: C, read: _) -> Self` — The key `read` of a store kept in a `text` column that writes the empty store as NULL…
+- `fn` **writes**`(self: Self, write: _) -> Key<M, T, V, Writes>` — The same key, which `write` puts into a document: `User::new().set(User::COLOR, "red")` and…
 
 ### `Saved<M>`
 
@@ -6896,16 +6940,16 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **dup**`(self: &Self) -> Self` — Rails `dup` of a saved record: a second value holding the same record and the same `saved_changes`
 - `fn` **has_saved_changes**`(self: &Self) -> bool` — Whether the write changed anything (Rails `saved_changes?`)
 - `fn` **into_record**`(self: Self) -> M` — The record as stored
-- `fn` **key_before_last_save**`(self: &Self, key: Key<M, T, V>) -> Option<V>` — The key's value before the write (Rails `color_before_last_save`); `None` when the write did not…
+- `fn` **key_before_last_save**`(self: &Self, key: Key<M, T, V, A>) -> Option<V>` — The key's value before the write (Rails `color_before_last_save`); `None` when the write did not…
 - `fn` **morph_previously_changed**`(self: &Self, _field: P) -> bool` — Whether the write changed the polymorphic reference `field` (Rails `author_previously_changed?`)…
 - `fn` **nested_target**`(self: &Self, _relation: R) -> Vec<Option<R::Target>>` — What the nested entries of the `has_many` / `has_one` / habtm relation `R` became when the graph…
 - `fn` **parent**`(self: &Self, _relation: R) -> Option<&R::Target>` — The parent a `Graph` built and saved through the `belongs_to` relation `R`, without a query (Rails…
 - `fn` **rolled_back**`(self: &Self, original: M) -> M::Changes` — The dirty state a rolled-back write leaves (Rails `test_rollback_dirty_changes`: after…
 - `fn` **saved_change_to**`(self: &Self, _column: C) -> Option<(Option<C::Type>, Option<C::Type>)>` — The old and new value the write gave the column (Rails `saved_change_to_attribute`): `None` when it…
 - `fn` **saved_change_to_attribute**`(self: &Self, _column: C) -> bool` — Whether the write changed the column (Rails `saved_change_to_attribute?`)
-- `fn` **saved_change_to_key**`(self: &Self, key: Key<M, T, V>) -> bool` — Whether the write changed the key of a document column (Rails `saved_change_to_color?`)
+- `fn` **saved_change_to_key**`(self: &Self, key: Key<M, T, V, A>) -> bool` — Whether the write changed the key of a document column (Rails `saved_change_to_color?`)
 - `fn` **saved_changes**`(self: &Self) -> &[AttributeChange<M>]` — Every column the write changed, with its old and new value (Rails `saved_changes`)
-- `fn` **saved_key_change**`(self: &Self, key: Key<M, T, V>) -> Option<(V, V)>` — The key's value before and after the write (Rails `saved_change_to_color`); `None` when the write…
+- `fn` **saved_key_change**`(self: &Self, key: Key<M, T, V, A>) -> Option<(V, V)>` — The key's value before and after the write (Rails `saved_change_to_color`); `None` when the write…
 ## `write::tracked`
 
 - `type` **AttributeHandler** — What an attribute method answers: the attribute's name and the call's arguments
@@ -6932,10 +6976,14 @@ Inherent methods and trait methods are listed under their type; trait
 #### `impl where M: Model + Clone`
 
 - **attribute_change**`(self: &Self, _column: C) -> Option<(Option<C::Type>, Option<C::Type>)>`
+- **attribute_change_key**`(self: &Self, key: Key<M, T, V, A>) -> Option<(V, V)>`
 - **attribute_changed**`(self: &Self, _column: C) -> bool`
+- **attribute_changed_key**`(self: &Self, key: Key<M, T, V, A>) -> bool`
 - **attribute_previous_change**`(self: &Self, _column: C) -> Option<(Option<C::Type>, Option<C::Type>)>`
+- **attribute_previous_change_key**`(self: &Self, key: Key<M, T, V, A>) -> Option<(V, V)>`
 - **attribute_previously_changed**`(self: &Self, _column: C) -> bool`
 - **attribute_was**`(self: &Self, name: &str) -> Option<Bind>`
+- **attribute_was_key**`(self: &Self, key: Key<M, T, V, A>) -> Option<V>`
 - **changed**`(self: &Self) -> bool`
 - **changed_attributes**`(self: &Self) -> Vec<(&str, Bind)>`
 - **changed_names**`(self: &Self) -> Vec<&str>`
@@ -6953,6 +7001,10 @@ Inherent methods and trait methods are listed under their type; trait
 - **set**`(self: &mut Self, key: K, value: V)`
 - **validate**`(self: &mut Self) -> Result<(), ValidationErrors>`
 - **will_change**`(self: &mut Self, _column: C)`
+
+#### `impl where M: Model + Clone + Keyed + Writable`
+
+- **change**`(self: &Self) -> M::Changes`
 ## `zone`
 
 - `type` **InfinitableZoned** — A zone-aware `datetime` field that may be `infinity` or `-infinity`
