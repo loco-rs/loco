@@ -64,6 +64,16 @@ fn table(name: &str) -> DotNode {
     DotNode::new("Arel::Table").edge("name", string(name))
 }
 
+/// A table, or a `TableAlias` over it when it goes by another name.
+fn source(name: &str, alias: Option<&str>) -> DotNode {
+    match alias {
+        Some(alias) => DotNode::new("Arel::Nodes::TableAlias")
+            .edge("name", string(alias))
+            .edge("relation", table(name)),
+        None => table(name),
+    }
+}
+
 fn attribute(table_name: &str, column: &str) -> DotNode {
     DotNode::new("Arel::Attributes::Attribute")
         .edge("relation", table(table_name))
@@ -259,6 +269,9 @@ pub fn node(n: &Node) -> DotNode {
         Node::BitNot(e) => DotNode::new("Arel::Nodes::UnaryOperation")
             .edge("operator", leaf("Symbol", "~"))
             .edge("expr", node(e)),
+        Node::Prefix(op, e) => DotNode::new("Arel::Nodes::UnaryOperation")
+            .edge("operator", string(op))
+            .edge("expr", node(e)),
         Node::IsNull(e) => binary("Arel::Nodes::Equality", node(e), nil()),
         Node::IsNotNull(e) => binary("Arel::Nodes::NotEqual", node(e), nil()),
         Node::In {
@@ -415,7 +428,7 @@ const fn infix_symbol(op: BinOp) -> Option<&'static str> {
         BinOp::Div => Some("/"),
         BinOp::Mod => Some("%"),
         BinOp::Concat => Some("||"),
-        BinOp::Pg(op) => Some(op),
+        BinOp::Pg(op) | BinOp::Named(op) => Some(op),
         _ => bit_symbol(op),
     }
 }
@@ -486,8 +499,8 @@ fn binary_node(n: &Node, l: &Node, op: BinOp, r: &Node) -> DotNode {
 
 /// The graph of a `SELECT`: a `SelectStatement` over one `SelectCore`.
 pub fn select(ast: &SelectAst) -> DotNode {
-    let source = DotNode::new("Arel::Nodes::JoinSource")
-        .edge("left", table(ast.table))
+    let from = DotNode::new("Arel::Nodes::JoinSource")
+        .edge("left", source(ast.table, ast.alias))
         .edge(
             "right",
             array(
@@ -499,7 +512,11 @@ pub fn select(ast: &SelectAst) -> DotNode {
                         } else {
                             "Arel::Nodes::InnerJoin"
                         })
-                        .edge("left", table(j.table))
+                        .edge("left", source(j.table, j.alias))
+                        .edge(
+                            "right",
+                            DotNode::new("Arel::Nodes::On").edge("expr", node(&j.on)),
+                        )
                     })
                     .collect(),
             ),
@@ -509,7 +526,7 @@ pub fn select(ast: &SelectAst) -> DotNode {
         wheres.push(node(f));
     }
     let core = DotNode::new("Arel::Nodes::SelectCore")
-        .edge("source", source)
+        .edge("source", from)
         .edge("projections", array(ast.columns.iter().map(node).collect()))
         .edge("wheres", array(wheres))
         .edge(
@@ -525,7 +542,15 @@ pub fn select(ast: &SelectAst) -> DotNode {
                     .collect(),
             ),
         )
-        .edge("groups", array(ast.group_by.iter().map(node).collect()))
+        .edge(
+            "groups",
+            array(
+                ast.group_by
+                    .iter()
+                    .map(|by| DotNode::new("Arel::Nodes::Group").edge("expr", node(by)))
+                    .collect(),
+            ),
+        )
         .edge("comment", nil())
         .edge("havings", array(ast.having.iter().map(node).collect()))
         .edge(

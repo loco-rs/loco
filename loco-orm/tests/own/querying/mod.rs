@@ -40,6 +40,7 @@ mod listed;
 mod long;
 mod morphs;
 mod moved;
+mod operators;
 mod owned;
 mod pg_json;
 mod quoted;

@@ -3889,6 +3889,8 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `array_remove` | `array_remove(self, value)`: every element equal to the value goes. |
 | `cardinality` | `cardinality(self)`: the number of elements (0 for an empty array). |
 | `in_list_nullable` | Rails `where(col: [1, nil])` (`ArrayHandler`): the values that are there go in `IN (..)`, and a `None` among them adds `OR self IS NULL`. |
+| `infix` | `infix::<T, _, _, _>(left, "<->", right)`: an operator the caller names between two expressions (Arel's `InfixOperation`), written as given. |
+| `prefix` | `prefix::<T, _>("!", expr)`: an operator the caller names in front of an expression (Arel's `UnaryOperation`), written as given. |
 | `in_values` | Arel's `attribute.in([..])`: always `self IN (..)`, even for one value (`in_list` writes `= v` for one, as Rails' `ArrayHandler` does). |
 | `not_in_range` | Arel's `not_between`: the rows outside a Rust range. An infinite end is no bound, here and in `in_range`: `0.0..f64::INFINITY` is `>= 0.0`. |
 | `not_in_values` | Arel's `attribute.not_in([..])`: always `self NOT IN (..)`, even for one value. |

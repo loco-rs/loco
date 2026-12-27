@@ -155,6 +155,7 @@ fn tables_of(node: &Node, out: &mut Vec<&'static str>) {
         Node::Logic(long) => long.items.iter().for_each(|n| tables_of(n, out)),
         Node::Not(a)
         | Node::BitNot(a)
+        | Node::Prefix(_, a)
         | Node::IsNull(a)
         | Node::IsNotNull(a)
         | Node::Cast(a, _)

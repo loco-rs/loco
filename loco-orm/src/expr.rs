@@ -2789,6 +2789,31 @@ pub fn function<T: SqlType>(
     ))
 }
 
+/// An operator the caller names between two expressions (Rails `Arel::Nodes::InfixOperation`):
+/// `infix::<f64, _, _, _>(Place::spot, "<->", home)` is `spot <-> $1`. The operator is written as given; `T` is the
+/// type the caller says it returns. In a condition, compare it or use `raw::condition`.
+#[must_use]
+pub fn infix<T, L, U, R>(left: L, operator: &'static str, right: R) -> Expr<R::Out, T, Nullable>
+where
+    T: SqlType,
+    L: IntoExpr,
+    R: Operand<Expr<L::Scope, U, L::Null>, U>,
+{
+    let op = BinOp::Named(operator);
+    Expr::from_node(left.into_node().binary(op, right.operand_node().0))
+}
+
+/// An operator the caller names in front of an expression (Rails `Arel::Nodes::UnaryOperation`):
+/// `prefix::<f64, _>("|/", Shape::area)` is `|/ area`. The operator is written as given; `T` is the type the caller
+/// says it returns.
+#[must_use]
+pub fn prefix<T: SqlType, X: IntoExpr>(
+    operator: &'static str,
+    expr: X,
+) -> Expr<X::Scope, T, Nullable> {
+    Expr::from_node(Node::Prefix(operator, Box::new(expr.into_node())))
+}
+
 /// `MIN(DISTINCT expr)`; NULL over no rows.
 pub fn min_distinct<X: IntoExpr>(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable> {
     func_expr(Func::MinDistinct, vec![expr.into_node()])

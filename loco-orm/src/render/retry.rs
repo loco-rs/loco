@@ -38,6 +38,7 @@ fn node(n: &Node) -> bool {
         Node::Logic(long) => long.items.iter().all(node),
         Node::Not(a)
         | Node::BitNot(a)
+        | Node::Prefix(_, a)
         | Node::IsNull(a)
         | Node::IsNotNull(a)
         | Node::Keyed(a, _)
