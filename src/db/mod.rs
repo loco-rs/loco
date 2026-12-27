@@ -17,6 +17,7 @@ use loco_orm::{
 };
 
 mod clock;
+mod dump;
 pub mod encryption;
 pub(crate) mod own;
 #[cfg(test)]
@@ -27,6 +28,7 @@ mod scope_tests;
 mod selector;
 
 pub use clock::OrmClock;
+pub use dump::dump;
 
 pub use runs::MigrationFailed;
 pub(crate) use runs::{repair, rollback, show_status, Runs};
@@ -1040,12 +1042,12 @@ where
     Ok(M::query().all_rows().delete_all().on(db).await?)
 }
 
-/// Load a YAML fixture (a list of rows) into `M`.
+/// Load a YAML file (a list of rows) into `M`; [`dump`] writes one.
 ///
 /// The rows are read through `M`'s own
 /// `Deserialize`, inserted whole (keys and timestamps as written) with one
 /// `M::insert_all(rows).run().on(db)`, then the key sequence moves past the largest key on
-/// PostgreSQL (`Db::reset_key_sequence`), so a later default insert does not collide.
+/// PostgreSQL, so a later default insert does not collide.
 ///
 /// # Errors
 ///
@@ -1053,8 +1055,6 @@ where
 pub async fn seed<M>(db: &Db, path: &Path) -> Result<()>
 where
     M: Writable + loco_orm::Keyed + serde::de::DeserializeOwned + loco_orm::write::NewRow<M>,
-    M::Key: loco_orm::expr::KeyType,
-    <M::Key as loco_orm::expr::KeyType>::Raw: Into<i64>,
     Db: loco_orm::Writes<M>,
     loco_orm::Current: loco_orm::Writes<M>,
 {

@@ -5706,13 +5706,15 @@ impl crate::exec::Db {
 
     /// After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence
     /// to `MAX(key)` so the next default insert does not collide; SQLite does nothing
-    /// (it numbers from `MAX(rowid)`).
-    pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()>
-    where
-        M::Key: crate::expr::KeyType,
-        <M::Key as crate::expr::KeyType>::Raw: Into<i64>,
-    {
-        if self.dialect() != crate::error::Dialect::Postgres {
+    /// (it numbers from `MAX(rowid)`), and neither happens for a key that is not one number.
+    pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()> {
+        use crate::types::LogicalType::{BigInt, Integer, SmallInt};
+        let mut key = M::COLUMNS.iter().filter(|column| column.primary_key);
+        let numbered = matches!(
+            (key.next(), key.next()),
+            (Some(key), None) if matches!(key.logical, SmallInt | Integer | BigInt)
+        );
+        if self.dialect() != crate::error::Dialect::Postgres || !numbered {
             return Ok(());
         }
         let table = crate::render::ddl::quote_table(M::TABLE);
