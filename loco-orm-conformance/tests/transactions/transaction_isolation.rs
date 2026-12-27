@@ -3,10 +3,10 @@
 //! `Tag.transaction(isolation: ..) { .. }` is `db.transaction_with(TxOptions::new()
 //! .isolation(..), async |tx| ..)`; `Tag2` is the same table on a connection the block
 //! cannot join. `Tag.lease_connection.current_transaction.isolation` is
-//! `tx.isolation()`; `pool_transaction_isolation_level` and the global
-//! `ActiveRecord.with_transaction_isolation_level` are a handle that carries a default
-//! (`db.with_default_isolation(..)`), because Loco keeps no ambient state. Where Rails
-//! raises `TransactionIsolationError` for a level that does not exist or for a default set
+//! `tx.isolation()`; `pool_transaction_isolation_level` is a handle that carries a default
+//! (`db.with_default_isolation(..)`), and `ActiveRecord.with_transaction_isolation_level` is the
+//! function of that name (D6203). Where Rails raises `TransactionIsolationError` for a level that does
+//! not exist or for a pool's default set
 //! inside an open transaction, the Rust program does not compile (ui probes). Where Rails'
 //! `Tag2` and `Dog` use a pool of their own on the same database, so does the port
 //! ([`Cx::second_pool`]): a statement named on the block's own pool joins the block, as in AR.
@@ -15,7 +15,9 @@
 //! that level (Rails' implicit transaction around `create!`); a handle without one sends a
 //! single statement, as SPEC §12.10 says.
 
-use loco_orm::{Isolation, TxOptions};
+use loco_orm::{
+    default_transaction_isolation_level, with_transaction_isolation_level, Isolation, TxOptions,
+};
 use loco_orm_conformance::ar::to::{begins_with, record};
 use loco_orm_conformance::models::{Dog, Tag};
 use loco_orm_conformance::prelude::*;
@@ -152,36 +154,30 @@ async fn transaction_isolation__test_with_transaction_isolation_level_explicit_t
         return;
     }
     let cx = Cx::isolated(NONE).await;
-    // Tag's pool and Dog's pool (a pool of its own on the same database), neither with a default.
-    let tag_pool = cx.db().clone();
+    check("L122", &default_transaction_isolation_level());
+    // Tag's pool and Dog's pool (a pool of its own on the same database).
+    let tag_pool = cx.db();
     let dog_pool = cx.second_pool().await;
-    check("L122", &tag_pool.default_isolation());
-    let events = record(cx.db());
+    let events = record(tag_pool);
     let dog_events = record(&dog_pool);
     check("L129", &tag_pool.default_isolation());
     check("L130", &dog_pool.default_isolation());
-    // `ActiveRecord.with_transaction_isolation_level(:read_committed) { .. }` reaches every
-    // pool: each handle takes the default.
-    let tag_pool = tag_pool
-        .with_default_isolation(Isolation::ReadCommitted)
-        .unwrap();
-    let scoped_dog = dog_pool
-        .with_default_isolation(Isolation::ReadCommitted)
-        .unwrap();
-    check("L133", &tag_pool.default_isolation());
-    tag_pool
-        .transaction::<_, _, Error>(async |tx| {
-            check("L135", &tx.isolation());
-            Tag::new().set(Tag::name, "jon").create().on(tx).await?;
-            // `Dog.create!` on the other pool: its implicit transaction takes that pool's default.
-            check("L136", &scoped_dog.default_isolation());
-            Dog::new().create().on(&scoped_dog).await?;
-            Ok(())
-        })
-        .await
-        .unwrap();
-    // Leaving the block puts the pools back: the plain handles never had one.
-    check("L144", &cx.db().default_isolation());
+    with_transaction_isolation_level(Isolation::ReadCommitted, async {
+        check("L133", &default_transaction_isolation_level());
+        tag_pool
+            .transaction::<_, _, Error>(async |tx| {
+                check("L135", &tag_pool.default_isolation());
+                check("L136", &dog_pool.default_isolation());
+                Tag::new().set(Tag::name, "jon").create().on(tx).await?;
+                // The implicit transaction of the other pool takes the level too.
+                Dog::new().create().on(&dog_pool).await?;
+                Ok(())
+            })
+            .await
+    })
+    .await
+    .unwrap();
+    check("L144", &tag_pool.default_isolation());
     check("L145", &dog_pool.default_isolation());
     // Rails' notifications see both pools.
     check(
@@ -196,35 +192,73 @@ async fn transaction_isolation__test_with_transaction_isolation_level_implicit_t
         return;
     }
     let cx = Cx::isolated(NONE).await;
-    check("L150", &cx.db().default_isolation());
+    check("L150", &default_transaction_isolation_level());
     let dog_pool = cx.second_pool().await;
     let events = record(cx.db());
     let dog_events = record(&dog_pool);
-    let tag_pool = cx
-        .db()
-        .with_default_isolation(Isolation::ReadCommitted)
-        .unwrap();
-    let dog_pool = dog_pool
-        .with_default_isolation(Isolation::ReadCommitted)
-        .unwrap();
-    check("L158", &tag_pool.default_isolation());
-    // `Tag.create!` and `Dog.create!` with no block: each write runs in a transaction at the
-    // handle's default level.
-    Tag::new()
-        .set(Tag::name, "jon")
-        .create()
-        .on(&tag_pool)
-        .await
-        .unwrap();
-    Dog::new().create().on(&dog_pool).await.unwrap();
+    with_transaction_isolation_level(Isolation::ReadCommitted, async {
+        check("L158", &default_transaction_isolation_level());
+        // No block: each write runs in a transaction of its own at the level.
+        let tag = Tag::new().set(Tag::name, "jon");
+        tag.create().on(cx.db()).await?;
+        Dog::new().create().on(&dog_pool).await
+    })
+    .await
+    .unwrap();
     check(
         "L298",
         &(begins_with(&events, "READ COMMITTED") + begins_with(&dog_events, "READ COMMITTED")),
     );
 }
 
-// The two `..cannot_be_set_within_open_transaction` / `..cannot_be_changed_within_the_block`
-// rows are compile-fail (ui probes): no method on a transaction changes the default.
+#[tokio::test]
+async fn transaction_isolation__test_with_transaction_isolation_level_cannot_be_set_within_open_transaction(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(NONE).await;
+    cx.db()
+        .transaction::<_, _, Error>(async |tx| {
+            let result = with_transaction_isolation_level(Isolation::RepeatableRead, async {
+                let tag = Tag::new().set(Tag::name, "some tag");
+                tag.create().on(tx).await
+            })
+            .await;
+            check_err("L170", &result);
+            Ok(())
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn transaction_isolation__test_with_transaction_isolation_level_cannot_be_changed_within_the_block(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(NONE).await;
+    let db = cx.db();
+    db.transaction::<_, _, Error>(async |_| {
+        let result = with_transaction_isolation_level(Isolation::RepeatableRead, async {
+            // The block raises as it opens, so what is in it (and Rails' inner `assert_raises`) never runs.
+            db.transaction::<_, _, Error>(async |tx| {
+                with_transaction_isolation_level(Isolation::Serializable, async {
+                    let tag = Tag::new().set(Tag::name, "some tag");
+                    tag.create().on(tx).await
+                })
+                .await
+            })
+            .await
+        })
+        .await;
+        check_err("L180", &result);
+        Ok(())
+    })
+    .await
+    .unwrap();
+}
 
 #[tokio::test]
 async fn transaction_isolation__test_with_transaction_isolation_level_but_transaction_overrides_isolation(
@@ -233,20 +267,19 @@ async fn transaction_isolation__test_with_transaction_isolation_level_but_transa
         return;
     }
     let cx = Cx::isolated(NONE).await;
-    check("L195", &cx.db().default_isolation());
-    let events = record(cx.db());
-    let dog_pool = cx
-        .db()
-        .with_default_isolation(Isolation::ReadCommitted)
-        .unwrap();
-    check("L203", &dog_pool.default_isolation());
-    dog_pool
-        .transaction_with(level(Isolation::RepeatableRead), async |tx| {
-            Dog::new().create().on(tx).await?;
-            Ok::<_, Error>(())
-        })
-        .await
-        .unwrap();
+    check("L195", &default_transaction_isolation_level());
+    let dog_pool = cx.second_pool().await;
+    let events = record(&dog_pool);
+    with_transaction_isolation_level(Isolation::ReadCommitted, async {
+        check("L203", &default_transaction_isolation_level());
+        dog_pool
+            .transaction_with(level(Isolation::RepeatableRead), async |tx| {
+                Dog::new().create().on(tx).await
+            })
+            .await
+    })
+    .await
+    .unwrap();
     check("L298", &begins_with(&events, "REPEATABLE READ"));
 }
 
@@ -261,10 +294,12 @@ async fn transaction_isolation__test_specifying_the_same_isolation_level_should_
         .db()
         .transaction_with(level(Isolation::ReadCommitted), async |tx| {
             Tag::new().create().on(tx).await?;
-            tx.transaction_with(level(Isolation::ReadCommitted), async |sp| {
-                Tag::new().create().on(sp).await
-            })
-            .await
+            // A block of the pool joins the one that is open.
+            cx.db()
+                .transaction_with(level(Isolation::ReadCommitted), async |joined| {
+                    Tag::new().create().on(joined).await
+                })
+                .await
         })
         .await
         .unwrap();
@@ -328,10 +363,11 @@ async fn transaction_isolation__test_setting_isolation_when_joining_a_transactio
     }
     let cx = Cx::isolated(NONE).await;
     cx.db()
-        .transaction::<_, _, Error>(async |tx| {
-            // A block inside a transaction never begins one: a level it did not start with
+        .transaction::<_, _, Error>(async |_| {
+            // A block of the pool joins the one that is open: a level that one did not start with
             // cannot be applied.
-            let result = tx
+            let result = cx
+                .db()
                 .transaction_with(level(Isolation::Serializable), async |_| Ok::<_, Error>(()))
                 .await;
             check_err("L257", &result);
@@ -416,6 +452,8 @@ async fn transaction_isolation__test_current_transaction_isolation_returns_nil_f
 }
 
 // ---- TransactionIsolationWithTransactionalTestsTest -----------------------------------
+// The class runs inside the fixture transaction (`cx.tx()`), on which nothing ran yet: the block is
+// a savepoint in it, and its level is taken for the whole transaction (D6204).
 
 #[tokio::test]
 async fn transaction_isolation__test_starting_a_transaction_with_isolation_does_not_raise_an_error()
@@ -427,8 +465,8 @@ async fn transaction_isolation__test_starting_a_transaction_with_isolation_does_
     // The `tags` row the earlier, committing tests of Rails' run leave behind: the ids of
     // the rows this test creates start after it.
     Tag::new().create().on(cx.db()).await.unwrap();
-    let created = cx
-        .db()
+    let tx = cx.tx().await;
+    let created = tx
         .transaction_with(level(Isolation::ReadCommitted), async |tx| {
             Tag::new().create().on(tx).await
         })
@@ -444,13 +482,13 @@ async fn transaction_isolation__test_starting_a_transaction_with_isolation_sets_
         return;
     }
     let cx = Cx::isolated(NONE).await;
-    cx.db()
-        .transaction_with(level(Isolation::ReadCommitted), async |tx| {
-            check("L322", &tx.isolation());
-            Ok::<_, Error>(())
-        })
-        .await
-        .unwrap();
+    let tx = cx.tx().await;
+    tx.transaction_with(level(Isolation::ReadCommitted), async |tx| {
+        check("L322", &tx.isolation());
+        Ok::<_, Error>(())
+    })
+    .await
+    .unwrap();
 }
 
 #[tokio::test]
@@ -460,19 +498,20 @@ async fn transaction_isolation__test_starting_a_transaction_with_a_different_iso
         return;
     }
     let cx = Cx::isolated(NONE).await;
-    cx.db()
-        .transaction_with(level(Isolation::ReadCommitted), async |tx| {
-            Tag::new().create().on(tx).await?;
-            let result = tx
-                .transaction_with(level(Isolation::RepeatableRead), async |sp| {
-                    Tag::new().create().on(sp).await
-                })
-                .await;
-            check_err("L330", &result);
-            Ok::<_, Error>(())
-        })
-        .await
-        .unwrap();
+    let tx = cx.tx().await;
+    tx.transaction_with(level(Isolation::ReadCommitted), async |tx| {
+        Tag::new().create().on(tx).await?;
+        let result = cx
+            .db()
+            .transaction_with(level(Isolation::RepeatableRead), async |joined| {
+                Tag::new().create().on(joined).await
+            })
+            .await;
+        check_err("L330", &result);
+        Ok::<_, Error>(())
+    })
+    .await
+    .unwrap();
 }
 
 #[tokio::test]
@@ -484,14 +523,16 @@ async fn transaction_isolation__test_specifying_the_same_isolation_level_does_no
     // The `tags` row the earlier, committing tests of Rails' run leave behind: the ids of
     // the rows this test creates start after it.
     Tag::new().create().on(cx.db()).await.unwrap();
-    let inner = cx
-        .db()
+    let tx = cx.tx().await;
+    let inner = tx
         .transaction_with(level(Isolation::ReadCommitted), async |tx| {
             Tag::new().create().on(tx).await?;
-            tx.transaction_with(level(Isolation::ReadCommitted), async |sp| {
-                Tag::new().create().on(sp).await
-            })
-            .await
+            // A block of the pool joins the one that is open.
+            cx.db()
+                .transaction_with(level(Isolation::ReadCommitted), async |joined| {
+                    Tag::new().create().on(joined).await
+                })
+                .await
         })
         .await
         .unwrap();
