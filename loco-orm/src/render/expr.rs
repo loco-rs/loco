@@ -313,6 +313,7 @@ pub fn prec<D: SqlDialect>(node: &Node) -> Prec {
         | Node::Call(..)
         | Node::Flat(_)
         | Node::Scalar(_)
+        | Node::TooDeep
         | Node::Grouping(..) => Prec::Atom,
         Node::Const(_)
         | Node::BitNot(_)
@@ -325,7 +326,6 @@ pub fn prec<D: SqlDialect>(node: &Node) -> Prec {
         | Node::TableStar(..)
         | Node::Regexp { .. } => Prec::Custom,
         Node::Logic(long) => logic::logic_prec::<D>(long),
-        Node::TooDeep => Prec::Atom,
         Node::Binary(..)
         | Node::Not(_)
         | Node::IsNull(_)

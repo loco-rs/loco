@@ -4336,6 +4336,10 @@ impl Connection {
     /// statement or [`reconnect`](Self::reconnect) opens another one. An open transaction and what the
     /// session held (temporary tables, an in-memory SQLite database) go with it.
     #[boxed]
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "nobody else uses the connection until it is closed"
+    )]
     pub async fn disconnect(&self) {
         let mut conn = self.conn.lock().await;
         self.disconnected
@@ -4493,8 +4497,8 @@ impl Connection {
                     0,
                     match (&sent, verb) {
                         (Err(_), _) => TransactionOutcome::Incomplete,
-                        (Ok(_), "COMMIT") => TransactionOutcome::Commit,
-                        (Ok(_), _) => TransactionOutcome::Rollback,
+                        (Ok(()), "COMMIT") => TransactionOutcome::Commit,
+                        (Ok(()), _) => TransactionOutcome::Rollback,
                     },
                 );
             }

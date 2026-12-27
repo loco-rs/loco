@@ -9,7 +9,7 @@ pub mod ddl;
 mod logic;
 
 pub use logic::Logic;
-pub(crate) use logic::{DEEPEST, TALLEST};
+pub use logic::{DEEPEST, TALLEST};
 
 /// A binary operator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1467,7 +1467,7 @@ impl SelectAst {
         }
     }
 
-    pub(crate) fn join_count(&self) -> usize {
+    pub(crate) const fn join_count(&self) -> usize {
         self.joins.len() + self.raw_joins.len()
     }
 

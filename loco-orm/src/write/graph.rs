@@ -1359,7 +1359,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     }
 
     /// Whether a stored owner has `size(..)` rules to count against the table.
-    fn sizes_deferred(&self) -> bool {
+    const fn sizes_deferred(&self) -> bool {
         if !matches!(self.root, Root::Existing(_)) {
             return false;
         }
@@ -1671,7 +1671,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             graph
                 .in_scope_from(at)
                 .await
-                .map(|saved| saved.into_record())
+                .map(super::dirty::Saved::into_record)
         })
     }
 
@@ -4028,6 +4028,7 @@ where
 /// A `has_many … through` attachment: the target is saved like a `has_many` child, then
 /// one join row links it to the owner.
 #[derive(Clone)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct Through<R, G> {
     child: Option<G>,
     attached: bool,

@@ -978,7 +978,7 @@ fn index_ref(table: &str, name: &str) -> String {
     }
 }
 
-pub(crate) fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
+pub fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
     let name = index_ref(&index.table, &index.name);
     let concurrently = if index.concurrently && dialect == Dialect::Postgres {
         "CONCURRENTLY "
