@@ -73,6 +73,9 @@ fn deploy_files(
             && dockerfile.contains(" -- -C link-arg=-Wl,-z,pack-relative-relocs\n"),
         "{dockerfile}"
     );
+    // Set in the stage that runs the app; a process reads it only when it starts.
+    let runtime = dockerfile.rsplit("\nFROM ").next().unwrap_or_default();
+    assert!(runtime.contains("\nENV GLIBC_TUNABLES=glibc.malloc.tcache_count=100\n"));
     // The audit file goes into log/, and the app does not run as root.
     assert!(dockerfile.contains("chown app:app storage log"));
     let entrypoint = read(&generator, "bin/docker-entrypoint");
