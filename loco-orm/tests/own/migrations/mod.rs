@@ -17,6 +17,7 @@ mod arrays;
 mod builders;
 mod cached;
 mod calls;
+mod checked;
 mod compat;
 mod conditional;
 mod data;

@@ -39,6 +39,7 @@ mod schema_cache;
 pub(crate) use schema_cache::{load_schema_file, schema_file_read};
 pub use schema_cache::{CachedIndex, SchemaCache};
 mod schema_migration;
+mod spelling;
 mod tasks;
 
 use std::sync::Arc;
