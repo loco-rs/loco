@@ -206,11 +206,10 @@ Related compile errors, all from the `#[model]` struct:
 
 ## 8. A private module path that looks public
 
-`api-index.md` is generated from rustdoc and lists real symbols, but a path that
-appears in documentation is not necessarily importable. If an import fails with
-"module is private", the type is re-exported somewhere else — usually the
-prelude or the parent module. Import it from `loco_rs::prelude::*` or from the
-parent, not from the definition path.
+Every path in `api-index.md` can be imported as it is written there. A path from
+elsewhere, such as a compiler message or a file of the framework, may be private.
+If an import fails with "module is private", look the name up in the index: it is
+re-exported, usually in `loco_rs::prelude::*` or the parent module.
 
 ## 9. The endpoint compiles, and 404s
 
@@ -334,6 +333,7 @@ order; most of these disappear a step at a time.
 | `async closure does not implement FnMut because it captures state` or `captured variable cannot escape FnMut closure body` at `find_in_batches(..)`, `find_each(..)` | The closure changes a variable outside it. Do that before the `async` part: `\|rows\| { out.extend(rows); async { Ok(()) } }`. |
 | `cannot find Model in users` (E0433), `users::ActiveModel`, `users::Entity` | They are all `User`. |
 | `` `#[model]` needs exactly one key `` on a join table | Name both columns: `#[model(crate = loco_rs::orm, primary_key = (tag_id, post_id))]`. `#[primary_key]` on two fields gives the same error. |
+| ``field `key` collides with a model verb`` | `key`, `count`, `first`, `last`, `all`, `ids`, `query`, `change` and others are methods of a model. Rename the field, keep the column: `#[column(name = "key")] pub lookup_key: String`. |
 | `duplicate definitions with name active` (E0592), then `multiple active found` (E0034) wherever the column is used | A method has the name of a column, and `Post::active` is the column. Rename the method. |
 | `` expected `Vec<Post>`, found `Vec<LoadedPost<..>>` `` (E0308) | The query has `.includes(Post::user)`. Return `Vec<post::With<(post::user,)>>`; in another file, `use super::post::{post, Post};`. |
 | `no method named user found for struct Post` (E0599) after `.includes(Post::user)` | The function between returns `Post`, which has no loaded relations. Return the type of the row above. |
@@ -386,6 +386,7 @@ These compile, and some of them answer 200:
 | warning or error: ``unused `loco_rs::loco_orm::Run` that must be used``, with the note ``a statement does nothing until it is awaited: add `.await` `` | The `.await` is missing. Add it; the compiler's own suggestion, `let _ = ...`, only hides the warning, and the statement still does not run. New apps have `unused_must_use = "deny"` under `[lints.rust]` in `Cargo.toml`, which makes it an error; add it to an older app. |
 | clippy: `non-binding let on a result of a #[must_use] function` or `.. on an expression with #[must_use] type` (`let_underscore_must_use`) | `let _ = post.destroy();` runs nothing, and `let _ = post.destroy().await;` hides the error. Write `post.destroy().await?;`. New apps deny it under `[lints.clippy]`. `let _deleted = post.destroy();` is caught only by the log line below. |
 | in the log: ``a write was built and never awaited, so it did not run: add `.await` ``, with `place=src/controllers/posts.rs:41:13` | The same mistake where the compiler cannot see it: `let _ = post.destroy();`, or `let _deleted = post.destroy();`. `place` is the write. Logged by debug builds only. |
+| no message at all: `let _post = Post::find(id).await?.publish();`, where `publish` is your own `async fn` | Nothing reports this one, neither the compiler, clippy nor the log: the `_` in the name turns the warning off, and no write was built. Do not bind an `async` call to a `_name`; write `.publish().await?;`. |
 | `missing attribute 'body' for Post` | `Partial::get(Post::body)` on a row from `select_partial(..)` that did not name the column (Rails' `MissingAttributeError`). Add the column to the select. |
 | ``configuration: no database in scope: run this inside db.scope(..) or name the database with .on(&db). A task started with `tokio::spawn` is outside the scope: start it with Loco's `spawn` `` | A query in a `tokio::spawn`ed task. When nobody awaits the task the request still answers 200; the error is in the log as `a statement did not run, and its error was dropped`, and goes to `ctx.errors`. Use `loco_rs::spawn`, or a job. |
 | ``configuration: a transaction opened with `begin()` is open here, and this statement does not name it: it would run on another connection, outside the transaction. Add `.on(&tx)`, or use `db.transaction(..)`, whose block runs its statements in the transaction. To run it outside on purpose, name the database: `.on(&db)` `` | As it says. Prefer the block: it commits and rolls back by itself. |

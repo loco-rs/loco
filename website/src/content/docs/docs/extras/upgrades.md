@@ -438,6 +438,9 @@ pub struct User {
 ```
 
 - The struct lists every column of the table, `NULL`able ones as `Option`.
+- A field cannot have the name of a model method, such as `key`, `count`,
+  `first`, `last`, `all`, `ids`, `query` or `change`. Rename the field and keep
+  the column: `#[column(name = "key")] pub lookup_key: String`.
 - `created_at` and `updated_at` are set for you; delete the `before_save` that
   did it. Other callbacks are described in
   [Validations and callbacks](/docs/how-to/model-validations-callbacks).
@@ -802,8 +805,12 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
   takes `State(ctx)`.
 - An `i64` from a request becomes a key with `Id::new(params.user_id)`.
   `Path(id): Path<Id<Post>>` works directly.
-- The prelude no longer exports SeaORM's names (`Set`, `EntityTrait`,
-  `ColumnTrait`, `DatabaseConnection`, ..). It has new ones that can clash with
+- The prelude no longer exports SeaORM's names: `Set`, `Condition`,
+  `DatabaseConnection`, `EntityTrait`, `ColumnTrait`, `ModelTrait`,
+  `ActiveModelTrait`, `IntoActiveModel`, `QueryFilter`, `QueryOrder`,
+  `QuerySelect`, `TransactionTrait` and the others. Delete the imports; their
+  methods are on the model and its queries
+  ([Query API mapping](#query-api-mapping)). It has new ones that can clash with
   yours, such as `Clock`, `clock`, `Service`, `Settings`, `path`, `header`,
   `StatusCode`, `Valid`, `Invalid`, `Record`, `Mail`, `Flash`, `Id`, `Db`,
   `select` and `sql`. An explicit `use` of your own wins.
@@ -1630,7 +1637,8 @@ Run `mkdir -p db && git mv src/fixtures db/seeds`. While YAML files are left in 
 | `FormValidate<T>`, `FormValidateWithMessage<T>` | `Valid<Form<T>>` |
 | `QueryValidate<T>`, `QueryValidateWithMessage<T>` | `Valid<Query<T>>` |
 | `SharedStore(svc): SharedStore<T>` in a handler | `Service(svc): Service<T>` |
-| `extract_jwt_from_request_parts`, `extract_token` and the like in an extractor of your own | `MaybeCurrentUser<T>` |
+| `extract_jwt_from_request_parts`, `extract_token`, `extract_token_from_header`, `extract_token_from_cookie`, `extract_token_from_query` in an extractor of your own | `MaybeCurrentUser<T>` |
+| `auth::get_jwt_from_config(ctx)` | `ctx.config.auth.as_ref().and_then(\|auth\| auth.jwt.as_ref())` |
 
 `Valid` always names the failing fields; the variants without `WithMessage` answered a bare `400`. `ctx.shared_store` is unchanged.
 
@@ -1821,7 +1829,7 @@ where `ok_or(ModelError::EntityNotFound)` stood.
 
 | 1.x | 2.0 |
 |---|---|
-| `query::condition().eq(C, v).build()`, `query::with(..)` | the operators above, combined with `&`, `\|` and `!` |
+| `query::condition().eq(C, v).build()` (`ConditionBuilder`), `query::with(..)` | the operators above, combined with `&`, `\|` and `!` |
 | `date_range(C).from(&a).to(&b).build()` | `Post::created_at.between(a, b)`; with only one end, `.gt(a)` or `.lt(b)` |
 | `query::paginate`, `query::fetch_page`, `PageResponse` | `.paginate(page, page_size)`, `orm::Page` ([Query DSL & pagination](/docs/reference/query-pagination)) |
 | `query::PaginationQuery` | `PaginationQuery` |

@@ -531,6 +531,15 @@ let q = Author::query().order(Author::id).reverse_order();
 # Ok(()) }
 ```
 
+Three answers depend on the database, as in Rails:
+
+- Text is sorted by the collation of the database. SQLite compares bytes, so `Zoe` comes before `adam`, and `é` after `z`.
+  PostgreSQL follows the locale it was created with: with `en_US.UTF-8`, `adam` comes before `Zoe`. For the same order on both, order by a
+  lower-case column, or name the collation (`C` compares bytes on PostgreSQL).
+- `NULL` comes first on SQLite and last on PostgreSQL. `.nulls_first()` and `.nulls_last()` say which.
+- Without an order, or among rows that are equal in it, the rows come as the database finds them. PostgreSQL moves a row when it is
+  updated. A list that is shown in pages needs an order that ends in the key: `.order((Post::created_at.desc(), Post::id.desc()))`.
+
 A fixed order of values (Rails `in_order_of`) is `Query::in_order_of(column, values)`: only
 the rows whose column is one of the values, in that order ([writes, section 98](writes.md#98-excluding-in_order_of-and-a-composite-key-bulk-delete)).
 

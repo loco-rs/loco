@@ -25,6 +25,7 @@ RUN cargo rustc --release --bin {{pkg_name}}-cli -- -C link-arg=-Wl,-z,pack-rela
 FROM debian:trixie-slim
 
 WORKDIR /usr/app
+ENV LOCO_ENV=production
 # glibc's allocator keeps more freed blocks for each thread, so that threads wait
 # less for each other. It costs about 1 MB.
 ENV GLIBC_TUNABLES=glibc.malloc.tcache_count=100
