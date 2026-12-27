@@ -123,7 +123,7 @@ pub fn scan(dirs: &[&Path]) -> Result<Vec<MigrationFile>> {
     for pair in files.windows(2) {
         if pair[0].version == pair[1].version {
             return Err(Error::Configuration(format!(
-                "two migrations have version {}",
+                "Multiple migrations have the version number {}.",
                 pair[0].version
             )));
         }
@@ -132,7 +132,7 @@ pub fn scan(dirs: &[&Path]) -> Result<Vec<MigrationFile>> {
     names.sort_unstable();
     if let Some(pair) = names.windows(2).find(|w| w[0] == w[1]) {
         return Err(Error::Configuration(format!(
-            "two migrations are named {}",
+            "Multiple migrations have the name {}.",
             class_name(pair[0])
         )));
     }
