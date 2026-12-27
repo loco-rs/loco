@@ -18,27 +18,17 @@ use crate::driver::Row;
 use crate::error::{Dialect, Error, Result};
 use crate::exec::{Erased, Executor};
 use crate::model::{Column, Model};
+use crate::raw::quoting::QualifiedName;
 use crate::render::reflect::{statement, Reflect as Read};
 use crate::types::{Bind, LogicalType};
 
-/// A primary key's column and the sequence behind it (Rails' `pk_and_sequence_for`).
+/// A primary key's column and the sequence behind it, if it has one (Rails' `pk_and_sequence_for`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PkSequence {
     /// The key column.
     pub column: String,
-    /// The sequence's schema.
-    pub schema: String,
-    /// The sequence's name.
-    pub name: String,
-}
-
-impl PkSequence {
-    /// `"schema"."name"`, ready for `nextval` / `setval`.
-    #[must_use]
-    pub fn qualified(&self) -> String {
-        use crate::render::quote::ident;
-        format!("{}.{}", ident(&self.schema), ident(&self.name))
-    }
+    /// The sequence, with its schema; `None` for a key the database fills with a UUID.
+    pub sequence: Option<QualifiedName>,
 }
 
 /// A column's type, as the database reports it.
@@ -1637,7 +1627,8 @@ impl SchemaReader<'_> {
 
     /// Rails `pk_and_sequence_for(table)` (PostgreSQL): the primary key's column and the
     /// sequence its default draws from, found through the column default (`nextval(..)`), so an
-    /// unowned sequence is found as well as a `serial`'s. `None` when the table has no such key.
+    /// unowned sequence is found as well as a `serial`'s. A key whose default is `gen_random_uuid()` or an
+    /// `uuid_generate_..()` has a column and no sequence. `None` when the table has neither key.
     /// `table` may be schema-qualified (`schema.table`).
     #[boxed]
     pub async fn pk_and_sequence_for(&self, table: &str) -> Result<Option<PkSequence>> {
@@ -1652,30 +1643,37 @@ impl SchemaReader<'_> {
              FROM pg_index i \
              JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] \
              JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
-                  AND pg_get_expr(d.adbin, d.adrelid) LIKE '%nextval(%' \
-             JOIN pg_depend dep ON dep.classid = 'pg_attrdef'::regclass AND dep.objid = d.oid \
+             LEFT JOIN (pg_depend dep \
+                  JOIN pg_class sc ON sc.oid = dep.refobjid AND sc.relkind = 'S' \
+                  JOIN pg_namespace sn ON sn.oid = sc.relnamespace) \
+                  ON dep.classid = 'pg_attrdef'::regclass AND dep.objid = d.oid \
                   AND dep.refclassid = 'pg_class'::regclass \
-             JOIN pg_class sc ON sc.oid = dep.refobjid AND sc.relkind = 'S' \
-             JOIN pg_namespace sn ON sn.oid = sc.relnamespace \
-             WHERE i.indrelid = to_regclass($1::text) AND i.indisprimary";
-        Ok(crate::raw::query::<(String, String, String)>(sql)
-            .bind(crate::render::ddl::quote_table(table))
-            .__in_first(&self.exec)
-            .await?
-            .map(|(column, schema, name)| PkSequence {
-                column,
-                schema,
-                name,
-            }))
+                  AND pg_get_expr(d.adbin, d.adrelid) LIKE '%nextval(%' \
+             WHERE i.indrelid = to_regclass($1::text) AND i.indisprimary \
+                  AND (sc.oid IS NOT NULL \
+                  OR pg_get_expr(d.adbin, d.adrelid) ~* 'uuid_generate|gen_random_uuid')";
+        Ok(
+            crate::raw::query::<(String, Option<String>, Option<String>)>(sql)
+                .bind(crate::render::ddl::quote_table(table))
+                .__in_first(&self.exec)
+                .await?
+                .map(|(column, schema, name)| PkSequence {
+                    column,
+                    sequence: schema
+                        .zip(name)
+                        .map(|(schema, name)| QualifiedName::held(schema, name)),
+                }),
+        )
     }
 
     /// Rails `set_pk_sequence!(table, value)` (PostgreSQL): `setval` the key's sequence, so the
     /// next default key is `value + 1`. Nothing happens for a table with no key sequence.
     #[boxed]
     pub async fn set_pk_sequence(&self, table: &str, value: i64) -> Result<()> {
-        if let Some(seq) = self.pk_and_sequence_for(table).await? {
+        let key = self.pk_and_sequence_for(table).await?;
+        if let Some(sequence) = key.and_then(|key| key.sequence) {
             crate::raw::query::<(Option<i64>,)>("SELECT setval($1::regclass, $2)")
-                .bind(seq.qualified())
+                .bind(sequence.quoted())
                 .bind(value)
                 .__in_first(&self.exec)
                 .await?;
@@ -1687,8 +1685,12 @@ impl SchemaReader<'_> {
     /// default key is `MAX(key) + increment`, or the sequence's minimum for an empty table.
     #[boxed]
     pub async fn reset_pk_sequence(&self, table: &str) -> Result<()> {
-        if let Some(seq) = self.pk_and_sequence_for(table).await? {
-            self.reset_sequence(table, &seq.column, &seq.qualified())
+        if let Some(PkSequence {
+            column,
+            sequence: Some(sequence),
+        }) = self.pk_and_sequence_for(table).await?
+        {
+            self.reset_sequence(table, &column, &sequence.quoted())
                 .await?;
         }
         Ok(())

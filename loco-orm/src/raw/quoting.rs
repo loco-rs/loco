@@ -329,6 +329,14 @@ impl QualifiedName {
         }
     }
 
+    /// The name as the database holds it: a `"` in it is part of it.
+    pub(crate) const fn held(schema: String, name: String) -> Self {
+        Self {
+            schema: Some(schema),
+            name,
+        }
+    }
+
     /// `Utils.extract_schema_qualified_name(string)`: `schema."table.name"` is
     /// `("schema", "table.name")`, `table` is `(None, "table")`.
     #[must_use]

@@ -54,8 +54,11 @@ async fn test_pk_and_sequence_for() {
         .unwrap();
     assert_eq!(serial.column, "id");
     assert_eq!(
-        (serial.schema.as_str(), serial.name.as_str()),
-        (schema, "table_with_pk_id_seq")
+        {
+            let name = serial.sequence.as_ref().unwrap();
+            (name.schema(), name.name())
+        },
+        (Some(schema), "table_with_pk_id_seq")
     );
     let unmatched = db
         .schema()
@@ -64,9 +67,37 @@ async fn test_pk_and_sequence_for() {
         .unwrap()
         .unwrap();
     assert_eq!(
-        (unmatched.schema.as_str(), unmatched.name.as_str()),
-        (schema, "unmatched_primary_key_default_value_seq")
+        {
+            let name = unmatched.sequence.as_ref().unwrap();
+            (name.schema(), name.name())
+        },
+        (Some(schema), "unmatched_primary_key_default_value_seq")
     );
+}
+
+/// A UUID key has a column and no sequence; a key with neither default is no answer.
+#[tokio::test]
+async fn a_uuid_key_has_no_sequence() {
+    let schema = "cm_seq_uuid";
+    let Some(db) = setup(schema).await else {
+        return;
+    };
+    for sql in [
+        format!("CREATE TABLE {schema}.u (id uuid PRIMARY KEY DEFAULT gen_random_uuid())"),
+        format!("CREATE TABLE {schema}.plain (id bigint PRIMARY KEY)"),
+    ] {
+        raw::execute(&sql).run().on(&db).await.unwrap();
+    }
+    let reader = db.schema();
+    let key = reader.pk_and_sequence_for(&format!("{schema}.u")).await;
+    let key = key.unwrap().unwrap();
+    assert_eq!((key.column.as_str(), key.sequence), ("id", None));
+    reader
+        .set_pk_sequence(&format!("{schema}.u"), 5)
+        .await
+        .unwrap();
+    let plain = reader.pk_and_sequence_for(&format!("{schema}.plain")).await;
+    assert_eq!(plain.unwrap(), None);
 }
 
 #[tokio::test]
@@ -103,6 +134,6 @@ async fn test_set_pk_sequence() {
         .unwrap()
         .unwrap();
     db.schema().set_pk_sequence(&table, 123).await.unwrap();
-    assert_eq!(next(&db, &seq.qualified()).await, 124);
+    assert_eq!(next(&db, &seq.sequence.unwrap().quoted()).await, 124);
     db.schema().reset_pk_sequence(&table).await.unwrap();
 }
