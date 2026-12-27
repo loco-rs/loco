@@ -8,7 +8,7 @@ calls that look the same and answer, or write, something else. What is only spel
 Reading:
 
 - `left_joins(x).eager_load(x)` joins the relation once. Rails joins it twice, and a `sum` is multiplied by the number of its rows.
-- A condition stays with the join it was written for. In Rails, a `where` on a table read by `left_joins` moves to an inner join of the same table added later.
+- When two relations read one table, a condition stays with the join it was written for. In Rails, a `where` on the table of a `left_joins` moves to the inner join of another relation added later.
 - Write `joins_sql` text before a `left_joins` of a table the text also names. The other way round, the database refuses the statement; Rails gives the relation an alias.
 - `limit` and `offset` on a `disable_joins` relation with an ordered link take a page of the ordered records. Rails applies `offset` before it orders them, and `limit` there answers an array.
 - `merge` on a `disable_joins` relation cannot replace the condition that ties the records to their owner.
@@ -36,5 +36,7 @@ Counters, touches and lock versions:
 - Children taken out of a collection move every count they keep on its owner, also when the relation names no counter. Rails then leaves the count too high.
 - A child removed by `delete_all` counts down on its other parents too. Rails leaves those counts too high.
 - `counter_cache` with `active: false` on a column no `belongs_to` keeps is never moved. Rails lowers it when children leave.
+- `post.assoc(Post::comments).delete(&comment)` leaves a comment of another post alone. Rails destroys it when the relation says `dependent: :destroy`.
+- `create` on a `has_one` replaces the old record in the same transaction, so the owner is touched once. Rails saves the new record first and removes the old one after that commit.
 - Emptying a collection that is empty writes nothing. Rails sends an update that moves the owner's lock version.
 - `dependent = restrict_with_error` and `restrict_with_exception` look at the rows. Rails looks at the counter column of the record in memory, so a wrong count can refuse the delete, or leave children without an owner.
