@@ -168,11 +168,18 @@ pub(crate) fn install_message_verifiers(
 /// that is rolled back when the test ends ([`Db::pinned`]). A `SQLite` file is copied
 /// for the test first.
 ///
+/// Called by the app in a console session that may not write (`--read-only`,
+/// `--sandbox`, `eval` without `--write`), the database is held as the app's own is.
+///
 /// # Errors
 ///
 /// When the URI is not usable, the pool cannot be opened, or `run_on_start` fails.
 pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> Result<Db> {
-    if let Some(test) = loco_orm::Current::db().filter(Db::is_pinned)
+    let current = loco_orm::Current::db();
+    if let Some(session) = current.as_ref().filter(|db| db.protection().is_some()) {
+        return Ok(session.__protect(open(config, clock).await?).await?);
+    }
+    if let Some(test) = current.filter(Db::is_pinned)
         && let Some(open) = NAMED.get()
     {
         return open(test, config.clone(), clock.clone()).await;
@@ -223,6 +230,12 @@ pub(crate) async fn open_for(
     }
     if let Some(replica) = &config.replica_uri {
         options = options.replica_url(replica.clone());
+    }
+    // loco-orm refuses it for SQLite, which has no server to wait for.
+    if let Some(limit) = config.client_timeout
+        && config.uri.starts_with("postgres")
+    {
+        options = options.client_timeout(Duration::from_millis(limit));
     }
     for (name, value) in &config.sqlite.pragmas {
         options = options.pragma(name.clone(), value.clone());
@@ -1029,6 +1042,36 @@ mod replica_tests {
     use loco_orm::Role;
 
     use crate::{clock::Clock, tests_cfg::config::get_database_config};
+
+    /// A server that says nothing is given up after `client_timeout`; SQLite has no server.
+    #[tokio::test]
+    async fn client_timeout_ends_the_wait_for_a_silent_server() {
+        let mut config = get_database_config();
+        config.client_timeout = Some(300);
+        let db = super::connect(&config, &Clock::default()).await.unwrap();
+        loco_orm::raw::execute("SELECT 1")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+
+        let Ok(server) = std::env::var("LOCO_TEST_POSTGRES_URL") else {
+            println!("skipped: LOCO_TEST_POSTGRES_URL is not set");
+            return;
+        };
+        config.uri = format!("{server}/postgres");
+        let db = super::connect(&config, &Clock::default()).await.unwrap();
+        let started = std::time::Instant::now();
+        let silent = loco_orm::raw::execute("SELECT pg_sleep(5)")
+            .run()
+            .on(&db)
+            .await;
+        assert!(
+            matches!(silent, Err(loco_orm::Error::ConnectionLost { .. })),
+            "{silent:?}"
+        );
+        assert!(started.elapsed() < std::time::Duration::from_secs(3));
+    }
 
     #[tokio::test]
     async fn replica_uri_opens_a_reading_pool_of_its_own() {
