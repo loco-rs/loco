@@ -1912,7 +1912,8 @@ impl<'a> Migrator<'a> {
     }
 
     /// A table no migration created (or `execute()` changed) that SQLite has to rebuild, or
-    /// that an index, key or constraint is removed from, is read from the database.
+    /// that an index, key or constraint is removed from, is read from the database. So is what the
+    /// database has on a table SQLite rebuilds and the migrations do not name.
     async fn adopt_unknown_tables(
         s: &Session,
         ops: &[super::schema::Op],
@@ -1920,8 +1921,20 @@ impl<'a> Migrator<'a> {
     ) -> Result<()> {
         let steps = ops.iter().flat_map(|op| op.steps.iter());
         for (table, rebuilt) in catalog.unknown_tables(steps, s.dialect) {
-            if let Some(live) = super::live::read(Erased::new(&s.conn), &table, rebuilt).await? {
+            if let Some(live) =
+                super::live::read(Erased::new(&s.conn), &table, rebuilt, &[]).await?
+            {
                 catalog.adopt(live);
+            }
+        }
+        if s.dialect == Dialect::Sqlite {
+            let steps = ops.iter().flat_map(|op| op.steps.iter());
+            for table in catalog.known_rebuilds(steps) {
+                let known = catalog.index_names(&table);
+                let live = super::live::read(Erased::new(&s.conn), &table, true, &known).await?;
+                if let Some(live) = live {
+                    catalog.supplement(live)?;
+                }
             }
         }
         Ok(())

@@ -416,6 +416,25 @@ fn read_table(op: &DdlOp, dialect: Dialect) -> Option<(&String, bool)> {
     Some((table, false))
 }
 
+/// The tables `steps` cannot be planned without; `true` for one that is rebuilt ([`read_table`]).
+fn read_tables<'a>(
+    steps: impl Iterator<Item = &'a DdlOp>,
+    dialect: Dialect,
+) -> BTreeMap<String, bool> {
+    fn collect(op: &DdlOp, dialect: Dialect, out: &mut BTreeMap<String, bool>) {
+        if let DdlOp::Bulk { ops, .. } = op {
+            for op in ops {
+                collect(op, dialect, out);
+            }
+        } else if let Some((table, rebuilt)) = read_table(op, dialect) {
+            *out.entry(table.clone()).or_default() |= rebuilt;
+        }
+    }
+    let mut out = BTreeMap::new();
+    steps.for_each(|step| collect(step, dialect, &mut out));
+    out
+}
+
 #[derive(Clone, Debug)]
 struct Table {
     def: TableDef,
@@ -1124,7 +1143,7 @@ impl Catalog {
         })
     }
 
-    fn index_names(&self, table: &str) -> Vec<String> {
+    pub(super) fn index_names(&self, table: &str) -> Vec<String> {
         self.tables.get(table).map_or_else(Vec::new, |t| {
             t.indexes.iter().map(|i| i.name.clone()).collect()
         })
@@ -1525,13 +1544,7 @@ impl Catalog {
     fn apply_enum_value(&mut self, op: &DdlOp, name: &str) -> Result<Vec<DdlOp>> {
         self.apply(op);
         let users: Vec<(String, TableDef)> = self
-            .tables
-            .iter()
-            .filter(|(_, t)| {
-                t.def.columns.iter().any(
-                    |c| matches!(&c.ty, ColType::EnumNative { type_name, .. } if type_name == name),
-                )
-            })
+            .users_of_enum(name)
             .map(|(n, t)| (n.clone(), t.def.clone()))
             .collect();
         let mut out = Vec::new();
@@ -1550,24 +1563,102 @@ impl Catalog {
         steps: impl Iterator<Item = &'a DdlOp>,
         dialect: Dialect,
     ) -> BTreeMap<String, bool> {
-        fn collect<'a>(op: &'a DdlOp, dialect: Dialect, out: &mut Vec<(&'a String, bool)>) {
-            if let DdlOp::Bulk { ops, .. } = op {
-                for o in ops {
-                    collect(o, dialect, out);
-                }
-            } else if let Some(found) = read_table(op, dialect) {
-                out.push(found);
-            }
-        }
-        let mut found = Vec::new();
-        steps.for_each(|s| collect(s, dialect, &mut found));
-        let mut out = BTreeMap::new();
-        for (table, rebuilt) in found {
-            if self.replayed(table).is_none() {
-                *out.entry(table.clone()).or_default() |= rebuilt;
-            }
-        }
+        let mut out = read_tables(steps, dialect);
+        out.retain(|table, _| self.replayed(table).is_none());
         out
+    }
+
+    /// The tables `steps` rebuild on SQLite that the migrations describe. The database may have
+    /// more: see [`supplement`](Self::supplement).
+    pub(super) fn known_rebuilds<'a>(
+        &self,
+        steps: impl Iterator<Item = &'a DdlOp> + Clone,
+    ) -> Vec<String> {
+        let mut out: BTreeSet<String> = read_tables(steps.clone(), Dialect::Sqlite)
+            .into_iter()
+            .filter_map(|(table, rebuilt)| rebuilt.then_some(table))
+            .collect();
+        // An enum that gets a value rebuilds the tables that use it.
+        for step in steps {
+            if let DdlOp::AddEnumValue { name, .. } = step {
+                out.extend(self.users_of_enum(name).map(|(table, _)| table.clone()));
+            }
+        }
+        out.retain(|table| self.replayed(table).is_some());
+        out.into_iter().collect()
+    }
+
+    /// Add what the database has on a table and the migrations do not name (a column, index or
+    /// key made by hand, or forgotten when an app was ported): a rebuild would leave it out, with its
+    /// data. Rails copies the table the database has.
+    pub(super) fn supplement(&mut self, live: super::live::Live) -> Result<()> {
+        let Some(table) = self.tables.get_mut(&live.def.name) else {
+            return Ok(());
+        };
+        let created = crate::render::ddl::render(
+            &DdlOp::CreateTable {
+                def: table.def.clone(),
+                indexes: Vec::new(),
+                cond: crate::ast::ddl::Presence::default(),
+            },
+            Dialect::Sqlite,
+        )
+        .unwrap_or_default()
+        .concat();
+        let bare = |sql: &str| {
+            sql.chars()
+                .filter(|c| !c.is_whitespace() && !matches!(c, '"' | '`' | '[' | ']' | '(' | ')'))
+                .collect::<String>()
+                .to_lowercase()
+        };
+        let created = bare(&created);
+        let same = |a: &[String], b: &[String]| {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.eq_ignore_ascii_case(b))
+        };
+        for column in live.def.columns {
+            if !table
+                .def
+                .columns
+                .iter()
+                .any(|c| c.name.eq_ignore_ascii_case(&column.name))
+            {
+                table.def.columns.push(column);
+            }
+        }
+        for key in live.def.foreign_keys {
+            if !table.def.foreign_keys.iter().any(|k| {
+                same(&k.columns, &key.columns) && k.ref_table.eq_ignore_ascii_case(&key.ref_table)
+            }) {
+                table.def.foreign_keys.push(key);
+            }
+        }
+        for check in live.def.checks {
+            if !created.contains(&bare(&check.sql)) {
+                table.def.checks.push(check);
+            }
+        }
+        for index in live.indexes {
+            if !table.indexes.iter().any(|i| {
+                i.name.eq_ignore_ascii_case(&index.name)
+                    || (same(&i.columns, &index.columns)
+                        && i.unique == index.unique
+                        && i.expression.is_none()
+                        && index.expression.is_none()
+                        && i.where_.is_some() == index.where_.is_some())
+            }) {
+                table.indexes.push(index);
+            }
+        }
+        Ok(())
+    }
+
+    /// The tables with a column of the enum `name`.
+    fn users_of_enum<'a>(&'a self, name: &'a str) -> impl Iterator<Item = (&'a String, &'a Table)> {
+        self.tables.iter().filter(move |(_, t)| {
+            t.def.columns.iter().any(
+                |c| matches!(&c.ty, ColType::EnumNative { type_name, .. } if type_name == name),
+            )
+        })
     }
 
     /// Leave the views and triggers around a rebuild to the runner.
@@ -1592,7 +1683,7 @@ impl Catalog {
     fn known(&self, table: &str) -> Result<&Table> {
         match self.tables.get(table) {
             Some(t) if t.tainted => Err(Error::Unsupported {
-                feature: "rebuilding a SQLite table changed by execute()",
+                feature: "rebuilding a SQLite table that execute() changed in the same migration (give the execute() a migration of its own)",
                 dialect: Dialect::Sqlite,
             }),
             Some(t) => Ok(t),
