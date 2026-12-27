@@ -2033,6 +2033,87 @@ fn migrations_run_to_a_version_and_one_at_a_time() {
     }
 }
 
+/// Before the first migration it is the database that is missing, not one table.
+#[test]
+fn a_database_without_tables_is_not_prepared() {
+    use std::io::{BufRead, BufReader};
+    let commands = [
+        &["db", "seed", "--from", "db/seeds"][..],
+        &["task", "reading_times"],
+        &["eval", "User::count()"],
+    ];
+    for app in AppCopy::each("not_prepared") {
+        assert_eq!(app.json(&["db", "create"]).1, 0);
+        for args in commands {
+            let (value, code) = app.json(args);
+            let error = &value["error"];
+            assert_eq!(code, 1, "{value}");
+            assert_eq!(error["code"], "database_not_prepared", "{value}");
+            assert!(
+                error["message"].as_str().unwrap().contains("not prepared"),
+                "{value}"
+            );
+            assert!(
+                error["hint"]
+                    .as_str()
+                    .unwrap()
+                    .contains("cargo loco db prepare"),
+                "{value}"
+            );
+        }
+        // What needs no table runs.
+        assert_eq!(app.json(&["eval", "1 + 1"]).1, 0);
+        assert_eq!(app.json(&["task"]).1, 0);
+
+        let jobs = "jobs:\n  drafts:\n    run: prune_drafts\n    schedule: 0 0 1 1 *\n";
+        std::fs::write(app.dir.join("jobs.yaml"), jobs).unwrap();
+        let config = app.dir.join("config/test.yaml");
+        let yaml = std::fs::read_to_string(&config).unwrap();
+        let logged = yaml.replacen("enable: false", "enable: true", 1);
+        std::fs::write(&config, logged).unwrap();
+        let mut scheduler = app
+            .command(&["scheduler", "--config", "jobs.yaml"])
+            .env("RUST_LOG", "warn")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let lines = BufReader::new(scheduler.stdout.take().unwrap()).lines();
+        let (sender, said) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for line in lines.map_while(Result::ok) {
+                let _ = sender.send(line);
+            }
+        });
+        let mut found = false;
+        while let Ok(line) = said.recv_timeout(std::time::Duration::from_secs(20)) {
+            if line.contains("cargo loco db prepare") {
+                found = true;
+                break;
+            }
+        }
+        scheduler.kill().unwrap();
+        scheduler.wait().unwrap();
+        assert!(found, "the scheduler said nothing");
+        std::fs::write(&config, yaml).unwrap();
+
+        // One table that is missing later is named as it is.
+        assert_eq!(app.json(&["db", "prepare"]).1, 0);
+        let drop = "sql(\"DROP TABLE comments\")";
+        assert_eq!(app.json(&["eval", "--write", drop]).1, 0);
+        let (value, code) = app.json(&["eval", "sql(\"SELECT * FROM comments\")"]);
+        assert_eq!(code, 1, "{value}");
+        assert_ne!(value["error"]["code"], "database_not_prepared", "{value}");
+        assert!(
+            value["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("comments"),
+            "{value}"
+        );
+    }
+}
+
 /// As in Rails, `db create` says what it did, and a database that is there is no error.
 #[test]
 fn a_database_is_created_once() {
