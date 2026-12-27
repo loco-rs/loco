@@ -198,6 +198,10 @@ fn commands_follow_the_output_contract() {
     assert!(help["commands"].as_array().unwrap().len() > 20);
     assert!(help["error"]["properties"]["error"].is_object());
 
+    // No command below creates the database it reads.
+    let (value, code) = json_run(&["db", "migrate"]);
+    assert_eq!(code, 0, "{value}");
+
     // Commands that read state and change nothing: run for real.
     for command in [
         vec!["version"],

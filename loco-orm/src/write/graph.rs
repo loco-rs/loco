@@ -826,14 +826,19 @@ impl<T: Keyed + Writable> Pending<T> for Shared<T> {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             match &mut *state {
-                SharedState::Saved(row) => return Ok(Some(row.clone())),
-                SharedState::Waiting(graph) => graph.take(),
+                SharedState::Saved(row) => Ok(row.clone()),
+                SharedState::Waiting(graph) => Err(graph.take()),
             }
         };
-        let Some(graph) = waiting else {
-            return Ok(None);
+        let row = match waiting {
+            // The row the first path wrote takes the key of this one's owner.
+            Ok(row) if mode_ != MODE_OFF && !is_linked::<T>(&row, &inject) => {
+                Some(write_columns::<T, E>(&row, inject, skip, false, db).await?)
+            }
+            Ok(row) => return Ok(Some(row)),
+            Err(Some(graph)) => graph.__persist(inject, mode_, skip, db).await?,
+            Err(None) => return Ok(None),
         };
-        let row = graph.__persist(inject, mode_, skip, db).await?;
         if let Some(row) = &row {
             *self
                 .state
@@ -1855,10 +1860,16 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         // A transaction on a pool, a savepoint inside one: a failing child takes the parent
         // back out either way (Rails' `save` is atomic; the fixture transaction is not joinable).
         // Inside it, every rule (owner and attached, with their reads) runs before any write.
-        super::watch::seen::<M, _>(
-            db.transaction(async move |tx| Box::pin(self.checked(tx)).await),
-            |watch, saved| watch.refresh(saved.__record_mut()),
-        )
+        let ends = db.__pool().is_some();
+        super::watch::holding(ends, async {
+            let saved = Box::pin(super::watch::seen::<M, _>(
+                db.transaction(async move |tx| Box::pin(self.checked(tx)).await),
+                |watch, saved| watch.refresh(saved.__record_mut()),
+            ))
+            .await?;
+            let sets = super::watch::settled::<M>(&saved);
+            Ok(saved.__with_counters(&sets))
+        })
         .await
     }
 
@@ -1985,6 +1996,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 Saved::new(record, changed)
             }
         };
+        super::watch::hold::<M>(&saved, false);
         for sibling in &siblings {
             let _ = sibling.0.set((*saved).clone());
         }
@@ -2916,6 +2928,28 @@ fn nested_failure<R: Relation>(error: Error, at: At) -> Error {
     }
 }
 
+/// Whether a new record, or one attached to it, breaks a rule: Rails' `save` validates it whole before it writes any
+/// of it. `given` are the columns its save adds.
+fn is_invalid<T, G>(record: &G, given: &[(&'static str, Bind)]) -> bool
+where
+    T: Keyed + Writable,
+    G: Pending<T>,
+{
+    let mut own = ValidationErrors::new();
+    record.__validate(&mut own);
+    for (column, _) in given {
+        own.forgive(column, &ErrorKind::Blank);
+        own.forgive(column, &ErrorKind::Required);
+    }
+    !own.is_empty()
+}
+
+/// Whether an attached record is written without its rules: `skip_validation` on the owner is Rails' `save(validate: false)`,
+/// which leaves the records it autosaves unchecked and still checks a new record of any other relation.
+fn skips<R: Relation>(skip: bool) -> bool {
+    skip && mode::<R>() == Mode::On
+}
+
 /// Whether an invalid new child is left unsaved (Rails: `has_one`, or a relation with
 /// `validate: false`, and no `autosave`) instead of failing the save.
 fn leaves_invalid_unsaved<R: Relation>(error: &Error) -> bool {
@@ -3159,6 +3193,7 @@ where
         if self.again {
             child.__refresh(db).await?;
         }
+        super::watch::hold(record, <R::Inv as crate::load::Inverse<R>>::declared());
         let inject = link_values::<R>(&one_hop::<R>(), &key);
         let before = child.__stored().cloned();
         let shape: Vec<(&'static str, Bind)> =
@@ -3173,7 +3208,7 @@ where
         };
         // `autosave` with `validate: false` inserts the child without its rules (`association.insert_record(record,
         // false)`); without `autosave` a new invalid child is left unsaved instead.
-        let skip = skip || (mode::<R>() == Mode::On && !validates::<R>());
+        let skip = skips::<R>(skip || !validates::<R>());
         if doomed::<R, R::Target>(&child) {
             self.joined = -i64::from(linked && mode_ == MODE_ON);
             move_owner_counter::<R, E>(record, self.joined, db).await?;
@@ -3185,6 +3220,15 @@ where
             let keep = before.as_ref().map(Keyed::key);
             let left = release_old_targets::<R, E>(record, &key, keep.as_ref(), db).await?;
             self.joined -= i64::try_from(left).unwrap_or(0);
+        }
+        if !skip
+            && written
+            && before.is_none()
+            && mode::<R>() == Mode::New
+            && (R::KIND == "has_one" || !validates::<R>())
+            && is_invalid(&child, &inject)
+        {
+            return Ok(());
         }
         if written {
             hooks!(before_add::<R>(record, member(before.as_ref(), &shape), db) unless self.attached);
@@ -3326,6 +3370,7 @@ impl Link {
         let sets = super::assoc::linked_sets::<R>(&one_hop::<R>(), &parent);
         self.joined = !current.is_some_and(|row| is_linked::<R::Source>(row, &sets));
         values.extend(sets);
+        super::watch::hold(&parent, true);
         self.kept = Some(std::sync::Arc::new(parent));
     }
 
@@ -3335,15 +3380,6 @@ impl Link {
         R::Target: Keyed + Writable,
         E: Executor,
     {
-        // A parent given as a record, under a `counter_cache` + `touch` relation: the counter
-        // update is silent, and the given parent runs its touch callbacks (Rails
-        // `target.increment!(touch:)` on a loaded target; by id the touch stays silent).
-        if R::COUNTER_TOUCH
-            && let Some(kept) = &self.kept
-            && let Some(parent) = kept.downcast_ref::<R::Target>()
-        {
-            super::touch_inner::<R::Target, E>(parent, Vec::new(), None, None, db).await?;
-        }
         // The write of the owner counted it on the parent: the record in hand follows
         // (Rails `target.increment!`).
         if self.joined
@@ -3358,7 +3394,8 @@ impl Link {
                 .filter(|c| c.table == hop.to_table && c.link == link)
                 .map(|c| Moved::By(c.column, 1))
                 .collect();
-            let sets = super::counters::moved::<R::Target, E>(parent, &moved, db).await?;
+            let mut sets = super::counters::moved::<R::Target, E>(parent, &moved, db).await?;
+            sets.extend(super::watch::settled(parent));
             self.kept = Some(std::sync::Arc::new(parent.__with_binds(&sets)));
         }
         Ok(())
@@ -3387,6 +3424,7 @@ where
     G: Pending<R::Target>,
     E: Executor,
 {
+    let skip = skips::<R>(skip);
     let stored = parent.__stored().cloned();
     // A stored join record is written when it is given a target, whatever `autosave` says (Rails
     // `through_record.update(attributes)`).
@@ -3394,6 +3432,9 @@ where
         MODE_OFF | MODE_NEW if stored.is_some() && !given.is_empty() => MODE_FRESH,
         mode_ => mode_,
     };
+    if !skip && stored.is_none() && mode::<R>() == Mode::New && is_invalid(&parent, &given) {
+        return Ok(None);
+    }
     match parent.__persist(given, mode_, skip, db).await {
         // A stored parent whose changes are not saved here is still the record the child
         // links to (Rails `Reply.create!(topic: topic)` sets the key, saves nothing).
@@ -3903,7 +3944,7 @@ where
         &mut self,
         _: Option<&M>,
         values: &mut Vec<(&'static str, Bind)>,
-        skip: bool,
+        _: bool,
         db: &E,
     ) -> Result<()> {
         let Some(parent) = self.parent.take() else {
@@ -3913,7 +3954,7 @@ where
         // stored record's changes to `autosave`).
         let link = <F as crate::model::MorphTo<T>>::__link;
         let stored = parent.__stored().map(link);
-        let key = match parent.__persist(Vec::new(), MODE_NEW, skip, db).await? {
+        let key = match parent.__persist(Vec::new(), MODE_NEW, false, db).await? {
             Some(saved) => Some(link(&saved)),
             None => stored,
         };
@@ -4072,7 +4113,10 @@ where
         if !self.linked {
             hooks!(before_add::<R>(record, member(before.as_ref(), &shape), db) unless self.attached);
         }
-        let saved = match child.__persist(Vec::new(), mode_, skip, db).await {
+        let saved = match child
+            .__persist(Vec::new(), mode_, skips::<R>(skip), db)
+            .await
+        {
             Ok(saved) => saved,
             // An invalid new record is left unsaved and unlinked, as for `Has`.
             Err(error) if leaves_invalid_unsaved::<R>(&error) => return Ok(()),
@@ -4272,7 +4316,7 @@ where
         }
         hooks!(before_add::<R>(record, member(before.as_ref(), &shape), db) unless self.attached);
         let saved = match child
-            .__persist(Vec::new(), owned_mode::<R>(fresh), skip, db)
+            .__persist(Vec::new(), owned_mode::<R>(fresh), skips::<R>(skip), db)
             .await
         {
             Ok(saved) => saved,

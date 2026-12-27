@@ -251,13 +251,25 @@ pub fn add_provider(
     if find_key(&lines, auth + 1, auth_end, 2, "session").is_none() {
         inserts.push((auth + 1, indent(&session_stanza(env), 2)));
     }
+    // The sign-in is kept in the session cookie, so the app has to read it.
+    if let Some(at) = find_key(&lines, auth + 1, auth_end, 2, "strategies") {
+        let end = block_end(&lines, at, 2);
+        if let Some((list, rest)) = lines[at].split_once(']') {
+            let named = list.split(['[', ',']).any(|name| name.trim() == "session");
+            if !named {
+                lines[at] = format!("{list}, session]{rest}");
+            }
+        } else if !lines[at + 1..end].iter().any(|l| l.trim() == "- session") {
+            inserts.push((end, vec!["    - session".to_string()]));
+        }
+    }
     // Back to front, so earlier indices stay valid.
     inserts.sort_by_key(|a| std::cmp::Reverse(a.0));
     for (at, block) in inserts {
-        // Keep blank lines that separate the block from the next section
-        // after the insertion.
+        // Keep blank lines and comments that belong to the next section after
+        // the insertion.
         let mut at = at;
-        while at > auth + 1 && lines[at - 1].trim().is_empty() {
+        while at > auth + 1 && (lines[at - 1].trim().is_empty() || lines[at - 1].starts_with('#')) {
             at -= 1;
         }
         lines.splice(at..at, block);
@@ -510,6 +522,53 @@ mod tests {
             plan("[dependencies]\nloco-rs = \"2\"\naxum.workspace = true\naxum-extra = \"0.10\"\n"),
             None
         );
+    }
+
+    /// The sign-in is kept in the session cookie, which an app that takes
+    /// tokens only does not read.
+    #[test]
+    fn the_session_is_a_strategy_of_an_app_with_oauth() {
+        let config = |line: &str| {
+            format!(
+                "auth:\n{line}  session:\n    secret: x\n\n# The app's own.\nsettings:\n  a: 1\n"
+            )
+        };
+        for (before, after) in [
+            ("  strategies: [jwt]\n", "  strategies: [jwt, session]\n"),
+            (
+                "  strategies: [jwt, api_key] # both\n",
+                "  strategies: [jwt, api_key, session] # both\n",
+            ),
+            (
+                "  strategies: [session, jwt]\n",
+                "  strategies: [session, jwt]\n",
+            ),
+            (
+                "  strategies:\n    - jwt\n",
+                "  strategies:\n    - jwt\n    - session\n",
+            ),
+            (
+                "  strategies:\n    - session\n",
+                "  strategies:\n    - session\n",
+            ),
+            // `session` is the default.
+            ("", ""),
+        ] {
+            let written = add_provider(&config(before), "github", "development").unwrap();
+            assert!(
+                written.starts_with(&format!("auth:\n{after}  session:\n")),
+                "{written}"
+            );
+            // The next section keeps the comment above it.
+            assert!(
+                written.contains("\n\n# The app's own.\nsettings:\n"),
+                "{written}"
+            );
+            serde_yaml::from_str::<serde_yaml::Value>(
+                &written.replace("<%=", "").replace("%>", ""),
+            )
+            .unwrap();
+        }
     }
 
     #[test]

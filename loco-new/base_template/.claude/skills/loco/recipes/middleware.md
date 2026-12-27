@@ -132,8 +132,9 @@ server:
 ```
 
 - `server.hosts` is Rails' `config.hosts`. In production it is on without the
-  key, for the host in `server.host`; `hosts: ["*"]` turns it off, and an empty
-  list does not start. The health checks (`/up`, `/_ping`,
+  key, for the host in `server.host`; in development, for that one, `localhost`,
+  `.localhost`, `.test` and IP addresses. A list replaces both; `hosts: ["*"]`
+  turns it off. Production does not start with an empty list. The health checks (`/up`, `/_ping`,
   `/_health`, `/_readiness`) always answer.
 - `server.csp` sends `Content-Security-Policy` with a nonce per request.
   Templates use `<script nonce="{{ csp_nonce() }}">` (or `csp_meta_tag()`);

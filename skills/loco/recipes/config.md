@@ -219,8 +219,9 @@ handler keeps the knowledge of where settings come from.
 
 ## Hosts, log filtering, encryption key
 
-- `server.hosts`: the hosts the app answers for. Production checks the host in
-  `server.host` without it; `["*"]` accepts any (`middleware.md`).
+- `server.hosts`: the hosts the app answers for. Without it, production
+  checks the host in `server.host` and development allows local names and IP
+  addresses; `["*"]` accepts any (`middleware.md`).
 - `logger.filter_parameters`: a value whose name contains one of these parts is
   logged as `[FILTERED]`. It replaces the default list
   (`passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc, card_number`).

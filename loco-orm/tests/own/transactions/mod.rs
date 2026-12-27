@@ -25,6 +25,7 @@ mod held;
 mod hooked;
 mod in_hand;
 mod options;
+mod parents;
 mod pins;
 mod refused;
 mod reported;
