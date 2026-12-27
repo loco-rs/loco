@@ -271,9 +271,9 @@ struct RefusedWrite<'a> {
 /// The response for a loco-orm error: the rows the caller asked for that
 /// are not there are `404`, a unique violation or a stale write `409`, a refused
 /// write or a failed validation `422` (validation follows `errors.validation_response`,
-/// like every other validation failure), a full password queue `503` with `Retry-After`, and
-/// anything else a generic `500`: as in Rails that includes a value the database refuses (too
-/// long, out of range, a NUL on PostgreSQL), which a validation is there to catch. Validation errors the body has yet to list are left in `refused`.
+/// like every other validation failure), a value the database cannot store (such as a NUL
+/// in text on PostgreSQL) `400`, a full password queue `503` with `Retry-After`, and anything
+/// else a generic `500`. Validation errors the body has yet to list are left in `refused`.
 #[cfg(loco_db)]
 fn orm_error_response<'a>(
     err: &'a loco_orm::Error,
@@ -304,6 +304,14 @@ fn orm_error_response<'a>(
         E::Stale { .. } => (
             StatusCode::CONFLICT,
             ErrorDetail::new("stale", "Resource was changed by someone else"),
+        ),
+        E::InvalidText { .. } => (
+            StatusCode::BAD_REQUEST,
+            ErrorDetail::new("bad_request", "A text value holds a NUL character"),
+        ),
+        E::UnstorableValue { .. } => (
+            StatusCode::BAD_REQUEST,
+            ErrorDetail::new("bad_request", "A value cannot be stored"),
         ),
         E::Aborted { .. } => (
             StatusCode::UNPROCESSABLE_ENTITY,

@@ -54,7 +54,7 @@ Each returns `Result<U>` (always the `Err` arm), so `return unauthorized(msg)` t
 
 In practice this means: if you `?`-propagate an `std::io::Error`, a failed query, or anything else that converts into `Error` via `#[from]`, and you haven't matched it explicitly, the client gets a generic 500 — which is usually what you want (don't leak internals), and the error is logged, so you still see the real cause server-side.
 
-An ORM error (`Orm`, or `Model` wrapping one) has a status by its kind: a missing row (`NotFound`, e.g. from `Post::find` or `.required()`) becomes 404, a unique violation or stale update 409, an aborted change 422, a full password-hashing queue 503, and a model validation failure gets the same response as `Validation`. Every other ORM error is a 500, as in Rails: also a value the database refuses (`ValueTooLong`, `ValueOutOfRange`, or a NUL character in a text on PostgreSQL). Validate such a field, for example with `length(maximum = 5)`, and the client gets a 422 that names it.
+An ORM error (`Orm`, or `Model` wrapping one) has a status by its kind: a missing row (`NotFound`, e.g. from `Post::find` or `.required()`) becomes 404, a unique violation or stale update 409, an aborted change 422, a value the database cannot store (such as a NUL character in a text on PostgreSQL; SQLite stores it) 400, a full password-hashing queue 503, and a model validation failure gets the same response as `Validation`. Every other ORM error is a 500.
 
 The full variant → status table, including `Validation` (→ 422 by default, from the `validator` crate) and `JsonRejection` (→ axum's own rejection status), is in the [Error model reference](/docs/reference/errors).
 
