@@ -57,7 +57,7 @@ async fn attribute_methods__test_respond_to_with_a_custom_primary_key() {
     let keyboard = Keyboard::new().create().on(&tx).await.unwrap();
     let methods = AttributeMethods::<Keyboard>::new();
     check("L254", &keyboard.key_number);
-    check("L255", &keyboard.key_number);
+    check("L255", &keyboard.key());
     check("L256", &methods.responds_to("key_number"));
     check("L257", &methods.responds_to("id"));
 }

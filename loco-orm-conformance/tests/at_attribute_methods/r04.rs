@@ -152,21 +152,26 @@ fn approved_after(values: &[&str]) -> Vec<bool> {
 
 #[tokio::test]
 async fn attribute_methods__test_read_attribute_when_false() {
-    let _cx = Cx::new(FIXTURES).await;
-    // `topic.approved = false; ... = "false"`, each read through `approved?`.
-    let t = AtTopic::new().set(AtTopic::approved, false);
-    check("L484", &t.predicate(AtTopic::approved));
-    let t = AtTopic::new().set(AtTopic::approved, cast::boolean("false"));
-    check("L486", &t.predicate(AtTopic::approved));
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `topic = topics(:first); topic.approved = false`, then `= "false"`, each read through `approved?`.
+    let topic = AtTopic::find(1).on(&tx).await.unwrap().change();
+    let topic = topic.set(AtTopic::approved, false);
+    check("L484", &topic.predicate(AtTopic::approved));
+    let topic = topic.assign(AtTopic::approved, "false").unwrap();
+    check("L486", &topic.predicate(AtTopic::approved));
 }
 
 #[tokio::test]
 async fn attribute_methods__test_read_attribute_when_true() {
-    let _cx = Cx::new(FIXTURES).await;
-    let t = AtTopic::new().set(AtTopic::approved, true);
-    check("L492", &t.predicate(AtTopic::approved));
-    let t = AtTopic::new().set(AtTopic::approved, cast::boolean("true"));
-    check("L494", &t.predicate(AtTopic::approved));
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `topic = topics(:first); topic.approved = true`, then `= "true"`, each read through `approved?`.
+    let topic = AtTopic::find(1).on(&tx).await.unwrap().change();
+    let topic = topic.set(AtTopic::approved, true);
+    check("L492", &topic.predicate(AtTopic::approved));
+    let topic = topic.assign(AtTopic::approved, "true").unwrap();
+    check("L494", &topic.predicate(AtTopic::approved));
 }
 
 #[tokio::test]
@@ -223,23 +228,18 @@ async fn attribute_methods__test_boolean_attribute_predicate() {
 async fn attribute_methods__test_converted_values_are_returned_after_assignment() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Developer.new(name: 1337, salary: "50000")`: the text and the cast value of each.
-    let salary = Casted::from_user("50000", cast::integer);
-    let name_raw = 1337_i64;
-    let name = name_raw.to_string();
-    check("L765", &salary.before_type_cast());
-    check("L766", &name_raw);
-    check("L768", &salary.value());
-    check("L769", &name);
-    let saved = Developer::new()
-        .set(Developer::name, name.clone())
-        .set(Developer::salary, small(*salary.value()))
-        .create()
-        .on(&tx)
-        .await
+    // `Developer.new(name: 1337, salary: "50000")`
+    let developer = Developer::new()
+        .assign(Developer::name, 1337)
+        .and_then(|d| d.assign(Developer::salary, "50000"))
         .unwrap();
-    check("L773", &saved.salary);
-    check("L774", &saved.name);
+    check("L765", &developer.before_type_cast(Developer::salary));
+    check("L766", &developer.before_type_cast(Developer::name));
+    check("L768", &developer.attribute(Developer::salary));
+    check("L769", &developer.attribute(Developer::name));
+    let developer = developer.create().on(&tx).await.unwrap();
+    check("L773", &developer.salary);
+    check("L774", &developer.name);
 }
 
 /// `topics` with its `last_read` date assigned as Rails assigns it.

@@ -2,8 +2,9 @@
 //! "runtime coercion" (unit XN, D3302): Rails casts the value assigned to an attribute; loco-orm's
 //! setters are typed, so the cast (`loco_orm::types::cast`, Rails' rules for text) comes first and
 //! the typed value is what is assigned, stored and found.
-use loco_orm::types::{cast, Attr};
+use loco_orm::types::{cast, Attr, AttributeInput};
 use loco_orm::zone::{with_zone, TimeZone, ZonedAttr};
+use loco_orm::CastInput as _;
 use loco_orm_conformance::models::{Boolean, Task, Topic};
 use loco_orm_conformance::prelude::*;
 
@@ -11,33 +12,14 @@ use loco_orm_conformance::prelude::*;
 async fn boolean__test_boolean_cast_from_string() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let blank = Boolean::new()
-        .set(Boolean::value, cast::boolean(""))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let zero = Boolean::new()
-        .set(Boolean::value, cast::boolean("0"))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let one = Boolean::new()
-        .set(Boolean::value, cast::boolean("1"))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L31", &Boolean::find(blank.id).on(&tx).await.unwrap().value);
-    check(
-        "L32",
-        &(Boolean::find(zero.id).on(&tx).await.unwrap().value != Some(true)),
-    );
-    check(
-        "L33",
-        &(Boolean::find(one.id).on(&tx).await.unwrap().value == Some(true)),
-    );
+    let stored = async |text: &str| {
+        let made = Boolean::new().assign(Boolean::value, text).unwrap();
+        let id = made.create().on(&tx).await.unwrap().id;
+        Boolean::find(id).on(&tx).await.unwrap()
+    };
+    check("L31", &stored("").await.value);
+    check("L32", &!stored("0").await.predicate(Boolean::value));
+    check("L33", &stored("1").await.predicate(Boolean::value));
 }
 
 #[tokio::test]
@@ -67,23 +49,29 @@ async fn boolean__test_find_by_boolean_string() {
 async fn boolean__test_find_by_falsy_boolean_symbol() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    // `ActiveModel::Type::Boolean::FALSE_VALUES`, each as a value and as a symbol in `find_by`.
-    // `false, 0, "0", :"0", "f", :f, "F", :F, "false", :false, "FALSE", :FALSE, "off", :off, "OFF", :OFF`
-    // as the text `find_by` is given (`value.to_s`).
-    for text in [
-        "false", "0", "0", "0", "f", "f", "F", "F", "false", "false", "FALSE", "FALSE", "off",
-        "off", "OFF", "OFF",
-    ] {
-        let value = cast::boolean(text);
+    // `ActiveModel::Type::Boolean::FALSE_VALUES`:
+    // `false, 0, "0", :"0", "f", :f, "F", :F, "false", :false, "FALSE", :FALSE, "off", :off, "OFF", :OFF`. A symbol is
+    // its text here. `create!` takes the value, `find_by` its `to_s.to_sym`.
+    let texts = [
+        "0", "0", "f", "f", "F", "F", "false", "false", "FALSE", "FALSE", "off", "off", "OFF",
+        "OFF",
+    ];
+    let values: Vec<(AttributeInput, &str)> = [(false.into(), "false"), (0.into(), "0")]
+        .into_iter()
+        .chain(texts.map(|text| (text.into(), text)))
+        .collect();
+    for (value, text) in values {
         let b_false = Boolean::new()
-            .set(Boolean::value, value)
+            .assign(Boolean::value, value)
+            .unwrap()
             .create()
             .on(&tx)
             .await
             .unwrap();
-        check("L48", &(b_false.value != Some(true)));
+        check("L48", &!b_false.predicate(Boolean::value));
+        let symbol = bool::cast_input(text.into()).unwrap().unwrap();
         let found = Boolean::filter(Boolean::id.eq(b_false.id))
-            .filter(Boolean::value.eq(cast::boolean(text).unwrap()))
+            .filter(Boolean::value.eq(symbol))
             .first()
             .on(&tx)
             .await

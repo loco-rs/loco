@@ -1,21 +1,14 @@
-//! `attributes_test.rb`, the child classes of `OverloadedType`. A model is one struct, so
-//! "a child" is another model over the table that declares the same attribute, the grandchild one
-//! with a `FloatAttr` field. What the rows observe is the value each type makes of `"4.4"`.
+//! `attributes_test.rb`, the child classes of `OverloadedType`. A model has the attributes it declares itself, so
+//! the rows of a child that has its parent's are the known gap `model-inheritance`; the child that declares its own
+//! type for the attribute is a model over the same table.
 use loco_orm::model::Column;
 use loco_orm::pg::{CustomRange, CustomRangeType, PgKind, PgRange};
 use loco_orm::types::{
-    Attr, AttributeInput, AttributeType, FloatAttr, IntegerAttr, LogicalType, SqlType,
+    Attr, AttributeInput, AttributeType, FloatAttr, IntegerAttr, LogicalType, SqlType, StringAttr,
 };
 use loco_orm_conformance::ar::vi::*;
-use loco_orm_conformance::oracle::{check_completes, check_held, rails_skipped};
+use loco_orm_conformance::oracle::{check_completes, check_held, inheritance_gap, rails_skipped};
 use loco_orm_conformance::prelude::*;
-
-/// `ChildOfOverloadedType`: the integer attribute of its parent, declared again.
-#[model(table_name = "overloaded_types")]
-pub struct ViChild {
-    pub id: Id<ViChild>,
-    pub overloaded_float: Option<Attr<IntegerAttr<f64>>>,
-}
 
 /// `GrandchildOfOverloadedType`: `attribute :overloaded_float, :float`.
 #[model(table_name = "overloaded_types")]
@@ -26,15 +19,10 @@ pub struct ViGrandchild {
 
 #[tokio::test]
 async fn attributes__test_children_inherit_custom_properties() {
+    if inheritance_gap() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
-    let data = ViChild::new().set(
-        ViChild::overloaded_float,
-        Attr::cast("4.4").unwrap().unwrap(),
-    );
-    check(
-        "L171",
-        &data.attribute(ViChild::overloaded_float).map(|a| a.0),
-    );
 }
 
 #[tokio::test]
@@ -259,34 +247,21 @@ async fn attributes__test_caches_are_cleared() {
     );
 }
 
-/// `parent.attribute(:foo, Type::Value.new)` declared after the child loaded: the child has it too (a model is one
-/// struct, so the attribute is on the model that declares it).
-#[model(table_name = "topics")]
-pub struct ViTopicChild {
-    pub id: Id<ViTopicChild>,
-    #[transient]
-    pub foo: Option<String>,
-}
-
 #[tokio::test]
 async fn attributes__test_attributes_added_after_subclasses_load_are_inherited() {
+    if inheritance_gap() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
-    let child = ViTopicChild::new().set(ViTopicChild::foo, "bar");
-    check(
-        "L305",
-        &child
-            .attribute(ViTopicChild::foo)
-            .map(|v| loco_orm_conformance::mig::Sym::new(&v)),
-    );
 }
 
 /// `attribute :my_array, :string, limit: 50, array: true`, `:my_int_array, :integer, array: true` and the two
-/// `range: true` ones. An array element has no limit here.
+/// `range: true` ones. The element of the array has the limit; a range type of the database has none.
 #[model(table_name = "overloaded_types")]
 pub struct ViCollections {
     pub id: Id<ViCollections>,
     #[transient]
-    pub my_array: Option<Vec<String>>,
+    pub my_array: Option<Vec<Attr<StringAttr<50>>>>,
     #[transient]
     pub my_int_array: Option<Vec<i32>>,
     #[transient]
@@ -314,7 +289,12 @@ async fn attributes__test_array_types_can_be_specified() {
         stored_as(ViCollections::my_int_array),
     );
     check_held("L274", &["refute_equal"], strings != ints);
-    check_held("L275", &["assert_equal"], strings.name() == "text[]");
+    let limit = Attr::<StringAttr<50>>::limit();
+    check_held(
+        "L275",
+        &["assert_equal"],
+        strings.name() == "text[]" && limit == Some(50),
+    );
     check_held("L276", &["assert_equal"], ints.name() == "integer[]");
 }
 
@@ -324,6 +304,7 @@ async fn attributes__test_range_types_can_be_specified() {
         return;
     }
     let _cx = Cx::new(&[]).await;
+    // The `limit: 50` of the string range is not checked: a range type of the database takes no limit.
     let (strings, ints) = (
         stored_as(ViCollections::my_range),
         stored_as(ViCollections::my_int_range),

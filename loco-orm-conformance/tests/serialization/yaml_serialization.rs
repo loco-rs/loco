@@ -1,5 +1,4 @@
-//! `yaml_serialization_test.rb` (D2624): a record dumped to YAML and loaded back. A model is a value: the app derives
-//! `Serialize` / `Deserialize` on it and the YAML is serde's. Rails' own `!ruby/object` wire format is Ruby-only.
+//! `yaml_serialization_test.rb` (D2624): a record dumped to Rails' YAML (`RailsYaml`) and loaded back.
 use loco_orm::msgpack::wire::RailsYaml;
 use loco_orm::types::Attr;
 use loco_orm::write::tracked::Tracked;
@@ -7,7 +6,6 @@ use loco_orm::zone::{with_zone, TimeZone, ZonedAttr};
 use loco_orm::Coded;
 use loco_orm::NewRow;
 use loco_orm_conformance::ar::assoc::xg::round_trip::Topic as RoundTripTopic;
-use loco_orm_conformance::ar::assoc::xg::RoundTripContentTopic;
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
@@ -28,12 +26,17 @@ fn shown(topic: &RoundTripTopic) -> serde_json::Value {
     value
 }
 
-fn dump<T: serde::Serialize>(value: &T) -> String {
-    serde_yaml::to_string(value).expect("dump")
+/// `Topic` whose `content` is a serialized Hash (`serialize :content`).
+#[model(table_name = "topics", wire)]
+struct HashTopic {
+    id: Id<HashTopic>,
+    content: Coded<Yaml<serde_json::Value>>,
 }
 
-fn load<T: serde::de::DeserializeOwned>(payload: &str) -> T {
-    serde_yaml::from_str(payload).expect("load")
+/// `yaml_load(YAML.dump(topic))` of a stored record.
+fn round_trip(topic: &RoundTripTopic) -> RoundTripTopic {
+    let text = RailsYaml::dump(topic).unwrap_or_else(|e| panic!("dump: {e}"));
+    RailsYaml::load(&text).unwrap_or_else(|e| panic!("load: {e}"))
 }
 
 #[tokio::test]
@@ -64,17 +67,18 @@ async fn yaml_serialization__test_roundtrip() {
     let tx = cx.tx().await;
     let topic = RoundTripTopic::find(1).on(&tx).await.unwrap();
     check("L23", &shown(&topic));
-    let t: RoundTripTopic = load(&dump(&topic));
+    let t = round_trip(&topic);
     check("L25", &shown(&t));
 }
 
+/// `YAML` is `Psych` in Ruby, so this is `test_roundtrip` again.
 #[tokio::test]
 async fn yaml_serialization__test_psych_roundtrip() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = RoundTripTopic::find(1).on(&tx).await.unwrap();
     check("L35", &shown(&topic));
-    let t: RoundTripTopic = load(&dump(&topic));
+    let t = round_trip(&topic);
     check("L37", &shown(&t));
 }
 
@@ -82,55 +86,59 @@ async fn yaml_serialization__test_psych_roundtrip() {
 async fn yaml_serialization__test_roundtrip_serialized_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = RoundTripContentTopic::new()
+    let topic = HashTopic::new()
         .set(
-            RoundTripContentTopic::content,
-            Coded(serde_json::json!({"omg": "lol"})),
+            HashTopic::content,
+            Coded(serde_json::json!({ "omg": "lol" })),
         )
-        .create()
-        .on(&tx)
+        .unsaved(&tx)
         .await
         .unwrap();
-    let t: RoundTripContentTopic = load(&dump(&topic));
-    check("L30", &t.content.0);
+    let text = RailsYaml::dump_unsaved(&topic).unwrap();
+    let t = RailsYaml::load_unsaved::<HashTopic>(&text).unwrap();
+    check("L30", &t.get(HashTopic::content).map(|c| c.0));
 }
 
+/// `[Topic.all].to_yaml`: the rows of the query are written as a list of records.
 #[tokio::test]
 async fn yaml_serialization__test_active_record_relation_serialization() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let all = RoundTripTopic::query().all().on(&tx).await.unwrap();
+    let text = RailsYaml::dump_list(&all).unwrap();
+    let read = RailsYaml::load_list::<RoundTripTopic>(&text).unwrap();
     check_held(
         "L48",
         &["assert_nothing_raised"],
-        serde_yaml::to_string(&vec![all]).is_ok(),
+        !all.is_empty() && read == all,
     );
 }
 
+/// `Topic.new(parent_id: "123")`: the text is cast to the column's integer.
 #[tokio::test]
 async fn yaml_serialization__test_cast_types_are_not_changed_on_round_trip() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Topic.new(parent_id: "123")`: the column is an integer, the value is cast.
     let topic = RoundTripTopic::new()
-        .set(RoundTripTopic::content, Coded(String::new()))
-        .set(RoundTripTopic::parent_id, 123)
-        .create()
-        .on(&tx)
+        .assign(RoundTripTopic::parent_id, "123")
+        .unwrap()
+        .new_record(&tx)
         .await
         .unwrap();
-    check("L61", &topic.parent_id);
-    let t: RoundTripTopic = load(&dump(&topic));
-    check("L62", &t.parent_id);
+    check("L61", &topic.get(RoundTripTopic::parent_id));
+    let text = RailsYaml::dump_unsaved(&topic).unwrap();
+    let t = RailsYaml::load_unsaved::<RoundTripTopic>(&text).unwrap();
+    check("L62", &t.get(RoundTripTopic::parent_id));
 }
 
 #[tokio::test]
 async fn yaml_serialization__test_yaml_encoding_keeps_false_values() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut topic = RoundTripTopic::find(1).on(&tx).await.unwrap();
+    let mut topic = Tracked::new(RoundTripTopic::find(1).on(&tx).await.unwrap());
     topic.approved = Some(false);
-    let dumped: RoundTripTopic = load(&dump(&topic));
+    let text = RailsYaml::dump_tracked(&topic).unwrap();
+    let dumped = RailsYaml::load_tracked::<RoundTripTopic>(&text).unwrap();
     check("L149", &dumped.approved);
 }
 
@@ -141,6 +149,12 @@ struct WireAuthor {
     name: String,
 }
 
+/// `new_record` of a record, as the record writes it.
+fn is_new(document: &str) -> bool {
+    let document: serde_yaml::Value = serde_yaml::from_str(document).unwrap();
+    document["new_record"].as_bool().unwrap()
+}
+
 /// A new record is `Unsaved`, a stored one the model: each document loads as what it was, and as nothing else.
 #[tokio::test]
 async fn yaml_serialization__test_new_records_remain_new_after_round_trip() {
@@ -148,35 +162,40 @@ async fn yaml_serialization__test_new_records_remain_new_after_round_trip() {
     let tx = cx.tx().await;
     let still_new = |text: &str| RailsYaml::load_unsaved::<RoundTripTopic>(text).is_ok();
     let stored = |text: &str| RailsYaml::load::<RoundTripTopic>(text).is_ok();
-    let rows = async || RoundTripTopic::query().count().on(&tx).await.unwrap();
-    let before = rows().await;
 
     let new = RoundTripTopic::new().set(RoundTripTopic::content, Coded(String::new()));
     let topic = new.clone().unsaved(&tx).await.unwrap();
-    check_held("L68", &["assert_predicate"], rows().await == before);
     let text = RailsYaml::dump_unsaved(&topic).unwrap();
+    check_held("L68", &["assert_predicate"], is_new(&text));
     check_held("L69", &["assert_predicate"], still_new(&text));
 
     let topic = new.create().on(&tx).await.unwrap();
     let text = RailsYaml::dump(&topic).unwrap();
-    check("L73", &(rows().await == before));
+    check("L73", &is_new(&text));
     check("L74", &(still_new(&text) || !stored(&text)));
 
+    // `Topic.select("title").last`: a loaded record without its id.
     let topic = RoundTripTopic::query()
         .order(RoundTripTopic::id.desc())
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let text = RailsYaml::dump(&topic).unwrap();
-    let found = RoundTripTopic::filter(RoundTripTopic::id.eq(topic.id))
-        .exists()
+        .limit(1)
+        .select_partial(RoundTripTopic::title)
+        .one()
         .on(&tx)
         .await
         .unwrap();
-    check("L78", &!found);
-    check("L79", &(still_new(&text) || !stored(&text)));
+    let text = RailsYaml::dump_partial(&topic).unwrap();
+    let read = RailsYaml::load_partial::<RoundTripTopic>(&text).unwrap();
+    check(
+        "L78",
+        &(is_new(&text) || topic.read(RoundTripTopic::id).is_some()),
+    );
+    let same = read.attribute_names() == topic.attribute_names()
+        && read.read(RoundTripTopic::title) == topic.read(RoundTripTopic::title)
+        && read.read(RoundTripTopic::id).is_none();
+    check(
+        "L79",
+        &(is_new(&RailsYaml::dump_partial(&read).unwrap()) || !same),
+    );
 }
 
 /// `author.name = "Sean"` on a tracked record: the change goes through the document.

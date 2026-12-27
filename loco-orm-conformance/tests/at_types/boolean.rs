@@ -40,8 +40,8 @@ async fn boolean__test_boolean() {
         .unwrap_or_else(|e| panic!("find: {e}"));
     check("L12", &nil.value);
     // `value?` is false for nil and false alike; `refute_predicate` records that it held.
-    check("L13", &!falsy.value.unwrap_or(false));
-    check("L14", &truthy.value.unwrap_or(false));
+    check("L13", &!falsy.predicate(Boolean::value));
+    check("L14", &truthy.predicate(Boolean::value));
 }
 
 /// `Class.new(Boolean)`: a second model over the same table.

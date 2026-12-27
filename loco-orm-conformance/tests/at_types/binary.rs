@@ -78,12 +78,12 @@ async fn binary__test_unicode_input_casting() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `Binary.new(name: 123, data: "text")`: `name` casts to "123"; the input stays 123.
-    let input = 123_i64;
     let draft = Binary::new()
-        .set(Binary::name, input.to_string())
+        .assign(Binary::name, 123)
+        .unwrap()
         .set(Binary::data, b"text".to_vec());
     check("L47", &draft.attribute(Binary::name));
-    check("L48", &input);
+    check("L48", &draft.before_type_cast(Binary::name));
     encodings(&["L49", "L50"]);
     let saved = draft
         .create()
@@ -92,13 +92,19 @@ async fn binary__test_unicode_input_casting() {
         .unwrap_or_else(|e| panic!("create: {e}"));
     // After `save!`, the attribute and its before-type-cast value are both the stored text.
     check("L55", &saved.name);
-    check("L56", &saved.name);
+    check(
+        "L56",
+        &saved.clone().change().before_type_cast(Binary::name),
+    );
     encodings(&["L57", "L58"]);
     let found = Binary::find(saved.id)
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     check("L62", &found.name);
-    check("L63", &found.name);
+    check(
+        "L63",
+        &found.clone().change().before_type_cast(Binary::name),
+    );
     encodings(&["L64"]);
 }

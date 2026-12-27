@@ -1,6 +1,8 @@
 //! `enum_test.rb`: `enum` declarations of `Book` (`#[db_enum]` columns of `EBook`).
 use super::models::*;
-use loco_orm::types::{DbFloatEnum, DbIntEnum};
+use loco_orm::__private::{LogicalType, SqlType};
+use loco_orm::types::DbIntEnum;
+use loco_orm::write::tracked::{attribute_names, read_attribute, Tracked};
 use loco_orm::NewRow as _;
 use loco_orm_conformance::fixtures::books;
 use loco_orm_conformance::oracle::{check_held, known_gap, Dialect};
@@ -10,7 +12,7 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["books", "authors", "author_addresses"];
 
 /// `@book = books(:awdr)` (`enum_test.rb:12`).
-async fn awdr(tx: &impl Executor) -> EBook {
+pub(super) async fn awdr(tx: &impl Executor) -> EBook {
     EBook::find(i32::try_from(books::AWDR).unwrap())
         .on(tx)
         .await
@@ -41,6 +43,27 @@ pub(super) async fn is_not_first(key: &str, query: Query<EBook>, tx: &impl Execu
         &["refute_equal"],
         first_id(query, tx).await != Some(id),
     );
+}
+
+/// `Book.where(status: label).first`: a label of no variant is looked for as no value at all.
+async fn first_labelled(label: &str, tx: &impl Executor) -> Option<EBook> {
+    EBook::filter(EBook::status.in_list(BStatus::from_label(label)))
+        .first()
+        .on(tx)
+        .await
+        .unwrap()
+}
+
+/// `attributes_for_database`: every attribute as the record hands it to the database.
+fn attributes_for_database(book: &EBook) -> serde_json::Value {
+    attribute_names::<EBook>()
+        .into_iter()
+        .map(|name| {
+            let bind = read_attribute(book, name).unwrap();
+            (name.to_owned(), loco_orm_conformance::ser::bind(&bind))
+        })
+        .collect::<serde_json::Map<_, _>>()
+        .into()
 }
 
 #[tokio::test]
@@ -89,14 +112,7 @@ async fn enum__test_find_via_scope() {
     )
     .await;
     is_first("L82", books::AWDR, EBook::medium_to_read(), &tx).await;
-    // `Book.forgotten` is `forgotten: nil`, the NULL label.
-    is_first(
-        "L83",
-        books::DDD,
-        EBook::filter(EBook::last_read.is_null()),
-        &tx,
-    )
-    .await;
+    is_first("L83", books::DDD, EBook::forgotten(), &tx).await;
     let david = EAuthor::find(loco_orm_conformance::fixtures::authors::DAVID)
         .on(&tx)
         .await
@@ -203,15 +219,9 @@ async fn enum__test_find_via_where_with_symbols() {
         &tx,
     )
     .await;
-    is_first(
-        "L122",
-        books::DDD,
-        EBook::filter(EBook::last_read.is_null()),
-        &tx,
-    )
-    .await;
-    // `:prohibited` is no variant, so there is no value to look for: Rails finds nothing.
-    check("L123", &BStatus::from_name("prohibited"));
+    // An enum has no label for NULL: `last_read: :forgotten` is the scope the model writes.
+    is_first("L122", books::DDD, EBook::forgotten(), &tx).await;
+    check("L123", &first_labelled("prohibited", &tx).await);
     is_first(
         "L124",
         books::AWDR,
@@ -232,8 +242,8 @@ async fn enum__test_find_via_where_with_symbols() {
 async fn enum__test_find_via_where_with_strings() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let published = BStatus::from_name("published").unwrap();
-    let written = BStatus::from_name("written").unwrap();
+    let published = BStatus::from_label("published").unwrap();
+    let written = BStatus::from_label("written").unwrap();
     is_first(
         "L129",
         books::AWDR,
@@ -263,15 +273,9 @@ async fn enum__test_find_via_where_with_strings() {
         &tx,
     )
     .await;
-    is_first(
-        "L135",
-        books::DDD,
-        EBook::filter(EBook::last_read.is_null()),
-        &tx,
-    )
-    .await;
-    // `"prohibited"` is no variant, so there is no value to look for: Rails finds nothing.
-    check("L136", &BStatus::from_name("prohibited"));
+    // An enum has no label for NULL: `last_read: "forgotten"` is the scope the model writes.
+    is_first("L135", books::DDD, EBook::forgotten(), &tx).await;
+    check("L136", &first_labelled("prohibited", &tx).await);
 }
 
 #[tokio::test]
@@ -391,12 +395,13 @@ async fn enum__test_assign_string_value() {
     let change = awdr(&tx)
         .await
         .change()
-        .set(EBook::status, BStatus::from_name("written").unwrap());
+        .assign(EBook::status, "written")
+        .unwrap();
     check(
         "L204",
         &(change.attribute(EBook::status) == Some(BStatus::Written)),
     );
-    let change = change.set(EBook::cover, Cover::from_name("hard").unwrap());
+    let change = change.assign(EBook::cover, "hard").unwrap();
     check(
         "L206",
         &(change.attribute(EBook::cover) == Some(Cover::Hard)),
@@ -407,13 +412,17 @@ async fn enum__test_assign_string_value() {
 async fn enum__test_enum_changed_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = awdr(&tx).await;
-    let change = book
-        .change()
-        .set(EBook::status, BStatus::Proposed)
-        .set(EBook::language, Language::Spanish);
-    check("L214", &change.attribute_was(EBook::status));
-    check("L215", &change.attribute_was(EBook::language));
+    let mut book = Tracked::new(awdr(&tx).await);
+    book.set(EBook::status, BStatus::Proposed);
+    book.set(EBook::language, Language::Spanish);
+    // `changed_attributes[name]`: the value the attribute had, as its column holds it.
+    let changed = book.changed_attributes();
+    let was = |name: &str| {
+        let found = changed.iter().find(|(changed, _)| *changed == name);
+        found.map(|(_, bind)| bind.clone()).unwrap()
+    };
+    check("L214", &BStatus::from_bind(&was("status")));
+    check("L215", &Language::from_bind(&was("language")));
 }
 
 #[tokio::test]
@@ -434,7 +443,8 @@ async fn enum__test_enum_value_after_write_string() {
     let change = awdr(&tx)
         .await
         .change()
-        .set(EBook::status, BStatus::from_name("proposed").unwrap());
+        .assign(EBook::status, "proposed")
+        .unwrap();
     check("L225", &change.attribute(EBook::status));
 }
 
@@ -486,7 +496,7 @@ async fn enum__test_enum_attribute_changed_to() {
         .change()
         .set(EBook::status, BStatus::Proposed)
         .set(EBook::language, Language::French);
-    // `attribute_changed?(:status, to: "proposed")`
+    // `attribute_changed?(:status, to: "proposed")`: the change is asked for and compared here.
     let status_to = change.attribute_change(EBook::status).map(|(_, now)| now);
     check("L256", &(status_to == Some(Some(BStatus::Proposed))));
     let language_to = change.attribute_change(EBook::language).map(|(_, now)| now);
@@ -503,7 +513,7 @@ async fn enum__test_enum_attribute_changed_from() {
         .change()
         .set(EBook::status, BStatus::Proposed)
         .set(EBook::language, Language::French);
-    // `attribute_changed?(:status, from: old_status)`
+    // `attribute_changed?(:status, from: old_status)`: the change is asked for and compared here.
     let status_from = change.attribute_change(EBook::status).map(|(was, _)| was);
     check("L265", &(status_from == Some(old_status)));
     let language_from = change.attribute_change(EBook::language).map(|(was, _)| was);
@@ -520,6 +530,7 @@ async fn enum__test_enum_attribute_changed_from_old_status_to_new_status() {
         .change()
         .set(EBook::status, BStatus::Proposed)
         .set(EBook::language, Language::French);
+    // `attribute_changed?(:status, from: old_status, to: "proposed")`: the change is asked for and compared here.
     let status = change.attribute_change(EBook::status);
     check(
         "L274",
@@ -693,26 +704,26 @@ async fn enum__test_creating_new_objects_with_enum_scopes() {
 async fn enum__test_attribute_for_database() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = awdr(&tx).await;
-    check("L424", &book.status.map(|s| s.as_int()));
+    let mut book = Tracked::new(awdr(&tx).await);
+    let for_database = |book: &EBook| {
+        let bind = read_attribute(book, "status").unwrap();
+        loco_orm_conformance::ser::bind(&bind)
+    };
+    check("L424", &for_database(&book));
     check("L425", &book.status);
-    let change = book
-        .change()
-        .set(EBook::status, BStatus::from_name("published").unwrap());
-    check("L429", &change.attribute(EBook::status).map(|s| s.as_int()));
-    check("L430", &change.attribute(EBook::status));
+    book.set(EBook::status, BStatus::from_label("published"));
+    check("L429", &for_database(&book));
+    check("L430", &book.status);
 }
 
 #[tokio::test]
 async fn enum__test_attributes_for_database() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = awdr(&tx).await;
-    check("L434", &book.status.map(|s| s.as_int()));
-    let change = book
-        .change()
-        .set(EBook::status, BStatus::from_name("published").unwrap());
-    check("L438", &change.attribute(EBook::status).map(|s| s.as_int()));
+    let mut book = Tracked::new(awdr(&tx).await);
+    check("L434", &attributes_for_database(&book)["status"]);
+    book.set(EBook::status, BStatus::from_label("published"));
+    check("L438", &attributes_for_database(&book)["status"]);
 }
 
 #[tokio::test]
@@ -801,22 +812,22 @@ async fn enum__test_enums_are_distinct_per_class() {
 async fn enum__test_enums_are_inheritable() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Class.new(Book)` inherits Book's enum; the subclass with its own `enum :status`
-    // overrides it. Both read and write the one `books` table.
-    let book1 = EBook::filter(EBook::status.eq(BStatus::Proposed))
-        .create(EBook::new())
+    // A Rust model has no subclass. `SubBook1` names the enum of `Book` for its own column and gets its scopes;
+    // `SubBook2` names another one. That a subclass has the enum without naming it is not checked.
+    let book1 = SubBook1::proposed()
+        .create(SubBook1::new())
         .on(&tx)
         .await
         .unwrap();
-    let change1 = book1.change().set(EBook::status, BStatus::Written);
-    check("L691", &change1.attribute_change(EBook::status));
-    let book2 = Klass2::filter(Klass2::status.eq(Status2::Drafted))
-        .create(Klass2::new())
+    let change1 = book1.change().set(SubBook1::status, BStatus::Written);
+    check("L691", &change1.attribute_change(SubBook1::status));
+    let book2 = SubBook2::drafted()
+        .create(SubBook2::new())
         .on(&tx)
         .await
         .unwrap();
-    let change2 = book2.change().set(Klass2::status, Status2::Uploaded);
-    check("L695", &change2.attribute_change(Klass2::status));
+    let change2 = book2.change().set(SubBook2::status, Status2::Uploaded);
+    check("L695", &change2.attribute_change(SubBook2::status));
 }
 
 #[tokio::test]
@@ -936,22 +947,27 @@ async fn enum__test_uses_default_value_from_database_on_initialization_when_usin
 async fn enum__test_enum_labels_as_keyword_arguments() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // The default of the column is read from the created row: an unsaved record has none yet.
-    let book = KwBook::new().create().on(&tx).await.unwrap();
-    check("L946", &book.is_active());
-    check("L947", &!book.is_archived());
+    // `klass.new`: the predicates are methods of a stored record, so the new one is asked for its value.
+    let book = KwBook::new().unsaved(&tx).await.unwrap();
+    let status = book.get(KwBook::status);
+    check("L946", &(status == ActiveStatus::from_label("active")));
+    check("L947", &(status != ActiveStatus::from_label("archived")));
 }
 
 #[tokio::test]
 async fn enum__test_option_names_can_be_used_as_label() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // The default of the column is read from the created row: an unsaved record has none yet.
+    // `klass.new`: the predicates are methods of a stored record, so the new one is asked for its values.
+    let book = OptBook::new().unsaved(&tx).await.unwrap();
+    let is = |value: Option<OptionNames>, label: &str| value == OptionNames::from_label(label);
+    let status = book.get(OptBook::status);
+    check("L958", &is(status, "default"));
+    check("L959", &!is(status, "scopes"));
+    check("L960", &!is(status, "prefix"));
+    check("L961", &!is(status, "suffix"));
+    // The names the labels make with the prefix and the suffix, asked of the saved record.
     let book = OptBook::new().create().on(&tx).await.unwrap();
-    check("L958", &book.is_default());
-    check("L959", &!book.is_scopes());
-    check("L960", &!book.is_prefix());
-    check("L961", &!book.is_suffix());
     check("L963", &book.is_p_default_last_read());
     check("L964", &!book.is_p_scopes_last_read());
     check("L965", &!book.is_p_prefix_last_read());
@@ -974,41 +990,48 @@ async fn enum__test_capital_characters_for_enum_names() {
 
 #[tokio::test]
 async fn enum__test_unicode_characters_for_enum_names() {
-    let _cx = Cx::new(FIXTURES).await;
-    let book = FlagBook::filter(FlagBook::language.eq(Flag::Us)).build(FlagBook::new());
-    check("L997", &(book.get(FlagBook::language) == Some(Flag::Us)));
-    check("L998", &(book.get(FlagBook::language) != Some(Flag::Es)));
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `klass.🇺🇸.build`: a method cannot have that name, the label does. A built row has no predicates, so
+    // the book is created.
+    let book = FlagBook::us()
+        .create(FlagBook::new())
+        .on(&tx)
+        .await
+        .unwrap();
+    let is = |label: &str| book.language.map(|flag| flag.label()) == Some(label);
+    check("L997", &(book.is_us() && is("🇺🇸")));
+    check("L998", &(!book.is_es() && !is("🇪🇸")));
 }
 
 #[tokio::test]
 async fn enum__test_mangling_collision_for_enum_names() {
-    let _cx = Cx::new(FIXTURES).await;
-    let computer =
-        ZComputer::filter(ZComputer::timezone.eq(Zone::EtcGmtPlus1)).build(ZComputer::new());
-    check(
-        "L1008",
-        &(computer.get(ZComputer::timezone) == Some(Zone::EtcGmtPlus1)),
-    );
-    check(
-        "L1009",
-        &(computer.get(ZComputer::timezone) != Some(Zone::EtcGmtMinus1)),
-    );
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Two columns `NOT NULL` without a default are set, as the computer is created: a built row has no predicates.
+    let new = ZComputer::new()
+        .set(ZComputer::developer, 1)
+        .set(ZComputer::extended_warranty, 1);
+    let computer = ZComputer::Etc_GMT_plus_1()
+        .create(new)
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L1008", &computer.is_Etc_GMT_plus_1());
+    check("L1009", &!computer.is_Etc_GMT_minus_1());
 }
 
 #[tokio::test]
 async fn enum__test_enum_with_float_values() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `instance.rating_medium!` on a new record: one INSERT of `rating: 0.5`.
-    let instance = RatedBook::new()
-        .set(RatedBook::rating, Rating::Medium)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L523", &(instance.rating == Some(Rating::Medium)));
-    check("L524", &instance.rating.map(|r| r.as_float()));
-    check("L525", &instance.rating.map(Rating::name));
+    // `rating_medium!` is a method of a stored record: the new one is saved first.
+    let instance = RatedBook::new().create().on(&tx).await.unwrap();
+    let instance = instance.set_rating_medium().on(&tx).await.unwrap();
+    check("L523", &instance.is_rating_medium());
+    let for_database = read_attribute(&instance, "rating").unwrap();
+    check("L524", &loco_orm_conformance::ser::bind(&for_database));
+    check("L525", &instance.rating);
 }
 
 #[tokio::test]
@@ -1035,48 +1058,44 @@ async fn enum__test_overloaded_default_by_default() {
     );
 }
 
-/// `Book.type_for_attribute(col).type`: the symbol of the column's database type.
-async fn column_type(cx: &Cx, column: &str) -> loco_orm_conformance::mig::Sym {
-    use loco_orm::reflect::Reflect;
-    let col = cx
-        .db()
-        .schema()
-        .column("books", column)
-        .await
-        .unwrap()
-        .unwrap_or_else(|| panic!("no column {column}"));
-    loco_orm_conformance::mig::Sym::new(loco_orm_conformance::ar::assoc::s2::rails_type(col.ty))
+/// `type_for_attribute(..).type` as the symbol Rails has for it.
+fn type_symbol(ty: LogicalType) -> loco_orm_conformance::mig::Sym {
+    let name = match ty {
+        LogicalType::SmallInt | LogicalType::Integer | LogicalType::BigInt => "integer".to_owned(),
+        other => format!("{other:?}"),
+    };
+    loco_orm_conformance::mig::Sym::new(&name)
 }
 
 #[tokio::test]
 async fn enum__test_data_type_of_enum_type() {
-    let cx = Cx::new(FIXTURES).await;
-    check("L829", &column_type(&cx, "status").await);
+    let _cx = Cx::new(FIXTURES).await;
+    // The type the model gives the attribute, which is that of the enum.
+    let status = EBook::COLUMNS.iter().find(|c| c.name == "status").unwrap();
+    check("L829", &type_symbol(status.logical));
 }
 
 #[tokio::test]
 async fn enum__test_supports_attributes_declared_with_a_explicit_type() {
-    let cx = Cx::new(FIXTURES).await;
-    check("L1154", &column_type(&cx, "language").await);
+    let _cx = Cx::new(FIXTURES).await;
+    let types = GenreBook::attribute_types();
+    let genre = types.into_iter().find(|(name, _)| *name == "my_genre");
+    check("L1154", &genre.map(|(_, ty)| type_symbol(ty)));
 }
 
 #[tokio::test]
 async fn enum__test_deserialize_enum_value_to_original_hash_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `enum :status, { proposed => 0, written => 1 }` with Struct keys: `create!(status: 0)` reads
-    // back as the key it was declared with, here the variant (Rails holds a Ruby Struct).
-    let book = EBook::new()
-        .set(EBook::status, BStatus::from_int(0).unwrap())
+    // The Ruby Struct that is the key is the variant here.
+    let book = KeyBook::new()
+        .assign(KeyBook::status, 0)
+        .unwrap()
         .create()
         .on(&tx)
         .await
         .unwrap();
-    check_held(
-        "L1021",
-        &["assert_equal"],
-        book.status == Some(BStatus::Proposed),
-    );
+    check("L1021", &book.status);
     check("L1022", &book.is_proposed());
     check("L1023", &!book.is_written());
 }

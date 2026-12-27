@@ -599,6 +599,13 @@ pub fn known_gap(dialect: Dialect, gap: &str) -> bool {
     true
 }
 
+/// [`known_gap`] `model-inheritance`, on both databases: the test declares something on a parent model (an attribute,
+/// an alias, an enum) and reads it through a child, which here declares what it has itself.
+#[must_use]
+pub fn inheritance_gap() -> bool {
+    known_gap(Dialect::current(), "model-inheritance")
+}
+
 /// Test `id` has written its own report line: [`end`] writes no second one for it. The state may
 /// belong to another test, running on another thread while this one stops before it opens its `Cx`.
 fn mark_reported(state: &mut Option<State>, id: &str) {

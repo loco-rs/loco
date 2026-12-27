@@ -28,15 +28,19 @@ async fn type__date_time__test_datetime_seconds_precision_applied_to_timestamp()
 
 #[tokio::test]
 async fn type__date_time__test_serialize_cast_value_is_equivalent_to_serialize_after_cast() {
-    use loco_orm::types::{Attr, DateTimeAttr};
+    use loco_orm::attributes::{Typed, ValueType};
+    use loco_orm::types::{AttributeInput, DateTimeAttr};
     let _cx = Cx::new(&[]).await;
-    // `Type::DateTime.new(precision: 1).cast("1999-12-31 12:34:56.789 -1000")`, then `serialize`:
-    // the instant in UTC, cut to one fractional digit. A typed attribute has the one path.
-    let value = Attr::<DateTimeAttr<1>>::cast("1999-12-31 12:34:56.789 -1000")
-        .unwrap()
-        .unwrap();
-    check(
-        "L18",
-        &<DateTimeAttr<1> as loco_orm::types::AttributeType>::serialize(&value.0).and_utc(),
-    );
+    // `Type::DateTime.new(precision: 1).cast("1999-12-31 12:34:56.789 -1000")`: the instant in UTC, cut to one
+    // fractional digit.
+    let ty = Typed::<DateTimeAttr<1>>::default();
+    let value = ty.cast("1999-12-31 12:34:56.789 -1000".into()).unwrap();
+    let time = |input: AttributeInput| match input {
+        AttributeInput::Time(time) => Some(time.and_utc()),
+        _ => None,
+    };
+    // `assert_equal type.serialize(value), type.serialize_cast_value(value)`: both are the recorded one.
+    let serialized = time(ty.serialize_value(value.clone()).unwrap());
+    let of_cast = time(ty.serialize_cast_value(value).unwrap());
+    check("L18", &(of_cast == serialized).then_some(of_cast));
 }

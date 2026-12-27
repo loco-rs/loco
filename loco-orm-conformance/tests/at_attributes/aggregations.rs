@@ -456,8 +456,8 @@ fn balance_is_apart(row: &Customer, amount: i32) -> bool {
 async fn aggregations__test_immutable_value_objects() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `balance.instance_eval { @amount = 20 }` raises FrozenError. Here the balance is a value of its own:
-    // it can be changed, and the customer does not change with it.
+    // `balance.instance_eval { @amount = 20 }` raises FrozenError. Rust has no frozen value: the balance is a
+    // copy that its owner can change, and no error is checked. What is checked is that the customer keeps its own.
     let david = customer(&tx, DAVID).await;
     check_held("L29", &["assert_raises"], balance_is_apart(&david, 50));
     let david = david

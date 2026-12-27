@@ -10,7 +10,7 @@ use loco_orm_conformance::prelude::*;
 
 use crate::models::{Ship, ShipPart, Trinket, TrinketParams};
 use loco_orm::write::NestedMany;
-use loco_orm::Graph;
+use loco_orm::{Graph, NewRow};
 
 const FIXTURES: &[&str] = &["people"];
 
@@ -140,22 +140,17 @@ async fn forbidden_attributes_protection__test_strong_params_style_objects_work_
 #[tokio::test]
 async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_for_sti_inheritance_column(
 ) {
-    use loco_orm_conformance::ar::assoc::t2::{AnyCompany, Company, WhichCompany};
+    use loco_orm_conformance::ar::assoc::t2::Company;
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    // `params = ProtectedParams.new(type: "Client"); params.permit!; Company.new(params)`: the
-    // permitted `type` picks the subclass. Typed, `type_` is a builder field of the base, and
-    // the row reads back as the `Client` variant of the family (D454 -> D575, STI exists, D455).
-    let made = Company::new()
-        .set(Company::type_, WhichCompany::Client)
-        .create()
-        .on(&tx)
+    // `params = ProtectedParams.new(type: "Client"); params.permit!; Company.new(params)`: the permitted `type`
+    // picks the subclass. A new record here is a `Company` whose `type_` says which class it is.
+    let company = Company::new()
+        .assign(Company::type_, "Client")
+        .unwrap()
+        .unsaved(&tx)
         .await
         .unwrap();
-    let class = match AnyCompany::from_base(Company::find(made.id).on(&tx).await.unwrap()).unwrap()
-    {
-        AnyCompany::Client(_) => "Client",
-        _ => "other",
-    };
+    let class = company.get(Company::type_).map(|class| class.label());
     check("L39", &serde_json::json!({ "__class": class }));
 }

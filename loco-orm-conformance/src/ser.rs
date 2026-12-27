@@ -43,6 +43,20 @@ impl<T: Ser + ?Sized> Ser for Box<T> {
     }
 }
 
+/// A value before its cast (`title_before_type_cast`).
+impl Ser for loco_orm::types::AttributeInput {
+    fn ser(&self) -> Value {
+        match self {
+            Self::Nil => Value::Null,
+            Self::Bool(v) => v.ser(),
+            Self::Int(v) => v.ser(),
+            Self::Float(v) => v.ser(),
+            Self::Text(v) => v.ser(),
+            other => panic!("no form for {other:?}"),
+        }
+    }
+}
+
 macro_rules! ser_int {
     ($($t:ty),*) => {$(
         impl Ser for $t {

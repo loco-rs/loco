@@ -1,12 +1,11 @@
 //! `enum_test.rb`, the rows that were `na(R04)` "runtime coercion" (unit XN, D3302). Rails casts
-//! what an enum attribute is assigned (an integer, a name, a symbol, a blank string); here the
-//! cast is the step before the typed setter: `from_int`, `from_name` and `types::cast`.
-use super::enum_test::{is_first, is_not_first};
+//! what an enum attribute is assigned (an integer, a label, a symbol, a blank string): `assign`, and `cast_input` for
+//! the cast alone.
+use super::enum_test::{awdr, is_first, is_not_first};
 use super::models::*;
-use loco_orm::types::cast::{self, Casted};
-use loco_orm::types::DbBoolEnum;
-use loco_orm::types::DbIntEnum;
-use loco_orm::write::tracked::Tracked;
+use loco_orm::types::cast;
+use loco_orm::types::{AttributeInput, DbBoolEnum, DbIntEnum};
+use loco_orm::CastInput as _;
 use loco_orm_conformance::fixtures::books;
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::{check_held, known_gap, unchecked, Dialect};
@@ -14,72 +13,57 @@ use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["books", "authors", "author_addresses"];
 
-/// `Book.type_for_attribute(:status).cast(x)`: an integer or a name becomes the name; what is
-/// neither stays as it was given.
-fn type_cast(input: &str) -> String {
-    cast::integer(input)
-        .filter(|_| input.trim().chars().all(|c| c.is_ascii_digit()))
-        .and_then(|n| i32::try_from(n).ok())
-        .and_then(BStatus::from_int)
-        .or_else(|| BStatus::from_name(input))
-        .map_or_else(|| input.to_owned(), |s| s.name().to_owned())
+/// `Book.type_for_attribute(:status).cast(x)`.
+fn type_cast(input: impl Into<AttributeInput>) -> Option<BStatus> {
+    BStatus::cast_input(input.into()).unwrap()
 }
 
-/// `type.serialize(x)`: the stored integer of an integer, or of a name; `nil` for neither.
-fn type_serialize(input: &str) -> Option<i32> {
-    let by_int = cast::integer(input)
-        .filter(|_| input.trim().chars().all(|c| c.is_ascii_digit()))
-        .and_then(|n| i32::try_from(n).ok());
-    by_int.or_else(|| BStatus::from_name(input).map(|s| s.as_int()))
+/// `type.serialize(x)`: the stored value of what `x` is cast to.
+fn type_serialize(input: impl Into<AttributeInput>) -> Option<i32> {
+    type_cast(input).map(|status| status.as_int())
+}
+
+/// What Rails does with a value the enum has not: `cast` gives it back, `serialize` makes it nil.
+fn unknown_is_an_error(key: &str, kind: &str) {
+    unchecked(
+        key,
+        &[kind],
+        "a value that is no variant cannot be returned as one: the cast is an error",
+    );
 }
 
 #[tokio::test]
 async fn enum__test_type_cast() {
     let _cx = Cx::new(FIXTURES).await;
-    for (key, input) in [("L18", "0"), ("L19", "1"), ("L20", "2")] {
-        check(key, &type_cast(input));
-    }
-    for (key, input) in [
-        ("L22", "proposed"),
-        ("L23", "written"),
-        ("L24", "published"),
-    ] {
-        check(key, &type_cast(input));
-    }
-    for (key, input) in [
-        ("L26", "proposed"),
-        ("L27", "written"),
-        ("L28", "published"),
-    ] {
-        check(key, &type_cast(input));
-    }
-    // `:unknown` stays a symbol and `"unknown"` a string: what is no variant is left as it is.
-    check("L30", &Sym::new(&type_cast("unknown")));
-    check("L31", &type_cast("unknown"));
+    check("L18", &type_cast(0));
+    check("L19", &type_cast(1));
+    check("L20", &type_cast(2));
+    // Rust has no symbols: `:proposed` is the same text as `"proposed"`.
+    check("L22", &type_cast("proposed"));
+    check("L23", &type_cast("written"));
+    check("L24", &type_cast("published"));
+    check("L26", &type_cast("proposed"));
+    check("L27", &type_cast("written"));
+    check("L28", &type_cast("published"));
+    unknown_is_an_error("L30", "assert_equal");
+    unknown_is_an_error("L31", "assert_equal");
 }
 
 #[tokio::test]
 async fn enum__test_type_serialize() {
     let _cx = Cx::new(FIXTURES).await;
-    for (key, input) in [("L37", "0"), ("L38", "1"), ("L39", "2")] {
-        check(key, &type_serialize(input));
-    }
-    for (key, input) in [
-        ("L41", "proposed"),
-        ("L42", "written"),
-        ("L43", "published"),
-    ] {
-        check(key, &type_serialize(input));
-    }
-    for (key, input) in [
-        ("L45", "proposed"),
-        ("L46", "written"),
-        ("L47", "published"),
-    ] {
-        check(key, &type_serialize(input));
-    }
-    check("L49", &type_serialize("unknown"));
-    check("L50", &type_serialize("unknown"));
+    check("L37", &type_serialize(0));
+    check("L38", &type_serialize(1));
+    check("L39", &type_serialize(2));
+    // Rust has no symbols: `:proposed` is the same text as `"proposed"`.
+    check("L41", &type_serialize("proposed"));
+    check("L42", &type_serialize("written"));
+    check("L43", &type_serialize("published"));
+    check("L45", &type_serialize("proposed"));
+    check("L46", &type_serialize("written"));
+    check("L47", &type_serialize("published"));
+    unknown_is_an_error("L49", "assert_nil");
+    unknown_is_an_error("L50", "assert_nil");
 }
 
 #[tokio::test]
@@ -108,142 +92,86 @@ async fn enum__test_find_via_where_with_values_to_s() {
     is_first("L112", books::AWDR, q(EBook::cover.eq(Cover::Soft)), &tx).await;
 }
 
-/// `enum :boolean_status, { enabled: true, disabled: false }`.
-#[db_enum(bool, on(BooleanBook::boolean_status))]
-enum BooleanStatus {
-    #[stored(true)]
-    Enabled,
-    #[stored(false)]
-    Disabled,
-}
-
-#[model(table_name = "books")]
-struct BooleanBook {
-    id: Id<BooleanBook, i32>,
-    boolean_status: Option<BooleanStatus>,
-}
-
-#[allow(
-    clippy::unused_async,
-    reason = "the port keeps the async signature its call sites await; test code"
-)]
-async fn assigned(text: &str) -> Option<BStatus> {
-    // `@book.status = text`: a blank string is nil, a name is its variant.
-    if text.trim().is_empty() {
-        None
-    } else {
-        BStatus::from_name(text)
-    }
-}
-
 #[tokio::test]
 async fn enum__test_assign_empty_string_value() {
-    let _cx = Cx::new(FIXTURES).await;
-    check(
-        "L375",
-        &assigned("").await.map(super::models::BStatus::name),
-    );
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let book = awdr(&tx).await.change();
+    let book = book.assign(EBook::status, "").unwrap();
+    check("L375", &book.attribute(EBook::status));
 }
 
 #[tokio::test]
 async fn enum__test_assign_long_empty_string_value() {
-    let _cx = Cx::new(FIXTURES).await;
-    check(
-        "L390",
-        &assigned("   ").await.map(super::models::BStatus::name),
-    );
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let book = awdr(&tx).await.change();
+    let book = book.assign(EBook::status, "   ").unwrap();
+    check("L390", &book.attribute(EBook::status));
 }
 
 #[tokio::test]
 async fn enum__test_assign_false_value_to_a_field_defined_as_not_boolean() {
-    let _cx = Cx::new(FIXTURES).await;
-    // `status = false`: `false` names no `status` variant (they are proposed, written, published).
-    check(
-        "L380",
-        &assigned("false").await.map(super::models::BStatus::name),
-    );
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let book = awdr(&tx).await.change();
+    let book = book.assign(EBook::status, false).unwrap();
+    check("L380", &book.attribute(EBook::status));
 }
 
 #[tokio::test]
 async fn enum__test_assign_false_value_to_a_field_defined_as_boolean() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `@book.boolean_status = false`: the stored value names the label.
-    let mut book = Tracked::new(
-        BooleanBook::new()
-            .set(BooleanBook::boolean_status, BooleanStatus::Enabled)
-            .create()
-            .on(&tx)
-            .await
-            .unwrap(),
+    let book = awdr(&tx).await.change();
+    let book = book.assign(EBook::boolean_status, false).unwrap();
+    check(
+        "L385",
+        &book.attribute(EBook::boolean_status).map(|s| s.label()),
     );
-    book.boolean_status = BooleanStatus::from_bool(false);
-    check("L385", &book.is_disabled().then_some("disabled"));
 }
 
 #[tokio::test]
 async fn enum__test_attribute_before_type_cast() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = EBook::find(i32::try_from(books::AWDR).unwrap())
-        .on(&tx)
-        .await
-        .unwrap();
-    // A record from the database keeps the stored integer as its text.
-    let stored = Casted::from_database(
-        book.status.map(|s| s.as_int()).unwrap().to_string(),
-        book.status,
-    );
-    check("L414", &stored.before_type_cast().parse::<i64>().unwrap());
-    check("L415", &book.status.map(super::models::BStatus::name));
-    // `@book.status = "published"`: the text assigned is what `_before_type_cast` holds.
-    let typed = Casted::from_user("published", BStatus::from_name);
-    check("L419", &typed.before_type_cast());
-    check("L420", &typed.value().map(super::models::BStatus::name));
+    let book = awdr(&tx).await.change();
+    check("L414", &input(&book.before_type_cast(EBook::status)));
+    check("L415", &book.attribute(EBook::status));
+    let book = book.assign(EBook::status, "published").unwrap();
+    check("L419", &input(&book.before_type_cast(EBook::status)));
+    check("L420", &book.attribute(EBook::status));
+}
+
+/// An untyped value as Rails records it.
+fn input(value: &AttributeInput) -> serde_json::Value {
+    match value {
+        AttributeInput::Nil => serde_json::Value::Null,
+        AttributeInput::Int(n) => (*n).into(),
+        AttributeInput::Text(text) => text.as_str().into(),
+        other => format!("{other:?}").into(),
+    }
 }
 
 #[tokio::test]
 async fn enum__test_find_via_where_should_be_type_casted() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Book.enabled.create!`: the `enabled` boolean status.
-    let book = BooleanBook::new()
-        .set(BooleanBook::boolean_status, BooleanStatus::Enabled)
-        .create()
+    let book = EBook::enabled().create(EBook::new()).on(&tx).await.unwrap();
+    check("L148", &book.is_enabled());
+    // `Book.boolean_statuses[:enabled].to_s`: the stored value as text, cast back to the boolean.
+    let text = BooleanStatus::Enabled.as_bool().to_string();
+    let enabled = cast::boolean(&text).and_then(BooleanStatus::from_bool);
+    let found = EBook::filter(EBook::boolean_status.in_list(enabled))
+        .last()
         .on(&tx)
         .await
         .unwrap();
-    check("L148", &book.is_enabled());
-    // `where(boolean_status: "true")`: the text is cast to the boolean.
-    let enabled = cast::boolean(&true.to_string()).unwrap();
-    check(
-        "L151",
-        &EBook::filter(EBook::boolean_status.eq(enabled))
-            .order(EBook::id.desc())
-            .first()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    // `where(cover: "soft")` / `where.not(cover: "hard")`: the label is cast to the value.
-    let soft = Cover::from_name("soft").unwrap();
-    let hard = Cover::from_name("hard").unwrap();
-    check(
-        "L152",
-        &EBook::filter(EBook::cover.eq(soft))
-            .first()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L153",
-        &EBook::filter(EBook::cover.ne(hard))
-            .first()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    check("L151", &found);
+    let soft = EBook::cover.eq(Cover::from_label("soft").unwrap());
+    is_first("L152", books::AWDR, EBook::filter(soft), &tx).await;
+    let not_hard = EBook::cover.ne(Cover::from_label("hard").unwrap());
+    is_first("L153", books::AWDR, EBook::filter(not_hard), &tx).await;
 }
 
 /// `enum :status, ["9223372036854775808", "-9223372036854775809"]`: names that look like numbers.
