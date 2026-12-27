@@ -168,7 +168,9 @@ Rails' `post.comments.build(..); post.save` has no counterpart that hides state 
 parent. Here the caller attaches what is to be saved to a `Graph`: `has_one`, `has_many` and
 `belongs_to` are checked against the relation's kind. A save runs in one transaction (a pool
 opens it): the `belongs_to` targets first, their key going into the record's write, then the
-record, then the children with its key. Only what was attached is touched; nothing is loaded.
+record, then the children with its key. Only what was attached is touched; nothing is loaded. Parents
+and children are each saved in the order they were attached (Rails goes by the order in which the relations are declared). The
+record a save answers holds the counts and the lock version its children moved.
 
 A relation's `autosave` says how much of an attachment is saved: written without it, only new
 records (a create shape or a nested `Graph`); `autosave`, also the changes of a stored record

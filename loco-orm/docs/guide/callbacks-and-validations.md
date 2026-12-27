@@ -1086,6 +1086,10 @@ impl Callbacks for Note {
 }
 ```
 
+A relation with `counter_cache` and `touch` stamps the parent in the counter's own `UPDATE`. When the parent is in memory, as
+for `post.assoc(Post::comments).create(..)` and in a `Graph`, its `after_touch` runs and its own `touch` parents are touched; a
+child written by its foreign key alone (`Comment::new().set(Comment::post_id, id)`) leaves them, as in Rails.
+
 `belongs_to .. touch` is Rails' `after_create` / `after_update` / `after_destroy` / `after_touch` callback, declared before the
 model's own, with the parent's `touch_later` sent at the commit. So the model's own `after_*` and `after_touch` callbacks run
 first, then the parent's `after_touch` (and its parent's), and a parent the running delete is destroying (the `dependent` cascade
