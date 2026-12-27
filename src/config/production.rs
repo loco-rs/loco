@@ -434,6 +434,7 @@ mod tests {
             .any(|problem| problem.contains("development or test config")));
     }
 
+    #[cfg(loco_db)]
     #[rstest]
     #[case::placeholder("primary_key: changeme-changeme-changeme-changeme", "primary_key")]
     #[case::short("primary_key: kX3vQ9zR7mB2nL8wT5cY", "primary_key")]
