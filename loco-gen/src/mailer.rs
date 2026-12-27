@@ -30,6 +30,13 @@ pub fn generate(
     actions: &[String],
 ) -> Result<GenerateResults> {
     let (module_name, struct_name) = names(name);
+    if rrgen.exists(&format!("src/mailers/{module_name}.rs")) {
+        return Err(Error::Message(format!(
+            "the app already has `{struct_name}`, in `src/mailers/{module_name}.rs`. Add a mail to it \
+             by hand, as a method beside the others and its templates in \
+             `assets/views/{module_name}/`"
+        )));
+    }
     let mut methods = Vec::<(String, String)>::new();
     for action in actions {
         let method = action.to_snake_case();
@@ -37,7 +44,9 @@ pub fn generate(
         let starts_well = method.starts_with(|c: char| c.is_ascii_lowercase());
         // `Mail` and `Mailer` are in scope from the prelude.
         if !starts_well
+            || method == "new"
             || crate::names::is_keyword(&method)
+            || crate::names::is_std_type(&locals)
             || ["Mail", "Mailer", "Serialize", struct_name.as_str()].contains(&locals.as_str())
         {
             return Err(Error::Message(format!(

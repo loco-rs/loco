@@ -1605,8 +1605,8 @@ fn push_hops(
     // The target keeps its own name; going back from it, a link's table that is taken by the
     // source, an earlier join or a later link is read under an alias, as Rails aliases the
     // `through` tables (`member_details_members_join`).
-    let mut names: Vec<&'static str> = hops.iter().map(|hop| hop.to_table).collect();
-    let mut target_taken = names.last().is_some_and(|last| used.contains(last));
+    let mut tables: Vec<&'static str> = hops.iter().map(|hop| hop.to_table).collect();
+    let mut target_taken = tables.last().is_some_and(|last| used.contains(last));
     // A join (not the source table) already reads the target's table: `joins` and `left_joins`
     // read this one under an alias, as Rails does (`follower_favorite_reference_jobs_friendships`).
     // The source table cannot be aliased (typed columns name it), nor can an eager load's.
@@ -1619,31 +1619,31 @@ fn push_hops(
         && (alias_target || target_alias.is_some())
         && (alias_target
             || target_alias.is_some()
-            || names.last().is_some_and(|last| *last != ast.table))
+            || tables.last().is_some_and(|last| *last != ast.table))
     {
-        if let Some(at) = names.len().checked_sub(1) {
+        if let Some(at) = tables.len().checked_sub(1) {
             // Rails' `alias_candidate`: `<relation plural>_<table the chain starts from>`
             // (`children_categories`), counted `_2`, `_3` when taken (`relation.rb` JoinDependency).
-            names[at] = target_alias.unwrap_or_else(|| {
+            tables[at] = target_alias.unwrap_or_else(|| {
                 rails_alias(&format!("{}_{}", plural(), hops[0].from_table), &used)
             });
         }
         target_taken = false;
     }
-    if let Some(last) = names.last() {
+    if let Some(last) = tables.last() {
         used.push(last);
     }
     for at in (skip..hops.len().saturating_sub(1)).rev() {
         if used.contains(&hops[at].to_table) {
             // An eager load names a chain link as Rails does, `<table>_<parent>_join`
             // (`developers_projects_projects_join`); the other joins keep `table_n`.
-            names[at] = if target_alias.is_some() || ast.alias == Some(hops[at].to_table) {
+            tables[at] = if target_alias.is_some() || ast.alias == Some(hops[at].to_table) {
                 chain_link_alias(hops[at].to_table, hops[0].from_table, &used)
             } else {
                 fresh_alias(hops[at].to_table, &used)
             };
         }
-        used.push(names[at]);
+        used.push(tables[at]);
     }
     let added = ast.joins.len();
     let mut from_name = resume;
@@ -1652,7 +1652,7 @@ fn push_hops(
         // aliased: typed columns name it by its own name.
         ast.pending = Some("a join to a table the query already reads needs an alias: `eager_load_as` or `join_alias`");
     }
-    for (hop_at, (hop, name)) in hops.iter().zip(names).enumerate().skip(skip) {
+    for (hop_at, (hop, name)) in hops.iter().zip(tables).enumerate().skip(skip) {
         if !hop.scope.group_by.is_empty() || hop.scope.having.is_some() {
             ast.pending = Some(GROUPED_SCOPE);
         }
@@ -5641,7 +5641,8 @@ fn walk_hops<'f>(
         if !scope.order.is_empty() {
             mine.sort_by_key(|(_, index, _)| *index);
         }
-        out.extend(mine.drain(..).map(|(_, _, target)| (owner, target)));
+        out.extend(mine.iter().map(|&(_, _, target)| (owner, target)));
+        mine.clear();
     }
     Ok((read, out))
 }
@@ -6031,6 +6032,7 @@ where
     }
 
     /// Ask for stage 0 and the follow-up that asks for each next stage once the one before is read.
+    #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
     fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan, nested: bool) {
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);

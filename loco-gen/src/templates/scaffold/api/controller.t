@@ -60,7 +60,7 @@ pub async fn show(
 
 pub async fn create(
 {% if has_owner %}    CurrentUser(user): CurrentUser<User>,
-{% endif %}    Json(params): Json<{{ pascal_singular }}Params>,
+{% endif %}    Json({{ params }}): Json<{{ pascal_singular }}Params>,
 ) -> Result<Response> {
     let {{ item }} = {{ pascal_singular }}::new()
         {%- for f in fields %}
@@ -78,7 +78,7 @@ pub async fn create(
 pub async fn update(
 {% if has_owner %}    CurrentUser(user): CurrentUser<User>,
 {% endif %}    Record({{ item }}): Record<{{ pascal_singular }}>,
-    Json(params): Json<{{ pascal_singular }}Params>,
+    Json({{ params }}): Json<{{ pascal_singular }}Params>,
 ) -> Result<Response> {
     let {{ item }} = {{ item }}{% if has_owner %}
         .owned_by(&user)?{% endif %}

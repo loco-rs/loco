@@ -2836,6 +2836,7 @@ fn handle_generate_command(
             // copy the template to the default local template path.
             (Some(path), false) => {
                 let before = loco_gen::destroy::Snapshot::take(Path::new("."))?;
+                before.can_record("override", Some(&path))?;
                 let copied_files = loco_gen::copy_template(
                     Path::new(&path),
                     Path::new(loco_gen::template::DEFAULT_LOCAL_TEMPLATE),
@@ -2864,6 +2865,7 @@ fn handle_generate_command(
     } else {
         let (generator, name) = component.target();
         let before = loco_gen::destroy::Snapshot::take(Path::new("."))?;
+        before.can_record(generator, name.as_deref())?;
         let get_result = loco_gen::generate(
             &loco_gen::new_generator(),
             component.into_gen_component(config)?,
@@ -2912,6 +2914,10 @@ async fn destroy_generated(
         DestroyError::Edited(_) => CliError::new("generated_files_edited", err.to_string())
             .hint("nothing was deleted; add `--force` to delete them all the same")
             .exit(output::ExitCode::NeedsConfirmation),
+        DestroyError::Needed { ref later, .. } => {
+            CliError::new("generated_files_needed", err.to_string())
+                .hint(format!("run `cargo loco destroy {later}` first"))
+        }
         DestroyError::Other(err) => CliError::from(err),
     };
 

@@ -100,8 +100,17 @@ impl<M: Model> InsertSelect<M> {
             return Ok(None);
         }
         let (mut columns, mut select) = (self.columns.clone(), self.select.clone());
+        // A type of a shared table writes its own discriminator, as `insert_all` does.
+        let mut own = Vec::new();
+        crate::write::sti_type::<M>(&mut own);
+        for (column, bind) in own {
+            if !columns.contains(&column) {
+                columns.push(column);
+                select.columns.push(Node::Bind(bind));
+            }
+        }
         for managed in M::CREATED_AT.iter().chain(M::UPDATED_AT).copied() {
-            if !columns.contains(&managed) {
+            if M::RECORD_TIMESTAMPS && !columns.contains(&managed) {
                 columns.push(managed);
                 select.columns.push(Node::Bind(now.clone()));
             }

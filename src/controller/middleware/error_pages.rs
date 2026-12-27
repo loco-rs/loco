@@ -187,7 +187,7 @@ pub async fn error_pages_middleware(req: Request, next: Next) -> Response {
 /// `Accept` is read directly rather than through the format extractor,
 /// which prefers `Content-Type`: a browser's form post is
 /// `application/x-www-form-urlencoded` but still wants a page back.
-fn wants_html(req: &Request) -> bool {
+pub(super) fn wants_html(req: &Request) -> bool {
     if req
         .uri()
         .path()
