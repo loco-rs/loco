@@ -1,0 +1,40 @@
+# Where answers differ from Rails
+
+loco-orm does what Rails 8.1 does unless a page of this guide says otherwise. The list below is for someone who moves code from Rails:
+calls that look the same and answer, or write, something else. What is only spelled differently is on the page of its topic.
+
+## 602. Calls that answer or write something else
+
+Reading:
+
+- `left_joins(x).eager_load(x)` joins the relation once. Rails joins it twice, and a `sum` is multiplied by the number of its rows.
+- A condition stays with the join it was written for. In Rails, a `where` on a table read by `left_joins` moves to an inner join of the same table added later.
+- Write `joins_sql` text before a `left_joins` of a table the text also names. The other way round, the database refuses the statement; Rails gives the relation an alias.
+- `limit` and `offset` on a `disable_joins` relation with an ordered link take a page of the ordered records. Rails applies `offset` before it orders them, and `limit` there answers an array.
+- `merge` on a `disable_joins` relation cannot replace the condition that ties the records to their owner.
+- `find` on the base of a single-table family answers the base type, not the subtype.
+- A raw query through a subtype fails with `Error::Decode` when it returns a row of another type. Rails answers the record.
+
+Writing a row:
+
+- An update of a row that is gone is `Error::NotFound`, and so is `update_columns`. Rails' `update` answers `true`, and `update_columns` `false`.
+- `upsert_all(..).returning()` through a subtype fails with `Error::Decode` when it meets a row of another type, and writes nothing. Rails updates the row.
+- `upsert_all` with `update_all_columns` answers a target given twice once.
+
+Saving a `Graph`:
+
+- Attached records are saved in the order you attached them. Rails uses the order in which the associations are declared.
+- A stored record you attach is saved, with its callbacks and rules, even when it has no change of its own or its relation has no `autosave`. Rails leaves such a record out, and the new records under it.
+- When a callback refuses a new `belongs_to` parent, the save fails with `Error::Aborted`. Rails saves the child without a parent.
+- `before_save_in` runs before the validations. In a transaction of your own, what it wrote stays when the record is then refused.
+
+Counters, touches and lock versions:
+
+- A child does not carry its parent. `child.destroy()` moves the count of the parent and touches it, but not the parent's own `touch` parent; `post.assoc(Post::comments).destroy(&comment)`
+  does all of it, with an `inverse_of`. Rails touches the grandparent when the parent happens to be loaded.
+- A parent with callbacks, or with a `touch` parent of its own, is touched by each write. Rails touches it once, at the commit, so its lock version moves less.
+- Children taken out of a collection move every count they keep on its owner, also when the relation names no counter. Rails then leaves the count too high.
+- A child removed by `delete_all` counts down on its other parents too. Rails leaves those counts too high.
+- `counter_cache` with `active: false` on a column no `belongs_to` keeps is never moved. Rails lowers it when children leave.
+- Emptying a collection that is empty writes nothing. Rails sends an update that moves the owner's lock version.
+- `dependent = restrict_with_error` and `restrict_with_exception` look at the rows. Rails looks at the counter column of the record in memory, so a wrong count can refuse the delete, or leave children without an owner.

@@ -5022,7 +5022,7 @@ impl<S, T: Send + 'static> Select<S, T> {
         let window = if calculated.is_some() {
             disabled::Window::Value
         } else {
-            disabled::Window::Sql
+            disabled::Window::List
         };
         disabled::resolve(&mut self.ast, db, window).await?;
         // A statement that is one aggregate row (`COUNT(*)` over nothing is `0`) is still sent.
