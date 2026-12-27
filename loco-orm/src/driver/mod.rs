@@ -1853,7 +1853,7 @@ pub enum RowInner {
 ///
 /// The third field maps a position in the select list as built to the one that was sent
 /// (`query/listed.rs`, `names.rs`); `None` when they agree. The last says that the caller wrote the
-/// statement ([`Row::written`]).
+/// statement (`Row::written`).
 pub struct Row(Repr, bool, Option<std::sync::Arc<[usize]>>, bool);
 
 enum Repr {
