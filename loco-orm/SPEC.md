@@ -3522,6 +3522,8 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 
 ## 12. Where Loco differs from Rails, and why
 
+Calls that look the same and answer or write something else are listed for app developers in `docs/guide/differences.md`.
+
 | # | Rails | Loco | Why |
 |---|---|---|---|
 | 1 | attributes discovered from the database | the `#[model]` struct | Rust needs the fields at compile time; `cargo loco doctor` compares it with the table (§7.7) |

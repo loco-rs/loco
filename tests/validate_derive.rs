@@ -79,3 +79,34 @@ fn a_struct_may_name_the_crate() {
     let named = Named { name: "a".into() };
     assert!(Validate::validate(&named).is_err());
 }
+
+#[derive(Validate)]
+struct Address {
+    #[validate(length(min = 1))]
+    street: String,
+}
+
+/// The prelude is imported whole here, so the call the derive writes for a
+/// nested field finds one `validate` only.
+#[derive(Validate)]
+struct Order {
+    #[validate(nested)]
+    address: Address,
+    #[validate(nested)]
+    others: Vec<Address>,
+}
+
+#[test]
+fn nested_structs_are_checked() {
+    let address = |street: &str| Address {
+        street: street.into(),
+    };
+    let order = Order {
+        address: address(""),
+        others: vec![address("Elm"), address("")],
+    };
+    let errors = Validate::validate(&order).unwrap_err();
+    let errors = validation::ModelValidationErrors::from(errors).errors;
+    let fields: Vec<_> = errors.keys().map(String::as_str).collect();
+    assert_eq!(fields, ["address.street", "others[1].street"]);
+}

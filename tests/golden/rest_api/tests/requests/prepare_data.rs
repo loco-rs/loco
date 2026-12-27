@@ -1,6 +1,5 @@
 use rest_api::models::{session::Session, user::User};
 
-use axum::http::header;
 use loco_rs::auth::jwt::JWT;
 use loco_rs::testing::prelude::*;
 

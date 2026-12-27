@@ -19,6 +19,7 @@ Sections of the topic pages keep the numbers they were first written under; the 
 | [migrations](migrations.md) | Migrations and the schema DSL. |
 | [fixtures](fixtures.md) | Fixtures for tests. |
 | [encryption](encryption.md) | Encrypted attributes, key providers, contexts. |
+| [differences](differences.md) | Calls that look like Rails and answer or write something else. |
 
 ## Numbered sections
 
@@ -426,3 +427,4 @@ Sections of the topic pages keep the numbers they were first written under; the 
 | 599 | [Reference: the remaining public names](writes.md#599-reference-the-remaining-public-names) | writes |
 | 600 | [What a column can hold](models-and-types.md#600-what-a-column-can-hold) | models-and-types |
 | 601 | [A migration under a running app](connections-and-schema.md#601-a-migration-under-a-running-app) | connections-and-schema |
+| 602 | [Calls that answer or write something else](differences.md#602-calls-that-answer-or-write-something-else) | differences |

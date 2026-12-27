@@ -371,6 +371,8 @@ At run time:
 | `migration .. failed and was undone` from `db rollback` | Nothing of the failed migration is left. Correct it and run `cargo loco db migrate`. `cargo loco db rollback 1` reverts the migration before it. |
 | `cannot decode User.pid: invalid utf-8 sequence` | A UUID that 1.x stored on SQLite as bytes. Add the conversion migration of the guide's step 3; without it, date ranges are wrong too. |
 | `can't be blank` for a column that has a default in the database | `#[column(default)]` on the field; with a scale `#[column(decimal(10, 2), default)]`. |
+| `invalid input value for enum status: "Draft"` (22P02) while fixtures load | A fixture holds the stored text, `draft`, not the variant's name. |
+| A test that expects the id of a new row passes once, then fails | PostgreSQL does not take ids back in a rollback. Find the row by another column. |
 | `fixture is not a hash` | `tests/fixtures/users.yml` is `user1: {..}`, not a list. |
 | ``no job named `X` is registered`` | A queued 1.x job whose name no job has. Name the struct as before or return the old name from `Job::job_name`, register it, then `cargo loco jobs retry`. |
 

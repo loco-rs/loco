@@ -113,7 +113,7 @@ To read a stashed value in a handler, use the `Service<T>` extractor (`controlle
 - `errors::{Error, OrErr, OrNotFound, HttpError}` and `Result` (the crate's `Result<T, Error>` alias), and the derives `HttpError` and `FilteredDebug`
 - `mailer` (the module itself) and `mailer::{Mail, MailDefaults, Mailer}` (with `mailer`)
 - `task::{self, Task, TaskInfo}`
-- `validation::{self, Validatable, ValidatorTrait}`
+- `validation::{self, Validatable}`
 
 **Controller layer**
 - `controller::{bad_request, not_found, unauthorized}` — error-response constructor fns

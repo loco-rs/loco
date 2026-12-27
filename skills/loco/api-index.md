@@ -14,7 +14,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 `use loco_rs::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AppContext`, `Authentication`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `FilteredDebug`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `PaginationUpTo`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `RateLimit`, `Record`, `RemoteIP`, `RequestId`, `RequireAuthentication`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `header`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
+`AppContext`, `Authentication`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `FilteredDebug`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `PaginationUpTo`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `RateLimit`, `Record`, `RemoteIP`, `RequestId`, `RequireAuthentication`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `header`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
 
 ## `loco_rs::testing::prelude`
 
@@ -1900,7 +1900,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **create_if_missing**`(db_uri: &str) -> Result<Option<String>>` — Create the database unless it is there (`db prepare`)
 - `fn` **down**`(db: &Db, steps: u32) -> Result<()>` — Roll back the last `steps` migrations
 - `fn` **drop**`(db_uri: &str, environment: &Environment) -> Result<String>` — Drop the database (Rails `db:drop`): `Dropped database 'name'`
-- `fn` **dump**`(db: &Db, path: &Path) -> Result<()> where M: Keyed + DeserializeOwned` — Write every row of `M` to a YAML file, which `seed` loads back unchanged
+- `fn` **dump**`(db: &Db, path: &Path) -> Result<()> where M: Model + DeserializeOwned` — Write every row of `M` to a YAML file, which `seed` loads back unchanged
 - `fn` **dump_schema**`(db: &Db) -> Result<SchemaDump>` — The live schema, to write as loco-orm migration source with
 - `fn` **extract_db_name**`(conn_str: &str) -> Result<&str>` — The database name of a connection string (`postgres://u:p@host/name?x=y` → `name`)
 - `fn` **load_fixtures**`(db: &Db, dir: &Path) -> Result<usize>` — Load the fixture folder `dir` (`tests/fixtures/<table>.yml`, Rails' fixture files) in
@@ -1909,7 +1909,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **redo**`(db: &Db, steps: u32) -> Result<()>` — Roll back the last `steps` migrations and apply them again
 - `fn` **refuse_in_production**`(environment: &Environment, command: &str) -> Result<()>` — Rails' protected environments: a command that destroys data does not run in production
 - `fn` **reset**`(db: &Db) -> Result<()>` — Drop every table, then apply every migration
-- `fn` **seed**`(db: &Db, path: &Path) -> Result<()> where M: Writable + Keyed + DeserializeOwned + NewRow<M>, Db: Writes<M>, Current: Writes<M>` — Load a YAML file (a list of rows) into `M`; [`dump`] writes one
+- `fn` **seed**`(db: &Db, path: &Path) -> Result<()> where M: Writable + DeserializeOwned + NewRow<M>, Db: Writes<M>, Current: Writes<M>` — Load a YAML file (a list of rows) into `M`; [`dump`] writes one
 - `fn` **status**`(db: &Db) -> Result<Vec<Status>>` — Every migration in the code or the database, in version order
 - `fn` **status_table**`(db: &Db) -> Result<String>` — The table `cargo loco db status` prints: `Migrator::status_table`
 - `fn` **truncate**`(db: &Db) -> Result<u64> where Db: Writes<M>, Current: Writes<M>` — Delete every row of `M` with one `DELETE` (no hooks, no callbacks) and say how many
@@ -2000,6 +2000,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Queue**
 - `variant` **Rights** — Tables of the models that the database user may not read or write
 - `variant` **Routes** — Route conflicts (which stop the boot) and suspicious routes
+- `variant` **Scheduler** — Scheduled jobs that keep the scheduler from starting
 - `variant` **Schema** — Models whose table lacks a column, or takes `NULL` where the field is
 - `variant` **Spawn** — A bare `tokio::spawn` whose future reaches the ORM
 - `variant` **Unscoped** — ORM statements on a path with no database scope: a thread, a
@@ -2413,7 +2414,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **channels**`(self: &Self, ctx: &AppContext) -> Vec<Channel>` — Where to deliver it. Decided per notification, so it can depend on
 - `fn` **deliver_later**`(self: &Self, ctx: &AppContext) -> Pin<Box<dyn Future + Send>>` — Delivers to every channel in the background, through the
 - `fn` **deliver_now**`(self: &Self, ctx: &AppContext) -> Pin<Box<dyn Future + Send>>` — Delivers to every channel now, in this task, bypassing the queue and
-- `fn` **deliveries**`(self: &Self, ctx: &AppContext) -> Result<(Vec<Delivery>, usize)>` — Renders one [`Delivery`] per deliverable channel
+- `fn` **deliveries**`(self: &Self, ctx: &AppContext) -> Result<(Vec<Delivery>, usize)>` — Renders one [`Delivery`] per deliverable channel, and counts the
 - `fn` **email** (needs feature `mailer`)`(self: &Self, message: &Message) -> Result<EmailContent>` — The email's parts. Defaults to [`EmailContent::from_message`]; use
 - `fn` **event**`() -> String` — The event name sent to webhooks (`X-Loco-Event`). Defaults to the
 - `fn` **message**`(self: &Self) -> Message` — The notification's content
@@ -2513,6 +2514,7 @@ Inherent methods and trait methods are listed under their type; trait
 ### `Scheduler`
 
 - `fn` **by_spec**`(self: Self, include_jobs: &Spec) -> Self` — Filters the scheduler's jobs based on the provided specification
+- `fn` **check_schedules**`(self: &Self) -> Result<()>` — Whether [`Self::run`] would start: it does not with a schedule that
 - `fn` **from_config**`(config: &Path, environment: &Environment) -> Result<Self>` — Creates a new scheduler instance from the given configuration file
 - `fn` **new**`(data: &Config, environment: &Environment) -> Result<Self>` — Creates a new scheduler instance from the provided configuration data
 - `fn` **run**`(self: Self) -> Result<()>` — Runs the scheduled jobs according to their cron expressions, until

@@ -560,24 +560,84 @@ async fn non_2xx_slack_answer_is_an_error_so_the_queue_retries() {
 }
 
 #[tokio::test]
-async fn permanent_4xx_answer_is_dropped_not_retried() {
+async fn permanent_4xx_answer_fails_the_job() {
     let (base, log) = mock_server(StatusCode::NOT_FOUND).await;
     let ctx = context(None).await;
 
-    NotificationWorker::perform(
+    let err = NotificationWorker::perform(
         &ctx,
         Json(Delivery {
             id: "d1".to_string(),
             event: "queue_paused".to_string(),
             target: Target::Slack {
-                webhook_url: Some(format!("{base}/gone")),
+                webhook_url: Some(format!("{base}/SECRET-TOKEN")),
                 payload: json!({"text": "hi"}),
             },
         }),
     )
     .await
-    .expect("404 will never succeed, so the job completes");
+    .expect_err("nothing was delivered");
+    assert_eq!(err.to_string(), "slack answered 404 Not Found");
+    assert!(crate::bgworker::Permanent::is(&err), "no retry can help");
     assert_eq!(requests(&log).len(), 1);
+}
+
+/// Every channel is tried, and the error names each that failed, with the
+/// status and no URL.
+#[tokio::test]
+async fn an_answer_that_is_no_success_is_a_failure_of_its_channel() {
+    let (gone, _) = mock_server(StatusCode::NOT_FOUND).await;
+    let (moved, _) = mock_server(StatusCode::NOT_MODIFIED).await;
+    let (healthy, log) = mock_server(StatusCode::OK).await;
+    let ctx = context(None).await;
+    let notice = QueuePaused::to(vec![
+        Channel::slack_url(format!("{gone}/SECRET-TOKEN")),
+        Channel::webhook_url(format!("{moved}/SECRET-TOKEN")),
+        Channel::webhook_url(format!("{healthy}/w")),
+    ]);
+
+    let err = notice.deliver_now(&ctx).await.expect_err("two failed");
+    let err = err.to_string();
+    assert!(err.contains("slack: answered 404"), "{err}");
+    assert!(err.contains("304"), "{err}");
+    assert!(!err.contains("SECRET-TOKEN"), "{err}");
+    assert_eq!(requests(&log).len(), 1);
+
+    let report = notice.deliver_later(&ctx).await;
+    assert_eq!((report.accepted, report.failed), (1, 2));
+}
+
+#[tokio::test]
+async fn a_channel_that_cannot_be_rendered_does_not_stop_the_others() {
+    #[derive(Serialize)]
+    struct NoEmail(String);
+
+    impl Notifier for NoEmail {
+        fn message(&self) -> Message {
+            Message::new("Hello")
+        }
+        fn channels(&self, _ctx: &AppContext) -> Vec<Channel> {
+            vec![
+                Channel::email_to("ops@example.com"),
+                Channel::webhook_url(&self.0),
+            ]
+        }
+        fn email(&self, _message: &Message) -> Result<EmailContent> {
+            Err(Error::string("no template"))
+        }
+    }
+
+    let (base, log) = mock_server(StatusCode::OK).await;
+    let ctx = context(None).await;
+    let notice = NoEmail(format!("{base}/w"));
+
+    let report = notice.deliver_later(&ctx).await;
+    assert_eq!((report.accepted, report.failed), (1, 1));
+    assert_eq!(requests(&log).len(), 1);
+
+    let err = notice.deliver_now(&ctx).await.expect_err("the email");
+    assert!(err.to_string().contains("email: no template"), "{err}");
+    assert_eq!(requests(&log).len(), 2);
 }
 
 #[tokio::test]

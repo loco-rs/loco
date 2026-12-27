@@ -2,7 +2,7 @@
 
 This is a [Loco](https://loco.rs) app — **Rails for Rust**. When you are unsure
 how something should work here, the answer is almost always "the way Rails does
-it." Where Loco diverges, it is because Rust forced it.
+it." `doctrine.md` in the skill below has one table of what is different, and why.
 
 ## Read this first
 

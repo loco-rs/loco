@@ -75,6 +75,8 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
   | `testing::request::boot_test` | the same function in `testing::prelude` |
   | a `Config` built in code | new fields, such as `errors`, `server.hosts` and `logger.filter_parameters` |
   | `config::SmtpMailer { secure: true, .. }` | `secure: None` and `tls: Some(MailerTls::Starttls)` |
+  | `ValidatorTrait` in `loco_rs::prelude` | `use loco_rs::validation::ValidatorTrait;`, to implement it by hand. With it in the prelude, `#[validate(nested)]` did not compile |
+  | `scheduler::Error::InvalidCronSyntax { cron, error }` | has the name of the `job` too |
   | `mailer::MultiEmail`, `middleware::static_assets::StaticAssets` and `bgworker::Job` built in code | new fields: `extra_headers`; `cache_control`; `attempts`, `error_message` and `backtrace` |
 - `Hooks` and `Task` are plain async traits: delete `#[async_trait]` from `impl Hooks for App` and from every `impl Task`. The other traits (`Initializer`, `Mailer`, `SessionUser`, ..) keep it.
 - `Hooks::register_tasks` is now `Hooks::tasks`. `Hooks::dump` no longer writes every table by default: it returns an error until the app overrides it. `cargo loco db seed --dump-tables` is gone (`--dump` calls `Hooks::dump`).
@@ -140,6 +142,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - An unknown configuration key is an error, in every environment. It names the key, its path and the closest valid name, and says what to do about a key that 1.x had. Before, a typo such as `forgery_protecton:` was ignored. `settings:` stays free-form.
 - Production does not start with an unsafe `auth.session.secret` or `auth.jwt.secret`: missing, shorter than 32 characters, a placeholder such as `changeme`, Loco's development secret, or one that `development.yaml` or `test.yaml` holds. The session secret is required, also in an app that only uses JWT. Generate one with `openssl rand -hex 64`.
 - Production does not start with a short or placeholder encryption key either: `active_record_encryption.primary_key` and `deterministic_key` in the credentials, or `LOCO_MASTER_KEY`. An unknown key under `active_record_encryption`, or a misspelling of that name, stops the app in every environment
+- PostgreSQL connections use `intervalstyle = iso_8601`, as in Rails: raw SQL that casts an interval to text answers `P2DT3H`, where 1.x answered `2 days 03:00:00`.
 - New apps, and the PostgreSQL and SQLite queues, wait 5 seconds for a database connection and close one that was idle for 5 minutes, as in Rails. Both were 500 ms. Set `connect_timeout` and `idle_timeout` to choose other values.
 - Production does not start with an `auth.jwt.secret` that is not valid base64. Before, the app started and every sign-in answered `500`.
 - The `cors` middleware has no default for `allow_origins`: enabled without it, the app does not start. Write `allow_origins: ["*"]` to allow any site.
@@ -339,6 +342,8 @@ These work in 2.x and are removed in 3.0:
 - An OAuth sign-in that ends in an error of `on_sign_in` clears its state cookie, like every other one.
 - `ctx.cache.increment` on Redis returned a rounded number above 2^53. The stored value was right.
 - `cargo loco doctor` no longer creates the SQLite file it looks for: a missing one is a failed check.
+- A notification that Slack or a webhook refuses with a `4xx` is a failure: `deliver_now` returns it with the status, `Report::failed` counts it, and the queued job fails without a retry. It counted as accepted. A channel that cannot be rendered no longer stops the others.
+- `cargo loco scheduler --list` refuses a schedule that would stop the scheduler and names its job, and `cargo loco doctor` checks it.
 
 ### Changed
 

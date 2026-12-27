@@ -48,8 +48,12 @@ pub enum Error {
     #[error("Invalid scheduler config schema. err: '{}'", error.as_display())]
     InvalidConfigSchema { error: serde_yaml::Error },
 
-    #[error("Invalid cron {cron}. err: '{}'", error.as_display())]
-    InvalidCronSyntax { cron: String, error: String },
+    #[error("Invalid schedule `{cron}` of the job `{job}`. err: '{}'", error.as_display())]
+    InvalidCronSyntax {
+        job: String,
+        cron: String,
+        error: String,
+    },
 
     #[error(transparent)]
     IO(#[from] std::io::Error),
@@ -165,6 +169,22 @@ pub struct JobDescription {
 }
 
 impl Job {
+    /// [`Self::cron`], written as cron or in English, of the job `name`.
+    fn schedule(&self, name: &str) -> Result<cron::Cron> {
+        let invalid = |cron: &str, error: String| Error::InvalidCronSyntax {
+            job: name.to_string(),
+            cron: cron.to_string(),
+            error,
+        };
+        let syntax = if get_re_is_cron_syntax().is_match(&self.cron) {
+            self.cron.clone()
+        } else {
+            english_to_cron::str_cron_syntax(&self.cron)
+                .map_err(|err| invalid(&self.cron, err.to_string()))?
+        };
+        cron::Cron::parse(&syntax).map_err(|error| invalid(&self.cron, error))
+    }
+
     /// Prepares a command description based on the job's configuration.
     ///
     /// [`JobDescription::run`] executes the description through a shell. The
@@ -375,6 +395,24 @@ impl Scheduler {
         Self { jobs, ..self }
     }
 
+    /// When each job runs.
+    fn schedules(&self) -> Result<HashMap<String, cron::Cron>> {
+        self.jobs
+            .iter()
+            .map(|(name, job)| Ok((name.clone(), job.schedule(name)?)))
+            .collect()
+    }
+
+    /// Whether [`Self::run`] would start: it does not with a schedule that
+    /// cannot be read.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidCronSyntax`], with the name of the job.
+    pub fn check_schedules(&self) -> Result<()> {
+        self.schedules().map(drop)
+    }
+
     /// The jobs by name, as `cargo loco scheduler --list --json` prints them.
     #[cfg(feature = "cli")]
     pub(crate) fn to_json(&self) -> serde_json::Value {
@@ -416,7 +454,12 @@ impl Scheduler {
         let mut tasks = tokio::task::JoinSet::new();
         let (runs, finished) = Runs::new();
 
+        // Before the first one runs: a schedule that is wrong starts nothing.
+        let mut schedules = self.schedules()?;
         for (job_name, job) in self.jobs {
+            let Some(cron) = schedules.remove(&job_name) else {
+                continue;
+            };
             let job_description =
                 job.prepare_command(&self.binary_path, &self.default_output, &self.environment);
             // Report exit statuses without including task arguments in process errors.
@@ -433,22 +476,6 @@ impl Scheduler {
             };
 
             let audited = job.shell && self.environment == Environment::Production;
-
-            let cron_syntax = if get_re_is_cron_syntax().is_match(&job.cron) {
-                job.cron.clone()
-            } else {
-                english_to_cron::str_cron_syntax(&job.cron).map_err(|err| {
-                    Error::InvalidCronSyntax {
-                        cron: job.cron.clone(),
-                        error: err.to_string(),
-                    }
-                })?
-            };
-            let cron =
-                cron::Cron::parse(&cron_syntax).map_err(|error| Error::InvalidCronSyntax {
-                    cron: cron_syntax.clone(),
-                    error,
-                })?;
 
             let runs = runs.clone();
             tasks.spawn(async move {
@@ -1203,6 +1230,23 @@ jobs:
                 last: at("10:30:00"),
             })
         );
+    }
+
+    #[cfg(loco_db)]
+    #[tokio::test]
+    async fn a_schedule_that_cannot_be_read_names_its_job_and_starts_nothing() {
+        for schedule in ["7pm every Thursday", "not a schedule", "* * * * *"] {
+            let (mut scheduler, _config_tree) = setup_scheduler_config();
+            assert!(scheduler.check_schedules().is_ok());
+            let job = scheduler.jobs.get_mut("run_on_start_task").unwrap();
+            job.cron = schedule.to_string();
+            let error = scheduler.check_schedules().unwrap_err().to_string();
+            assert!(error.contains("run_on_start_task"), "{error}");
+            assert!(error.contains(schedule), "{error}");
+            let stop = std::future::pending();
+            let error = scheduler.run_until(stop).await.unwrap_err().to_string();
+            assert!(error.contains("run_on_start_task"), "{error}");
+        }
     }
 
     /// Runs one shell job, stops the scheduler once the job wrote its process
