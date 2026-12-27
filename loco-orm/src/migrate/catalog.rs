@@ -2069,6 +2069,7 @@ mod tests {
         ] {
             assert_eq!(rename_column_text(text, "a", "b"), renamed);
         }
-        assert_eq!(column_uses(r#""q""x" > 1"#, r#"q"x"#), [0..6]);
+        let uses = column_uses(r#""q""x" > 1"#, r#"q"x"#);
+        assert_eq!(uses.as_slice(), std::slice::from_ref(&(0..6)));
     }
 }
