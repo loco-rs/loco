@@ -9,8 +9,9 @@ use loco_orm_macros::boxed;
 
 use super::{DumpOptions, Migrations, Migrator};
 use crate::error::{Dialect, Error, Result};
-use crate::exec::{Cached, Db, Executor};
+use crate::exec::{Cached, CreateOptions, Db, Executor};
 use crate::migrate::runner::Applied;
+use crate::structure::{StructureDump, StructureLoad};
 
 /// Where a database's schema is dumped (Rails `schema_dump:` in `database.yml`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -73,6 +74,8 @@ pub struct DbConfig {
     pub ledger_table: Option<String>,
     /// The internal metadata table, when it is not `ar_internal_metadata`.
     pub internal_metadata_table: Option<String>,
+    /// How the database is created (Rails `encoding:`, `collation:` and `ctype:`); PostgreSQL only.
+    pub create_options: CreateOptions,
 }
 
 /// Without the password of the URL.
@@ -91,6 +94,7 @@ impl std::fmt::Debug for DbConfig {
             .field("root", &self.root)
             .field("ledger_table", &self.ledger_table)
             .field("internal_metadata_table", &self.internal_metadata_table)
+            .field("create_options", &self.create_options)
             .finish()
     }
 }
@@ -147,7 +151,16 @@ impl DbConfig {
             root: None,
             ledger_table: None,
             internal_metadata_table: None,
+            create_options: CreateOptions::default(),
         }
+    }
+
+    /// The options `create` and `purge` make the database with (Rails `collation: ja_JP.UTF8` in
+    /// `database.yml`); PostgreSQL only.
+    #[must_use]
+    pub fn create_options(mut self, options: CreateOptions) -> Self {
+        self.create_options = options;
+        self
     }
 
     /// A database at `url` whose query string carries the Rails config keys (`UrlConfig`):
@@ -405,12 +418,16 @@ impl EnvConfigs {
     /// `Error::Configuration` when the environment has no database; those of the connection.
     #[boxed]
     pub async fn connect(&self, name: &str) -> Result<Db> {
-        let Some(config) = self.for_env(name, None).into_iter().next() else {
-            return Err(Error::Configuration(format!(
-                "the `{name}` environment has no database"
-            )));
-        };
-        Db::connect_with(config.connect_options()).await
+        Db::connect_with(self.one(name, None)?.connect_options()).await
+    }
+
+    /// The database called `database` of environment `name`, or its first.
+    fn one(&self, name: &str, database: Option<&str>) -> Result<&DbConfig> {
+        let found = self.for_env(name, database).into_iter().next();
+        found.ok_or_else(|| {
+            let called = database.map_or_else(String::new, |d| format!(" called `{d}`"));
+            Error::Configuration(format!("the `{name}` environment has no database{called}"))
+        })
     }
 
     /// The databases of `name` that take part in `db:*` tasks (`database_tasks?`), optionally only
@@ -499,8 +516,7 @@ fn adapter_name(config: &DbConfig) -> &str {
 }
 
 /// The tasks loco-orm has built in: SQLite and PostgreSQL, over the functions on
-/// [`DatabaseTasks`]. They have no `structure_dump` or `structure_load`: those shell out to the
-/// database's own client in Rails, and loco-orm dumps `schema.rs` instead.
+/// [`DatabaseTasks`] and in [`structure`](crate::structure).
 #[derive(Debug)]
 struct BuiltinTask;
 
@@ -519,6 +535,34 @@ impl AdapterTask for BuiltinTask {
     }
     fn collation<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, Option<String>> {
         Box::pin(DatabaseTasks::collation(config))
+    }
+    fn structure_dump<'a>(
+        &'a self,
+        config: &'a DbConfig,
+        filename: &'a str,
+        extra_flags: Option<&'a str>,
+    ) -> TaskFuture<'a, ()> {
+        Box::pin(async move {
+            let options = StructureDump {
+                extra_flags: extra_flags.into_iter().map(str::to_owned).collect(),
+                ..StructureDump::default()
+            };
+            crate::structure::dump(&config.url, Path::new(filename), &options).await
+        })
+    }
+    fn structure_load<'a>(
+        &'a self,
+        config: &'a DbConfig,
+        filename: &'a str,
+        extra_flags: Option<&'a str>,
+    ) -> TaskFuture<'a, ()> {
+        Box::pin(async move {
+            let options = StructureLoad {
+                extra_flags: extra_flags.into_iter().map(str::to_owned).collect(),
+                ..StructureLoad::default()
+            };
+            crate::structure::load_with(&config.url, Path::new(filename), &options).await
+        })
     }
 }
 
@@ -633,7 +677,37 @@ impl DatabaseTasks {
         self.adapter_task(config)?.collation(config).await
     }
 
-    /// Rails `DatabaseTasks.structure_dump(config, filename, extra_flags)`.
+    /// Rails `DatabaseTasks.charset_current(environment, name)`: [`charset_with`](Self::charset_with) of the
+    /// database called `name`, or the environment's first.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when `environment` has no such database; those of the task.
+    #[boxed]
+    pub async fn charset_current(
+        &self,
+        configs: &EnvConfigs,
+        environment: &str,
+        name: Option<&str>,
+    ) -> Result<String> {
+        self.charset_with(configs.one(environment, name)?).await
+    }
+
+    /// Rails `DatabaseTasks.collation_current(environment, name)`, as [`charset_current`](Self::charset_current).
+    ///
+    /// # Errors
+    /// `Error::Configuration` when `environment` has no such database; those of the task.
+    #[boxed]
+    pub async fn collation_current(
+        &self,
+        configs: &EnvConfigs,
+        environment: &str,
+        name: Option<&str>,
+    ) -> Result<Option<String>> {
+        self.collation_with(configs.one(environment, name)?).await
+    }
+
+    /// Rails `DatabaseTasks.structure_dump(config, filename, extra_flags)`. For the options of a dump
+    /// (ignored tables, schemas) call [`structure::dump`](crate::structure::dump).
     #[boxed]
     pub async fn structure_dump(
         &self,
@@ -1497,7 +1571,7 @@ impl DatabaseTasks {
 
     /// Create the database; `false` when it was there.
     async fn created(config: &DbConfig) -> Result<bool> {
-        Db::create_database(&admin_target(config), None).await
+        Db::create_database_options(&admin_target(config), &config.create_options).await
     }
 
     /// Rails `drop`: remove the SQLite file, or drop the PostgreSQL database. One that is not there is no error.
@@ -1523,8 +1597,7 @@ impl DatabaseTasks {
     #[boxed]
     pub async fn create_reported(config: &DbConfig) -> Result<TaskMessage> {
         let name = config.database();
-        let url = admin_target(config);
-        match Db::create_database(&url, None).await {
+        match Self::created(config).await {
             Ok(true) => Ok(TaskMessage::Created(name)),
             Ok(false) => Ok(TaskMessage::AlreadyExists(name)),
             Err(_) => Err(Error::Configuration(format!(

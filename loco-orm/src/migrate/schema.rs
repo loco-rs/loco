@@ -1880,7 +1880,18 @@ impl TableBuilder {
     #[must_use]
     pub fn index_exists(&self, columns: impl Columns) -> bool {
         let wanted = columns.__columns();
-        self.now().indexes.contains(&wanted)
+        self.now().indexes.iter().any(|i| i.columns == wanted)
+    }
+
+    /// `change_table` only: Rails `t.index_exists?(columns, unique: true)`, an index on exactly
+    /// these columns that is unique.
+    #[must_use]
+    pub fn unique_index_exists(&self, columns: impl Columns) -> bool {
+        let wanted = columns.__columns();
+        self.now()
+            .indexes
+            .iter()
+            .any(|i| i.unique && i.columns == wanted)
     }
 
     /// `change_table` only: Rails `t.foreign_key_exists?(to_table)`; see
@@ -3962,7 +3973,17 @@ impl Schema {
     pub fn index_exists(&self, table: &str, columns: impl Columns) -> bool {
         let wanted = columns.__columns();
         self.table_state(table)
-            .is_some_and(|state| state.indexes.contains(&wanted))
+            .is_some_and(|state| state.indexes.iter().any(|i| i.columns == wanted))
+    }
+
+    /// Rails `index_exists?(table, columns, unique: true)`; see [`Schema::column_exists`].
+    #[must_use]
+    pub fn unique_index_exists(&self, table: &str, columns: impl Columns) -> bool {
+        let wanted = columns.__columns();
+        self.table_state(table).is_some_and(|state| {
+            let mut indexes = state.indexes.iter();
+            indexes.any(|i| i.unique && i.columns == wanted)
+        })
     }
 
     /// The table as the live schema has it, with what this migration recorded so far done to it:

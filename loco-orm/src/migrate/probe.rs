@@ -11,16 +11,32 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
-use crate::ast::ddl::ForeignKeyDef;
+use crate::ast::ddl::{ForeignKeyDef, IndexDef};
 
 use super::names::TableNames;
+
+/// What a probe can ask about an index.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct IndexState {
+    pub columns: Vec<String>,
+    pub unique: bool,
+}
+
+impl IndexState {
+    fn of(index: &IndexDef) -> Self {
+        Self {
+            columns: index.columns.clone(),
+            unique: index.unique,
+        }
+    }
+}
 
 /// The columns, indexes, foreign keys and check constraints of one table, as read from
 /// the connection.
 #[derive(Clone, Debug, Default)]
 pub(super) struct TableState {
     pub columns: BTreeSet<String>,
-    pub indexes: Vec<Vec<String>>,
+    pub indexes: Vec<IndexState>,
     pub foreign_keys: Vec<ForeignKeyDef>,
     pub checks: Vec<String>,
 }
@@ -119,8 +135,8 @@ impl Probe {
         self.with_table(table, |t| t.map(|t| t.checks.clone()))
     }
 
-    /// The live indexes of `table`, as their column lists.
-    pub(super) fn indexes(&self, table: &str) -> Option<Vec<Vec<String>>> {
+    /// The live indexes of `table`.
+    pub(super) fn indexes(&self, table: &str) -> Option<Vec<IndexState>> {
         self.with_table(table, |t| t.map(|t| t.indexes.clone()))
     }
 }
@@ -205,7 +221,7 @@ fn table_effect(
             if !(cond.skip && state.is_some()) {
                 *state = Some(TableState {
                     columns: def.columns.iter().map(|c| c.name.clone()).collect(),
-                    indexes: indexes.iter().map(|i| i.columns.clone()).collect(),
+                    indexes: indexes.iter().map(IndexState::of).collect(),
                     foreign_keys: def.foreign_keys.clone(),
                     checks: def.checks.iter().map(|c| c.name.clone()).collect(),
                 });
@@ -232,15 +248,15 @@ fn column_effect(table: &str, step: &crate::migrate::DdlOp, s: &mut TableState) 
         }
         D::RemoveColumn { table: t, name, .. } if t == table => {
             s.columns.remove(name);
-            s.indexes.retain(|columns| !columns.contains(name));
+            s.indexes.retain(|i| !i.columns.contains(name));
             s.foreign_keys.retain(|k| !k.columns.contains(name));
         }
         D::RenameColumn { table: t, from, to } if t == table => {
             if s.columns.remove(from) {
                 s.columns.insert(to.clone());
             }
-            for columns in &mut s.indexes {
-                for column in columns.iter_mut().filter(|c| *c == from) {
+            for index in &mut s.indexes {
+                for column in index.columns.iter_mut().filter(|c| *c == from) {
                     column.clone_from(to);
                 }
             }
@@ -254,10 +270,10 @@ fn index_effect(table: &str, step: &crate::migrate::DdlOp, s: &mut TableState) {
     use crate::migrate::DdlOp as D;
     match step {
         D::AddIndex(i) if i.table == table => {
-            s.indexes.push(i.columns.clone());
+            s.indexes.push(IndexState::of(i));
         }
         D::RemoveIndex(i) if i.table == table => {
-            if let Some(at) = s.indexes.iter().position(|c| *c == i.columns) {
+            if let Some(at) = s.indexes.iter().position(|c| c.columns == i.columns) {
                 s.indexes.remove(at);
             }
         }

@@ -2054,6 +2054,21 @@ impl SchemaReader<'_> {
             .is_empty())
     }
 
+    /// Rails' `index_exists?(table, columns, unique: true, ..)`: an index on exactly these columns that
+    /// `with` says yes to. With no `columns`, any index of the table (Rails `index_exists?(table, name: ..)`).
+    pub async fn index_exists_with(
+        &self,
+        table: &str,
+        columns: &[&str],
+        with: impl Fn(&DbIndex) -> bool + Send,
+    ) -> Result<bool> {
+        Ok(self
+            .indexes(table)
+            .await?
+            .iter()
+            .any(|i| (columns.is_empty() || i.columns == columns) && with(i)))
+    }
+
     /// Rails' `index_name_exists?`.
     #[boxed]
     pub async fn index_name_exists(&self, table: &str, name: &str) -> Result<bool> {
@@ -2114,6 +2129,16 @@ impl SchemaReader<'_> {
             .await?
             .iter()
             .any(|k| k.name.as_deref() == Some(name)))
+    }
+
+    /// Rails' `foreign_key_exists?(from, to_table: .., column: .., primary_key: ..)`: a key of `table` that
+    /// `with` says yes to.
+    pub async fn foreign_key_exists_with(
+        &self,
+        table: &str,
+        with: impl Fn(&DbForeignKey) -> bool + Send,
+    ) -> Result<bool> {
+        Ok(self.foreign_keys(table).await?.iter().any(with))
     }
 
     // ---- typed forms: the table is a model, the column a typed column constant ----------
