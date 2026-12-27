@@ -1065,7 +1065,8 @@ the error comes back from the call unchanged, no statement is sent, and
 `Error::aborted::<Self>(op)` is the typed "halted" error (`save!` raising
 `RecordNotSaved` in Rails; its label is `aborted`). They run before the validation, so what they set is
 validated. `before_save_in` and `before_destroy_in` are async and get the executor of the write, to read or
-write other rows. `after_write` is async, runs on the
+write other rows. `validate_in` and `after_validation_in` are the same for the validation: a rule that needs a query
+adds its error in `validate_in`, after the declared rules. `after_write` is async, runs on the
 same transaction after the statement, and an error from it fails the call, so the
 enclosing block rolls back. `after_commit` runs once the outermost transaction has
 committed, in the order the writes were made; `after_rollback` runs when the write was
@@ -2076,7 +2077,7 @@ impl Callbacks for Conditional {
 ### 19.5 Association callbacks, cascading
 
 `before_add`, `after_add`, `before_remove` and `after_remove` are options of a `has_many` or a many-to-many
-relation, each naming a function ([associations, section 8.1](associations.md#81-options)). *Cascading*: a relation declared
+relation, each naming a function; with `_in` (`before_add_in`) the function is async and gets the database ([associations, section 8.1](associations.md#81-options)). *Cascading*: a relation declared
 `dependent = delete` (Rails' `:destroy`) destroys each child, so each child's callbacks
 run and a child that halts takes the parent's `destroy` back out; `dependent = delete_all`
 is one statement and runs none ([associations, section 8.2](associations.md#82-counter-caches-touch-dependent--and-transactions)).

@@ -202,7 +202,7 @@ thread_local! {
     static SOURCE: Cell<Option<&'static Location<'static>>> = const { Cell::new(None) };
 }
 
-/// Set once a statement hook is registered anywhere: until then no terminal tracks its call
+/// Set once a statement hook is registered anywhere, or a deprecated association used: until then no terminal tracks its call
 /// site, which keeps the cost of this to one load and one branch.
 static LISTENING: AtomicBool = AtomicBool::new(false);
 
@@ -213,8 +213,8 @@ pub fn __listening() -> bool {
     LISTENING.load(Ordering::Relaxed)
 }
 
-/// A statement hook was registered.
-pub(super) fn track_sources() {
+/// A statement hook was registered, or a deprecated association is about to be used.
+pub(crate) fn track_sources() {
     LISTENING.store(true, Ordering::Relaxed);
 }
 

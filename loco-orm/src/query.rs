@@ -48,7 +48,7 @@ use std::marker::PhantomData;
 
 use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::driver::Row;
-use crate::error::{Dialect, Error, Result};
+use crate::error::{Asked, Dialect, Error, Result};
 use crate::exec::receive::records;
 use crate::exec::{Executor, Suits};
 use crate::expr::{
@@ -3107,13 +3107,19 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        let conditions = self.conditions_text(db);
+        let asked = self.ast.clone();
         self.ast.cap(2);
         let mut rows = self.__in_all(db).await?;
         match rows.len() {
-            0 => Err(Error::not_found_where(M::NAME, conditions)),
+            0 => Err(Error::not_found_where(
+                M::NAME,
+                conditions_text_of(&asked, db),
+            )),
             1 => rows.pop().ok_or(Error::not_found(M::NAME)),
-            _ => Err(Error::MultipleRows { model: M::NAME }),
+            _ => Err(Error::MultipleRows {
+                model: M::NAME,
+                query: Asked::new::<M>(asked),
+            }),
         }
     }
 
@@ -5106,7 +5112,10 @@ impl<S, T: Send + 'static> Select<S, T> {
         match rows.len() {
             0 => Err(Error::not_found("row")),
             1 => rows.pop().ok_or(Error::not_found("row")),
-            _ => Err(Error::MultipleRows { model: "row" }),
+            _ => Err(Error::MultipleRows {
+                model: "row",
+                query: Asked::default(),
+            }),
         }
     }
 }

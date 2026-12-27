@@ -301,6 +301,22 @@ fn parrot_after_remove(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> 
     Ok(())
 }
 
+/// `before_add: proc { |p, b| @@add_callback_called << b; p.birds_with_add_load.to_a }`: the load.
+async fn birds_load<E: Primary>(
+    pirate: Owner<'_, AuPirate>,
+    _: Member<'_, AuBird>,
+    db: &E,
+) -> Result<()> {
+    if let Owner::Stored(pirate) = pirate {
+        pirate
+            .related(AuPirate::birds_with_add_load)
+            .all()
+            .on(db)
+            .await?;
+    }
+    Ok(())
+}
+
 /// `Pirate`: `birds_with_add` (nested, `allow_destroy`), `birds_with_method_callbacks` and `parrots_with_method_callbacks`, both with
 /// `accepts_nested_attributes_for` (so autosave).
 #[model(table_name = "pirates")]
@@ -314,7 +330,8 @@ fn parrot_after_remove(_: Owner<'_, AuPirate>, parrot: Member<'_, AuParrot>) -> 
     birds_with_add_load: AuBird,
     foreign_key = pirate_id,
     nested(allow_destroy),
-    before_add = bird_added_log
+    before_add = bird_added_log,
+    before_add_in = birds_load
 )]
 #[has_many(
     birds_with_method_callbacks: AuBird,
@@ -345,13 +362,14 @@ pub struct AuPirate {
 }
 crate::ser_model!(AuPirate);
 
-#[model(table_name = "birds", params)]
+#[model(table_name = "birds", params, select_star)]
 #[belongs_to(pirate: AuPirate, foreign_key = pirate_id)]
 pub struct AuBird {
     pub id: Id<AuBird>,
     #[validate(presence)]
     pub name: Option<String>,
     pub pirate_id: Option<Id<AuPirate>>,
+    pub color: Option<String>,
 }
 crate::ser_model!(AuBird);
 
