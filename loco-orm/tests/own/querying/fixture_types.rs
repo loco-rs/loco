@@ -386,7 +386,7 @@ async fn a_label_is_a_uuid_or_a_text_where_the_key_is_one() {
         let marks = book.related(KeyedBook::marks).all().on(db).await.unwrap();
         assert_eq!(
             marks.iter().map(|m| m.id.to_string()).collect::<Vec<_>>(),
-            [bold.clone()]
+            [bold.as_str()]
         );
         let note = KeyedNote::query().first().on(db).await.unwrap().unwrap();
         assert_eq!(note.mark_id.to_string(), bold);
