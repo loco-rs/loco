@@ -3080,6 +3080,10 @@ pub trait Record: Keyed {
     where
         Self: Sized,
     {
+        if R::DEPRECATED {
+            // A use is reported while the call runs, with the line that made it.
+            crate::exec::track_sources();
+        }
         crate::write::Strictly::strictly(
             R::__proxy(self),
             crate::load::strict_by_default::<Self>()

@@ -821,8 +821,9 @@ a block; transactions and explainable statements are events you subscribe to. Th
 `guide_section_66` in `loco-orm/tests/suite_k/grp_xf_z1/z1_features.rs`.
 
 The hook's first argument is an `AssociationUse`: the `model` the association is declared on, its
-`association` name and the `context` (`UseContext`) that reached it. `used.message()` is Rails' report
-text, `The association Shop#old_items is deprecated, ...`.
+`association` name, the `context` (`UseContext`) that reached it and the `location`, the line that ran the statement.
+`used.message()` is Rails' report text, `The association Shop#old_items is deprecated, the method old_items was invoked
+(src/controllers/shops.rs:12)`. `DeprecatedAssociations::default().backtrace(true)` adds the callers to a warning.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};

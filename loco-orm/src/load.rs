@@ -3582,10 +3582,12 @@ impl RelationFacts {
     ) -> Vec<crate::ast::AssociationUse> {
         let mut uses = Vec::new();
         if self.deprecated {
+            crate::exec::track_sources();
             uses.push(crate::ast::AssociationUse {
                 model: self.source.name,
                 association: self.name,
                 context,
+                location: None,
             });
         }
         if let Some(nested) = self.nested_uses {
@@ -4551,6 +4553,10 @@ impl<R: Relation> Include<R, ()> {
     #[doc(hidden)]
     #[must_use]
     pub fn new() -> Self {
+        if R::DEPRECATED {
+            // Its use is reported while the statement runs, with the line that ran it.
+            crate::exec::track_sources();
+        }
         Self {
             nested: (),
             deleted: None,

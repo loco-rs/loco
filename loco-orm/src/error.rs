@@ -613,6 +613,7 @@ impl ErrorKind {
 }
 
 mod scope;
+pub(crate) use scope::app_frames;
 pub use scope::{on_unseen_scope_error, ScopeError};
 mod entry;
 mod validation;
@@ -710,6 +711,9 @@ pub struct AssociationUse {
     pub association: &'static str,
     /// Why it was reached.
     pub context: UseContext,
+    /// The line of the program that ran the statement or called the method (Rails `payload[:location]`). `None`
+    /// when no line is known: the first time a `through` over a deprecated association is loaded or written.
+    pub location: Option<&'static std::panic::Location<'static>>,
 }
 
 /// The singular of an association name, for the `..._ids` method names: `tires` is `tire`,
@@ -730,7 +734,8 @@ fn singular(name: &str) -> String {
 }
 
 impl AssociationUse {
-    /// Rails' report message: `The association Car#deprecated_tires is deprecated, ...`.
+    /// Rails' report message: `The association Car#deprecated_tires is deprecated, the method deprecated_tires was
+    /// invoked (src/models/car.rs:12)`.
     #[must_use]
     pub fn message(&self) -> String {
         let why = match self.context {
@@ -759,8 +764,11 @@ impl AssociationUse {
             UseContext::Preload => "referenced in query to preload records".to_owned(),
             UseContext::Join => "referenced in query to join its table".to_owned(),
         };
+        let at = self
+            .location
+            .map_or_else(String::new, |at| format!(" ({}:{})", at.file(), at.line()));
         format!(
-            "The association {}#{} is deprecated, {why}",
+            "The association {}#{} is deprecated, {why}{at}",
             self.model, self.association
         )
     }

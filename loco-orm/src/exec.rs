@@ -54,8 +54,8 @@ pub(crate) use async_destroy::enqueue_after_commit;
 pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
-pub(crate) use erased::Erased;
 pub use erased::{__listening, __source, AnyExec, Current, Lockable, Locking, PrimaryOnly, Run};
+pub(crate) use erased::{track_sources, Erased};
 use erased::{DynExec, Slot};
 #[cfg(feature = "sqlite")]
 pub(crate) use guard::counts_changes;
