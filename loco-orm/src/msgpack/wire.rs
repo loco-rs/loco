@@ -475,7 +475,7 @@ fn yaml_cell(v: &serde_yaml::Value) -> Cell {
 }
 
 /// A character YAML text cannot hold as it is: a control character, a line break or a byte order mark.
-const fn escaped(c: char) -> bool {
+fn escaped(c: char) -> bool {
     c.is_control() || matches!(c, '\u{2028}' | '\u{2029}' | '\u{feff}')
 }
 
