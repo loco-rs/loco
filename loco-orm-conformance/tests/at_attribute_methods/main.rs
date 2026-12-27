@@ -3,6 +3,7 @@
 //! rows triaged to a known gap are in `gaps`.
 #![allow(
     clippy::items_after_statements,
+    clippy::manual_assert,
     clippy::similar_names,
     clippy::too_many_lines,
     clippy::float_cmp,
@@ -21,6 +22,7 @@
 
 mod attribute_methods;
 mod models;
+mod overrides;
 mod predicates;
 mod r04;
 mod time_zone_converter;

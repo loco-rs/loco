@@ -19,4 +19,3 @@ async fn prepend(josh: Author, post: Post, db: &Db) -> Result<Post> {
 }
 
 fn main() {}
-// probe-expects: E0599

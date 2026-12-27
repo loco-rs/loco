@@ -449,9 +449,9 @@ area = "arel"
 ruby = "test_should create insert managers"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "compile-fail"
-decision = "D3057"
-tags = ["was:na(R12)"]
+status = "na(R12)"
+decision = "D5101"
+tags = ["was:na(R12)", "was:compile-fail"]
 
 [[test]]
 id = "arel__select_manager__test_should_create_join_nodes"
@@ -587,9 +587,9 @@ area = "arel"
 ruby = "test_joins returns inner join sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "compile-fail"
-decision = "D3537"
-tags = ["pp:was:port", "d3537:was:na(R12)"]
+status = "na(R12)"
+decision = "D5101"
+tags = ["pp:was:port", "d3537:was:na(R12)", "was:compile-fail"]
 
 [[test]]
 id = "arel__select_manager__test_joins_returns_outer_join_sql"
@@ -598,9 +598,9 @@ area = "arel"
 ruby = "test_joins returns outer join sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "compile-fail"
-decision = "D3537"
-tags = ["pp:was:port", "d3537:was:na(R12)"]
+status = "na(R12)"
+decision = "D5101"
+tags = ["pp:was:port", "d3537:was:na(R12)", "was:compile-fail"]
 
 [[test]]
 id = "arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation_name"

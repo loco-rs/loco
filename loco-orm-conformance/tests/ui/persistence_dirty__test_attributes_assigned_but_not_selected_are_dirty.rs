@@ -18,4 +18,3 @@ async fn partial(db: &Db) -> Result<()> {
 }
 
 fn main() {}
-// probe-expects: E0599

@@ -809,3 +809,27 @@ mod in_the_repository {
         assert!(wrong.is_empty(), "{}", wrong.join("\n----\n"));
     }
 }
+
+/// What is not written is shown as what the app does, not as `null`.
+#[cfg(feature = "cli")]
+#[test]
+fn the_shown_config_has_the_defaults_in_force() {
+    let mut config = crate::tests_cfg::config::test_config();
+    config.server.middlewares = serde_yaml::from_str("etag: {enable: false}").unwrap();
+    config.server.hosts = None;
+    config.server.host = "https://shop.example".to_string();
+    let shown = |environment| config.masked_in_force(&environment).unwrap()["server"].clone();
+
+    let production = shown(Environment::Production);
+    let middlewares = production["middlewares"].as_object().unwrap();
+    assert!(middlewares.values().all(serde_json::Value::is_object));
+    assert_eq!(middlewares["etag"]["enable"], false);
+    assert_eq!(middlewares["secure_headers"]["preset"], "rails");
+    assert_eq!(middlewares["fallback"]["enable"], false);
+    assert_eq!(production["hosts"], serde_json::json!(["shop.example"]));
+
+    let development = shown(Environment::Development);
+    assert_eq!(development["middlewares"]["fallback"]["enable"], true);
+    assert_eq!(development["hosts"][0], ".localhost");
+    assert_eq!(shown(Environment::Test)["hosts"], serde_json::json!(["*"]));
+}

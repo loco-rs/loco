@@ -8,4 +8,3 @@ fn probe(model: &mut AttributeSet) {
 }
 
 fn main() {}
-// probe-expects: E0277

@@ -14,4 +14,3 @@ async fn destroy(db: &Db) -> Result<()> {
 }
 
 fn main() {}
-// probe-expects: E0599

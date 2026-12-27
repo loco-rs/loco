@@ -179,3 +179,64 @@ async fn bulk_raw_and_walked_statements_are_told() {
         );
     }
 }
+
+/// An insert that is rolled back: the values the caller wrote it from have no key, and the record it answered, when the caller
+/// kept that, still has the key of a row that is not there. Rails takes the key back from the object (D5103).
+#[tokio::test]
+async fn a_record_kept_from_a_rolled_back_block_keeps_its_key() {
+    for db in dbs("own_tr_kept", None).await {
+        let new = Told::new().set(Told::n, 41);
+        let mut kept = None;
+        db.transaction(async |tx| {
+            kept = Some(new.clone().create().on(tx).await?);
+            tx.set_rollback_only();
+            Ok::<_, Error>(())
+        })
+        .await
+        .unwrap();
+        let kept = kept.unwrap();
+        assert_eq!(new.attribute(Told::id), None);
+        assert_eq!(kept.n, 41);
+        assert!(kept.id.into_inner() > 40);
+        assert!(!Told::filter(Told::id.eq(kept.id))
+            .exists()
+            .on(&db)
+            .await
+            .unwrap());
+        db.close().await;
+    }
+}
+
+/// PostgreSQL knows a statement with binds by a name, and `pg_prepared_statements` tells it. The event does not: the driver
+/// keeps the name to itself (D5104).
+#[tokio::test]
+async fn the_name_of_a_prepared_statement_is_in_the_catalog() {
+    use loco_orm::raw::Cast;
+    for db in dbs("own_tr_named", None).await {
+        if db.dialect() != Dialect::Postgres {
+            continue;
+        }
+        db.transaction(async |tx| {
+            let sql = "SELECT $1::integer";
+            raw::select_all(sql).bind(1_i64).run().on(tx).await?;
+            let named = raw::select_all(&format!(
+                "SELECT name FROM pg_prepared_statements WHERE statement = '{sql}'"
+            ))
+            .run()
+            .on(tx)
+            .await?;
+            let Some(Cast::Text(name)) = named.rows().first().and_then(|row| row.first()) else {
+                panic!("the statement was not prepared: {named:?}");
+            };
+            let plan = raw::select_all(&format!("EXPLAIN (FORMAT JSON) EXECUTE \"{name}\"(1)"))
+                .run()
+                .on(tx)
+                .await?;
+            assert_eq!(plan.rows().len(), 1);
+            Ok::<_, Error>(())
+        })
+        .await
+        .unwrap();
+        db.close().await;
+    }
+}

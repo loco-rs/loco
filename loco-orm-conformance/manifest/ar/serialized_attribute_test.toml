@@ -133,8 +133,9 @@ area = "attributes"
 ruby = "test_json_symbolize_names_returns_symbolized_names"
 class = "SerializedAttributeTest"
 kind = "def"
-status = "compile-fail"
-decision = "D254"
+status = "na(R09)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "serialized_attribute__test_serialized_attribute_declared_in_subclass"

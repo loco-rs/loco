@@ -40,6 +40,8 @@ let token = user.password_reset_token()?;
 let same = User::find_by_password_reset_token(&token).await?;
 ```
 
+A new password does not sign anyone out: as in Rails, `.change().set(User::password, ..)` leaves the user's sessions alive. In the generated app, `user.reset_password(..)` ends them all. In a "change password" page of your own, call `user.sign_out_everywhere()` after the update.
+
 ### Which hash
 
 | | `algorithm = argon2id` | `algorithm = bcrypt`, the default |

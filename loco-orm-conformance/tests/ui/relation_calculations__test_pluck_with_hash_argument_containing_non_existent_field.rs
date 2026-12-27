@@ -22,4 +22,3 @@ async fn pluck(db: &Db) -> Result<Vec<Option<String>>> {
 }
 
 fn main() {}
-// probe-expects: E0599

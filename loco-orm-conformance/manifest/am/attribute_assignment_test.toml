@@ -39,8 +39,9 @@ area = "activemodel"
 ruby = "test_assign_non-existing_attribute_by_overriding_#attribute_writer_missing"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "compile-fail"
-decision = "D3881"
+status = "na(R11)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "am__attribute_assignment__test_assign_private_attribute"

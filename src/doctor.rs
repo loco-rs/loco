@@ -114,6 +114,8 @@ pub enum Resource {
     Dotenv,
     /// Route conflicts (which stop the boot) and suspicious routes.
     Routes,
+    /// Settings under `server:` that keep the server from starting.
+    Server,
     /// Scheduled jobs that keep the scheduler from starting.
     Scheduler,
     /// A toolchain that links slowly on this platform.
@@ -468,6 +470,7 @@ async fn run_all_in(
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     checks.insert(Resource::Dotenv, check_dotenv(&dir, production));
     checks.insert(Resource::Routes, check_routes_of(hooks));
+    checks.insert(Resource::Server, check_server(hooks, app_context).await);
 
     if let Some(check) = check_scheduler(hooks, app_context) {
         checks.insert(Resource::Scheduler, check);
@@ -494,6 +497,52 @@ async fn run_all_in(
     }
 
     Ok(checks)
+}
+
+/// Whether the server would start with what `server:` says: the address it listens on, and the
+/// middleware, which is built here as `start` builds it.
+async fn check_server(
+    hooks: crate::app::object::AnyApp,
+    app_context: &crate::app::AppContext,
+) -> Check {
+    let mut problems = Vec::new();
+    let server = &app_context.config.server;
+    let address = format!("{}:{}", server.binding, server.port);
+    if let Err(err) = tokio::net::lookup_host(&address).await {
+        problems.push(format!("cannot listen on {address}: {err}"));
+    }
+    match crate::controller::middleware::build_stack_of(hooks, app_context) {
+        Ok(stack) => {
+            for layer in stack.into_layers() {
+                if !layer.is_enabled() {
+                    continue;
+                }
+                let built = layer.step().and_then(|step| {
+                    if step.is_some() {
+                        return Ok(());
+                    }
+                    layer.apply(axum::Router::new()).map(drop)
+                });
+                if let Err(err) = built {
+                    problems.push(err.to_string());
+                }
+            }
+        }
+        Err(err) => problems.push(err.to_string()),
+    }
+    if problems.is_empty() {
+        Check {
+            status: CheckStatus::Ok,
+            message: "server settings: ok".to_string(),
+            description: None,
+        }
+    } else {
+        Check {
+            status: CheckStatus::NotOk,
+            message: "server settings: the server does not start".to_string(),
+            description: Some(problems.join("\n   ")),
+        }
+    }
 }
 
 /// Whether the scheduler would start; `None` when no job is scheduled.
@@ -988,6 +1037,42 @@ mod tests {
         let advice = check.description.unwrap();
         assert!(advice.contains("sqlite://no/such/folder/queue.sqlite"));
         assert!(advice.contains("folder of the file"), "{advice}");
+    }
+
+    /// What stops `start` is not only found there.
+    #[cfg(loco_db)]
+    #[tokio::test]
+    async fn a_setting_the_server_refuses_is_a_failed_check() {
+        let check = |yaml: &'static str| async move {
+            let mut ctx = crate::tests_cfg::app::get_app_context().await;
+            ctx.config.server.middlewares = serde_yaml::from_str(yaml).unwrap();
+            let hooks = crate::app::object::hooks_of::<crate::tests_cfg::db::AppHook>();
+            super::check_server(hooks, &ctx).await
+        };
+        assert!(check("{}").await.valid());
+        for (yaml, named) in [
+            ("secure_headers: {preset: githbu}", "`githbu`"),
+            ("cors: {enable: true}", "cors"),
+            ("spa: {enable: true, path: no/such}", "no/such"),
+        ] {
+            let check = check(yaml).await;
+            assert!(!check.valid(), "{yaml}");
+            assert!(check.to_string().contains(named), "{check}");
+        }
+        // Every one of them is said, and a middleware that is off stops nothing.
+        let both = check("{secure_headers: {preset: a}, spa: {enable: true, path: no/such}}").await;
+        assert!(both.to_string().contains("`a`") && both.to_string().contains("no/such"));
+        assert!(check("spa: {enable: false, path: no/such}").await.valid());
+
+        let mut ctx = crate::tests_cfg::app::get_app_context().await;
+        ctx.config.server.hosts = Some(vec!["https://a.example".to_string()]);
+        let hooks = crate::app::object::hooks_of::<crate::tests_cfg::db::AppHook>();
+        let check = super::check_server(hooks, &ctx).await;
+        assert!(check.to_string().contains("server.hosts"), "{check}");
+        ctx.config.server.hosts = None;
+        ctx.config.server.binding = "300.1.1.1".to_string();
+        let check = super::check_server(hooks, &ctx).await;
+        assert!(check.to_string().contains("300.1.1.1"), "{check}");
     }
 
     #[cfg(loco_db)]

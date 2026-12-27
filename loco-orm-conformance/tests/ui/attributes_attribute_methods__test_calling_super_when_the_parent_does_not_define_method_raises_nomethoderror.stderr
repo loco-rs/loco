@@ -1,8 +1,14 @@
-error[E0599]: no method named `method_missing` found for struct `Topic` in the current scope
-  --> tests/ui/attributes_attribute_methods__test_calling_super_when_the_parent_does_not_define_method_raises_nomethoderror.rs:13:11
+error[E0576]: cannot find method or associated constant `some_method_that_is_not_on_super` in trait `Parent`
+  --> tests/ui/attributes_attribute_methods__test_calling_super_when_the_parent_does_not_define_method_raises_nomethoderror.rs:16:27
    |
- 7 | pub struct Topic {
-   | ---------------- method `method_missing` not found for this struct
+ 6 |     fn some_other_method(&self) {}
+   |     --------------------------- associated function `some_other_method` defined here
 ...
-13 |     topic.method_missing("nonexistent");
-   |           ^^^^^^^^^^^^^^ method not found in `Topic`
+16 |         <Self as Parent>::some_method_that_is_not_on_super(self);
+   |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not found in `Parent`
+   |
+help: maybe you meant this associated function
+   |
+16 -         <Self as Parent>::some_method_that_is_not_on_super(self);
+16 +         <Self as Parent>::some_other_method(self);
+   |

@@ -50,8 +50,9 @@ area = "encryption"
 ruby = "test_installing_autofiltered_parameters_will_work_with_unnamed_classes"
 class = "ActiveRecord::Encryption::ConfigurableTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2134"
+status = "na(R09)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "encryption__configurable__test_exclude_the_installation_of_autofiltered_params"

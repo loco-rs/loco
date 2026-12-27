@@ -319,9 +319,9 @@ area = "querying"
 ruby = "test_cache_notifications_can_be_overridden"
 class = "QueryCacheTest"
 kind = "def"
-status = "compile-fail"
-decision = "D406"
-tags = ["was:na(R13)", "was:port"]
+status = "na(R09)"
+decision = "D5101"
+tags = ["was:na(R13)", "was:port", "was:compile-fail"]
 
 [[test]]
 id = "query_cache__test_cache_does_not_raise_exceptions"

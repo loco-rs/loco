@@ -44,6 +44,7 @@ Before the first `cargo loco db prepare`, the database, its tables or the queue'
 | Initializer checks | any registered `Initializer` implements `check()` | Runs each one, prefixing its message with `Initializer {name}: `. |
 | Dotenv | always | Reports which `.env*` files fed config rendering, and whether they are safe. |
 | Routes | always | Lists route conflicts (which would stop the boot) and suspicious routes. |
+| Server | always | Builds the middleware and looks up `server.binding`, and names what would keep `start` from running, such as a `secure_headers.preset` that does not exist. |
 
 ...and, **only when the resolved environment is not `production`**, these:
 

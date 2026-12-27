@@ -1,5 +1,11 @@
-error[E0599]: no method named `force` found for mutable reference `&mut TableBuilder` in the current scope
-  --> tests/ui/mig_migration__test_create_table_with_force_and_if_not_exists.rs:11:11
-   |
-11 |         t.force().if_not_exists();
-   |           ^^^^^ method not found in `&mut TableBuilder`
+error[E0599]: no method named `if_not_exists` found for unit type `()` in the current scope
+ --> tests/ui/mig_migration__test_create_table_with_force_and_if_not_exists.rs:9:46
+  |
+9 |     s.create_table_force("testings", |_| {}).if_not_exists();
+  |                                              ^^^^^^^^^^^^^ method not found in `()`
+  |
+note: method `create_table_force` modifies its receiver in-place
+ --> tests/ui/mig_migration__test_create_table_with_force_and_if_not_exists.rs:9:7
+  |
+9 |     s.create_table_force("testings", |_| {}).if_not_exists();
+  |       ^^^^^^^^^^^^^^^^^^ this call modifies `s` in-place

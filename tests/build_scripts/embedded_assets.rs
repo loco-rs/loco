@@ -345,3 +345,125 @@ fn test_template_inheritance() {
         assert_snapshot!("complex_template_inheritance", template_content);
     });
 }
+
+/// The keys and files in one generated file, sorted: the mail template
+/// `a.html.tera` as `("a.html.tera", "<path>/a.html.tera")`.
+fn embedded(out_dir: &Path, file: &str) -> Vec<(String, String)> {
+    let code = std::fs::read_to_string(out_dir.join("generated_code").join(file)).unwrap();
+    let mut found: Vec<_> = code
+        .lines()
+        .filter(|line| line.contains(".insert("))
+        .map(|line| {
+            let mut quoted = line.split('"').skip(1).step_by(2);
+            let mut next = || quoted.next().unwrap().to_string();
+            (next(), next())
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+/// The embedded templates and static files of the app in `app`, by key.
+fn embed(app: &Path) -> (Vec<String>, Vec<String>) {
+    let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+    // The app directory is the one above `target`.
+    let root = tree.root.join("app");
+    copy_dir(&app.join("assets"), &root.join("assets"));
+    let out_dir = root.join("target/debug/build/embedded_code");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    build_static_assets(&out_dir);
+    let keys = |file| {
+        let files = embedded(&out_dir, file).into_iter();
+        files.map(|(key, _)| key).collect()
+    };
+    (keys("view_templates.rs"), keys("static_assets.rs"))
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let path = entry.unwrap().path();
+        let to = to.join(path.file_name().unwrap());
+        if path.is_dir() {
+            copy_dir(&path, &to);
+        } else {
+            std::fs::copy(&path, &to).unwrap();
+        }
+    }
+}
+
+#[test]
+fn the_folder_decides_what_is_a_template() {
+    let tree = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add_file("assets/views/home.html", "home")
+        .add_file("assets/views/old.htm", "old")
+        .add_file("assets/views/post_mailer/new.html.tera", "<p>new</p>")
+        .add_file("assets/views/post_mailer/new.text.tera", "new")
+        .add_file("assets/views/layouts/mailer.text.tera", "layout")
+        .add_file("assets/static/404.html", "missing")
+        .add_file("assets/static/app.css", "css")
+        .add_file("assets/shared.ftl", "a = b")
+        .create()
+        .unwrap();
+    // Not text, so it cannot be a template.
+    std::fs::write(tree.root.join("assets/views/logo.png"), [0x89, 0xff]).unwrap();
+
+    let (templates, files) = embed(&tree.root);
+    assert_eq!(
+        templates,
+        [
+            "home.html",
+            "layouts/mailer.text.tera",
+            "old.htm",
+            "post_mailer/new.html.tera",
+            "post_mailer/new.text.tera",
+        ]
+    );
+    assert_eq!(
+        files,
+        [
+            "/shared.ftl",
+            "/static/404.html",
+            "/static/app.css",
+            "/views/logo.png"
+        ]
+    );
+}
+
+/// Every file of the new app and of the apps written by the generators is found
+/// under the name it has on disk.
+#[test]
+fn every_file_of_the_starters_and_generators_is_embedded() {
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for app in [
+        "loco-new/base_template",
+        "tests/golden/saas",
+        "tests/golden/rest_api",
+        "examples/golden_blog",
+        "examples/reference_spa",
+        "examples/demo",
+    ] {
+        let assets = repository.join(app).join("assets");
+        let mut templates = Vec::new();
+        let mut files = Vec::new();
+        for dir in discover_all_directories(&assets) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    continue;
+                }
+                let name = path.strip_prefix(&assets).unwrap().to_str().unwrap();
+                let name = name.replace('\\', "/");
+                match name.strip_prefix("views/") {
+                    Some(template) => templates.push(template.to_string()),
+                    None => files.push(format!("/{name}")),
+                }
+            }
+        }
+        templates.sort();
+        files.sort();
+        assert!(!templates.is_empty(), "{app}");
+        assert_eq!(embed(&repository.join(app)), (templates, files), "{app}");
+    }
+}
