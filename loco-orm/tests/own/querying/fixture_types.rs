@@ -290,13 +290,13 @@ async fn a_join_table_takes_the_types_of_its_columns() {
 #[has_and_belongs_to_many(tags: KeyedTag, join_table = "keyed_books_tags", foreign_key = "book_id", association_foreign_key = "tag_id")]
 #[has_and_belongs_to_many(marks: KeyedMark, join_table = "keyed_books_marks", foreign_key = "book_id", association_foreign_key = "mark_id")]
 pub struct KeyedBook {
-    pub id: Id<KeyedBook, uuid::Uuid>,
+    pub id: Id<KeyedBook, Uuid>,
 }
 
 #[model(table_name = "keyed_tags")]
 #[has_and_belongs_to_many(marks: KeyedMark, join_table = "keyed_tags_marks", foreign_key = "tag_id", association_foreign_key = "mark_id")]
 pub struct KeyedTag {
-    pub id: Id<KeyedTag, uuid::Uuid>,
+    pub id: Id<KeyedTag, Uuid>,
 }
 
 #[model(table_name = "keyed_marks")]
