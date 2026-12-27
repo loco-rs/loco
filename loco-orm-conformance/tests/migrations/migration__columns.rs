@@ -5,6 +5,7 @@
 //! `connection.columns` / `indexes` are raw catalog reads (`catalog.rs`).
 use loco_orm::migrate::{DefaultValue, Schema};
 use loco_orm::reflect::Reflect;
+use loco_orm::NewRow;
 use loco_orm_conformance::catalog::{Catalog, Column};
 use loco_orm_conformance::mig::{rails_column, Mig};
 use loco_orm_conformance::oracle::{unchecked, Dialect as OracleDialect, Dialect as TestDialect};
@@ -103,6 +104,12 @@ struct WithFirstName {
 }
 
 #[model(table_name = "test_models")]
+struct WithAge {
+    id: Id<WithAge>,
+    age: Option<i32>,
+}
+
+#[model(table_name = "test_models")]
 struct WithNickName {
     id: Id<WithNickName>,
     nick_name: Option<String>,
@@ -141,24 +148,32 @@ async fn nick_names(m: &Mig) -> Vec<Option<String>> {
         .collect()
 }
 
-/// `TestModel.new.first_name`: a record that sets nothing gets the column default, which loco-orm
-/// reads from the stored row; so do the two functions below.
+/// `TestModel.new.first_name`: the default the table has for it now; no row is stored.
 async fn new_first_name(m: &Mig) -> Option<String> {
-    let new = WithFirstName::new().create().on(m.db()).await;
-    new.unwrap_or_else(|e| panic!("TestModel: {e}")).first_name
+    let new = WithFirstName::new().unsaved(m.db()).await;
+    let new = new.unwrap_or_else(|e| panic!("TestModel.new: {e}"));
+    new.get(WithFirstName::first_name)
+}
+
+/// `TestModel.new.age`.
+async fn new_age(m: &Mig) -> Option<i32> {
+    let new = WithAge::new().unsaved(m.db()).await;
+    let new = new.unwrap_or_else(|e| panic!("TestModel.new: {e}"));
+    new.get(WithAge::age)
 }
 
 /// `TestModel.new.contributor`.
 async fn new_contributor(m: &Mig) -> Option<bool> {
-    let new = WithContributor::new().create().on(m.db()).await;
-    new.unwrap_or_else(|e| panic!("TestModel: {e}")).contributor
+    let new = WithContributor::new().unsaved(m.db()).await;
+    let new = new.unwrap_or_else(|e| panic!("TestModel.new: {e}"));
+    new.get(WithContributor::contributor)
 }
 
 /// `TestModel.new.administrator`.
 async fn new_administrator(m: &Mig) -> Option<bool> {
-    let new = WithAdministrator::new().create().on(m.db()).await;
-    new.unwrap_or_else(|e| panic!("TestModel: {e}"))
-        .administrator
+    let new = WithAdministrator::new().unsaved(m.db()).await;
+    let new = new.unwrap_or_else(|e| panic!("TestModel.new: {e}"));
+    new.get(WithAdministrator::administrator)
 }
 
 /// `connection.indexes(table).map(&:name)`.
@@ -443,16 +458,9 @@ async fn migration__columns__test_change_column_to_drop_default_with_null_false(
         });
     })
     .await;
-    // No row can be stored without the value any more, so the attribute of `TestModel.new` is
-    // the column default itself.
-    let contributor = col(&mut m, "test_models", "contributor").await;
-    check(
-        "L232",
-        &contributor
-            .as_ref()
-            .is_some_and(|c| c.default_bool() != Some(true)),
-    );
-    check("L233", &contributor.and_then(|c| c.default));
+    let contributor = new_contributor(&m).await;
+    check("L232", &(contributor != Some(true)));
+    check("L233", &contributor);
 }
 
 #[tokio::test]
@@ -533,20 +541,16 @@ async fn migration__columns__test_change_column_default_to_null_with_not_null() 
         });
     })
     .await;
-    // No row can be stored without the two values, so an attribute of `TestModel.new` is the
-    // column default itself.
     step(&mut m, "change_default", |s| {
         s.change_column_default_to("test_models", "first_name", DefaultValue::none());
     })
     .await;
-    let first_name = col(&mut m, "test_models", "first_name").await;
-    check("L286", &first_name.and_then(|c| c.default));
+    check("L286", &new_first_name(&m).await);
     step(&mut m, "change_default", |s| {
         s.change_column_default_to("test_models", "age", DefaultValue::none());
     })
     .await;
-    let age = col(&mut m, "test_models", "age").await;
-    check("L290", &age.and_then(|c| c.default));
+    check("L290", &new_age(&m).await);
 }
 
 #[tokio::test]

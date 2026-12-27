@@ -988,14 +988,27 @@ async fn migration__command_recorder__test_invert_drop_table_with_multiple_table
     let _cx = Cx::new(&[]).await;
     let r = mig::check_reversible(|s| s.drop_tables_if_exists(["musics", "artists"]));
     check_err("L181", &r);
+    let text = r.err().map_or_else(String::new, |e| e.to_string());
+    check_held(
+        "L181#0",
+        &["assert_raises"],
+        text.contains("drop_table is only reversible if given"),
+    );
 }
 
 #[tokio::test]
 async fn migration__command_recorder__test_invert_drop_table_with_multiple_tables_and_options() {
     let _cx = Cx::new(&[]).await;
-    // `id: false` is an option of the definition; `if_exists` is the one a drop itself takes.
+    // `id: false` is an option of the definition, which a drop of several tables does not take: only the
+    // message is checked, not that options change nothing.
     let r = mig::check_reversible(|s| s.drop_tables_if_exists(["musics", "artists"]));
     check_err("L187", &r);
+    let text = r.err().map_or_else(String::new, |e| e.to_string());
+    check_held(
+        "L187#0",
+        &["assert_raises"],
+        text.contains("drop_table is only reversible if given"),
+    );
 }
 
 #[tokio::test]
