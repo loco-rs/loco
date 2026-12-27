@@ -29,6 +29,7 @@ mod guard;
 pub(crate) mod pinned;
 pub(crate) mod receive;
 mod routing;
+mod scoped;
 mod statement_guard;
 pub use explain::{
     exec_explain, exec_explain_with, explainable, inspect_binds, pretty_plan, ExplainBind,
@@ -1637,18 +1638,15 @@ struct Caller {
     begun: begun::Begun,
 }
 
-tokio::task_local! { static SCOPED: TaskScope; }
+static SCOPED: scoped::Scopes = scoped::Scopes;
 
 /// The scope now: the defaults outside every block.
 fn scope_now() -> TaskScope {
-    SCOPED.try_with(Clone::clone).unwrap_or_default()
+    SCOPED.with(Clone::clone).unwrap_or_default()
 }
 
 /// `fut` with `exec` as the executor in scope, the caller kept.
-pub(crate) fn enter_scope<F: Future>(
-    exec: Option<Arc<dyn DynExec>>,
-    fut: F,
-) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+pub(crate) fn enter_scope<F: Future>(exec: Option<Arc<dyn DynExec>>, fut: F) -> scoped::Scoped<F> {
     let TaskScope {
         caller,
         over,
@@ -1692,24 +1690,22 @@ fn enter_scope_sync<R>(exec: Arc<dyn DynExec>, f: impl FnOnce() -> R) -> R {
 
 /// `fut` with `on` as the executor in scope ([`Current`]): a block handed a handle runs its
 /// unnamed statements on that handle, guards and cache included.
-pub(crate) fn scoped<E: Executor, F: Future>(
-    on: &E,
-    fut: F,
-) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+pub(crate) fn scoped<E: Executor, F: Future>(on: &E, fut: F) -> scoped::Scoped<F> {
     enter_scope(Some(on.__share().0), fut)
 }
 
 /// The scope in effect now, to hand to a [`Run::on`] statement's callbacks.
 pub(crate) fn caller_scope() -> Option<Arc<dyn DynExec>> {
-    SCOPED.try_with(|s| s.exec.clone()).ok().flatten()
+    SCOPED.with(|s| s.exec.clone()).flatten()
 }
 
 /// `fut` run as `.on(&e)`'s statement: in `exec`'s scope, its callbacks ([`in_caller`]) in the
 /// scope the caller had.
-pub(crate) fn on_scope<F: Future>(
-    exec: Arc<dyn DynExec>,
-    fut: F,
-) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+pub(crate) fn on_scope<F: Future>(exec: Arc<dyn DynExec>, fut: F) -> scoped::Scoped<F> {
+    SCOPED.scope(statement_scope(exec), fut)
+}
+
+fn statement_scope(exec: Arc<dyn DynExec>) -> TaskScope {
     let TaskScope {
         exec: from,
         begun,
@@ -1717,16 +1713,13 @@ pub(crate) fn on_scope<F: Future>(
         caches,
         ..
     } = scope_now();
-    SCOPED.scope(
-        TaskScope {
-            exec: Some(exec),
-            begun: begun::Begun::default(),
-            caller: Some(Caller { exec: from, begun }),
-            caches,
-            over,
-        },
-        fut,
-    )
+    TaskScope {
+        exec: Some(exec),
+        begun: begun::Begun::default(),
+        caller: Some(Caller { exec: from, begun }),
+        caches,
+        over,
+    }
 }
 
 /// A user callback of a statement: run in its caller's scope, not in the executor `.on(&e)`
@@ -1757,14 +1750,14 @@ impl Current {
     /// this scope is open on the same database: a statement that does not name the guard would
     /// run on another connection, outside its transaction.
     pub fn get() -> Result<Self> {
-        let current = SCOPED.try_with(|s| {
+        let current = SCOPED.with(|s| {
             let current = Self(Slot::Shared(s.exec.clone()?));
             if s.begun.any() && s.begun.misses(&current) {
                 return Some(Err(begun::outside_the_guard()));
             }
             Some(Ok(current))
         });
-        current.ok().flatten().unwrap_or_else(|| {
+        current.flatten().unwrap_or_else(|| {
             Err(Error::Scope(ScopeError::new(
                 "no database in scope: run this inside db.scope(..) or name the database \
                  with .on(&db). A task started with `tokio::spawn` is outside the scope: \
@@ -3193,7 +3186,7 @@ impl Db {
     /// honoured by [`Db::transaction_with`].
     pub async fn begin_with(&self, options: TxOptions) -> Result<Transaction<'_>> {
         let mut tx = self.begin_planned(&options, false).await?;
-        tx.note = SCOPED.try_with(|s| s.begun.note(self)).ok();
+        tx.note = SCOPED.with(|s| s.begun.note(self));
         Ok(tx)
     }
 

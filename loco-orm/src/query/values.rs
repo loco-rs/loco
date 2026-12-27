@@ -105,9 +105,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: crate::load::LoadSet<M>,
     {
-        self.loads.size() == 0
-            && self.create_with.is_empty()
-            && self.ast == Query::<M>::raw().into_ast()
+        L::SIZE == 0 && self.create_with.is_empty() && self.ast == Query::<M>::raw().into_ast()
     }
 
     /// A scope that may answer nothing (Rails `scope :x, -> { .. }` whose body returns `nil`): `None` keeps the query as it is

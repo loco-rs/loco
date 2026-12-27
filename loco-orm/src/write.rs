@@ -3867,8 +3867,7 @@ impl<M: Model, T> Changes<M, T> {
     /// Record `column = node`; a later call for the same column replaces the earlier.
     fn put_node(mut self, column: &'static str, node: Node) -> Self {
         let sets = self.sets_mut();
-        sets.retain(|(name, _)| *name != column);
-        sets.push((column, node));
+        put_last(sets, column, node);
         crate::password::cleared::<M, _>(sets, column);
         self
     }
@@ -5176,8 +5175,8 @@ impl<M: Writable> Changes<M, ManyRows> {
         db.__report(&query.reports)?;
         crate::query::resolve_written(&mut query, db).await?;
         let mut sets = Self::into_sets(sets, hashed);
-        if !M::PASSWORDS.is_empty() {
-            sets = crate::password::settled::<M, _>(sets).await?;
+        if const { !M::PASSWORDS.is_empty() } {
+            sets = crate::facts::rare(crate::password::settled::<M, _>(sets)).await?;
             sets.retain(|(name, _)| !name.starts_with('~'));
         }
         if M::NORMALIZES {
@@ -5187,6 +5186,52 @@ impl<M: Writable> Changes<M, ManyRows> {
                 }
             }
         }
+        UpdateAll {
+            query,
+            sets,
+            time,
+            touch_only,
+            stamp: (touch_only || touch_rows) && !no_touch,
+            keep_lock,
+            extra,
+        }
+        .run(crate::facts::facts::<M>(), db)
+        .await
+    }
+}
+
+/// `column = node` after the other values, in place of the one `sets` has for it.
+fn put_last(sets: &mut Vec<(&'static str, Node)>, column: &'static str, node: Node) {
+    sets.retain(|(name, _)| *name != column);
+    sets.push((column, node));
+}
+
+/// An `update_all` once its values are settled: one copy for every model.
+struct UpdateAll<'a> {
+    query: Box<SelectAst>,
+    sets: Vec<(&'static str, Node)>,
+    time: Option<Timestamp>,
+    /// `touch_all`: nothing but the stamps and `extra` is written.
+    touch_only: bool,
+    /// The managed timestamp is written too.
+    stamp: bool,
+    keep_lock: bool,
+    /// Columns stamped besides it.
+    extra: &'a [&'static str],
+}
+
+impl UpdateAll<'_> {
+    #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
+    async fn run<E: Executor>(self, model: &'static crate::facts::Facts, db: &E) -> Result<u64> {
+        let Self {
+            query,
+            mut sets,
+            time,
+            touch_only,
+            stamp,
+            keep_lock,
+            extra,
+        } = self;
         let notes = query.annotations.clone();
         let never = query.none || query.filter.as_ref().is_some_and(Node::matches_nothing);
         // Joins alone (no limit, offset or grouping) are written as Rails does: `UPDATE t AS
@@ -5201,7 +5246,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             && query.from.is_none()
             && query.set_ops.is_empty()
             && query.ctes.is_empty()
-            && M::COLUMNS.iter().any(|column| column.primary_key))
+            && model.columns.iter().any(|column| column.primary_key))
         .then(|| (*query).clone());
         if sets.is_empty() && !touch_only {
             // Rails: `update_all({})` is `ArgumentError`, whatever the relation holds.
@@ -5214,30 +5259,22 @@ impl<M: Writable> Changes<M, ManyRows> {
             // set operation cannot turn it into `Unsupported`.
             return Ok(0);
         }
-        crate::ast::narrow(&mut sets, M::COLUMNS);
-        let filter = bulk_filter(
-            crate::facts::facts::<M>(),
-            *query,
-            "update_all",
-            db.dialect(),
-        )?;
+        crate::ast::narrow(&mut sets, model.columns);
+        let filter = bulk_filter(model, *query, "update_all", db.dialect())?;
         let moment = time.unwrap_or_else(|| db.now());
         for column in extra.iter().copied() {
             if !sets.iter().any(|(name, _)| *name == column) {
-                sets.push((
-                    column,
-                    Node::Bind(stamp_bind(crate::facts::facts::<M>(), column, moment)),
-                ));
+                sets.push((column, Node::Bind(stamp_bind(model, column, moment))));
             }
         }
         // Rails `update_all` is a bare UPDATE (relation.rb:602-642): only `touch_all` stamps.
-        if (touch_only || touch_rows) && !no_touch && M::RECORD_TIMESTAMPS {
-            for updated_at in M::UPDATED_AT.iter().copied() {
+        if stamp && model.record_timestamps {
+            for updated_at in model.updated_at.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
                         updated_at,
                         Node::Bind(stamp_bind(
-                            crate::facts::facts::<M>(),
+                            model,
                             updated_at,
                             time.unwrap_or_else(|| db.now()),
                         )),
@@ -5249,7 +5286,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             return Ok(0);
         }
         // Rails' `update_all` moves a locked model's version up by one, whatever the SET.
-        if let Some(moved) = lock_moved(crate::facts::facts::<M>())
+        if let Some(moved) = lock_moved(model)
             && !keep_lock
             && !sets.iter().any(|(name, _)| *name == moved.0)
         {
@@ -5257,11 +5294,12 @@ impl<M: Writable> Changes<M, ManyRows> {
         }
         if let Some(mut select) = from_join {
             // The aliased target row is the `FROM` copy that matched the filter.
-            let tie = M::COLUMNS
+            let tie = model
+                .columns
                 .iter()
                 .filter(|column| column.primary_key)
                 .map(|column| {
-                    Node::column(M::TABLE, column.name).binary(
+                    Node::column(model.table, column.name).binary(
                         BinOp::Eq,
                         Node::column(crate::ast::UPDATE_ALIAS, column.name),
                     )
@@ -5273,26 +5311,26 @@ impl<M: Writable> Changes<M, ManyRows> {
                 (filter, None) => filter,
             };
             let ast = crate::ast::UpdateFromAst {
-                table: M::TABLE,
+                table: model.table,
                 sets,
                 select,
             };
             let statement = annotated(
                 crate::render::update_from(&ast, db.dialect())?
-                    .labelled(M::NAME, crate::ast::StatementKind::UpdateAll),
+                    .labelled(model.name, crate::ast::StatementKind::UpdateAll),
                 &notes,
             );
             return db.__execute(statement).await;
         }
         let ast = UpdateAst {
-            table: M::TABLE,
+            table: model.table,
             sets,
             filter,
             returning: Vec::new(),
         };
         let statement = annotated(
             crate::render::update(&ast, db.dialect())?
-                .labelled(M::NAME, crate::ast::StatementKind::UpdateAll),
+                .labelled(model.name, crate::ast::StatementKind::UpdateAll),
             &notes,
         );
         db.__execute(statement).await
