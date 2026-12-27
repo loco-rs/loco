@@ -1271,14 +1271,24 @@ where
     Ok(())
 }
 
-/// Let members of `owner`'s collection go by clearing their link: one `UPDATE` over the association's scope, as Rails'
-/// `delete_records` does with `update_all`. No callback runs, no timestamp moves and no parent is touched; a lock version
-/// moves up, and the counts a child keeps on this owner move down (the relation's own count is the caller's). Answers how
-/// many rows it wrote.
-async fn nullify_members<R, E>(
+/// Whether the rows of `R`'s target count on nothing but `R`'s owner, so that one `UPDATE` moves every count when
+/// rows go by one statement.
+fn counts_on_owner_alone<R: Relation>() -> bool {
+    let link = one_hop::<R>().to_cols();
+    <R::Target as Model>::__counted_parents()
+        .iter()
+        .all(|c| c.table == <R::Source as Model>::TABLE && c.link == link)
+}
+
+/// Let members of `owner`'s collection go by one statement over the association's scope, as Rails' `delete_records` does:
+/// a `DELETE`, or an `update_all` that clears their link. No callback runs, no timestamp moves and no parent is touched; a
+/// lock version moves up, and the counts a child keeps on this owner move down (the relation's own count is the caller's).
+/// Answers how many rows it wrote.
+async fn release_members<R, E>(
     owner: &R::Source,
     key: &R::Key,
     only: Option<&[<R::Target as Keyed>::Key]>,
+    how: Dependent,
     db: &E,
 ) -> Result<u64>
 where
@@ -1288,8 +1298,12 @@ where
     E: Executor,
 {
     let ast = ungrouped(member_query::<R>(owner, key, only));
-    let sets = nullify_sets::<R::Target>(&one_hop::<R>());
-    let n = clear_columns::<R::Target, E>(ast, sets, db).await?;
+    let n = if how == Dependent::DeleteAll {
+        crate::write::delete_matching::<R::Target, E>(ast, db).await?
+    } else {
+        let sets = nullify_sets::<R::Target>(&one_hop::<R>());
+        clear_columns::<R::Target, E>(ast, sets, db).await?
+    };
     let own = owner_counter::<R>();
     for column in moved_counters::<R>() {
         if n > 0 && Some(column) != own {
@@ -1629,12 +1643,9 @@ where
         {
             return with_owner::<R, _>(self.owner, run::<R, E>(self.owner, built, db)).await;
         }
-        watch::one(async {
-            with_owner::<R, _>(self.owner, async {
-                in_tx!(db, run::<R, _>; self.owner, built)
-            })
-            .await
-        })
+        watch::one(with_owner::<R, _>(self.owner, async {
+            in_tx!(db, run::<R, _>; self.owner, built)
+        }))
         .await
     }
 
@@ -1701,12 +1712,9 @@ where
             Ok(saved)
         }
         self.moves.note(1);
-        watch::one(async {
-            with_owner::<R, _>(self.owner, async {
-                in_tx!(db, run::<R, _>; self.owner, child, sets)
-            })
-            .await
-        })
+        watch::one(with_owner::<R, _>(self.owner, async {
+            in_tx!(db, run::<R, _>; self.owner, child, sets)
+        }))
         .await
     }
 
@@ -1908,12 +1916,9 @@ where
             None => self.moves.lose(),
         }
         watch::seen::<R::Target, _>(
-            async {
-                with_owner::<R, _>(self.owner, async {
-                    in_tx!(db, run::<R, _>; self.owner, &key, keys, given, how)
-                })
-                .await
-            },
+            with_owner::<R, _>(self.owner, async {
+                in_tx!(db, run::<R, _>; self.owner, &key, keys, given, how)
+            }),
             |watch, records| records.iter_mut().for_each(|r| watch.refresh(r)),
         )
         .await
@@ -2121,7 +2126,7 @@ where
         let key = self.key();
         self.moves.lose();
         watch::seen::<R::Target, _>(
-            async { with_owner::<R, _>(self.owner, async { in_tx_nested!(db, run::<R, _>; self.owner, &key, children, &fresh, fresh_owner, read_back) }).await },
+            with_owner::<R, _>(self.owner, async { in_tx_nested!(db, run::<R, _>; self.owner, &key, children, &fresh, fresh_owner, read_back) }),
             |watch, (_, records)| records.iter_mut().for_each(|r| watch.refresh(r)),
         )
         .await
@@ -2180,12 +2185,16 @@ where
         super::graph::before_remove::<R>(owner, super::graph::Member::Stored(child))?;
     }
     let hop = one_hop::<R>();
-    let kept = !matches!(how, Some(Dependent::Delete | Dependent::DeleteAll));
-    if kept && !found.is_empty() {
+    let one = match how {
+        Some(Dependent::Delete) => None,
+        Some(Dependent::DeleteAll) => counts_on_owner_alone::<R>().then_some(Dependent::DeleteAll),
+        _ => Some(Dependent::Nullify),
+    };
+    if let (Some(how), false) = (one, found.is_empty()) {
         let keys: Vec<_> = found.iter().map(Keyed::key).collect();
-        nullify_members::<R, E>(owner, key, Some(&keys), db).await?;
+        release_members::<R, E>(owner, key, Some(&keys), how, db).await?;
     }
-    for child in found.iter().filter(|_| !kept) {
+    for child in found.iter().filter(|_| one.is_none()) {
         // A `before_destroy` that stops a `dependent: :destroy` leaver is Rails'
         // `RecordNotDestroyed`, which names the row.
         match remove_children::<R, E>(&hop, std::slice::from_ref(child), how, false, db).await {
@@ -2340,12 +2349,9 @@ where
             created
         }
         let key = self.key();
-        watch::one(async {
-            with_owner::<R, _>(self.owner, async {
-                in_tx!(db, run::<R, _>; self.owner, &key, values)
-            })
-            .await
-        })
+        watch::one(with_owner::<R, _>(self.owner, async {
+            in_tx!(db, run::<R, _>; self.owner, &key, values)
+        }))
         .await
     }
 
@@ -2390,12 +2396,9 @@ where
         }
         let key = self.key();
         // Rails wraps the assignment in a transaction: a failed save restores the old target.
-        watch::one(async {
-            with_owner::<R, _>(self.owner, async {
-                in_tx_nested!(db, run::<R, _>; self.owner, &key, values)
-            })
-            .await
-        })
+        watch::one(with_owner::<R, _>(self.owner, async {
+            in_tx_nested!(db, run::<R, _>; self.owner, &key, values)
+        }))
         .await
     }
 
@@ -2541,12 +2544,9 @@ where
         }
         let key = self.key();
         watch::seen::<R::Target, _>(
-            async {
-                with_owner::<R, _>(self.owner, async {
-                    in_tx_nested!(db, run::<R, _>; self.owner, &key, target)
-                })
-                .await
-            },
+            with_owner::<R, _>(self.owner, async {
+                in_tx_nested!(db, run::<R, _>; self.owner, &key, target)
+            }),
             |watch, (record, _)| watch.refresh(record),
         )
         .await
@@ -5035,21 +5035,15 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            // Nothing to run per row (no counters on the child, no remove callbacks): one
+            // Nothing to run per row (no count on another parent, no remove callbacks): one
             // `DELETE .. WHERE fk = ?` without loading the members (Rails `delete_all` on an
             // unloaded collection), then one counter UPDATE by the rows deleted.
-            if how == Dependent::DeleteAll
-                && (owner_counter::<R>().is_some() || !<R::Target as Model>::COUNTS)
+            let at_once = how == Dependent::DeleteAll
+                && (owner_counter::<R>().is_some() || counts_on_owner_alone::<R>())
                 && R::BEFORE_REMOVE.is_empty()
-                && R::AFTER_REMOVE.is_empty()
-            {
-                let ast = ungrouped(member_query::<R>(owner, key, None));
-                let n = crate::write::delete_matching::<R::Target, E>(ast, db).await?;
-                move_owner_counter::<R, E>(owner, -(n as i64), db).await?;
-                return Ok(n);
-            }
-            if how == Dependent::Nullify {
-                let n = nullify_members::<R, E>(owner, key, None, db).await?;
+                && R::AFTER_REMOVE.is_empty();
+            if at_once || how == Dependent::Nullify {
+                let n = release_members::<R, E>(owner, key, None, how, db).await?;
                 move_owner_counter::<R, E>(owner, -(n as i64), db).await?;
                 return Ok(n);
             }
@@ -5072,15 +5066,19 @@ where
 
 /// Run `write` with `owner` in memory as the parent of what it writes, when `R` has an inverse (Rails
 /// `set_inverse_instance`).
-async fn with_owner<R: Relation, T>(owner: &R::Source, write: impl Future<Output = T>) -> T {
-    super::watch::holding(false, async {
-        if let Some(key) = R::source_key(owner) {
-            let name = super::watch::row_name(<R::Source as Model>::TABLE, &key);
-            super::watch::hold_named(name, <R::Inv as crate::load::Inverse<R>>::declared());
-        }
-        write.await
-    })
-    .await
+fn with_owner<'a, R: Relation, T>(
+    owner: &R::Source,
+    write: impl Future<Output = T> + Send + 'a,
+) -> impl Future<Output = T> + Send + 'a
+where
+    T: 'a,
+{
+    let held = R::source_key(owner).map(|key| {
+        let name = super::watch::row_name(<R::Source as Model>::TABLE, &key);
+        (name, <R::Inv as crate::load::Inverse<R>>::declared())
+    });
+    // Boxed: these writes are deep futures already, and the caller's crate computes their layout.
+    super::watch::holding_row(held, Box::pin(write))
 }
 
 /// Rails' `delete_all(dependent)` takes `:nullify` and `:delete_all` and raises on anything else.

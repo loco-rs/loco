@@ -1796,10 +1796,10 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         // Inside it, every rule (owner and attached, with their reads) runs before any write.
         let ends = db.__pool().is_some();
         super::watch::holding(ends, async {
-            let saved = super::watch::seen::<M, _>(
+            let saved = Box::pin(super::watch::seen::<M, _>(
                 db.transaction(async move |tx| Box::pin(self.checked(tx)).await),
                 |watch, saved| watch.refresh(saved.__record_mut()),
-            )
+            ))
             .await?;
             let sets = super::watch::settled::<M>(&saved);
             Ok(saved.__with_counters(&sets))

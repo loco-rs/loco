@@ -196,13 +196,28 @@ pub(super) fn holding<F: Future>(ends: bool, write: F) -> impl Future<Output = F
     HELD.scope(Arc::new(held), write)
 }
 
-/// `record` is in memory from here on, `parent`: as the parent of what is written.
-pub(super) fn hold<M: Keyed>(record: &M, parent: bool) {
-    hold_named(row_name(M::TABLE, &record.key()), parent);
+/// [`holding`] with one row held from the start, by its name and whether it is a parent.
+pub(super) fn holding_row<F: Future>(
+    row: Option<(String, bool)>,
+    write: F,
+) -> impl Future<Output = F::Output> {
+    let rows = row.map(|(name, parent)| HeldRow {
+        name,
+        parent,
+        moves: 0,
+        stamps: Values::new(),
+    });
+    let held = Held {
+        ends: false,
+        rows: Mutex::new(rows.into_iter().collect()),
+        outer: HELD.try_with(Arc::clone).ok(),
+    };
+    HELD.scope(Arc::new(held), write)
 }
 
-/// [`hold`] by the name of the row.
-pub(super) fn hold_named(name: String, parent: bool) {
+/// `record` is in memory from here on, `parent`: as the parent of what is written.
+pub(super) fn hold<M: Keyed>(record: &M, parent: bool) {
+    let name = row_name(M::TABLE, &record.key());
     HELD.try_with(|held| {
         if held.with(&name, |row| row.parent |= parent).is_none() {
             let mut rows = held.rows.lock().unwrap_or_else(PoisonError::into_inner);
