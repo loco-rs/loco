@@ -135,7 +135,7 @@ async fn every_block_is_entered_before_its_statement_is() {
             tx.commit().await.unwrap();
             // Built before anything is entered, awaited in the block.
             let built = walk();
-            inner.scope(async { built.await }).await.unwrap();
+            inner.scope(built).await.unwrap();
         })
         .await;
         let counts = [
