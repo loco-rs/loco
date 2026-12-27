@@ -15,3 +15,11 @@ async fn can_get_home() -> Result<()> {
     }));
     Ok(())
 }
+
+#[tokio::test]
+async fn the_root_answers() -> Result<()> {
+    let app = boot_test::<App>().await?;
+
+    app.request.get("/").await.assert_status_ok();
+    Ok(())
+}

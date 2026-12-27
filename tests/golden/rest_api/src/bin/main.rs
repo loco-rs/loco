@@ -1,7 +1,6 @@
-use loco_rs::cli;
-use rest_api::app::App;
+use rest_api::app;
 
 #[tokio::main]
 async fn main() -> loco_rs::Result<()> {
-    cli::main::<App>().await
+    app::main().await
 }

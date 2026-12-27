@@ -4,6 +4,7 @@ use crate::{jobs::download_job::DownloadJob, models::user::User, routes, tasks};
 use loco_rs::{
     app::{AppContext, Hooks},
     boot::{create_app, BootResult, StartMode},
+    cli,
     config::Config,
     controller::RouteSet,
     db,
@@ -56,8 +57,8 @@ impl Hooks for App {
     }
 
     fn jobs(jobs: &mut Jobs) {
-        jobs.register::<crate::jobs::password_reset_job::PasswordResetJob>();
         jobs.register::<DownloadJob>();
+        jobs.register::<crate::jobs::password_reset_job::PasswordResetJob>();
     }
 
     #[allow(unused_variables)]
@@ -82,4 +83,11 @@ impl Hooks for App {
         db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
         Ok(())
     }
+}
+
+/// The program, which `src/bin/main.rs` runs. It is compiled here, with the app, so a change
+/// to the app leaves only the binary to link.
+#[must_use = "the program runs when it is awaited"]
+pub fn main() -> cli::Main {
+    Box::pin(cli::main::<App>())
 }
