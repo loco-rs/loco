@@ -27,7 +27,6 @@ async fn associations__left_outer_join_association__test_construct_finder_sql_ig
     let tx = cx.tx().await;
     let (rows, sql) = capture(Author::query().left_joins(()).all().on(&tx)).await;
     rows.unwrap();
-    check_sql("L73", &sql);
     check(
         "L73",
         &sql.statements

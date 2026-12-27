@@ -146,7 +146,7 @@ pub struct ConnectEvent {
     pub config: crate::error::Dialect,
     /// The base the pool was registered as (Rails `connection_name`).
     pub connection_name: &'static str,
-    /// The role (`"writing"`: a registered `Db` carries both roles, the event is for its writing one).
+    /// The role: `"writing"` for a `Db` that carries both roles, else the name it was registered under.
     pub role: &'static str,
     /// The shard.
     pub shard: ShardKey,
@@ -156,7 +156,8 @@ type ConnectHook = Arc<dyn Fn(&ConnectEvent) + Send + Sync>;
 
 impl Registry {
     /// Subscribe to the registration of pools (Rails `ActiveSupport::Notifications.subscribe("!connection.active_record")`): `hook` is
-    /// called for each [`connect`](Self::connect) after it.
+    /// called for each [`connect`](Self::connect), [`connect_writing_only`](Self::connect_writing_only) and
+    /// [`connect_named`](Self::connect_named) after it.
     #[must_use]
     pub fn on_connect(mut self, hook: impl Fn(&ConnectEvent) + Send + Sync + 'static) -> Self {
         Arc::make_mut(&mut self.connect_hooks).push(Arc::new(hook));
@@ -231,18 +232,30 @@ impl Registry {
     #[must_use]
     pub fn connect(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
         let base = self.bind_name(base);
-        let event = ConnectEvent {
-            config: crate::exec::Executor::dialect(&db),
-            connection_name: base.0,
-            role: "writing",
-            shard,
-        };
+        let config = crate::exec::Executor::dialect(&db);
         Arc::make_mut(&mut self.databases).insert((base, shard), db);
         self.note_shard(base, shard);
+        self.announce(config, base, "writing", shard);
+        self
+    }
+
+    /// Tell the [`on_connect`](Self::on_connect) hooks of a pool that is registered now.
+    fn announce(
+        &self,
+        config: crate::error::Dialect,
+        base: Base,
+        role: &'static str,
+        shard: ShardKey,
+    ) {
+        let event = ConnectEvent {
+            config,
+            connection_name: base.0,
+            role,
+            shard,
+        };
         for hook in self.connect_hooks.iter() {
             hook(&event);
         }
-        self
     }
 
     fn note_shard(&mut self, base: Base, shard: ShardKey) {
@@ -298,14 +311,17 @@ impl Registry {
     #[must_use]
     pub fn connect_writing_only(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
         let base = self.bind_name(base);
+        let config = crate::exec::Executor::dialect(&db);
         Arc::make_mut(&mut self.databases).insert((base, shard), db);
         Arc::make_mut(&mut self.writing_only).insert((base, shard));
         self.note_shard(base, shard);
+        self.announce(config, base, "writing", shard);
         self
     }
 
     /// Register a database for the named role `role` of `(base, shard)` (Rails `connects_to database: { secondary: { .. } }`):
-    /// `connected_to(role: Role::Named(role))` routes to it.
+    /// `connected_to(role: Role::Named(role))` routes to it. That is also how the roles that
+    /// [`with_default_roles`](Self::with_default_roles) named get a database of their own.
     #[must_use]
     pub fn connect_named(
         mut self,
@@ -315,8 +331,10 @@ impl Registry {
         db: Db,
     ) -> Self {
         let base = self.bind_name(base);
+        let config = crate::exec::Executor::dialect(&db);
         Arc::make_mut(&mut self.named).insert((base, shard, role), db);
         self.note_shard(base, shard);
+        self.announce(config, base, role, shard);
         self
     }
 
@@ -385,8 +403,8 @@ impl Registry {
     }
 
     /// Rails `connection_pool_list(role)`: the identity of every pool that serves `role` (`None` is every role: the writing
-    /// pools, then the reading ones), in registration order of base and shard. A reading role that shares the writing pool
-    /// has no pool of its own and is not listed twice.
+    /// pools, then the reading ones, then those of named roles), in registration order of base and shard. A reading role
+    /// that shares the writing pool has no pool of its own and is not listed twice.
     #[must_use]
     pub fn pool_ids(&self, role: Option<Role>) -> Vec<u64> {
         let mut out = Vec::new();
@@ -404,6 +422,12 @@ impl Registry {
                 out.push(db.pool_id(r));
             }
         }
+        for ((_, _, name), db) in self.named.iter() {
+            let id = db.pool_id(Role::Writing);
+            if role.is_none_or(|want| want == Role::Named(name)) && !out.contains(&id) {
+                out.push(id);
+            }
+        }
         out
     }
 
@@ -411,7 +435,7 @@ impl Registry {
     /// when they come back); the next statement opens new ones. Returns how many it closed.
     pub async fn disconnect_all(&self) -> usize {
         let mut closed = 0;
-        for db in self.databases.values() {
+        for db in self.databases.values().chain(self.named.values()) {
             closed += db.flush_idle(0).await;
         }
         closed
@@ -456,8 +480,28 @@ impl Registry {
             .collect()
     }
 
-    /// The executor `base` uses under `scope`. `Error::Configuration` when the shard it
-    /// resolves to is not registered for the base (Rails `ConnectionNotEstablished`).
+    /// The database of `role`, which is `kind` to Rails: the one [`connect_named`](Self::connect_named)
+    /// registered under its name, else, for the writing and the reading role, the one
+    /// [`connect`](Self::connect) registered for both. A role that `connect_named` gave a database
+    /// anywhere has none where it did not.
+    fn database(&self, base: Base, shard: ShardKey, role: Role, kind: Role) -> Option<Db> {
+        if let Role::Named(name) = role {
+            if let Some(db) = self.named.get(&(base, shard, name)) {
+                return Some(db.clone());
+            }
+            if matches!(kind, Role::Named(_)) || self.named.keys().any(|(_, _, n)| *n == name) {
+                return None;
+            }
+        }
+        self.databases
+            .get(&(base, shard))
+            .filter(|_| kind == Role::Writing || !self.writing_only.contains(&(base, shard)))
+            .cloned()
+    }
+
+    /// The executor `base` uses under `scope`. `Error::ConnectionNotDefined` when nothing is
+    /// connected for the role and shard it resolves to, and `Error::Configuration` for a scope that
+    /// names [`Base::ROOT`] among its bases (Rails' `NotImplementedError` of `connected_to_many`).
     pub fn route(&self, base: Base, scope: &Scope) -> Result<Routed> {
         let mut role = self.writing_role();
         let mut shard = self.default_shard(base);
@@ -466,6 +510,18 @@ impl Registry {
         let mut prevent: Option<bool> = None;
         let mut prohibited = false;
         for layer in &scope.layers {
+            if layer
+                .bases
+                .as_ref()
+                .is_some_and(|b| b.contains(&Base::ROOT))
+            {
+                return Err(Error::Configuration(
+                    "`Scope::on` takes the bases that swap, and every base is under \
+                     `ActiveRecord::Base`: leave `on` out, as in \
+                     `Scope::new().connected_to(role, shard)`"
+                        .to_owned(),
+                ));
+            }
             if layer.bases.as_ref().is_some_and(|b| !b.contains(&named)) {
                 continue;
             }
@@ -498,15 +554,7 @@ impl Registry {
         } else {
             role
         };
-        let db = match kind {
-            Role::Named(name) => self.named.get(&(base, shard, name)).cloned(),
-            _ => self
-                .databases
-                .get(&(base, shard))
-                .filter(|_| kind == Role::Writing || !self.writing_only.contains(&(base, shard)))
-                .cloned(),
-        }
-        .ok_or_else(|| {
+        let db = self.database(base, shard, role, kind).ok_or_else(|| {
             // Rails `ConnectionNotDefined` (`connection_handler.rb:216-229`).
             Error::ConnectionNotDefined {
                 connection_name: base.0.to_owned(),
@@ -573,6 +621,26 @@ impl Scope {
         self.on_all().preventing_writes(prevent)
     }
 
+    /// Every base switches to `role` with an explicit `preventing_writes` (Rails
+    /// `ActiveRecord::Base.connected_to(role:, prevent_writes:)`).
+    #[must_use]
+    pub fn role_preventing(&self, role: Role, prevent: bool) -> Self {
+        self.on_all().role_preventing(role, prevent)
+    }
+
+    /// Every base switches role and shard at once (Rails `ActiveRecord::Base.connected_to(role:, shard:)`).
+    #[must_use]
+    pub fn connected_to(&self, role: Role, shard: ShardKey) -> Self {
+        self.on_all().connected_to(role, shard)
+    }
+
+    /// No base may switch shards from here on (Rails `ActiveRecord::Base.prohibit_shard_swapping`); see
+    /// [`On::prohibit_shard_swapping`].
+    #[must_use]
+    pub fn prohibit_shard_swapping(&self) -> Self {
+        self.on_all().prohibit_shard_swapping()
+    }
+
     const fn on_all(&self) -> On<'_> {
         On {
             scope: self,
@@ -581,6 +649,7 @@ impl Scope {
     }
 
     /// Only `bases` swap (Rails `PrimaryBase.connected_to` and `connected_to_many([..])`).
+    /// [`Base::ROOT`] is not one of them: [`Registry::route`] refuses a scope that swaps it.
     #[must_use]
     pub fn on(&self, bases: &[Base]) -> On<'_> {
         On {
@@ -609,11 +678,14 @@ impl On<'_> {
 
     /// From here on a shard swap on these bases is `Error::Configuration` when the scope is
     /// routed (Rails `prohibit_shard_swapping` + `ArgumentError: cannot swap`). The outer scope
-    /// is untouched, so there is nothing to recover.
+    /// is untouched, so there is nothing to recover. On [`Base::ROOT`] it holds for every base.
     #[must_use]
     pub fn prohibit_shard_swapping(&self) -> Scope {
         self.scope.with(Layer {
-            bases: self.bases.clone(),
+            bases: self
+                .bases
+                .clone()
+                .filter(|bases| !bases.contains(&Base::ROOT)),
             role: None,
             shard: None,
             prevent: None,
@@ -680,10 +752,10 @@ impl<F: Fn() -> ShardKey> ShardSelector<F> {
         self
     }
 
-    /// Rails `class_name:`: only these bases switch shard.
+    /// Rails `class_name:`: only these bases switch shard; [`Base::ROOT`], Rails' default, is all of them.
     #[must_use]
     pub fn on(mut self, bases: &[Base]) -> Self {
-        self.bases = Some(bases.to_vec());
+        self.bases = (!bases.contains(&Base::ROOT)).then(|| bases.to_vec());
         self
     }
 
@@ -745,6 +817,15 @@ pub struct Routed {
 }
 
 impl Routed {
+    /// Run `fut` with this executor as the one statements use when none is named
+    /// ([`Current`](crate::Current)), as [`Db::scope`] does for a database (Rails `connected_to(..) { .. }`).
+    pub fn scope<F: std::future::IntoFuture>(
+        &self,
+        fut: F,
+    ) -> impl Future<Output = F::Output> + use<F> {
+        crate::exec::scoped(self, fut.into_future())
+    }
+
     /// The base this executor was resolved for.
     #[must_use]
     pub const fn base(&self) -> Base {
@@ -768,7 +849,11 @@ impl Routed {
     pub fn db_config(&self, registry: &Registry) -> Option<RoleConfig> {
         registry
             .configs
-            .get(&(self.base, self.shard, role_name(self.role)))
+            .get(&(
+                registry.connection_specification_name(self.base),
+                self.shard,
+                role_name(self.role),
+            ))
             .cloned()
     }
 
@@ -884,6 +969,12 @@ impl DatabaseSelector {
                 .to_std()
                 .map_or(true, |elapsed| elapsed < self.delay)
         })
+    }
+
+    /// Rails `reading_request?`: whether a request with the HTTP verb `method` only reads (`GET` and `HEAD`).
+    #[must_use]
+    pub fn is_reading_method(method: &str) -> bool {
+        matches!(method, "GET" | "HEAD")
     }
 
     /// The role a request runs under: a write request, or a read within the delay of the last write,

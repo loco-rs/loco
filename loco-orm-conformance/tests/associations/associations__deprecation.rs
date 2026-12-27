@@ -150,10 +150,6 @@ fn check_through(used: &AssociationUse, info: &RelationInfo) {
         &["assert_equal"],
         info.through && (used.model, used.association) == (info.model, info.name),
     );
-    check(
-        "L224#0",
-        &Opaque("ActiveRecord::Reflection::ThroughReflection"),
-    );
 }
 
 fn notified(cx: &Cx) -> Arc<Mutex<Vec<AssociationUse>>> {

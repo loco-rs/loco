@@ -6,6 +6,7 @@ error[E0277]: the trait bound `AttributeInput: std::convert::From<Object>` is no
   |
   = help: `AttributeInput` implements trait `std::convert::From<T>`:
             std::convert::From<&str>
+            std::convert::From<Infinitable<TimeWithZone>>
             std::convert::From<Option<T>>
             std::convert::From<TimeWithZone>
             std::convert::From<Vec<u8>>

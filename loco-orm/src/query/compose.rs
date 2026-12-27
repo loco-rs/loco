@@ -201,40 +201,52 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The Graphviz text of this query's node tree (Rails `Arel::Visitors::Dot`).
     #[must_use]
     pub fn to_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::select(&self.ast))
+        let ast = &self.ast;
+        crate::render::dot::text(ast.filter.iter().chain(&ast.having), || {
+            crate::render::dot::select(ast)
+        })
     }
 
     /// The Graphviz text of the `DELETE` that `delete_all` would send for this query.
     #[must_use]
     pub fn delete_all_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::delete(&crate::ast::DeleteAst {
-            table: self.ast.table,
-            filter: self.ast.filter.clone(),
-        }))
+        let ast = &self.ast;
+        crate::render::dot::text(&ast.filter, || {
+            crate::render::dot::delete(&crate::ast::DeleteAst {
+                table: ast.table,
+                filter: ast.filter.clone(),
+            })
+        })
     }
 
     /// The Graphviz text of an `UPDATE` of this query's rows (no assignments yet).
     #[must_use]
     pub fn update_all_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::update(&crate::ast::UpdateAst {
-            table: self.ast.table,
-            sets: Vec::new(),
-            filter: self.ast.filter.clone(),
-            returning: Vec::new(),
-        }))
+        let ast = &self.ast;
+        crate::render::dot::text(&ast.filter, || {
+            crate::render::dot::update(&crate::ast::UpdateAst {
+                table: ast.table,
+                sets: Vec::new(),
+                filter: ast.filter.clone(),
+                returning: Vec::new(),
+            })
+        })
     }
 
     /// The Graphviz text of an `INSERT` into this query's table (no values yet).
     #[must_use]
     pub fn insert_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::insert(&crate::ast::InsertAst {
-            table: self.ast.table,
-            columns: Vec::new(),
-            rows: crate::ast::InsertRows::default(),
-            conflict: None,
-            returning: Vec::new(),
-            returning_exprs: Vec::new(),
-        }))
+        let ast = &self.ast;
+        crate::render::dot::text([], || {
+            crate::render::dot::insert(&crate::ast::InsertAst {
+                table: ast.table,
+                columns: Vec::new(),
+                rows: crate::ast::InsertRows::default(),
+                conflict: None,
+                returning: Vec::new(),
+                returning_exprs: Vec::new(),
+            })
+        })
     }
 
     /// The SQL this query sends to `all`, for logs and tests. Binds stay
@@ -257,18 +269,16 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// The statement `all` sends: with an `eager_load` the model's columns and the joined tables', each aliased
     /// `tN_rM` as Rails does (`to_sql` of an eager-loading relation is that statement).
-    fn sent(&self) -> SelectAst
+    pub(super) fn sent(&self) -> SelectAst
     where
         L: LoadSet<M>,
     {
         let mut ast = self.ast.clone();
         let mut loads = self.loads.clone();
-        if loads.size() > 0 && super::references::names_unjoined_table(&ast) {
-            loads.promote(&mut ast);
-        }
+        super::promote_loads::<M, L>(&mut ast, &mut loads);
         let extra = loads.eager_columns();
         if !extra.is_empty() {
-            let mut columns = model_columns(crate::facts::facts::<M>());
+            let mut columns = super::named_columns(crate::facts::facts::<M>());
             columns.extend(extra);
             ast.columns = columns;
             ast.kind = crate::ast::StatementKind::EagerLoad;
@@ -316,6 +326,13 @@ impl<M: Model, S, L> Query<M, S, L> {
             strength,
             wait: LockWait::Wait,
         });
+        Locked { query: self }
+    }
+
+    /// The rows locked as `lock` says (`with_lock`).
+    pub(crate) const fn lock_as(mut self, lock: LockAst) -> Locked<M, S, L> {
+        self.ast.refined();
+        self.ast.lock = Some(lock);
         Locked { query: self }
     }
 
@@ -647,12 +664,23 @@ impl TableName {
 
 /// A common table expression as a value (Arel's `Nodes::Cte`): `"name" AS [MATERIALIZED ](<body>)`,
 /// compared by what it renders.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Cte {
     name: &'static str,
     body: String,
     binds: Vec<Value>,
     materialized: Option<bool>,
+}
+
+impl std::fmt::Debug for Cte {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let body = crate::exec::Sent(&self.body, &self.binds, crate::error::Dialect::Postgres);
+        f.debug_struct("Cte")
+            .field("name", &self.name)
+            .field("body", &body)
+            .field("materialized", &self.materialized)
+            .finish()
+    }
 }
 
 impl Cte {
@@ -738,8 +766,8 @@ impl<S, T> Select<S, T> {
         self
     }
 
-    /// Reverse every ordering term. With no order, rendering returns
-    /// `Error::Unsupported`.
+    /// Reverse every ordering term. With no order and no key to reverse, rendering returns
+    /// `Error::IrreversibleOrder`.
     #[must_use]
     pub fn reverse_order(mut self) -> Self {
         reverse_terms(&mut self.ast, |_| {});
@@ -749,7 +777,10 @@ impl<S, T> Select<S, T> {
     /// The Graphviz text of this select's node tree (Rails `Arel::Visitors::Dot`).
     #[must_use]
     pub fn to_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::select(&self.ast))
+        let ast = &self.ast;
+        crate::render::dot::text(ast.filter.iter().chain(&ast.having), || {
+            crate::render::dot::select(ast)
+        })
     }
 
     /// The SQL this select sends, for logs and tests.
@@ -855,8 +886,8 @@ impl<S, T> Select<S, T> {
 }
 
 /// A query with a row lock (`lock`, `for_share`, …). Its terminals need a
-/// primary executor: on a `Replica` they are a compile error, on SQLite
-/// `Error::Unsupported`.
+/// primary executor: on a `Replica` they are a compile error. SQLite has no row
+/// locks, so there the query is sent without one, as in Rails.
 pub struct Locked<M, S = M, L = ()> {
     query: Query<M, S, L>,
 }
@@ -888,6 +919,13 @@ impl<M: Model, S, L> Locked<M, S, L> {
         Locked {
             query: self.query.merge(other),
         }
+    }
+
+    /// The query without its lock (Rails `lock(false)`).
+    pub fn unlocked(self) -> Query<M, S, L> {
+        let mut query = self.query;
+        query.ast.lock = None;
+        query
     }
 
     /// Whether the query carries a row lock (Rails `locked?`).
@@ -1003,10 +1041,10 @@ pub trait Subquery {
     fn into_subquery(self) -> SelectAst;
 }
 
-impl<M, S, L> Subquery for Query<M, S, L> {
+impl<M: Model, S, L: LoadSet<M>> Subquery for Query<M, S, L> {
     type Out = ();
     fn into_subquery(self) -> SelectAst {
-        self.ast
+        self.resolved().ast
     }
 }
 
@@ -1134,7 +1172,7 @@ impl<S, T: SqlType> OneValue for Select<S, Option<T>> {
 }
 
 fn in_query_node(expr: Node, mut query: SelectAst, negated: bool) -> Node {
-    if query.is_empty_set() {
+    if query.answers_nothing() {
         return Node::Const(negated);
     }
     if query.limit.is_none() && query.offset.is_none() && query.set_ops.is_empty() {
@@ -1200,12 +1238,23 @@ mod tests {
 // ---- `composed_of` ----
 //
 // A value object stored across columns (Rails `composed_of`): `impl Composed<M> for Value`
-// says which columns hold it, and `filter(value.matches())`, `filter(Value::blank())` and `filter(Cond::any_of(values.iter().map(Composed::matches)))` are Rails' `where(address: ..)`.
+// says which columns hold it, and `filter(value.matches())`, `filter(Value::blank())` and `filter(Value::matches_any(&values))` are Rails' `where(address: ..)`.
 
 /// A value object `Self` that model `M` stores across one or more columns.
 pub trait Composed<M: Model>: Sized {
     /// Every mapped column equals the matching part of `self`.
     fn matches(&self) -> Cond<M>;
+    /// Any of `values` (Rails `where(balance: [amount, other])`). A value in one column is one
+    /// `column IN (..)`, `= ..` for a single value; a value across several is
+    /// `(a = .. AND b = ..) OR (..)`. No values match no row.
+    #[must_use]
+    fn matches_any<'v, I>(values: I) -> Cond<M>
+    where
+        Self: 'v,
+        I: IntoIterator<Item = &'v Self>,
+    {
+        one_column_list(values.into_iter().map(Self::matches).collect())
+    }
     /// Every mapped column is `NULL` (Rails `where(address: nil)`).
     fn blank() -> Cond<M>;
     /// The value stored in `row`; `None` when every mapped column is `NULL` and the
@@ -1214,6 +1263,45 @@ pub trait Composed<M: Model>: Sized {
     /// What Rails' `reflect_on_aggregation(:name)` answers: the aggregate's name, the columns
     /// that hold its parts and whether it allows nil.
     fn aggregate() -> AggregateInfo;
+}
+
+/// `conditions` joined with `OR`; when each is `column = value` or `column IS NULL` on one column,
+/// written as Rails' `ArrayHandler` writes a list: `column IN (..) OR column IS NULL`.
+fn one_column_list<M: Model>(conditions: Vec<Cond<M>>) -> Cond<M> {
+    let mut column: Option<Node> = None;
+    let mut list = Vec::new();
+    let mut nil = false;
+    for condition in &conditions {
+        let on = match condition.clone().node() {
+            Node::Binary(on, BinOp::Eq, value) if matches!(*value, Node::Bind(_)) => {
+                list.push(*value);
+                on
+            }
+            Node::IsNull(on) => {
+                nil = true;
+                on
+            }
+            _ => return Cond::any_of(conditions),
+        };
+        if !matches!(*on, Node::Column { .. }) || column.as_ref().is_some_and(|c| *c != *on) {
+            return Cond::any_of(conditions);
+        }
+        column = Some(*on);
+    }
+    let Some(column) = column else {
+        return Cond::any_of(conditions);
+    };
+    let is_null = nil.then(|| Node::IsNull(Box::new(column.clone())));
+    let values = match list.len() {
+        0 => None,
+        1 => Some(column.binary(BinOp::Eq, list.remove(0))),
+        _ => Some(Node::within(column, list, false)),
+    };
+    Cond::from_node(match (values, is_null) {
+        (Some(values), Some(is_null)) => values.or(is_null),
+        (Some(one), None) | (None, Some(one)) => one,
+        (None, None) => Node::Const(false), // reason: a condition was a value or a NULL
+    })
 }
 
 /// Rails' `AggregateReflection` of one `composed_of`: `Customer.reflect_on_aggregation(:address)`

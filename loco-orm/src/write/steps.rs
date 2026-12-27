@@ -25,8 +25,7 @@ pub(super) const fn validates<M: Model>() -> bool {
 }
 
 /// How a write is checked: what it sets, and the record it updates.
-pub(super) type Check =
-    for<'a> fn(DraftCore<'a>, Option<&'a dyn Row>, Erased<'a>) -> DynFuture<'a, ()>;
+pub(super) type Check = for<'a> fn(DraftCore<'a>, Option<&'a dyn Row>) -> Result<()>;
 
 /// How a model takes a draft for the steps that see one.
 pub(super) type Drafts = for<'a> fn(DraftCore<'a>) -> Result<Box<dyn Drafted + 'a>>;
@@ -108,23 +107,31 @@ pub(super) fn before<'a>(
     })
 }
 
-/// Run the checks of a model over what a write sets.
-pub(super) fn validation<'a>(
+/// Run the checks of a model over what a write sets. Rules that need nothing but the values wait for nothing, so
+/// they have no boxed future.
+pub(super) async fn validation<'a>(
     kind: &'static Kind,
     core: DraftCore<'a>,
     record: Option<&'a dyn Row>,
     db: Erased<'a>,
+) -> Result<()> {
+    match (kind.drafted, kind.check) {
+        (Some(drafted), _) => drafted_validation(kind, drafted, core, db).await,
+        (None, Some(check)) => check(core, record),
+        (None, None) => super::plain_validation(&core),
+    }
+}
+
+fn drafted_validation<'a>(
+    kind: &'static Kind,
+    drafted: Drafts,
+    core: DraftCore<'a>,
+    db: Erased<'a>,
 ) -> DynFuture<'a, ()> {
-    if let Some(drafted) = kind.drafted {
-        return Box::pin(async move {
-            let mut draft = drafted(core)?;
-            super::validation_phase(kind, &mut *draft, &db).await
-        });
-    }
-    match kind.check {
-        Some(check) => check(core, record, db),
-        None => Box::pin(std::future::ready(super::plain_validation(&core))),
-    }
+    Box::pin(async move {
+        let mut draft = drafted(core)?;
+        super::validation_phase(kind, &mut *draft, &db).await
+    })
 }
 
 /// The steps a [`Kind`] names. They are methods of the model, so that each is compiled in the
@@ -142,16 +149,9 @@ pub(super) trait Steps: Model {
     }
 
     /// Rules that need nothing but the values.
-    fn own_rules<'a>(
-        core: DraftCore<'a>,
-        record: Option<&'a dyn Row>,
-        _db: Erased<'a>,
-    ) -> DynFuture<'a, ()> {
+    fn own_rules<'a>(core: DraftCore<'a>, record: Option<&'a dyn Row>) -> Result<()> {
         let record = match record {
-            Some(record) => match own(record) {
-                Ok(record) => Some(record),
-                Err(other) => return Box::pin(std::future::ready(Err(other))),
-            },
+            Some(record) => Some(own(record)?),
             None => None,
         };
         let draft = Draft::<Self> {
@@ -188,7 +188,7 @@ pub(super) trait Steps: Model {
         Box::pin(async move {
             let was = was.map(own::<Self>).transpose()?;
             own::<Self>(record)?
-                .__touch_parents(was, counted, &db)
+                .__touch_parents(was, Some(counted), &db)
                 .await
         })
     }
@@ -215,7 +215,17 @@ pub(super) type TouchParents =
 /// Touch what `record` points at, for a record that was touched itself. A model may point at itself:
 /// the box ends the type of the future, which would otherwise contain itself.
 pub(super) fn touch_on<'a, M: Model, E: Executor>(record: &'a M, db: &'a E) -> DynFuture<'a, ()> {
-    Box::pin(record.__touch_parents(None, false, db))
+    Box::pin(record.__touch_parents(None, None, db))
+}
+
+/// [`touch_on`] for a record touched while a change of it is pending: what it points at as `stored`, and
+/// what `pending` will.
+pub(super) fn touch_moving<'a, M: Model, E: Executor>(
+    pending: &'a M,
+    stored: &'a M,
+    db: &'a E,
+) -> DynFuture<'a, ()> {
+    Box::pin(pending.__touch_parents(Some(stored), None, db))
 }
 
 /// The after halves of a create or an update, with `kids` saved where the chain says.
@@ -284,6 +294,12 @@ async fn after_write(record: &dyn Row, op: Op, db: &Erased<'_>) -> Result<()> {
             hooked.after_write(op, db).await?;
         }
         if !idle.has(Hook::AfterWriteIn) {
+            // Rails' next `after_save` sees what the one before it wrote.
+            if let Some(refreshed) = super::watch::refreshed(record)
+                && let Some(hooked) = record.kind().hooked_row(&*refreshed)?
+            {
+                return hooked.after_write_in(op, &AsPrimary::over(db)).await;
+            }
             hooked.after_write_in(op, &AsPrimary::over(db)).await?;
         }
     }

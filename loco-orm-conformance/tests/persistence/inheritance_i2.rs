@@ -122,11 +122,6 @@ async fn inheritance__test_inheritance_without_mapping() {
 async fn inheritance__test_class_with_blank_sti_name() {
     use loco_orm_conformance::ar::mi::MiBlankCompany;
     // The family's own `find` answers `Error::Decode` for a blank `type`.
-    if known_gap(OracleDialect::Sqlite, "sti-blank-discriminator")
-        || known_gap(OracleDialect::Postgres, "sti-blank-discriminator")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `company = Company.first; company = company.dup; company.update!(type: "  ")`

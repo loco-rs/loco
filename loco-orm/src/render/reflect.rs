@@ -59,8 +59,6 @@ pub enum Reflect {
     Encoding,
     /// PostgreSQL only: `(length)`, `SHOW max_identifier_length` (Rails `table_alias_length`).
     MaxIdentifierLength,
-    /// `(version)` of every applied migration, newest first.
-    Versions,
     /// One row (`1`) when the named table exists. Bind: the table.
     HasTable,
     /// One row when the named view exists. Bind: the view.
@@ -134,7 +132,6 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
         | Reflect::Encoding
         | Reflect::MaxIdentifierLength
         | Reflect::Enums
-        | Reflect::Versions
         | Reflect::ViewDefs
         | Reflect::VirtualTables => postgres_catalog(what),
         Reflect::Indexes
@@ -202,9 +199,6 @@ const fn postgres_catalog(what: Reflect) -> Option<&'static str> {
              FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace \
              WHERE t.typtype = 'e' AND n.nspname = current_schema() ORDER BY t.typname"
         }
-        Reflect::Versions => {
-            "SELECT CAST(version AS text) FROM schema_migrations ORDER BY version DESC"
-        }
         Reflect::ViewDefs => {
             "SELECT viewname::text, definition, 'v' FROM pg_views WHERE schemaname = current_schema() \
              UNION ALL \
@@ -268,7 +262,7 @@ const fn postgres_constraints(what: Reflect) -> Option<&'static str> {
              ORDER BY t.relname, con.conname"
         }
         Reflect::Checks => {
-            "SELECT t.relname::text, con.conname::text, pg_get_constraintdef(con.oid)::text, \
+            "SELECT t.relname::text, con.conname::text, pg_get_constraintdef(con.oid, true)::text, \
                     con.convalidated::int::int8 \
              FROM pg_constraint con \
              JOIN pg_class t ON t.oid = con.conrelid \
@@ -372,8 +366,7 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
         | Reflect::ViewDefs
         | Reflect::Views
         | Reflect::Columns
-        | Reflect::OneColumn
-        | Reflect::Versions => sqlite_catalog(what),
+        | Reflect::OneColumn => sqlite_catalog(what),
         Reflect::Indexes | Reflect::ForeignKeys | Reflect::PrimaryKeys | Reflect::Checks => {
             sqlite_constraints(what)
         }
@@ -418,9 +411,6 @@ const fn sqlite_catalog(what: Reflect) -> Option<&'static str> {
         Reflect::Columns => concat!(sqlite_columns!(), " ORDER BY m.name, p.cid"),
         Reflect::OneColumn => {
             concat!(sqlite_columns!(), " AND p.name = ?2 ORDER BY m.name, p.cid")
-        }
-        Reflect::Versions => {
-            "SELECT CAST(version AS text) FROM schema_migrations ORDER BY version DESC"
         }
         _ => return None,
     })
@@ -531,10 +521,6 @@ mod tests {
         let p = statement(Dialect::Postgres, Reflect::Columns).unwrap();
         assert!(p.contains("format_type(a.atttypid, a.atttypmod)"));
         assert!(p.ends_with("ORDER BY c.relname, a.attnum"));
-        assert_eq!(
-            statement(Dialect::Postgres, Reflect::Versions),
-            statement(Dialect::Sqlite, Reflect::Versions)
-        );
     }
 
     #[test]

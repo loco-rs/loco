@@ -2,8 +2,11 @@
 //! Each test compiles the product, then the quotient, on one line (`L25`, `L25`).
 
 use loco_orm_conformance::arel::User;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
+
+/// Why the `^` of a generated row is left out (`arel-caret`, D79).
+const CARET: &str = "Rails writes `a ^ 2`, a power on PostgreSQL and a syntax error on SQLite; `bit_xor` is the exclusive or on both";
 
 #[tokio::test]
 async fn arel__attributes__math__test_maximum_should_be_compatible_with_math_operator() {
@@ -78,11 +81,6 @@ async fn arel__attributes__math__test_minimum_should_be_compatible_with_math_ope
 
 #[tokio::test]
 async fn arel__attributes__math__test_count_should_be_compatible_with_math_operator_2() {
-    if known_gap(OracleDialect::Sqlite, "arel-caret")
-        || known_gap(OracleDialect::Postgres, "arel-caret")
-    {
-        return;
-    }
     let cx = Cx::arel().await;
     // `+`
     let (rows, sql) = capture(
@@ -144,19 +142,11 @@ async fn arel__attributes__math__test_count_should_be_compatible_with_math_opera
     .await;
     rows.expect("query");
     check_sql("L55#6", &sql);
-    // Left out: `^` (`L..#4`). Arel writes `a ^ 2` on every dialect; PostgreSQL reads
-    // that as a power and SQLite does not parse it. `bit_xor` is XOR on both
-    // (`#`, and `(a | b) - (a & b)`), so the two texts are not the same statement:
-    // an intentional divergence (R17, D79.10), not an equivalence.
+    unchecked("L55#4", &["assert_equal"], CARET);
 }
 
 #[tokio::test]
 async fn arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2() {
-    if known_gap(OracleDialect::Sqlite, "arel-caret")
-        || known_gap(OracleDialect::Postgres, "arel-caret")
-    {
-        return;
-    }
     let cx = Cx::arel().await;
     // `+`
     let (rows, sql) = capture(
@@ -218,19 +208,11 @@ async fn arel__attributes__math__test_maximum_should_be_compatible_with_math_ope
     .await;
     rows.expect("query");
     check_sql("L62#6", &sql);
-    // Left out: `^` (`L..#4`). Arel writes `a ^ 2` on every dialect; PostgreSQL reads
-    // that as a power and SQLite does not parse it. `bit_xor` is XOR on both
-    // (`#`, and `(a | b) - (a & b)`), so the two texts are not the same statement:
-    // an intentional divergence (R17, D79.10), not an equivalence.
+    unchecked("L62#4", &["assert_equal"], CARET);
 }
 
 #[tokio::test]
 async fn arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2() {
-    if known_gap(OracleDialect::Sqlite, "arel-caret")
-        || known_gap(OracleDialect::Postgres, "arel-caret")
-    {
-        return;
-    }
     let cx = Cx::arel().await;
     // `+`
     let (rows, sql) = capture(
@@ -292,19 +274,11 @@ async fn arel__attributes__math__test_minimum_should_be_compatible_with_math_ope
     .await;
     rows.expect("query");
     check_sql("L69#6", &sql);
-    // Left out: `^` (`L..#4`). Arel writes `a ^ 2` on every dialect; PostgreSQL reads
-    // that as a power and SQLite does not parse it. `bit_xor` is XOR on both
-    // (`#`, and `(a | b) - (a & b)`), so the two texts are not the same statement:
-    // an intentional divergence (R17, D79.10), not an equivalence.
+    unchecked("L69#4", &["assert_equal"], CARET);
 }
 
 #[tokio::test]
 async fn arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2() {
-    if known_gap(OracleDialect::Sqlite, "arel-caret")
-        || known_gap(OracleDialect::Postgres, "arel-caret")
-    {
-        return;
-    }
     let cx = Cx::arel().await;
     // `+`
     let (rows, sql) = capture(
@@ -366,10 +340,7 @@ async fn arel__attributes__math__test_attribute_node_should_be_compatible_with_m
     .await;
     rows.expect("query");
     check_sql("L76#6", &sql);
-    // Left out: `^` (`L..#4`). Arel writes `a ^ 2` on every dialect; PostgreSQL reads
-    // that as a power and SQLite does not parse it. `bit_xor` is XOR on both
-    // (`#`, and `(a | b) - (a & b)`), so the two texts are not the same statement:
-    // an intentional divergence (R17, D79.10), not an equivalence.
+    unchecked("L76#4", &["assert_equal"], CARET);
 }
 
 #[tokio::test]
@@ -410,11 +381,6 @@ async fn arel__attributes__math__test_average_should_be_compatible_with_math_ope
 
 #[tokio::test]
 async fn arel__attributes__math__test_average_should_be_compatible_with_math_operator_2() {
-    if known_gap(OracleDialect::Sqlite, "average-bitwise")
-        || known_gap(OracleDialect::Postgres, "average-bitwise")
-    {
-        return;
-    }
     let cx = Cx::arel().await;
     // `+`
     let q = User::query().select(avg(User::id.raw()) + 2.0);
@@ -426,7 +392,11 @@ async fn arel__attributes__math__test_average_should_be_compatible_with_math_ope
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L48", &sql);
-    // Left out: `&`, `|`, `^`, `<<`, `>>`. An average is a float (`f64`), and the
-    // bitwise operators are defined on integer expressions only (`Bits`):
-    // PostgreSQL rejects `AVG(x) & 2` itself. See D79.10.
+    for operator in 2..7 {
+        unchecked(
+            &format!("L48#{operator}"),
+            &["assert_equal"],
+            "an average is a float, and `&`, `|`, `^`, `<<` and `>>` take integers (PostgreSQL refuses them too)",
+        );
+    }
 }

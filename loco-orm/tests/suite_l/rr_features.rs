@@ -464,7 +464,9 @@ async fn transient_and_guards(db: &Db, held: Widget, stored: &Widget) -> Result<
         .on(db)
         .await?;
     assert_eq!(pet.name, "Fancy Pants");
-    assert_eq!(pet.nickname, "");
+    // The record keeps it, as in Rails; the row does not.
+    assert_eq!(pet.nickname, "Fancy");
+    assert_eq!(pet.reload().on(db).await?.nickname, "");
     Toy::new()
         .set(Toy::pet_id, pet.id)
         .set(Toy::name, "bone")

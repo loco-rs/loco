@@ -191,6 +191,11 @@ impl Config {
     /// When the block does not deserialize into `T`. The error does not quote
     /// a value that came from an environment variable or a credential.
     pub fn settings<T: serde::de::DeserializeOwned>(&self) -> Result<T> {
+        Ok(self.read_settings()?)
+    }
+
+    /// [`Self::settings`] with the error as it is, without a backtrace.
+    pub(crate) fn read_settings<T: serde::de::DeserializeOwned>(&self) -> serde_json::Result<T> {
         let empty = serde_json::Value::Object(serde_json::Map::new());
         let raw = self.settings.as_ref().unwrap_or(&empty);
         T::deserialize(raw).or_else(|err| self.settings_from_variables(raw, err))
@@ -203,14 +208,13 @@ impl Config {
         &self,
         raw: &serde_json::Value,
         err: serde_json::Error,
-    ) -> Result<T> {
+    ) -> serde_json::Result<T> {
         let base = ["settings".to_string()];
         if !self.sources.touches(&base) {
-            return Err(err.into());
+            return Err(err);
         }
         let raw = serde_yaml::to_value(raw).map_err(|_| err)?;
-        strict::decode(&raw, &base, &self.sources, false)
-            .map_err(|problem| Error::JSON(serde::de::Error::custom(problem)))
+        strict::decode(&raw, &base, &self.sources, false).map_err(serde::de::Error::custom)
     }
 
     /// Creates a new configuration instance based on the specified environment.

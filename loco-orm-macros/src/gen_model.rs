@@ -27,7 +27,6 @@ impl Generator<'_> {
         let model = self.model;
         let model_name = &self.model_name;
         let table = &self.table;
-        let loaded = &self.loaded;
         let changes = &self.changes_trait;
         let within = &self.sti_within;
 
@@ -169,6 +168,53 @@ impl Generator<'_> {
                     let (type_column, id_column) = morph.columns(column);
                     let key_enum = &morph.key_enum;
                     let first = &morph.targets[0].ty;
+                    if self.inspect && morph.single_key() {
+                        let arms = morph.targets.iter().map(|target| {
+                            let (stored, variant, ty) =
+                                (&target.stored, &target.variant, &target.ty);
+                            quote! {
+                                ::core::option::Option::Some(#stored) => #key_enum::#variant(
+                                    #p::named_required::<<#ty as #p::Keyed>::Key>(
+                                        __get, #model_name, #id_column,
+                                    )?,
+                                )
+                            }
+                        });
+                        let other = if nullable {
+                            quote!(::core::option::Option::None => return ::core::result::Result::Ok(
+                                ::core::option::Option::None,
+                            ),)
+                        } else {
+                            quote!()
+                        };
+                        let (read, ty) = if nullable {
+                            (
+                                quote!(::core::result::Result::Ok(::core::option::Option::Some(
+                                    __key
+                                ))),
+                                quote!(::core::option::Option<#key_enum>),
+                            )
+                        } else {
+                            (quote!(::core::result::Result::Ok(__key)), quote!(#key_enum))
+                        };
+                        named.push(quote! {
+                            #ident: (|| -> #p::Result<#ty> {
+                                let __kind = #p::named_nullable::<::std::string::String>(
+                                    __get, #model_name, #type_column,
+                                )?;
+                                let __key = match __kind.as_deref() {
+                                    #(#arms,)*
+                                    #other
+                                    _ => return ::core::result::Result::Err(#p::Error::Decode {
+                                        model: #model_name,
+                                        column: ::std::string::String::from(#type_column),
+                                        message: ::std::string::String::from("not a declared target"),
+                                    }),
+                                };
+                                #read
+                            })()?
+                        });
+                    }
                     let id_logical = morph.logical(p, first);
                     let id_columns = morph.key_columns(column);
                     // An alias reads the pair its primary stores and owns no column.
@@ -293,12 +339,9 @@ impl Generator<'_> {
                                         }
                                         ::core::option::Option::None
                                     }
-                                    // An empty kind with no key is no reference either (Rails reads
+                                    // An empty kind is no reference, whatever the key says (Rails reads
                                     // `sponsorable_type: ""` as nil).
-                                    ::core::option::Option::Some(stored)
-                                        if stored.is_empty()
-                                            && #probe.is_ok_and(|id| id.is_none()) =>
-                                    {
+                                    ::core::option::Option::Some(stored) if stored.is_empty() => {
                                         ::core::option::Option::None
                                     }
                                     ::core::option::Option::Some(stored) => {
@@ -408,16 +451,23 @@ impl Generator<'_> {
                 }
             })
             .collect();
-        let from_named = (!has_morph && (self.sti.is_some() || self.wire)).then(|| {
-            quote! {
-                #[inline]
-                fn __from_named(
-                    __get: &dyn ::core::ops::Fn(&str) -> ::core::option::Option<#p::Bind>,
-                ) -> #p::Result<Self> {
-                    ::core::result::Result::Ok(Self { #(#named,)* #(#transient_defaults,)* })
+        // `#[model(inspect)]` builds the record its `Inspect` is asked on from a new record's values.
+        let from_inspect = self.inspect
+            && self.fields.iter().all(|f| match &f.kind {
+                FieldKind::Morph(morph) => morph.single_key(),
+                FieldKind::Plain => true,
+            });
+        let from_named =
+            (from_inspect || (!has_morph && (self.sti.is_some() || self.wire))).then(|| {
+                quote! {
+                    #[inline]
+                    fn __from_named(
+                        __get: &dyn ::core::ops::Fn(&str) -> ::core::option::Option<#p::Bind>,
+                    ) -> #p::Result<Self> {
+                        ::core::result::Result::Ok(Self { #(#named,)* #(#transient_defaults,)* })
+                    }
                 }
-            }
-        });
+            });
         let managed = |which: Stamp| {
             let columns = self
                 .fields
@@ -728,7 +778,7 @@ impl Generator<'_> {
                 fn __touch_parents<E: #p::Executor>(
                     &self,
                     __old: ::core::option::Option<&Self>,
-                    __counted: bool,
+                    __counted: ::core::option::Option<bool>,
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     async move {
@@ -745,7 +795,10 @@ impl Generator<'_> {
                 .iter()
                 .filter_map(|r| {
                     let path = r.default.as_ref()?;
-                    let column = r.foreign_key.as_ref()?;
+                    let column = r
+                        .foreign_key
+                        .clone()
+                        .unwrap_or_else(|| format_ident!("{}_id", r.name.unraw()));
                     Some(quote! {
                         if !::core::matches!(
                             __d.__core.effective(const { #krate::validate::column_name(Self::#column) }),
@@ -990,6 +1043,25 @@ impl Generator<'_> {
                 }
             })
         };
+        let transient_values = {
+            let pairs: Vec<Tokens> = self
+                .transients
+                .iter()
+                .filter_map(|f| {
+                    let path = f.initial.as_ref()?;
+                    let name = f.ident.unraw().to_string();
+                    Some(quote! { (#name, #p::SqlType::to_bind(&#path())) })
+                })
+                .collect();
+            (!pairs.is_empty() && self.writable).then(|| {
+                quote! {
+                    #[inline]
+                    fn __transient_initial() -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                        ::std::vec![#(#pairs),*]
+                    }
+                }
+            })
+        };
         let set_bind = {
             let arms = self.fields.iter().chain(self.transients.iter()).filter(|f| matches!(f.kind, FieldKind::Plain)).map(|f| {
                 let ident = &f.ident;
@@ -1011,6 +1083,19 @@ impl Generator<'_> {
                     quote! { #column => <#ty as #p::SqlType>::set_field(&mut self.#ident, __bind), }
                 }
             });
+            let references: Vec<Tokens> = self
+                .fields
+                .iter()
+                .filter_map(|f| self.set_reference(f))
+                .collect();
+            let references = (!references.is_empty()).then(|| {
+                quote! {
+                    #[inline]
+                    fn __set_references(&mut self, __sets: &[(&'static str, #p::Bind)]) {
+                        #(#references)*
+                    }
+                }
+            });
             quote! {
                 #[inline]
                 fn __set_bind(&mut self, __name: &str, __bind: &#p::Bind) {
@@ -1019,6 +1104,7 @@ impl Generator<'_> {
                         _ => {}
                     }
                 }
+                #references
             }
         };
         let model = self.model;
@@ -1072,9 +1158,17 @@ impl Generator<'_> {
                 ),
             ),
             (
-                self.strict_by_default,
+                self.strict_by_default == Some(true),
                 quote!(
-                    const STRICT_BY_DEFAULT: bool = true;
+                    const STRICT_BY_DEFAULT: ::core::option::Option<bool> =
+                        ::core::option::Option::Some(true);
+                ),
+            ),
+            (
+                self.strict_by_default == Some(false),
+                quote!(
+                    const STRICT_BY_DEFAULT: ::core::option::Option<bool> =
+                        ::core::option::Option::Some(false);
                 ),
             ),
         ]
@@ -1149,15 +1243,38 @@ impl Generator<'_> {
                     quote! { (#name, #p::SqlType::to_bind(&self.#ident)) }
                 }
             });
+            let held = self.transients.iter().map(|f| {
+                let (ident, ty) = (&f.ident, &f.ty);
+                let name = format!("~{}", ident.unraw());
+                if f.nullable {
+                    quote!(#name => self.#ident.as_ref().map(#p::SqlType::to_bind))
+                } else if f.initial.is_some() {
+                    quote!(#name => ::core::option::Option::Some(#p::SqlType::to_bind(&self.#ident)))
+                } else {
+                    quote! {
+                        #name => ::core::option::Option::Some(#p::SqlType::to_bind(&self.#ident)).filter(|__held| {
+                            *__held != #p::SqlType::to_bind(&<#ty as ::core::default::Default>::default())
+                        })
+                    }
+                }
+            });
             quote! {
                 #[inline]
                 fn __transient_binds(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     ::std::vec![#(#pairs,)*]
                 }
+                #[inline]
+                fn __transient_held(&self, __name: &str) -> ::core::option::Option<#p::Bind> {
+                    match __name {
+                        #(#held,)*
+                        _ => ::core::option::Option::None,
+                    }
+                }
             }
         });
         let inspect_hooks = self.inspect.then(|| {
             quote! {
+                const OWN_INSPECT: bool = true;
                 #[inline]
                 fn __inspect_attribute(
                     &self,
@@ -1189,7 +1306,7 @@ impl Generator<'_> {
                 ty = quote!((#p::Include<#module::#name, ()>, #ty));
                 val = quote!((#p::Include::<#module::#name, ()>::new(), #rest));
             }
-            if self.strict_by_default {
+            if self.strict_by_default == Some(true) {
                 ty = quote!((#p::StrictMark, #ty));
                 let rest = if val.is_empty() { quote!(()) } else { val };
                 val = quote!((#p::StrictMark, #rest));
@@ -1208,10 +1325,30 @@ impl Generator<'_> {
         } else {
             quote!(#model)
         };
+        let strict_mode = if self.n_plus_one {
+            quote!(#p::ModeNPlusOneDeclared)
+        } else {
+            quote!(#p::ModeAll)
+        };
+        let of_fixture = if self.n_plus_one {
+            Some(quote!(#p::NPlusOneMark))
+        } else {
+            (self.strict_by_default == Some(true)).then(|| quote!(#p::LooseMark))
+        };
+        let loaded = &self.loaded;
+        let (of_fixture_ty, of_fixture_val) = of_fixture.map_or_else(
+            || (quote!(#model), quote!(row)),
+            |mark| {
+                (
+                    quote!(#loaded<(#mark, ())>),
+                    quote!(#loaded { model: row, values: ((), ()) }),
+                )
+            },
+        );
         let destroy_async_batch_size = self.destroy_async_batch_size.map(|size| {
             quote!(const DESTROY_ASYNC_BATCH_SIZE: ::core::option::Option<usize> = ::core::option::Option::Some(#size);)
         });
-        let (by_default_ty, by_default_val) = if self.strict_by_default {
+        let (by_default_ty, by_default_val) = if self.strict_by_default == Some(true) {
             (quote!((#p::StrictMark, L)), quote!(((), __values)))
         } else {
             (quote!(L), quote!(__values))
@@ -1242,6 +1379,24 @@ impl Generator<'_> {
                 }
             }
         });
+        let unique: Vec<_> = self
+            .fields
+            .iter()
+            .flat_map(|f| f.rules.iter().filter_map(|r| r.unique.as_ref()))
+            .collect();
+        let unique_rules = (!unique.is_empty()).then(|| {
+            let above = &self.sti_within;
+            let above = (!above.is_empty()).then(|| {
+                quote! {
+                    const UNIQUE_RULES_ABOVE: &'static [&'static [#p::UniqueRule]] =
+                        &[#(<#above as #p::Model>::UNIQUE_RULES),*];
+                }
+            });
+            quote! {
+                const UNIQUE_RULES: &'static [#p::UniqueRule] = &[#(#unique),*];
+                #above
+            }
+        });
         let sti_items = self.sti.map(|(column, kinds)| {
             if kinds.is_empty() {
                 // The base of the hierarchy: no condition, and `becomes_as` into it
@@ -1270,6 +1425,7 @@ impl Generator<'_> {
                 });
                 return quote! {
                     const STI_DEFAULTS: bool = true;
+                    const INHERITANCE_COLUMN: &'static str = #column_name;
                     #[inline]
                     fn __sti_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
                         ::core::option::Option::Some((
@@ -1281,7 +1437,7 @@ impl Generator<'_> {
                 };
             }
             let own = &kinds[0];
-            let base_name = self.sti_within.first().map_or_else(|| quote!(::core::option::Option::None), |base| quote!(::core::option::Option::Some(
+            let base_name = self.family_base().map_or_else(|| quote!(::core::option::Option::None), |base| quote!(::core::option::Option::Some(
                 <#base as #p::Model>::NAME
             )));
             let column_name = self
@@ -1296,9 +1452,22 @@ impl Generator<'_> {
             } else {
                 quote!(Self::#column.in_list([#(#kinds),*]))
             };
+            let own_base = self.sti_own_base.then(|| {
+                let family = self.sti_within.first().map(|root| {
+                    quote! {
+                        #[inline]
+                        fn __sti_family_name() -> &'static str {
+                            <#root as #p::Model>::NAME
+                        }
+                    }
+                });
+                quote!(const STI_OWN_BASE: bool = true; #family)
+            });
             quote! {
                 const STI: bool = true;
                 const STI_DEFAULTS: bool = true;
+                #own_base
+                const INHERITANCE_COLUMN: &'static str = #column_name;
                 #[inline]
                 fn __sti_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
                     __q.filter(#condition)
@@ -1362,11 +1531,22 @@ impl Generator<'_> {
                 type Model = #model;
             }
 
+            impl #p::FixtureRecord for #of_fixture_ty {
+                type Model = #model;
+                #[inline]
+                fn of_fixture(row: #model) -> Self {
+                    #of_fixture_val
+                }
+            }
+
             impl #p::Model for #model {
                 type __Tag = #tag;
                 type Cols = (#(#spike_groups,)*);
+                type StrictMode = #strict_mode;
+                type OfFixture = #of_fixture_ty;
                 const COLUMN_NAMES: &'static [&'static str] = &[#(#spike_names),*];
                 const NAME: &'static str = #model_name;
+                #unique_rules
                 const TABLE: &'static str = #table;
                 const COLUMNS: &'static [#p::ColumnInfo] = &[#(#infos,)*];
                 const ATTRIBUTES: &'static [&'static str] = &[#(#attribute_names),*];
@@ -1382,6 +1562,7 @@ impl Generator<'_> {
                 #composite_order
                 #database_const
                 #initial_values
+                #transient_values
                 #integration
 
                 #filters

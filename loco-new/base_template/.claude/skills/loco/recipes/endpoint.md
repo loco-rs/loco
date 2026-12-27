@@ -84,12 +84,13 @@ pub async fn create(
   real field named `base` shares that list, so do not name one `base`.
 - `flash_input` drops secrets the way Rails' `filter_parameters` does: any field
   whose name contains `passw`, `secret`, `token`, `_key`, `crypt`, `salt`,
-  `certificate`, `otp`, `ssn`, `cvv` or `cvc`, in any case and at any depth of
-  nested objects and arrays. It needs a struct/object that serializes. Keep the
+  `certificate`, `otp`, `ssn`, `cvv`, `cvc` or `card_number`, in any case and at any depth of
+  nested objects and arrays. With `logger.filter_parameters` set, that list is
+  used instead (`email` is always kept). It needs a struct/object that serializes. Keep the
   form small: the flash cookie holds about 2 KB (over is an error naming the
   method), since it rides along with the session and CSRF cookies.
-- A flash is shown once: the first `text/html` response that is not a redirect
-  consumes it, so it survives redirect chains and JSON/asset requests in between.
+- A flash is shown once: the first `text/html` response (or Inertia page) that
+  is not a redirect consumes it, so it survives redirect chains and JSON/asset requests in between.
   `HEAD` requests and prefetches (`Sec-Purpose: prefetch`, Turbo's hover
   prefetch) do not consume it. A page that shows a flash and flashes again
   passes on only the new messages.
@@ -326,8 +327,8 @@ let link = ctx.url_for(passwords::edit, token.as_str())?;   // "http://localhost
 - In Tera, `to` is the handler's name or any `::`-suffix of its full path
   (`posts::show`); every other argument fills the `{param}` of that name, and
   must be a string, an integer or a bool.
-  `path(..)` works while a request is being rendered. A mailer template is
-  rendered outside one: build the URL in Rust with `ctx.url_for` and pass it
+  `path(..)` works while a request, a job or a task runs. It gives a path, and
+  a mail needs a full URL: build that in Rust with `ctx.url_for` and pass it
   in as a local (see `src/mailers/passwords_mailer.rs`).
 - A handler routed at two paths is ambiguous: `path` returns an error naming
   both. Name one with `.name("api_post")` and use
@@ -416,7 +417,7 @@ Each returns `Result<Response>`, so a handler ends with one of these and no
 | `format::yaml(&str)` | `application/yaml` |
 | `format::redirect(to: &str)` | a redirect response |
 | `format::view(&v, key, data)` | render through the view engine |
-| `format::template(name, data)` | render a template by name |
+| `format::template(source, data)` | render a template given as text; it does not escape HTML |
 
 ```rust
 #[debug_handler]
@@ -545,8 +546,8 @@ if !found {
 ```
 
 `Error::string("...")` produces a **500**. Using it for a client error is a bug.
-Never `.unwrap()` or `.expect()` in a handler — a panic is a dropped connection,
-not a 500.
+Never `.unwrap()` or `.expect()` in a handler — a panic is a generic 500
+whatever went wrong, and a dropped connection if `catch_panic` is off.
 
 ### What a bare `?` on a model call already answers
 
@@ -562,7 +563,9 @@ any*. Know what you get before you add a `match`:
 
 An `orm::Error` (or `ModelError::Orm` wrapping one) maps the same way: `NotFound`
 is 404, a validation failure is the validation response, `UniqueViolation` and
-`Stale` are 409, a callback's `Aborted` is 422, anything else 500.
+`Stale` are 409, a callback's `Aborted` is 422, a value the database cannot store
+(`InvalidText`, `UnstorableValue`) is 400, `PasswordQueueFull` is 503, anything
+else 500.
 
 ```rust
 // The 404 is already correct — there is nothing to add.
@@ -771,8 +774,10 @@ async fn create(ValidWith(Json(params)): ValidWith<Json<CreatePost>>) -> Result<
   message says to use `Valid`.
 
 `cargo loco generate scaffold post title:string! slug:string^ category:references`
-writes all of this: `string!`/`text!` become the blank rule, `^` becomes
-`unique` (and `unique_except` on update), `references` becomes `exists`.
+puts these rules on the model instead: `string!`/`text!` become
+`#[validate(presence)]`, `^` becomes `#[validate(uniqueness)]`, and `references`
+a required `belongs_to`. The scaffold's `create` and `update` answer with what the
+model refused.
 
 ### What the caller gets
 
@@ -782,7 +787,7 @@ is the default):
 | `validation_response` | Status | Body |
 |---|---|---|
 | `unprocessable_entity` | **422** | `{"error":"unprocessable_entity","description":"Validation failed","errors":{"title":["can't be blank"]}}` |
-| `bad_request` (or `legacy`) | **400** | `{"errors":{"title":[{"code":"length","message":"can't be blank"}]}}` |
+| `bad_request` (or `legacy`) | **400** | `{"errors":{"title":[{"code":"not_blank","message":"can't be blank","params":{"value":""}}]}}` |
 
 The same shape answers a failed `#[validate(..)]` rule on a model's write,
 so input rules and model rules look alike to a client. A struct-level

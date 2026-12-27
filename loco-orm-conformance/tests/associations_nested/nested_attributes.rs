@@ -2274,15 +2274,6 @@ async fn nested_attributes__test_extend_affects_nested_attributes() {
 #[tokio::test]
 async fn nested_attributes__test_do_not_allow_assigning_foreign_key_when_reusing_existing_new_record(
 ) {
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "nested-reuse-built-record",
-    ) || known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "nested-reuse-built-record",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let pirate = Pirate::new()
@@ -2312,15 +2303,6 @@ async fn nested_attributes__test_do_not_allow_assigning_foreign_key_when_reusing
 
 #[tokio::test]
 async fn nested_attributes__test_reuse_already_built_new_record() {
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "nested-reuse-built-record",
-    ) || known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "nested-reuse-built-record",
-    ) {
-        return;
-    }
     let _cx = Cx::new(FIXTURES).await;
     // `pirate.build_ship; pirate.ship_attributes = { name: "Ship 1" }`: one ship, the built one.
     let graph = Graph::create(Pirate::new())

@@ -103,19 +103,15 @@ async fn migration__references_foreign_key__test_no_foreign_key_is_created_by_de
 
 #[tokio::test]
 async fn migration__references_foreign_key__test_options_hash_can_be_passed() {
-    if known_gap(Dialect::Sqlite, "references-primary-key")
-        || known_gap(Dialect::Postgres, "references-primary-key")
-    {
-        return;
-    }
     let mut m = setup().await;
     add_other(&mut m).await;
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            // `foreign_key: { primary_key: :other_id }`: the key can only be asked for.
+            // `foreign_key: { primary_key: :other_id }`
             t.references("testing_parent_id", "testing_parents")
                 .foreign_key(true)
+                .primary_key("other_id")
                 .null();
         });
     })
@@ -242,11 +238,6 @@ async fn migration__references_foreign_key__test_foreign_keys_are_not_added_by_d
 #[tokio::test]
 async fn migration__references_foreign_key__test_foreign_keys_accept_options_when_changing_the_table(
 ) {
-    if known_gap(Dialect::Sqlite, "references-primary-key")
-        || known_gap(Dialect::Postgres, "references-primary-key")
-    {
-        return;
-    }
     let mut m = setup().await;
     add_other(&mut m).await;
     m.apply(|s| {
@@ -258,9 +249,10 @@ async fn migration__references_foreign_key__test_foreign_keys_accept_options_whe
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
         s.change_table("testings", |t| {
-            // `foreign_key: { primary_key: :other_id }`: the key can only be asked for.
+            // `foreign_key: { primary_key: :other_id }`
             t.references("testing_parent_id", "testing_parents")
                 .foreign_key(true)
+                .primary_key("other_id")
                 .null();
         });
     })

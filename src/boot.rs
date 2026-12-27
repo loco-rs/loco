@@ -749,6 +749,7 @@ async fn run_seeds(
         hooks.dump(app_context, from).await?;
     } else {
         if reset {
+            db::check_environment(&app_context.db, &app_context.environment).await?;
             let runs = db::cli_runs(hooks, &app_context.db);
             runs.finish(runs.migrator.reset()).await?;
             set_up_queue(app_context).await?;
@@ -805,6 +806,7 @@ async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbComman
         }
         RunDbCommand::MigrateReset => {
             crate::doctor::check_migrations(hooks)?;
+            db::check_environment(&app_context.db, &app_context.environment).await?;
             let runs = db::cli_runs(hooks, &app_context.db);
             runs.finish(runs.migrator.reset()).await?;
             set_up_queue(app_context).await?;
@@ -833,6 +835,7 @@ async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbComman
             // Before the reset empties the database.
             let seeds = Path::new(SEED_DIR);
             refuse_old_seeds(Path::new(""), seeds)?;
+            db::check_environment(&app_context.db, &app_context.environment).await?;
             let runs = db::cli_runs(hooks, &app_context.db);
             runs.finish(runs.migrator.reset()).await?;
             set_up_queue(app_context).await?;
@@ -847,6 +850,7 @@ async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbComman
         RunDbCommand::Truncate => {
             tracing::warn!("truncate:");
             db::check_imported_of(hooks, &app_context.db).await?;
+            db::check_environment(&app_context.db, &app_context.environment).await?;
             hooks.truncate(app_context).await?;
         }
         RunDbCommand::Seed { reset, from, dump } => {
@@ -881,6 +885,7 @@ async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbComman
 #[cfg(loco_db)]
 async fn load_schema(hooks: AnyApp, app_context: &AppContext) -> Result<()> {
     db::refuse_in_production(&app_context.environment, "db schema load")?;
+    db::check_environment(&app_context.db, &app_context.environment).await?;
     let schema = hooks.schema().ok_or_else(|| {
         Error::string(&format!(
             "no schema to load: write {SCHEMA_DUMP_FILE} with `cargo loco db schema dump`, \
@@ -957,13 +962,14 @@ impl Pinned {
     #[cfg(loco_db)]
     async fn open(
         self,
+        environment: &Environment,
         config: &crate::config::Database,
         clock: &crate::clock::Clock,
     ) -> Result<loco_orm::Db> {
         if self.is_offline() {
             db::offline(config).await
         } else {
-            db::open(config, clock).await
+            db::open_for(Some(environment), config, clock).await
         }
     }
 
@@ -1028,7 +1034,7 @@ pub async fn create_context_on(
     let clock = crate::clock::Clock::system();
     let offline = pinned.is_offline();
     #[cfg(loco_db)]
-    let db = pinned.open(&config.database, &clock).await?;
+    let db = pinned.open(environment, &config.database, &clock).await?;
     // Signed ids and generated tokens sign with the app's secret, not the database's.
     #[cfg(loco_db)]
     db::install_message_verifiers(&config, environment)?;

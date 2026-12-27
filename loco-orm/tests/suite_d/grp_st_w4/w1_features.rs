@@ -259,7 +259,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         plain(seen.take()),
         [
-            r#"SELECT "w1f_profiles"."id", "w1f_profiles"."author_id", "w1f_profiles"."bio" FROM "w1f_profiles" WHERE "w1f_profiles"."author_id" = ?"#.to_owned(),
+            r#"SELECT "w1f_profiles"."id", "w1f_profiles"."author_id", "w1f_profiles"."bio" FROM "w1f_profiles" WHERE "w1f_profiles"."author_id" = ? ORDER BY "w1f_profiles"."id" ASC LIMIT ?"#.to_owned(),
             r#"DELETE FROM "w1f_profiles" WHERE "w1f_profiles"."id" = ?"#.to_owned(),
             r#"UPDATE "w1f_profiles" SET "author_id" = ? WHERE "w1f_profiles"."id" = ?"#.to_owned(),
         ]

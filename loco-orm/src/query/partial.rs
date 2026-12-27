@@ -12,11 +12,13 @@ use super::{Query, Select};
 use crate::ast::Node;
 use crate::driver::Row;
 use crate::error::{Error, Result};
-use crate::model::{Column, Model};
+use crate::exec::Executor;
+use crate::inspect::StandIn;
+use crate::model::{Column, Keyed, Model};
 use crate::types::{Bind, Nullability, SqlType};
 
 /// A row read with a column list of its own (`select_partial`). Typed reads only.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Partial<M> {
     cells: Vec<(&'static str, Option<Bind>)>,
     _marker: PhantomData<fn() -> M>,
@@ -59,26 +61,47 @@ impl<M: Model> Partial<M> {
 
     /// Rails' `inspect` of a partially loaded record: the attributes
     /// [`Model::attributes_for_inspect`] lists that the query selected (`#<Topic id: 1>` for
-    /// `select(:id)`), else every selected column in select order.
+    /// `select(:id)`), else every selected column in select order. A model's own
+    /// [`Inspect`](crate::inspect::Inspect) holds here too.
     #[must_use]
     pub fn inspect(&self) -> String {
-        crate::inspect::text::<M>(&self.inspect_lines(crate::inspect::listed::<M>().as_deref()))
+        let own = self.stand_in();
+        own.whole().unwrap_or_else(|| {
+            let listed = crate::inspect::listed::<M>();
+            crate::inspect::text::<M>(&self.inspect_lines(&own, listed.as_deref()))
+        })
+    }
+
+    /// The record a model's own `Inspect` is asked on.
+    fn stand_in(&self) -> StandIn<M> {
+        StandIn::of(&|name| {
+            let cell = self.cells.iter().find(|(c, _)| *c == name)?;
+            cell.1.clone()
+        })
     }
 
     /// Rails' `full_inspect`: every selected column, in select order.
     #[must_use]
     pub fn full_inspect(&self) -> String {
-        crate::inspect::text::<M>(&self.inspect_lines(None))
+        crate::inspect::text::<M>(&self.inspect_lines(&self.stand_in(), None))
     }
 
     /// Ruby's `PP.pp` of the record (see [`Model::pretty_print`]).
     #[must_use]
     pub fn pretty_print(&self) -> String {
-        let lines = self.inspect_lines(crate::inspect::listed::<M>().as_deref());
+        let own = self.stand_in();
+        if let Some(text) = own.whole() {
+            return format!("{text}\n");
+        }
+        let lines = self.inspect_lines(&own, crate::inspect::listed::<M>().as_deref());
         crate::inspect::pretty::<M>(std::ptr::from_ref(self) as usize, &lines)
     }
 
-    fn inspect_lines(&self, only: Option<&[&'static str]>) -> Vec<(&'static str, String)> {
+    fn inspect_lines(
+        &self,
+        own: &StandIn<M>,
+        only: Option<&[&'static str]>,
+    ) -> Vec<(&'static str, String)> {
         let shown = |(name, bind): &(&'static str, Option<Bind>)| {
             let field = crate::model::column_info(M::COLUMNS, name).map_or(*name, |c| c.field);
             let text = bind.as_ref().map_or_else(
@@ -87,7 +110,11 @@ impl<M: Model> Partial<M> {
             );
             // A `#[transient]` attribute's column is `~name`; it shows as `name`.
             let shown: &'static str = name;
-            (shown.strip_prefix('~').unwrap_or(shown), text)
+            let shown = shown.strip_prefix('~').unwrap_or(shown);
+            match own.own() {
+                Some(own) => (shown, own.own_text(shown, text)),
+                None => (shown, text),
+            }
         };
         match only {
             None => self.cells.iter().map(shown).collect(),
@@ -159,6 +186,18 @@ impl<M: Model> Partial<M> {
             column: C::NAME.to_owned(),
             message: "NULL in a column typed NOT NULL".to_owned(),
         })
+    }
+}
+
+/// The text of [`inspect`](Partial::inspect), every selected column listed.
+impl<M: Model> std::fmt::Debug for Partial<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let text = self.stand_in().whole();
+        write!(
+            f,
+            "Partial({})",
+            text.unwrap_or_else(|| self.full_inspect())
+        )
     }
 }
 
@@ -325,5 +364,91 @@ impl<M: Model, S> Query<M, S, ()> {
             },
             _marker: PhantomData,
         }
+    }
+}
+
+#[loco_orm_macros::terminals]
+impl<M: Keyed, S> Select<S, Partial<M>> {
+    /// The rows with these keys (Rails `select(:title).find([4, 2, 5])`), by the rules of
+    /// [`Query::find_many`]: the primary key joins the select list when it is not in it, a repeated
+    /// key counts once, no keys is no rows, a key with no row is `Error::NotFound`, and without an
+    /// order the rows are in the order of the keys.
+    pub async fn find_many<E, K, I>(mut self, wanted: I, db: &E) -> Result<Vec<Partial<M>>>
+    where
+        E: Executor,
+        K: Into<M::Key>,
+        I: IntoIterator<Item = K>,
+    {
+        let mut seen = std::collections::HashSet::new();
+        let mut keys: Vec<M::Key> = wanted
+            .into_iter()
+            .map(Into::into)
+            .filter(|key: &M::Key| seen.insert(key.clone()))
+            .collect();
+        let ordered = self.ast.order.is_empty();
+        if ordered {
+            let window = |n: u64| usize::try_from(n).unwrap_or(usize::MAX);
+            let skip = self.ast.offset.take().map_or(0, window);
+            let take = self.ast.limit.take().map_or(usize::MAX, window);
+            keys = keys.into_iter().skip(skip).take(take).collect();
+        }
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let conditions = super::conditions_text_of(&self.ast, db);
+        let key_at = self.ast.columns.len();
+        self.ast
+            .columns
+            .extend(crate::model::key_select_columns::<M>());
+        let decode = self.decode;
+        let keyed = Select::<S, (M::Key, Partial<M>)> {
+            ast: self.ast,
+            decode: std::sync::Arc::new(move |row, index| {
+                let mut partial = decode(row, index)?;
+                let key = <M::Key as SqlType>::decode(row, key_at)?
+                    .ok_or_else(|| Error::decode(key_at, "NULL primary key"))?;
+                let parts = match key.to_bind() {
+                    Bind::Row(parts) => parts,
+                    one => vec![one],
+                };
+                for (name, bind) in M::KEY_COLUMNS.iter().zip(parts) {
+                    match partial.cells.iter_mut().find(|(cell, _)| cell == name) {
+                        Some(cell) => cell.1 = Some(bind),
+                        None => partial.cells.push((name, Some(bind))),
+                    }
+                }
+                Ok((key, partial))
+            }),
+            _marker: PhantomData,
+        };
+        let not_found = |found| {
+            let asked: Vec<&M::Key> = keys.iter().collect();
+            crate::model::key_not_found_where::<M>(&asked, found, conditions.clone())
+        };
+        if !ordered {
+            let expected =
+                super::expected_rows(keys.len() as u64, keyed.ast.offset, keyed.ast.limit);
+            let mut keyed = keyed;
+            keyed.ast.and_filter(crate::model::keys_filter::<M>(&keys));
+            let rows = keyed.__in_all(db).await?;
+            if rows.len() as u64 != expected {
+                return Err(not_found(rows.len()));
+            }
+            return Ok(rows.into_iter().map(|(_, row)| row).collect());
+        }
+        let mut rows = Vec::with_capacity(keys.len());
+        for chunk in keys.chunks(crate::model::keys_per_statement::<M>(keys.len())) {
+            let mut part = keyed.clone();
+            part.ast.and_filter(crate::model::keys_filter::<M>(chunk));
+            rows.append(&mut part.__in_all(db).await?);
+        }
+        let found = rows.len();
+        if found != keys.len() {
+            return Err(not_found(found));
+        }
+        let mut by_key: std::collections::HashMap<M::Key, Partial<M>> = rows.into_iter().collect();
+        keys.iter()
+            .map(|key| by_key.remove(key).ok_or_else(|| not_found(found)))
+            .collect()
     }
 }

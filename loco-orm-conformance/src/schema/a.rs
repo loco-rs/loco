@@ -33,19 +33,14 @@ crate::ser_model!(AdminAccount);
 pub struct AdminUserJson {
     pub id: Id<AdminUserJson>,
     pub name: Option<String>,
-    #[column(max_len = 1024)]
     pub settings: Option<String>,
-    #[column(max_len = 1024)]
     pub parent: Option<String>,
-    #[column(max_len = 1024)]
     pub spouse: Option<String>,
-    #[column(max_len = 1024)]
     pub configs: Option<String>,
-    #[column(max_len = 1024, default)]
+    #[column(default)]
     pub preferences: Option<String>,
-    #[column(max_len = 1024)]
     pub json_data: Option<String>,
-    #[column(max_len = 1024, default)]
+    #[column(default)]
     pub json_data_empty: Option<String>,
     pub params: Option<String>,
     pub account_id: Option<i64>,
@@ -57,19 +52,14 @@ crate::ser_model!(AdminUserJson);
 pub struct AdminUser {
     pub id: Id<AdminUser>,
     pub name: Option<String>,
-    #[column(max_len = 1024)]
     pub settings: Option<String>,
-    #[column(max_len = 1024)]
     pub parent: Option<String>,
-    #[column(max_len = 1024)]
     pub spouse: Option<String>,
-    #[column(max_len = 1024)]
     pub configs: Option<String>,
-    #[column(max_len = 1024, default)]
+    #[column(default)]
     pub preferences: Option<String>,
-    #[column(max_len = 1024)]
     pub json_data: Option<String>,
-    #[column(max_len = 1024, default)]
+    #[column(default)]
     pub json_data_empty: Option<String>,
     pub params: Option<String>,
     pub account_id: Option<i64>,

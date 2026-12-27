@@ -368,7 +368,6 @@ use loco_orm_conformance::ar::assoc::d2::StampedPirate;
 struct ZonedPirate {
     id: Id<ZonedPirate>,
     catchphrase: Option<String>,
-    #[timestamp(none)]
     created_on: Option<Attr<ZonedAttr>>,
 }
 
@@ -514,7 +513,6 @@ async fn dirty__test_setting_time_attributes_with_time_zone_field_to_itself_shou
 #[model(table_name = "topics")]
 struct ZonedTopic {
     id: Id<ZonedTopic>,
-    #[timestamp(none)]
     written_on: Option<Attr<ZonedAttr>>,
 }
 
@@ -684,10 +682,18 @@ async fn dirty__test_previous_changes() {
     );
     let updated = saved.saved_change_to(StampedPirate::updated_on);
     check("L527", &updated.as_ref().and_then(|c| c.0));
-    check("L528", &updated.as_ref().and_then(|c| c.1));
+    check_held(
+        "L528",
+        &["refute_nil"],
+        updated.as_ref().and_then(|c| c.1).is_some(),
+    );
     let created = saved.saved_change_to(StampedPirate::created_on);
     check("L529", &created.as_ref().and_then(|c| c.0));
-    check("L530", &created.as_ref().and_then(|c| c.1));
+    check_held(
+        "L530",
+        &["refute_nil"],
+        created.as_ref().and_then(|c| c.1).is_some(),
+    );
     check(
         "L531",
         &saved.saved_change_to_attribute(StampedPirate::parrot_id),
@@ -774,8 +780,8 @@ async fn dirty__test_previous_changes() {
             keys[2],
             &saved.attribute_before_last_save(StampedPirate::catchphrase),
         );
-        check(keys[3], &was);
-        check(keys[4], &now);
+        check_held(keys[3], &["refute_nil"], was.is_some());
+        check_held(keys[4], &["refute_nil"], now.is_some());
         check(
             keys[5],
             &saved.saved_change_to_attribute(StampedPirate::parrot_id),
@@ -1133,11 +1139,6 @@ const WRAP: usize = 2;
 
 #[tokio::test]
 async fn dirty__test_partial_update_with_optimistic_locking() {
-    if known_gap(OracleDialect::Sqlite, "noop-update-savepoint")
-        || known_gap(OracleDialect::Postgres, "noop-update-savepoint")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // Two `person.save!` with partial writes off: the second writes the row again.
@@ -1156,8 +1157,8 @@ async fn dirty__test_partial_update_with_optimistic_locking() {
     }))
     .await;
     let person = person.unwrap();
-    // The insert is one statement here, in no savepoint (`WRAP`); the update is in one.
-    check("L382", &(sql.statements.len() + control + WRAP));
+    // Each write is one statement in a savepoint.
+    check("L382", &(sql.statements.len() + control));
     // `Person.where(id: person.id).update_all(first_name: "baz")`
     CountedPerson::filter(CountedPerson::id.eq(person.id))
         .change()

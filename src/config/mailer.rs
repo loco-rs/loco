@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 ///     enable: true
 ///     host: smtp.example.com
 ///     port: 465
+///     secure: true
 ///     tls: implicit
 ///     auth:
 ///       user: postmaster@mg.example.com
@@ -136,10 +137,17 @@ impl SmtpMailer {
 }
 
 /// Authentication details for the mailer
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct MailerAuth {
     /// User
     pub user: String,
     /// Password
     pub password: String,
+}
+
+/// The secrets do not show.
+impl std::fmt::Debug for MailerAuth {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "MailerAuth", self)
+    }
 }

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use crate::error::Result;
 use crate::exec::DefaultTimezone;
 use crate::exec::Executor;
+use crate::inspect::StandIn;
 use crate::model::Model;
 use crate::types::stored_text::{self, Item};
 use crate::types::{cast, Bind, Element, LogicalType};
@@ -26,7 +27,7 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 /// part and equal. Two `Topic.new` are therefore unequal; two records with the same
 /// non-NULL key are equal. A record is equal to itself (and to its clones) by identity, so
 /// `==` is an equivalence and `Unsaved` is `Eq` and `Hash` (Rails `eql?` and `hash`).
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Unsaved<M: Model> {
     binds: Vec<Bind>,
     /// What each column held before the shape's values: the table's default, else NULL. A column
@@ -98,30 +99,63 @@ impl<M: Model> Unsaved<M> {
         })
     }
 
+    /// A new record of the column values `binds`, changed from `base`.
+    #[cfg(feature = "msgpack")]
+    pub(crate) fn of_columns(binds: Vec<Bind>, base: Vec<Bind>) -> Self {
+        let extra = (M::ATTRIBUTES.iter())
+            .filter(|a| crate::model::column_index(M::COLUMNS, a).is_none())
+            .map(|a| (*a, Bind::Null(LogicalType::Text)))
+            .collect();
+        Self {
+            binds,
+            base,
+            extra,
+            instance: NEXT.fetch_add(1, Ordering::Relaxed),
+            errors: None,
+            model: PhantomData,
+        }
+    }
+
+    /// The column values, and what they were changed from.
+    #[cfg(feature = "msgpack")]
+    pub(crate) fn columns(&self) -> (&[Bind], &[Bind]) {
+        (&self.binds, &self.base)
+    }
+
     /// Rails' `inspect` of the new record: `#<Topic id: nil, title: nil, ..>` (see
-    /// [`crate::inspect`]).
+    /// [`crate::inspect`]). A model's own [`Inspect`](crate::inspect::Inspect) holds here too.
     #[must_use]
     pub fn inspect(&self) -> String {
-        crate::inspect::text::<M>(&crate::inspect::lines::<M>(
-            &self.binds,
-            &self.extra,
-            crate::inspect::listed::<M>().as_deref(),
-            None,
-        ))
+        let own = self.stand_in();
+        own.whole().unwrap_or_else(|| {
+            let listed = crate::inspect::listed::<M>();
+            crate::inspect::text::<M>(&self.lines(&own, listed.as_deref()))
+        })
+    }
+
+    /// The record a model's own `Inspect` is asked on.
+    fn stand_in(&self) -> StandIn<M> {
+        StandIn::of(&|name| {
+            let at = crate::model::column_index(M::COLUMNS, name)?;
+            self.binds.get(at).cloned()
+        })
+    }
+
+    fn lines(
+        &self,
+        own: &StandIn<M>,
+        only: Option<&[&'static str]>,
+    ) -> Vec<(&'static str, String)> {
+        crate::inspect::lines::<M>(&self.binds, &self.extra, only, own.own())
     }
 
     /// Rails' `attribute_for_inspect(:name)` of the new record (see [`Model::attribute_inspect`]).
     #[must_use]
     pub fn attribute_inspect<C: crate::model::Column<Model = M>>(&self, _column: C) -> String {
-        M::COLUMNS
-            .iter()
-            .position(|c| c.name == C::NAME)
-            .and_then(|i| {
-                self.binds
-                    .get(i)
-                    .map(|b| crate::inspect::attribute::<M>(M::COLUMNS[i].field, b))
-            })
-            .unwrap_or_else(|| "nil".to_owned())
+        let name = C::NAME.strip_prefix('~').unwrap_or(C::NAME);
+        self.lines(&self.stand_in(), Some(&[name]))
+            .pop()
+            .map_or_else(|| "nil".to_owned(), |(_, text)| text)
     }
 
     /// Rails `attributes`: every column and its value, in column order (`NULL` for a column nothing set).
@@ -137,19 +171,17 @@ impl<M: Model> Unsaved<M> {
     /// Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists.
     #[must_use]
     pub fn full_inspect(&self) -> String {
-        crate::inspect::text::<M>(&crate::inspect::lines::<M>(
-            &self.binds,
-            &self.extra,
-            None,
-            None,
-        ))
+        crate::inspect::text::<M>(&self.lines(&self.stand_in(), None))
     }
 
     /// Ruby's `PP.pp` of the new record (see [`Model::pretty_print`]).
     #[must_use]
     pub fn pretty_print(&self) -> String {
-        let listed = crate::inspect::listed::<M>();
-        let lines = crate::inspect::lines::<M>(&self.binds, &self.extra, listed.as_deref(), None);
+        let own = self.stand_in();
+        if let Some(text) = own.whole() {
+            return format!("{text}\n");
+        }
+        let lines = self.lines(&own, crate::inspect::listed::<M>().as_deref());
         crate::inspect::pretty::<M>(std::ptr::from_ref(self) as usize, &lines)
     }
 
@@ -201,7 +233,8 @@ impl<M: Model> Unsaved<M> {
     }
 
     /// Rails `becomes` of a new record: the same values read as another model over the same
-    /// table. A column `T` has and `M` lacks is NULL; the discriminator is `T`'s own, not carried
+    /// table. An attribute `T` has and `M` lacks starts as in `T::new()`, else it is NULL; the
+    /// discriminator is `T`'s own, not carried
     /// (`T::new` writes it), and `changed` still counts from the table's defaults.
     #[must_use]
     pub fn becomes<T: Model>(&self) -> Unsaved<T> {
@@ -218,10 +251,28 @@ impl<M: Model> Unsaved<M> {
                 })
                 .collect()
         };
+        let mut binds = pick(&self.binds);
+        for (name, value) in T::__initial() {
+            if crate::model::column_index(M::COLUMNS, name).is_none()
+                && let Some(at) = crate::model::column_index(T::COLUMNS, name)
+            {
+                binds[at] = value;
+            }
+        }
+        let initial = T::__transient_initial();
+        let extra = T::ATTRIBUTES
+            .iter()
+            .filter(|name| crate::model::column_index(T::COLUMNS, name).is_none())
+            .map(|name| {
+                let held = self.extra.iter().chain(&initial).find(|(n, _)| n == name);
+                let bind = held.map_or(Bind::Null(LogicalType::Text), |(_, bind)| bind.clone());
+                (*name, bind)
+            })
+            .collect();
         Unsaved {
-            binds: pick(&self.binds),
+            binds,
             base: pick(&self.base),
-            extra: Vec::new(),
+            extra,
             instance: NEXT.fetch_add(1, Ordering::Relaxed),
             // Rails `becomes` shares `@errors`: the new view starts with the errors found so far.
             errors: self.errors.clone(),
@@ -233,10 +284,14 @@ impl<M: Model> Unsaved<M> {
     /// what the shape set, else the table's default, else `None`.
     #[must_use]
     pub fn get<C: crate::model::Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
-        let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
-        self.binds
-            .get(at)
-            .and_then(<C::Type as crate::types::SqlType>::from_bind)
+        // A `#[transient]` attribute's name starts with `~`.
+        let held = match C::NAME.strip_prefix('~') {
+            Some(name) => &self.extra.iter().find(|(n, _)| *n == name)?.1,
+            None => self
+                .binds
+                .get(crate::model::column_index(M::COLUMNS, C::NAME)?)?,
+        };
+        <C::Type as crate::types::SqlType>::from_bind(held)
     }
 
     /// The key's binds when every part of it is set (Rails `id` present), else `None`.
@@ -257,6 +312,18 @@ impl<M: Model> Unsaved<M> {
     #[must_use]
     pub fn primary_key_values_present(&self) -> bool {
         self.full_key().is_some()
+    }
+}
+
+/// The text of [`inspect`](Unsaved::inspect), every column listed.
+impl<M: Model> std::fmt::Debug for Unsaved<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let text = self.stand_in().whole();
+        write!(
+            f,
+            "Unsaved({})",
+            text.unwrap_or_else(|| self.full_inspect())
+        )
     }
 }
 
@@ -298,6 +365,13 @@ async fn defaults<M: Model, E: Executor>(db: &E) -> Result<Arc<Vec<(String, Stri
     if let Some(cached) = db
         .__hooks()
         .and_then(|hooks| hooks.cached_defaults(M::TABLE))
+    {
+        return Ok(cached);
+    }
+    if crate::migrate::schema_file_read(db).await
+        && let Some(cached) = db
+            .__hooks()
+            .and_then(|hooks| hooks.cached_defaults(M::TABLE))
     {
         return Ok(cached);
     }

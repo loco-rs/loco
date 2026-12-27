@@ -36,6 +36,10 @@ impl Hooks for App {
 }
 ";
 
+/// The part of `frontend/src/api/client.ts` a scaffold's pages use.
+pub const CLIENT_TS_FIXTURE: &str = include_str!("../../src/frontend/client_errors.ts");
+pub const PAGER_TS_FIXTURE: &str = include_str!("../../src/frontend/pager.ts");
+
 /// A minimal `frontend/src/routes.tsx` fixture mirroring the shape of
 /// `examples/reference_spa/frontend/src/routes.tsx`, but carrying the
 /// `// scaffold:imports` / `// scaffold:routes` anchor comments the Api

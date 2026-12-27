@@ -96,7 +96,9 @@ async fn count_values_checks(db: &Db) -> Result<()> {
             .select(Line::note)
     };
     assert_eq!(window(4).count_values().on(db).await?, 0);
-    assert_eq!(window(4).count().on(db).await?, 4);
+    // `count` counts the selected column too, as Rails does; `size` counts the rows.
+    assert_eq!(window(4).count().on(db).await?, 0);
+    assert_eq!(window(4).size().on(db).await?, 4);
     assert_eq!(window(5).count_values().on(db).await?, 1);
     Ok(())
 }

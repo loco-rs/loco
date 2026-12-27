@@ -83,18 +83,18 @@ async fn migration__references_index__test_does_not_create_index_explicit() {
 
 #[tokio::test]
 async fn migration__references_index__test_creates_index_with_options() {
-    if known_gap(Dialect::Sqlite, "references-index-options")
-        || known_gap(Dialect::Postgres, "references-index-options")
-    {
-        return;
-    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table(TABLE, |t| {
             t.id();
-            // `index: { name: .. }` and `index: { unique: true }`: the index can only be asked for.
-            t.references("foo_id", "foos").index(true);
-            t.references("bar_id", "bars").index(true);
+            // `index: { name: :index_testings_on_yo_momma }`
+            t.references("foo_id", "foos").index_with(|i| {
+                i.name("index_testings_on_yo_momma");
+            });
+            // `index: { unique: true }`
+            t.references("bar_id", "bars").index_with(|i| {
+                i.unique();
+            });
         });
     })
     .await
@@ -134,17 +134,14 @@ async fn migration__references_index__test_creates_polymorphic_index() {
 
 #[tokio::test]
 async fn migration__references_index__test_creates_polymorphic_index_with_custom_name() {
-    if known_gap(Dialect::Sqlite, "references-index-options")
-        || known_gap(Dialect::Postgres, "references-index-options")
-    {
-        return;
-    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table(TABLE, |t| {
             t.id();
-            // `index: { name: :testings_foo_index }`: the index can only be asked for.
-            t.morph("foo").index(true);
+            // `index: { name: :testings_foo_index }`
+            t.morph("foo").index_with(|i| {
+                i.name("testings_foo_index");
+            });
         });
     })
     .await
@@ -229,16 +226,13 @@ async fn migration__references_index__test_creates_polymorphic_index_for_existin
 #[tokio::test]
 async fn migration__references_index__test_creates_polymorphic_index_for_existing_table_with_custom_name(
 ) {
-    if known_gap(Dialect::Sqlite, "references-index-options")
-        || known_gap(Dialect::Postgres, "references-index-options")
-    {
-        return;
-    }
     let mut m = empty_table().await;
     m.apply(|s| {
         s.change_table(TABLE, |t| {
-            // `index: { name: :testings_foo_index }`: the index can only be asked for.
-            t.morph("foo").index(true);
+            // `index: { name: :testings_foo_index }`
+            t.morph("foo").index_with(|i| {
+                i.name("testings_foo_index");
+            });
         });
     })
     .await

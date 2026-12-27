@@ -14,7 +14,8 @@ IS_PG = DIALECT == :postgres
 ActiveRecord::Encryption.configure(
   primary_key: "primary-secret",
   deterministic_key: "deterministic-secret",
-  key_derivation_salt: "normalizesx-salt"
+  key_derivation_salt: "normalizesx-salt",
+  hash_digest_class: OpenSSL::Digest::SHA256 # load_defaults 7.1+, what Loco derives with
 )
 
 class User < ActiveRecord::Base

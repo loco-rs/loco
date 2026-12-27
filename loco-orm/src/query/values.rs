@@ -98,10 +98,16 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.create_with.clone()
     }
 
-    /// Rails `empty_scope?`: the query has nothing the model's own scope does not.
+    /// Rails `empty_scope?`: the query says nothing, as `unscoped()`. A default scope says
+    /// something, and so does a load.
     #[must_use]
-    pub fn is_empty_scope(&self) -> bool {
-        self.ast == Query::<M>::new().into_ast()
+    pub fn is_empty_scope(&self) -> bool
+    where
+        L: crate::load::LoadSet<M>,
+    {
+        self.loads.size() == 0
+            && self.create_with.is_empty()
+            && self.ast == Query::<M>::raw().into_ast()
     }
 
     /// A scope that may answer nothing (Rails `scope :x, -> { .. }` whose body returns `nil`): `None` keeps the query as it is

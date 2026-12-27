@@ -33,6 +33,11 @@ impl<T> Readonly<T> {
         &self.0
     }
 
+    #[doc(hidden)]
+    pub(crate) fn __into_row(self) -> T {
+        self.0
+    }
+
     /// The value a column holds, at its Rust type; `None` for `NULL`.
     #[must_use]
     pub fn attribute<M, C>(&self, column: C) -> Option<C::Type>
@@ -58,6 +63,8 @@ impl<T> Readonly<T> {
 pub trait LazyReads {
     /// The record.
     type Model: Model;
+    /// The strict-loading mode of the row.
+    type Mode: crate::load::StrictMode;
     /// The record.
     fn __model(&self) -> &Self::Model;
     /// Whether the row refuses a lazy read (`strict_loading`).
@@ -66,11 +73,12 @@ pub trait LazyReads {
 
 impl<M: crate::model::Keyed> LazyReads for M {
     type Model = M;
+    type Mode = M::StrictMode;
     fn __model(&self) -> &M {
         self
     }
     fn __strict(&self) -> bool {
-        false
+        crate::load::strict_by_default::<M>()
     }
 }
 
@@ -78,22 +86,39 @@ impl<M: crate::model::Keyed> LazyReads for M {
 /// queries are the row's own, a strict row refuses as it does unwrapped.
 impl<T: LazyReads> Readonly<T> {
     /// A query over the rows a relation reaches from this record (`Record::related`).
-    pub fn related<R>(&self, relation: R) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
+    pub fn related<R>(
+        &self,
+        relation: R,
+    ) -> <R::Card as crate::load::Cardinality>::RowsOf<R, T::Mode>
     where
         R: crate::load::Relation<Source = T::Model>,
     {
-        crate::model::related_of(self.0.__model(), relation, self.0.__strict())
+        <R::Card as crate::load::Cardinality>::rows_of::<R, T::Mode>(crate::model::related_of::<
+            T::Mode,
+            _,
+            _,
+        >(
+            self.0.__model(),
+            relation,
+            self.0.__strict(),
+        ))
     }
 
     /// [`Self::related`] without the target's default scope.
     pub fn related_unscoped<R>(
         &self,
         relation: R,
-    ) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
+    ) -> <R::Card as crate::load::Cardinality>::RowsOf<R, T::Mode>
     where
         R: crate::load::Relation<Source = T::Model>,
     {
-        crate::model::related_unscoped_of(self.0.__model(), relation, self.0.__strict())
+        <R::Card as crate::load::Cardinality>::rows_of::<R, T::Mode>(
+            crate::model::related_unscoped_of::<T::Mode, _, _>(
+                self.0.__model(),
+                relation,
+                self.0.__strict(),
+            ),
+        )
     }
 }
 

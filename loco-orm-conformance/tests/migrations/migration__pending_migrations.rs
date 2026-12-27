@@ -106,23 +106,18 @@ async fn migration__pending_migrations__test_understands_migrations_created_out_
     assert_pending_migrations(&m, &migrations).await;
 }
 
-/// `check_all_pending!` raises one error for all the configured databases; `check_pending`
-/// asks one, so the first with a pending migration is the error.
+/// `check_all_pending!`: one error for all the configured databases.
 async fn check_all_pending(databases: &[(&Mig, &Migrations)]) -> loco_orm::Result<()> {
-    for (m, migrations) in databases {
-        Migrator::new(m.db(), (*migrations).clone())
-            .check_pending()
-            .await?;
-    }
-    Ok(())
+    let migrators: Vec<_> = databases
+        .iter()
+        .map(|(m, migrations)| Migrator::new(m.db(), (*migrations).clone()))
+        .collect();
+    Migrator::check_all_pending(&migrators).await
 }
 
 #[tokio::test]
 async fn migration__pending_migrations__test_with_multiple_database() {
     if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "check-all-pending") {
         return;
     }
     let primary = Mig::new().await;

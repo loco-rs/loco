@@ -374,7 +374,7 @@ async fn relation__or__test_or_with_scope_on_association() {
 
 #[tokio::test]
 async fn relation__or__test_too_many_or() {
-    if rails_skipped() || known_gap(OracleDialect::Postgres, "or-chain-stack-overflow") {
+    if rails_skipped() {
         return;
     }
     let cx = Cx::new(&["paragraphs"]).await;

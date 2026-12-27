@@ -29,9 +29,7 @@ pub struct XfPirate {
     pub catchphrase: Option<String>,
     pub parrot_id: Option<i64>,
     pub non_validated_parrot_id: Option<i64>,
-    #[timestamp(none)]
     pub created_on: Option<NaiveDateTime>,
-    #[timestamp(none)]
     pub updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(XfPirate);
@@ -48,11 +46,9 @@ pub struct XfShip {
     pub treasures_count: Option<i32>,
     #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
-    #[timestamp(none)]
     pub created_on: Option<NaiveDateTime>,
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
-    #[timestamp(none)]
     pub updated_on: Option<NaiveDateTime>,
     /// The `_reject_me_if_new` key the owner's method reads; never a column.
     #[transient]

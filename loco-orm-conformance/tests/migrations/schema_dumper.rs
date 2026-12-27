@@ -10,7 +10,7 @@
 //! `t.index([..]).name(..)`.
 use loco_orm::migrate::{Compat, DatetimeType, DumpOptions};
 use loco_orm_conformance::mig::{Mig, Step};
-use loco_orm_conformance::oracle::{known_gap, Dialect};
+use loco_orm_conformance::oracle::{check_held, Dialect};
 use loco_orm_conformance::prelude::*;
 use std::fmt::Write as _;
 
@@ -77,9 +77,6 @@ async fn schema_dumper__test_dump_schema_versions_outputs_lexically_reverse_orde
 async fn schema_dumper__test_schema_dump_include_migration_version() {
     // `ActiveRecord::Schema[8.1].define`: the dump names the release whose defaults it was
     // written for, so a later release still loads the same schema. Ours has no such line.
-    if known_gap(Dialect::Sqlite, "dump-release") || known_gap(Dialect::Postgres, "dump-release") {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let out = dump_all(&cx, DumpOptions::new()).await;
     check_match("L47", &out, r"s\.compat\(Compat::V8_1\);");
@@ -450,7 +447,11 @@ async fn schema_dumper__test_schema_does_not_dump_unique_constraints_as_indexes(
 async fn schema_dumper__test_schema_dump_should_honor_nonstandard_primary_keys() {
     let cx = Cx::new(&[]).await;
     let out = dump_all(&cx, DumpOptions::new()).await;
-    check("L274", &out.contains(r#"create_table("movies""#));
+    check_held(
+        "L274",
+        &["refute_nil"],
+        out.contains(r#"create_table("movies""#),
+    );
     // `primary_key: "movieid"`: the key column carries `.primary_key()`.
     check_match(
         "L275",
@@ -586,7 +587,11 @@ async fn schema_dumper__test_schema_dump_keeps_large_precision_integer_columns_a
 async fn schema_dumper__test_schema_dump_keeps_id_column_when_id_is_false_and_id_column_added() {
     let cx = Cx::new(&[]).await;
     let out = dump_all(&cx, DumpOptions::new()).await;
-    check("L468", &out.contains(r#"create_table("goofy_string_id""#));
+    check_held(
+        "L468",
+        &["refute_nil"],
+        out.contains(r#"create_table("goofy_string_id""#),
+    );
     // `id: false` is a table that starts without `t.id()`; the `id` column is a plain
     // NOT NULL string.
     let first = r#"create_table\("goofy_string_id", \|t\| \{\n\s+t\.string\("id"\);"#;

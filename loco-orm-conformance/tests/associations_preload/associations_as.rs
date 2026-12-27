@@ -110,11 +110,6 @@ async fn associations__test_preload_group_with_klass() {
 
 #[tokio::test]
 async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
-    if known_gap(OracleDialect::Sqlite, "relation-info-include-scope")
-        || known_gap(OracleDialect::Postgres, "relation-info-include-scope")
-    {
-        return;
-    }
     use loco_orm_conformance::ar::assoc::xd::{
         XdAuthor, XdAuthorFavorite, XdAuthorI, XdPost, XdPostI, XdPostTagging, XdTag,
     };

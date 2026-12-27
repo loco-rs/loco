@@ -11,15 +11,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
-use super::names::TableNames;
+use crate::ast::ddl::ForeignKeyDef;
 
-/// One foreign key, as far as a probe can ask about it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct FkState {
-    pub name: Option<String>,
-    pub to_table: String,
-    pub columns: Vec<String>,
-}
+use super::names::TableNames;
 
 /// The columns, indexes, foreign keys and check constraints of one table, as read from
 /// the connection.
@@ -27,7 +21,7 @@ pub(super) struct FkState {
 pub(super) struct TableState {
     pub columns: BTreeSet<String>,
     pub indexes: Vec<Vec<String>>,
-    pub foreign_keys: Vec<FkState>,
+    pub foreign_keys: Vec<ForeignKeyDef>,
     pub checks: Vec<String>,
 }
 
@@ -116,7 +110,7 @@ impl Probe {
     }
 
     /// The live foreign keys of `table`.
-    pub(super) fn foreign_keys(&self, table: &str) -> Option<Vec<FkState>> {
+    pub(super) fn foreign_keys(&self, table: &str) -> Option<Vec<ForeignKeyDef>> {
         self.with_table(table, |t| t.map(|t| t.foreign_keys.clone()))
     }
 
@@ -212,7 +206,7 @@ fn table_effect(
                 *state = Some(TableState {
                     columns: def.columns.iter().map(|c| c.name.clone()).collect(),
                     indexes: indexes.iter().map(|i| i.columns.clone()).collect(),
-                    foreign_keys: def.foreign_keys.iter().map(fk_state).collect(),
+                    foreign_keys: def.foreign_keys.clone(),
                     checks: def.checks.iter().map(|c| c.name.clone()).collect(),
                 });
             }
@@ -282,26 +276,14 @@ fn foreign_key_effect(table: &str, step: &crate::migrate::DdlOp, s: &mut TableSt
     use crate::migrate::DdlOp as D;
     match step {
         D::AddForeignKey(f) if f.table == table => {
-            s.foreign_keys.push(fk_state(f));
+            s.foreign_keys.push(f.clone());
         }
         D::RemoveForeignKey(f) if f.table == table => {
-            let at = s.foreign_keys.iter().position(|k| {
-                (!f.name.is_empty() && k.name.as_deref() == Some(f.name.as_str()))
-                    || (k.to_table == f.ref_table
-                        && (f.columns.is_empty() || k.columns == f.columns))
-            });
+            let at = super::catalog::find_foreign_key(&s.foreign_keys, f);
             if let Some(at) = at {
                 s.foreign_keys.remove(at);
             }
         }
         _ => {}
-    }
-}
-
-fn fk_state(f: &crate::ast::ddl::ForeignKeyDef) -> FkState {
-    FkState {
-        name: (!f.name.is_empty()).then(|| f.name.clone()),
-        to_table: f.ref_table.clone(),
-        columns: f.columns.clone(),
     }
 }

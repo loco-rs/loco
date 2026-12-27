@@ -437,9 +437,6 @@ async fn migration__foreign_key__test_add_foreign_key_with_on_update() {
 
 #[tokio::test]
 async fn migration__foreign_key__test_remove_constraint() {
-    if known_gap(Dialect::Postgres, "remove-constraint-by-name") {
-        return;
-    }
     if rails_skipped() {
         return;
     }
@@ -456,9 +453,7 @@ async fn migration__foreign_key__test_remove_constraint() {
         &catx::foreign_keys(&mut m, "astronauts").await.len(),
     );
     m.apply(|s| {
-        // `remove_constraint :astronauts, "fancy_named_fk"` knows the name alone.
-        s.remove_foreign_key("astronauts", "")
-            .name("fancy_named_fk");
+        s.remove_constraint("astronauts", "fancy_named_fk");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -505,9 +500,6 @@ async fn migration__foreign_key__test_remove_foreign_key_by_symbol_column() {
 
 #[tokio::test]
 async fn migration__foreign_key__test_remove_foreign_key_by_name() {
-    if known_gap(Dialect::Postgres, "remove-foreign-key-by-name") {
-        return;
-    }
     if rails_skipped() {
         return;
     }
@@ -521,9 +513,7 @@ async fn migration__foreign_key__test_remove_foreign_key_by_name() {
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L454", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        // `remove_foreign_key :astronauts, name: "fancy_named_fk"` knows the name alone.
-        s.remove_foreign_key("astronauts", "")
-            .name("fancy_named_fk");
+        s.remove_foreign_key_named("astronauts", "fancy_named_fk");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -719,11 +709,6 @@ async fn migration__foreign_key__test_remove_foreign_key_inferes_column() {
 
 #[tokio::test]
 async fn migration__foreign_key__test_remove_foreign_non_existing_foreign_key_raises() {
-    if known_gap(Dialect::Sqlite, "no-foreign-key-message")
-        || known_gap(Dialect::Postgres, "no-foreign-key-message")
-    {
-        return;
-    }
     let mut m = setup().await;
     let r = m
         .apply(|s| {
@@ -731,7 +716,7 @@ async fn migration__foreign_key__test_remove_foreign_non_existing_foreign_key_ra
         })
         .await;
     check_err("L469", &r);
-    check("L472", &message(&r));
+    check("L472", &mig::call_message(&r));
 }
 
 /// `add_foreign_key :astronauts, :rockets, column: "rocket_id", deferrable: :immediate`,
@@ -785,11 +770,6 @@ async fn migration__foreign_key__test_deferrable_initially_immediate_foreign_key
 
 #[tokio::test]
 async fn migration__foreign_key__test_remove_foreign_key_with_if_exists_not_set() {
-    if known_gap(Dialect::Sqlite, "no-foreign-key-message")
-        || known_gap(Dialect::Postgres, "no-foreign-key-message")
-    {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
         s.add_foreign_key("astronauts", "rockets");
@@ -809,7 +789,7 @@ async fn migration__foreign_key__test_remove_foreign_key_with_if_exists_not_set(
         })
         .await;
     check_err("L848", &r);
-    check("L852", &message(&r));
+    check("L852", &mig::call_message(&r));
 }
 
 #[tokio::test]
@@ -907,11 +887,6 @@ async fn migration__foreign_key__test_add_composite_foreign_key_infers_column() 
 #[tokio::test]
 async fn migration__foreign_key__test_add_composite_foreign_key_raises_if_column_and_primary_key_sizes_mismatch(
 ) {
-    if known_gap(Dialect::Sqlite, "composite-key-sizes-message")
-        || known_gap(Dialect::Postgres, "composite-key-sizes-message")
-    {
-        return;
-    }
     let mut m = setup_composite().await;
     let r = m
         .apply(|s| {
@@ -1332,9 +1307,6 @@ async fn migration__foreign_key__test_foreign_key_exists_by_name() {
 
 #[tokio::test]
 async fn migration__foreign_key__test_foreign_key_exists_in_change_table() {
-    if known_gap(Dialect::Postgres, "change-table-key-exists-by-name") {
-        return;
-    }
     let mut m = setup().await;
     let answers = Arc::new(Mutex::new(Vec::new()));
     let log = answers.clone();
@@ -1343,13 +1315,12 @@ async fn migration__foreign_key__test_foreign_key_exists_in_change_table() {
             t.foreign_key("rockets")
                 .column("rocket_id")
                 .name("fancy_named_fk");
-            // The body is recorded more than once: the last answers count. The two
-            // `foreign_key_exists?(name: ..)` have only the referenced table to ask by.
+            // The body is recorded more than once: the last answers count.
             *log.lock().unwrap_or_else(PoisonError::into_inner) = vec![
                 t.foreign_key_exists_on("rocket_id"),
                 t.foreign_key_exists_on("star_id"),
-                t.foreign_key_exists("fancy_named_fk"),
-                t.foreign_key_exists("other_fancy_named_fk"),
+                t.foreign_key_name_exists("fancy_named_fk"),
+                t.foreign_key_name_exists("other_fancy_named_fk"),
             ];
         });
     })
@@ -1463,11 +1434,6 @@ async fn migration__foreign_key__test_add_foreign_key_with_if_not_exists_to_alre
 #[tokio::test]
 async fn migration__foreign_key__test_add_foreign_key_with_if_not_exists_considers_primary_key_option(
 ) {
-    if known_gap(Dialect::Sqlite, "foreign-key-primary-key-column")
-        || known_gap(Dialect::Postgres, "foreign-key-primary-key-column")
-    {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
         s.add_column("rockets", "id_for_type_change", |c| {

@@ -293,3 +293,39 @@ async fn a_table_changed_since_is_read_right() {
         );
     }
 }
+
+fn trimmed(name: String) -> String {
+    name.trim().to_lowercase()
+}
+
+#[model(table_name = "handles")]
+pub struct Handle {
+    pub id: Id<Handle>,
+    #[column(normalize = trimmed)]
+    pub name: String,
+}
+
+/// A changeset answers the value the update will write (Rails normalizes on assignment).
+#[tokio::test]
+async fn a_changeset_reads_the_normalized_value() {
+    for options in targets("own_qb_handles").await {
+        let db = Db::connect_with(options).await.unwrap();
+        run(
+            &db,
+            "CREATE TABLE handles (id bigint PRIMARY KEY, name text NOT NULL)",
+        )
+        .await;
+        run(&db, "INSERT INTO handles VALUES (1, 'ann')").await;
+        let handle = Handle::query().sole().on(&db).await.unwrap();
+        let change = handle.clone().change().set(Handle::name, " Bob ");
+        assert_eq!(change.attribute(Handle::name).as_deref(), Some("bob"));
+        let kept = change.clone().clear_change(Handle::name);
+        assert_eq!(kept.attribute(Handle::name).as_deref(), Some("bob"));
+        let forced = handle.change().will_change(Handle::name);
+        let forced = forced.set(Handle::name, " ANN ");
+        let (was, now) = forced.attribute_change(Handle::name).unwrap();
+        assert_eq!((was.as_deref(), now.as_deref()), (Some("ann"), Some("ann")));
+        let saved = change.update().on(&db).await.unwrap();
+        assert_eq!(saved.name, "bob");
+    }
+}

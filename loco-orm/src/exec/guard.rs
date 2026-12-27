@@ -58,9 +58,6 @@ macro_rules! forward_core {
         fn __in_block(&self) -> bool {
             self.inner.__in_block()
         }
-        fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
-            self.inner.__savepoint()
-        }
         fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
             self.inner.__report(uses)
         }
@@ -93,6 +90,9 @@ macro_rules! forward {
 macro_rules! forward_all {
     () => {
         forward!();
+        fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+            self.inner.__savepoint()
+        }
         fn __target_verified(&self, key: &str) -> bool {
             self.inner.__target_verified(key)
         }
@@ -169,6 +169,12 @@ macro_rules! guard {
             }
             fn __preventing_writes(&self) -> bool {
                 self.inner.__preventing_writes()
+            }
+            fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+                async {
+                    let opened = self.inner.__savepoint().await?;
+                    Ok(opened.map(|s| s.keep(|kept| kept.$field.add(&self.tables, self.all))))
+                }
             }
         }
 
@@ -406,6 +412,12 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
     }
     fn __preventing_writes(&self) -> bool {
         self.active
+    }
+    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+        async {
+            let opened = self.inner.__savepoint().await?;
+            Ok(opened.map(|s| s.keep(|kept| kept.reads_only |= self.active)))
+        }
     }
     forward!();
     fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {

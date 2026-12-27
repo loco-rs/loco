@@ -740,11 +740,6 @@ async fn migration__test_with_advisory_lock_closes_connection() {
 
 #[tokio::test]
 async fn migration__test_create_table_raises_for_long_table_names() {
-    if known_gap(Dialect::Sqlite, "table-name-too-long-message")
-        || known_gap(Dialect::Postgres, "table-name-too-long-message")
-    {
-        return;
-    }
     // On PostgreSQL the short name is `<scratch schema>.<63 a>`: a schema-qualified table name,
     // whose parts are each held to the limit.
     let mut m = Mig::new().await;
@@ -764,7 +759,7 @@ async fn migration__test_create_table_raises_for_long_table_names() {
         })
         .await;
     check_err("L199", &r);
-    check("L202", &message(&r));
+    check("L202", &mig::call_message(&r));
     let name = short_name.clone();
     m.apply(move |s| {
         s.create_table(&name, |t| {

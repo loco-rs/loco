@@ -79,10 +79,7 @@ pub fn terminals(args: TokenStream, input: TokenStream) -> TokenStream {
 /// changeset setters and the loaded wrapper for a struct.
 #[proc_macro_attribute]
 pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
-    match model_impl(args.into(), input.into()) {
-        Ok(tokens) => tokens.into(),
-        Err(error) => error.to_compile_error().into(),
-    }
+    letters::kept(args, input, model_impl)
 }
 
 /// A common table expression as a type.
@@ -92,10 +89,7 @@ pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
 /// that carries its `WITH`. The select must return the fields in order, with their types.
 #[proc_macro_attribute]
 pub fn cte(args: TokenStream, input: TokenStream) -> TokenStream {
-    match cte_impl(args.into(), input.into()) {
-        Ok(tokens) => tokens.into(),
-        Err(error) => error.to_compile_error().into(),
-    }
+    letters::kept(args, input, cte_impl)
 }
 
 /// `Clone` for a large type of loco-orm itself, compiled once in this crate rather than in every
@@ -127,10 +121,7 @@ pub fn boxed(_arguments: TokenStream, input: TokenStream) -> TokenStream {
 /// `#[row(crate = loco_rs::orm)]` on the struct names the ORM crate, as on a model.
 #[proc_macro_derive(Row, attributes(row))]
 pub fn derive_row(input: TokenStream) -> TokenStream {
-    match derive_row_impl(input.into()) {
-        Ok(tokens) => tokens.into(),
-        Err(error) => error.to_compile_error().into(),
-    }
+    letters::kept(TokenStream::new(), input, |_, input| derive_row_impl(input))
 }
 
 /// A named shape of a model's select list.
@@ -139,19 +130,13 @@ pub fn derive_row(input: TokenStream) -> TokenStream {
 /// under the field's name as Rails' `select("expr AS name")`), selected with `Book::query().select_as::<Struct>()`.
 #[proc_macro_attribute]
 pub fn projection(args: TokenStream, input: TokenStream) -> TokenStream {
-    match projection_impl(args.into(), input.into()) {
-        Ok(tokens) => tokens.into(),
-        Err(error) => error.to_compile_error().into(),
-    }
+    letters::kept(args, input, projection_impl)
 }
 
 /// Map a unit enum to a text column holding the `snake_case` variant name.
 #[proc_macro_attribute]
 pub fn db_enum(args: TokenStream, input: TokenStream) -> TokenStream {
-    match db_enum_impl(args.into(), input.into()) {
-        Ok(tokens) => tokens.into(),
-        Err(error) => error.to_compile_error().into(),
-    }
+    letters::kept(args, input, db_enum_impl)
 }
 
 /// The closed family of a single-table-inheritance hierarchy.
@@ -161,10 +146,7 @@ pub fn db_enum(args: TokenStream, input: TokenStream) -> TokenStream {
 /// column = kind)]`; a variant marked `#[base]` takes the rows whose discriminator is NULL.
 #[proc_macro_attribute]
 pub fn sti_enum(args: TokenStream, input: TokenStream) -> TokenStream {
-    match sti_enum_impl(args.into(), input.into()) {
-        Ok(tokens) => tokens.into(),
-        Err(error) => error.to_compile_error().into(),
-    }
+    letters::kept(args, input, sti_enum_impl)
 }
 
 /// Declare the migration modules of a directory and `pub fn all() -> Migrations`; the
@@ -195,10 +177,7 @@ mod plain_impls;
 /// ```
 #[proc_macro_attribute]
 pub fn console(args: TokenStream, input: TokenStream) -> TokenStream {
-    match gen_console::expand(args.into(), input.into()) {
-        Ok(tokens) => tokens.into(),
-        Err(error) => error.to_compile_error().into(),
-    }
+    letters::kept(args, input, gen_console::expand)
 }
 
 /// Rails `scope :published, -> { .. }`.
@@ -208,10 +187,7 @@ pub fn console(args: TokenStream, input: TokenStream) -> TokenStream {
 /// `Post::published().recent().limit(5)`. Option: `crate = path`.
 #[proc_macro_attribute]
 pub fn scopes(args: TokenStream, input: TokenStream) -> TokenStream {
-    match scopes::expand(args.into(), input.into()) {
-        Ok(tokens) => tokens.into(),
-        Err(error) => error.to_compile_error().into(),
-    }
+    letters::kept(args, input, scopes::expand)
 }
 
 /// Marks a query fn of a `#[scopes]` block as a scope; on its own it is an error.
@@ -220,12 +196,24 @@ pub fn scope(_args: TokenStream, item: TokenStream) -> TokenStream {
     scopes::lone(&item.into()).into()
 }
 
+mod letters;
 mod scopes;
 
 /// `#[cte]` options: `name = ".."` (the common table's name) and `crate = path`.
 fn cte_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let item: ItemStruct = syn::parse2(input.clone())?;
     let mut name = snake_case(&item.ident.unraw().to_string());
+    for ident in item.fields.iter().filter_map(|field| field.ident.as_ref()) {
+        if ident == "from" || ident == "recursive" {
+            return Err(Error::new(
+                ident.span(),
+                format!(
+                    "field `{ident}` collides with `{}::{ident}`; rename the field and keep the column with `#[column(name = \"{ident}\")]`",
+                    item.ident
+                ),
+            ));
+        }
+    }
     let mut krate: Option<syn::Path> = None;
     let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
     for meta in metas {
@@ -284,7 +272,7 @@ fn module_of(model: &Type) -> Option<Tokens> {
     };
     let mut path = path.path.clone();
     let last = path.segments.last_mut()?;
-    last.ident = format_ident!("{}", snake_case(&last.ident.unraw().to_string()));
+    last.ident = module_ident(&last.ident, proc_macro2::Span::call_site());
     last.arguments = syn::PathArguments::None;
     // The model's own module has the relations as items, so a bare `profile` there would
     // be the relation `post::profile`: reach the target module from the parent scope.
@@ -297,6 +285,20 @@ fn module_of(model: &Type) -> Option<Tokens> {
     } else {
         quote!(super::#path)
     })
+}
+
+/// The module of the model `name`: `Post` has `post`, `Match` has `r#match`. The four path words
+/// have no raw form: `Crate` has `crate_`.
+fn module_ident(name: &syn::Ident, span: proc_macro2::Span) -> syn::Ident {
+    let snake = snake_case(&name.unraw().to_string());
+    if matches!(snake.as_str(), "crate" | "self" | "super") {
+        return syn::Ident::new(&format!("{snake}_"), span);
+    }
+    // `gen` is a word of the 2024 edition; a raw name means the same in every one.
+    if snake == "gen" || syn::parse_str::<syn::Ident>(&snake).is_err() {
+        return syn::Ident::new_raw(&snake, span);
+    }
+    syn::Ident::new(&snake, span)
 }
 
 fn snake_case(name: &str) -> String {
@@ -459,6 +461,90 @@ const RESERVED: &[&str] = &[
     "insert_select",
     "query_constraints_list",
 ];
+
+/// The methods the ORM's traits put on every record (`author.destroy()`). A relation's accessor
+/// and an attachment's are inherent methods, so one of these names would answer in the method's
+/// place: such a name is refused, as Rails refuses a dangerous association name. With them the
+/// methods of the generated `Clone` and `PartialEq`, and `errors`, which Rails refuses.
+const RECORD_METHODS: &[&str] = &[
+    "after_commit",
+    "after_commit_in",
+    "after_rollback",
+    "after_write",
+    "after_write_in",
+    "attribute_for_inspect",
+    "attribute_inspect",
+    "becomes_as_changes",
+    "before_commit_in",
+    "before_destroy",
+    "before_destroy_in",
+    "cache_key",
+    "cache_key_with_version",
+    "cache_version",
+    "ciphertext_for",
+    "clone",
+    "decrement",
+    "decrement_now",
+    "decrypt",
+    "destroy",
+    "destroy_with",
+    "encrypt",
+    "eq",
+    "errors",
+    "force_destroy",
+    "full_inspect",
+    "generate_token_for",
+    "increment",
+    "increment_now",
+    "inspect",
+    "inspect_attribute",
+    "inspect_override",
+    "into_change",
+    "is_strict_loading",
+    "is_strict_loading_all",
+    "is_strict_loading_n_plus_one_only",
+    "lock",
+    "ne",
+    "predicate",
+    "present",
+    "pretty_print",
+    "readonly",
+    "regenerate",
+    "related_through",
+    "related_unscoped",
+    "restore",
+    "save",
+    "signed_id",
+    "signed_id_with",
+    "slice",
+    "strict_loading",
+    "strict_loading_n_plus_one",
+    "strict_loading_off",
+    "to_key",
+    "to_model",
+    "to_param",
+    "to_partial_path",
+    "toggle",
+    "toggle_now",
+    "touch_at",
+    "touch_columns_at",
+    "touch_columns_later",
+    "touch_later",
+    "touch_saved",
+    "try_destroy",
+    "valid",
+    "valid_in",
+    "valid_in_with",
+    "valid_with",
+    "valid_without_queries",
+    "values_at",
+    "with_lock",
+];
+
+/// Whether an association (a polymorphic reference is one) or an attachment may not have this name.
+fn dangerous_name(name: &str) -> bool {
+    RESERVED.contains(&name) || RECORD_METHODS.contains(&name)
+}
 
 // ---------------------------------------------------------------------------
 // parsing
@@ -634,6 +720,167 @@ mod tests {
         #[lock_version] pub version: i32, #[soft_delete] pub gone_at: Option<Timestamp>, \
         #[transient] pub note: String }";
 
+    /// Every item of the ORM's sources, those of its inline modules included.
+    fn orm_items() -> Vec<syn::Item> {
+        fn inline(items: Vec<syn::Item>, into: &mut Vec<syn::Item>) {
+            for item in items {
+                if let syn::Item::Mod(module) = item {
+                    inline(module.content.map_or(Vec::new(), |c| c.1), into);
+                } else {
+                    into.push(item);
+                }
+            }
+        }
+        let mut dirs = vec![concat!(env!("CARGO_MANIFEST_DIR"), "/../loco-orm/src").into()];
+        let mut items = Vec::new();
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir::<std::path::PathBuf>(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    inline(syn::parse_file(&text).unwrap().items, &mut items);
+                }
+            }
+        }
+        items
+    }
+
+    /// The names a list of bounds asks for: `Keyed` of `M: crate::model::Keyed`.
+    fn bound_names<'a>(
+        bounds: impl IntoIterator<Item = &'a syn::TypeParamBound>,
+    ) -> impl Iterator<Item = String> {
+        bounds.into_iter().filter_map(|bound| match bound {
+            syn::TypeParamBound::Trait(t) => Some(t.path.segments.last()?.ident.to_string()),
+            _ => None,
+        })
+    }
+
+    /// Every method a record has through a trait of the prelude is a name no association may
+    /// have. A method added to one of those traits, or a new trait of records, fails here until
+    /// `RECORD_METHODS` holds it.
+    #[test]
+    fn every_record_method_is_a_dangerous_name() {
+        let items = orm_items();
+        let lib = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../loco-orm/src/lib.rs"
+        ));
+        let lib = syn::parse_file(&lib.unwrap()).unwrap();
+        let prelude = lib.items.iter().find_map(|item| match item {
+            syn::Item::Mod(module) if module.ident == "prelude" => Some(quote!(#module)),
+            _ => None,
+        });
+        let prelude = prelude.unwrap().to_string();
+        let in_prelude = |name: &str| prelude.split_whitespace().any(|word| word == name);
+
+        // What a record is: a trait below one of these, implemented for every model of one, or
+        // implemented by `#[model]` itself.
+        let of_records = |name: &str| ["Model", "Keyed", "Writable", "Record"].contains(&name);
+        let generated = expand("params, callbacks, timestamps, to_param = title", RICH);
+        let generated = |name: &str| {
+            let named = regex::Regex::new(&format!(r":: {name}\b[^{{;]* for Post\b")).unwrap();
+            named.is_match(&generated)
+        };
+        let blanket: Vec<String> = items
+            .iter()
+            .filter_map(|item| {
+                let syn::Item::Impl(item) = item else {
+                    return None;
+                };
+                let (_, path, _) = item.trait_.as_ref()?;
+                let own = last_ident(&item.self_ty)?;
+                let mut inline = item.generics.type_params().filter(|p| p.ident == own);
+                let mut wheres = item
+                    .generics
+                    .where_clause
+                    .iter()
+                    .flat_map(|w| &w.predicates);
+                let records = inline.any(|p| bound_names(&p.bounds).any(|b| of_records(&b)))
+                    || wheres.any(|p| match p {
+                        syn::WherePredicate::Type(p) => {
+                            last_ident(&p.bounded_ty).is_some_and(|t| t == own)
+                                && bound_names(&p.bounds).any(|b| of_records(&b))
+                        }
+                        _ => false,
+                    });
+                records.then(|| path.segments.last().unwrap().ident.to_string())
+            })
+            .collect();
+
+        let (mut seen, mut missing) = (0, Vec::new());
+        for item in &items {
+            let syn::Item::Trait(item) = item else {
+                continue;
+            };
+            let name = item.ident.to_string();
+            // The prelude's `Row` is the derive and its `Stored` a struct.
+            if !in_prelude(&name) || ["Row", "Stored"].contains(&name.as_str()) {
+                continue;
+            }
+            let on_records = of_records(&name)
+                || bound_names(&item.supertraits).any(|b| of_records(&b))
+                || blanket.contains(&name)
+                || generated(&name);
+            if !on_records {
+                continue;
+            }
+            for inner in &item.items {
+                let syn::TraitItem::Fn(method) = inner else {
+                    assert!(
+                        !matches!(inner, syn::TraitItem::Macro(_)),
+                        "`{name}` writes methods with a macro this test does not see"
+                    );
+                    continue;
+                };
+                let method_name = method.sig.ident.unraw().to_string();
+                if method.sig.receiver().is_none() || method_name.starts_with("__") {
+                    continue;
+                }
+                seen += 1;
+                if !dangerous_name(&method_name) {
+                    missing.push(format!("{name}::{method_name}"));
+                }
+            }
+        }
+        assert!(seen > 60, "found only {seen} methods of a record");
+        assert!(
+            missing.is_empty(),
+            "add these to RECORD_METHODS: {missing:?}"
+        );
+    }
+
+    /// Each kind of association refuses a name of the record's, and so does an attachment, whose
+    /// accessor is on the record itself.
+    #[test]
+    fn a_dangerous_association_name_is_refused() {
+        let refused = |attribute: &str, field: &str| {
+            let item = format!(
+                "{attribute} pub struct Post {{ pub id: Id<Post>, pub owner_id: Id<Owner>, {field} }}"
+            );
+            let args = "crate = loco_rs::orm".parse().unwrap();
+            model_impl(args, item.parse().unwrap())
+                .unwrap_err()
+                .to_string()
+        };
+        for name in ["destroy", "valid", "save", "errors", "clone", "r#destroy"] {
+            for attribute in [
+                format!("#[has_many({name}: Comment)]"),
+                format!("#[has_one({name}: Comment)]"),
+                format!("#[belongs_to({name}: Owner, foreign_key = owner_id)]"),
+                format!("#[has_and_belongs_to_many({name}: Tag)]"),
+                format!("#[has_one_attached({name})]"),
+                format!("#[has_many_attached({name})]"),
+            ] {
+                let error = refused(&attribute, "");
+                assert!(error.contains("model verb"), "{attribute}: {error}");
+            }
+            let error = refused("", &format!("#[polymorphic(Owner)] pub {name}: Morph"));
+            assert!(error.contains("model verb"), "{name}: {error}");
+        }
+    }
+
     /// A generated function that is not `#[inline]` is a root of the model's crate: it is compiled
     /// on every build, called or not.
     #[test]
@@ -694,6 +941,88 @@ mod tests {
         }
     }
 
+    /// A model may be called `Option` or `String`: generated code names the types of `std` in full.
+    #[test]
+    fn no_generated_code_uses_a_bare_name_of_the_prelude() {
+        fn check(tokens: Tokens, out: &str) {
+            use proc_macro2::TokenTree;
+            const TYPES: [&str; 22] = [
+                "Option",
+                "Result",
+                "String",
+                "Vec",
+                "Box",
+                "Into",
+                "From",
+                "Default",
+                "Clone",
+                "Copy",
+                "Debug",
+                "PartialEq",
+                "Eq",
+                "Iterator",
+                "IntoIterator",
+                "Send",
+                "Sync",
+                "ToString",
+                "ToOwned",
+                "Fn",
+                "FnOnce",
+                "FnMut",
+            ];
+            let mut before = [String::new(), String::new()];
+            for token in tokens {
+                if let TokenTree::Ident(ident) = &token {
+                    let bare = before[1] != ":" || before[0] != ":";
+                    assert!(
+                        !(bare && TYPES.contains(&ident.to_string().as_str())),
+                        "a bare `{ident}` in {out}"
+                    );
+                }
+                if let TokenTree::Group(group) = &token
+                    && before[1] != "#"
+                {
+                    check(group.stream(), out);
+                }
+                before.swap(0, 1);
+                before[1] = token.to_string();
+            }
+        }
+        let full = |item: &str| {
+            item.replace("Option<", "::core::option::Option<")
+                .replace("String", "::std::string::String")
+        };
+        let mut outs = Vec::new();
+        for (args, item) in [
+            ("", POST),
+            ("params, callbacks, timestamps, to_param = title", RICH),
+            (
+                "strict_loading_by_default",
+                "#[has_and_belongs_to_many(tags: Tag)] pub struct Post { pub id: Id<Post>, \
+                 #[polymorphic(Page, Shop)] pub place: Option<PostPlace>, #[encrypts] pub pin: String }",
+            ),
+        ] {
+            outs.push(expand(args, &full(item)));
+        }
+        for args in ["", "text", "native = \"status\""] {
+            let status = "pub enum Status { Draft, Live }".parse().unwrap();
+            outs.push(
+                db_enum_impl(args.parse().unwrap(), status)
+                    .unwrap()
+                    .to_string(),
+            );
+        }
+        let line = full("pub struct Line { pub title: String, pub n: Option<i32> }");
+        outs.push(
+            row::derive_row_impl(line.parse().unwrap())
+                .unwrap()
+                .to_string(),
+        );
+        for out in &outs {
+            check(out.parse().unwrap(), out);
+        }
+    }
+
     /// Wrapping the finders is part of the one expansion. An attribute left in the output sends the
     /// block through the compiler and back once more for every model, on every build.
     #[test]
@@ -739,6 +1068,343 @@ mod tests {
         .to_string();
         assert!(!out.contains("loco_orm"), "{out}");
         assert!(out.contains("my_reexport :: orm :: raw :: FromRow"));
+    }
+
+    /// What `#[model(args)]` makes of `item`, or its error.
+    fn made(args: &str, item: &str) -> std::result::Result<String, String> {
+        let args: Tokens = args.parse().unwrap();
+        let item: Tokens = item.parse().unwrap();
+        model_impl(args, item)
+            .map(|out| out.to_string())
+            .map_err(|error| error.to_string())
+    }
+
+    /// An option that changes nothing in what is generated does nothing: it must be refused.
+    #[test]
+    fn every_option_does_something_or_is_refused() {
+        let used = |what: &str, without: (&str, &str), with: (&str, &str)| {
+            let base = made(without.0, without.1).unwrap_or_else(|e| panic!("{what}: {e}"));
+            if let Ok(out) = made(with.0, with.1) {
+                assert_ne!(base, out, "{what} is accepted and does nothing");
+            }
+        };
+        let item = "#[belongs_to(owner: Owner)] pub struct Post { pub id: Id<Post>, \
+            pub shop_id: Id<Shop>, pub title: String, pub kind: Kind, pub created_at: Timestamp }";
+        for option in [
+            "table_name = \"x\"",
+            "database = \"x\"",
+            "table_prefix = \"x\"",
+            "table_suffix = \"x\"",
+            "singular",
+            "view",
+            "sti(column = kind)",
+            "sti(column = kind, kinds = [Kind::A])",
+            "callbacks",
+            "inspect",
+            "wire",
+            "enumerate_columns",
+            "select_star",
+            "alias_attribute(name = \"title\")",
+            "cache_versioning",
+            "collection_cache_versioning",
+            "cache_timestamp_format = number",
+            "ignored_columns",
+            "ignored_columns = [\"x\"]",
+            "cache_key = \"x\"",
+            "param_delimiter = \"_\"",
+            "model_name = \"X\"",
+            "to_param = title",
+            "crate = x::y",
+            "params",
+            "join_hooks",
+            "destroy_async_batch_size = 10",
+            "strict_loading_mode = \"n_plus_one_only\"",
+            "strict_loading_by_default",
+            "lock_optimistically = false",
+            "filter_attributes",
+            "filter_attributes = [X]",
+            "default_scope = f",
+            "default_scope_all_queries = f",
+            "default_load = [owner]",
+            "default_eager_load = [owner]",
+            "timestamps",
+            "record_timestamps = false",
+            "implicit_order_column = [title]",
+            "implicit_order_column = [title, none]",
+            "primary_key = none",
+            "primary_key = (shop_id, id)",
+            "query_constraints = (shop_id, id)",
+            "contexts = [publish]",
+            "validate = f",
+            "validate(with = f, on = create)",
+        ] {
+            used(option, ("", item), (option, item));
+        }
+        for (base, option) in [
+            ("primary_key = none", "join_hooks"),
+            (
+                "strict_loading_by_default",
+                "strict_loading_mode = \"n_plus_one_only\"",
+            ),
+            ("table_name = \"x\"", "table_prefix = \"y\""),
+            ("table_name = \"x\"", "table_suffix = \"y\""),
+            ("table_name = \"x\"", "singular"),
+            ("table_name = \"x\"", "table_name = \"x\""),
+        ] {
+            let item = "pub struct Post { pub post_id: Id<Post>, pub title: String }";
+            let keyed = item.replace("post_id", "id");
+            let item = if base == "primary_key = none" {
+                item
+            } else {
+                &keyed
+            };
+            used(option, (base, item), (&format!("{base}, {option}"), item));
+        }
+        let field = |attrs: &str, ty: &str| {
+            format!("pub struct Post {{ pub id: Id<Post>, {attrs} pub f: {ty} }}")
+        };
+        for ty in ["Option<String>", "Decimal", "Option<Timestamp>"] {
+            for option in [
+                "#[column(default)]",
+                "#[column(default_function)]",
+                "#[column(stored(a, b))]",
+                "#[column(readonly)]",
+                "#[column(generated)]",
+                "#[column(generate)]",
+                "#[column(generate = f)]",
+                "#[column(normalize = f)]",
+                "#[column(apply_to_nil)]",
+                "#[column(secure_password)]",
+                "#[column(secure_token)]",
+                "#[column(initial = f)]",
+                "#[column(precision = 3)]",
+                "#[column(name = \"g\")]",
+                "#[column(char = 3)]",
+                "#[column(char(3))]",
+                "#[column(max_len = 3)]",
+                "#[column(decimal(5, 2))]",
+                "#[column(decimal(5))]",
+                "#[transient]",
+                "#[transient(decimal)]",
+                "#[timestamp(created)]",
+                "#[timestamp(none)]",
+                "#[lock_version]",
+                "#[soft_delete]",
+                "#[param(skip)]",
+                "#[param(anything)]",
+            ] {
+                used(
+                    option,
+                    ("params", &field("", ty)),
+                    ("params", &field(option, ty)),
+                );
+            }
+        }
+        for (ty, base, option) in [
+            (
+                "Option<String>",
+                "#[column(normalize = f)]",
+                "#[column(normalize = f, apply_to_nil)]",
+            ),
+            (
+                "String",
+                "#[column(secure_password)]",
+                "#[column(secure_password(cost = 5))]",
+            ),
+            (
+                "String",
+                "#[column(secure_token)]",
+                "#[column(secure_token(initialize))]",
+            ),
+            (
+                "String",
+                "#[column(name = \"a\")]",
+                "#[column(name = \"b\", name = \"a\")]",
+            ),
+            (
+                "String",
+                "#[column(default)]",
+                "#[column(default)] #[column(default)]",
+            ),
+            ("i32", "#[lock_version]", "#[lock_version(x)]"),
+            ("Option<Timestamp>", "#[soft_delete]", "#[soft_delete(x)]"),
+            ("String", "#[transient]", "#[transient = 3]"),
+            (
+                "String",
+                "#[transient]",
+                "#[transient] #[column(initial = f)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, touch)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, no_from)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, scope = f)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, id_text)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, required)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, dependent = delete)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, foreign_type = x)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, counter_cache = x)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B)] #[column(default)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B)] #[column(readonly)]",
+            ),
+        ] {
+            used(
+                option,
+                ("params", &field(base, ty)),
+                ("params", &field(option, ty)),
+            );
+        }
+        for option in [
+            "default",
+            "default_function",
+            "stored(a)",
+            "readonly",
+            "generated",
+            "generate = f",
+            "normalize = f",
+            "secure_token",
+            "precision = 3",
+            "char = 3",
+            "decimal(5, 2)",
+        ] {
+            let option = format!("#[transient] #[column({option})]");
+            assert!(made("", &field(&option, "String")).is_err(), "{option}");
+        }
+        let auto = "pub struct Post { #[primary_key(auto)] pub no: Id<Post> }";
+        assert!(made("", auto).is_err());
+        for kind in [
+            "belongs_to(others: Other",
+            "has_one(others: Other",
+            "has_many(others: Other",
+            "has_and_belongs_to_many(others: Other",
+            "has_many(others: Other, through = links",
+            "has_one(others: Other, through = links",
+            "has_many(others: Other, as = owner",
+        ] {
+            let relation = |option: &str| {
+                format!(
+                    "#[has_many(links: Link)] #[{kind}{option})] pub struct Post {{ \
+                     pub id: Id<Post>, pub others_id: Id<Other>, pub x: i64, pub y: i64 }}"
+                )
+            };
+            for option in [
+                "disable_joins",
+                "default = f",
+                "optional",
+                "required",
+                "strict_loading",
+                "strict_loading = false",
+                "readonly",
+                "deprecated",
+                "touch",
+                "touch = x",
+                "foreign_key = x",
+                "primary_key = x",
+                "scope = f",
+                "scope_with = f",
+                "scope_on = f",
+                "source = x",
+                "source_type = X",
+                "foreign_type = x",
+                "dependent = delete",
+                "dependent = nullify",
+                "dependent = destroy_async",
+                "autosave",
+                "validate",
+                "validate = false",
+                "presence",
+                "size(min = 1)",
+                "nested",
+                "before_add = f",
+                "after_remove = f",
+                "counter_cache",
+                "counter_cache = x",
+                "inverse_of = x",
+            ] {
+                let with = relation(&format!(", {option}"));
+                used(
+                    &format!("{kind}, {option})"),
+                    ("params", &relation("")),
+                    ("params", &with),
+                );
+            }
+            for option in ["allow_destroy", "index_errors", "reject_empty", "limit = 3"] {
+                let with = relation(&format!(", nested({option})"));
+                let without = relation(", nested");
+                if made("params", &without).is_ok() {
+                    used(
+                        &format!("{kind}, nested({option}))"),
+                        ("params", &without),
+                        ("params", &with),
+                    );
+                }
+            }
+        }
+    }
+
+    /// Where an option would do nothing, the error names what does.
+    #[test]
+    fn a_refused_option_says_what_to_write() {
+        for (args, item, says) in [
+            ("", "pub struct A1 { pub id: Id<A1>, #[column(max_len = 3)] pub f: String }", "limit(n)"),
+            ("", "pub struct A1 { pub id: Id<A1>, #[column(char(8))] pub f: String }", "`char = 8`"),
+            ("", "pub struct A1 { pub id: Id<A1>, #[timestamp(none)] pub f: Timestamp }", "needs no"),
+            ("", "pub struct A1 { pub id: Id<A1>, #[column(apply_to_nil)] pub f: String }", "normalize"),
+            ("join_hooks", "pub struct A1 { pub id: Id<A1> }", "`callbacks`"),
+            ("singular, table_name = \"x\"", "pub struct A1 { pub id: Id<A1> }", "as written"),
+            ("", "#[has_one(b: B1, nested(limit = 2))] pub struct A1 { pub id: Id<A1> }", "takes one"),
+            ("", "#[has_many(b: B1, as = c, inverse_of = d)] pub struct A1 { pub id: Id<A1> }", "`as`"),
+            ("", "#[belongs_to(b: B1, optional)] pub struct A1 { pub id: Id<A1>, pub b_id: Id<B1> }", "Option"),
+            ("", "pub struct A1 { pub id: Id<A1>, #[validate(length(minimum = 1, too_long = \"x\"))] pub f: String }", "does not have"),
+            ("", "pub struct A1 { pub id: Id<A1>, #[validate(length(maximum = 1, too_long = \"x\", message = \"y\"))] pub f: String }", "`message`"),
+        ] {
+            let error = made(args, item).unwrap_err();
+            assert!(error.contains(says), "{item}: {error}");
+        }
+    }
+
+    /// `belongs_to(.., default = f)` fills the key the relation has, named or not.
+    #[test]
+    fn a_default_parent_fills_the_key_of_any_name() {
+        let out = expand("", "#[belongs_to(owner: Owner, default = first_owner)] pub struct Post { pub id: Id<Post> }");
+        assert!(out.contains("first_owner (& * __d"), "{out}");
     }
 
     #[test]

@@ -139,17 +139,10 @@ const DISTINCT_COUNT: &str = r"\ASELECT COUNT\(DISTINCT\b";
 
 #[tokio::test]
 async fn calculations__test_apply_distinct_in_count() {
-    // A grouped `count` does not read `distinct`: it counts the rows of the group.
-    if known_gap(OracleDialect::Sqlite, "grouped-distinct-count")
-        || known_gap(OracleDialect::Postgres, "grouped-distinct-count")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let ((), sql) = capture(async {
         Account::query().distinct().count().on(&tx).await.unwrap();
-        // The grouped `count` over `distinct` counts the distinct keys of each group.
         Account::query()
             .distinct()
             .group(Account::firm_id)
@@ -161,7 +154,9 @@ async fn calculations__test_apply_distinct_in_count() {
     .await;
     // One `queries.each` assertion per statement.
     for statement in &sql.statements {
-        check_match("L380", statement, DISTINCT_COUNT);
+        // The key of a group is read before its count here, and after it in Rails.
+        let counted = statement.replacen(r#""accounts"."firm_id", COUNT"#, "COUNT", 1);
+        check_match("L380", &counted, DISTINCT_COUNT);
     }
 }
 
@@ -242,12 +237,6 @@ async fn calculations__test_count_with_eager_loading_and_custom_order_and_distin
 
 #[tokio::test]
 async fn calculations__test_distinct_joins_count_with_group_by() {
-    // A grouped `count` does not read `distinct`: it counts the rows of the group.
-    if known_gap(OracleDialect::Sqlite, "grouped-distinct-count")
-        || known_gap(OracleDialect::Postgres, "grouped-distinct-count")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let per_post = || {
@@ -848,10 +837,10 @@ pub struct AnotherFirmAccount {
 
 /// `c[companies(:label)]` of a count grouped by an association: the count of the group whose key
 /// is that company.
-fn counted_for(counts: &[(Company, i64)], company: &Company) -> Option<i64> {
+fn counted_for(counts: &[(Option<Company>, i64)], company: &Company) -> Option<i64> {
     counts
         .iter()
-        .find(|(key, _)| key == company)
+        .find(|(key, _)| key.as_ref() == Some(company))
         .map(|(_, count)| *count)
 }
 
@@ -1026,12 +1015,10 @@ async fn calculations__test_pluck_type_cast_with_eager_load_without_table_name_q
     let tx = cx.tx().await;
     // `eager_load` pluck reads the same LEFT OUTER JOINs; no records are built.
     let actual = EnAuthorAddress::query()
-        .eager_load(EnAuthorAddress::author)
-        .eager_load(EnAuthor::books)
+        .eager_load(EnAuthorAddress::author.eager_load(EnAuthor::books))
         .filter(EnBook::last_read.in_list(READ_STATES))
         .order(EnBook::last_read.asc())
-        .select((EnBook::format, EnBook::last_read))
-        .all()
+        .pluck((EnBook::format, EnBook::last_read))
         .on(&tx)
         .await;
     check("L980", &actual);

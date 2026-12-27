@@ -383,25 +383,16 @@ async fn migrator__test_migrator_db_has_no_schema_migrations_table() {
     check("L478", &m.catalog().table_exists("schema_migrations").await);
 }
 
-/// `migrator.forward(steps)`: the next `steps` migrations. `down` counts steps, `up_to` takes the
-/// version to reach, and counting on from the current one fails where none are left.
-pub(crate) async fn forward(migrator: &Migrator<'_>, steps: i64) {
-    let current = mig::current_version(migrator)
-        .await
-        .unwrap_or_else(|e| panic!("current_version: {e}"));
+/// `migrator.forward(steps)`.
+pub(crate) async fn forward(migrator: &Migrator<'_>, steps: u32) {
     migrator
-        .up_to(current + steps)
+        .forward(steps)
         .await
-        .unwrap_or_else(|e| panic!("up_to: {e}"));
+        .unwrap_or_else(|e| panic!("forward: {e}"));
 }
 
 #[tokio::test]
 async fn migrator__test_migrator_forward() {
-    if known_gap(Dialect::Sqlite, "migrator-forward")
-        || known_gap(Dialect::Postgres, "migrator-forward")
-    {
-        return;
-    }
     let m = Mig::new().await;
     let migrator = Migrator::new(m.db(), sensors(3));
     migrator

@@ -6,7 +6,7 @@
 use loco_orm::raw;
 use loco_orm_conformance::ar::tx::{arm, Plan, TxTopic};
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::{check_passes, known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::{check_held, check_passes};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::CpkBook;
 
@@ -112,11 +112,11 @@ async fn transactions__test_restore_active_record_state_for_all_records_in_a_tra
         first.clone().change().update().on(sp).await.unwrap();
         second.clone().destroy().on(sp).await.unwrap();
         check("L1111", &Topic::find(saved[0].id).on(sp).await.is_ok());
-        check("L1112", &saved[0].id);
+        check_held("L1112", &["refute_nil"], *saved[0].id.get() > 0);
         check("L1113", &Topic::find(saved[1].id).on(sp).await.is_ok());
-        check("L1114", &saved[1].id);
+        check_held("L1114", &["refute_nil"], *saved[1].id.get() > 0);
         check("L1115", &Topic::find(saved[2].id).on(sp).await.is_ok());
-        check("L1116", &saved[2].id);
+        check_held("L1116", &["refute_nil"], *saved[2].id.get() > 0);
         check("L1117", &Topic::find(first.id).on(sp).await.is_ok());
         check("L1118", &first.id);
         check("L1119", &Topic::find(second.id).on(sp).await.is_err());
@@ -240,20 +240,13 @@ async fn transactions__test_restore_composite_id_after_rollback() {
 
 #[tokio::test]
 async fn transactions__test_checking_in_connection_reenables_lazy_transactions() {
-    // `Db::raw_connection` switches lazy transactions off for the whole pool, and giving the
-    // connection back does not switch them on again.
-    if known_gap(OracleDialect::Sqlite, "raw-connection-lazy-again")
-        || known_gap(OracleDialect::Postgres, "raw-connection-lazy-again")
-    {
-        return;
-    }
     let cx = Cx::isolated_file(FIXTURES).await;
-    drop(cx.db().raw_connection());
+    let conn = cx.db().acquire().await.unwrap();
+    conn.raw_connection().await.unwrap();
+    drop(conn);
+    let conn = cx.db().acquire().await.unwrap();
     let ((), sql, control) = loco_orm_conformance::sql::capture_counted(async {
-        cx.db()
-            .transaction(async |_| Ok::<_, Error>(()))
-            .await
-            .unwrap();
+        conn.transaction(async |_| Ok(())).await.unwrap();
     })
     .await;
     // Rails counts `BEGIN` and `COMMIT` too.

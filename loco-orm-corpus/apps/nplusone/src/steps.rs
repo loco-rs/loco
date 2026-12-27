@@ -141,7 +141,11 @@ async fn s08(_db: &Db) -> Value {
         .await
         .unwrap()
         .strict_loading_n_plus_one();
-    let author = book.related(Book::author).sole().await.map(|a| a.name);
+    let author = book
+        .related(Book::author)
+        .sole()
+        .await
+        .map(|a| a.name.clone());
     let reviews = book.related(Book::reviews).all().await.unwrap();
     let child = outcome(reviews[0].related(Review::book).sole().await);
     json!({"strict?": book.is_strict_loading(), "author": author.ok(), "reviews": reviews.len(),

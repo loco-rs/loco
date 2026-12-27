@@ -150,11 +150,19 @@ impl PgKind {
 }
 
 /// [`type_name`] of a type named in a model, kept once per name.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pg` exports what is `pub` here"
+)]
 pub(crate) fn type_cast(name: &'static str) -> &'static str {
     interned(name, false)
 }
 
 /// The array type of [`type_cast`].
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pg` exports what is `pub` here"
+)]
 pub(crate) fn array_of(name: &'static str) -> &'static str {
     interned(name, true)
 }
@@ -171,6 +179,10 @@ fn interned(name: &'static str, array: bool) -> &'static str {
 /// `app.Mood` is `"app"."Mood"`. The parts PostgreSQL writes after a name stay outside the
 /// quotes (`zip[]`, `geometry(Point,4326)`), a part already in quotes is not quoted again, and
 /// the types SQL spells with keywords (`character varying(20)`) are written as they are.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pg` exports what is `pub` here"
+)]
 pub(crate) fn type_name(name: &str) -> String {
     let mut base = name.trim_end();
     while let Some((head, size)) = base.strip_suffix(']').and_then(|b| b.rsplit_once('[')) {
@@ -364,6 +376,10 @@ trait PgLiteral: Sized {
 
 /// The bind of a column of this kind whose literal default is `text`; `None` when the text is no value of the kind.
 /// A time without an offset is a wall time in `zone`.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pg` exports what is `pub` here"
+)]
 pub(crate) fn literal_bind(kind: PgKind, text: &str, zone: DefaultTimezone) -> Option<Bind> {
     /// The text a bind of the same value has, so that the two are equal.
     fn canonical<T: PgLiteral + SqlType>(text: &str) -> Option<String> {
@@ -883,17 +899,19 @@ pub struct Money(pub Decimal);
 
 impl Money {
     /// Rails' `OID::Money#cast` over a string: `$`, `,` or `.` thousands separators, either decimal
-    /// mark, a leading `-` or surrounding parentheses for a negative amount. Anything else casts
-    /// to zero, as `BigDecimal#to_d` does. Linear in the input (no regular expression).
+    /// mark, a leading `-` or surrounding parentheses for a negative amount. In any other text it is the
+    /// number the text starts with (`"12abc"` is 12), or zero, as in `String#to_d`. An amount past what a
+    /// [`Decimal`] holds is its limit, which no `money` column takes. Linear in the input (no regular
+    /// expression).
     #[must_use]
     pub fn cast(input: &str) -> Self {
-        let t = input.trim();
-        let (neg_paren, t) = match t.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
-            Some(inner) => (true, inner),
-            None => (false, t),
+        // Ruby's `$` matches before a final newline.
+        let line = input.strip_suffix('\n').unwrap_or(input);
+        let text = match line.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
+            Some(inner) if !inner.is_empty() => format!("-{inner}"),
+            _ => line.to_owned(),
         };
-        let (neg_sign, rest) = t.strip_prefix('-').map_or((false, t), |r| (true, r));
-        let neg = neg_paren || neg_sign;
+        let rest = text.strip_prefix('-').unwrap_or(&text);
         // `\D*[\d<group>]+<mark>\d{2}` with the group and mark characters swapped between forms.
         let shaped = |group: char, mark: char| -> bool {
             let b = rest.as_bytes();
@@ -909,31 +927,18 @@ impl Money {
             let body = head.trim_start_matches(|c: char| !c.is_ascii_digit() && c != group);
             !body.is_empty() && body.chars().all(|c| c.is_ascii_digit() || c == group)
         };
-        let digits = if shaped(',', '.') {
-            rest.chars()
-                .filter(|c| c.is_ascii_digit() || *c == '.')
-                .collect::<String>()
-        } else if shaped('.', ',') {
-            let mut seen = false;
-            rest.chars()
-                .filter(|c| c.is_ascii_digit() || *c == ',')
-                .map(|c| {
-                    if c == ',' && !seen {
-                        seen = true;
-                        '.'
-                    } else {
-                        c
-                    }
-                })
+        let kept = |mark: char| -> String {
+            text.chars()
+                .filter(|c| c.is_ascii_digit() || matches!(c, '-') || *c == mark)
                 .collect()
-        } else {
-            rest.to_owned()
         };
-        let mut amount = digits.parse::<Decimal>().unwrap_or(Decimal::ZERO);
-        if neg {
-            amount = -amount;
-        }
-        Self(amount)
+        Self(crate::validate::string_to_d(&if shaped(',', '.') {
+            kept('.')
+        } else if shaped('.', ',') {
+            kept(',').replacen(',', ".", 1)
+        } else {
+            text.clone()
+        }))
     }
 }
 
@@ -2214,6 +2219,14 @@ impl<T> Infinitable<T> {
     pub const fn is_infinite(&self) -> bool {
         !matches!(self, Self::Finite(_))
     }
+    /// The infinities as they are, a finite value changed by `finite`.
+    pub fn map<U>(self, finite: impl FnOnce(T) -> U) -> Infinitable<U> {
+        match self {
+            Self::NegInfinity => Infinitable::NegInfinity,
+            Self::Finite(v) => Infinitable::Finite(finite(v)),
+            Self::Infinity => Infinitable::Infinity,
+        }
+    }
     /// PostgreSQL text, a finite value written by `finite`.
     fn text_with(&self, finite: impl FnOnce(&T) -> String) -> String {
         match self {
@@ -2229,6 +2242,12 @@ impl<T> Infinitable<T> {
             "infinity" | "+infinity" => Some(Self::Infinity),
             _ => finite(text).map(Self::Finite),
         }
+    }
+}
+
+impl<T: crate::types::Precision> crate::types::Precision for Infinitable<T> {
+    fn truncated(self, digits: u32) -> Self {
+        self.map(|v| v.truncated(digits))
     }
 }
 
@@ -2450,6 +2469,10 @@ pub trait RangeBound: Clone + Send + Sync + 'static {
     const MULTI: PgKind;
     /// The bound as PostgreSQL text.
     fn text(&self) -> String;
+    /// [`RangeSubtype::infinity`].
+    fn infinity(&self) -> Option<bool> {
+        None
+    }
     /// A bound from its binary form.
     fn read(bytes: &[u8], index: usize) -> Result<Self>;
     /// A bound from its text form, as [`PgRange`]'s `FromStr` reads it.
@@ -2616,6 +2639,11 @@ impl RangeBound for Infinitable<Decimal> {
 pub trait RangeSubtype: crate::types::SqlType {
     /// The bound as PostgreSQL text.
     fn bound_text(&self) -> String;
+    /// `Some(true)` for positive infinity, `Some(false)` for negative infinity. A range that ends at the one or starts
+    /// at the other is written without that bound, as Rails writes `Float::INFINITY`.
+    fn infinity(&self) -> Option<bool> {
+        None
+    }
     /// A bound from its binary form.
     fn read_bound(bytes: &[u8], index: usize) -> Result<Self>;
     /// A bound from its text (range `FromStr`); `None` when the text is not a value.
@@ -2631,6 +2659,9 @@ impl RangeSubtype for f64 {
     }
     fn bound_text(&self) -> String {
         self.to_string()
+    }
+    fn infinity(&self) -> Option<bool> {
+        self.is_infinite().then_some(*self > 0.0)
     }
     fn read_bound(bytes: &[u8], index: usize) -> Result<Self> {
         Ok(Self::from_be_bytes(fixed(bytes, index, "float8 range")?))
@@ -2695,6 +2726,9 @@ impl<R: CustomRangeType> RangeBound for CustomRange<R> {
     const MULTI: PgKind = PgKind::CustomMultirange(R::MULTI_NAME);
     fn text(&self) -> String {
         self.0.bound_text()
+    }
+    fn infinity(&self) -> Option<bool> {
+        self.0.infinity()
     }
     fn read(bytes: &[u8], index: usize) -> Result<Self> {
         R::Subtype::read_bound(bytes, index).map(Self)
@@ -2799,7 +2833,18 @@ fn range_text_with<T>(range: &PgRange<T>, mut bound: impl FnMut(&mut String, &T)
 }
 
 fn range_text<T: RangeBound>(range: &PgRange<T>) -> String {
-    range_text_with(range, |out, v| quoted(out, &v.text()))
+    let open = |bound: &Bound<T>, up: bool| match bound {
+        Bound::Included(v) | Bound::Excluded(v) if v.infinity() == Some(up) => Bound::Unbounded,
+        kept => kept.clone(),
+    };
+    let write = |range: &PgRange<T>| range_text_with(range, |out, v| quoted(out, &v.text()));
+    match range {
+        PgRange::Bounded { lower, upper } => write(&PgRange::Bounded {
+            lower: open(lower, false),
+            upper: open(upper, true),
+        }),
+        PgRange::Empty => write(range),
+    }
 }
 
 fn parse_naive(text: &str) -> Option<NaiveDateTime> {
@@ -2888,11 +2933,12 @@ fn split_ranges(body: &str) -> Option<Vec<&str>> {
 impl<T: RangeBound> std::str::FromStr for PgRange<T> {
     type Err = ParseError;
 
-    /// Reads PostgreSQL range text: `[1,10)`, `(,5]`, `empty`; an empty string is the empty range
-    /// (Rails `""` casts to no range). Quoted bounds follow PostgreSQL (`["a,b","c")`).
+    /// Reads PostgreSQL range text: `[1,10)`, `(,5]`, `empty`. Quoted bounds follow PostgreSQL
+    /// (`["a,b","c")`).
     ///
     /// # Errors
-    /// The text is not a range of `T`, or its lower bound is excluded (Rails refuses `(1, 10]`
+    /// The text is not a range of `T` (a blank string is none, as on the server; for a nullable
+    /// column [`parse_blank_as_none`] reads it as `None`, as Rails does), or its lower bound is excluded (Rails refuses `(1, 10]`
     /// for the same reason: a range starts at a value it contains).
     fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
         // The shape is refused before the bounds are read, as Rails does: `(` with a bound after it.
@@ -2911,7 +2957,7 @@ impl<T: RangeBound> PgRange<T> {
     /// The range PostgreSQL's text names.
     fn read_text(s: &str) -> std::result::Result<Self, ParseError> {
         let text = s.trim();
-        if text.is_empty() || text.eq_ignore_ascii_case("empty") {
+        if text.eq_ignore_ascii_case("empty") {
             return Ok(Self::Empty);
         }
         let bad = || refused("range", s);

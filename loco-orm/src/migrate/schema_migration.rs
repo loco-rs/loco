@@ -54,8 +54,17 @@ impl SchemaMigration {
         &self.table
     }
 
-    /// `CREATE TABLE IF NOT EXISTS (version varchar NOT NULL PRIMARY KEY)`.
+    /// The tasks on `db` leave the table alone from now on, whatever its name.
+    fn note<E: Executor>(&self, db: &E) {
+        if let Some(hooks) = db.__hooks() {
+            hooks.own_tables.note_written(&self.table);
+        }
+    }
+
+    /// `CREATE TABLE IF NOT EXISTS (version varchar NOT NULL PRIMARY KEY)`. `truncate_all` and the schema dump leave
+    /// a table out that was made or written this way through the same `Db`.
     pub async fn create_table<E: Primary>(&self, db: &E) -> Result<()> {
+        self.note(db);
         raw::execute(&format!(
             "CREATE TABLE IF NOT EXISTS {} (version varchar NOT NULL PRIMARY KEY)",
             quote(&self.table)
@@ -82,6 +91,7 @@ impl SchemaMigration {
     /// Record `version` (Rails `create_version`) and return it. Recording a version twice is
     /// an error, as the primary key says.
     pub async fn create_version<E: Primary>(&self, db: &E, version: &str) -> Result<String> {
+        self.note(db);
         raw::execute(&format!(
             "INSERT INTO {} (version) VALUES ({})",
             quote(&self.table),

@@ -81,6 +81,7 @@ impl InternalMetadata {
         if !self.enabled {
             return Ok(());
         }
+        self.note(db.__hooks());
         let timestamp = if db.dialect() == Dialect::Postgres {
             "timestamp(6)"
         } else {
@@ -105,17 +106,17 @@ impl InternalMetadata {
     }
 
     /// Whether the table is there. `false` when the metadata is disabled.
-    #[allow(clippy::items_after_statements, reason = "helper by its single use")]
     pub async fn table_exists<E: Executor>(&self, db: &E) -> Result<bool> {
         self.table_exists_on(Erased::new(db)).await
     }
 
     #[boxed]
     async fn table_exists_on(&self, db: Erased<'_>) -> Result<bool> {
+        use crate::migrate::reflect::Reflect;
+
         if !self.enabled {
             return Ok(false);
         }
-        use crate::migrate::reflect::Reflect;
         db.schema().table_exists(&self.table).await
     }
 
@@ -147,11 +148,19 @@ impl InternalMetadata {
         self.set_on(Erased::new(db), key, value).await
     }
 
+    /// The tasks on the database leave the table alone from now on, whatever its name.
+    fn note(&self, hooks: Option<&std::sync::Arc<crate::exec::Hooks>>) {
+        if let Some(hooks) = hooks {
+            hooks.own_tables.note_written(&self.table);
+        }
+    }
+
     #[boxed]
     async fn set_on(&self, db: Erased<'_>, key: &str, value: &str) -> Result<()> {
         if !self.enabled {
             return Ok(());
         }
+        self.note(db.__hooks());
         let dialect = db.dialect();
         let table = quote(&self.table);
         let now = chrono::Utc::now().naive_utc();

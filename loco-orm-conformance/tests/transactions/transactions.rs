@@ -752,17 +752,6 @@ async fn transactions__test_sqlite_default_transaction_mode_is_immediate() {
 #[tokio::test]
 async fn transactions__test_transaction_rollback_with_primarykeyless_tables() {
     use loco_orm_conformance::ar::be::BeKeyless;
-    // The model has no `after_commit` here, as Rails' has: it cannot be written without a key. The
-    // rollback below passes, so add the callback when the gap is built.
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "keyless-callbacks",
-    ) || known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "keyless-callbacks",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let db = cx.db();
     loco_orm::raw::execute("DROP TABLE IF EXISTS transaction_without_primary_keys")
@@ -942,20 +931,21 @@ async fn book_count(db: &impl Executor) -> i64 {
 #[tokio::test]
 async fn transactions__test_cancellation_from_before_destroy_rollbacks_in_destroy() {
     use loco_orm_conformance::ar::be::BeDestroyTopic;
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    // `@first.destroy` outside any block: the transaction is the destroy's own.
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
     let first = BeDestroyTopic::find(Id::new(topics::FIRST))
-        .on(&tx)
+        .on(db)
         .await
         .unwrap();
-    let before = book_count(&tx).await;
-    let status = first.clone().destroy().on(&tx).await;
+    let before = book_count(db).await;
+    let status = first.clone().destroy().on(db).await;
     check("L677", &!matches!(status, Err(Error::NotDestroyed { .. })));
     BeDestroyTopic::find(Id::new(topics::FIRST))
-        .on(&tx)
+        .on(db)
         .await
         .unwrap();
-    check("L679", &(before == book_count(&tx).await));
+    check_held("L679", &["assert_equal"], before == book_count(db).await);
 }
 
 #[tokio::test]

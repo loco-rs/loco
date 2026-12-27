@@ -405,6 +405,17 @@ fn select_width(ast: &SelectAst, cleared: bool) -> usize {
     }
 }
 
+/// Whether the select's text ends in its `FROM` clause.
+const fn ends_in_from(select: &SelectAst) -> bool {
+    select.filter.is_none()
+        && select.group_by.is_empty()
+        && select.having.is_none()
+        && select.windows.is_empty()
+        && select.order.is_empty()
+        && select.limit.is_none()
+        && select.offset.is_none()
+}
+
 /// `INSERT INTO "t" ("a", "b") <select>`; `schema.t` is ONE identifier here.
 fn insert_select_into<D: SqlDialect, S: Sink>(
     table: &str,
@@ -418,12 +429,21 @@ fn insert_select_into<D: SqlDialect, S: Sink>(
     out.push(" (");
     out.idents(columns);
     out.push(") ");
-    select_into::<D, S>(select, out)?;
+    // SQLite reads an `ON` right after a `FROM` as a join's own: a `WHERE` that is always true
+    // ends it. A compound has no place for one, so it is read as a table.
+    let sqlite = ignore && D::DIALECT == Dialect::Sqlite;
+    let compound = !select.set_ops.is_empty() || redundant_wrapper_with(select, false).is_some();
+    if sqlite && compound {
+        out.push("SELECT * FROM (");
+        select_into::<D, S>(select, out)?;
+        out.push(")");
+    } else {
+        select_into::<D, S>(select, out)?;
+    }
+    if sqlite && (compound || ends_in_from(select)) {
+        out.push(" WHERE 1");
+    }
     if ignore {
-        // SQLite reads `ON` after a join as the join's own; its `WHERE true` ends the join.
-        if D::DIALECT == Dialect::Sqlite && select.filter.is_none() && !select.joins.is_empty() {
-            out.push(" WHERE 1");
-        }
         out.push(" ON CONFLICT DO NOTHING");
     }
     let width = select_width(select, false);

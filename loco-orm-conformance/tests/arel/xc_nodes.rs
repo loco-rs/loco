@@ -1,6 +1,8 @@
 //! Unit XC (sprint): `arel/nodes/*` rows whose node compiles to SQL. A node is read as the SQL it
 //! renders: the recording (`observed: node_sql`) holds Rails' text for the node an assertion compares.
 
+#![allow(deprecated, reason = "Arel's `extract(\"date\")`")]
+
 use loco_orm::sql::{extract, raw_expr, DatePart};
 use loco_orm_conformance::arel::{Named, User, UserClock};
 use loco_orm_conformance::oracle::check_node_sql;
@@ -125,8 +127,8 @@ async fn arel__nodes__bind_param__test_is_equal_to_other_bind_params_with_the_sa
 #[tokio::test]
 async fn arel__nodes__bind_param__test_is_not_equal_to_other_nodes() {
     let _cx = Cx::arel().await;
-    let none = loco_orm::raw::condition("?").bind_null();
-    let none = Sql::of(&User::filter(none).select(User::id), pg());
+    // A value that is stored as NULL is still a parameter; `bind_null` writes the word.
+    let none = bind_param(loco_orm::types::Json(None::<i64>));
     check_node_sql("L14", &none);
     let other = User::filter(loco_orm::raw::condition("NULL")).select(User::id);
     check_differs("L14#0", &none, &Sql::of(&other, pg()));

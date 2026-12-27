@@ -79,7 +79,25 @@ pub enum ColType {
     Raw(String),
 }
 
-/// Fractional-second digits of a `timestamp` / `datetime` / `time` column.
+impl ColType {
+    /// The type of an array's elements; any other type itself.
+    pub fn element(&self) -> &Self {
+        match self {
+            Self::Array(inner) => inner.element(),
+            other => other,
+        }
+    }
+
+    /// [`element`](Self::element), to change it.
+    pub fn element_mut(&mut self) -> &mut Self {
+        match self {
+            Self::Array(inner) => inner.element_mut(),
+            other => other,
+        }
+    }
+}
+
+/// Fractional-second digits of a `timestamp` / `datetime` / `time` column, or of an array of them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Precision {
     /// Six digits for timestamps (Rails' default); the database's own for `time`.
@@ -210,6 +228,21 @@ pub struct IndexDef {
     /// Set on the inverse of a conditional operation: it does nothing when the
     /// operation it reverses did nothing.
     pub undo: bool,
+    /// Removing: the name was given, so only the index of that name is meant.
+    pub named: bool,
+    /// Removing what an add made: of several indexes on the columns, the one of this name.
+    pub made: bool,
+}
+
+/// What a foreign key to remove or validate was given beside its tables and columns: the key
+/// meant has all of it. The actions and `deferrable` say so themselves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ForeignKeyGiven {
+    pub name: bool,
+    pub primary_key: bool,
+    pub validate: bool,
+    /// Its table alone (`Migration[8.0]`): the only key to that table is meant, on any column.
+    pub table_alone: bool,
 }
 
 /// A foreign key.
@@ -238,6 +271,7 @@ pub struct ForeignKeyDef {
     /// Removing: the columns were inferred, so when no key has them, the table's
     /// first key to `ref_table` is the one meant (Rails `remove_foreign_key :a, :b`).
     pub any_column: bool,
+    pub given: ForeignKeyGiven,
 }
 
 /// A named table check.
@@ -452,6 +486,11 @@ pub enum DdlOp {
     ValidateForeignKey(ForeignKeyDef),
     /// `ALTER TABLE .. VALIDATE CONSTRAINT <name>` (PostgreSQL; nothing on SQLite).
     ValidateConstraint {
+        table: String,
+        name: String,
+    },
+    /// A constraint of any kind by its name; resolved to the removal of the one the table has.
+    RemoveConstraint {
         table: String,
         name: String,
     },

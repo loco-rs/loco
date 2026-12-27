@@ -163,11 +163,6 @@ async fn core__test_pretty_print_with_overridden_attribute_for_inspect() {
 #[tokio::test]
 async fn core__test_pretty_print_overridden_by_inspect() {
     // The override is asked on a stored row only; the text of a new record is the default one.
-    if known_gap(TestDialect::Sqlite, "unsaved-inspect-override")
-        || known_gap(TestDialect::Postgres, "unsaved-inspect-override")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = inspecting::Topic::new().unsaved(&tx).await.unwrap();

@@ -157,7 +157,6 @@ pub struct PlPerson {
     pub id: Id<PlPerson>,
     pub first_name: String,
     pub primary_contact_id: Option<i64>,
-    #[column(max_len = 1)]
     pub gender: Option<String>,
     pub number1_fan_id: Option<i64>,
     #[column(default)]

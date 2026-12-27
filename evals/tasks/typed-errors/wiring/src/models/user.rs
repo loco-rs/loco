@@ -51,12 +51,18 @@ impl User {
         Self::find_by(Self::email.eq(email)).await
     }
 
-    /// Sets a new password and signs the user out everywhere.
+    /// Sets a new password and signs the user out everywhere. `None` when the
+    /// password has changed since this user was loaded: of two requests with one
+    /// reset link, only the first sets a password.
     ///
     /// # Errors
     ///
     /// When the password is not valid or the confirmation differs from it.
-    pub async fn reset_password(self, password: &str, confirmation: &str) -> orm::Result<Self> {
+    pub async fn reset_password(
+        self,
+        password: &str,
+        confirmation: &str,
+    ) -> orm::Result<Option<Self>> {
         // An empty string would leave the password as it is; none is an error.
         let password = Some(password.to_owned()).filter(|p| !p.is_empty());
         // Hashed first: the transaction would hold its connection meanwhile.
@@ -67,9 +73,15 @@ impl User {
             .hash_passwords()
             .await?;
         orm::transaction(async |_| {
+            // Locked, so that a second request waits here and then finds nothing.
+            let unchanged = Self::filter(Self::id.eq(self.id))
+                .filter(Self::password_digest.eq(self.password_digest.as_str()));
+            if unchanged.lock().first().await?.is_none() {
+                return Ok(None);
+            }
             let user = change.update().await?;
             user.sign_out_everywhere().await?;
-            Ok(user)
+            Ok(Some(user))
         })
         .await
     }

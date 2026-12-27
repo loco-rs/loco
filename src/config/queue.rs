@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use super::database::{db_connect_timeout, db_idle_timeout, db_max_conn, db_min_conn};
+#[cfg(feature = "sqlite")]
+use super::database::db_max_conn;
+use super::database::{db_connect_timeout, db_idle_timeout, db_min_conn};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(tag = "kind")]
@@ -43,7 +45,7 @@ impl QueueConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct RedisQueueConfig {
     pub uri: String,
@@ -51,7 +53,8 @@ pub struct RedisQueueConfig {
     pub dangerously_flush: bool,
 
     /// Custom queue names declaration. Useful to model priority queues.
-    /// First queue in list is more important.
+    /// The first in the list is the most important one. The default queues come
+    /// before all of them.
     pub queues: Option<Vec<String>>,
 
     #[serde(default = "num_workers")]
@@ -67,7 +70,14 @@ pub struct RedisQueueConfig {
     pub process: WorkerProcessConfig,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+/// The secrets do not show.
+impl std::fmt::Debug for RedisQueueConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "RedisQueueConfig", self)
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PostgresQueueConfig {
     pub uri: String,
@@ -78,7 +88,9 @@ pub struct PostgresQueueConfig {
     #[serde(default)]
     pub enable_logging: bool,
 
-    #[serde(default = "db_max_conn")]
+    /// The most connections of the queue's own pool, on top of the ones of the database. Workers
+    /// share them: one is in use only while a statement runs, not while a job does.
+    #[serde(default = "pg_queue_max_conn")]
     pub max_connections: u32,
 
     #[serde(default = "db_min_conn")]
@@ -113,6 +125,17 @@ pub struct PostgresQueueConfig {
     /// `NOTIFY`, which costs each one a connection. They look every `poll_interval_sec` either way.
     #[serde(default = "enable_listen_notify")]
     pub enable_listen_notify: bool,
+}
+
+/// The secrets do not show.
+impl std::fmt::Debug for PostgresQueueConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "PostgresQueueConfig", self)
+    }
+}
+
+const fn pg_queue_max_conn() -> u32 {
+    10
 }
 
 const fn enable_listen_notify() -> bool {

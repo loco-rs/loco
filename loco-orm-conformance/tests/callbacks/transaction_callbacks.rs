@@ -47,7 +47,6 @@ mod plain_blocks {
     #[model(table_name = "topics", callbacks)]
     pub struct BlockTopic {
         pub id: Id<BlockTopic>,
-        #[column(max_len = 250)]
         #[validate(presence)]
         pub title: Option<String>,
         #[timestamp(updated)]
@@ -811,7 +810,7 @@ async fn transaction_callbacks__test_after_commit_callback_should_not_rollback_s
         .as_ref()
         .is_ok_and(|t| t.title.as_deref() == Some("foo"));
     check("L428", &(kept && outcomes == ["validation"]));
-    check("L429", &first.id.get());
+    check_held("L429", &["refute_nil"], *first.id.get() > 0);
     stored.unwrap().destroy().on(db).await.unwrap();
 }
 
@@ -819,11 +818,6 @@ async fn transaction_callbacks__test_after_commit_callback_should_not_rollback_s
 /// its own copy of the row, so the record `create` returns keeps the title it had (L642).
 #[tokio::test]
 async fn transaction_callbacks__test_before_commit_update_in_same_transaction() {
-    if known_gap(OracleDialect::Sqlite, "before-commit-record-in-hand")
-        || known_gap(OracleDialect::Postgres, "before-commit-record-in-hand")
-    {
-        return;
-    }
     let cx = Cx::isolated(FIXTURES).await;
     let topic = BeBeforeCommitTopic::new()
         .create()
@@ -1194,14 +1188,14 @@ async fn transaction_callbacks__test_after_commit_callback_when_raise_should_not
     });
     let (first, second, block) = save_two_new(cx.db(), false).await;
     // The raise comes after the commit: both records stay saved, and keep their ids.
-    check("L396", &first);
-    check("L398", &second);
+    check_held("L396", &["refute_nil"], first.is_some());
+    check_held("L398", &["refute_nil"], second.is_some());
     match block {
         Err(Error::Configuration(_)) => {}
         other => panic!("the commit callback's raise is the block's error: {other:?}"),
     }
-    check("L402", &first);
-    check("L403", &second);
+    check_held("L402", &["refute_nil"], first.is_some());
+    check_held("L403", &["refute_nil"], second.is_some());
     tx::arm(Plan::default());
     let reloaded = TxTopic::find(Id::new(first.unwrap()))
         .on(cx.db())
@@ -1239,8 +1233,8 @@ async fn transaction_callbacks__test_after_rollback_callback_when_raise_should_r
         ..Plan::default()
     });
     let (first, second, block) = save_two_new(cx.db(), true).await;
-    check("L446", &first);
-    check("L448", &second);
+    check_held("L446", &["refute_nil"], first.is_some());
+    check_held("L448", &["refute_nil"], second.is_some());
     match block {
         Err(Error::Configuration(_)) => {}
         other => panic!("the rollback callback's error ends the block: {other:?}"),

@@ -3,7 +3,6 @@
 
 use loco_orm_conformance::ar::assoc::r1::{Author, Post};
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 const TOPICS: &[&str] = &["topics"];
@@ -19,25 +18,17 @@ async fn finder__test_find() {
 
 #[tokio::test]
 async fn finder__test_find_with_custom_select_excluding_id() {
-    if known_gap(OracleDialect::Sqlite, "partial-find-many") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "partial-find-many") {
-        return;
-    }
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let keys = || [4, 2, 5].map(Id::<Topic>::new);
-    // `select(:title).find(ids)`: a partial read takes no keys, so it is a filter, whose rows are in
-    // the database's order and do not hold the key that Rails adds to the select list.
-    let titles = || Topic::filter(Topic::id.in_list(keys())).select_partial(Topic::title);
+    let titles = || Topic::query().select_partial(Topic::title);
     let ids = |rows: Vec<loco_orm::Partial<Topic>>| {
         rows.iter()
             .map(|t| t.read(Topic::id).map(|id| *id.get()))
             .collect::<Vec<_>>()
     };
-    check("L64", &titles().all().on(&tx).await.map(ids));
-    let ordered = titles().order(Topic::id).all().on(&tx).await;
+    check("L64", &titles().find_many(keys()).on(&tx).await.map(ids));
+    let ordered = titles().order(Topic::id).find_many(keys()).on(&tx).await;
     check("L68", &ordered.map(ids));
 }
 

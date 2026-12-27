@@ -635,6 +635,66 @@ async fn a_disconnected_connection_comes_back() {
     }
 }
 
+/// Rails `disconnect!`: what the connection held is gone, and the next statement runs on another one.
+#[tokio::test]
+async fn a_statement_after_a_disconnect_runs_on_another_connection() {
+    let file = File::new("another");
+    let mut all = vec![ConnectOptions::new(file.url())];
+    all.extend(targets("own_hd_another").await.into_iter().skip(1));
+    for options in all {
+        let db = Db::connect_with(options.max_connections(1)).await.unwrap();
+        run(&db, "CREATE TABLE kept (id integer)").await;
+        let connection = db.acquire().await.unwrap();
+        let sent = async |sql: &'static str| raw::execute(sql).run().on(&connection).await;
+        sent("CREATE TEMPORARY TABLE mine (id integer)")
+            .await
+            .unwrap();
+        connection.disconnect().await;
+        sent("SELECT * FROM mine").await.unwrap_err();
+        sent("INSERT INTO kept VALUES (1)").await.unwrap();
+        drop(connection);
+        assert_eq!(count(&db, "kept").await, 1);
+        run(&db, "DROP TABLE kept").await;
+        db.close().await;
+    }
+}
+
+/// A connection whose `reconnect!` failed opens for the next statement, on both databases.
+#[tokio::test]
+async fn a_statement_after_a_failed_reconnect_opens_the_connection() {
+    let file = File::new("failed");
+    let mut all = vec![ConnectOptions::new(file.url())];
+    all.extend(targets("own_hd_failed").await.into_iter().skip(1));
+    for options in all {
+        let failing = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let asked = failing.clone();
+        let options = options.max_connections(1).configure_connection(move || {
+            let fail = asked.swap(false, std::sync::atomic::Ordering::SeqCst);
+            std::future::ready(if fail {
+                Err(Error::Configuration("not now".to_owned()))
+            } else {
+                Ok(())
+            })
+        });
+        let db = Db::connect_with(options).await.unwrap();
+        let connection = db.acquire().await.unwrap();
+        for _ in 0..2 {
+            connection.disconnect().await;
+            failing.store(true, std::sync::atomic::Ordering::SeqCst);
+            connection.reconnect().await.unwrap_err();
+            assert!(!connection.is_active().await);
+            raw::execute("SELECT 1")
+                .run()
+                .on(&connection)
+                .await
+                .unwrap();
+            assert!(connection.is_active().await);
+        }
+        drop(connection);
+        db.close().await;
+    }
+}
+
 /// PostgreSQL `set_session_auth`: the connection acts as another role until told otherwise. SQLite has no roles.
 #[tokio::test]
 async fn a_connection_can_act_as_another_role() {

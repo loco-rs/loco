@@ -10,7 +10,11 @@ use crate::error::{Error, Result};
 use crate::model::{ColumnInfo, Model, StaticSql};
 
 /// The constants of a model the shared helpers read.
-pub(crate) struct Facts {
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one constant of the model each"
+)]
+pub struct Facts {
     pub(crate) name: &'static str,
     pub(crate) table: &'static str,
     pub(crate) columns: &'static [ColumnInfo],
@@ -30,6 +34,7 @@ pub(crate) struct Facts {
     /// The relations a new record must have ([`Model::PRESENT_RELATIONS`], [`Model::REQUIRED_RELATIONS`]).
     pub(crate) present_relations: &'static [&'static str],
     pub(crate) required_relations: &'static [&'static str],
+    pub(crate) sized_relations: &'static [crate::write::Size],
     pub(crate) static_sql: fn() -> Option<&'static StaticSql>,
     pub(crate) type_id: TypeId,
 }
@@ -54,6 +59,7 @@ impl Facts {
             required_as: M::REQUIRED_AS,
             present_relations: M::PRESENT_RELATIONS,
             required_relations: M::REQUIRED_RELATIONS,
+            sized_relations: M::SIZED_RELATIONS,
             static_sql: M::__static_sql,
             type_id: TypeId::of::<M>(),
         }
@@ -100,6 +106,6 @@ impl Facts {
 
 /// The facts of `M`, built by the compiler.
 #[inline(always)]
-pub(crate) const fn facts<M: Model>() -> &'static Facts {
+pub const fn facts<M: Model>() -> &'static Facts {
     const { &Facts::new::<M>() }
 }

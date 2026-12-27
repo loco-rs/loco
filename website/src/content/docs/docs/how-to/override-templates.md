@@ -40,7 +40,7 @@ cargo loco generate override scaffold/frontend
 cargo loco generate override .
 ```
 
-Copied files land under `.loco-templates/` (mirroring the built-in path, e.g. `.loco-templates/scaffold/api/controller.t`) and the command prints each file it copied. If nothing matched the given path, it tells you no templates were found instead of silently no-op'ing.
+Copied files land under `.loco-templates/` (mirroring the built-in path, e.g. `.loco-templates/scaffold/api/controller.t`) and the command prints each file it copied. A copy you already have is left as it is. A path that names no template is an error, with exit status 4.
 
 ## 4. Edit your copy
 
@@ -54,11 +54,13 @@ Delete your local copy — Loco always prefers `.loco-templates/` when it exists
 rm .loco-templates/scaffold/api/controller.t
 ```
 
+`cargo loco destroy override scaffold/api/controller.t` does the same, unless you edited the copy (then add `--force`).
+
 ## Verify it
 
 ```sh
-cargo loco generate override scaffold/api/controller.t
-# edit .loco-templates/scaffold/api/controller.t
+cargo loco generate override controller/api/controller.t
+# edit .loco-templates/controller/api/controller.t
 cargo loco generate controller widgets show
 ```
 
@@ -66,4 +68,4 @@ Confirm the generated `src/controllers/widgets.rs` reflects your edited template
 
 In a template's `injections`, `at:` names a place in a Rust file: `routes` (the start of `fn draw`), `jobs`, `tasks` or `models` (the end of that `Hooks` method), `hooks` (a new method in `impl Hooks`), `migrations` (the end of the `migrations!(..)` list) or `struct <Name>`. `before:` and `after:` take a pattern for a line and work in any file.
 
-See the [Generators & field types reference](/docs/reference/generators#override) for the exact `override` CLI shape, and the [CLI reference](/docs/reference/cli#2-4-generate-subcommands) for how `override` fits among the other `generate` subcommands.
+See the [Generators & field types reference](/docs/reference/generators#override) for the exact `override` CLI shape, and the [CLI reference](/docs/reference/cli#24-generate-subcommands) for how `override` fits among the other `generate` subcommands.

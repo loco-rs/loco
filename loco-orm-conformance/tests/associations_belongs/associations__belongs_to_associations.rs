@@ -1532,9 +1532,6 @@ mod tracking {
 #[tokio::test]
 async fn associations__belongs_to_associations__test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record(
 ) {
-    if gap("cascade-child-in-memory") {
-        return;
-    }
     let cx = Cx::new(&["cpk_books", "cpk_orders"]).await;
     let tx = cx.tx().await;
     let book = CrBook::new()
@@ -1553,7 +1550,7 @@ async fn associations__belongs_to_associations__test_should_set_composite_foreig
         .on(&tx)
         .await
         .unwrap();
-    let book = book
+    let mut book = book
         .change()
         .set(CrBook::shop_id, Some(order.shop_id))
         .set(CrBook::order_id, Some(order.id))
@@ -1565,8 +1562,7 @@ async fn associations__belongs_to_associations__test_should_set_composite_foreig
     order
         .change()
         .set(CrOrder::shop_id, 3)
-        .cascade(CrOrder::book)
-        .update()
+        .update_cascading(CrOrder::book, [&mut book])
         .on(&tx)
         .await
         .unwrap();

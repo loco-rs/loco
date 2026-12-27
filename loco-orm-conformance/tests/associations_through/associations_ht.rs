@@ -1057,12 +1057,7 @@ async fn associations__has_many_through_associations__test_destroy_all_on_compos
     check_unordered("L456", &before);
     check("L456/1:refute", &before.is_empty());
     // `tag.orders.destroy_all`: the join rows of the tag are read and destroyed one by one.
-    let (removed, sql) = capture(
-        tag.assoc(CkCpkTag::orders)
-            .delete_all(loco_orm::write::Dependent::Delete)
-            .on(&tx),
-    )
-    .await;
+    let (removed, sql) = capture(tag.assoc(CkCpkTag::orders).destroy_all().on(&tx)).await;
     removed.unwrap();
     let deletes = sql
         .statements

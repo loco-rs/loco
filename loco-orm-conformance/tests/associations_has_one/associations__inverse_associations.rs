@@ -16,7 +16,7 @@ use loco_orm_conformance::ar::assoc::i1::{
 };
 use loco_orm_conformance::ar::assoc::t1::Sponsor as T1Sponsor;
 use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
-use loco_orm_conformance::oracle::{known_gap, Dialect};
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 /// A reflection of a `Cpk::` model: the conformance models are `Cr*`, Rails' are `Cpk::*`.
@@ -691,11 +691,6 @@ fn human_of(found: &[HeldInterest], interest: &Interest) -> serde_json::Value {
 
 #[tokio::test]
 async fn associations__inverse_associations__test_or_does_not_set_inverse_when_incorrect() {
-    if known_gap(Dialect::Sqlite, "inverse-seed-unchecked-key")
-        || known_gap(Dialect::Postgres, "inverse-seed-unchecked-key")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (interest, wrong) = interest_and_wrong_human(&tx).await;
@@ -718,11 +713,6 @@ async fn associations__inverse_associations__test_or_does_not_set_inverse_when_i
 
 #[tokio::test]
 async fn associations__inverse_associations__test_unscope_does_not_set_inverse_when_incorrect() {
-    if known_gap(Dialect::Sqlite, "inverse-seed-unchecked-key")
-        || known_gap(Dialect::Postgres, "inverse-seed-unchecked-key")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (interest, wrong) = interest_and_wrong_human(&tx).await;

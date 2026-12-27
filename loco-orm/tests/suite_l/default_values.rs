@@ -144,9 +144,9 @@ async fn a_new_record_holds_the_literal_default_of_every_plain_type() {
         assert_eq!(draft.get(Plain::blank), None);
 
         // The same from a schema cache read back from its dump.
-        let dump = db.dump_schema_cache();
+        let dump = db.dump_schema_cache().await.unwrap();
         db.clear_schema_cache();
-        db.load_schema_cache(&dump).unwrap();
+        db.load_schema_cache(&dump).await.unwrap();
         let draft = Plain::new().unsaved(db).await.unwrap();
         assert_eq!(draft.get(Plain::data), Some(vec![0x00, 0xff, 0x80]));
         assert_eq!(draft.get(Plain::fixed_date), Date::from_ymd_opt(2004, 1, 1));

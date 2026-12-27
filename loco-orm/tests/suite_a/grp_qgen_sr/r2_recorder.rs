@@ -193,7 +193,7 @@ fn timestamps_sql() {
         plan(add, Dialect::Postgres),
         // One statement, as Rails' bulk `add_timestamps`.
         [
-            r#"ALTER TABLE "comments" ADD COLUMN "created_at" timestamp(6) with time zone, ADD COLUMN "updated_at" timestamp(6) with time zone"#,
+            r#"ALTER TABLE "comments" ADD COLUMN "created_at" timestamp(6), ADD COLUMN "updated_at" timestamp(6)"#,
         ]
     );
     assert_eq!(
@@ -209,7 +209,7 @@ fn timestamps_record_one_operation() {
         panic!("{ops:?}");
     };
     assert_eq!(spec.table, "comments");
-    assert_eq!(spec.created_at.ty, ColumnType::Timestamp);
+    assert_eq!(spec.created_at.ty, ColumnType::DateTime);
     assert!(!spec.created_at.null && !spec.updated_at.null);
     let ops = reverted(|s| {
         s.remove_timestamps_with("comments", |c| {
@@ -270,13 +270,13 @@ fn morph_sql() {
         [
             r#"ALTER TABLE "comments" ADD COLUMN "commentable_type" varchar NOT NULL"#,
             r#"ALTER TABLE "comments" ADD COLUMN "commentable_id" bigint NOT NULL"#,
-            r#"CREATE INDEX "index_comments_on_commentable_type_and_commentable_id" ON "comments" ("commentable_type", "commentable_id")"#,
+            r#"CREATE INDEX "index_comments_on_commentable" ON "comments" ("commentable_type", "commentable_id")"#,
         ]
     );
     assert_eq!(
         plan_down(morph, Dialect::Postgres),
         [
-            r#"DROP INDEX "index_comments_on_commentable_type_and_commentable_id""#,
+            r#"DROP INDEX "index_comments_on_commentable""#,
             r#"ALTER TABLE "comments" DROP COLUMN "commentable_id""#,
             r#"ALTER TABLE "comments" DROP COLUMN "commentable_type""#,
         ]

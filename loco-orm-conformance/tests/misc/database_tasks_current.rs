@@ -11,11 +11,6 @@ use loco_orm_conformance::oracle::{known_gap, rails_skipped, unchecked, use_clas
 use loco_orm_conformance::prelude::*;
 use std::path::PathBuf;
 
-/// Something Rails has here and loco-orm lacks: the port stops, and the report records the gap.
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
-
 const ENVS: [&str; 3] = ["development", "test", "production"];
 
 struct World {
@@ -112,9 +107,6 @@ async fn tasks__database_tasks__test_creates_current_environment_database_with_u
     }
     let _cx = Cx::new(&[]).await;
     // Rails looks at no host here: only `create_all` leaves a remote database alone.
-    if gap("current-tasks-remote-host") {
-        return;
-    }
     let names = &["primary"];
     let r = DatabaseTasks::create_current(&remote(names), "production", false).await;
     check_held("L596", &["assert"], tried_remote(&r, names));
@@ -181,9 +173,6 @@ async fn tasks__database_tasks__test_establishes_connection_for_the_given_enviro
     }
     let _cx = Cx::new(&[]).await;
     let w = world("es_connection_for_the_given_environments", false);
-    if gap("create-current-connection") {
-        return;
-    }
     DatabaseTasks::create_current(&w.configs, "development", false)
         .await
         .unwrap();
@@ -223,9 +212,6 @@ async fn tasks__database_tasks__test_creates_current_environment_database_with_u
     }
     let _cx = Cx::new(&[]).await;
     // Rails looks at no host here: only `create_all` leaves a remote database alone.
-    if gap("current-tasks-remote-host") {
-        return;
-    }
     let names = &["primary", "secondary"];
     let r = DatabaseTasks::create_current(&remote(names), "production", false).await;
     check_held("L49", &["assert"], tried_remote(&r, names));
@@ -274,9 +260,6 @@ async fn tasks__database_tasks__test_establishes_connection_for_the_given_enviro
     }
     let _cx = Cx::new(&[]).await;
     let w = world("ection_for_the_given_environments_config", true);
-    if gap("create-current-connection") {
-        return;
-    }
     DatabaseTasks::create_current(&w.configs, "development", false)
         .await
         .unwrap();
@@ -333,9 +316,6 @@ async fn tasks__database_tasks__test_drops_current_environment_database_with_url
     }
     let _cx = Cx::new(&[]).await;
     // Rails looks at no host here: only `drop_all` leaves a remote database alone.
-    if gap("current-tasks-remote-host") {
-        return;
-    }
     let names = &["primary"];
     let r = DatabaseTasks::drop_current(&remote(names), "production", false).await;
     check_held("L902", &["assert"], tried_remote(&r, names));
@@ -452,9 +432,6 @@ async fn tasks__database_tasks__test_drops_current_environment_database_with_url
     }
     let _cx = Cx::new(&[]).await;
     // Rails looks at no host here: only `drop_all` leaves a remote database alone.
-    if gap("current-tasks-remote-host") {
-        return;
-    }
     let names = &["primary", "secondary"];
     let r = DatabaseTasks::drop_current(&remote(names), "production", false).await;
     check_held("L49", &["assert"], tried_remote(&r, names));
@@ -532,8 +509,21 @@ async fn tasks__database_tasks__test_drops_testand_development_databases_when_ra
 
 // ---- purge, truncate, charset, collation, schema file ------------------------------------------
 
+const JUNK: &[u8] = b"junk";
+
 fn make_sqlite(file: &std::path::Path) {
-    std::fs::write(file, b"junk").unwrap();
+    std::fs::write(file, JUNK).unwrap();
+}
+
+/// The junk is gone and an empty database is in its place.
+async fn made_again(file: &std::path::Path) -> bool {
+    let db = Db::connect(&format!("sqlite://{}", file.display())).await;
+    let Ok(db) = db else {
+        return false;
+    };
+    let tables = db.schema().tables().await;
+    db.close().await;
+    tables.is_ok_and(|names| names.is_empty())
 }
 
 #[tokio::test]
@@ -550,28 +540,18 @@ async fn tasks__database_tasks__test_purges_current_environment_database() {
         .await
         .unwrap();
     // Only the current environment's database is dropped and made again (empty).
-    let fresh = |env: &str| {
-        w.files
-            .iter()
-            .filter(|(e, _)| *e == env)
-            .all(|(_, f)| std::fs::metadata(f).is_ok_and(|m| m.len() == 0))
-    };
     let untouched = |env: &str| {
         w.files
             .iter()
             .filter(|(e, _)| *e == env)
-            .all(|(_, f)| std::fs::metadata(f).is_ok_and(|m| m.len() == 4))
+            .all(|(_, f)| std::fs::read(f).is_ok_and(|held| held == JUNK))
     };
+    let (_, prod) = w.files.iter().find(|(e, _)| *e == "production").unwrap();
     check_held(
         "L1285",
         &["assert"],
-        fresh("production") && untouched("development") && untouched("test"),
+        made_again(prod).await && untouched("development") && untouched("test"),
     );
-    // L1290: the task leaves a connection to the environment's database established.
-    if gap("create-current-connection") {
-        return;
-    }
-    let (_, prod) = w.files.iter().find(|(e, _)| *e == "production").unwrap();
     check_held(
         "L1290",
         &["assert"],
@@ -594,11 +574,7 @@ async fn tasks__database_tasks__test_purge_all_local_configurations() {
     let all: Vec<&DbConfig> = w.configs.for_env("development", None);
     DatabaseTasks::purge_all(&all).await.unwrap();
     let dev = w.files.iter().find(|(e, _)| *e == "development").unwrap();
-    check_held(
-        "L1305",
-        &["assert"],
-        std::fs::metadata(&dev.1).is_ok_and(|m| m.len() == 0),
-    );
+    check_held("L1305", &["assert"], made_again(&dev.1).await);
 }
 
 async fn truncated(tag: &str, env: &str, expect: &[&str]) -> bool {

@@ -22,7 +22,6 @@ use crate::ast::Statement;
 use crate::error::{Dialect, Result};
 use crate::exec::{Db, Erased, Executor};
 use crate::render::quote::{ident, table as quote_table};
-use crate::render::reflect::{statement, Reflect};
 
 /// Fractional digits of a dumped `datetime` / `timestamp`: the six every such
 /// column has by default (nothing written), none at all (Rails `precision: nil`,
@@ -197,7 +196,7 @@ impl DumpOptions {
 
     /// Dump a foreign key without its name when `unnamed` answers `true` for the name
     /// (Rails `SchemaDumper.fk_ignore_pattern`). A name loco-orm derives
-    /// (`fk_<table>_<columns>`) is never dumped.
+    /// (`fk_rails_<hash>`) is never dumped.
     #[must_use]
     pub fn fk_ignore_where(
         mut self,
@@ -278,9 +277,10 @@ impl DumpOptions {
             .unwrap_or(table)
     }
 
-    fn ignored(&self, table: &str) -> bool {
-        table == "schema_migrations"
-            || table == "ar_internal_metadata"
+    /// Whether `table` is left out: one of the migrator's (`own`), or one `ignore` matches.
+    pub(super) fn ignored(&self, own: &[String], table: &str) -> bool {
+        own.iter()
+            .any(|name| name == table || name == self.strip(table))
             || self.ignore.iter().any(|skip| skip(self.strip(table)))
     }
 }
@@ -346,7 +346,18 @@ impl Db {
         if !options.versions {
             return Ok(dump);
         }
-        let versions = self.recorded_versions().await?;
+        let versions = self.recorded_versions(options).await?;
+        if versions.is_empty()
+            && let Some(table) = dump
+                .tables
+                .iter()
+                .find(|t| super::ledger::is_ledger(t.columns.iter().map(|c| c.name.as_str())))
+        {
+            return Err(super::ledger::unknown(
+                &table.name,
+                "the dump would name no migration",
+            ));
+        }
         if !versions.is_empty() || dump.tables.is_empty() {
             dump.versions = Some(versions);
         }
@@ -354,14 +365,20 @@ impl Db {
     }
 
     /// The migrations recorded as finished, oldest first.
-    async fn recorded_versions(&self) -> Result<Vec<i64>> {
+    async fn recorded_versions(&self, options: &DumpOptions) -> Result<Vec<i64>> {
         let schema = self.schema();
-        if !schema.table_exists("schema_migrations").await? {
-            return Ok(Vec::new());
+        let mut ledger = self.ledger_in_use().await?;
+        if !schema.table_exists(&ledger).await? {
+            // The names of the dump are the names of the migrator (Rails `table_name_prefix`).
+            let affixed = format!("{}{ledger}{}", options.prefix, options.suffix);
+            if affixed == ledger || !schema.table_exists(&affixed).await? {
+                return Ok(Vec::new());
+            }
+            ledger = affixed;
         }
         // A table Rails made has no `dirty`.
         let finished = if schema
-            .columns("schema_migrations")
+            .columns(&ledger)
             .await?
             .iter()
             .any(|c| c.name == "dirty")
@@ -371,7 +388,8 @@ impl Db {
             ""
         };
         let rows: Vec<(String,)> = crate::raw::query(&format!(
-            "SELECT CAST(version AS text) FROM schema_migrations{finished}"
+            "SELECT CAST(version AS text) FROM {}{finished}",
+            crate::render::ddl::quote(&ledger)
         ))
         .__in_all(self)
         .await?;
@@ -385,12 +403,13 @@ impl Db {
     }
 
     async fn dump_schemas(&self, options: &DumpOptions) -> Result<SchemaDump> {
+        let own = self.own_tables().names();
         let Some(spec) = options
             .schemas
             .clone()
             .filter(|_| self.dialect() == Dialect::Postgres)
         else {
-            let mut dump = dump_on(Erased::new(self), options, None).await?;
+            let mut dump = dump_on(Erased::new(self), options, &own, None).await?;
             dump.settle_keys();
             dump.name_unlogged();
             return Ok(dump);
@@ -423,7 +442,13 @@ impl Db {
                     crate::raw::execute(&format!("SET LOCAL search_path TO {quoted}, pg_catalog"))
                         .__in_run(tx)
                         .await?;
-                    dump_on(Erased::new(tx), options, qualify.then_some(name.as_str())).await
+                    dump_on(
+                        Erased::new(tx),
+                        options,
+                        &own,
+                        qualify.then_some(name.as_str()),
+                    )
+                    .await
                 })
                 .await?;
             if name != "public" {
@@ -448,7 +473,7 @@ impl Db {
         }
         let mut dump = match merged {
             Some(dump) => dump,
-            None => dump_on(Erased::new(self), options, None).await?,
+            None => dump_on(Erased::new(self), options, &own, None).await?,
         };
         if qualify && !options.partial {
             dump.not_dumped = self.schema().not_dumped(&names, &[]).await?;
@@ -482,13 +507,12 @@ impl Db {
         Ok(())
     }
 
-    /// The `schema_migrations` versions as the statement that restores them, newest
+    /// The versions the ledger table holds as the statement that restores them, newest
     /// first; empty when nothing is applied (Rails `dump_schema_versions`).
     #[boxed]
     pub async fn dump_schema_versions(&self) -> Result<String> {
-        let Some(sql) = statement(self.dialect(), Reflect::Versions) else {
-            return Ok(String::new());
-        };
+        let ledger = crate::render::ddl::quote(&self.ledger_in_use().await?);
+        let sql = format!("SELECT CAST(version AS text) FROM {ledger} ORDER BY version DESC");
         let rows = self
             .__fetch(Statement {
                 skip_cache: true,
@@ -507,15 +531,9 @@ impl Db {
             .map(|v| format!("({})", crate::render::quote::text(v)))
             .collect();
         Ok(format!(
-            "INSERT INTO \"schema_migrations\" (version) VALUES\n{};",
+            "INSERT INTO {ledger} (version) VALUES\n{};",
             values.join(",\n")
         ))
-    }
-
-    /// Every table name, in order (what `Reflect::Tables` lists).
-    #[boxed]
-    pub(super) async fn table_names(&self) -> Result<Vec<String>> {
-        self.schema().tables().await
     }
 }
 
@@ -531,8 +549,7 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
     if let Some(inner) = text.strip_suffix("[]") {
         // An array of a type the DSL has no element for stays the type it is.
         return match pg_type(inner, enums) {
-            DumpType::Char(_)
-            | DumpType::Enum(_)
+            DumpType::Enum(_)
             | DumpType::Pg(_)
             | DumpType::Bits(..)
             | DumpType::Other(_)
@@ -564,7 +581,8 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
                 DumpType::DateTime(frac)
             }
         }
-        t if t.starts_with("time") => DumpType::Time(digits),
+        // `time with time zone` has no column of its own.
+        t if t.starts_with("time") && !zone => DumpType::Time(digits),
         t if enums.contains(&unquote(t)) => DumpType::Enum(unquote(t)),
         _ => DumpType::Other(text.to_owned()),
     }
@@ -1219,10 +1237,12 @@ impl DumpColumn {
             | DumpType::Double
             | DumpType::Decimal(_) => self.number_call(n),
             DumpType::Date | DumpType::Time(_) | DumpType::Timestamp(_) | DumpType::DateTime(_) => {
-                self.temporal_call(n, timestamptz, tail)
+                let (method, digits) = temporal(&self.ty, dialect, timestamptz);
+                tail.push_str(&digits);
+                format!("t.{method}({n})")
             }
             DumpType::Pg(_) | DumpType::Bits(..) | DumpType::Enum(_) | DumpType::Array(_) => {
-                self.pg_call(n)
+                self.pg_call(n, dialect, timestamptz)
             }
             DumpType::Other(_) => return None,
             _ => self.text_call(n, tail),
@@ -1301,45 +1321,8 @@ impl DumpColumn {
         }
     }
 
-    /// The call of a `Date`, `Time`, `Timestamp` or `DateTime` column.
-    fn temporal_call(&self, n: &str, timestamptz: bool, tail: &mut String) -> String {
-        match &self.ty {
-            DumpType::Date => format!("t.date({n})"),
-            DumpType::Time(p) => {
-                if let Some(p) = p {
-                    let _ = write!(tail, ".precision({p})");
-                }
-                format!("t.time({n})")
-            }
-            DumpType::Timestamp(p) => {
-                if let Some(t) = p.tail() {
-                    tail.push_str(&t);
-                }
-                // `datetime_type = :timestamptz`: `t.datetime` is the zoned column (Rails dumps it
-                // as `datetime`).
-                if timestamptz {
-                    format!("t.datetime({n})")
-                } else {
-                    format!("t.timestamp({n})")
-                }
-            }
-            DumpType::DateTime(p) => {
-                if let Some(t) = p.tail() {
-                    tail.push_str(&t);
-                }
-                // ... and a column without a zone is the explicit `timestamp_naive` (Rails: `timestamp`).
-                if timestamptz {
-                    format!("t.timestamp_naive({n})")
-                } else {
-                    format!("t.datetime({n})")
-                }
-            }
-            _ => String::new(),
-        }
-    }
-
     /// The call of a PostgreSQL value, bit string, enum or array column.
-    fn pg_call(&self, n: &str) -> String {
+    fn pg_call(&self, n: &str, dialect: Dialect, timestamptz: bool) -> String {
         match &self.ty {
             DumpType::Pg(method) => format!("t.{method}({n})"),
             DumpType::Bits(varying, limit) => match (varying, limit) {
@@ -1350,12 +1333,8 @@ impl DumpColumn {
             },
             DumpType::Enum(name) => format!("t.enum_native({n}, {})", rust_str(name)),
             DumpType::Array(inner) => {
-                let element = array_element(inner);
-                if let DumpType::Decimal(Some((p, sc))) = &**inner {
-                    format!("t.array({n}, |e| {{ e.decimal({p}, {sc}); }})")
-                } else {
-                    format!("t.array({n}, |e| {{ e.{element}(); }})")
-                }
+                let element = array_element(inner, dialect, timestamptz);
+                format!("t.array({n}, |e| {{ e.{element}; }})")
             }
             _ => String::new(),
         }
@@ -1410,9 +1389,48 @@ fn collation_name(collation: &str) -> String {
     }
 }
 
-/// The DSL method of an array's element type (`text` for one it has no element for).
-const fn array_element(inner: &DumpType) -> &'static str {
+/// The method and the `.precision(..)` of a `Date`, `Time`, `Timestamp` or `DateTime` type.
+fn temporal(ty: &DumpType, dialect: Dialect, timestamptz: bool) -> (&'static str, String) {
+    match ty {
+        DumpType::Time(None) if dialect == Dialect::Postgres => {
+            // `t.time(..)` is `time(6)` there.
+            ("time", ".precision(None)".to_owned())
+        }
+        DumpType::Time(p) => (
+            "time",
+            p.map_or_else(String::new, |p| format!(".precision({p})")),
+        ),
+        // `datetime_type = :timestamptz`: `t.datetime` is the zoned column (Rails dumps it as
+        // `datetime`), and a column without a zone is `timestamp_naive` (Rails: `timestamp`).
+        DumpType::Timestamp(p) => (
+            if timestamptz { "datetime" } else { "timestamp" },
+            p.tail().unwrap_or_default(),
+        ),
+        DumpType::DateTime(p) => (
+            if timestamptz {
+                "timestamp_naive"
+            } else {
+                "datetime"
+            },
+            p.tail().unwrap_or_default(),
+        ),
+        _ => ("date", String::new()),
+    }
+}
+
+/// The DSL call of an array's element type (`text()` for one it has no element for).
+fn array_element(inner: &DumpType, dialect: Dialect, timestamptz: bool) -> String {
     match inner {
+        DumpType::Varchar(Some(limit)) => return format!("string().limit({limit})"),
+        DumpType::Char(length) => return format!("char({length})"),
+        DumpType::Decimal(Some((p, sc))) => return format!("decimal({p}, {sc})"),
+        DumpType::Date | DumpType::Time(_) | DumpType::Timestamp(_) | DumpType::DateTime(_) => {
+            let (method, digits) = temporal(inner, dialect, timestamptz);
+            return format!("{method}(){digits}");
+        }
+        _ => {}
+    }
+    let method = match inner {
         DumpType::Boolean => "boolean",
         DumpType::SmallInt => "small_integer",
         DumpType::Integer(_) => "integer",
@@ -1421,24 +1439,14 @@ const fn array_element(inner: &DumpType) -> &'static str {
         DumpType::Real => "float",
         DumpType::Float | DumpType::Double => "double",
         DumpType::Decimal(_) => "decimal_unbounded",
-        _ => array_text_element(inner),
-    }
-}
-
-/// The DSL method of a non-numeric array element type (`text` for one it has no element for).
-const fn array_text_element(inner: &DumpType) -> &'static str {
-    match inner {
         DumpType::Varchar(_) => "string",
         DumpType::Binary => "binary",
-        DumpType::Date => "date",
-        DumpType::Time(_) => "time",
-        DumpType::Timestamp(_) => "timestamp",
-        DumpType::DateTime(_) => "datetime",
         DumpType::Uuid => "uuid",
         DumpType::Json => "json",
         DumpType::Jsonb => "jsonb",
         _ => "text",
-    }
+    };
+    format!("{method}()")
 }
 
 fn render_index(i: &DbIndex) -> String {
@@ -1543,6 +1551,7 @@ const fn deferral(deferrable: bool, initially_deferred: bool) -> &'static str {
 async fn dump_on(
     exec: Erased<'_>,
     options: &DumpOptions,
+    own: &[String],
     part: Option<&str>,
 ) -> Result<SchemaDump> {
     let schema = exec.schema();
@@ -1557,20 +1566,20 @@ async fn dump_on(
             .virtual_tables()
             .await?
             .into_iter()
-            .filter(|t| !options.ignored(&t.name))
+            .filter(|t| !options.ignored(own, &t.name))
             .collect(),
         tables: schema
             .all_tables()
             .await?
             .into_iter()
-            .filter(|t| !options.ignored(&t.name))
+            .filter(|t| !options.ignored(own, &t.name))
             .collect(),
         // Views are data sources too: `only` / `ignore` filter them like tables (Rails `ignore_tables`).
         views: schema
             .view_definitions()
             .await?
             .into_iter()
-            .filter(|v| !options.ignored(&v.name))
+            .filter(|v| !options.ignored(own, &v.name))
             .collect(),
         versions: None,
         objects: Vec::new(),
@@ -1586,7 +1595,7 @@ async fn dump_on(
     if dump.dialect == Dialect::Postgres {
         dump.read_postgres_objects(exec, options, part).await?;
     } else {
-        dump.read_sqlite_objects(exec, options).await?;
+        dump.read_sqlite_objects(exec, options, own).await?;
     }
     // Names are dumped without the prefix and suffix; tables sort by their dumped name.
     for table in &mut dump.tables {
@@ -1736,7 +1745,12 @@ impl SchemaDump {
         Ok(())
     }
 
-    async fn read_sqlite_objects(&mut self, exec: Erased<'_>, options: &DumpOptions) -> Result<()> {
+    async fn read_sqlite_objects(
+        &mut self,
+        exec: Erased<'_>,
+        options: &DumpOptions,
+        own: &[String],
+    ) -> Result<()> {
         let schema = exec.schema();
         let statements = schema.sqlite_statements().await?;
         // Triggers, each with the table or view it is on.
@@ -1758,7 +1772,7 @@ impl SchemaDump {
             let start = strip_comments(sql).to_uppercase();
             if kind == "table"
                 && start.split_whitespace().nth(1) == Some("VIRTUAL")
-                && !options.ignored(name)
+                && !options.ignored(own, name)
                 && !self.virtual_tables.iter().any(|v| v.name == *name)
             {
                 self.objects.push(DumpObject {
@@ -2090,6 +2104,8 @@ impl SchemaDump {
             "use {}::migrate::prelude::*;\n\npub fn schema(s: &mut Schema) {{\n",
             self.crate_path
         );
+        // Rails' `ActiveRecord::Schema[8.1]`: the release whose defaults the lines below leave out.
+        let _ = writeln!(out, "    s.compat(Compat::{:?});", super::Compat::Current);
         if let Some(versions) = &self.versions {
             self.render_versions(versions, &mut out);
         }

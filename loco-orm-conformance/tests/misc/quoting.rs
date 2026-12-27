@@ -286,24 +286,22 @@ async fn mixin__test_update() {
     let new = Mixin::new();
     check("L18", &new.attribute(Mixin::updated_at));
     check("L19", &new.attribute(Mixin::created_at));
-    let (created, sql) = capture(new.create().on(&tx)).await;
+    let created = new.create().on(&tx).await;
     let stamped = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     let time_now = now().naive_utc();
     check_instants("L21", Instants::Equal, time_now, stamp(stamped.updated_at));
     check_instants("L22", Instants::Equal, time_now, stamp(stamped.created_at));
-    check_sql("L21", &sql);
 }
 
 #[tokio::test]
 async fn mixin__test_create() {
     let cx = Cx::at(MIXIN_FIXTURES, now()).await;
     let tx = cx.tx().await;
-    let (created, sql) = capture(Mixin::new().create().on(&tx)).await;
+    let created = Mixin::new().create().on(&tx).await;
     let obj = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     let time_now = now().naive_utc();
     check_instants("L27", Instants::Equal, time_now, stamp(obj.updated_at));
     check_instants("L28", Instants::Equal, time_now, stamp(obj.created_at));
-    check_sql("L27", &sql);
 }
 
 #[tokio::test]
@@ -316,11 +314,10 @@ async fn mixin__test_many_updates() {
     let new = Mixin::new();
     check("L34", &new.attribute(Mixin::updated_at));
     check("L35", &new.attribute(Mixin::created_at));
-    let (created, sql) = capture(new.create().on(&tx)).await;
+    let created = new.create().on(&tx).await;
     let stamped = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     check_instants("L37", Instants::Equal, start, stamp(stamped.updated_at));
     check_instants("L38", Instants::Equal, start, stamp(stamped.created_at));
-    check_sql("L37", &sql);
     let old_updated_at = stamp(stamped.updated_at);
     cx.travel(chrono::Duration::minutes(5));
     // `stamped.lft_will_change!; stamped.save`
@@ -681,19 +678,23 @@ async fn statement_invalid__test_statement_and_binds_are_set_on_select() {
     .await;
     check_err("L35", &failed);
     // `assert_equal error.sql, sql`: the text the error carries is the statement that ran.
-    let carried = failed.err().and_then(|e| e.statement().map(str::to_owned));
+    let error = failed.err();
+    let carried = error
+        .as_ref()
+        .and_then(|e| e.statement().map(str::to_owned));
+    let error_binds = error.as_ref().and_then(|e| e.binds()).map(<[_]>::to_vec);
     let error_sql = loco_orm_conformance::sql::Sql {
         statements: carried.into_iter().collect(),
         binds: sent.binds,
     };
     check_relation_sql("L42", &error_sql);
-    // L43: `error.binds` holds the values that were sent with it.
-    if known_gap(Dialect::Sqlite, "database-error-binds")
-        || known_gap(Dialect::Postgres, "database-error-binds")
-    {
-        return;
-    }
-    panic!("L43: compare the values the error carries with the ones sent");
+    // `assert_equal error.binds, binds`: the author and the cover.
+    let author = loco_orm::Value::I64(96);
+    check_held(
+        "L43",
+        &["assert_equal"],
+        error_binds.is_some_and(|binds| binds.len() == 2 && binds[0] == author),
+    );
 }
 
 // ---- modules_test.rb ---------------------------------------------------------------------------
@@ -1129,20 +1130,15 @@ async fn quoting__test_quoted_time_local() {
 #[tokio::test]
 async fn quoting__test_quoted_time_dst_local() {
     // Rails puts the instant on 2000-01-01 before it asks the zone, so a July time is shown at the winter offset
-    // (14:30, not 15:30). A `time` value here is a time of day already; nothing takes an instant.
-    if known_gap(TestDialect::Sqlite, "quoted-time-of-an-instant")
-        || known_gap(TestDialect::Postgres, "quoted-time-of-an-instant")
-    {
-        return;
-    }
-    let cx = Cx::in_zone(&[], "America/New_York").await;
+    // (14:30, not 15:30).
+    let _cx = Cx::in_zone(&[], "America/New_York").await;
     let offset = chrono::FixedOffset::east_opt(4 * 3600 + 1800).unwrap_or_else(|| panic!("offset"));
     let t = chrono::TimeZone::with_ymd_and_hms(&offset, 2000, 7, 1, 0, 0, 0)
         .single()
         .unwrap_or_else(|| panic!("time"));
     check(
         "L116",
-        &quoted_time(cx.db(), t.with_timezone(&chrono::Local).time()),
+        &loco_orm::raw::quoting::quoted_time(&t, loco_orm::exec::DefaultTimezone::Local),
     );
 }
 

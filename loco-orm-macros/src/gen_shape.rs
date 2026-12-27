@@ -501,7 +501,7 @@ impl Generator<'_> {
             #vis #shape
         };
         let plain = Struct::new(&name, &item.fields);
-        let (clone, debug) = (plain.clone(), plain.debug());
+        let (clone, debug) = (plain.clone(), plain.debug(p, model, &quote!()));
         let (default, partial_eq) = (plain.default(), plain.partial_eq());
         quote! {
             #item

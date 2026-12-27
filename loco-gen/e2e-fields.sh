@@ -10,6 +10,7 @@ set -eu -o pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="${WORK:-$(mktemp -d)}"
+mkdir -p "$WORK"
 DB="${DB:-sqlite}"
 KINDS="${KINDS:-serverside inertia clientside}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$WORK/target}"

@@ -124,18 +124,12 @@ async fn fixtures__test_create_fixtures() {
     check_held(
         "L366",
         &["assert"],
-        fixtures.table_name::<Organization>() == Some("organizations"),
+        fixtures.name::<Organization>() == Some("organizations"),
     );
 }
 
 #[tokio::test]
 async fn fixtures__test_create_symbol_fixtures() {
-    // The set is named by the table of its model (`courses`); Rails names it by its file (`collections`).
-    if known_gap(oracle::Dialect::Sqlite, "fixture-set-names")
-        || known_gap(oracle::Dialect::Postgres, "fixture-set-names")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let fixtures = loaded::<Course>("collections.yml", &tx).await;
@@ -147,7 +141,7 @@ async fn fixtures__test_create_symbol_fixtures() {
     check_held(
         "L380",
         &["assert"],
-        fixtures.table_name::<Course>() == Some("collections"),
+        fixtures.name::<Course>() == Some("collections"),
     );
 }
 
@@ -253,9 +247,6 @@ async fn reset_then_save(tx: &loco_orm::Transaction<'_>, which: usize) -> i64 {
 #[tokio::test]
 async fn fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence() {
     // `reset_pk_sequence!(table, primary_key, sequence_name)`: `reset_pk_sequence` takes the table only.
-    if known_gap(TestDialect::Postgres, "reset-named-sequence") {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     if oracle::rails_skipped() {
         return;

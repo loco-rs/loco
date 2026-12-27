@@ -454,9 +454,6 @@ async fn associations__eager__test_dont_create_temporary_active_record_instances
 #[tokio::test]
 async fn associations__eager__test_including_association_based_on_sql_condition_and_no_database_column(
 ) {
-    if gap("association-on-selected-column") {
-        return;
-    }
     use loco_orm_conformance::ar::ht::HtOwner;
     let cx = Cx::new(&["owners", "pets"]).await;
     let tx = cx.tx().await;

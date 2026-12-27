@@ -61,7 +61,7 @@ $ cargo loco db seed
 By default this reads from `db/seeds` and inserts into whatever environment you're targeting (`-e`/`--environment`, default `development`). Common flags:
 
 ```sh
-# clear all data before seeding — useful for a repeatable dev/test reset
+# drop everything and run every migration again before seeding — useful for a repeatable dev/test reset
 $ cargo loco db seed --reset
 
 # seed from a different folder (e.g. environment-specific seeds)

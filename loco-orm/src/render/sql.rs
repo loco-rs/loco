@@ -47,9 +47,51 @@ pub trait Sink {
     fn arith_inline(&self) -> bool {
         false
     }
+    /// What the next binds do for the clauses that repeat an expression ([`Repeats`]); answers what they did.
+    fn set_repeats(&mut self, _repeats: Repeats) -> Repeats {
+        Repeats::default()
+    }
     /// Set [`Sink::arith_inline`]; answers the previous value. A sink that cannot inline keeps `false`.
     fn set_arith_inline(&mut self, _on: bool) -> bool {
         false
+    }
+}
+
+/// The binds of the expressions a `DISTINCT` or grouped select may repeat in `GROUP BY`, `HAVING` or `ORDER BY`.
+/// PostgreSQL takes `coalesce(name, $1)` and `coalesce(name, $2)` for two expressions, so the repeated one
+/// is written with the placeholder of the first.
+#[derive(Default)]
+pub struct Repeats {
+    /// Where the binds written so far are kept.
+    kept: Vec<usize>,
+    /// Keep the binds that are written.
+    keep: bool,
+    /// Use a kept bind again for an equal value.
+    again: bool,
+}
+
+impl Repeats {
+    /// The clause that is written next keeps its binds, and uses those of the clauses before it.
+    pub const fn next(mut self, keep: bool) -> Self {
+        self.keep = keep;
+        self.again = true;
+        self
+    }
+
+    /// For the select list, which has nothing before it.
+    pub const fn first() -> Self {
+        Self {
+            kept: Vec::new(),
+            keep: true,
+            again: false,
+        }
+    }
+
+    /// Neither.
+    pub const fn pause(mut self) -> Self {
+        self.keep = false;
+        self.again = false;
+        self
     }
 }
 
@@ -65,6 +107,7 @@ pub struct SqlBuf<D: SqlDialect> {
     literals: bool,
     /// Integer operands of arithmetic are written as literals ([`Sink::arith_inline`]).
     arith: bool,
+    repeats: Repeats,
     _d: PhantomData<D>,
 }
 
@@ -108,6 +151,7 @@ impl<D: SqlDialect> SqlBuf<D> {
             inline: false,
             literals: false,
             arith: false,
+            repeats: Repeats::default(),
             _d: PhantomData,
         }
     }
@@ -170,6 +214,9 @@ impl<D: SqlDialect> Sink for SqlBuf<D> {
     fn set_arith_inline(&mut self, on: bool) -> bool {
         std::mem::replace(&mut self.arith, on)
     }
+    fn set_repeats(&mut self, repeats: Repeats) -> Repeats {
+        std::mem::replace(&mut self.repeats, repeats)
+    }
     fn inline_lists(&self) -> bool {
         self.inline
     }
@@ -215,6 +262,20 @@ impl<D: SqlDialect> SqlBuf<D> {
         {
             push_cast(&mut self.sql, cast, |sql| sql.push_str(&literal));
             return;
+        }
+        if self.repeats.again
+            && let Some(at) = self
+                .repeats
+                .kept
+                .iter()
+                .find(|at| self.binds.get(**at) == Some(&bind))
+        {
+            let n = at + 1;
+            push_cast(&mut self.sql, cast, |sql| D::placeholder(sql, n));
+            return;
+        }
+        if self.repeats.keep {
+            self.repeats.kept.push(self.binds.len());
         }
         // Count after the checks: a failed bind writes nothing.
         let n = self.binds.len() + 1;

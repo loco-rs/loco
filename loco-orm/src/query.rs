@@ -20,7 +20,7 @@ mod partial;
 pub use partial::{Partial, ReadAs, ReadAsAttribute};
 mod readonly;
 pub(crate) use merge::merge_terms;
-pub use merge::MergedInto;
+pub use merge::{MergedInto, MergedIntoGroup};
 pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
 mod scoping;
 mod values;
@@ -57,18 +57,20 @@ use crate::expr::{
 };
 use crate::load::{LoadSet, Preload, Relation};
 use crate::model::{Keyed, Model, Ordered, Writable};
+use crate::names::Names;
 use crate::scope::{InAgg, NoScope, Opt, Scope, Within};
 use crate::types::{Bind, Nullability, SqlType};
 use crate::write::{Changes, ManyRows, PartialRow};
 
 /// The model's columns as select expressions, in `COLUMNS` order.
 pub(crate) fn model_columns(model: &crate::facts::Facts) -> Vec<Node> {
-    TargetMeta {
-        table: model.table,
-        columns: model.columns,
-        select_star: model.select_star,
-    }
-    .columns_nodes()
+    TargetMeta::of_facts(model).columns_nodes()
+}
+
+/// [`model_columns`] as part of a wider list: each named, also for a `select_star` model, so that
+/// every column of the list has a position.
+pub(crate) fn named_columns(model: &crate::facts::Facts) -> Vec<Node> {
+    TargetMeta::of_facts(model).named_nodes()
 }
 
 /// What the preload statements read of a model, as plain data: one copy of the statement code
@@ -89,10 +91,23 @@ impl TargetMeta {
         }
     }
 
+    const fn of_facts(model: &crate::facts::Facts) -> Self {
+        Self {
+            table: model.table,
+            columns: model.columns,
+            select_star: model.select_star,
+        }
+    }
+
     pub(crate) fn columns_nodes(self) -> Vec<Node> {
         if self.select_star {
-            return vec![Node::TableStar(self.table)];
+            return vec![Node::TableStar(self.table, Some(self.columns))];
         }
+        self.named_nodes()
+    }
+
+    /// The columns, each named: what a list with other columns beside them needs.
+    pub(crate) fn named_nodes(self) -> Vec<Node> {
         self.columns
             .iter()
             .map(|c| crate::pg_func::read_node(Node::column(self.table, c.name), c.logical))
@@ -100,8 +115,6 @@ impl TargetMeta {
     }
 }
 
-/// Order by the primary key when the query has no order of its own, so that
-/// `first`, `last` and `paginate` are deterministic.
 /// Keep the model's implicit order on a query that is about to stop being one: `Select::reverse_order`
 /// reverses it when the select has no order (Rails reverses `implicit_order_column`, then the key).
 fn stash_reverse_fallback(model: &crate::facts::Facts, ast: &mut SelectAst) {
@@ -110,8 +123,11 @@ fn stash_reverse_fallback(model: &crate::facts::Facts, ast: &mut SelectAst) {
     ast.reverse_fallback = Some((model.name, probe.order));
 }
 
+/// Order by the primary key when the query has no order of its own, so that
+/// `first`, `last` and `paginate` are deterministic. The rows of an ordered `disable_joins` link
+/// have one: that of the ids, made in memory.
 pub(crate) fn default_order(model: &crate::facts::Facts, ast: &mut SelectAst) {
-    if ast.order.is_empty() {
+    if ast.order.is_empty() && !ast.disabled.as_ref().is_some_and(|d| d.memory_order) {
         // `implicit_order_column` terms first, then the key's columns not already named.
         for name in model.implicit_order {
             ast.order.push(crate::ast::OrderAst {
@@ -143,6 +159,12 @@ pub(crate) fn default_order(model: &crate::facts::Facts, ast: &mut SelectAst) {
     }
 }
 
+/// Keep the first row of `ast`: in its own order, else in the model's.
+pub(crate) fn only_first(model: &crate::facts::Facts, ast: &mut SelectAst) {
+    default_order(model, ast);
+    ast.cap(1);
+}
+
 /// The query read backwards: every ordering term reversed (NULL placement included), skipping
 /// `skip` rows, at most `n` rows. A query with a limit or offset of its own is first turned into a
 /// derived table that also returns its sort keys, so the window is the one being read backwards.
@@ -152,6 +174,11 @@ pub(crate) fn reversed_window(
     n: u64,
     skip: u64,
 ) -> SelectAst {
+    // The order of these rows is made in memory, and so is its end.
+    if let Some(disabled) = ast.disabled.as_mut().filter(|d| d.memory_order) {
+        disabled.tail = Some((n, skip));
+        return ast;
+    }
     let terms = std::mem::take(&mut ast.order);
     if ast.limit.is_none() && ast.offset.is_none() {
         match compose::reverse_all(terms) {
@@ -197,6 +224,10 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     if ast.is_empty_set() {
         return Ok(Vec::new());
     }
+    if ast.repeated().is_some() {
+        // Boxed: this rare branch would size every read's future.
+        return Box::pin(fetch_once::<M, E>(ast, db)).await;
+    }
     let listed = listed::in_table_order(&mut ast, db);
     let statement = render_shaped(&mut ast, db)?;
     let out = found(statement, ast.limit, listed, db).await?;
@@ -204,6 +235,31 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
         Some(shape) => shape.arrange(out),
         None => out,
     })
+}
+
+/// The records of a query that keeps the joins of an eager load but not its loads (a batch of
+/// one): each record once, and a window is of records.
+async fn fetch_once<M: Model, E: Executor>(mut ast: SelectAst, db: &E) -> Result<Vec<M>> {
+    let first = ast.limit == Some(1) && ast.offset.is_none();
+    if (ast.limit.is_some() || ast.offset.is_some())
+        && !first
+        && !window_ids(
+            &mut ast,
+            TargetMeta::of::<M>(),
+            &crate::exec::Erased::new(db),
+        )
+        .await?
+    {
+        return Ok(Vec::new());
+    }
+    let statement = render_shaped(&mut ast, db)?;
+    let mut out: Vec<M> = found(statement, ast.limit, listed::Listed::Built, db).await?;
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|row| {
+        row.__key_bind()
+            .is_none_or(|(_, key)| seen.insert(format!("{key:?}")))
+    });
+    Ok(out)
 }
 
 /// The rows of `ast`, each with what `loads` reads next to it.
@@ -227,8 +283,8 @@ pub(crate) async fn fetch_loaded<M: Model, L: LoadSet<M>, E: Executor>(
 pub(crate) async fn fetch_as<T, E: Executor>(
     mut ast: SelectAst,
     model: &'static str,
-    found: &dyn Fn(&Row) -> Result<T>,
-    bind: &dyn Fn(&T, &str) -> Option<crate::types::Bind>,
+    found: &(dyn Fn(&Row) -> Result<T> + Sync),
+    bind: &(dyn Fn(&T, &str) -> Option<crate::types::Bind> + Sync),
     db: &E,
 ) -> Result<Vec<T>> {
     if ast.narrowed {
@@ -241,7 +297,8 @@ pub(crate) async fn fetch_as<T, E: Executor>(
     let listed = listed::in_table_order(&mut ast, db);
     let statement = render_shaped(&mut ast, db)?;
     let rows = listed.rows(db.__fetch(statement).await?);
-    let out = rows
+    let out = Names::of_list(&ast.columns)
+        .rows(rows)?
         .into_iter()
         .map(|row| found(&row))
         .collect::<Result<Vec<T>>>()?;
@@ -294,12 +351,13 @@ pub(crate) async fn load<M: Model, E: Executor>(
     mut listed: listed::Listed,
     db: &E,
 ) -> Result<Vec<M>> {
+    let names = Names::whole::<M>();
     if M::HOOKED {
         // A callback is the application's code: it runs once the statement is over.
-        let rows = listed.rows(db.__fetch(statement).await?);
+        let rows = names.rows(listed.rows(db.__fetch(statement).await?))?;
         return rows.into_iter().map(|row| M::__found(&row, 0)).collect();
     }
-    records(statement, limit, db, move |row| {
+    records(statement, limit, names, db, move |row| {
         M::__found(&listed.row(row), 0)
     })
     .await
@@ -312,7 +370,7 @@ pub struct RowStream<M: Model> {
 }
 
 enum StreamSource<M> {
-    Rows(crate::driver::RowCursor, listed::Listed),
+    Rows(crate::driver::RowCursor, listed::Listed, Names),
     Models(std::vec::IntoIter<M>),
 }
 
@@ -321,8 +379,8 @@ impl<M: Model> RowStream<M> {
     pub async fn next(&mut self) -> Result<Option<M>> {
         match &mut self.source {
             StreamSource::Models(models) => Ok(models.next()),
-            StreamSource::Rows(cursor, listed) => match cursor.next().await? {
-                Some(row) => M::__found(&listed.row(row), 0).map(Some),
+            StreamSource::Rows(cursor, listed, names) => match cursor.next().await? {
+                Some(row) => M::__found(&names.row(listed.row(row))?, 0).map(Some),
                 None => Ok(None),
             },
         }
@@ -371,7 +429,7 @@ impl<M: Model> Query<M, M, ()> {
             let listed = listed::in_table_order(&mut ast, db);
             let statement =
                 crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
-            StreamSource::Rows(db.__stream(statement).await?, listed)
+            StreamSource::Rows(db.__stream(statement).await?, listed, Names::whole::<M>())
         };
         Ok(RowStream {
             source,
@@ -385,8 +443,6 @@ async fn fetch_models_in<M: Model, E: Executor>(ast: &SelectAst, db: &E) -> Resu
     load(statement, ast.limit, listed::Listed::Built, db).await
 }
 
-/// The number of rows the query returns: `SELECT COUNT(*)`, over a derived table when
-/// the query is distinct, grouped, limited or offset.
 /// Resolve a `disable_joins` chain into the filter the statement carries (cache keys).
 impl<S, T> Select<S, T> {
     /// The select as built (cache keys rewrite a copy).
@@ -476,94 +532,197 @@ pub(crate) async fn resolve_disabled<E: Executor>(ast: &mut SelectAst, db: &E) -
         .map(|_| ())
 }
 
-pub(crate) use model_columns as model_columns_of;
-
-/// `SELECT COUNT(*) FROM (<ast>) AS "__counted"`, the optimizer hints on the outer select (Rails
-/// `build_subquery`: `except(:optimizer_hints)` inside, the hints on the counting statement).
-fn counted_subquery(mut ast: SelectAst) -> SelectAst {
-    let hints = std::mem::take(&mut ast.optimizer_hints);
-    let mut outer = ast.wrapped("__counted", vec![Node::CountStar]);
-    outer.optimizer_hints = hints;
-    outer
+/// Read the links of a `disable_joins` relation a bulk write is made through.
+pub(crate) async fn resolve_written<E: Executor>(ast: &mut SelectAst, db: &E) -> Result<()> {
+    if ast.disabled.is_some() {
+        Box::pin(disabled::resolve(ast, db, disabled::Window::Write)).await?;
+    }
+    Ok(())
 }
 
-/// `COUNT(DISTINCT table.key)` over `ast` as it stands.
-async fn count_distinct_key<E: Executor>(
-    mut ast: SelectAst,
-    table: &'static str,
-    key: &'static str,
-    db: &E,
-) -> Result<i64> {
-    ast.strict_violation = None;
-    ast.columns = vec![Node::Func(
-        crate::ast::Func::CountDistinct,
-        vec![Node::column(table, key)],
-    )];
-    ast.distinct = false;
-    ast.order.clear();
-    ast.kind = crate::ast::StatementKind::Count;
-    let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
-    let rows = db.__fetch(statement).await?;
-    match rows.first() {
-        Some(row) => {
-            <i64 as SqlType>::decode(row, 0)?.ok_or_else(|| Error::decode(0, "COUNT returned NULL"))
-        }
-        None => Ok(0),
+pub(crate) use model_columns as model_columns_of;
+
+/// What a count reads: the values of the selected column (Rails `count`), or the rows (Rails
+/// `size`, which is `count(:all)`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Counting {
+    /// The query's rows are whole records, or its values are not asked about.
+    Rows,
+    /// The select list was chosen: one selected column is counted, its NULLs left out.
+    Values,
+}
+
+/// Turn the `includes(..)` of a query that refers to a table it does not read into joins (Rails `eager_loading?`).
+pub(crate) fn promote_loads<M: Model, L: LoadSet<M>>(ast: &mut SelectAst, loads: &mut L) {
+    if !loads.may_join() || !references::names_unjoined_table(ast) {
+        return;
+    }
+    let before = ast.join_count();
+    loads.promote(ast, None);
+    ast.eager_joined(crate::facts::facts::<M>(), before, loads.eager_many());
+}
+
+/// Join every include for a read of values (Rails `has_include?`).
+fn join_loads<M: Model, L: LoadSet<M>>(ast: &mut SelectAst, loads: &mut L) {
+    let before = ast.join_count();
+    loads.join_values(ast, None);
+    if ast.join_count() > before {
+        ast.eager_joined(crate::facts::facts::<M>(), before, loads.eager_many());
     }
 }
 
-/// [`Query::count`], for the model whose table and columns are given.
+/// The number of records of the model whose table and columns are given: as [`count_ast`], and a
+/// distinct query counts its keys.
 pub(crate) async fn count_records<E: Executor>(
     mut ast: SelectAst,
-    eager_many: bool,
     (table, columns): (&'static str, &'static [crate::model::ColumnInfo]),
     db: &E,
 ) -> Result<i64> {
-    disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
-    if eager_many {
-        ast.distinct = true;
-    }
-    let plain = ast.limit.is_none()
+    if ast.distinct
+        && !ast.narrowed
+        && ast.limit.is_none()
         && ast.offset.is_none()
         && ast.set_ops.is_empty()
         && ast.group_by.is_empty()
-        && ast.having.is_none();
-    let mut keys = columns.iter().filter(|c| c.primary_key);
-    if let (true, true, Some(key), None) = (ast.distinct, plain, keys.next(), keys.next()) {
-        if ast.is_empty_set() {
-            return Ok(0);
+        && ast.having.is_none()
+        && ast.disabled.is_none()
+    {
+        let mut keys = columns.iter().filter(|c| c.primary_key);
+        if let (Some(key), None) = (keys.next(), keys.next()) {
+            ast.columns = vec![Node::column(table, key.name)];
+            ast.narrowed = true;
         }
-        return count_distinct_key(ast, table, key.name, db).await;
     }
-    count_rows::<E>(ast, db).await
+    count_ast::<E>(ast, Counting::Values, db).await
 }
 
-pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
+/// The rows of a query of records, or the values of its one column when a scope narrowed the
+/// select list to it.
+pub(crate) async fn count_rows<E: Executor>(ast: SelectAst, db: &E) -> Result<i64> {
+    count_ast::<E>(ast, Counting::Rows, db).await
+}
+
+/// Whether the select has more than one row (or value, as `what` says), or exactly one, by its
+/// count: at most two are counted.
+pub(crate) async fn count_to_two<E: Executor>(
+    mut ast: SelectAst,
+    what: Counting,
+    db: &E,
+) -> Result<i64> {
+    if ast.limit.is_none() && ast.set_ops.is_empty() {
+        if ast.offset.is_none() && ast.repeated().is_some() {
+            // Any two records will do, and the first two joined rows can be one record.
+            ast.order.clear();
+        }
+        ast.limit = Some(2);
+    } else if ast.repeated().is_none() && !counts_values(&ast, what) {
+        ast.cap(2);
+    }
+    count_ast::<E>(ast, what, db).await
+}
+
+/// Whether the select list names a value to count: what is left counts its rows (`*`, an
+/// aggregate, or whole records).
+fn counts_values(ast: &SelectAst, what: Counting) -> bool {
+    what == Counting::Values
+        && ast.narrowed
+        && match ast.columns.last() {
+            Some(Node::Star | Node::TableStar(..) | Node::Row(_)) | None => false,
+            Some(Node::Fragment { text, .. }) => text.trim() != "*",
+            Some(last) => !last.is_aggregate(),
+        }
+}
+
+/// The select that counts `ast` (Rails `execute_simple_calculation`).
+fn counting(mut ast: SelectAst, what: Counting, dialect: Dialect) -> SelectAst {
+    let windowed = ast.limit.is_some() || ast.offset.is_some();
+    if !ast.set_ops.is_empty() {
+        return ast.counted_as(Node::CountStar);
+    }
+    if !ast.group_by.is_empty() || ast.having.is_some() {
+        // The order never changes how many rows a window holds, so it goes.
+        ast.order.clear();
+        return ast.counted_as(Node::CountStar);
+    }
+    let values = counts_values(&ast, what);
+    if let Some(parent) = ast.repeated()
+        && !(values && ast.distinct)
+    {
+        return counting_parents(ast, parent, windowed, dialect);
+    }
+    if values && windowed {
+        return ast.counted_last(false);
+    }
+    if values && ast.distinct && ast.columns.len() > 1 {
+        ast.order.clear();
+        return ast.counted_last(false);
+    }
+    if values && ast.columns.len() == 1 {
+        // `COUNT("t"."name")`, `COUNT(DISTINCT "t"."name")`: the name an alias gives is not read.
+        let column = match ast.columns.remove(0) {
+            Node::Aliased(inner, _) | Node::Keyed(inner, _) => *inner,
+            other => other,
+        };
+        let func = if ast.distinct {
+            crate::ast::Func::CountDistinct
+        } else {
+            crate::ast::Func::Count
+        };
+        ast.columns = vec![Node::Func(func, vec![column])];
+        ast.distinct = false;
+    } else if windowed || ast.distinct {
+        ast.order.clear();
+        return ast.counted_as(Node::CountStar);
+    } else {
+        ast.columns = vec![Node::CountStar];
+    }
+    ast.order.clear();
+    ast
+}
+
+/// [`counting`] for a select whose joins repeat the records of `parent`: its distinct keys.
+fn counting_parents(
+    mut ast: SelectAst,
+    parent: crate::ast::EagerParent,
+    windowed: bool,
+    dialect: Dialect,
+) -> SelectAst {
+    let mut key = parent.key();
+    if let [_] = key[..] {
+        let only = key.remove(0);
+        if windowed {
+            // The window `all` reads the records through (Rails `limited_ids_for`).
+            return crate::render::limited_ids_select(ast, only, dialect)
+                .0
+                .counted_last(true);
+        }
+        ast.columns = vec![Node::Func(crate::ast::Func::CountDistinct, vec![only])];
+        ast.distinct = false;
+        ast.order.clear();
+        return ast;
+    }
+    if !key.is_empty() {
+        ast.columns = key;
+    }
+    ast.distinct = true;
+    ast.order.clear();
+    ast.counted_as(Node::CountStar)
+}
+
+/// The number of rows, records or values `ast` returns, in one statement.
+pub(crate) async fn count_ast<E: Executor>(
+    mut ast: SelectAst,
+    what: Counting,
+    db: &E,
+) -> Result<i64> {
     // Rails counts and probes an association of a strict record; only its rows are refused.
     ast.strict_violation = None;
     disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
     if ast.is_empty_set() {
         return Ok(0);
     }
-    let windowed = ast.limit.is_some() || ast.offset.is_some();
-    if !ast.set_ops.is_empty() {
-        ast = counted_subquery(ast);
-    } else if windowed || ast.distinct || !ast.group_by.is_empty() || ast.having.is_some() {
-        // The rows to count are the rows the query returns: count them as a derived
-        // table. The order never changes how many rows a window holds, so it goes.
-        ast.order.clear();
-        ast = counted_subquery(ast);
-    } else {
-        // A select list narrowed to one column counts that column (Rails `count` over
-        // `select(:name)`: `COUNT("t"."name")`); any other list counts rows.
-        let counted = match (ast.narrowed, ast.columns.as_slice()) {
-            (true, [only]) => Node::Func(crate::ast::Func::Count, vec![only.clone()]),
-            _ => Node::CountStar,
-        };
-        ast.columns = vec![counted];
-        ast.narrowed = false;
-        ast.order.clear();
-    }
+    let mut ast = counting(ast, what, db.dialect());
+    ast.narrowed = false;
     ast.kind = crate::ast::StatementKind::Count;
     let mut statement = render_shaped(&mut ast, db)?;
     statement.single = true;
@@ -573,6 +732,41 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
             <i64 as SqlType>::decode(row, 0)?.ok_or_else(|| Error::decode(0, "COUNT returned NULL"))
         }
         None => Ok(0),
+    }
+}
+
+/// What a grouped count writes for each group (Rails `execute_grouped_calculation`): the records
+/// an eager load or `distinct` names, the values of a select list of one column, or the rows.
+fn counted_per_group(
+    ast: &mut SelectAst,
+    model: &'static crate::facts::Facts,
+    dialect: Dialect,
+) -> Result<Node> {
+    let distinct = std::mem::take(&mut ast.distinct);
+    if ast.repeated().is_none() {
+        let values = counts_values(ast, Counting::Values);
+        if let (true, [only]) = (values, ast.columns.as_slice()) {
+            let func = if distinct {
+                crate::ast::Func::CountDistinct
+            } else {
+                crate::ast::Func::Count
+            };
+            return Ok(Node::Func(func, vec![only.clone()]));
+        }
+        if !distinct {
+            return Ok(Node::CountStar);
+        }
+    }
+    let mut key = model.columns.iter().filter(|c| c.primary_key);
+    match (key.next(), key.next()) {
+        (Some(key), None) => Ok(Node::Func(
+            crate::ast::Func::CountDistinct,
+            vec![Node::column(model.table, key.name)],
+        )),
+        _ => Err(Error::Unsupported {
+            feature: "a grouped count of distinct records without a one-column key",
+            dialect,
+        }),
     }
 }
 
@@ -589,7 +783,8 @@ pub(crate) async fn exists_rows<E: Executor>(
     if ast.is_empty_set() {
         return Ok(false);
     }
-    if !ast.set_ops.is_empty() {
+    if !ast.set_ops.is_empty() || (ast.offset.is_some() && ast.repeated().is_some()) {
+        // An offset skips records, not the joined rows that repeat them.
         // Boxed: this rare branch would size every `exists` future.
         return Ok(Box::pin(count_rows::<E>(ast, db)).await? > 0);
     }
@@ -727,17 +922,13 @@ where
 
     fn loads(self, loads: L, ast: &mut SelectAst) -> Self::Out {
         let include = self.__into_include();
+        let before = ast.join_count();
         crate::load::Load::eager_joins(&include, ast, None);
-        if crate::load::Load::eager_many(&include) {
-            // The join repeats each parent: a counted select reads distinct keys (Rails counts `DISTINCT` primary keys
-            // of an eager-loading relation).
-            let mut keys = <<E::Rel as Relation>::Source as Model>::COLUMNS
-                .iter()
-                .filter(|c| c.primary_key);
-            if let (Some(key), None) = (keys.next(), keys.next()) {
-                ast.eager_key = Some(key.name);
-            }
-        }
+        ast.eager_joined(
+            crate::facts::facts::<<E::Rel as Relation>::Source>(),
+            before,
+            crate::load::Load::eager_many(&include),
+        );
         (include, loads)
     }
 }
@@ -839,6 +1030,9 @@ pub trait PreloadArg<M: Model, L, I> {
     type Out;
     #[doc(hidden)]
     fn add(self, loads: L) -> Self::Out;
+    /// [`add`](Self::add), and the load stays a statement of its own (Rails `preload`).
+    #[doc(hidden)]
+    fn add_separate(self, loads: L, ast: &mut SelectAst) -> Self::Out;
 }
 
 /// Witness: a preload.
@@ -853,12 +1047,22 @@ impl<M: Model, L: crate::load::Adopt<M, P::Spec>, P: Preload<M>> PreloadArg<M, L
     fn add(self, loads: L) -> Self::Out {
         (loads.adopt(self.into_load()), loads)
     }
+
+    fn add_separate(self, loads: L, ast: &mut SelectAst) -> Self::Out {
+        let mut load = self.into_load();
+        crate::load::Load::separate(&mut load, ast);
+        (loads.adopt(load), loads)
+    }
 }
 
 impl<M: Model, L> PreloadArg<M, L, ()> for () {
     type Out = L;
 
     fn add(self, loads: L) -> L {
+        loads
+    }
+
+    fn add_separate(self, loads: L, _ast: &mut SelectAst) -> L {
         loads
     }
 }
@@ -881,7 +1085,10 @@ impl Unscope for Clause {
             Self::Order => ast.order.clear(),
             Self::Limit => ast.limit = None,
             Self::Offset => ast.offset = None,
-            Self::Distinct => ast.distinct = false,
+            Self::Distinct => {
+                ast.distinct = false;
+                ast.distinct_on.clear();
+            }
             Self::Lock => ast.lock = None,
             Self::Group => ast.group_by.clear(),
             Self::Having => ast.having = None,
@@ -968,6 +1175,23 @@ pub(crate) fn owner_scope_ast<R: Relation>(owner: &R::Source) -> (SelectAst, Sel
     (blank.ast, scoped.ast)
 }
 
+/// The query `M::query()` answers, which a `#[scope]` over `Query<M>` takes.
+#[cfg(feature = "console")]
+pub(crate) type Start<M> = Query<M, <M as Model>::QueryScope, <M as Model>::DefaultLoads>;
+
+#[cfg(feature = "console")]
+impl<M: Model> Start<M> {
+    /// A finished select as the query a scope takes. Only its statement is read afterwards.
+    pub(crate) fn started(ast: SelectAst) -> Self {
+        Self {
+            ast,
+            loads: M::__default_loads(),
+            create_with: Vec::new(),
+            _marker: PhantomData,
+        }
+    }
+}
+
 impl<M: Model> Query<M, M, ()> {
     /// A query from a finished select (the batch relations of `in_batches`).
     #[inline(always)]
@@ -1000,7 +1224,11 @@ impl<M: Model> Query<M, M, ()> {
         let mut ast = self.ast;
         // `default_eager_load`: the relation is read from this statement, so its join
         // goes in with the load; a preload adds none.
+        let before = ast.join_count();
         loads.eager_joins(&mut ast, None);
+        if ast.join_count() > before || (before > 0 && !loads.eager_columns().is_empty()) {
+            ast.eager_joined(crate::facts::facts::<M>(), before, loads.eager_many());
+        }
         Query {
             ast,
             loads,
@@ -1084,25 +1312,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The relation's `WHERE` as Rails prints it in a `RecordNotFound` message
     /// (`[WHERE "books"."title" = ?]`), `None` when it has none.
     pub(crate) fn conditions_text<E: Executor>(&self, db: &E) -> Option<String> {
-        let mut ast = self.ast.clone();
-        ast.order.clear();
-        ast.limit = None;
-        ast.offset = None;
-        let statement = crate::render::select(&ast, db.dialect()).ok()?;
-        let sql = statement.sql.as_str();
-        let rest = &sql[sql.find(" WHERE ")? + 1..];
-        let end = [
-            " GROUP BY ",
-            " HAVING ",
-            " ORDER BY ",
-            " LIMIT ",
-            " OFFSET ",
-        ]
-        .iter()
-        .filter_map(|k| rest.find(k))
-        .min()
-        .unwrap_or(rest.len());
-        Some(format!("[{}]", &rest[..end]))
+        conditions_text_of(&self.ast, db)
     }
 
     /// The query without the terms `M`'s `default_scope` adds (the `type IN (..)` of a
@@ -1110,6 +1320,13 @@ impl<M: Model, S, L> Query<M, S, L> {
     #[must_use]
     pub(crate) fn unscoped_default(mut self) -> Self {
         crate::load::lift_default_scope::<M>(&mut self.ast);
+        self
+    }
+
+    /// The query cut to its first row, see [`only_first`].
+    #[must_use]
+    pub(crate) fn only_first(mut self) -> Self {
+        only_first(crate::facts::facts::<M>(), &mut self.ast);
         self
     }
 
@@ -1342,7 +1559,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Add an optimizer hint (Rails `optimizer_hints`): `/*+ hint */` right after `SELECT`.
-    /// Repeats are dropped, a merge appends the other query's hints, and the comment
+    /// Repeats and blank hints are dropped, a merge appends the other query's hints, and the comment
     /// delimiters inside a hint are spaced apart or stripped as `annotate` does.
     #[must_use]
     pub fn optimizer_hints<H: Hints>(mut self, hint: H) -> Self {
@@ -1352,7 +1569,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Add a comment to the statement (Rails `annotate`): `/* note */` after the select's
-    /// clauses and before `ORDER BY`. Repeats are dropped and a merge appends the other
+    /// clauses and before `ORDER BY`. Repeats and blank notes are dropped and a merge appends the other
     /// query's notes. `/*` and `*/` inside the note are spaced apart (`/ *`, `* /`), and a
     /// comment's own delimiters are stripped, as Rails does.
     #[must_use]
@@ -1455,17 +1672,15 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         !self.loads.eager_columns().is_empty()
-            || (self.loads.size() > 0 && references::names_unjoined_table(&self.ast))
+            || (self.loads.may_join() && references::names_unjoined_table(&self.ast))
     }
 
     /// The query with its `includes(..)` includes turned into joins when it refers to a table it does not read.
-    fn resolved(mut self) -> Self
+    pub(crate) fn resolved(mut self) -> Self
     where
         L: LoadSet<M>,
     {
-        if self.loads.size() > 0 && references::names_unjoined_table(&self.ast) {
-            self.loads.promote(&mut self.ast);
-        }
+        promote_loads::<M, L>(&mut self.ast, &mut self.loads);
         self
     }
 
@@ -1498,19 +1713,30 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
-    /// Remove every join (Rails `unscope(:joins, :left_outer_joins)`); the scope is the
-    /// model again.
+    /// Remove every join, one written as text included (Rails `unscope(:joins,
+    /// :left_outer_joins)`); the scope is the model again. An `eager_load` keeps its join.
     pub fn unscope_joins(mut self) -> Query<M, M, L> {
         self.ast.refined();
-        self.ast.joins.clear();
+        self.ast.joins.retain_mut(|join| {
+            // What is left is the `LEFT JOIN` the load reads.
+            join.asked = false;
+            join.left |= join.eager;
+            join.eager
+        });
+        self.ast.raw_joins.clear();
         self.ast.joins_collection = false;
         self.rescope()
     }
 
-    /// Forget the relations asked for with `includes` (Rails `unscope(:preload, :includes,
-    /// :eager_load)`).
+    /// Forget the relations asked for with `includes`, `preload` and `eager_load`, whose joins
+    /// go too (Rails `unscope(:preload, :includes, :eager_load)`).
     pub fn unscope_loads(mut self) -> Query<M, S, ()> {
         self.ast.refined();
+        self.ast.joins.retain_mut(|join| {
+            join.eager = false;
+            join.asked
+        });
+        self.ast.eager_parent = None;
         Query {
             ast: self.ast,
             loads: (),
@@ -1522,6 +1748,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Match nothing; the query then sends no SQL.
     pub fn none(mut self) -> Self {
         self.ast.refined();
+        self.ast.strict_violation = None;
         self.ast.match_nothing();
         self
     }
@@ -1910,14 +2137,20 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// Load a relation with the rows in a separate statement (Rails `preload`): the same loading as
-    /// [`includes`](Self::includes), which already reads each relation with a statement of its own.
+    /// Load a relation with the rows in a separate statement (Rails `preload`): as
+    /// [`includes`](Self::includes), but never through a join, whatever the query refers to.
     pub fn preload<P, I>(mut self, preload: P) -> Query<M, S, P::Out>
     where
         P: PreloadArg<M, L, I>,
     {
         self.ast.refined();
-        self.includes(preload)
+        let loads = preload.add_separate(self.loads, &mut self.ast);
+        Query {
+            ast: self.ast,
+            loads,
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
     }
 
     /// Load the number of rows a `has_many` relation reaches from each row, next to the rows: one
@@ -2015,7 +2248,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Hand the rows the record they were read through, for the `inverse_of` that names it: the
     /// `human.interests.find(id)` of Rails, whose child answers `child.human` without a statement
     /// (`human.related(Human::interests).with_owner(Interest::human, &human)`). The relation
-    /// is the inverse side, `Interest::human`, and it must reach one row.
+    /// is the inverse side, `Interest::human`, and it must reach one row. A row whose key names
+    /// another record gets that one, in one more read.
     pub fn with_owner<I>(
         self,
         _inverse: I,
@@ -2025,13 +2259,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         I: Relation<Source = M>,
         I::Card: crate::load::SingleCard,
     {
-        use crate::load::Cardinality;
         Query {
             ast: self.ast,
-            loads: (
-                crate::load::Seeded::of(<I::Card as Cardinality>::single(owner.clone()), owner),
-                self.loads,
-            ),
+            loads: (crate::load::Seeded::lazy(Some(owner)), self.loads),
             create_with: self.create_with,
             _marker: PhantomData,
         }
@@ -2050,7 +2280,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// relation scope `-> { select(:id, :name) }`): the query stays a query of `M`, so a
     /// scope is still `fn(Query<M>) -> Query<M>`, but it no longer reads whole records.
     /// `all` and `first` report an error; `select` adds to the list, `reselect` replaces it,
-    /// `count` and `size` count its column, and a merge or a join ignores it.
+    /// `count` counts its column, NULLs left out (`size` counts rows), and a merge or a join ignores it.
     #[must_use]
     pub fn narrow_select<P, I>(mut self, projection: P) -> Self
     where
@@ -2059,6 +2289,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.refined();
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
+        // Rails `select_values.compact_blank`: a blank text selects nothing.
+        nodes.retain(|node| !node.is_blank());
+        if nodes.is_empty() {
+            return self;
+        }
         if !self.ast.narrowed {
             self.ast.columns.clear();
         }
@@ -2127,30 +2362,70 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The values of columns or expressions, one per matching row, without building records
     /// (Rails `pluck`): `Post::query().pluck(Post::title).on(&db)` is `Vec<String>`, a tuple
     /// reads several. The query's order, limit and grouping stay.
-    pub async fn pluck<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
+    ///
+    /// As in Rails, relations of `includes` and `eager_load` are read through a `LEFT JOIN`, so
+    /// `Post::query().includes(Post::comments).pluck(Post::title)` has a title for each comment (and one for a post
+    /// without comments); a limit counts the posts. `preload` and [`select`](Self::select) join nothing.
+    pub async fn pluck<P, I, E>(mut self, projection: P, db: &E) -> Result<Vec<P::Output>>
     where
+        L: LoadSet<M>,
         P: Projection<S, I>,
         E: Executor,
     {
         // The association's own values, not a query built on it: a strict record refuses.
         let mark = self.ast.strict_violation;
+        join_loads::<M, L>(&mut self.ast, &mut self.loads);
+        if !self.window_joined(db).await? {
+            return Ok(Vec::new());
+        }
         let mut select = self.select(projection);
         select.ast.strict_violation = mark;
-        select.__in_all(db).await
+        select.read(false, db).await
     }
 
     /// The values of the first matching row, or `None` (Rails `pick`, which is
     /// `limit(1).pluck(..).first`): `LIMIT 1` and no order added, so without an order of its
     /// own the row is whichever the database returns.
-    pub async fn pick<P, I, E>(self, projection: P, db: &E) -> Result<Option<P::Output>>
+    pub async fn pick<P, I, E>(mut self, projection: P, db: &E) -> Result<Option<P::Output>>
     where
+        L: LoadSet<M>,
         P: Projection<S, I>,
         E: Executor,
     {
         let mark = self.ast.strict_violation;
+        join_loads::<M, L>(&mut self.ast, &mut self.loads);
+        if self.loads.eager_many() {
+            self.ast.cap(1);
+            return Ok(self.__in_pluck(projection, db).await?.into_iter().next());
+        }
         let mut select = self.select(projection);
         select.ast.strict_violation = mark;
-        select.__in_first(db).await
+        select.ast.cap_rows(1);
+        Ok(select.read(false, db).await?.into_iter().next())
+    }
+
+    /// The rows of the model alone, each once, whatever the query loads.
+    async fn parents<E: Executor>(self, db: &E) -> Result<Vec<M>>
+    where
+        L: LoadSet<M>,
+    {
+        let mut this = self.resolved();
+        if !this.window_joined(db).await? {
+            return Ok(Vec::new());
+        }
+        fetch_models::<M, E>(this.ast, db).await
+    }
+
+    /// [`window_to_parents`](Self::window_to_parents) for a query that reads values: only its loaded relations count, and a
+    /// grouped query keeps its limit (Rails `apply_join_dependency(eager_loading: group_values.empty?)`).
+    async fn window_joined<E: Executor>(&mut self, db: &E) -> Result<bool>
+    where
+        L: LoadSet<M>,
+    {
+        if self.loads.eager_columns().is_empty() || !self.ast.group_by.is_empty() {
+            return Ok(true);
+        }
+        self.window_to_parents(db).await
     }
 
     /// Select the columns and expressions a `#[projection(M)]` struct declares, and read each row
@@ -2171,6 +2446,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.refined();
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
+        // Rails `group_values.compact_blank`.
+        nodes.retain(|node| !node.is_blank());
         self.ast.group_by.extend(nodes);
         self
     }
@@ -2178,10 +2455,18 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `GROUP BY` one expression or a tuple of expressions.
     // The type does not check that every selected plain column is grouped: the database
     // reports it.
-    pub fn group<G, I>(self, keys: G) -> Grouped<S, M, G::Output>
+    pub fn group<G, I>(mut self, keys: G) -> Grouped<S, M, G::Output>
     where
+        L: LoadSet<M>,
         G: Projection<S, I>,
     {
+        self = self.resolved();
+        if self.loads.may_join() {
+            let mut joined = self.ast.clone();
+            self.loads.join_values(&mut joined, None);
+            let added = joined.joins.split_off(self.ast.joins.len());
+            self.ast.value_joins = Some(Box::new((added, joined.invalid)));
+        }
         let mut ast = self.ast;
         ast.refined();
         let mut nodes = Vec::new();
@@ -2199,22 +2484,24 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// their counts (Rails `Model.group(:association).count`): one grouped `COUNT(*)`, then
     /// the records the keys name, in the order of the groups. A composite foreign key groups
     /// by each of its columns. The relation's key must be the target's key (a `belongs_to`
-    /// with `primary_key = ..` pointing elsewhere is not supported); a group whose key is
-    /// NULL or names no record is left out.
+    /// with `primary_key = ..` pointing elsewhere is not supported). A group whose key is NULL
+    /// or names no record is under `None`, as Rails answers it under `nil`; keys that name no
+    /// record are a group each, where Rails' hash keeps the count of the last one only.
     #[allow(
         clippy::no_effect_underscore_binding,
         clippy::used_underscore_binding,
         reason = "`_relation`/`_column` is a type witness, never read"
     )]
     pub async fn group_by_relation<R, E>(
-        self,
+        mut self,
         _relation: R,
         db: &E,
-    ) -> Result<Vec<(R::Target, i64)>>
+    ) -> Result<Vec<(Option<R::Target>, i64)>>
     where
         R: Relation<Source = M>,
         R::Target: Keyed + Clone,
         M: Model,
+        L: LoadSet<M>,
         E: Executor,
     {
         let hops = R::hops();
@@ -2225,6 +2512,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             });
         };
         let width = hop.source_cols().len();
+        self = self.resolved();
         let mut ast = self.ast;
         let mut columns = Vec::new();
         let Node::Row(parts) = hop.source_node(M::TABLE) else {
@@ -2244,44 +2532,43 @@ impl<M: Model, S, L> Query<M, S, L> {
         hop: &crate::load::Hop,
         width: usize,
         db: &E,
-    ) -> Result<Vec<(R::Target, i64)>>
+    ) -> Result<Vec<(Option<R::Target>, i64)>>
     where
         R: Relation<Source = M>,
         R::Target: Keyed + Clone,
         M: Model,
         E: Executor,
     {
-        columns.push(Node::CountStar);
+        let count = counted_per_group(&mut ast, crate::facts::facts::<M>(), db.dialect())?;
+        columns.push(count);
         ast.columns = columns;
         let statement =
             crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
-        let mut groups: Vec<(Bind, i64)> = Vec::new();
+        let mut groups: Vec<(Option<Bind>, i64)> = Vec::new();
         for row in &rows {
-            let Some(key) = hop.key.map(|read| read(row, 0)).transpose()?.flatten() else {
-                continue;
-            };
+            let key = hop.key.map(|read| read(row, 0)).transpose()?.flatten();
             let n = <i64 as SqlType>::decode(row, width)?.unwrap_or(0);
             groups.push((key, n));
         }
-        if groups.is_empty() {
-            return Ok(Vec::new());
-        }
-        let filter = crate::load::in_keys(
-            hop.to_node(<R::Target as Model>::TABLE),
-            groups.iter().map(|(key, _)| key.clone()),
-        );
-        let targets = Query::<R::Target>::new()
-            .filter_node(filter)
-            .__in_all(db)
-            .await?;
-        let mut out = Vec::with_capacity(groups.len());
-        for (key, n) in groups {
-            if let Some(found) = targets.iter().find(|t| t.key().to_bind() == key) {
-                out.push((found.clone(), n));
-            }
-        }
-        Ok(out)
+        let keys: Vec<Bind> = groups.iter().filter_map(|(key, _)| key.clone()).collect();
+        let targets = if keys.is_empty() {
+            Vec::new()
+        } else {
+            let filter =
+                crate::load::in_keys(hop.to_node(<R::Target as Model>::TABLE), keys.into_iter());
+            Query::<R::Target>::new()
+                .filter_node(filter)
+                .__in_all(db)
+                .await?
+        };
+        Ok(groups
+            .into_iter()
+            .map(|(key, n)| {
+                let target = key.and_then(|key| targets.iter().find(|t| t.key().to_bind() == key));
+                (target.cloned(), n)
+            })
+            .collect())
     }
 
     /// Apply a query scope, a function from a query to a query (Rails `relation.scope_name`):
@@ -2293,8 +2580,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         scope(self)
     }
 
-    /// At most `n` rows for each value of `partition`, the first `n` in `order` (Rails
-    /// `limit_per_parent` of an eager load): the query's rows are numbered
+    /// At most `n` rows for each value of `partition`, the first `n` in `order`
+    /// (Active Record has no counterpart): the query's rows are numbered
     /// `ROW_NUMBER() OVER (PARTITION BY partition ORDER BY order)` in a derived table named for
     /// the model, so the rows keep the model's own columns, and the numbers `<= n` are kept.
     /// The result is ordered by `partition`, then by `order`. Call it after the filters and
@@ -2378,7 +2665,10 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// the query sends. SQLite answers `EXPLAIN QUERY PLAN` (`id|parent|notused|detail` per
     /// row); PostgreSQL answers `EXPLAIN` (`QUERY PLAN`, then one line per plan row). The
     /// binds are named by position (`$1`, `$2`, ..): a bound value carries no column name.
-    pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
+    pub async fn explain<E: Executor>(self, db: &E) -> Result<String>
+    where
+        L: LoadSet<M>,
+    {
         self.__in_explain_with(db, &crate::exec::ExplainOptions::new())
             .await
     }
@@ -2390,8 +2680,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         self,
         db: &E,
         options: &crate::exec::ExplainOptions,
-    ) -> Result<String> {
-        explain_ast(&self.ast, db, options).await
+    ) -> Result<String>
+    where
+        L: LoadSet<M>,
+    {
+        explain_ast(&self.sent(), db, options).await
     }
 
     /// Do not answer this query, or the relations it loads, from a query cache, and do not
@@ -2493,6 +2786,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let lead_len = lead.len();
+        disabled::resolve(&mut self.ast, db, disabled::Window::Ordered).await?;
         if self.ast.is_empty_set() {
             return Ok(Vec::new());
         }
@@ -2592,7 +2886,6 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         default_order(crate::facts::facts::<M>(), &mut self.ast);
         self.ast.cap(1);
-        self.loads.single();
         Ok(self.__in_all(db).await?.into_iter().next())
     }
 
@@ -2673,10 +2966,21 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The row at `index` (0 is `first`), in primary-key order when the query has no order: Rails'
     /// `second`, `third`, `fourth` and `fifth` are `nth(1)` to `nth(4)`. An existing offset is
     /// counted from, an existing limit is the window the row is counted in.
-    pub async fn nth<E: Executor>(mut self, index: u64, db: &E) -> Result<Option<L::Output>>
+    pub async fn nth<E: Executor>(self, index: u64, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
         M: Ordered,
+    {
+        self.nth_unchecked(index, db).await
+    }
+
+    pub(crate) async fn nth_unchecked<E: Executor>(
+        mut self,
+        index: u64,
+        db: &E,
+    ) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
     {
         default_order(crate::facts::facts::<M>(), &mut self.ast);
         // A limit is the window the row is counted in: past its end there is no row.
@@ -2825,23 +3129,21 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// The number of matching rows. A distinct query, or one that eager-loads a `has_many`
-    /// (its join repeats each parent), counts distinct primary keys: `COUNT(DISTINCT t.id)`.
+    /// (its join repeats each parent), counts distinct primary keys: `COUNT(DISTINCT t.id)`. A
+    /// select list a scope narrowed to one column counts that column, its NULLs left out.
     pub async fn count<E: Executor>(self, db: &E) -> Result<i64>
     where
         L: LoadSet<M>,
     {
-        count_records(
-            self.ast,
-            self.loads.eager_many(),
-            (M::TABLE, M::COLUMNS),
-            db,
-        )
-        .await
+        count_records(self.resolved().ast, (M::TABLE, M::COLUMNS), db).await
     }
 
     /// Whether any row matches.
-    pub async fn exists<E: Executor>(self, db: &E) -> Result<bool> {
-        exists_rows::<E>(self.ast, false, db).await
+    pub async fn exists<E: Executor>(self, db: &E) -> Result<bool>
+    where
+        L: LoadSet<M>,
+    {
+        exists_rows::<E>(self.resolved().ast, false, db).await
     }
 
     /// One page of rows and the total (two statements). Pages start at 1: page 0 is
@@ -2856,6 +3158,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadSet<M>,
     {
+        self = self.resolved();
         let page = page_window::<E>(
             &mut self.ast,
             crate::facts::facts::<M>(),
@@ -2885,6 +3188,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         db: &E,
     ) -> Result<Option<<X::Type as Summable>::Sum>>
     where
+        L: LoadSet<M>,
         X: IntoExpr,
         X::Type: Summable,
         X::Scope: Within<S, I>,
@@ -2903,6 +3207,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `MIN(expr)` over the matching rows (Rails `minimum(:col)`); `None` over no rows.
     pub async fn minimum<X, I, E>(self, expr: X, db: &E) -> Result<Option<X::Type>>
     where
+        L: LoadSet<M>,
         X: IntoExpr,
         X::Scope: Within<S, I>,
         E: Executor,
@@ -2913,6 +3218,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `MAX(expr)` over the matching rows (Rails `maximum(:col)`); `None` over no rows.
     pub async fn maximum<X, I, E>(self, expr: X, db: &E) -> Result<Option<X::Type>>
     where
+        L: LoadSet<M>,
         X: IntoExpr,
         X::Scope: Within<S, I>,
         E: Executor,
@@ -2923,6 +3229,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `AVG(expr)` over the matching rows as a double (Rails `average(:col)`); `None` over no rows.
     pub async fn average<X, I, E>(mut self, expr: X, db: &E) -> Result<Option<f64>>
     where
+        L: LoadSet<M>,
         X: IntoExpr,
         X::Type: Summable,
         X::Scope: Within<S, I>,
@@ -2944,6 +3251,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         db: &E,
     ) -> Result<Option<T>>
     where
+        L: LoadSet<M>,
         Sc: Within<S, I>,
         T: SqlType,
         N: crate::types::Nullability,
@@ -2961,10 +3269,21 @@ impl<M: Model, S, L> Query<M, S, L> {
         db: &E,
     ) -> Result<Option<T>>
     where
+        L: LoadSet<M>,
         Sc: Within<S, I>,
         T: SqlType,
         E: Executor,
     {
+        // Rails `has_include?`: a calculation on a column joins what the query includes, under a limit for the rows the
+        // limit leaves. `COUNT(*)` does not.
+        if agg.is_count_star() {
+            self = self.resolved();
+        } else {
+            join_loads::<M, L>(&mut self.ast, &mut self.loads);
+        }
+        if !self.window_joined(db).await? {
+            return Ok(None);
+        }
         // One aggregate over the matching rows: a limit, offset or order would change
         // which rows (or break the statement on a grouped database).
         self.ast.order.clear();
@@ -2991,8 +3310,11 @@ impl<M: Model, S, L> Query<M, S, L> {
 #[loco_orm_macros::terminals]
 impl<M: Writable, S, L> Query<M, S, L> {
     /// A changeset for every matching row (`UPDATE … WHERE`).
-    pub fn change(self) -> M::Changes<ManyRows> {
-        Changes::for_query(self.ast).into()
+    pub fn change(self) -> M::Changes<ManyRows>
+    where
+        L: LoadSet<M>,
+    {
+        Changes::for_query(self.resolved().ast).into()
     }
 
     /// Say that a following `delete_all` or `update_all` means every row. Without
@@ -3005,9 +3327,10 @@ impl<M: Writable, S, L> Query<M, S, L> {
     /// Delete every matching row and return how many were deleted.
     pub async fn delete_all<E>(self, db: &E) -> Result<u64>
     where
+        L: LoadSet<M>,
         E: Executor + Suits<M::Write>,
     {
-        crate::write::delete_matching::<M, E>(self.ast, db).await
+        crate::write::delete_matching::<M, E>(self.resolved().ast, db).await
     }
 
     /// Delete the rows matching a condition in one statement, without loading them or running
@@ -3015,6 +3338,7 @@ impl<M: Writable, S, L> Query<M, S, L> {
     /// `None` is no condition: every row of the query goes, as for Rails `delete_by(nil)`.
     pub async fn delete_by<C, I, E>(self, condition: C, db: &E) -> Result<u64>
     where
+        L: LoadSet<M>,
         C: IntoCond<S, I>,
         E: Executor + Suits<M::Write>,
     {
@@ -3031,16 +3355,10 @@ impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
     /// unfrozen). Preloads on the query are not read.
     pub async fn destroy_all<E>(self, db: &E) -> Result<Vec<M>>
     where
+        L: LoadSet<M>,
         E: Executor + Suits<M::Write>,
     {
-        let rows = Query::<M, S, ()> {
-            ast: self.ast,
-            loads: (),
-            create_with: Vec::new(),
-            _marker: PhantomData,
-        }
-        .__in_all(db)
-        .await?;
+        let rows = self.parents(db).await?;
         let mut destroyed = Vec::with_capacity(rows.len());
         for row in rows {
             let kept = row.clone();
@@ -3059,6 +3377,7 @@ impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
     /// `destroy_by(nil)`.
     pub async fn destroy_by<C, I, E>(self, condition: C, db: &E) -> Result<Vec<M>>
     where
+        L: LoadSet<M>,
         C: IntoCond<S, I>,
         E: Executor + Suits<M::Write>,
     {
@@ -3077,16 +3396,17 @@ struct LoadedWalk<M: Keyed, S, L> {
 
 impl<M: Keyed, S, L: LoadSet<M>> Query<M, S, L> {
     async fn walk_loaded<E: Executor>(self, db: &E) -> Result<LoadedWalk<M, S, L>> {
-        let eager = !self.loads.eager_columns().is_empty();
+        let this = self.resolved();
+        let eager = !this.loads.eager_columns().is_empty();
         let query = Query::<M, S, ()> {
-            ast: self.ast,
+            ast: this.ast,
             loads: (),
             create_with: Vec::new(),
             _marker: PhantomData,
         };
         Ok(LoadedWalk {
             walk: query.in_batches().load(!eager).walk(db).await?,
-            loads: self.loads,
+            loads: this.loads,
             eager,
         })
     }
@@ -3270,7 +3590,6 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         let conditions = self.conditions_text(db);
         self.ast.and_filter(crate::model::key_filter::<M>(&key));
         self.ast.cap(1);
-        self.loads.single();
         // Rails `record.assoc.find(id)` reads one row of a strict record's association.
         self.ast.strict_violation = None;
         self.__in_all(db)
@@ -3358,7 +3677,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
             return Ok(self.__in_ids(db).await?.contains(&key));
         }
         self.ast.and_filter(crate::model::key_filter::<M>(&key));
-        exists_rows::<E>(self.ast, false, db).await
+        exists_rows::<E>(self.resolved().ast, false, db).await
     }
 
     /// The keys of the matching rows. A query that eager-loads a `has_many` (its join
@@ -3367,7 +3686,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        let mut ast = self.ast;
+        let mut ast = self.resolved().ast;
         if ast.disabled.is_some() {
             // A `disable_joins` chain keeps the order of its ids: read the rows, in memory order.
             let rows = fetch_models::<M, E>(ast, db).await?;
@@ -3385,10 +3704,21 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         }
         // The join repeats each parent: a key is listed once, at its first row, so an order on
         // a joined column still holds (a `DISTINCT` key list cannot order by one on Postgres).
-        let dedupe = self.loads.eager_many();
+        let dedupe = ast.repeated().is_some();
+        if dedupe
+            && (ast.limit.is_some() || ast.offset.is_some())
+            && !window_ids(
+                &mut ast,
+                TargetMeta::of::<M>(),
+                &crate::exec::Erased::new(db),
+            )
+            .await?
+        {
+            return Ok(Vec::new());
+        }
         ast.columns = crate::model::key_select_columns::<M>();
         ast.strict_violation = None;
-        ast.kind = crate::ast::StatementKind::Pluck;
+        ast.kind = crate::ast::StatementKind::Ids;
         let statement =
             crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
@@ -3432,6 +3762,7 @@ fn related_select(
     }
     let (chain, first) = crate::load::chain_select_hops(hops, target.table, Vec::new());
     let mut ast = SelectAst::new(chain.table, model_columns(target));
+    ast.model = Some(target.name);
     ast.joins = chain.joins;
     ast.pending = chain.pending;
     // Rails writes the owner's key first, then the scopes of the links.
@@ -3525,6 +3856,7 @@ fn unowned_related_query<R: Relation>(
         chain.table,
         model_columns(crate::facts::facts::<R::Target>()),
     );
+    ast.model = Some(<R::Target as Model>::NAME);
     ast.joins = chain.joins;
     ast.pending = chain.pending;
     let names = hops
@@ -3573,6 +3905,7 @@ fn disabled_related_select(
 ) -> SelectAst {
     let disabled = crate::load::disabled_joins(hops, key);
     let mut ast = SelectAst::new(target.table, model_columns(target));
+    ast.model = Some(target.name);
     if let Some(last) = disabled.links.last() {
         ast.order.clone_from(&last.order);
         ast.distinct = last.distinct;
@@ -3599,6 +3932,14 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
     if const { R::THROUGH || R::LINKS.is_some() } {
         query = query.created_via(crate::write::create_via::<R>(owner, key));
     }
+    query
+}
+
+/// [`related_query_of`] for an association's own reads and writes, which report the method that
+/// ran them and not a read.
+pub(crate) fn members_of<R: Relation>(owner: &R::Source, key: &R::Key) -> Query<R::Target> {
+    let mut query = related_query_of::<R>(owner, key);
+    query.ast.reports.clear();
     query
 }
 
@@ -3643,13 +3984,14 @@ fn group_parents<M: Model>(rows: &[Row], lead_len: usize) -> Result<(Vec<M>, Vec
     let groups = group_rows(rows, M::COLUMNS, lead_len, &mut |row, step| {
         Ok(match step {
             Step::Read => {
-                let parent = M::__found(row, lead_len)?;
+                let parent = M::__from_row(row, lead_len)?;
                 let key = parent.__key_bind().map(|(_, bind)| bind);
                 unkept = Some(parent);
                 key
             }
             Step::KeepRead => {
-                parents.extend(unkept.take());
+                // The callbacks of a loaded row run for the parent kept, not for each row.
+                parents.extend(unkept.take().inspect(M::__run_found));
                 None
             }
             Step::ReadAndKeep => {
@@ -3724,7 +4066,8 @@ async fn page_window<E: Executor>(
     let mut whole = ast.clone();
     whole.limit = None;
     whole.offset = None;
-    let total_items = u64::try_from(count_rows::<E>(whole, db).await?).unwrap_or(0);
+    let total = count_rows::<E>(whole, db).await?;
+    let total_items = u64::try_from(total).unwrap_or(0);
     default_order(model, ast);
     ast.limit = Some(page_size);
     ast.offset = Some((page - 1).saturating_mul(page_size));
@@ -3802,6 +4145,26 @@ async fn window_ids<E: Executor>(ast: &mut SelectAst, t: TargetMeta, db: &E) -> 
     Ok(true)
 }
 
+/// The first row of each key, `width` columns from `at` on, read by `read`.
+fn once_per_key<T>(
+    rows: &[Row],
+    at: usize,
+    width: usize,
+    read: impl Fn(&Row) -> Result<T>,
+) -> Result<Vec<T>> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for row in rows {
+        let key = (at..at + width)
+            .map(|index| row.get_key(index))
+            .collect::<Result<Vec<_>>>()?;
+        if seen.insert(format!("{key:?}")) {
+            out.push(read(row)?);
+        }
+    }
+    Ok(out)
+}
+
 /// The joined statement of an `eager_load`: lead columns, the parent's, then `extra`.
 async fn fetch_joined<E: Executor>(
     ast: &mut SelectAst,
@@ -3813,7 +4176,7 @@ async fn fetch_joined<E: Executor>(
 ) -> Result<Vec<Row>> {
     ast.eager_lead = lead.len();
     let mut columns = lead;
-    columns.extend(t.columns_nodes());
+    columns.extend(t.named_nodes());
     columns.extend(extra);
     ast.columns = columns;
     ast.kind = crate::ast::StatementKind::EagerLoad;
@@ -4061,6 +4424,29 @@ fn decode_row<S, I, P: Projection<S, I>>(row: &Row, index: &mut usize) -> Result
     P::decode(row, index)
 }
 
+/// The `WHERE` of a query, as the text a "not found" error quotes.
+fn conditions_text_of<E: Executor>(ast: &SelectAst, db: &E) -> Option<String> {
+    let mut ast = ast.clone();
+    ast.order.clear();
+    ast.limit = None;
+    ast.offset = None;
+    let statement = crate::render::select(&ast, db.dialect()).ok()?;
+    let sql = statement.sql.as_str();
+    let rest = &sql[sql.find(" WHERE ")? + 1..];
+    let end = [
+        " GROUP BY ",
+        " HAVING ",
+        " ORDER BY ",
+        " LIMIT ",
+        " OFFSET ",
+    ]
+    .iter()
+    .filter_map(|k| rest.find(k))
+    .min()
+    .unwrap_or(rest.len());
+    Some(format!("[{}]", &rest[..end]))
+}
+
 /// A grouped query waiting for its projection.
 pub struct Grouped<S, M = S, K = ()> {
     ast: SelectAst,
@@ -4148,6 +4534,16 @@ impl<S, M, K> Grouped<S, M, K> {
         }
     }
 
+    /// The query with the joins of its includes (Rails `has_include?` of a calculation on a column).
+    fn with_value_joins(mut self) -> Self {
+        if let Some(added) = self.ast.value_joins.take() {
+            let (joins, invalid) = *added;
+            self.ast.joins.extend(joins);
+            self.ast.invalid = self.ast.invalid.or(invalid);
+        }
+        self
+    }
+
     /// One aggregate per group, keyed by the grouping.
     async fn per_group<A, I, V, E>(
         self,
@@ -4162,24 +4558,35 @@ impl<S, M, K> Grouped<S, M, K> {
         E: Executor,
     {
         let mut ast = self.ast;
-        let mut columns = self.key;
+        // The aggregate comes first, as in Rails' statement.
+        let mut columns = Vec::new();
         aggregate.nodes(&mut columns);
+        columns.extend(self.key);
         ast.columns = columns;
         let (key, one) = (self.decode_key, decoder::<S, I, A>());
         let rows = Select::<S, (K, V)> {
             ast,
-            decode: std::sync::Arc::new(move |row, at| Ok((key(row, at)?, value(one(row, at)?)))),
+            decode: std::sync::Arc::new(move |row, at| {
+                let value = value(one(row, at)?);
+                Ok((key(row, at)?, value))
+            }),
             _marker: PhantomData,
         };
         Ok(rows.__in_all(db).await?.into_iter().collect())
     }
 
-    /// The rows in each group (Rails `Order.group(:status).count`).
-    pub async fn count<E: Executor>(self, db: &E) -> Result<HashMap<K, i64>>
+    /// The rows in each group (Rails `Order.group(:status).count`). A select list narrowed to
+    /// one column counts that column in each group (`COUNT("orders"."total")`, NULLs left out),
+    /// and `distinct` or the `eager_load` of a `has_many` counts the distinct records.
+    pub async fn count<E: Executor>(mut self, db: &E) -> Result<HashMap<K, i64>>
     where
+        M: Model,
         K: Eq + std::hash::Hash + Send + 'static,
+        M: Model,
     {
-        self.per_group::<_, (ByExpr<InAgg<NoScope>>,), _, E>((expr::count(),), db, |(n,)| n)
+        let count = counted_per_group(&mut self.ast, crate::facts::facts::<M>(), db.dialect())?;
+        let count = Expr::<crate::scope::Agg<()>, i64, crate::types::NotNull>::from_node(count);
+        self.per_group::<_, (ByExpr<InAgg<NoScope>>,), _, E>((count,), db, |(n,)| n)
             .await
     }
 
@@ -4199,7 +4606,9 @@ impl<S, M, K> Grouped<S, M, K> {
         let sqlite = db.dialect() == Dialect::Sqlite;
         let d = std::mem::take(&mut self.ast.distinct);
         let sum = if d { sum_distinct(expr) } else { sum(expr) };
-        let sums = self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((sum,), db, |(v,)| v);
+        let sums = self
+            .with_value_joins()
+            .per_group::<_, (ByExpr<InAgg<I>>,), _, E>((sum,), db, |(v,)| v);
         let read = |(k, v)| (k, <X::Type as Summable>::read_sum::<X>(v, sqlite));
         Ok(sums.await?.into_iter().map(read).collect())
     }
@@ -4215,7 +4624,8 @@ impl<S, M, K> Grouped<S, M, K> {
     {
         let d = std::mem::take(&mut self.ast.distinct);
         let avg = if d { avg_distinct(expr) } else { avg(expr) };
-        self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((avg,), db, |(v,)| v)
+        self.with_value_joins()
+            .per_group::<_, (ByExpr<InAgg<I>>,), _, E>((avg,), db, |(v,)| v)
             .await
     }
 
@@ -4227,7 +4637,9 @@ impl<S, M, K> Grouped<S, M, K> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        let rows = self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::min(expr),), db, |(v,)| v);
+        let rows = self
+            .with_value_joins()
+            .per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::min(expr),), db, |(v,)| v);
         let post = |(k, v): (K, Option<_>)| (k, v.map(X::post));
         Ok(rows.await?.into_iter().map(post).collect())
     }
@@ -4240,7 +4652,9 @@ impl<S, M, K> Grouped<S, M, K> {
         X::Scope: Within<S, I>,
         E: Executor,
     {
-        let rows = self.per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::max(expr),), db, |(v,)| v);
+        let rows = self
+            .with_value_joins()
+            .per_group::<_, (ByExpr<InAgg<I>>,), _, E>((expr::max(expr),), db, |(v,)| v);
         let post = |(k, v): (K, Option<_>)| (k, v.map(X::post));
         Ok(rows.await?.into_iter().map(post).collect())
     }
@@ -4371,7 +4785,8 @@ impl<S, T> Select<S, T> {
     /// `LEFT JOIN` the target of a relation under a projection (Rails
     /// `Post.select("UPPER(title) AS title").eager_load(:comments)`). A projection has no
     /// record to hold the loaded target, so the join only joins: the target's columns join the
-    /// scope, nullable, for conditions and order, and the rows are the projection's.
+    /// scope, nullable, for conditions and order, and the rows are the projection's. A record
+    /// that a `has_many` matches several times is one row, as in Rails.
     #[must_use]
     #[allow(clippy::needless_pass_by_value)] // reason: the argument is consumed by value as in Rails; the taker does not need ownership.
     pub fn eager_load<E, I>(mut self, spec: E) -> Select<Added<S, <E::Rel as Relation>::Target>, T>
@@ -4387,7 +4802,15 @@ impl<S, T> Select<S, T> {
                     .to_owned(),
             );
         }
+        let before = self.ast.join_count();
         crate::load::push_forward_joins::<E::Rel>(&mut self.ast, true, false, deleted, None, None);
+        if <<E::Rel as Relation>::Source as Model>::TABLE == self.ast.table {
+            self.ast.eager_joined(
+                crate::facts::facts::<<E::Rel as Relation>::Source>(),
+                before,
+                !<<E::Rel as Relation>::Card as crate::load::Cardinality>::SINGLE,
+            );
+        }
         Select {
             ast: self.ast,
             decode: self.decode,
@@ -4544,25 +4967,65 @@ impl<S, T: Send + 'static> Select<S, T> {
         explain_ast(&self.ast, db, options).await
     }
 
-    /// The rows.
-    pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<T>> {
-        disabled::resolve(&mut self.ast, db, disabled::Window::Sql).await?;
+    /// The rows. Under the `eager_load` of a `has_many`, whose join repeats each record, a record
+    /// is one row, at its first place in the order, and a limit or offset is of records.
+    pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<T>> {
+        self.read(true, db).await
+    }
+
+    /// The rows of the select, each record once when `records` (a `pluck` reads the joined rows).
+    async fn read<E: Executor>(mut self, records_once: bool, db: &E) -> Result<Vec<T>> {
+        // `group(:status).count` is a `Count`, `sum(:n)` a `Sum`; every other projection is a `pluck`.
+        let calculated = self.ast.columns.iter().find_map(Node::calculation);
+        let window = if calculated.is_some() {
+            disabled::Window::Value
+        } else {
+            disabled::Window::Sql
+        };
+        disabled::resolve(&mut self.ast, db, window).await?;
         // A statement that is one aggregate row (`COUNT(*)` over nothing is `0`) is still sent.
-        if self.ast.is_empty_set() && !self.ast.is_aggregate_row() {
+        if self.ast.answers_nothing() {
             return Ok(Vec::new());
         }
-        // `group(:status).count` is a `Count`; every other projection is a `pluck`.
-        self.ast.kind =
-            if !self.ast.group_by.is_empty() && self.ast.columns.iter().any(Node::is_aggregate) {
-                self.ast.strict_violation = None;
-                crate::ast::StatementKind::Count
-            } else {
-                crate::ast::StatementKind::Pluck
-            };
+        if calculated.is_some() && !self.ast.group_by.is_empty() {
+            self.ast.strict_violation = None;
+        }
+        self.ast.kind = calculated.unwrap_or(crate::ast::StatementKind::Pluck);
+        let mut keyed = None;
+        if let Some(parent) = self.ast.repeated()
+            && self.ast.group_by.is_empty()
+            && self.ast.set_ops.is_empty()
+            && !self.ast.columns.iter().any(Node::is_aggregate)
+        {
+            if (self.ast.offset.is_some() || self.ast.limit.is_some_and(|n| !records_once || n > 1))
+                && !window_ids(
+                    &mut self.ast,
+                    TargetMeta::of_facts(parent.model),
+                    &crate::exec::Erased::new(db),
+                )
+                .await?
+            {
+                return Ok(Vec::new());
+            }
+            let key = parent.key();
+            if records_once && !key.is_empty() {
+                // The key follows the projection's columns, which read by position. The rows
+                // are one per record then, so `DISTINCT` has nothing left to do.
+                keyed = Some((self.ast.columns.len(), key.len()));
+                self.ast.columns.extend(key);
+                self.ast.distinct = false;
+            }
+        }
         let statement =
             crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
         let decode = self.decode;
-        records(statement, self.ast.limit, db, move |row| {
+        if let Some((at, width)) = keyed {
+            // Boxed with its set: only an eager load of a collection pays for it.
+            return once_per_key(&db.__fetch(statement).await?, at, width, |row| {
+                decode(row, &mut 0)
+            });
+        }
+        records(statement, self.ast.limit, Names::listed(), db, move |row| {
             decode(&row, &mut 0)
         })
         .await
@@ -4574,28 +5037,21 @@ impl<S, T: Send + 'static> Select<S, T> {
         Ok(self.__in_all(db).await?.into_iter().next())
     }
 
-    /// The number of rows this select returns.
-    pub async fn count<E: Executor>(self, db: &E) -> Result<i64> {
-        let ast = self.ast;
-        if let Some(key) = ast.eager_key {
-            // The eager-load join repeats each parent: count its distinct keys.
-            let plain = ast.limit.is_none()
-                && ast.offset.is_none()
-                && ast.set_ops.is_empty()
-                && ast.group_by.is_empty()
-                && ast.having.is_none();
-            if plain {
-                let table = ast.table;
-                return count_distinct_key(ast, table, key, db).await;
-            }
-        }
-        count_rows::<E>(ast, db).await
+    /// How many values this select returns (Rails `select(:rank).count`): one selected column is
+    /// counted, `COUNT("t"."rank")`, so its NULLs are left out, and `distinct` counts its distinct
+    /// values; [`size`](Self::size) counts the rows. Under a limit or offset, or `distinct`, the last of
+    /// several columns is counted; without them several columns count rows.
+    pub async fn count<E: Executor>(mut self, db: &E) -> Result<i64> {
+        self.ast.narrowed = true;
+        count_ast::<E>(self.ast, Counting::Values, db).await
     }
 
     /// How many rows this select returns (Rails `select(..).size` on an unloaded relation):
-    /// `COUNT(*)` over the select as it is, a distinct, window or group included.
+    /// `COUNT(*)` over the select as it is, a distinct, window or group included. A row whose
+    /// columns are NULL counts.
     pub async fn size<E: Executor>(self, db: &E) -> Result<usize> {
-        Ok(usize::try_from(self.__in_count(db).await?).unwrap_or(0))
+        let rows = count_ast::<E>(self.ast, Counting::Rows, db).await?;
+        Ok(usize::try_from(rows).unwrap_or(0))
     }
 
     /// Whether this select returns no row (Rails `select(..).empty?`): one `SELECT 1 .. LIMIT 1`.
@@ -4604,16 +5060,17 @@ impl<S, T: Send + 'static> Select<S, T> {
     }
 
     /// Whether this select returns more than one row (Rails `select(..).many?`): counts at
-    /// most two.
+    /// most two, as [`count`](Self::count) does, so a NULL in the one selected column is not counted.
     pub async fn many<E: Executor>(mut self, db: &E) -> Result<bool> {
-        self.ast.cap(2);
-        Ok(count_rows::<E>(self.ast, db).await? > 1)
+        self.ast.narrowed = true;
+        Ok(count_to_two::<E>(self.ast, Counting::Values, db).await? > 1)
     }
 
-    /// Whether this select returns exactly one row (Rails `select(..).one?`): counts at most two.
+    /// Whether this select returns exactly one row (Rails `select(..).one?`): counts at most two,
+    /// as [`many`](Self::many) does.
     pub async fn exactly_one<E: Executor>(mut self, db: &E) -> Result<bool> {
-        self.ast.cap(2);
-        Ok(count_rows::<E>(self.ast, db).await? == 1)
+        self.ast.narrowed = true;
+        Ok(count_to_two::<E>(self.ast, Counting::Values, db).await? == 1)
     }
 
     /// Whether this select returns a row (Rails `select(..).group(..).exists?`): the
@@ -4628,7 +5085,7 @@ impl<S, T: Send + 'static> Select<S, T> {
     /// order included, and NULLs are not counted.
     pub async fn count_values<E: Executor>(mut self, db: &E) -> Result<i64> {
         disabled::resolve(&mut self.ast, db, disabled::Window::Sql).await?;
-        if self.ast.is_empty_set() {
+        if self.ast.answers_nothing() {
             return Ok(0);
         }
         self.ast.strict_violation = None;
@@ -4657,7 +5114,7 @@ impl<S, T: Send + 'static> Select<S, T> {
 
 /// What `first_or_initialize` / `find_or_initialize_by` return: the row found, or an unsaved
 /// row to fill and save (Rails returns a record that is persisted or not).
-#[must_use = "an unsaved row does nothing until `.create(db)` is awaited"]
+#[must_use = "an unsaved row does nothing until `.create().on(&db)` is awaited"]
 pub enum OrNew<M: Model> {
     /// A row matched.
     Found(M),
@@ -5120,7 +5577,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// index: without one, two callers at once both insert. The insert runs in a savepoint when the executor is a
     /// transaction, so the failed insert leaves it usable. The read back is `rewhere(condition)`
     /// and `take` (no implicit order); it takes no row lock, where Rails' `take!` locks the row
-    /// inside a transaction. A missing row is `Error::NotFound`. A failed validation (a `unique`
+    /// inside a transaction. A missing row is `Error::NotFound`. A failed validation (a `uniqueness`
     /// rule included) is the insert's own error and is returned as it is: Rails' `create` hands
     /// back the invalid record without raising, so no row is read back.
     pub async fn create_or_find_by<E, N, C, I>(
@@ -5196,7 +5653,8 @@ impl<M: Model, E: Executor + Suits<<M as Model>::Write>> Writes<M> for E {}
 
 impl crate::exec::Db {
     /// Rails `record.with_lock(isolation: ..) { .. }`: begin a transaction with `options`,
-    /// re-read `record`'s row `FOR UPDATE` inside it (`lock!`), and run `f` with the
+    /// re-read `record`'s row `FOR UPDATE` inside it (`lock!`; `FOR SHARE` with
+    /// `options.lock_for_share()`), and run `f` with the
     /// transaction and the row it got back; statements in `f` that name no database run in the
     /// transaction. `Ok` commits, `Err` rolls back. A lock on SQLite
     /// is the write lock the transaction already holds.
@@ -5214,7 +5672,7 @@ impl crate::exec::Db {
         let tx = self.begin_planned(&options, true).await?;
         let block = async {
             let locked = crate::query::Query::<M>::new()
-                .lock()
+                .lock_as(options.row_lock())
                 .__in_find(record.key(), &tx)
                 .await?;
             f(&tx, locked).await

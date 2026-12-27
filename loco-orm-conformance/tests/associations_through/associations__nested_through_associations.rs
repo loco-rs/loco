@@ -226,11 +226,6 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_many_with_has_many_through_source_reflection_preload(
 ) {
-    if known_gap(OracleDialect::Sqlite, "relation-info-include-scope")
-        || known_gap(OracleDialect::Postgres, "relation-info-include-scope")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `assert_queries_count(5) { Author.includes(:tags).first }`: the posts, the taggings, the
@@ -655,11 +650,6 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_many_through_with_belongs_to_source_reflection_preload(
 ) {
-    if known_gap(OracleDialect::Sqlite, "relation-info-include-scope")
-        || known_gap(OracleDialect::Postgres, "relation-info-include-scope")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `assert_queries_count(5) { Author.includes(:tagging_tags).first }`: the posts, the

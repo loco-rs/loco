@@ -86,6 +86,10 @@ pub struct CachedColumn {
     pub default: Option<String>,
     /// Whether the column is part of the primary key.
     pub primary_key: bool,
+    /// The type symbol of the declared type (`string` for `varchar`; Rails keeps `cast_type`): `None` in a column of
+    /// a dump written without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cast_type: Option<String>,
 }
 
 /// Which transaction event a `DynamicCallbacks` entry runs after.
@@ -265,6 +269,10 @@ pub struct Hooks {
     /// until `reset_column_information`, a `create_table` / `drop_table` / `rename_table`, or
     /// `clear_schema_cache` (an `add_column` does not clear it, as in Rails).
     column_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<CachedColumn>>>>,
+    /// The file the schema cache starts from.
+    pub schema_file: SchemaFile,
+    /// The names of the migrator's tables.
+    pub(crate) own_tables: crate::migrate::OwnTables,
     /// Where each column of a model stands in its table (`query/listed.rs`).
     column_positions: std::sync::RwLock<std::collections::HashMap<ListKey, Positions>>,
     /// The pool's signing verifiers.
@@ -279,6 +287,78 @@ pub struct Hooks {
     local: std::sync::atomic::AtomicBool,
 }
 
+/// The file the pool's schema cache is loaded from (`ConnectOptions::schema_cache_path`): once, when a
+/// table's schema is first looked for and not held.
+#[derive(Default)]
+pub struct SchemaFile {
+    path: std::sync::OnceLock<std::path::PathBuf>,
+    /// `check_schema_cache_dump_version(false)`.
+    unchecked: std::sync::atomic::AtomicBool,
+    /// Whether the cache was read, or cleared: the file is not looked at again.
+    loaded: std::sync::atomic::AtomicBool,
+    /// Tables whose schema changed before the file was read.
+    forgotten: std::sync::Mutex<Vec<String>>,
+}
+
+impl SchemaFile {
+    pub fn set(&self, path: Option<std::path::PathBuf>, checked: bool) {
+        if let Some(path) = path {
+            let _ = self.path.set(path);
+        }
+        self.unchecked
+            .store(!checked, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub fn checked(&self) -> bool {
+        !self.unchecked.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn loaded(&self) -> bool {
+        self.loaded.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// The file, for the one caller that is to load it.
+    pub fn take(&self) -> Option<&std::path::Path> {
+        if self.loaded.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            return None;
+        }
+        self.path.get().map(std::path::PathBuf::as_path)
+    }
+
+    /// The schema of `table` is not what the file says.
+    fn forget(&self, table: &str) {
+        if self.path.get().is_some() && !self.loaded() {
+            self.forgotten().push(table.to_owned());
+        }
+    }
+
+    pub fn forgotten(&self) -> std::sync::MutexGuard<'_, Vec<String>> {
+        self.forgotten
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+/// A dump of the pool's schema cache ([`Db::dump_schema_cache`](crate::exec::Db::dump_schema_cache)).
+#[derive(serde::Deserialize)]
+pub struct SchemaDump {
+    /// The schema version of the database it was read from.
+    #[serde(default)]
+    pub version: Option<i64>,
+    indexes: std::collections::BTreeMap<String, Vec<Vec<String>>>,
+    defaults: std::collections::BTreeMap<String, Vec<(String, String)>>,
+    #[serde(default)]
+    columns: std::collections::BTreeMap<String, Vec<CachedColumn>>,
+    #[serde(default)]
+    verified_targets: Vec<String>,
+}
+
+impl SchemaDump {
+    pub fn read(text: &str) -> Result<Self> {
+        serde_json::from_str(text).map_err(|e| Error::Configuration(format!("schema cache: {e}")))
+    }
+}
+
 /// The registry's bound: sqlx's default statement cache size until `Db` sets the pool's.
 struct Capacity(std::sync::atomic::AtomicUsize);
 
@@ -289,6 +369,13 @@ impl Default for Capacity {
 }
 
 impl Hooks {
+    pub(crate) fn new(own_tables: crate::migrate::OwnTables) -> Self {
+        Self {
+            own_tables,
+            ..Self::default()
+        }
+    }
+
     fn task() -> u64 {
         tokio::task::try_id().map_or(0, |id| id.to_string().parse().unwrap_or(0))
     }
@@ -478,6 +565,7 @@ impl Hooks {
 
     /// Rails `schema_cache.clear_data_source_cache!(table)`: what the pool read of one table.
     pub fn forget_table(&self, table: &str) {
+        self.schema_file.forget(table);
         self.column_cache
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -658,8 +746,8 @@ impl Hooks {
     }
 
     /// Rails `schema_cache.dump_to`: what the pool has read of the schema, as JSON text (the
-    /// unique indexes and column defaults per table).
-    pub fn dump_schema_cache(&self) -> String {
+    /// unique indexes and column defaults per table), marked with the schema `version`.
+    pub fn dump_schema_cache(&self, version: i64) -> String {
         let indexes: std::collections::BTreeMap<String, Vec<Vec<String>>> = {
             let map = self
                 .index_cache
@@ -694,24 +782,13 @@ impl Hooks {
             .iter()
             .cloned()
             .collect();
-        serde_json::json!({"indexes": indexes, "defaults": defaults, "columns": columns, "verified_targets": targets})
+        serde_json::json!({"version": version, "indexes": indexes, "defaults": defaults, "columns": columns, "verified_targets": targets})
             .to_string()
     }
 
-    /// Rails `schema_cache` loaded from a dump: the tables in `text` are answered without reading
+    /// Rails `schema_cache` loaded from a dump: the tables in it are answered without reading
     /// the database.
-    pub fn load_schema_cache(&self, text: &str) -> Result<()> {
-        #[derive(serde::Deserialize)]
-        struct Dump {
-            indexes: std::collections::BTreeMap<String, Vec<Vec<String>>>,
-            defaults: std::collections::BTreeMap<String, Vec<(String, String)>>,
-            #[serde(default)]
-            columns: std::collections::BTreeMap<String, Vec<CachedColumn>>,
-            #[serde(default)]
-            verified_targets: Vec<String>,
-        }
-        let dump: Dump = serde_json::from_str(text)
-            .map_err(|e| Error::Configuration(format!("schema cache: {e}")))?;
+    pub fn load_schema_cache(&self, dump: SchemaDump) {
         for (table, indexes) in dump.indexes {
             self.store_indexes(&table, Arc::new(indexes));
         }
@@ -725,7 +802,6 @@ impl Hooks {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .extend(dump.verified_targets);
-        Ok(())
     }
 
     /// Rails' `schema_cache.size`: how many tables the cache holds something for.
@@ -748,8 +824,9 @@ impl Hooks {
         columns + indexes + defaults
     }
 
-    /// Rails' `schema_cache.clear!`.
+    /// Rails' `schema_cache.clear!`: what the file holds is out of date too, so it is not read any more.
     pub fn clear_schema_cache(&self) {
+        self.schema_file.take();
         self.verified_targets
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -1243,11 +1320,16 @@ impl Pending {
                 let taken = self
                     .receiver
                     .as_ref()
-                    .map_or(0, |receiver| receiver.taken());
+                    .map_or(0, super::receive::Receiver::taken);
                 Outcome::Returned(u64::try_from(taken + rows.len()).unwrap_or(u64::MAX))
             }
             Err(error) => Outcome::Failed(error),
         })
+    }
+
+    /// A statement whose rows were handed over one at a time: how many, and what ended it.
+    pub fn streamed(self, rows: u64, error: Option<&Error>) -> Option<Error> {
+        self.emit(error.map_or(Outcome::Returned(rows), Outcome::Failed))
     }
 
     pub fn executed(self, result: &Result<u64>) -> Option<Error> {
@@ -1284,6 +1366,22 @@ pub fn fetched_first<T>(pending: Option<Pending>, result: Result<Option<T>>) -> 
     match error {
         Some(error) if result.is_ok() => Err(error),
         _ => result,
+    }
+}
+
+/// Report `pending`, if any, when `result`, a stream and how long it waited for its connection, ends.
+pub fn streaming(
+    pending: Option<Pending>,
+    result: Result<(crate::driver::RowCursor, Duration)>,
+) -> Result<crate::driver::RowCursor> {
+    match result {
+        Ok((rows, waited)) => Ok(rows.tell(pending.map(|p| p.with_lock_wait(waited)))),
+        Err(error) => {
+            if let Some(pending) = pending {
+                pending.streamed(0, Some(&error));
+            }
+            Err(error)
+        }
     }
 }
 
@@ -1330,7 +1428,6 @@ enum Outcome<'a> {
 /// after it finished.
 ///
 /// [`Db::on_statement`]: crate::exec::Db::on_statement
-#[derive(Debug)]
 pub struct StatementEvent<'a> {
     sql: &'a str,
     binds: &'a [Value],
@@ -1445,12 +1542,16 @@ impl StatementEvent<'_> {
     }
 
     /// Rails' `payload[:name]`: the model and verb (`Book Load`, `Book Exists?`, `Book Count`,
-    /// `Book Pluck`, `Book Create`, `Book Update`, `Book Destroy`, `Book Update All`,
-    /// `Book Delete All`, `Book Eager Load`); `SCHEMA` for introspection; `None` when no
-    /// model owns the statement (raw SQL, transaction control).
+    /// `Book Sum`, `Book Pluck`, `Book Create`, `Book Update`, `Book Destroy`, `Book Update All`,
+    /// `Book Delete All`, `Book Eager Load`); `SCHEMA` for introspection; `TRANSACTION` for
+    /// transaction control; `None` when no model owns the statement (raw SQL).
     #[must_use]
     pub fn name(&self) -> Option<String> {
-        let label = self.label?;
+        let Some(label) = self.label else {
+            return self
+                .is_transaction_control()
+                .then(|| "TRANSACTION".to_owned());
+        };
         match name_part(label.kind) {
             NamePart::Verb(verb) => Some(format!("{} {verb}", label.model)),
             NamePart::Whole(name) => Some(name.into()),
@@ -1898,7 +1999,16 @@ const fn name_part(kind: crate::ast::StatementKind) -> NamePart {
         K::Schema => NamePart::Whole("SCHEMA"),
         K::Explain => NamePart::Whole("EXPLAIN"),
         K::Raw => NamePart::Model,
-        K::Load | K::EagerLoad | K::Exists | K::Count | K::Pluck => NamePart::Verb(read_verb(kind)),
+        K::Load
+        | K::EagerLoad
+        | K::Exists
+        | K::Count
+        | K::Sum
+        | K::Average
+        | K::Minimum
+        | K::Maximum
+        | K::Pluck
+        | K::Ids => NamePart::Verb(read_verb(kind)),
         _ => NamePart::Verb(write_verb(kind)),
     }
 }
@@ -1910,7 +2020,12 @@ const fn read_verb(kind: crate::ast::StatementKind) -> &'static str {
         K::EagerLoad => "Eager Load",
         K::Exists => "Exists?",
         K::Count => "Count",
+        K::Sum => "Sum",
+        K::Average => "Average",
+        K::Minimum => "Minimum",
+        K::Maximum => "Maximum",
         K::Pluck => "Pluck",
+        K::Ids => "Ids",
         _ => "Load",
     }
 }

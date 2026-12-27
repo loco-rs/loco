@@ -10,7 +10,6 @@ use loco_orm::prelude::*;
 pub struct VirtualPerson {
     pub id: Id<VirtualPerson>,
     pub first_name: String,
-    #[column(max_len = 1)]
     pub gender: Option<String>,
     #[lock_version]
     pub lock_version: i32,
@@ -56,7 +55,6 @@ pub mod round_trip {
     #[model(table_name = "topics", wire)]
     pub struct Topic {
         pub id: Id<Topic>,
-        #[column(max_len = 250)]
         pub title: Option<String>,
         pub author_name: Option<String>,
         #[column(default, initial = default_email)]

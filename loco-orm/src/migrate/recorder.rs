@@ -8,7 +8,10 @@ use crate::ast::ddl::DdlOp;
 use super::recorded::{
     ColumnSpec, IndexSpec, JoinTableSpec, MorphSpec, RecordedOp, TimestampsSpec,
 };
-use super::schema::{modes_swapped, ColumnBuilder, Compat, DefaultValue, Op, Schema, TableBuilder};
+use super::schema::{
+    modes_swapped, morph_defaults, morph_index_name, ColumnBuilder, Compat, DefaultValue,
+    IndexBuilder, Op, Schema, TableBuilder,
+};
 
 /// One `Op` from `ops`: their steps in order, and their inverse steps in reverse
 /// order (none when one of them has no inverse).
@@ -163,8 +166,7 @@ impl<'s, C: Fn(&mut ColumnBuilder)> JoinTable<'s, C> {
             .table_name
             .clone()
             .unwrap_or_else(|| join_table_name(first, second));
-        let mut inner = Schema::new();
-        inner.compat = self.schema.compat;
+        let mut inner = self.schema.inner();
         let compat = self.schema.compat;
         inner.create_table(&name, |t| {
             for table in [a, b] {
@@ -203,44 +205,50 @@ impl<'s, C: Fn(&mut ColumnBuilder)> JoinTable<'s, C> {
     }
 }
 
-/// The options of `add_morph` / `remove_morph`: the key type (`bigint` by default),
+/// The options of `add_morph` / `remove_morph`: the key type (a reference's by default,
+/// `bigint`, or `integer` on SQLite),
 /// `null()`, a default for the `_type` column, and `index(false)`.
 #[derive(Clone, Debug)]
 pub struct MorphBuilder {
-    key: Key,
+    /// The `_id` column, its name aside.
+    id: ColumnBuilder,
     null: bool,
     index: bool,
+    /// What [`index_with`](Self::index_with) said of the index.
+    index_options: Option<Box<IndexBuilder>>,
     type_default: DefaultValue,
     if_exists: bool,
 }
 
-#[derive(Clone, Copy, Debug)]
-enum Key {
-    BigInt,
-    Uuid,
-    String,
-}
-
 impl MorphBuilder {
-    const fn new() -> Self {
+    fn new(compat: Compat) -> Self {
+        let (key, index, _) = morph_defaults(compat);
         Self {
-            key: Key::BigInt,
+            id: ColumnBuilder::new("", key),
             null: false,
-            index: true,
+            index,
+            index_options: None,
             type_default: DefaultValue::none(),
             if_exists: false,
         }
     }
 
     /// A `uuid` key, for tables keyed by `uuid_id()`.
-    pub const fn uuid(&mut self) -> &mut Self {
-        self.key = Key::Uuid;
+    pub fn uuid(&mut self) -> &mut Self {
+        self.id.uuid();
         self
     }
 
     /// A `varchar` key.
-    pub const fn string(&mut self) -> &mut Self {
-        self.key = Key::String;
+    pub fn string(&mut self) -> &mut Self {
+        self.id.string();
+        self
+    }
+
+    /// The type and options of `<name>_id` (Rails `type:`, `limit:`):
+    /// `s.add_morph("posts", "owner", |m| { m.key(|c| { c.integer(); }); })`.
+    pub fn key(&mut self, f: impl FnOnce(&mut ColumnBuilder)) -> &mut Self {
+        f(&mut self.id);
         self
     }
 
@@ -276,10 +284,21 @@ impl MorphBuilder {
         self
     }
 
+    /// The index with options (Rails `index: { name: "by_author", unique: true }`):
+    /// `s.add_morph("notes", "subject", |m| { m.index_with(|i| { i.name("by_subject"); }); })`.
+    pub fn index_with(&mut self, f: impl FnOnce(&mut IndexBuilder)) -> &mut Self {
+        self.index = true;
+        f(self
+            .index_options
+            .get_or_insert_with(|| Box::new(IndexBuilder::with_options(None, "", Vec::new()))));
+        self
+    }
+
     fn op(&self, table: &str, name: &str, schema: &mut Schema) -> Op {
         let kind = format!("{name}_type");
         let id = format!("{name}_id");
-        let mut inner = Schema::new();
+        let (_, _, legacy_name) = morph_defaults(schema.compat);
+        let mut inner = schema.inner();
         let kind_column = |c: &mut ColumnBuilder| {
             c.string().default(self.type_default.clone());
             if self.null {
@@ -287,11 +306,7 @@ impl MorphBuilder {
             }
         };
         let id_column = |c: &mut ColumnBuilder| {
-            match self.key {
-                Key::BigInt => c.bigint(),
-                Key::Uuid => c.uuid(),
-                Key::String => c.string(),
-            };
+            *c = self.id.named(&id);
             if self.null {
                 c.null();
             }
@@ -305,6 +320,13 @@ impl MorphBuilder {
         }
         if self.index {
             let index = inner.add_index(table, [kind.as_str(), id.as_str()]);
+            if let Some(options) = &self.index_options {
+                let columns = vec![kind.clone(), id.clone()];
+                *index = IndexBuilder::with_options(Some(options), table, columns);
+            }
+            if !legacy_name {
+                index.default_name(morph_index_name(table, name));
+            }
             if self.if_exists {
                 index.if_not_exists();
             }
@@ -385,12 +407,14 @@ impl Schema {
     }
 
     fn timestamps_op(&mut self, table: &str, f: impl Fn(&mut ColumnBuilder)) -> Op {
-        let mut inner = Self::new();
-        inner.compat = self.compat;
+        let mut inner = self.inner();
         let compat = self.compat;
+        // Rails adds the two past the migration's own `add_column`, so its level says nothing of
+        // their type.
+        inner.compat = Compat::Current;
         for name in ["created_at", "updated_at"] {
             inner.add_column(table, name, |c| {
-                c.timestamp();
+                c.datetime();
                 // `Migration[4.2]`: nullable; `Migration[5.2]` and older: no precision.
                 if compat <= Compat::V4_2 {
                     c.null();
@@ -425,9 +449,10 @@ impl Schema {
     }
 
     /// A polymorphic reference on an existing table: `<name>_type varchar`, then `<name>_id
-    /// bigint`, both NOT NULL, and an index on the pair; inverse `remove_morph`.
+    /// bigint` (`integer` on SQLite), both NOT NULL, and an index on the pair named
+    /// `index_<table>_on_<name>`; inverse `remove_morph`.
     pub fn add_morph(&mut self, table: &str, name: &str, f: impl FnOnce(&mut MorphBuilder)) {
-        let mut m = MorphBuilder::new();
+        let mut m = MorphBuilder::new(self.compat);
         f(&mut m);
         let op = m.op(table, name, self);
         self.push(op);
@@ -436,7 +461,7 @@ impl Schema {
     /// Remove a polymorphic reference: the index, `<name>_id` and `<name>_type`
     /// (give the same options as `add_morph`); inverse `add_morph`.
     pub fn remove_morph(&mut self, table: &str, name: &str, f: impl FnOnce(&mut MorphBuilder)) {
-        let mut m = MorphBuilder::new();
+        let mut m = MorphBuilder::new(self.compat);
         f(&mut m);
         let op = flip(m.op(table, name, self));
         let op = if m.if_exists { modes_swapped(op) } else { op };

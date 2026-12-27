@@ -11,7 +11,9 @@ use crate::expr::{split_key, split_key_owned, Assign, MorphAssign, Value};
 use crate::load::Relation;
 use crate::model::{Column, Keyed, Model, Morph};
 use crate::types::{Bind, Decimal, LogicalType, NotNull, Nullable, SqlType};
-use crate::validate::{ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT};
+use crate::validate::{
+    ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT, FLOATED,
+};
 use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
 use crate::write::dirty::{new_record_change_to, new_record_changes, AttributeChange, Key, Saved};
 use crate::write::row::New;
@@ -22,7 +24,7 @@ use crate::write::{NewRow, PartialRow, SKIP_VALIDATION};
 /// row must be given and was not is `Error::Validation` (`Blank`) when it is written.
 ///
 /// A nullable column set to `None` inserts NULL; one left unset is the database default.
-#[must_use = "a new record does nothing until `.create(db)` is awaited"]
+#[must_use = "a new record does nothing until `.create().on(&db)` is awaited"]
 pub struct Build<M> {
     values: Vec<(&'static str, Bind)>,
     /// `values` with the digest of an assigned password, once something has read it.
@@ -103,7 +105,11 @@ impl<P: Morph, V: MorphAssign<P::Key, W>, W> SetKey<P::Model, V, [W; 1]> for P {
 
 impl<C: Column<Type = Decimal>> SetKey<C::Model, DecimalInput, DecimalInput> for C {
     fn __put(self, value: DecimalInput, values: &mut Vec<(&'static str, Bind)>) {
-        values.push((C::NAME, C::Model::__cast_decimal(C::NAME, value)));
+        let cast = C::Model::__cast_decimal(C::NAME, value.clone());
+        if value.floats(&cast) {
+            values.push((FLOATED, cast.clone()));
+        }
+        values.push((C::NAME, cast));
     }
 }
 
@@ -265,7 +271,7 @@ impl<M: Model> Build<M> {
         self.check_in(None)
     }
 
-    /// Like `validate`, and also the rules that query the database (`unique`), on `db`.
+    /// Like `validate`, and also the rules that query the database (`uniqueness`), on `db`.
     pub async fn validate_with<E: Executor>(&self, db: &E) -> Result<()> {
         let given = self.hashed.get().unwrap_or(&self.values).clone();
         let values = crate::password::settled::<M, _>(M::__generated(given)).await?;
@@ -274,7 +280,7 @@ impl<M: Model> Build<M> {
 
     /// `validate` and the children this record would be saved with, checked against their
     /// relations' `validate` and `size(..)` (`valid?` with `validates_associated` /
-    /// `validates_size_of`).
+    /// `validates_size_of`). The context is `create`, as for every new record.
     pub fn validate_children(
         &self,
         children: impl ChildCheck,
@@ -298,7 +304,13 @@ impl<M: Model> Build<M> {
         children: impl ChildCheck,
     ) -> std::result::Result<(), ValidationErrors> {
         let mut errors = self.check_in(context).err().unwrap_or_default();
-        errors.children_in(children, context);
+        // Rails `valid?` of a new record is in the context `:create`.
+        errors.children_in(
+            children,
+            context.or(Some(ValidationContext::context_name(
+                crate::validate::Context::Create,
+            ))),
+        );
         if errors.is_empty() {
             Ok(())
         } else {
@@ -415,7 +427,7 @@ fn unset(values: &[(&'static str, Bind)], column: &str) -> bool {
 
 /// The model's required columns (`Model::REQUIRED`) the values of a new row leave unset: a `belongs_to` whose key is unset
 /// `must exist`, any other column is `Blank`.
-pub(crate) fn missing(
+pub fn missing(
     model: &crate::facts::Facts,
     values: &[(&'static str, Bind)],
 ) -> Option<ValidationErrors> {
@@ -427,7 +439,7 @@ pub(crate) fn missing(
 
 /// `failed`, and the columns [`missing`] reports that no failed rule names yet. The parents come first, as
 /// Rails lists a `belongs_to` declared above the `validates` lines.
-pub(crate) fn add_missing(
+pub fn add_missing(
     model: &crate::facts::Facts,
     values: &[(&'static str, Bind)],
     failed: ValidationErrors,

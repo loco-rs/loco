@@ -5,6 +5,7 @@
 use loco_orm::array_text::{ArrayText, ArrayValue};
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::types::cast::Casted;
 use loco_orm::NaiveDateTime;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
@@ -207,8 +208,14 @@ async fn adapters__postgresql__array__test_insert_fixture() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    raw::execute("INSERT INTO pg_arrays (tags) VALUES (ARRAY['val1','val2','val3_with_''_multiple_quote_''_chars'])")
-        .run().on(cx.db())
+    // `@connection.insert_fixture({ "tags" => tag_values }, "pg_arrays")`
+    loco_orm::fixtures::Fixtures::new()
+        .table::<PgArray>(
+            "one:\n  tags: [\"val1\", \"val2\", \"val3_with_'_multiple_quote_'_chars\"]\n",
+        )
+        .unwrap()
+        .load()
+        .on(cx.db())
         .await
         .unwrap();
     let last = PgArray::query().last().on(cx.db()).await.unwrap().unwrap();
@@ -244,14 +251,15 @@ async fn adapters__postgresql__array__test_string_quoting_rules_match_pg_behavio
         "ten\r", "NULL",
     ]);
     let x = PgArray::new()
-        .set(PgArray::tags, tags)
+        .set(PgArray::tags, tags.clone())
         .create()
         .on(cx.db())
         .await
         .unwrap();
     let x = x.reload().on(cx.db()).await.unwrap();
-    // `assert_not_predicate x, :changed?`: the stored array is the one assigned.
-    check("L264", &!x.change().has_changes_to_save());
+    // `assert_not_predicate x, :changed?`: the array read back is the one assigned.
+    let again = x.change().set(PgArray::tags, tags);
+    check("L264", &!again.has_changes_to_save());
 }
 
 #[tokio::test]
@@ -500,11 +508,11 @@ async fn adapters__postgresql__array__test_uniqueness_validation() {
 async fn assign_string(input: &str, keys: [&str; 4]) {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    let cast = flat(ArrayText::default().cast(input));
-    check(keys[0], &cast);
-    check(keys[1], &input);
+    let tags = Casted::from_user(input, |text| Some(flat(ArrayText::default().cast(text))));
+    check(keys[0], tags.value());
+    check(keys[1], tags.before_type_cast());
     let record = PgArray::new()
-        .set(PgArray::tags, Some(cast.clone()))
+        .set(PgArray::tags, tags.value().clone())
         .create()
         .on(cx.db())
         .await;
@@ -598,7 +606,7 @@ async fn adapters__postgresql__array__test_where_by_attribute_with_array() {
                 "tags": r.tags.ser(),
                 "ratings": r.ratings.ser(),
                 "datetimes": r.datetimes.ser(),
-                "hstores": r.hstores.as_ref().map(|_| serde_json::Value::Null),
+                "hstores": r.hstores.as_ref().map(|h| h.0.len()),
                 "decimals": r.decimals.ser(),
                 "timestamps": r.timestamps.ser(),
             }
@@ -636,13 +644,13 @@ async fn adapters__postgresql__array__test_mutate_value_in_array() {
     }
     let x = x
         .change()
-        .set(PgArrayFull::hstores, Some(stores))
+        .set(PgArrayFull::hstores, Some(stores.clone()))
         .update()
         .on(cx.db())
         .await
         .unwrap();
     let x = x.reload().on(cx.db()).await.unwrap();
-    let stores: Vec<Option<serde_json::Value>> = x
+    let read: Vec<Option<serde_json::Value>> = x
         .hstores
         .as_ref()
         .map(|h| {
@@ -651,9 +659,10 @@ async fn adapters__postgresql__array__test_mutate_value_in_array() {
                 .collect()
         })
         .unwrap_or_default();
-    check("L296", &stores);
-    // `assert_not_predicate x, :changed?`
-    check("L297", &!x.change().has_changes_to_save());
+    check("L296", &read);
+    // `assert_not_predicate x, :changed?`: the array read back is the one saved.
+    let again = x.change().set(PgArrayFull::hstores, Some(stores));
+    check("L297", &!again.has_changes_to_save());
 }
 
 /// `x.tags << "three"; x.save!; x.reload`: the array is taken out of the record, grown, and written

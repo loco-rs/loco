@@ -24,7 +24,7 @@ The generator writes the file **and every piece of wiring it needs**. For
 |---|---|
 | the job | `src/jobs/mailer_retry_job.rs` |
 | the module declaration | `pub mod mailer_retry_job;` appended to `src/jobs/mod.rs` |
-| the registration | `jobs.register::<MailerRetryJob>()` injected into `fn jobs` in `src/app.rs` |
+| the registration | `jobs.register::<crate::jobs::mailer_retry_job::MailerRetryJob>()` injected into `fn jobs` in `src/app.rs` |
 | a test | `tests/jobs/mailer_retry_job.rs` |
 | the test's module declaration | appended to `tests/jobs/mod.rs` |
 
@@ -52,14 +52,14 @@ a combination of these, and each maps to exactly one generator:
 | "remember this value so we don't recompute it" | nothing — `ctx.cache` | (see `doctrine.md` P1) |
 | "make this configurable" | nothing — `config/*.yaml` → `ctx.config` | (never `std::env::var`) |
 
-The last three matter as much as the first seven: the correct answer is often
+The rows that say "nothing" matter as much as the others: the correct answer is often
 *no new file*, because Loco already ships the capability. Check the P1 table in
 `doctrine.md` before you add anything.
 
 **Recurring work is always two pieces.** The scheduler holds no work — its
 entries shell out to a task by name. So "every night at 3am" means a `Task` that
 does the thing, plus an entry under `scheduler:` in `config/<env>.yaml` that runs it. Writing the
-logic inside a scheduler entry is not possible.
+logic inside a scheduler entry is not possible (`shell: true` runs a command, not your code).
 
 ---
 
@@ -73,6 +73,8 @@ cargo loco generate controller <name> [actions]... [--no-auth]
 cargo loco generate task <name>
 cargo loco generate job <name>
 cargo loco generate mailer <name> [mails]...
+cargo loco generate notifier <name>          # Slack, webhooks, email
+cargo loco generate attachments              # file attachments: tables and routes
 cargo loco generate authentication
 cargo loco generate oauth <provider>
 cargo loco generate scheduler
@@ -94,7 +96,7 @@ API, plus React pages when the app has a `frontend/`; Inertia pages in an
 Inertia app; and HTML pages with all seven Rails actions in a server-rendered
 app. `controller` writes a JSON controller and a request test. In an app with
 authentication the routes of both need a signed-in user unless you pass
-`--no-auth`.
+`--no-auth`; in an app without it `scaffold` stops until you do.
 
 ### The column DSL
 
@@ -108,9 +110,11 @@ authentication the routes of both need a signed-in user unless you pass
 | `user:references` | 64-bit foreign key, **`NOT NULL`** |
 | `user:references?` | nullable foreign key |
 | `user:references:admin_id` | foreign key with a custom column name |
+| `author:references{to_table=users}` | foreign key `author_id` to another table |
+| `attachable:morph{Post,Comment}` | polymorphic reference, always `NOT NULL` |
 | `status:enum:draft,live,archived` | enum, `!`/`^` allowed |
 | `price:decimal_len:10:2` | precision and scale |
-| `tags:array:string` | array; inner is `string`/`int`/`big_int`/`float`/`double`/`bool` |
+| `tags:array:string` | array; inner is `string`/`int`/`big_int`/`float`/`double`/`bool`; PostgreSQL only |
 
 **The one inconsistency worth memorising:** bare scalars are nullable, but bare
 `references` is `NOT NULL`. `references?` is the nullable one. This is
@@ -127,7 +131,7 @@ person name`), an index follows the type (`name:string:index`,
 `references` and `decimal_len:10:2`. `:uniq` alone leaves the column nullable;
 `^` does not.
 
-Scalar type names, complete:
+Scalar type names, complete (besides `enum`, `decimal_len`, `var_binary:N` and `binary_len:N`):
 
 `string` `text` `uuid` `bool` `date` `time` `date_time` `tstz` `json` `jsonb`
 `blob` `money` `decimal` `float` `double` `small_int` `small_unsigned`
@@ -170,7 +174,7 @@ Two rules that follow from this:
 - **Never create a file the generator would have created.** If you find yourself
   writing `src/jobs/foo_job.rs` by hand, stop and run the generator.
 - **Never hand-write a `mod` line, a route registration, or a
-  `queue.register(...)`.** If one is missing, the generator did not run, and
+  `jobs.register(...)`.** If one is missing, the generator did not run, and
   adding it by hand hides that fact instead of fixing it.
 
 The generator refuses to overwrite an existing file (`skip_exists`). If you
@@ -181,8 +185,8 @@ cargo loco db rollback                 # only if you ran its migration
 cargo loco destroy scaffold post
 ```
 
-It deletes the files and takes the wiring out again, from the record `generate`
-left in `.loco/generated/` (keep that directory in git). A file edited since
+`destroy` refuses while the database has the migration applied. It deletes the
+files and takes the wiring out again, from the record `generate` left in `.loco/generated/` (keep that directory in git). A file edited since
 stops it before anything is deleted; `--force` deletes those too.
 
 ---

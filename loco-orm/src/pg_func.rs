@@ -1025,8 +1025,8 @@ impl crate::expr::Summable for Money {
 }
 
 /// `pg_try_advisory_lock(key)`: take the session-level advisory lock `key` without waiting;
-/// the value is `false` when another session holds it. The pinned-`Connection`
-/// helpers over raw SQL are `raw::try_advisory_lock`; this is the typed expression form. Run it with
+/// the value is `false` when another session holds it. A pinned
+/// `Connection` has `advisory_lock` for the same; this is the typed expression form. Run it with
 /// [`select`](crate::query::select) on one connection: the lock belongs to that
 /// session. PostgreSQL only.
 pub fn try_advisory_lock<X: IntoExpr<Type = i64>>(
@@ -1370,6 +1370,29 @@ pub fn columns_for_distinct(columns: &str, orders: &[&str]) -> String {
         .collect();
     parts.push(columns.to_owned());
     parts.join(", ")
+}
+
+/// [`columns_for_distinct`] with typed order terms (Rails takes Arel nodes as well as text):
+/// `columns_for_distinct_by::<Post, _>("posts.id", Post::created_at.desc())`, or a tuple of them. A value in a
+/// term is written into the text.
+///
+/// # Errors
+/// PostgreSQL has no form for a term.
+pub fn columns_for_distinct_by<M: crate::model::Model, I>(
+    columns: &str,
+    orders: impl crate::expr::IntoOrder<M, I>,
+) -> crate::error::Result<String> {
+    let mut terms = Vec::new();
+    orders.into_orders(&mut terms);
+    let mut texts = Vec::with_capacity(terms.len());
+    for term in terms {
+        let mut one = crate::ast::SelectAst::new("", vec![term.expr]);
+        one.tableless = true;
+        let sql = crate::render::select_inline(&one, crate::error::Dialect::Postgres)?;
+        texts.push(sql.strip_prefix("SELECT ").unwrap_or(&sql).to_owned());
+    }
+    let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+    Ok(columns_for_distinct(columns, &texts))
 }
 
 #[cfg(test)]

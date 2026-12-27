@@ -6,6 +6,7 @@
 //! `param_delimiter`); the timestamp columns are the fields marked `#[timestamp(updated)]`.
 
 use std::fmt::Write as _;
+use std::marker::PhantomData;
 
 use chrono::NaiveTime;
 use md5::{Digest, Md5};
@@ -349,51 +350,77 @@ fn version<M: Model>(size: usize, at: Option<Timestamp>) -> String {
 }
 
 /// A query's rows read once and kept (Rails `relation.load`): `cache_key` reads them and sends
-/// nothing.
+/// nothing. `T` is what the query returns per row: the record, or the record with what it loaded.
 #[derive(Clone, Debug)]
-pub struct KeyedRows<M: Model> {
-    rows: Vec<M>,
+pub struct KeyedRows<M: Model, T = M> {
+    rows: Vec<T>,
     digest: String,
+    latest: Option<Timestamp>,
+    model: PhantomData<fn() -> M>,
 }
 
-impl<M: Model> KeyedRows<M> {
+impl<M: Model, T> KeyedRows<M, T> {
     /// The rows.
     #[must_use]
-    pub fn rows(&self) -> &[M] {
+    pub fn rows(&self) -> &[T] {
         &self.rows
-    }
-
-    fn stats(&self) -> (usize, Option<Timestamp>) {
-        let at = self.rows.iter().filter_map(M::__collection_timestamp).max();
-        (self.rows.len(), at)
     }
 
     /// `"<name>/query-<digest>-<size>-<timestamp>"` from the rows in memory.
     #[must_use]
     pub fn cache_key(&self) -> String {
-        let (size, at) = self.stats();
-        collection_key::<M>(&self.digest, size, at)
+        collection_key::<M>(&self.digest, self.rows.len(), self.latest)
     }
 
     /// `"<size>-<timestamp>"` with `#[model(collection_cache_versioning)]`.
     #[must_use]
     pub fn cache_version(&self) -> Option<String> {
-        let (size, at) = self.stats();
-        M::COLLECTION_CACHE_VERSIONING.then(|| version::<M>(size, at))
+        M::COLLECTION_CACHE_VERSIONING.then(|| version::<M>(self.rows.len(), self.latest))
     }
 }
 
 #[loco_orm_macros::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
-    /// Read the rows and keep them with the query's digest (Rails `load`, then `cache_key`).
-    pub async fn load_keyed<E: Executor>(self, db: &E) -> Result<KeyedRows<M>>
+    /// Read the rows and keep them with the query's digest (Rails `load`, then `cache_key`). What the query loads
+    /// comes with each row.
+    pub async fn load_keyed<E: Executor>(self, db: &E) -> Result<KeyedRows<M, L::Output>>
     where
-        L: crate::load::LoadSet<M, Output = M>,
+        L: crate::load::LoadSet<M>,
     {
-        let digest = hexdigest(&self.to_sql_inline(db.dialect())?);
+        let digest = hexdigest(&inline_sql::<M>(self.ast_ref(), db.dialect())?);
+        let mut latest = None;
+        let mut rows = Vec::new();
+        for row in self.__in_all(db).await? {
+            let (record, loaded) = L::unwrap(row);
+            latest = latest.max(M::__collection_timestamp(&record));
+            rows.push(L::wrap(record, loaded));
+        }
         Ok(KeyedRows {
-            rows: self.__in_all(db).await?,
+            rows,
             digest,
+            latest,
+            model: PhantomData,
+        })
+    }
+}
+
+impl<M: Model, S, L> Query<M, S, L> {
+    /// Rows of this query that are already in memory, such as a preloaded association, as `load_keyed` returns
+    /// them: `post.related(Post::comments).keyed(post.comments(), db.dialect())`.
+    ///
+    /// # Errors
+    /// The query cannot be written in `dialect`.
+    pub fn keyed(
+        &self,
+        rows: impl Into<Vec<M>>,
+        dialect: crate::exec::Dialect,
+    ) -> Result<KeyedRows<M>> {
+        let rows = rows.into();
+        Ok(KeyedRows {
+            digest: hexdigest(&inline_sql::<M>(self.ast_ref(), dialect)?),
+            latest: rows.iter().filter_map(M::__collection_timestamp).max(),
+            rows,
+            model: PhantomData,
         })
     }
 }
@@ -430,17 +457,26 @@ fn stats_select<M: Model>(mut ast: SelectAst, column: &'static str) -> SelectAst
         || ast.distinct
         || !ast.group_by.is_empty()
         || !ast.set_ops.is_empty();
-    let max = |table: &'static str| Node::Func(Func::Max, vec![Node::column(table, column)]);
+    let max =
+        |table: &'static str, column| Node::Func(Func::Max, vec![Node::column(table, column)]);
     if windowed {
         let alias = "subquery_for_cache_key";
+        let whole = crate::query::model_columns_of(crate::facts::facts::<M>());
+        // A select list of its own stays: the order may name what it selects.
+        if ast.columns != whole && ast.set_ops.is_empty() {
+            let stamp = "collection_cache_key_timestamp";
+            let read = Node::column(M::TABLE, column);
+            ast.columns.push(Node::Aliased(Box::new(read), stamp));
+            return ast.wrapped(alias, vec![Node::CountStar, max(alias, stamp)]);
+        }
         ast.columns = if ast.distinct {
-            crate::query::model_columns_of(crate::facts::facts::<M>())
+            whole
         } else {
             vec![Node::column(M::TABLE, column)]
         };
-        ast.wrapped(alias, vec![Node::CountStar, max(alias)])
+        ast.wrapped(alias, vec![Node::CountStar, max(alias, column)])
     } else {
-        ast.columns = vec![Node::CountStar, max(M::TABLE)];
+        ast.columns = vec![Node::CountStar, max(M::TABLE, column)];
         ast.order.clear();
         ast
     }

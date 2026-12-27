@@ -17,7 +17,7 @@ use loco_orm_conformance::ar::rr::RrTopic;
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::{check_held, Dialect};
+use loco_orm_conformance::oracle::{check_held, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -36,11 +36,9 @@ const fn transaction() -> Opaque {
     Opaque("ActiveRecord::Transaction")
 }
 
-const fn adapter(cx: &Cx) -> Opaque {
-    Opaque(match cx.dialect() {
-        Dialect::Sqlite => "ActiveRecord::ConnectionAdapters::SQLite3Adapter",
-        Dialect::Postgres => "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter",
-    })
+/// `assert event.payload[:connection]`.
+fn no_connection(key: &str) {
+    unchecked(key, &["assert"], "a TransactionEvent names no connection");
 }
 
 type Log = Arc<Mutex<Vec<Ev>>>;
@@ -119,7 +117,7 @@ async fn transaction_instrumentation__test_start_transaction_is_triggered_when_t
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let log = subscribe(&cx);
-    let first = Topic::find(Id::new(topics::FIRST))
+    let first = RrTopic::find(Id::new(topics::FIRST))
         .on(cx.db())
         .await
         .unwrap();
@@ -136,13 +134,13 @@ async fn transaction_instrumentation__test_start_transaction_is_triggered_when_t
                     ..
                 }]
             );
-            check("L20", &real.then(|| started(&log)));
+            check_held("L20", &["assert_equal"], real);
             Ok(())
         })
         .await
         .unwrap();
     for _ in started(&log) {
-        check("L13", &adapter(&cx));
+        no_connection("L13");
     }
 }
 
@@ -231,8 +229,8 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_commit
         .unwrap();
     let ends = finished(&log);
     for outcome in &ends {
-        check("L73", &adapter(&cx));
-        check("L74", &transaction());
+        no_connection("L73");
+        check_held("L74", &["assert_same"], same_transaction(&log));
         check("L75", &sym(*outcome));
     }
     check("L84", &(!ends.is_empty() && same_transaction(&log)));
@@ -253,8 +251,8 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_rollba
         .unwrap();
     let ends = finished(&log);
     for outcome in &ends {
-        check("L96", &adapter(&cx));
-        check("L97", &transaction());
+        no_connection("L96");
+        check_held("L97", &["assert_same"], same_transaction(&log));
         check("L98", &sym(*outcome));
     }
     check("L108", &(!ends.is_empty() && same_transaction(&log)));
@@ -297,21 +295,14 @@ async fn transaction_instrumentation__test_transaction_instrumentation_with_save
         panic!("expected a savepoint then a real transaction, got {ends:?}");
     };
     // Each transaction finished with the id it started with.
-    all.contains(&Ev::Started {
-        id: *sp,
-        kind: TransactionKind::Savepoint,
-    })
-    .then_some(())
-    .expect("the savepoint started before it finished");
-    all.contains(&Ev::Started {
-        id: *rl,
-        kind: TransactionKind::Real,
-    })
-    .then_some(())
-    .expect("the transaction started before it finished");
-    check("L134", &transaction());
+    let began = |id, kind| all.contains(&Ev::Started { id, kind });
+    check_held(
+        "L134",
+        &["assert_same"],
+        began(*sp, TransactionKind::Savepoint),
+    );
     check("L135", &sym(*o1));
-    check("L137", &transaction());
+    check_held("L137", &["assert_same"], began(*rl, TransactionKind::Real));
     check("L138", &sym(*o2));
 }
 

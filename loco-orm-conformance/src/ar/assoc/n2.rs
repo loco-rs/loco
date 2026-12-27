@@ -58,9 +58,7 @@ pub struct Pirate {
     pub catchphrase: Option<String>,
     pub parrot_id: Option<Id<Parrot>>,
     pub non_validated_parrot_id: Option<Id<Parrot>>,
-    #[timestamp(none)]
     pub created_on: Option<NaiveDateTime>,
-    #[timestamp(none)]
     pub updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(Pirate);
@@ -83,11 +81,9 @@ pub struct Ship {
     pub treasures_count: Option<i32>,
     #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
-    #[timestamp(none)]
     pub created_on: Option<NaiveDateTime>,
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
-    #[timestamp(none)]
     pub updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(Ship);

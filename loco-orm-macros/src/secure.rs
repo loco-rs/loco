@@ -351,6 +351,8 @@ impl Generator<'_> {
                     db: &E,
                 ) -> #p::Result<::core::option::Option<Self>> {
                     <Self as #p::Model>::query()
+                        // The answer is a plain record: no default load, no strict mark.
+                        .unscope_loads()
                         .authenticate_by(conditions, #p::password(Self::#digest, password))
                         .on(db)
                         .await

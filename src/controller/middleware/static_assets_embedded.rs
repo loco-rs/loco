@@ -13,7 +13,7 @@ use axum::Router as AXRouter;
 use axum::{
     body::Body,
     extract::{Path as AxumPath, Request},
-    http::StatusCode,
+    http::{header::CACHE_CONTROL, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     routing::get,
 };
@@ -42,6 +42,8 @@ pub struct StaticAssets {
     /// Enable `precompressed_gzip`
     #[serde(default = "default_precompressed")]
     pub precompressed: bool,
+    /// Cache control header value for static assets (e.g., "max-age=31536000")
+    pub cache_control: Option<String>,
 }
 
 impl Default for StaticAssets {
@@ -80,10 +82,11 @@ pub struct FolderConfig {
 #[derive(Clone)]
 pub struct EmbeddedAssets {
     fallback_content: &'static [u8],
+    cache_control: Option<HeaderValue>,
 }
 
 impl EmbeddedAssets {
-    fn new(fallback_path: &str) -> Self {
+    fn new(fallback_path: &str, cache_control: Option<&str>) -> Self {
         tracing::info!(
             "Initializing embedded static assets with fallback path: {}",
             fallback_path
@@ -115,6 +118,10 @@ impl EmbeddedAssets {
 
         Self {
             fallback_content: fallback,
+            cache_control: cache_control.map(|value| {
+                HeaderValue::from_str(value)
+                    .unwrap_or_else(|_| HeaderValue::from_static("max-age=31536000"))
+            }),
         }
     }
 
@@ -150,11 +157,17 @@ impl EmbeddedAssets {
                 };
 
                 tracing::debug!("Serving embedded static asset: {}", uri);
-                Response::builder()
+                let mut response = Response::builder()
                     .status(StatusCode::OK)
                     .header("content-type", content_type)
                     .body(Body::from(*content))
-                    .unwrap()
+                    .unwrap();
+                // Not on the fallback: the file may exist after the next deploy.
+                if let Some(cache_control) = &self.cache_control {
+                    let headers = response.headers_mut();
+                    headers.insert(CACHE_CONTROL, cache_control.clone());
+                }
+                response
             },
         )
     }
@@ -194,7 +207,7 @@ impl MiddlewareLayer for StaticAssets {
                 .to_string()
                 .replace('\\', "/")
         );
-        let embedded_assets = EmbeddedAssets::new(&fallback_path);
+        let embedded_assets = EmbeddedAssets::new(&fallback_path, self.cache_control.as_deref());
         let base_uri = self.folder.uri.clone();
 
         if &base_uri == "/" {

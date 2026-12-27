@@ -196,9 +196,11 @@ async fn cache_key__test_cache_version_does_not_truncate_zeros_when_timestamp_en
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     // L71 (`assert_not_called(record_from_db, :updated_at)`) counts Ruby method calls (see above).
-    check("L75", &record.cache_version().unwrap_or_default());
-    // The row read back says the same (the second argument of that `assert_equal`).
-    check("L75#0", &from_db.cache_version().unwrap_or_default());
+    check_held(
+        "L75",
+        &["assert_equal"],
+        record.cache_version().is_some() && record.cache_version() == from_db.cache_version(),
+    );
 }
 
 // ---- collection_cache_key_test.rb --------------------------------------------------------------
@@ -421,21 +423,13 @@ async fn collection_cache_key__test_cache_key_for_relation_with_includes() {
 
 #[tokio::test]
 async fn collection_cache_key__test_cache_key_for_loaded_relation_with_includes() {
-    if known_gap(OracleDialect::Sqlite, "cache-key-loaded-includes") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "cache-key-loaded-includes") {
-        return;
-    }
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     let comments = Comment::query()
         .eager_load(Comment::post)
         .filter(Post::type_.eq("Post"));
-    // The loaded rows have no key; the call that is missing does not compile:
-    //     let key = tx_err("load", comments.load_keyed().on(&tx).await).cache_key();
-    //     check_match("L106", &key, &re("comments"));
-    tx_err("load", comments.all().on(&tx).await);
+    let key = tx_err("load", comments.load_keyed().on(&tx).await).cache_key();
+    check_match("L106", &key, r"\Acomments/query-[0-9a-f]+-\d+-\d+\z");
 }
 
 #[tokio::test]
@@ -697,12 +691,6 @@ async fn collection_cache_key__test_collection_proxy_provides_a_cache_key() {
 
 #[tokio::test]
 async fn collection_cache_key__test_cache_key_for_loaded_collection_with_zero_size() {
-    if known_gap(OracleDialect::Sqlite, "cache-key-preloaded") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "cache-key-preloaded") {
-        return;
-    }
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     tx_err(
@@ -714,9 +702,16 @@ async fn collection_cache_key__test_cache_key_for_loaded_collection_with_zero_si
         Post::query().includes(Post::comments).first().on(&tx).await,
     )
     .unwrap_or_else(|| panic!("no post"));
-    // The preloaded comments are a slice without a key; the call that is missing does not compile:
-    //     check_match("L228", &post.comments().cache_key(), r"\Acomments/query-[0-9a-f]+-0\z");
-    let _ = post.comments();
+    let empty = tx_err(
+        "keyed",
+        post.related(Post::comments)
+            .keyed(post.comments(), tx.dialect()),
+    );
+    check_match(
+        "L228",
+        &empty.cache_key(),
+        r"\Acomments/query-[0-9a-f]+-0\z",
+    );
 }
 
 #[tokio::test]
@@ -767,12 +762,6 @@ async fn collection_cache_key__test_cache_key_with_a_relation_having_distinct_an
 
 #[tokio::test]
 async fn collection_cache_key__test_cache_key_with_a_relation_having_custom_select_and_order() {
-    if known_gap(OracleDialect::Sqlite, "cache-key-select-alias") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "cache-key-select-alias") {
-        return;
-    }
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     let developers = Developer::query()

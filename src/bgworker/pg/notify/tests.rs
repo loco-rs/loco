@@ -280,3 +280,62 @@ fn a_notice_with_too_many_tags_is_for_everybody() {
     }
     assert!(read(&notice).jobs_for(&["other".into()]) > 0);
 }
+
+/// Forty workers have the ten connections of the default, and all run a job at the same time.
+#[tokio::test]
+async fn more_workers_than_connections() {
+    const WORKERS: usize = 40;
+    let (uri, _server) = setup_postgres_database().await;
+    let worker = queue(
+        &uri,
+        json!({ "num_workers": WORKERS, "poll_interval_sec": 1 }),
+    )
+    .await;
+    worker.setup().await.unwrap();
+    let one = sqlx::postgres::PgPoolOptions::new().max_connections(1);
+    let pool = one.connect(&uri).await.unwrap();
+
+    let together = Arc::new(tokio::sync::Barrier::new(WORKERS));
+    let handler: JobHandler = Box::new(move |_id, _data| {
+        let together = together.clone();
+        Box::pin(async move {
+            timeout(PATIENCE, together.wait()).await.unwrap();
+            Ok(())
+        })
+    });
+    (worker.0)
+        .register_handler("Meet".into(), handler)
+        .await
+        .unwrap();
+    let running = {
+        let worker = worker.clone();
+        tokio::spawn(async move { worker.run(Vec::new()).await.unwrap() })
+    };
+    let jobs = vec![(json!({}), None); WORKERS * 10];
+    let queued = worker.enqueue_batch("Meet".into(), None, jobs, None).await;
+    assert_eq!(queued.unwrap().len(), WORKERS * 10);
+
+    let count = |sql: &'static str| sqlx::query_scalar::<_, i64>(sql).fetch_one(&pool);
+    let started = Instant::now();
+    let mut most = 0;
+    while count("SELECT count(*) FROM pg_loco_queue WHERE status <> 'completed'")
+        .await
+        .unwrap()
+        > 0
+    {
+        most = most.max(
+            count(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
+                 AND pid <> pg_backend_pid()",
+            )
+            .await
+            .unwrap(),
+        );
+        assert!(started.elapsed() < PATIENCE, "every job completes in time");
+        sleep(Duration::from_millis(5)).await;
+    }
+    // One more listens, and one is for the heartbeat.
+    assert!(most <= 12, "{most} connections");
+    worker.shutdown().unwrap();
+    timeout(PATIENCE, running).await.unwrap().unwrap();
+}

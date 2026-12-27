@@ -3,7 +3,7 @@
 //! [`Env`] (`database_url_env.rs`), and the settings are written out as Rails' `configuration_hash` by [`rails_hash`].
 use crate::database_url_env::{abstract_database, rails_hash, Env};
 use loco_orm::database_url::{Adapters, DatabaseConfigs, DatabaseUrl};
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `resolve_config({ "production" => { "adapter" => "abstract", "url" => url } }, "production")`.
@@ -94,12 +94,6 @@ async fn connection_adapters__merge_and_resolve_default_url_config__test_https_u
 async fn connection_adapters__merge_and_resolve_default_url_config__test_url_with_hyphenated_scheme(
 ) {
     if rails_skipped() {
-        return;
-    }
-    if known_gap(OracleDialect::Sqlite, "url-over-adapter") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "url-over-adapter") {
         return;
     }
     let _cx = Cx::new(&[]).await;

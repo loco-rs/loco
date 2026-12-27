@@ -35,6 +35,7 @@ fn node(n: &Node) -> bool {
         // Rails `Arel::Nodes::NamedFunction`: a function the caller names is not known to be safe to send twice.
         Node::Call(..) => false,
         Node::Binary(a, _, b) => node(a) && node(b),
+        Node::Logic(long) => long.items.iter().all(node),
         Node::Not(a)
         | Node::BitNot(a)
         | Node::IsNull(a)

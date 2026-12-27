@@ -44,13 +44,13 @@ async fn a_loaded_dump_avoids_reflection() {
     let cold = upsert(&db, "a", &seen).await;
     let warm = upsert(&db, "b", &seen).await;
     assert!(warm < cold, "the pool remembers: cold {cold}, warm {warm}");
-    let dump = db.dump_schema_cache();
+    let dump = db.dump_schema_cache().await.unwrap();
     assert!(dump.contains("code"), "{dump}");
     db.clear_schema_cache();
     let again = upsert(&db, "c", &seen).await;
     assert_eq!(again, cold);
     db.clear_schema_cache();
-    db.load_schema_cache(&dump).unwrap();
+    assert!(db.load_schema_cache(&dump).await.unwrap());
     assert_eq!(upsert(&db, "d", &seen).await, warm);
-    assert!(db.load_schema_cache("not json").is_err());
+    assert!(db.load_schema_cache("not json").await.is_err());
 }

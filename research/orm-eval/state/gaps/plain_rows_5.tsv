@@ -13,7 +13,7 @@ relation__with__test_with_left_joins	ok	Read against the Rails test.
 relation__test_construction	weaker	`assert_not relation.loaded` left out silently, the model read from a constant; both named or read from the query
 relation__test_responds_to_model_and_returns_klass	weaker	the class came from a constant, not from the query
 relation__test_where_values_hash_with_in_clause	ok	Read against the Rails test.
-relation__test_empty_scope	missing	empty-scope-default-scope: the port used a filter, not a default scope; `is_empty_scope` is true for a model with a default scope
+relation__test_empty_scope	ok	Read against the Rails test.
 relation__test_references_values	ok	Read against the Rails test.
 relation__test_references_values_dont_duplicate	ok	Read against the Rails test.
 relation__test_merging_readonly_false	ok	Read against the Rails test.
@@ -37,7 +37,7 @@ relation__test_relation_without_annotation_does_not_include_an_empty_comment	ok	
 relation__test_no_queries_on_empty_in	ok	Read against the Rails test.
 relation__test_no_queries_when_using_pick_with_non_aggregate_expression_and_empty_in	weaker	typed column in place of `Arel.sql`
 relation__test_no_queries_when_using_pick_with_any_non_aggregate_expression_and_empty_in	weaker	typed expressions in place of `Arel.sql`
-relation__test_runs_queries_when_using_pick_with_aggregate_expression_despite_empty_in	missing	raw-aggregate-empty-in: typed count() in place of `Arel.sql("COUNT(*)")`; the raw text answers None and sends nothing
+relation__test_runs_queries_when_using_pick_with_aggregate_expression_despite_empty_in	ok	Read against the Rails test.
 relation__test_no_queries_on_empty_relation_exists	ok	Read against the Rails test.
 relation__test_no_queries_on_empty_condition_exists	ok	Read against the Rails test.
 relations__test_do_not_double_quote_string_id	weaker	`last` spelled as an order and `first`
@@ -229,11 +229,11 @@ scoping__default_scoping__test_order_to_unscope_reordering	ok	Read against the R
 scoping__default_scoping__test_unscope_reverse_order	weaker	`reverse_order` not called
 scoping__default_scoping__test_unscope_select	weaker	`reverse_order` not called; `ids` in place of the rows' ids
 scoping__default_scoping__test_unscope_offset	ok	Read against the Rails test.
-scoping__default_scoping__test_unscope_joins_and_select_on_developers_projects	missing	unscope-joins-keeps-text-join: a typed join in place of the text join; the text join stays
+scoping__default_scoping__test_unscope_joins_and_select_on_developers_projects	ok	Read against the Rails test.
 scoping__default_scoping__test_unscope_left_outer_joins	weaker	the join table in place of `projects`
 scoping__default_scoping__test_unscope_left_joins	weaker	the join table in place of `projects`
 scoping__default_scoping__test_unscope_includes	weaker	the join table in place of `projects`
-scoping__default_scoping__test_unscope_eager_load	missing	unscope-loads-keeps-eager-join: `includes` in place of `eager_load`, L418 not asked; the join stays
+scoping__default_scoping__test_unscope_eager_load	ok	Read against the Rails test.
 scoping__default_scoping__test_unscope_preloads	weaker	`includes` in place of `preload`, L425 not asked
 scoping__default_scoping__test_unscope_having	ok	Read against the Rails test.
 scoping__default_scoping__test_unscope_and_scope	weaker	the scope written inline
@@ -541,8 +541,8 @@ validations__length_validation__test_validates_length_of_virtual_attribute_on_mo
 validations__numericality_validation__test_column_with_precision	weaker	a range or a rule written by hand instead of numericality(..)
 validations__numericality_validation__test_column_with_precision_higher_than_double_fig	weaker	a range or a rule written by hand instead of numericality(..)
 validations__numericality_validation__test_column_with_scale	weaker	a range or a rule written by hand instead of numericality(..)
-validations__numericality_validation__test_no_column_precision	ok	Read against the Rails test.
-validations__numericality_validation__test_virtual_attribute	ok	Read against the Rails test.
+validations__numericality_validation__test_no_column_precision	missing	numericality-decimal-digits: range(digits = 15) stood in for numericality(equal_to)
+validations__numericality_validation__test_virtual_attribute	missing	numericality-decimal-digits: range(digits = 15) stood in for numericality(equal_to)
 validations__numericality_validation__test_on_abstract_class	weaker	a range or a rule written by hand instead of numericality(..)
 validations__numericality_validation__test_virtual_attribute_without_precision	weaker	a range or a rule written by hand instead of numericality(..)
 validations__numericality_validation__test_virtual_attribute_with_precision_round_down	weaker	a range or a rule written by hand instead of numericality(..)
@@ -582,8 +582,8 @@ validations__uniqueness_validation__test_validate_uniqueness_with_limit	weaker	v
 validations__uniqueness_validation__test_validate_uniqueness_with_limit_and_utf8	weaker	valid? of the stored record was read off the create; now asked of the record
 validations__uniqueness_validation__test_validate_uniqueness_with_conditions	ok	Read against the Rails test.
 validations__uniqueness_validation__test_validate_uniqueness_with_conditions_with_record_arg	ok	Read against the Rails test.
-validations__uniqueness_validation__test_validate_uniqueness_on_existing_relation	missing	uniqueness-sti-type
-validations__uniqueness_validation__test_validate_uniqueness_on_empty_relation	missing	uniqueness-sti-type
+validations__uniqueness_validation__test_validate_uniqueness_on_existing_relation	built	uniqueness-sti-type
+validations__uniqueness_validation__test_validate_uniqueness_on_empty_relation	built	uniqueness-sti-type
 validations__uniqueness_validation__test_validate_uniqueness_with_after_create_performing_save	missing	after-create-record-in-hand
 validations__uniqueness_validation__test_validate_uniqueness_uuid	weaker	the first record (UuidItem, line 629) was left out
 validations__uniqueness_validation__test_validate_uniqueness_regular_id	weaker	type written as a plain scope column; now an STI model
@@ -665,11 +665,11 @@ arel__attributes__math__test_count_should_be_compatible_with_math_operator	ok	Re
 arel__attributes__math__test_maximum_should_be_compatible_with_math_operator	ok	Read against the Rails test.
 arel__attributes__math__test_minimum_should_be_compatible_with_math_operator	ok	Read against the Rails test.
 arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator	ok	Read against the Rails test.
-arel__attributes__math__test_average_should_be_compatible_with_math_operator_2	missing	average-bitwise
-arel__attributes__math__test_count_should_be_compatible_with_math_operator_2	missing	arel-caret
-arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2	missing	arel-caret
-arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2	missing	arel-caret
-arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2	missing	arel-caret
+arel__attributes__math__test_average_should_be_compatible_with_math_operator_2	weaker	the operators left out were named only in a comment; now unchecked()
+arel__attributes__math__test_count_should_be_compatible_with_math_operator_2	weaker	the operators left out were named only in a comment; now unchecked()
+arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2	weaker	the operators left out were named only in a comment; now unchecked()
+arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2	weaker	the operators left out were named only in a comment; now unchecked()
+arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2	weaker	the operators left out were named only in a comment; now unchecked()
 arel__delete_manager__test_handles_limit_properly	ok	Read against the Rails test.
 arel__delete_manager__test_from_uses_from	ok	Read against the Rails test.
 arel__delete_manager__test_where_uses_where_values	ok	Read against the Rails test.
@@ -694,8 +694,8 @@ arel__nodes__ascending__test_ascending	ok	Read against the Rails test.
 arel__nodes__ascending__test_descending	ok	Read against the Rails test.
 arel__nodes__ascending__test_equality_with_same_ivars	ok	Read against the Rails test.
 arel__nodes__ascending__test_inequality_with_different_ivars	ok	Read against the Rails test.
-arel__nodes__bin__test_equality_with_same_ivars	reason	loco-orm has no Bin node; the port repeats the SqlLiteral row. bin new / default_to_sql are na(R12) by D2226
-arel__nodes__bin__test_inequality_with_different_ivars	reason	loco-orm has no Bin node; the port repeats the SqlLiteral row. bin new / default_to_sql are na(R12) by D2226
+arel__nodes__bin__test_equality_with_same_ivars	reason	no Bin node; na(R12), D5020
+arel__nodes__bin__test_inequality_with_different_ivars	reason	no Bin node; na(R12), D5020
 arel__nodes__bind_param__test_is_equal_to_other_bind_params_with_the_same_value	weaker	the values were not compared (and "foo" / wont_equal not asked); now text and value
 arel__nodes__bind_param__test_is_not_equal_to_other_nodes	weaker	the values were not compared (and "foo" / wont_equal not asked); now text and value
 arel__nodes__bind_param__test_is_not_equal_to_bind_params_with_different_values	weaker	the values were not compared (and "foo" / wont_equal not asked); now text and value
