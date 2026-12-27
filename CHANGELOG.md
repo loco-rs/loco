@@ -349,6 +349,7 @@ These work in 2.x and are removed in 3.0:
 
 ### Changed
 
+- The `Dockerfile` of `loco new` and of `generate deployment docker` sets `GLIBC_TUNABLES=glibc.malloc.tcache_count=100`: responses with many records are faster, for about 1 MB more memory. An existing `Dockerfile` needs the line added; see [the memory allocator](https://loco.rs/docs/how-to/deploy#the-memory-allocator)
 - The PostgreSQL queue's own pool has at most 10 connections by default (`queue.max_connections`), 20 before. They are on top of `database.max_connections`. Any number of workers shares them, as a job holds none while it runs.
 - A release build reads and parses the templates of a mail once, like the views, instead of for every mail: restart it after you edit one. A debug build still reads them for every mail. `mail_template` parses an embedded directory once in every build.
 - An in-memory cache with a `max_capacity` of 16,384 or more, which the default is, has 16 locks instead of one. Each guards the entries of a sixteenth of the keys and evicts within its share, so what is evicted from a full cache is the least recently used of that share.

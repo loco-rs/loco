@@ -32,6 +32,9 @@ RUN apt-get update && \
     useradd --uid 1000 --create-home app
 WORKDIR /app
 ENV LOCO_ENV=production
+# glibc's allocator keeps more freed blocks for each thread, so that threads wait
+# less for each other. It costs about 1 MB.
+ENV GLIBC_TUNABLES=glibc.malloc.tcache_count=100
 {%- if settings.db and settings.db.kind == "sqlite" %}
 # The database is a file: keep /app/storage on a volume.
 ENV DATABASE_URL="sqlite:///app/storage/production.sqlite?mode=rwc"

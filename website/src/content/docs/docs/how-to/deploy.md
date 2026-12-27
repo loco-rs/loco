@@ -66,6 +66,12 @@ This writes two files to your project root:
 
 This image runs `start --all`, which applies pending migrations when `database.auto_migrate` is on but does not create a PostgreSQL database, so run `db prepare` as a step of your release: `docker run --env-file .env.production -e LOCO_ACTOR=release myapp db prepare --write`. The image does not set `LOCO_ENV`, so put `LOCO_ENV=production` in that file.
 
+### The memory allocator
+
+Both images set `GLIBC_TUNABLES=glibc.malloc.tcache_count=100`. Each thread then keeps more freed memory for reuse, which makes responses with many records faster, for about 1 MB more memory. To go back to glibc's own default, delete the line from the `Dockerfile`. An existing `Dockerfile` needs the line added by hand, in its last stage.
+
+The variable is read when the process starts, so it has no effect in `.env` or `config/`. Without an image, set it where the app is started, as [below](#7-ship-it). It works on Linux with glibc, not with musl (Alpine).
+
 ## 3. Generate an nginx config (optional)
 
 ```sh
@@ -181,7 +187,7 @@ Copy the binary and the `config/` folder to the server (no source, no `Cargo.loc
 
 ```sh
 scp -r target/release/myapp-cli config assets user@server:/opt/myapp/
-ssh user@server 'cd /opt/myapp && LOCO_ENV=production ./myapp-cli start --all'
+ssh user@server 'cd /opt/myapp && LOCO_ENV=production GLIBC_TUNABLES=glibc.malloc.tcache_count=100 ./myapp-cli start --all'
 ```
 
 ## 8. Migrate the database
