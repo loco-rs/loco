@@ -14,6 +14,7 @@ use std::sync::Arc;
 /// The stored value and the one to write for a changed column.
 pub(crate) type Change<T> = Option<(Option<T>, Option<T>)>;
 
+use crate::exec::Within;
 use crate::model::{Column, Model};
 use crate::types::{Bind, SqlType};
 
@@ -356,12 +357,38 @@ pub(crate) fn change_to<M: Model, C: Column<Model = M>>(
     })
 }
 
+/// What a write did to its row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Wrote {
+    Created,
+    Updated,
+    Touched,
+    Destroyed,
+}
+
+/// One write of a record, as [`Saved`] remembers it.
+#[derive(Clone)]
+struct Write {
+    wrote: Wrote,
+    within: Within,
+    /// The key columns it changed and what they held, once another write came after it.
+    key_was: Vec<(&'static str, Bind)>,
+}
+
 /// A record just written by [`update_saved`](crate::write::Changes::update_saved), with
 /// what that write changed (Rails `saved_changes`). It dereferences to the record.
+///
+/// It also knows whether the write still stands. Rails puts a record back when the transaction it was
+/// written in rolls back; a record here is a plain value and keeps what it holds, its key too.
+/// Ask the `Saved`: [`persisted`](Self::persisted), [`new_record`](Self::new_record),
+/// [`destroyed`](Self::destroyed) and [`current_key`](Self::current_key) answer what Rails does,
+/// after the rollback of the transaction, of a savepoint, or of any block around the write.
 pub struct Saved<M: Model> {
     record: M,
     changes: Vec<AttributeChange<M>>,
     kept: Vec<Kept>,
+    first: Write,
+    later: Vec<Write>,
 }
 
 /// A parent a graph saved, kept under its relation's name (see [`Saved::parent`]).
@@ -373,12 +400,63 @@ impl<M: Model> Saved<M> {
     pub(super) const fn __record_mut(&mut self) -> &mut M {
         &mut self.record
     }
-    pub(crate) const fn new(record: M, changes: Vec<AttributeChange<M>>) -> Self {
+    pub(crate) const fn new(record: M, changes: Vec<AttributeChange<M>>, wrote: Wrote) -> Self {
         Self {
             record,
             changes,
             kept: Vec::new(),
+            first: Write {
+                wrote,
+                within: Within::none(),
+                key_was: Vec::new(),
+            },
+            later: Vec::new(),
         }
+    }
+
+    /// The write was made on `db`: what is open there can still undo it.
+    pub(crate) fn on<E: crate::exec::Executor>(mut self, db: &E) -> Self {
+        self.first.within = Within::of(db);
+        self
+    }
+
+    fn writes(&self) -> impl DoubleEndedIterator<Item = &Write> {
+        std::iter::once(&self.first).chain(&self.later)
+    }
+
+    /// The writes no rollback took back, the last one first.
+    fn standing(&self) -> impl Iterator<Item = &Write> {
+        self.writes()
+            .rev()
+            .skip_while(|write| write.within.undone())
+    }
+
+    /// Whether the record has no row: its create was rolled back (Rails `new_record?`).
+    #[must_use]
+    pub fn new_record(&self) -> bool {
+        self.first.wrote == Wrote::Created && self.standing().next().is_none()
+    }
+
+    /// Whether the last write that stands destroyed the record (Rails `destroyed?`).
+    #[must_use]
+    pub fn destroyed(&self) -> bool {
+        (self.standing().next()).is_some_and(|write| write.wrote == Wrote::Destroyed)
+    }
+
+    /// Whether the record has a row (Rails `persisted?`): it is neither a
+    /// [`new_record`](Self::new_record) nor [`destroyed`](Self::destroyed). The database is not asked.
+    #[must_use]
+    pub fn persisted(&self) -> bool {
+        !self.new_record() && !self.destroyed()
+    }
+
+    /// Whether the last save that stands inserted the row (Rails `previously_new_record?`). Take the
+    /// saves of a record together with [`and_then`](Self::and_then).
+    #[must_use]
+    pub fn previously_new_record(&self) -> bool {
+        self.standing()
+            .find(|write| matches!(write.wrote, Wrote::Created | Wrote::Updated))
+            .is_some_and(|write| write.wrote == Wrote::Created)
     }
 
     /// Rails `dup` of a saved record: a second value holding the same record and the same `saved_changes`.
@@ -392,6 +470,8 @@ impl<M: Model> Saved<M> {
             record: self.record.clone(),
             changes: self.changes.clone(),
             kept: self.kept.clone(),
+            first: self.first.clone(),
+            later: self.later.clone(),
         }
     }
 
@@ -548,18 +628,86 @@ impl<M: Model + crate::model::Keyed + crate::model::Writable> Saved<M> {
     /// changeset over `original`, the row as it was before the write, holding each column the
     /// write changed at the value it gave it. The managed `updated_at` columns and the lock
     /// version are left out, since the retry stamps and bumps them itself.
+    ///
+    /// It is the caller's word that the write was rolled back; [`persisted`](Self::persisted) and
+    /// the others know.
     #[must_use]
     pub fn rolled_back(&self, original: M) -> M::Changes<crate::write::OneRow> {
         crate::write::Changes::pending(original, &self.changes).into()
     }
 }
 
+/// The key columns among `changes`, and what they held.
+fn key_was<M: Model>(changes: &[AttributeChange<M>]) -> Vec<(&'static str, Bind)> {
+    let is_key =
+        |name| crate::model::column_info(M::COLUMNS, name).is_some_and(|column| column.primary_key);
+    (changes.iter())
+        .filter(|change| is_key(change.column.name))
+        .map(|change| (change.column.name, change.was.clone()))
+        .collect()
+}
+
+impl<M: crate::model::Keyed> Saved<M> {
+    /// The record's key as Rails' `id` reads it: `None` once the create was rolled back, and the old
+    /// key when an update that changed it was. The record itself keeps the key it was given.
+    #[must_use]
+    pub fn current_key(&self) -> Option<M::Key> {
+        if self.new_record() {
+            return None;
+        }
+        let mut record = self.record.clone();
+        for write in self
+            .writes()
+            .rev()
+            .take_while(|write| write.within.undone())
+        {
+            let alone = self.later.is_empty().then(|| key_was(&self.changes));
+            for (name, was) in alone.as_ref().unwrap_or(&write.key_was) {
+                record.__set_bind(name, was);
+            }
+        }
+        Some(record.key())
+    }
+}
+
 impl<M: Model> Saved<M> {
     /// Two writes of one transaction taken together (Rails keeps one `changes` across `save`s
     /// until the transaction ends): each column keeps the value the *earlier* write found and
-    /// the one the *later* write left. The record is the later write's.
+    /// the one the *later* write left. The record is the later write's. Which of the two still
+    /// stands is asked of each, so the two may also be of two transactions:
+    ///
+    /// ```no_run
+    /// # use loco_orm::prelude::*;
+    /// # #[model]
+    /// # pub struct Post { pub id: Id<Post>, pub title: Option<String> }
+    /// # async fn run(db: Db) -> loco_orm::Result<()> {
+    /// let post = Post::new().create_saved().await?;
+    /// let (id, copy) = (post.id, post.dup());
+    /// let post = db
+    ///     .transaction::<_, _, loco_orm::Error>(async |tx| {
+    ///         let destroyed = copy.into_record().destroy_saved().await?;
+    ///         tx.set_rollback_only();
+    ///         Ok(post.and_then(destroyed))
+    ///     })
+    ///     .await?;
+    /// assert!(post.persisted() && !post.destroyed());
+    /// assert_eq!(post.current_key(), Some(id));
+    /// # Ok(())
+    /// # }
+    /// ```
     #[must_use]
     pub fn and_then(self, later: Self) -> Self {
+        let mut first = self.first;
+        let mut writes = self.later;
+        if writes.is_empty() {
+            first.key_was = key_was(&self.changes);
+        }
+        let mut next = later.first;
+        if later.later.is_empty() {
+            next.key_was = key_was(&later.changes);
+        }
+        writes.push(next);
+        writes.extend(later.later);
         let mut changes = self.changes;
         for change in later.changes {
             match changes
@@ -572,7 +720,13 @@ impl<M: Model> Saved<M> {
         }
         // A column the later write put back where the earlier one found it is no change.
         changes.retain(|c| c.now.as_ref() != Some(&c.was));
-        Self::new(later.record, changes)
+        Self {
+            record: later.record,
+            changes,
+            kept: Vec::new(),
+            first,
+            later: writes,
+        }
     }
 }
 

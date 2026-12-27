@@ -18,6 +18,8 @@ Reading:
 
 Writing a row:
 
+- A record keeps its id and its values when the transaction it was written in rolls back. Rails puts them back. Ask the `Saved` of the write:
+  `create_saved()` answers one, with `persisted()`, `new_record()` and `current_key()`.
 - An update of a row that is gone is `Error::NotFound`, and so is `update_columns`. Rails' `update` answers `true`, and `update_columns` `false`.
 - `upsert_all(..).returning()` through a subtype fails with `Error::Decode` when it meets a row of another type, and writes nothing. Rails updates the row.
 - `upsert_all` with `update_all_columns` answers a target given twice once.
@@ -54,6 +56,7 @@ These parts of the Rails guides on Active Record have no counterpart:
 | Rails | Instead |
 |---|---|
 | `extract_associated` | load the records and take the relation from each one |
+| `after_commit` and the other callbacks on a model without a primary key | give the table a key, or register `tx.after_commit(..)` where you write |
 | `delegate` | a method of your own on the model |
 | `new` and `create` with a block | set the values, then call `create()` |
 | `invalid?` | `valid()` returns the errors as an `Err` |

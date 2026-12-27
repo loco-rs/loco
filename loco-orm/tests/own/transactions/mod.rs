@@ -34,6 +34,7 @@ mod routed;
 mod routes;
 mod single;
 mod state;
+mod undone;
 
 use loco_orm::{raw, Db, Dialect};
 
