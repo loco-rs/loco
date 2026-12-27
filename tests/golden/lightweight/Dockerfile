@@ -7,7 +7,7 @@ FROM rust:1.98-slim-trixie AS build
 WORKDIR /app
 COPY . .
 # The linker flag makes the binary smaller. It needs glibc 2.36, which this Debian has.
-RUN cargo rustc --release --bin lightweight-cli -- -C link-arg=-Wl,-z,pack-relative-relocs
+RUN cargo rustc --profile deploy --bin lightweight-cli -- -C link-arg=-Wl,-z,pack-relative-relocs
 # An app without a mailer has no such folder yet.
 RUN mkdir -p assets
 
@@ -21,7 +21,7 @@ ENV LOCO_ENV=production
 # glibc's allocator keeps more freed blocks for each thread, so that threads wait
 # less for each other. It costs about 1 MB.
 ENV GLIBC_TUNABLES=glibc.malloc.tcache_count=100
-COPY --from=build /app/target/release/lightweight-cli bin/lightweight-cli
+COPY --from=build /app/target/deploy/lightweight-cli bin/lightweight-cli
 COPY --chmod=755 bin/docker-entrypoint bin/docker-entrypoint
 COPY config config
 # The templates of mails are read from disk.
