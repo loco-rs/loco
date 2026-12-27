@@ -1271,6 +1271,60 @@ where
     Ok(())
 }
 
+/// Let members of `owner`'s collection go by clearing their link: one `UPDATE` over the association's scope, as Rails'
+/// `delete_records` does with `update_all`. No callback runs, no timestamp moves and no parent is touched; a lock version
+/// moves up, and the counts a child keeps on this owner move down (the relation's own count is the caller's). Answers how
+/// many rows it wrote.
+async fn nullify_members<R, E>(
+    owner: &R::Source,
+    key: &R::Key,
+    only: Option<&[<R::Target as Keyed>::Key]>,
+    db: &E,
+) -> Result<u64>
+where
+    R: Relation,
+    R::Source: Keyed + Writable,
+    R::Target: Keyed + Writable,
+    E: Executor,
+{
+    let ast = ungrouped(member_query::<R>(owner, key, only));
+    let sets = nullify_sets::<R::Target>(&one_hop::<R>());
+    let n = clear_columns::<R::Target, E>(ast, sets, db).await?;
+    let own = owner_counter::<R>();
+    for column in moved_counters::<R>() {
+        if n > 0 && Some(column) != own {
+            let by = -i64::try_from(n).unwrap_or(i64::MAX);
+            super::counters::bump::<R::Source, E>(column, by, &owner.key(), db).await?;
+        }
+    }
+    Ok(n)
+}
+
+/// `update_all` of `sets` on the rows of `ast`.
+async fn clear_columns<M: Model, E: Executor>(
+    ast: SelectAst,
+    sets: Vec<(&'static str, Bind)>,
+    db: &E,
+) -> Result<u64> {
+    let model = crate::facts::facts::<M>();
+    let mut sets: Vec<_> = sets
+        .into_iter()
+        .map(|(column, bind)| (column, Node::Bind(bind)))
+        .collect();
+    sets.extend(super::lock_moved(model));
+    let statement = crate::render::update(
+        &UpdateAst {
+            table: M::TABLE,
+            sets,
+            filter: super::bulk_filter(model, ast, "update_all", db.dialect())?,
+            returning: Vec::new(),
+        },
+        db.dialect(),
+    )?
+    .labelled(M::NAME, crate::ast::StatementKind::UpdateAll);
+    db.__execute(statement).await
+}
+
 /// The owner's count column a `has_many(.., counter_cache = col)` keeps by itself (Rails
 /// `has_many_association.rb` `update_counter`): `None` when the relation names none, is
 /// `active = false`, or the child's own `belongs_to` counter already moves that column
@@ -1722,7 +1776,7 @@ where
             for child in &others {
                 super::graph::before_remove::<R>(owner, super::graph::Member::Stored(*child))?;
             }
-            leave::<R, E>(owner, &found, R::DEPENDENT, db).await?;
+            leave::<R, E>(owner, key, &found, R::DEPENDENT, db).await?;
             let count = i64::try_from(found.len()).unwrap_or(i64::MAX);
             move_owner_counter::<R, E>(owner, -count, db).await?;
             for child in &others {
@@ -1829,7 +1883,7 @@ where
                 Some(rows) => rows.to_vec(),
                 None => members::<R, E>(owner, key, keys, db).await?,
             };
-            leave::<R, E>(owner, &found, how, db).await?;
+            leave::<R, E>(owner, key, &found, how, db).await?;
             move_owner_counter::<R, E>(owner, -(found.len() as i64), db).await?;
             Ok(found)
         }
@@ -2028,7 +2082,7 @@ where
                 .filter(|c| !wanted.contains(&c.key()))
                 .cloned()
                 .collect();
-            leave::<R, E>(owner, &leaving, R::DEPENDENT, db).await?;
+            leave::<R, E>(owner, key, &leaving, R::DEPENDENT, db).await?;
             #[allow(clippy::cast_possible_wrap, reason = "count or index, far below max")]
             move_owner_counter::<R, E>(owner, -(leaving.len() as i64), db).await?;
             let mut added = link_new::<R, E>(owner, key, &hop, children, &current, db).await?;
@@ -2091,12 +2145,14 @@ where
 /// and `after_remove`.
 async fn leave<R, E>(
     owner: &R::Source,
+    key: &R::Key,
     found: &[R::Target],
     how: Option<Dependent>,
     db: &E,
 ) -> Result<()>
 where
     R: Relation,
+    R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
     E: Executor,
 {
@@ -2104,7 +2160,12 @@ where
         super::graph::before_remove::<R>(owner, super::graph::Member::Stored(child))?;
     }
     let hop = one_hop::<R>();
-    for child in found {
+    let kept = !matches!(how, Some(Dependent::Delete | Dependent::DeleteAll));
+    if kept && !found.is_empty() {
+        let keys: Vec<_> = found.iter().map(Keyed::key).collect();
+        nullify_members::<R, E>(owner, key, Some(&keys), db).await?;
+    }
+    for child in found.iter().filter(|_| !kept) {
         // A `before_destroy` that stops a `dependent: :destroy` leaver is Rails'
         // `RecordNotDestroyed`, which names the row.
         match remove_children::<R, E>(&hop, std::slice::from_ref(child), how, false, db).await {
@@ -3169,13 +3230,50 @@ where
     if let Some(gone) = named {
         super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
     }
-    let n = nullify_join_rows::<R, E>(&hops.0, &hops.1, owner, &Links::Targets(keys), db).await?;
+    let n = nullify_links::<R, E>(hops, owner, counted, keys, db).await?;
+    if let Some(gone) = named {
+        super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
+    }
+    Ok(n)
+}
+
+/// Clear the links to the targets with these keys, and move the counts as Rails' `delete_records` does: the one a join
+/// row's `belongs_to` keeps on each target, then the owner's own.
+async fn nullify_links<R, E>(
+    hops: &(Hop, Hop),
+    owner: &R::Key,
+    counted: &<R::Source as Keyed>::Key,
+    targets: Vec<Bind>,
+    db: &E,
+) -> Result<u64>
+where
+    R: ThroughJoin,
+    R::Source: Keyed + Writable,
+    R::Target: Keyed + Writable,
+    E: Executor,
+{
+    let link = hops.1.source_cols();
+    let on_target = R::Join::__counted_parents()
+        .into_iter()
+        .find(|c| c.table == <R::Target as Model>::TABLE && c.link == link);
+    let links = Links::Targets(targets.clone());
+    let n = nullify_join_rows::<R, E>(&hops.0, &hops.1, owner, &links, db).await?;
+    if let Some(count) = on_target.filter(|_| !targets.is_empty()) {
+        let table = <R::Target as Model>::TABLE;
+        let named = crate::load::in_keys(hops.1.to_node(table), targets.into_iter());
+        super::counters::write_unchecked::<R::Target, E>(
+            &[(count.column, -1)],
+            &[],
+            None,
+            db.now(),
+            Some(named),
+            db,
+        )
+        .await?;
+    }
     if let Some(column) = R::counter() {
         let by = -i64::try_from(n).unwrap_or(i64::MAX);
         super::counters::bump::<R::Source, E>(column, by, counted, db).await?;
-    }
-    if let Some(gone) = named {
-        super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
     }
     Ok(n)
 }
@@ -3967,7 +4065,9 @@ where
             for target in &gone {
                 super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
             }
-            if !keys.is_empty() {
+            if !keys.is_empty() && how == Some(Dependent::Nullify) {
+                Box::pin(nullify_links::<R, E>(hops, owner, counted, keys, db)).await?;
+            } else if !keys.is_empty() {
                 // Rails' `delete_records`: the leaving links go in one `DELETE` by key, unless
                 // something watches the join rows.
                 let watched = !unwatched::<R>(how);
@@ -4908,6 +5008,11 @@ where
             {
                 let ast = ungrouped(member_query::<R>(owner, key, None));
                 let n = crate::write::delete_matching::<R::Target, E>(ast, db).await?;
+                move_owner_counter::<R, E>(owner, -(n as i64), db).await?;
+                return Ok(n);
+            }
+            if how == Dependent::Nullify {
+                let n = nullify_members::<R, E>(owner, key, None, db).await?;
                 move_owner_counter::<R, E>(owner, -(n as i64), db).await?;
                 return Ok(n);
             }
