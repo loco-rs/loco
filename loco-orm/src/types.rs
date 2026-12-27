@@ -1989,6 +1989,8 @@ attribute_input_from!(
     Date => Date(|v| v),
     serde_json::Value => Json(|v| v),
     Vec<u8> => Bytes(|v| v),
+    // Rails' uuid type holds a string.
+    uuid::Uuid => Text(|v: uuid::Uuid| v.hyphenated().to_string()),
     i128 => BigInt(|v| v),
     // `30.minutes.to_i`.
     chrono::Duration => Int(|v: chrono::Duration| v.num_seconds()),
