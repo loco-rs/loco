@@ -556,8 +556,6 @@ pub struct PgOpts {
     /// What to do with a server warning; shared by every handle on the pool.
     pub(crate) warnings: self::warnings::Slot,
     pub(crate) url: std::sync::Arc<str>,
-    /// The limits written into the pool's statements so far.
-    pub(crate) limits: std::sync::Arc<postgres::WrittenLimits>,
 }
 
 /// The lease ready to run a statement: one left running by a dropped caller is waited for first.
@@ -691,7 +689,6 @@ impl Pool {
                 Ok(Self::Postgres(
                     postgres::connect(config, lost.clone()).await?,
                     PgOpts {
-                        limits: std::sync::Arc::default(),
                         copy_at: config.copy_threshold,
                         timeout: config.client_timeout,
                         lost,

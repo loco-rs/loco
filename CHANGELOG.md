@@ -315,7 +315,6 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 ### Changed
 
 - The PostgreSQL queue's own pool has at most 10 connections by default (`queue.max_connections`), 20 before. They are on top of `database.max_connections`. Any number of workers shares them, as a job holds none while it runs.
-- On PostgreSQL a `limit(..)` is sent as a number instead of a bind, so the server keeps one plan for the statement. This is done for the first 16 different limits of a pool, as each makes a prepared statement. `offset(..)`, `to_sql` and the statements in the log and in events are as before.
 - A release build reads and parses the templates of a mail once, like the views, instead of for every mail: restart it after you edit one. A debug build still reads them for every mail. `mail_template` parses an embedded directory once in every build.
 - An in-memory cache with a `max_capacity` of 16,384 or more, which the default is, has 16 locks instead of one. Each guards the entries of a sixteenth of the keys and evicts within its share, so what is evicted from a full cache is the least recently used of that share.
 - A request's log line longer than 8 KB no longer stays in memory for each thread that wrote one.
