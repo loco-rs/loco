@@ -348,7 +348,8 @@ async fn a_check_that_only_quotes_the_name_of_a_removed_column_stays() {
 /// With the values written into the SQL, as with prepared statements.
 #[tokio::test]
 async fn a_table_is_made_again_without_prepared_statements() {
-    let changes: [(&str, fn(&mut Schema)); 4] = [
+    type Named = (&'static str, fn(&mut Schema));
+    let changes: [Named; 4] = [
         ("check", |s| {
             s.add_check_constraint("books", "positive", "a > 0");
         }),
