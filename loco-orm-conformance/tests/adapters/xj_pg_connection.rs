@@ -63,19 +63,29 @@ impl Proxy {
     }
 
     /// The server goes away: nobody listens, every open connection is cut.
-    fn stop(&self) {
-        for task in self.tasks.lock().unwrap().drain(..) {
+    async fn stop(&self) {
+        let tasks: Vec<_> = self.tasks.lock().unwrap().drain(..).collect();
+        for task in tasks {
             task.abort();
+            // The socket is closed once the task has ended, not when it is told to.
+            let _ = task.await;
         }
     }
 }
 
 /// The text of the driver or the server in `result`'s error: it says why the connection failed.
 fn says_why<T>(result: &loco_orm::Result<T>) -> bool {
-    matches!(
-        result,
-        Err(loco_orm::Error::ConnectionNotEstablished(failure)) if failure.message.contains("refused")
-    )
+    match result {
+        Err(loco_orm::Error::ConnectionNotEstablished(failure))
+            if failure.message.contains("refused") =>
+        {
+            true
+        }
+        other => {
+            eprintln!("not refused: {:?}", other.as_ref().err());
+            false
+        }
+    }
 }
 
 #[tokio::test]
@@ -90,7 +100,7 @@ async fn adapters__postgresql__postgresql_adapter__test_reconnection_error() {
             .await
             .unwrap();
     let conn = db.acquire().await.unwrap();
-    proxy.stop();
+    proxy.stop().await;
     conn.disconnect().await;
     let error = conn.reconnect().await;
     check_err("L65", &error);
@@ -155,7 +165,7 @@ async fn version_rows(keys: [&str; 3]) {
         .await
         .unwrap_or_else(|e| panic!("the server version is readable: {e}"));
     let _ = version;
-    proxy.stop();
+    proxy.stop().await;
     conn.disconnect().await;
     // A reconnect that cannot reach a server to ask is `ConnectionNotEstablished`, not a version of 0.
     let failed = conn.reconnect().await;
