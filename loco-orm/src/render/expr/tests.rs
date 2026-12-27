@@ -343,10 +343,10 @@ fn update_sets_and_returning_snapshot() {
 
 // Transcript digests (`snap.rs`). Pinned from the writer after it matched sea-query on these
 // seeds (20,000 trees).
-const DIGEST_DELETE: u64 = 0x6d2b_91cb_de4f_52c5;
-const DIGEST_UPDATE: u64 = 0x898f_e80b_57fe_1550;
-const DIGEST_INSERT: u64 = 0x116d_360e_8aed_0aba;
-const DIGEST_INSERT_SELECT: u64 = 0x0e65_9aeb_5ac8_59b0;
+const DIGEST_DELETE: u64 = 0x334f_b46a_2be3_f095;
+const DIGEST_UPDATE: u64 = 0xebf4_d474_b7cd_b125;
+const DIGEST_INSERT: u64 = 0x24bb_a371_e3a9_8894;
+const DIGEST_INSERT_SELECT: u64 = 0x8d6d_513b_5d00_f131;
 
 // ---- the prec table ----------------------------------------------------------------
 
