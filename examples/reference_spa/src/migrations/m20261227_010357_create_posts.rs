@@ -8,7 +8,7 @@ impl Change for Migration {
             t.id();
             t.string("title");
             t.text("content");
-            t.string("status");
+            t.enum_text("status", ["draft", "published", "archived"]);
             t.decimal("price", 16, 4);
             t.timestamp("published_at").null();
             t.timestamps();
