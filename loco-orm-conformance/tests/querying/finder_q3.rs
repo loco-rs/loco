@@ -335,12 +335,18 @@ async fn finder__test_last_with_at_least_implict_order_column() {
     );
 }
 
+/// `Class.new(Edge) { query_constraints "source_id" }`.
+#[model(table_name = "edges", primary_key = none, query_constraints = (source_id))]
+pub struct ConstrainedEdge {
+    pub source_id: i32,
+    pub sink_id: i32,
+}
+
 #[tokio::test]
 async fn finder__test_last_with_at_least_query_constraints() {
-    // `query_constraints "source_id"` on `Edge` orders by that column.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (r, sql) = capture(OrderedEdge::query().last().on(&tx)).await;
+    let (r, sql) = capture(ConstrainedEdge::query().last().on(&tx)).await;
     check(
         "L1208",
         &ordered(&r, &sql, "ORDER BY edges.source_id DESC LIMIT"),

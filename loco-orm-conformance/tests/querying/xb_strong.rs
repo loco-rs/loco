@@ -13,7 +13,8 @@ use loco_orm_conformance::prelude::*;
 async fn relation__where__test_where_with_strong_parameters() {
     let cx = Cx::new(&["authors", "author_addresses"]).await;
     let tx = cx.tx().await;
-    // `Author.where(params.permit!).first` with `name: author.name`
+    // `Author.where(params.permit!).first` with `name: author.name`. The refusal of parameters that are not permitted,
+    // which the test is about, cannot happen here: see the reason below.
     let first = Author::query()
         .filter(Author::name.eq("David"))
         .order(Author::id)

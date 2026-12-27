@@ -24,10 +24,10 @@ const fn counted(sql: &Sql, values_hold: bool) -> usize {
 
 #[tokio::test]
 async fn calculations__test_should_count_with_group_by_qualified_name_on_loaded() {
+    use loco_orm_conformance::ar::Account;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let accounts = || Account::query().group(Account::id);
-    let counts = || accounts().select((Account::id, count())).all().on(&tx);
+    let counts = || Account::query().group(Account::id).count().on(&tx);
     unchecked(
         "L61",
         &["refute_predicate"],
@@ -35,8 +35,9 @@ async fn calculations__test_should_count_with_group_by_qualified_name_on_loaded(
     );
     check("L62", &counts().await.map(grouped::map));
     // `accounts.load` reads one row per group; `accounts.count` is a read of its own either way.
-    let loaded = accounts().select(Account::id).all().on(&tx).await.unwrap();
-    check_held("L66", &["assert_predicate"], loaded.len() == 6);
+    let accounts = Account::query().group_records(Account::id);
+    let loaded = accounts.load().on(&tx).await.unwrap();
+    check_held("L66", &["assert_predicate"], loaded.loaded());
     check("L67", &counts().await.map(grouped::map));
 }
 
@@ -114,28 +115,18 @@ async fn calculations__test_should_calculate_grouped_with_longer_field() {
 }
 
 /// `Company.order(:name).limit(3)` read with `DISTINCT name` as its select list.
-macro_rules! distinct_names {
-    () => {
-        Company::query()
-            .order(Company::name.asc())
-            .limit(3)
-            .select(raw_expr::<String>("DISTINCT name"))
-    };
+fn first_names() -> Query<Company> {
+    Company::query().order(Company::name.asc()).limit(3)
 }
 
 #[tokio::test]
 async fn calculations__test_pluck_loaded_relation_sql_fragment() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let _companies = Company::query()
-        .order(Company::name.asc())
-        .limit(3)
-        .load()
-        .on(&tx)
-        .await
-        .unwrap();
-    // A SQL fragment cannot be read from the loaded rows: one statement.
-    let (names, sql) = capture(distinct_names!().all().on(&tx)).await;
+    first_names().load().on(&tx).await.unwrap();
+    // No loaded row has a SQL text, so Rails asks the database, with the relation the rows came from.
+    let distinct = raw_expr::<String>("DISTINCT name");
+    let (names, sql) = capture(first_names().pluck(distinct).on(&tx)).await;
     let names = names.unwrap();
     let want = ["37signals", "Apex", "Ex Nihilo"];
     let held = names.iter().map(|n| n.as_deref().unwrap_or("")).eq(want);
@@ -146,14 +137,9 @@ async fn calculations__test_pluck_loaded_relation_sql_fragment() {
 async fn calculations__test_pick_loaded_relation_sql_fragment() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let _companies = Company::query()
-        .order(Company::name.asc())
-        .limit(3)
-        .load()
-        .on(&tx)
-        .await
-        .unwrap();
-    let (name, sql) = capture(distinct_names!().first().on(&tx)).await;
+    first_names().load().on(&tx).await.unwrap();
+    let distinct = raw_expr::<String>("DISTINCT name");
+    let (name, sql) = capture(first_names().pick(distinct).on(&tx)).await;
     let held = name.unwrap().flatten().as_deref() == Some("37signals");
     check("L1463", &counted(&sql, held));
 }

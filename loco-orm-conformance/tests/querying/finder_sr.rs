@@ -151,6 +151,7 @@ async fn finder__test_find_by_records() {
         .on(&tx)
         .await
         .unwrap();
+    // `[p1, p2]` and `[p1, p2.id]`: the key of a record is named, `p.id`, so both lists are the same (D6209).
     let ids: Vec<Id<Post>> = two.iter().map(|p| p.id).collect();
     let rows = || {
         Post::filter(condition("id in (?)").bind_list(ids.clone()))

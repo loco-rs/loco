@@ -89,7 +89,8 @@ async fn batches__test_each_should_not_return_query_chain_and_execute_only_one_q
 async fn batches__test_each_should_execute_if_id_is_in_select() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `select("id, title, type")`: a model of those three columns.
+    // `select("id, title, type")`: a walk reads whole records, and the record of three columns is the model that has
+    // those three (D6207). No select list is on the query.
     let (walked, sql) = Box::pin(capture(
         PostSlice::query()
             .batch_size(2)

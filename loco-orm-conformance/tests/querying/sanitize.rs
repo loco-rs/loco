@@ -15,30 +15,44 @@ async fn sanitize__test_sanitize_sql_like() {
     check("L77", &sanitize_like("normal string 42", '\\'));
 }
 
-#[tokio::test]
-async fn sanitize__test_sanitize_sql_like_example_use_case() {
-    // `where("title LIKE ?", sanitize_sql_like(term, "!"))`: the term is a bind, not part of the text.
-    fn like(q: Query<Post>, term: &str) -> Query<Post> {
+/// `Class.new(Post)` with a class method and a scope. The term is a bind, not part of the text.
+#[model(table_name = "posts")]
+pub struct SearchablePost {
+    pub id: Id<SearchablePost>,
+    pub title: String,
+}
+
+impl SearchablePost {
+    /// `where("title LIKE ?", sanitize_sql_like(term, "!"))`
+    fn search_as_method(term: &str) -> Query<Self> {
+        Self::filter(condition("title LIKE ?").bind(sanitize_like(term, '!')))
+    }
+}
+
+#[scopes]
+impl SearchablePost {
+    #[scope]
+    pub fn search_as_scope(q: Query<SearchablePost>, term: &str) -> Query<SearchablePost> {
         q.filter(condition("title LIKE ?").bind(sanitize_like(term, '!')))
     }
-    // `def self.search_as_method(term)`.
-    fn search_as_method(term: &str) -> Query<Post> {
-        like(Post::query(), term)
-    }
-    // `scope :search_as_scope, -> (term) { .. }`: a scope takes the relation it is called on.
-    fn search_as_scope(q: Query<Post>, term: &str) -> Query<Post> {
-        like(q, term)
-    }
+}
+
+#[tokio::test]
+async fn sanitize__test_sanitize_sql_like_example_use_case() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    let by_method = search_as_method("20% _reduction_!").all();
+    let placeholder = match tx.dialect() {
+        loco_orm::Dialect::Postgres => r"title LIKE \$1",
+        _ => r"title LIKE \?",
+    };
+    let by_method = SearchablePost::search_as_method("20% _reduction_!").all();
     let (rows, sql) = capture(by_method.on(&tx)).await;
     rows.expect("query");
-    check_match("L114", sql.only(), r"title LIKE (\?|\$1)");
-    let by_scope = search_as_scope(Post::query(), "20% _reduction_!").all();
+    check_match("L114", sql.only(), placeholder);
+    let by_scope = SearchablePost::search_as_scope("20% _reduction_!").all();
     let (rows, sql) = capture(by_scope.on(&tx)).await;
     rows.expect("query");
-    check_match("L118", sql.only(), r"title LIKE (\?|\$1)");
+    check_match("L118", sql.only(), placeholder);
 }
 
 // ---- `sanitize_sql_array` and the bind helpers (unit XP, D3501) ----------------------------
@@ -168,28 +182,37 @@ async fn sanitize__test_named_bind_arity() {
     check_err("L155", &bound(&cx, name().bind_named("id", 1_i64)));
 }
 
+/// `class SimpleEnumerable; include Enumerable`: a collection of its own, given to a bind as it is.
+struct SimpleEnumerable<T>(Vec<T>);
+
+impl<T> IntoIterator for SimpleEnumerable<T> {
+    type Item = T;
+    type IntoIter = std::vec::IntoIter<T>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.into_iter()
+    }
+}
+
 #[tokio::test]
 async fn sanitize__test_bind_enumerable() {
     let cx = Cx::new(&[]).await;
-    let abc = || ["a", "b", "c"].map(str::to_owned);
-    // `[1, 2, 3]` and `SimpleEnumerable.new([1, 2, 3])` are both an iterator of values here.
-    for (ints, strs) in [("L176", "L178"), ("L190", "L192")] {
-        check(
-            ints,
-            &bound(&cx, condition("?").bind_list([1_i64, 2, 3])).unwrap(),
-        );
-        check(strs, &bound(&cx, condition("?").bind_list(abc())).unwrap());
-    }
-    for (ints, strs) in [("L183", "L185"), ("L197", "L199")] {
-        check(
-            ints,
-            &bound(&cx, condition(":a").bind_named_list("a", [1_i64, 2, 3])).unwrap(),
-        );
-        check(
-            strs,
-            &bound(&cx, condition(":a").bind_named_list("a", abc())).unwrap(),
-        );
-    }
+    let abc = || ["a", "b", "c"].map(str::to_owned).to_vec();
+    let ints = || vec![1_i64, 2, 3];
+    let bind = |values| bound(&cx, condition("?").bind_list(values)).unwrap();
+    let texts = |values| bound(&cx, condition("?").bind_list(values)).unwrap();
+    check("L176", &bind(ints()));
+    check("L178", &texts(abc()));
+    let named = |c: RawCond| bound(&cx, c).unwrap();
+    check("L183", &named(condition(":a").bind_named_list("a", ints())));
+    check("L185", &named(condition(":a").bind_named_list("a", abc())));
+    let c = condition("?").bind_list(SimpleEnumerable(ints()));
+    check("L190", &named(c));
+    let c = condition("?").bind_list(SimpleEnumerable(abc()));
+    check("L192", &named(c));
+    let c = condition(":a").bind_named_list("a", SimpleEnumerable(ints()));
+    check("L197", &named(c));
+    let c = condition(":a").bind_named_list("a", SimpleEnumerable(abc()));
+    check("L199", &named(c));
 }
 
 #[tokio::test]

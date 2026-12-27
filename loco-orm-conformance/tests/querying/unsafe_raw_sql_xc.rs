@@ -87,14 +87,19 @@ async fn unsafe_raw_sql__test_order_allows_valid_arguments_with_collate() {
         loco_orm::Dialect::Postgres => "C",
         _ => "binary",
     };
-    check(
-        "L180",
-        &ordered_by(
-            &tx,
-            &format!("author_id, title COLLATE \"{collation}\" DESC"),
-        )
-        .await,
-    );
+    let one_text = format!("author_id, title COLLATE \"{collation}\" DESC");
+    check("L180", &ordered_by(&tx, &one_text).await);
+    // `order(["author_id", "title COLLATE .. DESC"])`: two terms.
+    let ids = Post::query()
+        .order((
+            raw_expr::<i64>("author_id"),
+            raw_expr::<String>(&format!("title COLLATE \"{collation}\" DESC")),
+        ))
+        .pluck(Post::id)
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L180#0", &ids);
 }
 
 #[tokio::test]
@@ -198,7 +203,8 @@ async fn sanitize__test_disallow_raw_sql_with_unknown_attribute_sql_literal() {
     let built = Post::query()
         .order(raw_expr::<String>("field(id, ?)"))
         .to_sql(loco_orm::Dialect::Sqlite);
-    // Any refusal of the raw text counts. The one error left is the missing value of its `?`, which Rails' check does not read.
+    // `disallow_raw_sql!` has no counterpart: a text reaches an order only through `raw_expr`, which is `Arel.sql`. What is
+    // checked is that such a text is taken (D6212). Any refusal of the raw text counts. The one error left is the missing value of its `?`, which Rails' check does not read.
     let allowed = match &built {
         Ok(_) => true,
         Err(error) => error

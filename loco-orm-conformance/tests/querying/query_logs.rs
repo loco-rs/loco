@@ -256,15 +256,14 @@ async fn query_logs__test_resets_cache_on_context_update() {
                 context.get(TEMPORARY).cloned()
             })),
     );
-    // `ExecutionContext[:temporary] = "value"`, then `= "new_value"`: each is a new handle.
+    // `ExecutionContext[:temporary] = "value"`, then `= "new_value"`: the second handle is made from the first, whose
+    // comment is cached by then.
     let first = cx
         .db()
         .with_query_context(QueryContext::new().with(TEMPORARY, "value"));
     let (_, sql) = capture(raw::execute("SELECT 1").run().on(&first)).await;
     matched("L137", &sql, r"^SELECT 1 /\*temporary_tag:value\*/$");
-    let second = cx
-        .db()
-        .with_query_context(QueryContext::new().with(TEMPORARY, "new_value"));
+    let second = first.with_query_context(QueryContext::new().with(TEMPORARY, "new_value"));
     let (_, sql) = capture(raw::execute("SELECT 1").run().on(&second)).await;
     matched("L143", &sql, r"^SELECT 1 /\*temporary_tag:new_value\*/$");
 }

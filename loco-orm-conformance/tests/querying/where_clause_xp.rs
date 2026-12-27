@@ -43,36 +43,47 @@ fn rails_spelling(text: &str) -> String {
 #[tokio::test]
 async fn relation__where_chain__test_not_inverts_where_clause() {
     let cx = Cx::new(&[]).await;
-    // `Post.where.not(title: "hello")`
-    check(
-        "L209",
-        &clause(&WcPost::filter(WcPost::title.ne("hello")), &cx),
-    );
+    // `Post.where.not(title: "hello")`, and `Post.where(title: "hello").where_clause.invert`
+    let q = WcPost::filter(!WcPost::title.eq("hello"));
+    check("L209", &clause(&q, &cx));
+    let expected = WcPost::filter(WcPost::title.eq("hello")).invert_where();
+    check("L209#0", &clause(&expected, &cx));
 }
 
 #[tokio::test]
 async fn relation__where_chain__test_not_eq_with_preceding_where() {
     let cx = Cx::new(&[]).await;
     // `Post.where(title: "hello").where.not(title: "world")`
-    let q = WcPost::filter(WcPost::title.eq("hello")).filter(WcPost::title.ne("world"));
+    let q = WcPost::filter(WcPost::title.eq("hello")).filter(!WcPost::title.eq("world"));
     check("L230", &clause(&q, &cx));
+    let expected = WcPost::filter(WcPost::title.eq("hello"))
+        .and(WcPost::filter(WcPost::title.eq("world")).invert_where());
+    check("L230#0", &clause(&expected, &cx));
 }
 
 #[tokio::test]
 async fn relation__where_chain__test_not_eq_with_succeeding_where() {
     let cx = Cx::new(&[]).await;
     // `Post.where.not(title: "hello").where(title: "world")`
-    let q = WcPost::filter(WcPost::title.ne("hello")).filter(WcPost::title.eq("world"));
+    let q = WcPost::filter(!WcPost::title.eq("hello")).filter(WcPost::title.eq("world"));
     check("L239", &clause(&q, &cx));
+    let expected = WcPost::filter(WcPost::title.eq("hello"))
+        .invert_where()
+        .and(WcPost::filter(WcPost::title.eq("world")));
+    check("L239#0", &clause(&expected, &cx));
 }
 
 #[tokio::test]
 async fn relation__where_chain__test_chaining_multiple() {
     let cx = Cx::new(&[]).await;
     // `Post.where.not(author_id: [1, 2]).where.not(title: "ruby on rails")`
-    let q = WcPost::filter(WcPost::author_id.not_in_list([1_i64, 2]))
-        .filter(WcPost::title.ne("ruby on rails"));
+    let q = WcPost::filter(!WcPost::author_id.in_list([1_i64, 2]))
+        .filter(!WcPost::title.eq("ruby on rails"));
     check("L248", &clause(&q, &cx));
+    let expected = WcPost::filter(WcPost::author_id.in_list([1_i64, 2]))
+        .invert_where()
+        .and(WcPost::filter(WcPost::title.eq("ruby on rails")).invert_where());
+    check("L248#0", &clause(&expected, &cx));
 }
 
 #[tokio::test]
@@ -421,7 +432,7 @@ async fn relation__where_clause__test_ast_wraps_any_sql_literals_in_parenthesis(
     let ids = WcWide::filter(WcWide::id.in_list([Id::new(1), Id::new(2), Id::new(3)]));
     let q = ids.filter(loco_orm::raw::condition("foo = bar"));
     // Rails' third predicate, `Object.new`, is no condition here (it does not compile), and with it the recorded
-    // node has no SQL to compare.
+    // node has no SQL to compare: the text below is written by hand, `Arel::Nodes::Grouping` being the parentheses.
     check_held(
         "L200",
         &["assert_equal"],
@@ -447,6 +458,7 @@ async fn relation__where_clause__test_ast_groups_its_predicates_with_and() {
     let ids = || WcWide::filter(WcWide::id.in_list([Id::new(1), Id::new(2), Id::new(3)]));
     let name = || WcWide::filter(WcWide::name.is_null());
     let all = ids().merge(name());
+    // The texts are the queries'. A clause is SQL here and has no nodes, so their classes are written by hand (D6213).
     let mut and = node("Arel::Nodes::And", &inline_text(&all, &cx));
     and["children"] = json!([
         node("Arel::Nodes::In", &inline_text(&ids(), &cx)),
