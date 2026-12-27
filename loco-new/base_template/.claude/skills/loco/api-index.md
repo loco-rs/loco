@@ -2002,6 +2002,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Routes** — Route conflicts (which stop the boot) and suspicious routes
 - `variant` **Scheduler** — Scheduled jobs that keep the scheduler from starting
 - `variant` **Schema** — Models whose table lacks a column, or takes `NULL` where the field is
+- `variant` **Server** — Settings under `server:` that keep the server from starting
 - `variant` **Spawn** — A bare `tokio::spawn` whose future reaches the ORM
 - `variant` **Unscoped** — ORM statements on a path with no database scope: a thread, a
 - `variant` **Wiring** — Hand-written code that exists but is never reached
