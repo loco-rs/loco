@@ -47,13 +47,11 @@ const INLINE: &[&str] = &[
 ];
 
 /// Types served as `application/octet-stream`, as Rails'
-/// `content_types_to_serve_as_binary`.
+/// `content_types_to_serve_as_binary`. Every type with `script` in its name is
+/// one too: see [`safe_content_type`].
 const BINARY: &[&str] = &[
     "text/html",
-    "text/javascript",
-    "application/javascript",
     "image/svg+xml",
-    "application/postscript",
     "application/x-shockwave-flash",
     "text/xml",
     "application/xml",
@@ -61,6 +59,35 @@ const BINARY: &[&str] = &[
     "application/mathml+xml",
     "text/cache-manifest",
 ];
+
+/// `content_type` for the header of an answer, or `application/octet-stream`
+/// for one a browser may read as something else.
+///
+/// The header is a list to a browser and its last type counts, so
+/// `application/pdf;x,text/html` would be shown as a page. A script's type
+/// lets a file run as one, also when the answer is a download.
+pub(super) fn safe_content_type(content_type: &str) -> &str {
+    const OCTET_STREAM: &str = "application/octet-stream";
+    let essence = essence(content_type);
+    let risky = content_type.contains(',')
+        || essence.contains("script")
+        || BINARY.contains(&essence.as_str());
+    if risky || HeaderValue::from_str(content_type).is_err() {
+        OCTET_STREAM
+    } else {
+        content_type
+    }
+}
+
+/// `text/html` of `Text/HTML; charset=utf-8`.
+fn essence(content_type: &str) -> String {
+    content_type
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase()
+}
 
 /// Draws the routes that serve attached files:
 ///
@@ -72,7 +99,7 @@ const BINARY: &[&str] = &[
 pub fn routes(routes: &mut RouteSet) {
     routes.scope(PREFIX, |storage| {
         storage
-            .get("/blobs/{signed_id}/{filename}", show_blob)
+            .get("/blobs/{token}/{filename}", show_blob)
             .name("loco_blob");
         storage
             .get("/attachments/{token}", show_attachment)
@@ -112,11 +139,8 @@ fn not_mounted(error: &Error) -> Error {
 }
 
 pub fn blob_path(ctx: &AppContext, signed_id: &str, filename: &str) -> Result<String> {
-    ctx.path(
-        show_blob,
-        [("signed_id", signed_id), ("filename", filename)],
-    )
-    .map_err(|e| not_mounted(&e))
+    ctx.path(show_blob, [("token", signed_id), ("filename", filename)])
+        .map_err(|e| not_mounted(&e))
 }
 
 pub fn attachment_path(ctx: &AppContext, token: &str) -> Result<String> {
@@ -204,17 +228,12 @@ fn disposition(kind: &str, filename: &str) -> String {
 /// The blob's file: a redirect to the storage service for an image, else
 /// streamed through the app with safe headers.
 async fn serve(ctx: &AppContext, blob: Blob, download: bool) -> Result<Response> {
-    let content_type = blob
-        .content_type
-        .as_deref()
-        .unwrap_or("application/octet-stream");
-    // `text/html; charset=utf-8` is `text/html`.
-    let essence = content_type
-        .split(';')
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .to_ascii_lowercase();
+    let content_type = safe_content_type(
+        blob.content_type
+            .as_deref()
+            .unwrap_or("application/octet-stream"),
+    );
+    let essence = essence(content_type);
     let inline = !download && INLINE.contains(&essence.as_str());
     let path = path_of(&blob.storage_key);
 
@@ -241,11 +260,8 @@ async fn serve(ctx: &AppContext, blob: Blob, download: bool) -> Result<Response>
         return Err(Error::NotFound);
     }
     let stream = ctx.storage.download_stream(&path).await?;
-    let served_as = if BINARY.contains(&essence.as_str()) {
-        "application/octet-stream"
-    } else {
-        content_type
-    };
+    // A type shown in place goes out alone, without what the uploader added.
+    let served_as = if inline { &essence } else { content_type };
     let value = |text: &str| {
         HeaderValue::from_str(text)
             .unwrap_or_else(|_| HeaderValue::from_static("application/octet-stream"))
@@ -313,7 +329,8 @@ async fn create_direct_upload(
     }
     let content_type = declared
         .content_type
-        .filter(|t| !t.is_empty() && HeaderValue::from_str(t).is_ok())
+        // The storage service may serve the file itself, with this type.
+        .filter(|t| !t.is_empty() && !t.contains(',') && HeaderValue::from_str(t).is_ok())
         .unwrap_or_else(|| "application/octet-stream".to_string());
     let filename = sanitize_filename(&declared.filename);
     let key = new_key();

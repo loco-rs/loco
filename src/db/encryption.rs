@@ -40,7 +40,19 @@ pub trait KeySource {
 /// The keys under `active_record_encryption` in the credentials.
 impl KeySource for Credentials {
     fn keys(&self) -> Result<Option<EncryptionConfig>> {
+        const BLOCK: &str = "active_record_encryption";
         const NAMES: [&str; 3] = ["primary_key", "deterministic_key", "key_derivation_salt"];
+        if let Some(key) = self.misspelled(BLOCK) {
+            return Err(Error::Message(format!(
+                "the credentials have an unknown key `{key}`: did you mean `{BLOCK}`?"
+            )));
+        }
+        if let Some(key) = self.unknown_key(BLOCK, &NAMES) {
+            return Err(Error::Message(format!(
+                "the credentials have an unknown key `{BLOCK}.{key}`: valid keys are {}",
+                NAMES.join(", ")
+            )));
+        }
         let list = |name: &str| self.get_list(&format!("active_record_encryption.{name}"));
         let primary = list(NAMES[0])?;
         let deterministic = list(NAMES[1])?;
@@ -246,6 +258,35 @@ mod tests {
                          key_derivation_salt: c}",
         );
         assert!(found.contains("need all of"), "{found}");
+    }
+
+    #[test]
+    fn a_key_that_nothing_reads_is_refused() {
+        let err = |yaml: &str| {
+            let credentials = Credentials::from_yaml(yaml).unwrap();
+            let err = credentials.keys().map(|_| ()).expect_err("refused");
+            assert!(!err.to_string().contains("hunter"), "{err}");
+            err.to_string()
+        };
+        let found = err(
+            "active_record_encryption: {primary_key: a, deterministic_key: b, \
+             key_derivation_salt: c, primary_keys: hunter1}",
+        );
+        assert!(
+            found.contains("active_record_encryption.primary_keys"),
+            "{found}"
+        );
+        let found = err("active_record_encryption: {primry_key: hunter1}");
+        assert!(
+            found.contains("active_record_encryption.primry_key"),
+            "{found}"
+        );
+        let found = err("active_record_encrypton: {primary_key: hunter1}");
+        assert!(found.contains("`active_record_encrypton`"), "{found}");
+        assert!(found.contains("`active_record_encryption`"), "{found}");
+        // Other names are the app's own.
+        let own = Credentials::from_yaml("active_record: {url: x}\nencryption: {a: b}").unwrap();
+        assert!(own.keys().unwrap().is_none());
     }
 
     /// The how-to's way from `LOCO_MASTER_KEY` to keys of their own.

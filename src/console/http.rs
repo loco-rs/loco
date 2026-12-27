@@ -20,6 +20,7 @@ use super::contain::Refusals;
 use crate::{
     app::{object::AnyApp, AppContext},
     boot::{run_app_of, StartMode},
+    controller::middleware::host_authorization::an_allowed_host,
 };
 
 /// The largest body a response may have.
@@ -31,6 +32,8 @@ type BuildRouter = dyn Fn() -> ScriptResult<Router>;
 #[derive(Clone)]
 pub(super) struct App {
     build: Rc<BuildRouter>,
+    /// What requests ask for, unless they say: the app refuses a host it does not know.
+    host: Rc<str>,
     /// Built by the first request: it runs `before_run` and the initializers.
     router: Rc<RefCell<Option<Router>>>,
     cookies: Rc<RefCell<BTreeMap<String, String>>>,
@@ -41,6 +44,7 @@ pub(super) struct App {
 impl App {
     pub(super) fn new(hooks: AnyApp, ctx: AppContext, refusals: Option<Refusals>) -> Self {
         Self {
+            host: an_allowed_host(&ctx).into(),
             build: Rc::new(move || {
                 let boot = console::wait(run_app_of(hooks, &StartMode::ServerOnly, ctx.clone()))?;
                 boot.router
@@ -81,7 +85,7 @@ impl App {
         }
         let mut request = Request::builder().method(method).uri(path);
         if !headers.contains_key("host") {
-            request = request.header(header::HOST, "localhost");
+            request = request.header(header::HOST, &*self.host);
         }
         let cookies = self
             .cookies

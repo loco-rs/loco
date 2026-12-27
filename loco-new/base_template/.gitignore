@@ -26,6 +26,9 @@ target/
 *.sqlite
 *.sqlite-*
 
+# Uploaded files, when `storage:` keeps them on this disk.
+/storage/
+
 # The development log `cargo loco logs` reads.
 /log/
 

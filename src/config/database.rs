@@ -53,6 +53,12 @@ pub struct Database {
     /// The same wait as `connect_timeout`, and used in its place when set.
     pub acquire_timeout: Option<u64>,
 
+    /// `PostgreSQL` only: how long to wait for the answer to one statement, in
+    /// milliseconds, before the connection is given up. The server ends a slow
+    /// statement by itself (`statement_timeout`); this is for a server or a
+    /// network that says nothing. Migrations count too.
+    pub client_timeout: Option<u64>,
+
     /// Run migration up when application loads. It is recommended to turn it on
     /// in development. In production keep it off, and explicitly migrate your
     /// database every time you need.

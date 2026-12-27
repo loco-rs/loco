@@ -260,6 +260,7 @@ database:
   connect_timeout: 5000      # required, milliseconds
   idle_timeout: 300000          # required, milliseconds
   acquire_timeout: 5000      # optional, milliseconds; used in place of connect_timeout
+  client_timeout: 35000      # optional, milliseconds, PostgreSQL only
   auto_migrate: true         # optional, default false
   dangerously_truncate: false # optional, default false
   dangerously_recreate: false # optional, default false
@@ -279,6 +280,7 @@ database:
 | `database.connect_timeout` | `u64` (ms) | required | How long a request waits for a connection; new apps use `5000`, the five seconds of Rails' `checkout_timeout`. A server that refuses the connection, or whose host name is not found, fails the request and the `/_readiness` check at once; one that is starting up, has no connection left or cuts the login is tried again for this long. At start the app also waits for a server that is not there yet, for this long and at least five seconds. When it runs out the error says why: every connection was in use, or the server could not be reached, with its host, port and database name |
 | `database.idle_timeout` | `u64` (ms) | required | How long a connection may be idle before it is closed |
 | `database.acquire_timeout` | `Option<u64>` (ms) | optional | The same wait as `connect_timeout`, and used in its place when set |
+| `database.client_timeout` | `Option<u64>` (ms) | optional | PostgreSQL only. How long the app waits for the answer to one statement before it gives the connection up. The server ends a statement after 30 seconds by itself; this is for a server or a network that says nothing at all, where a request would wait until TCP gives up, for many minutes. Set it above the longest statement you allow, migrations included |
 | `database.auto_migrate` | `bool` | optional — `#[serde(default)]` | Default `false`. Runs pending migrations on boot; recommended for development, discouraged in production |
 | `database.dangerously_truncate` | `bool` | optional — `#[serde(default)]` | Default `false`. Deletes row data on boot; typically used in `test` |
 | `database.dangerously_recreate` | `bool` | optional — `#[serde(default)]` | Default `false`. Drops the schema on boot and runs all migrations again, which deletes all data |
