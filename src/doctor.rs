@@ -189,6 +189,23 @@ pub(crate) async fn warn_of_schema(hooks: crate::app::object::AnyApp, db: &loco_
 /// The command that creates a missing database, its tables and the queue's.
 pub(crate) const PREPARE: &str = "cargo loco db prepare";
 
+/// The message of [`check_db`] about a server or a file that takes no connection.
+#[cfg(loco_db)]
+const NO_CONNECTION: &str = "DB connection: fails";
+
+/// The check of a database that is not there.
+#[cfg(loco_db)]
+fn missing_database(uri: &str) -> Check {
+    Check {
+        status: CheckStatus::NotOk,
+        message: format!(
+            "database: '{}' does not exist. Run `{PREPARE}` to create it and its tables",
+            loco_orm::migrate::DbConfig::primary(uri).database()
+        ),
+        description: None,
+    }
+}
+
 /// Whether the database is not there at all.
 #[cfg(loco_db)]
 fn no_database(err: &Error) -> bool {
@@ -426,34 +443,19 @@ async fn run_all_in(
     app_context: &crate::app::AppContext,
     production: bool,
 ) -> Result<BTreeMap<Resource, Check>> {
-    let mut checks = BTreeMap::from(
-        #[cfg(loco_db)]
-        [(
-            Resource::Database,
-            check_db(&app_context.config.database).await,
-        )],
-        #[cfg(not(loco_db))]
-        [],
-    );
-
+    let mut checks = BTreeMap::new();
     #[cfg(loco_db)]
-    checks.insert(
-        Resource::Migrations,
-        crate::db::check_unapplied(hooks, &app_context.db).await,
-    );
-    #[cfg(loco_db)]
-    checks.insert(
-        Resource::Schema,
-        check_schema_of(hooks, &app_context.db).await,
-    );
-
-    #[cfg(loco_db)]
-    if let Some(check) = check_rights(hooks, &app_context.db).await {
-        checks.insert(Resource::Rights, check);
-    }
+    let prepared = check_database(hooks, app_context, &mut checks).await;
+    #[cfg(not(loco_db))]
+    let prepared = true;
 
     if app_context.config.workers.mode == config::WorkerMode::BackgroundQueue {
-        checks.insert(Resource::Queue, check_queue(&app_context.config).await);
+        let check = check_queue(&app_context.config).await;
+        // `db prepare`, which the first line asks for, makes its tables too.
+        let same = |text: &String| text.contains(PREPARE);
+        if prepared || !check.description.as_ref().is_some_and(same) {
+            checks.insert(Resource::Queue, check);
+        }
     }
 
     // Add initializer checks
@@ -497,6 +499,41 @@ async fn run_all_in(
     }
 
     Ok(checks)
+}
+
+/// What `doctor` says about the database: the connection, and with one what is in it. `false` when
+/// it was never prepared, which is then all it says.
+#[cfg(loco_db)]
+async fn check_database(
+    hooks: crate::app::object::AnyApp,
+    app_context: &crate::app::AppContext,
+    checks: &mut BTreeMap<Resource, Check>,
+) -> bool {
+    let (config, db) = (&app_context.config.database, &app_context.db);
+    let connection = check_db(config).await;
+    let missing = connection.message.contains(PREPARE);
+    let connected = connection.message != NO_CONNECTION;
+    checks.insert(Resource::Database, connection);
+    // The other checks would say that they found no connection either.
+    if missing || !connected {
+        return !missing;
+    }
+    if crate::db::is_unprepared(hooks, db).await {
+        let check = Check {
+            status: CheckStatus::NotOk,
+            message: format!("database: never prepared, it has no tables yet. Run `{PREPARE}`"),
+            description: None,
+        };
+        checks.insert(Resource::Migrations, check);
+        return false;
+    }
+    let migrations = crate::db::check_unapplied(hooks, db).await;
+    checks.insert(Resource::Migrations, migrations);
+    checks.insert(Resource::Schema, check_schema_of(hooks, db).await);
+    if let Some(check) = check_rights(hooks, db).await {
+        checks.insert(Resource::Rights, check);
+    }
+    true
 }
 
 /// Whether the server would start with what `server:` says: the address it listens on, and the
@@ -895,15 +932,10 @@ pub fn check_linker() -> Option<Check> {
 /// Checks the database connection.
 #[cfg(loco_db)]
 pub async fn check_db(config: &crate::config::Database) -> Check {
-    let db_connection_failed = "DB connection: fails";
     let db_connection_success = "DB connection: success";
     // Connecting would create a missing SQLite file.
-    if let Err(missing) = crate::db::refuse_missing_file(&config.uri).await {
-        return Check {
-            status: CheckStatus::NotOk,
-            message: db_connection_failed.to_string(),
-            description: Some(missing.to_string()),
-        };
+    if crate::db::refuse_missing_file(&config.uri).await.is_err() {
+        return missing_database(&config.uri);
     }
     let outcome = match crate::db::connect(config, &crate::clock::Clock::system()).await {
         Ok(db) => match db.ping().await {
@@ -923,17 +955,11 @@ pub async fn check_db(config: &crate::config::Database) -> Check {
             message: db_connection_success.to_string(),
             description: None,
         },
+        Err(err) if no_database(&err) => missing_database(&config.uri),
         Err(err) => Check {
             status: CheckStatus::NotOk,
-            message: db_connection_failed.to_string(),
-            description: Some(if no_database(&err) {
-                format!(
-                    "{}\n   Run `{PREPARE}` to create it and its tables.",
-                    err.to_string().trim_end()
-                )
-            } else {
-                err.to_string()
-            }),
+            message: NO_CONNECTION.to_string(),
+            description: Some(err.to_string()),
         },
     }
 }

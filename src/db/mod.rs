@@ -356,10 +356,14 @@ pub(crate) fn already_exists(db_uri: &str) -> String {
 /// An error when the URI names a SQLite file that is not there: connecting would create it.
 pub(crate) async fn refuse_missing_file(db_uri: &str) -> Result<()> {
     if db_uri.starts_with("sqlite:") && !Db::database_exists(db_uri).await? {
-        return Err(Error::string(&format!(
-            "the database '{}' does not exist. Run `cargo loco db prepare` to create it",
-            DbConfig::primary(db_uri).database()
-        )));
+        return Err(Error::coded(
+            "database_unreachable",
+            format!(
+                "the database '{}' does not exist",
+                DbConfig::primary(db_uri).database()
+            ),
+            "run `cargo loco db prepare` to create it and its tables",
+        ));
     }
     Ok(())
 }
@@ -483,10 +487,14 @@ pub(crate) async fn drop_all(
         None => None,
     };
     if !app {
-        return Err(Error::string(&format!(
-            "Database '{}' does not exist",
-            DbConfig::primary(&config.database.uri).database()
-        )));
+        return Err(Error::coded(
+            "database_not_found",
+            format!(
+                "Database '{}' does not exist",
+                DbConfig::primary(&config.database.uri).database()
+            ),
+            "there is nothing to drop; `cargo loco db prepare` creates it",
+        ));
     }
     Ok([Some(config.database.uri.as_str()), queue]
         .into_iter()
@@ -546,7 +554,8 @@ pub fn migrator<H: Hooks>(db: &Db) -> Migrator<'_> {
 pub(crate) fn migrator_of(hooks: AnyApp, db: &Db) -> Migrator<'_> {
     use loco_orm::migrate::Event;
     // Not a command, which would have asked for `--write`: this is the app that starts.
-    keep_production(Migrator::new(db, hooks.migrations()), false).on_event(|event| match event {
+    let migrator = Migrator::new(db, hooks.migrations()).for_one_command();
+    keep_production(migrator, false).on_event(|event| match event {
         Event::MigrationStarted {
             version,
             name,
@@ -624,8 +633,8 @@ where
 
 /// The migrator `cargo loco db` uses: one plain [`progress_line`] per migration on stdout.
 pub(crate) fn cli_migrator(hooks: AnyApp, db: &Db) -> Migrator<'_> {
-    let migrator = keep_production(Migrator::new(db, hooks.migrations()), true);
-    with_progress(migrator, |line| {
+    let migrator = Migrator::new(db, hooks.migrations()).for_one_command();
+    with_progress(keep_production(migrator, true), |line| {
         // One line on stdout (stderr under `--json`).
         crate::say::say_args(format_args!("{line}"));
     })
@@ -650,7 +659,10 @@ pub(crate) fn migrate_of(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<()>> {
 }
 
 async fn migrate_in(hooks: AnyApp, db: &Db) -> Result<()> {
-    let runs = Runs::new(db, migrator_of(hooks, db));
+    migrate_with(&Runs::new(db, migrator_of(hooks, db))).await
+}
+
+async fn migrate_with(runs: &Runs<'_>) -> Result<()> {
     runs.finish(runs.migrator.up()).await?;
     Ok(())
 }
@@ -783,7 +795,13 @@ async fn check_imported_in(hooks: AnyApp, db: &Db) -> Result<()> {
 ///
 /// When the database cannot be read.
 pub async fn unconverted_values(db: &Db) -> Result<Option<String>> {
-    let columns: Vec<String> = Migrator::new(db, loco_orm::migrate::Migrations::new())
+    unconverted_in(&Migrator::new(db, loco_orm::migrate::Migrations::new())).await
+}
+
+/// [`unconverted_values`] of the database of `migrator`, which may know that there is no
+/// `seaql_migrations`: a command looks for it once.
+async fn unconverted_in(migrator: &Migrator<'_>) -> Result<Option<String>> {
+    let columns: Vec<String> = migrator
         .unconverted_columns()
         .await?
         .into_iter()
@@ -807,8 +825,8 @@ pub async fn unconverted_values(db: &Db) -> Result<Option<String>> {
 }
 
 /// Print [`unconverted_values`] after a `cargo loco db` command.
-pub(crate) async fn say_unconverted_values(db: &Db) -> Result<()> {
-    if let Some(message) = unconverted_values(db).await? {
+pub(crate) async fn say_unconverted_values(migrator: &Migrator<'_>) -> Result<()> {
+    if let Some(message) = unconverted_in(migrator).await? {
         crate::say::say_args(format_args!("Warning: {message}"));
     }
     Ok(())
@@ -840,7 +858,7 @@ pub(crate) async fn import_migrations(hooks: AnyApp, db: &Db, dry_run: bool) -> 
             migrator.ledger_table_name()
         ));
     }
-    say_unconverted_values(db).await
+    say_unconverted_values(&migrator).await
 }
 
 /// `migrate <version>_<name>` for each migration that has not run.
@@ -911,13 +929,14 @@ fn unapplied_line(status: &[Status]) -> Option<String> {
 
 /// Boot without `auto_migrate`: refuse a database of Loco 1.x, and log what is not applied. A
 /// database that cannot be read is left to whoever needs it.
-async fn warn_of_unapplied(hooks: AnyApp, db: &Db) -> Result<()> {
-    match unapplied_migrations_of(hooks, db).await {
-        Ok(Some(message)) => tracing::warn!("{message}"),
-        Ok(None) => {}
-        Err(Error::Orm(err)) if matches!(*err, loco_orm::Error::UnimportedMigrations { .. }) => {
-            return Err(Error::Orm(err));
+async fn warn_of_unapplied(migrator: &Migrator<'_>) -> Result<()> {
+    match migrator.status().await {
+        Ok(status) => {
+            if let Some(message) = unapplied_line(&status) {
+                tracing::warn!("{message}");
+            }
         }
+        Err(err @ loco_orm::Error::UnimportedMigrations { .. }) => return Err(err.into()),
         Err(err) => tracing::warn!(error = %err, "could not read which migrations are applied"),
     }
     Ok(())
@@ -981,6 +1000,7 @@ async fn converge_in(hooks: AnyApp, ctx: &AppContext, config: &config::Database)
         return Ok(());
     }
 
+    let runs = Runs::new(&ctx.db, migrator_of(hooks, &ctx.db));
     if config.auto_migrate {
         tracing::info!("auto migrating");
         crate::doctor::check_migrations(hooks)?;
@@ -990,25 +1010,25 @@ async fn converge_in(hooks: AnyApp, ctx: &AppContext, config: &config::Database)
         {
             record_start(ctx, || pending(&all));
         }
-        migrate_of(hooks, &ctx.db).await?;
+        migrate_with(&runs).await?;
     } else {
-        warn_of_unapplied(hooks, &ctx.db).await?;
+        warn_of_unapplied(&runs.migrator).await?;
     }
 
     if config.dangerously_truncate {
         tracing::info!("truncating tables");
-        check_imported_of(hooks, &ctx.db).await?;
+        runs.migrator.check_imported().await?;
         record_start(ctx, || vec!["truncate the tables".to_string()]);
         ctx.db_scope(|| hooks.truncate(ctx)).await?;
     }
 
-    refuse_old_values(&ctx.db).await
+    refuse_old_values(&runs.migrator).await
 }
 
 /// Refuse a database that holds [`unconverted_values`]: the app reads them wrongly, and what it
 /// writes beside them compares wrongly to them. One that cannot be read is left to whoever needs it.
-async fn refuse_old_values(db: &Db) -> Result<()> {
-    match unconverted_values(db).await {
+async fn refuse_old_values(migrator: &Migrator<'_>) -> Result<()> {
+    match unconverted_in(migrator).await {
         Ok(Some(message)) => return Err(Error::Message(message)),
         Ok(None) => {}
         Err(err) => tracing::debug!(error = %err, "did not look for values of Loco 1.x"),
@@ -1021,16 +1041,13 @@ async fn refuse_old_values(db: &Db) -> Result<()> {
 /// cannot be read: a task may not need it.
 pub(crate) fn refuse_old(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<()>> {
     Box::pin(async move {
-        match check_imported_of(hooks, db).await {
-            Err(Error::Orm(err))
-                if matches!(*err, loco_orm::Error::UnimportedMigrations { .. }) =>
-            {
-                return Err(Error::Orm(err));
-            }
+        let migrator = migrator_of(hooks, db);
+        match migrator.check_imported().await {
+            Err(err @ loco_orm::Error::UnimportedMigrations { .. }) => return Err(err.into()),
             Err(err) => tracing::debug!(error = %err, "did not look for records of Loco 1.x"),
             Ok(()) => {}
         }
-        refuse_old_values(db).await
+        refuse_old_values(&migrator).await
     })
 }
 
@@ -1042,6 +1059,12 @@ pub(crate) fn is_unprepared(hooks: AnyApp, db: &Db) -> BoxFuture<'_, bool> {
             !all.is_empty() && all.iter().all(|s| s.state == MigrationState::Pending)
         })
     })
+}
+
+/// Whether `message` is SQLite's about a file, or a folder, that this user may not write to.
+#[cfg(feature = "cli")]
+pub(crate) fn names_readonly_file(message: &str) -> bool {
+    message.contains("attempt to write a readonly database")
 }
 
 /// Whether `message` is a database's error about a table it does not have.

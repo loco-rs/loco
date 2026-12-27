@@ -19,8 +19,9 @@ Show the development log, or another log of JSON lines
 - `--file <PATH>`: Read this file instead, or standard input for `-`: the log of an app in production, `docker logs app 2>&1 | cargo loco logs --file -`
 - `--since <SINCE>`: Only entries from the last 90s, 5m, 2h or 1d
 - `--level <LEVEL>`: Only entries at least this severe (one of `trace`, `debug`, `info`, `warn`, `error`)
+- `--limit <N>`: At most this many entries, the newest: 100 with `--json` and all of them as text when not given, 0 for all
 
-With `--json`: `logs` (array)
+With `--json`: `logs` (array), `more` (number)
 
 ## `cargo loco start`
 
@@ -239,9 +240,9 @@ Lists jobs, newest first
 
 - `--queue <QUEUE>`: Only jobs on this queue
 - `--status <STATUS>`: Only jobs in these statuses, comma separated (one of `queued`, `processing`, `completed`, `failed`, `cancelled`)
-- `--limit <LIMIT>`: At most this many jobs (default `100`)
+- `--limit <LIMIT>`: At most this many jobs, 0 for all (default `100`)
 
-With `--json`: `jobs` (array)
+With `--json`: `jobs` (array), `more` (number)
 
 ## `cargo loco jobs show <ID>`
 
@@ -565,8 +566,9 @@ Show the development log, or another log of JSON lines
 - `--file <PATH>`: Read this file instead, or standard input for `-`: the log of an app in production, `docker logs app 2>&1 | cargo loco logs --file -`
 - `--since <SINCE>`: Only entries from the last 90s, 5m, 2h or 1d
 - `--level <LEVEL>`: Only entries at least this severe (one of `trace`, `debug`, `info`, `warn`, `error`)
+- `--limit <N>`: At most this many entries, the newest: 100 with `--json` and all of them as text when not given, 0 for all
 
-With `--json`: `logs` (array)
+With `--json`: `logs` (array), `more` (number)
 
 ## `cargo loco start`
 
@@ -636,9 +638,9 @@ Lists jobs, newest first
 
 - `--queue <QUEUE>`: Only jobs on this queue
 - `--status <STATUS>`: Only jobs in these statuses, comma separated (one of `queued`, `processing`, `completed`, `failed`, `cancelled`)
-- `--limit <LIMIT>`: At most this many jobs (default `100`)
+- `--limit <LIMIT>`: At most this many jobs, 0 for all (default `100`)
 
-With `--json`: `jobs` (array)
+With `--json`: `jobs` (array), `more` (number)
 
 ## `cargo loco jobs show <ID>`
 

@@ -27,7 +27,7 @@ use serde::Serialize;
 /// |---|---|
 /// | 0 | success |
 /// | 1 | the command ran and failed |
-/// | 2 | bad usage: unknown command, flag or argument |
+/// | 2 | bad usage: an unknown command or flag, or an argument that cannot be used |
 /// | 3 | needs confirmation: rerun with `--yes`, or with `--write` for a write that was refused |
 /// | 4 | not found: the named task, generator, record or file does not exist |
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -104,7 +104,7 @@ pub enum OutputFormat {
 /// In JSON it prints as
 /// `{"ok":false,"error":{"code":"task_not_found","message":"..","hint":".."}}`;
 /// `code` is stable snake case that scripts can match on, `message` is for a
-/// person, `hint` names the next step and is left out when there is none.
+/// person, `hint` names the next step. The command line adds a hint to an error that has none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CliError {
     /// Stable identifier, snake case, e.g. `task_not_found`.

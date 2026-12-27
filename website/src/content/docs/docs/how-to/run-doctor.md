@@ -28,7 +28,7 @@ Each check prints one line with a status icon, and a description on the line(s) 
 
 If **any** check comes back `NotOk`, the process exits with a non-zero status — wire `cargo loco doctor` into CI to fail the build on a broken DB/queue connection or an outdated dependency. Outside production a newer Loco on crates.io fails it too, and so does no answer from crates.io.
 
-Before the first `cargo loco db prepare`, the database, its tables or the queue's tables are missing. The failed checks then name the command to run: `cargo loco db prepare`, or `cargo loco db migrate` for a migration that is not applied. With `--json`, `hint` names `db prepare` when a check does.
+Before the first `cargo loco db prepare`, the database, its tables and the queue's are missing. `doctor` then says so on one line, with that command, and leaves out the checks of what is in the database. So it does when the server takes no connection. Later on, a migration that is not applied names `cargo loco db migrate`. With `--json`, `hint` names `db prepare` when a check does.
 
 ## 2. What gets checked
 

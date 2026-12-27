@@ -243,9 +243,23 @@ impl Session {
         Ok(!rows.is_empty())
     }
 
+    /// Whether Loco 1.x ever migrated this database.
+    async fn has_old_ledger(&self) -> Result<bool> {
+        use std::sync::atomic::Ordering::Relaxed;
+        let known = self.no_old_ledger.as_ref();
+        if known.is_some_and(|none| none.load(Relaxed)) {
+            return Ok(false);
+        }
+        let there = self.has_table(SEAORM_LEDGER).await?;
+        if let Some(none) = known {
+            none.store(!there, Relaxed);
+        }
+        Ok(there)
+    }
+
     /// The rows of `seaql_migrations`, by name; none when there is no such table.
     async fn seaorm_rows(&self) -> Result<Vec<Source>> {
-        if !self.has_table(SEAORM_LEDGER).await? {
+        if !self.has_old_ledger().await? {
             return Ok(Vec::new());
         }
         let rows = self
@@ -279,7 +293,7 @@ impl Session {
 
     /// The columns, as `table.column`, that hold a value of an [`OldForm`]. One read per table.
     async fn old_values(&self) -> Result<Vec<String>> {
-        if self.dialect != Dialect::Sqlite || !self.has_table(SEAORM_LEDGER).await? {
+        if self.dialect != Dialect::Sqlite || !self.has_old_ledger().await? {
             return Ok(Vec::new());
         }
         let columns = self

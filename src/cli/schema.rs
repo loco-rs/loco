@@ -10,7 +10,6 @@ use clap::Command;
 use serde_json::{json, Value};
 
 use super::output::ExitCode;
-use crate::environment::DEFAULT_ENVIRONMENT;
 
 /// What one command promises.
 pub struct Spec {
@@ -67,7 +66,8 @@ pub const SPECS: &[Spec] = &[
     streaming("start"),
     streaming("watch"),
     streaming("scheduler"),
-    spec("logs", &[("logs", "array")]),
+    // `more` entries were left out.
+    spec("logs", &[("logs", "array"), ("more", "number")]),
     #[cfg(loco_db)]
     mutating("db create", &[("created", "boolean")]),
     #[cfg(loco_db)]
@@ -84,7 +84,7 @@ pub const SPECS: &[Spec] = &[
     spec("middleware", &[("middleware", "array")]),
     // A task's own `println!` goes to stderr under `--json`.
     mutating("task", OUTPUT),
-    spec("jobs list", &[("jobs", "array")]),
+    spec("jobs list", &[("jobs", "array"), ("more", "number")]),
     spec("jobs show", &[("job", "object")]),
     mutating("jobs retry", &[("retried", "number")]),
     mutating("jobs dump", &[("path", "string")]),
@@ -256,7 +256,7 @@ pub fn error_schema() -> Value {
             "ok": { "const": false },
             "error": {
                 "type": "object",
-                "required": ["code", "message"],
+                "required": ["code", "message", "hint"],
                 "properties": {
                     "code": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
                     "message": { "type": "string" },
@@ -273,9 +273,13 @@ fn arg_json(arg: &clap::Arg) -> Value {
         .iter()
         .map(|v| v.to_string_lossy().to_string())
         .collect();
-    // Resolved after parsing (`LOCO_ENV` comes first), so clap does not know it.
-    if arg.get_id() == "environment" {
-        default.push(DEFAULT_ENVIRONMENT.to_string());
+    // A default that the command applies itself (`LOCO_ENV` comes before that of
+    // `--environment`) is only in the help text.
+    let help = arg.get_help().map(ToString::to_string).unwrap_or_default();
+    if let Some((_, rest)) = help.split_once("[default: ")
+        && let Some((value, _)) = rest.split_once(']')
+    {
+        default.push(value.to_string());
     }
     json!({
         "name": arg.get_id().as_str(),
@@ -303,6 +307,7 @@ fn user_args(root: &Command, path: &str) -> Vec<Value> {
         args.extend(
             sub.get_arguments()
                 .filter(|a| last || a.is_global_set())
+                .filter(|a| !a.is_hide_set())
                 .filter(|a| !matches!(a.get_id().as_str(), "help" | "version"))
                 .map(arg_json),
         );
@@ -349,7 +354,7 @@ pub fn document(root: &Command, version: &str, of: &str) -> Value {
         "exit_codes": {
             "0": "ok",
             "1": "error: the command ran and failed",
-            "2": "usage: unknown command, flag or argument",
+            "2": "usage: an unknown command or flag, or an argument that cannot be used",
             "3": "needs confirmation: it would prompt (see non_interactive), or it would write without --write",
             "4": "not found: the named task, generator, record or file does not exist",
         },

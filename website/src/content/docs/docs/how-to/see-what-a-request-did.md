@@ -79,7 +79,7 @@ cargo loco logs --since 5m
 cargo loco logs --level error --json
 ```
 
-`--since` takes `90s`, `5m`, `2h` or `1d`. `--level` is the least severity to show.
+`--since` takes `90s`, `5m`, `2h` or `1d`. `--level` is the least severity to show. `--limit 20` keeps the newest 20. Under `--json` that is 100 when you give none, and `more` says how many older entries were left out; `--limit 0` prints all.
 
 No other environment writes a file. In production the app logs to standard output, as JSON lines (`logger.format: json`), and whatever runs the app keeps them. Pipe them in to search them the same way:
 

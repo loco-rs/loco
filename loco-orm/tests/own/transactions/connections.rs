@@ -203,7 +203,11 @@ async fn dropping_a_sqlite_database_tells_missing_from_refused() {
     assert!(!Db::drop_database(&file.url()).await.unwrap(), "no file");
     std::fs::create_dir(file.0.join("a.db")).unwrap();
     let refused = Db::drop_database(&file.url()).await.unwrap_err();
-    assert!(matches!(refused, Error::Configuration(_)), "{refused}");
+    let named = file.0.join("a.db").display().to_string();
+    assert!(
+        matches!(&refused, Error::DatabaseFile { path, .. } if *path == named),
+        "{refused}"
+    );
     assert!(file.0.join("a.db").is_dir());
 }
 

@@ -367,6 +367,28 @@ pub(crate) fn scheduler(
     name: Option<String>,
     tag: Option<String>,
 ) -> Result<Scheduler> {
+    let configured = || Ok(app_context.config.scheduler.clone());
+    let scheduler = scheduler_of(
+        hooks,
+        &app_context.environment,
+        configured,
+        config,
+        name,
+        tag,
+    )?;
+    Ok(scheduler.shutdown_timeout(shutdown_limit(app_context)))
+}
+
+/// The same without the app's context. `configured` reads the `scheduler:` of the app's config, and
+/// is called when no other file is named.
+pub(crate) fn scheduler_of(
+    hooks: AnyApp,
+    environment: &Environment,
+    configured: impl FnOnce() -> Result<Option<scheduler::Config>>,
+    config: Option<&PathBuf>,
+    name: Option<String>,
+    tag: Option<String>,
+) -> Result<Scheduler> {
     let env_config_path = env::var(env_vars::SCHEDULER_CONFIG).ok();
 
     let config_path: Option<&Path> = config.map_or_else(
@@ -375,10 +397,10 @@ pub(crate) fn scheduler(
     );
 
     let scheduler = match config_path {
-        Some(path) => Scheduler::from_config_of(hooks, path, &app_context.environment)?,
+        Some(path) => Scheduler::from_config_of(hooks, path, environment)?,
         None => {
-            if let Some(config) = &app_context.config.scheduler {
-                Scheduler::new_of(hooks, config, &app_context.environment)?
+            if let Some(config) = configured()? {
+                Scheduler::new_of(hooks, &config, environment)?
             } else {
                 return Err(Error::Scheduler(scheduler::Error::Empty));
             }
@@ -397,7 +419,7 @@ pub(crate) fn scheduler(
             nothing,
         )));
     }
-    Ok(scheduler.shutdown_timeout(shutdown_limit(app_context)))
+    Ok(scheduler)
 }
 
 /// Runs the scheduler with the given configuration and context. in case if list
@@ -589,11 +611,14 @@ fn refuse_old_seeds(root: &Path, from: &Path) -> Result<()> {
         return Ok(());
     }
     left.sort();
-    Err(Error::string(&format!(
-        "seed files are read from `{SEED_DIR}`, but `{OLD_SEED_DIR}` still has {}: move them \
-         to `{SEED_DIR}` (test fixtures go in `tests/fixtures`)",
-        left.join(", ")
-    )))
+    Err(Error::coded(
+        "old_seed_files",
+        format!(
+            "seed files are read from `{SEED_DIR}`, but `{OLD_SEED_DIR}` still has {}",
+            left.join(", ")
+        ),
+        format!("move them to `{SEED_DIR}` (test fixtures go in `tests/fixtures`)"),
+    ))
 }
 
 /// Handles database commands.
@@ -661,8 +686,12 @@ async fn prepare_database(hooks: AnyApp, app_context: &AppContext) -> Result<()>
 
 /// What every command that applies migrations does after them.
 #[cfg(loco_db)]
-async fn after_migrating(hooks: AnyApp, app_context: &AppContext) -> Result<()> {
-    db::say_unconverted_values(&app_context.db).await?;
+async fn after_migrating(
+    hooks: AnyApp,
+    app_context: &AppContext,
+    migrator: &loco_orm::migrate::Migrator<'_>,
+) -> Result<()> {
+    db::say_unconverted_values(migrator).await?;
     set_up_queue(app_context).await?;
     crate::doctor::warn_of_schema(hooks, &app_context.db).await;
     Ok(())
@@ -678,7 +707,7 @@ async fn migrate_to(hooks: AnyApp, app_context: &AppContext, version: i64) -> Re
         return Ok(());
     }
     runs.finish(migrator.up_to(version)).await?;
-    after_migrating(hooks, app_context).await
+    after_migrating(hooks, app_context, migrator).await
 }
 
 /// `db migrate --up` and `--down`.
@@ -696,7 +725,7 @@ async fn migrate_one(
         .await?
         .is_some();
     match direction {
-        Direction::Up if ran => after_migrating(hooks, app_context).await?,
+        Direction::Up if ran => after_migrating(hooks, app_context, migrator).await?,
         Direction::Up => say!("Nothing to do: migration {version} is already applied"),
         Direction::Down if ran => {}
         Direction::Down => say!("Nothing to do: migration {version} is not applied"),
@@ -721,7 +750,7 @@ async fn migrate_forward(hooks: AnyApp, app_context: &AppContext, steps: u32) ->
     later.truncate(steps as usize);
     if let Some(version) = later.last() {
         runs.finish(migrator.up_to(*version)).await?;
-        after_migrating(hooks, app_context).await?;
+        after_migrating(hooks, app_context, migrator).await?;
     }
     if left == 0 {
         say!("Nothing to apply: the last migration is applied");
@@ -803,7 +832,7 @@ async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbComman
             crate::doctor::check_migrations(hooks)?;
             let runs = db::cli_runs(hooks, &app_context.db);
             runs.finish(runs.migrator.up()).await?;
-            after_migrating(hooks, app_context).await?;
+            after_migrating(hooks, app_context, &runs.migrator).await?;
         }
         RunDbCommand::MigrateTo(version) => {
             crate::doctor::check_migrations(hooks)?;
@@ -903,10 +932,14 @@ async fn load_schema(hooks: AnyApp, app_context: &AppContext) -> Result<()> {
     db::refuse_in_production(&app_context.environment, "db schema load")?;
     db::check_environment(&app_context.db, &app_context.environment).await?;
     let schema = hooks.schema().ok_or_else(|| {
-        Error::string(&format!(
-            "no schema to load: write {SCHEMA_DUMP_FILE} with `cargo loco db schema dump`, \
-             which also returns it from `Hooks::schema` in src/app.rs"
-        ))
+        Error::coded(
+            "no_schema",
+            "no schema to load: `Hooks::schema` returns none",
+            format!(
+                "write {SCHEMA_DUMP_FILE} with `cargo loco db schema dump`, which also returns it \
+                 from `Hooks::schema` in src/app.rs"
+            ),
+        )
     })?;
     let runs = db::cli_runs(hooks, &app_context.db);
     runs.finish(runs.migrator.load_schema(schema)).await?;
@@ -1078,9 +1111,10 @@ pub async fn create_context_on(
         .as_ref()
         .is_some_and(|cfg| cfg.stub || cfg.smtp.as_ref().is_some_and(|smtp| smtp.enable))
     {
-        return Err(Error::Message(
-            "the config enables a mailer, but loco-rs was built without the `mailer` feature"
-                .to_string(),
+        return Err(Error::coded(
+            "feature_off",
+            "the config enables a mailer, but loco-rs was built without the `mailer` feature",
+            "add `mailer` to the features of `loco-rs` in Cargo.toml",
         ));
     }
 

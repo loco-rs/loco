@@ -2559,12 +2559,7 @@ impl Db {
                 if std::path::Path::new(path).exists() {
                     return Ok(false);
                 }
-                if let Some(parent) = std::path::Path::new(path).parent()
-                    && !parent.as_os_str().is_empty()
-                {
-                    std::fs::create_dir_all(parent)
-                        .map_err(|e| Error::Configuration(e.to_string()))?;
-                }
+                // Connecting creates the folder too.
                 let db = Self::connect(url).await?;
                 db.close().await;
                 Ok(true)
@@ -2635,7 +2630,12 @@ impl Db {
                     match std::fs::remove_file(format!("{path}{suffix}")) {
                         Ok(()) => existed |= suffix.is_empty(),
                         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                        Err(e) => return Err(Error::Configuration(e.to_string())),
+                        Err(e) => {
+                            return Err(Error::DatabaseFile {
+                                path: path.to_owned(),
+                                message: format!("it cannot be removed: {e}"),
+                            });
+                        }
                     }
                 }
                 Ok(existed)

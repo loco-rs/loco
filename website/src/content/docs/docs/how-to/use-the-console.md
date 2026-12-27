@@ -137,7 +137,7 @@ cargo loco eval 'Post::count()' --json
 
 Of an array or a query, `eval` and the prompt print the first 100 rows; of a query printed as text, the first 10. When rows are left out, `N more rows, use --limit <N> (0 for all)` follows, on stderr for `eval`, and with `--json` the number is in `more`. Pass `--limit 500` to either command for another number. A limit in the query (`.limit(5)`, `LIMIT 5`) also keeps the database from reading the rest.
 
-A failure prints `{"ok":false,"error":{..}}` and exits with status 1, with 3 when something was refused, or with 4 when the model is not in `Hooks::models`.
+A failure prints `{"ok":false,"error":{..}}` and exits with status 1, with 2 when the expression does not parse, with 3 when something was refused, or with 4 when the model is not in `Hooks::models`.
 
 ## 5. Run a Rust script
 

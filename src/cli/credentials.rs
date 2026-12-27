@@ -143,12 +143,10 @@ fn read_input(path: &Path) -> Result<String, CliError> {
             .map_err(|e| CliError::new("io_error", e.to_string()))?;
     } else {
         text = std::fs::read_to_string(path).map_err(|e| {
-            let err = CliError::new("io_error", format!("{}: {e}", path.display()));
-            if e.kind() == std::io::ErrorKind::NotFound {
-                err.exit(super::output::ExitCode::NotFound)
-            } else {
-                err
-            }
+            super::failure::io(&std::io::Error::new(
+                e.kind(),
+                format!("cannot read `{}`: {e}", path.display()),
+            ))
         })?;
     }
     Ok(text)

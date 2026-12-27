@@ -13,17 +13,10 @@ impl Task for UserCreate {
     }
 
     async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
-        let email = vars
-            .cli_arg("email")
-            .map_err(|_| Error::string("email is mandatory"))?;
-        let password = vars
-            .secret_arg("password")
-            .await
-            .map_err(|_| Error::string("password is mandatory"))?;
-        let user = User::register(email, &password)
-            .await
-            .map_err(|err| Error::string(&format!("could not create the user: {err}")))?;
-        say_args(format_args!("User {} created (id {})", user.email, user.id));
+        let email = vars.cli_arg("email")?;
+        let password = vars.secret_arg("password").await?;
+        let user = User::register(email, &password).await?;
+        say_args(format_args!("User created (id {})", user.id));
         Ok(())
     }
 }

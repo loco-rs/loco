@@ -38,7 +38,7 @@ pub fn generate(rrgen: &RRgen, provider: &str, appinfo: &AppInfo) -> Result<Gene
         writes.push((path, updated));
     }
     if writes.is_empty() {
-        return Err(Error::Message(
+        return Err(Error::AppNotReady(
             "no config/{development,test,production}.yaml found; run this from the app root"
                 .to_string(),
         ));
@@ -97,7 +97,7 @@ fn validate_name(provider: &str) -> Result<()> {
     if ok {
         Ok(())
     } else {
-        Err(Error::Message(format!(
+        Err(Error::InvalidName(format!(
             "`{provider}` is not a usable provider name: start with a lowercase letter \
              and use lowercase letters, digits and `_` (e.g. github, google, okta)"
         )))

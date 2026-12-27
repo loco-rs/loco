@@ -51,6 +51,8 @@ Three ways to control this, in strict precedence order:
 - `pretty` — multi-line, more spacious human-readable output.
 - `json` — structured, one JSON object per line; use this in production so a log aggregator (Loki, CloudWatch, Datadog, etc.) can parse fields directly.
 
+The console lines have colours on a terminal only. A file, a pipe and `TERM=dumb` get none, nor does a terminal with `NO_COLOR` set.
+
 ```yaml
 # config/production.yaml
 logger:

@@ -20,6 +20,28 @@ fn app() -> Migrations {
         .add(20_240_101_000_000, "later", F(|_| {}))
 }
 
+/// The migrator of a command looks for `seaql_migrations` until it knows there is none.
+#[tokio::test]
+async fn a_command_looks_once_for_the_records_of_1_x() {
+    for db in dbs("own_mg_once").await {
+        let looks = |sent: &super::support::Log| sent.count("SELECT 1");
+        let migrator = Migrator::new(&db, app()).for_one_command();
+        migrator.check_imported().await.unwrap();
+        let sent = super::support::statements(&db);
+        migrator.check_imported().await.unwrap();
+        assert!(migrator.unconverted_columns().await.unwrap().is_empty());
+        assert_eq!(looks(&sent), 0, "{:?}", sent.all());
+
+        // One that found it goes on to refuse, and so does another migrator.
+        seaorm(&db, &["m20220101_000001_users"]).await;
+        let migrator = Migrator::new(&db, app()).for_one_command();
+        for _ in 0..2 {
+            let refused = migrator.check_imported().await.unwrap_err();
+            assert!(matches!(refused, Error::UnimportedMigrations { .. }));
+        }
+    }
+}
+
 /// The plan names every row and every migration; `import` records them once.
 #[tokio::test]
 async fn an_import_says_what_it_does() {

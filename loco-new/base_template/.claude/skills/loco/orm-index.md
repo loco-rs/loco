@@ -1641,6 +1641,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **ConnectionNotDefined** — Rails `ConnectionNotDefined`: no database is registered for the connection name, shard and role…
 - `variant` **ConnectionNotEstablished** — A new connection could not be opened (Rails `ConnectionNotEstablished`): the server is down…
 - `variant` **Database** — Any other database error
+- `variant` **DatabaseFile** — The file of a SQLite database cannot be created, opened or written: its folder is not there or not…
 - `variant` **Deadlock** — The database chose this statement as a deadlock victim
 - `variant` **Decode** — A stored value could not be decoded into the declared Rust type
 - `variant` **DeleteRestricted** — `dependent: :restrict_with_exception`: the record still has `relation` rows (Rails…
@@ -3560,6 +3561,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **down_to**`(self: &Self, version: i64) -> Pin<Box<dyn Future + Send>>`
 - **drop_invalid_indexes**`(self: &Self, stopped: &StoppedMigration) -> Pin<Box<dyn Future + Send>>`
 - **environment**`(self: Self, name: &str) -> Self`
+- **for_one_command**`(self: Self) -> Self`
 - **forward**`(self: &Self, steps: u32) -> Pin<Box<dyn Future + Send>>`
 - **import**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **import_plan**`(self: &Self) -> Pin<Box<dyn Future + Send>>`

@@ -31,7 +31,7 @@ pub fn generate(
 ) -> Result<GenerateResults> {
     let (module_name, struct_name) = names(name);
     if rrgen.exists(&format!("src/mailers/{module_name}.rs")) {
-        return Err(Error::Message(format!(
+        return Err(Error::Exists(format!(
             "the app already has `{struct_name}`, in `src/mailers/{module_name}.rs`. Add a mail to it \
              by hand, as a method beside the others and its templates in \
              `assets/views/{module_name}/`"
@@ -49,7 +49,7 @@ pub fn generate(
             || crate::names::is_std_type(&locals)
             || ["Mail", "Mailer", "Serialize", struct_name.as_str()].contains(&locals.as_str())
         {
-            return Err(Error::Message(format!(
+            return Err(Error::InvalidName(format!(
                 "`{action}` cannot be the name of a mailer action; pick another, like `welcome`"
             )));
         }

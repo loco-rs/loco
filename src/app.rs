@@ -1048,9 +1048,10 @@ pub trait Hooks: Send + 'static {
     #[cfg(loco_db)]
     fn dump(_ctx: &AppContext, _base: &Path) -> impl Future<Output = Result<()>> + Send {
         async {
-            Err(crate::Error::string(
-                "`db seed --dump` is not implemented for this app: override Hooks::dump in src/app.rs, \
-                 with a line for each model: \
+            Err(crate::Error::coded(
+                "no_dump",
+                "`db seed --dump` is not implemented for this app",
+                "override Hooks::dump in src/app.rs, with a line for each model: \
                  `db::dump::<User>(&ctx.db, &base.join(\"users.yaml\")).await?`",
             ))
         }
@@ -1135,6 +1136,9 @@ fn truncate_all(ctx: &AppContext) -> BoxFuture<'_, Result<()>> {
     })
 }
 
+/// What the error of an address that cannot be served starts with.
+pub(crate) const CANNOT_LISTEN: &str = "cannot listen on";
+
 /// Serves `app` until a shutdown signal arrives, then runs `on_shutdown` while
 /// the requests in progress finish.
 ///
@@ -1160,7 +1164,7 @@ pub async fn serve_router(
     let listener = tokio::net::TcpListener::bind(&address)
         .await
         .map_err(|err| {
-            std::io::Error::new(err.kind(), format!("cannot listen on {address}: {err}"))
+            std::io::Error::new(err.kind(), format!("{CANNOT_LISTEN} {address}: {err}"))
         })?;
 
     let limits = server::Limits {

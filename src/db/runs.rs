@@ -414,12 +414,18 @@ async fn refuse_after_failure(runs: &Runs<'_>) -> Result<()> {
     else {
         return Ok(());
     };
-    Err(Error::string(&format!(
-        "migration {} {} failed and was undone when it did: there is nothing of it to roll back. \
-         Correct it and run `cargo loco db migrate`. To roll back the migration before it, {} {}, \
-         run `cargo loco db rollback 1`",
-        failed.version, failed.name, last.version, last.name
-    )))
+    Err(Error::coded(
+        "migration_undone",
+        format!(
+            "migration {} {} failed and was undone when it did: there is nothing of it to roll back",
+            failed.version, failed.name
+        ),
+        format!(
+            "correct it and run `cargo loco db migrate`. To roll back the migration before it, {} \
+             {}, run `cargo loco db rollback 1`",
+            last.version, last.name
+        ),
+    ))
 }
 
 /// `cargo loco db status`: the table, then what is wrong with it.
@@ -428,12 +434,13 @@ async fn refuse_after_failure(runs: &Runs<'_>) -> Result<()> {
 ///
 /// When a migration stopped half way: nothing runs until it is repaired.
 pub async fn show_status(hooks: AnyApp, db: &Db) -> Result<()> {
-    let status = super::migrator_of(hooks, db).status().await?;
+    let migrator = super::migrator_of(hooks, db);
+    let status = migrator.status().await?;
     say!("{}", Status::table(&status));
     for line in missing_lines(&status) {
         say!("{line}");
     }
-    super::say_unconverted_values(db).await?;
+    super::say_unconverted_values(&migrator).await?;
     if status.iter().any(|s| s.state == MigrationState::Dirty) {
         super::refuse_dirty(hooks, db).await?;
     }
@@ -491,7 +498,7 @@ pub(super) async fn repair_with(
         Some(mark) => mark,
         None if known && stopped.nothing_ran && direction == Direction::Up => Mark::Reverted,
         None if known && stopped.nothing_ran => Mark::Applied,
-        None => return Err(Error::string(&undecided(&what, direction, &stopped))),
+        None => return Err(undecided(&what, direction, &stopped)),
     };
     runs.finish(migrator.repair(stopped.version, mark)).await?;
     report(&match mark {
@@ -507,7 +514,7 @@ fn undecided(
     what: &str,
     direction: Direction,
     stopped: &loco_orm::migrate::StoppedMigration,
-) -> String {
+) -> Error {
     let list = |operations: &[String]| {
         if operations.is_empty() {
             "none".to_string()
@@ -519,17 +526,22 @@ fn undecided(
         Direction::Up => ("--reverted", "--applied"),
         Direction::Down => ("--applied", "--reverted"),
     };
-    format!(
-        "{what} stopped half way{}. Operations that ran: {}. Operations that did not, or not to \
-         their end: {}. Look at the database, then either undo what is there and run `cargo loco \
-         db migrations repair {back}`, or do the rest by hand and run `cargo loco db migrations \
-         repair {forth}`",
-        if direction == Direction::Down {
-            " while it was reverted"
-        } else {
-            ""
-        },
-        list(&stopped.completed),
-        list(&stopped.remaining),
+    Error::coded(
+        "migration_dirty",
+        format!(
+            "{what} stopped half way{}. Operations that ran: {}. Operations that did not, or not to \
+             their end: {}",
+            if direction == Direction::Down {
+                " while it was reverted"
+            } else {
+                ""
+            },
+            list(&stopped.completed),
+            list(&stopped.remaining),
+        ),
+        format!(
+            "look at the database, then either undo what is there and run `cargo loco db migrations \
+             repair {back}`, or do the rest by hand and run `cargo loco db migrations repair {forth}`"
+        ),
     )
 }

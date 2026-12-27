@@ -194,7 +194,7 @@ fn eval_error(e: &EvalAltResult, mode: Mode) -> CliError {
         return CliError::not_found("model_not_found", message).hint(hint);
     }
     if matches!(e, EvalAltResult::ErrorParsing(..)) {
-        return CliError::new("parse_error", message);
+        return CliError::usage("parse_error", message);
     }
     if mode == Mode::ReadOnly && session::is_write_refusal(&message) {
         return refused(message, mode);
