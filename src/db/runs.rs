@@ -317,12 +317,13 @@ async fn refuse_after_failure(runs: &Runs<'_>) -> Result<()> {
 ///
 /// When a migration stopped half way: nothing runs until it is repaired.
 pub async fn show_status(hooks: AnyApp, db: &Db) -> Result<()> {
-    let status = super::migrator_of(hooks, db).status().await?;
+    let migrator = super::migrator_of(hooks, db);
+    let status = migrator.status().await?;
     say!("{}", Status::table(&status));
     for line in missing_lines(&status) {
         say!("{line}");
     }
-    super::say_unconverted_values(db).await?;
+    super::say_unconverted_values(&migrator).await?;
     if status.iter().any(|s| s.state == MigrationState::Dirty) {
         super::refuse_dirty(hooks, db).await?;
     }

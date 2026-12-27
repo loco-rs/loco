@@ -1085,6 +1085,14 @@ pub enum Error {
         /// The server asked, as `host:port`.
         server: String,
     },
+    /// The file of a SQLite database cannot be created, opened or written: its folder is not
+    /// there or not writable, a file is in the way, or it is no database.
+    DatabaseFile {
+        /// The file the database URL names.
+        path: String,
+        /// What cannot be done, and what the operating system or SQLite said.
+        message: String,
+    },
     /// A new connection could not be opened (Rails `ConnectionNotEstablished`): the server is down,
     /// refuses the login, has no such database, and so on. Says which server and why.
     ConnectionNotEstablished(Box<ConnectFailure>),
@@ -1588,6 +1596,7 @@ impl Error {
             Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
             Self::NoDatabase { .. } => "no_database",
+            Self::DatabaseFile { .. } => "database_file",
             Self::ConnectionNotEstablished(_) => "connection_not_established",
             Self::PoolTimeout { .. } => "pool_timeout",
             Self::PasswordQueueFull { .. } => "password_queue_full",
@@ -1816,6 +1825,10 @@ impl fmt::Display for Error {
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
             Self::ConnectionNotEstablished(failure) => write!(f, "{failure}"),
+            Self::DatabaseFile { path, message } => write!(
+                f,
+                "cannot use the SQLite database `{path}`: {message}. Check the path in the database URL, and that this user may write to the file and to its folder"
+            ),
             Self::NoDatabase { name, server } => write!(
                 f,
                 "Database not found: {name} at {server}. Available database configurations can be found in config/<env>.yaml.\n\nTo resolve this error:\n\n- Create the database by running:\n\n    cargo loco db create\n\n- Verify that the database URL in config/<env>.yaml names the right database.\n"

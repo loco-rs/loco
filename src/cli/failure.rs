@@ -75,6 +75,7 @@ fn next_step(err: &CliError, command: &str) -> String {
                 "`git status` shows what was written; `cargo loco generate override` lists the \
                  templates"
             }
+            "doctor" => "correct it and run `cargo loco doctor` again",
             _ => "`cargo loco doctor` checks the app",
         },
     };
@@ -274,6 +275,20 @@ pub(super) fn generator(err: loco_gen::Error) -> CliError {
         loco_gen::Error::IO(err) => io(&err),
         err => unnamed(err.to_string()),
     }
+}
+
+/// The file of a SQLite database that cannot be used. PostgreSQL's failures name the server and the
+/// setting; SQLite says `unable to open database file`.
+#[cfg(loco_db)]
+pub(super) fn database_file(path: &str, message: &str) -> CliError {
+    CliError::new(
+        "database_file_unusable",
+        format!("cannot use the SQLite database `{path}`: {message}"),
+    )
+    .hint(
+        "correct `database.uri` in config/<env>.yaml, or let this user write to the file and to its \
+         folder, where SQLite keeps `-wal` and `-shm` files beside it",
+    )
 }
 
 /// The errors a config does not load with.

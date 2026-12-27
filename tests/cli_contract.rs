@@ -1994,6 +1994,83 @@ fn a_log_that_is_no_terminal_has_no_colours() {
     }
 }
 
+/// SQLite says `unable to open database file`; the command says which one, and what to do.
+#[test]
+fn a_database_file_that_cannot_be_used_is_named() {
+    let mut app = AppCopy::new("database_file", None);
+    std::fs::write(
+        app.dir.join("a_file"),
+        "no database, just a text\n".repeat(20),
+    )
+    .unwrap();
+    std::fs::create_dir(app.dir.join("a_folder")).unwrap();
+    for (path, command) in [
+        ("a_file/app.sqlite", &["db", "prepare"][..]),
+        ("a_file/new/app.sqlite", &["db", "create"]),
+        ("a_file/app.sqlite", &["start"]),
+        ("a_file", &["db", "migrate"]),
+        ("a_file", &["task", "reading_times"]),
+        ("a_folder", &["db", "status"]),
+    ] {
+        app.uri = format!("sqlite://{path}?mode=rwc");
+        let (value, code) = app.json(command);
+        assert_eq!(code, 1, "{command:?}: {value}");
+        let error = &value["error"];
+        assert_eq!(
+            error["code"], "database_file_unusable",
+            "{command:?}: {value}"
+        );
+        let message = error["message"].as_str().unwrap();
+        assert!(message.contains(&format!("`{path}`")), "{value}");
+        assert!(error["hint"].as_str().unwrap().contains("`database.uri`"));
+    }
+}
+
+/// What Tera says about a config starts with `error: ` and names the template by a word of ours.
+#[test]
+fn an_error_of_the_config_says_error_once_and_names_the_file() {
+    let app = AppCopy::new("config_errors", None);
+    let config = app.dir.join("config/test.yaml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    for tag in [
+        "<%= nosuch %>",
+        "<%= nofn() %>",
+        "<%= \"x\" | nofilter %>",
+        "<%= 1 + %>",
+        "<%= credential(name=\"no.such\") %>",
+        "<%= get_env(name=\"HOME\") | int %>",
+    ] {
+        std::fs::write(&config, format!("{yaml}\nsettings:\n  a: {tag}\n")).unwrap();
+        let out = app.command(&["config", "show"]).output().unwrap();
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(said.matches("error: ").count(), 1, "{tag}: {said}");
+        assert!(said.contains("test.yaml:"), "{tag}: {said}");
+        assert!(!said.contains("__loco"), "{tag}: {said}");
+    }
+}
+
+/// A task asks once whether Loco 1.x migrated the database, and nothing else of its catalog.
+#[test]
+fn a_task_looks_once_for_the_records_of_1_x() {
+    let app = AppCopy::new("looks_once", None);
+    let config = app.dir.join("config/test.yaml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    let yaml = yaml
+        .replacen("enable: false", "enable: true", 1)
+        .replace("enable_logging: false", "enable_logging: true");
+    std::fs::write(&config, yaml).unwrap();
+    assert_eq!(app.json(&["db", "prepare"]).1, 0);
+    let mut command = app.command(&["task", "reading_times"]);
+    let out = command
+        .env("RUST_LOG", "loco_rs::db=debug")
+        .output()
+        .unwrap();
+    let log = [out.stdout, out.stderr].concat();
+    let log = String::from_utf8_lossy(&log);
+    let looks = log.matches(" sql=SELECT 1 FROM sqlite_master").count();
+    assert_eq!(looks, 1, "{log}");
+}
+
 /// A listing that grows with the app's use ends somewhere and says so.
 #[test]
 fn listings_say_that_they_left_something_out() {

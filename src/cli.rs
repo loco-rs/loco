@@ -1658,13 +1658,7 @@ async fn database_before_boot(
         // To the others an empty database is no answer, and connecting would leave
         // one behind. PostgreSQL refuses the connection by itself.
         _ => {
-            db::refuse_missing_file(&config.database.uri)
-                .await
-                .map_err(|missing| {
-                    use loco_orm::error::ConnectReason::UnknownDatabase;
-                    CliError::new("database_unreachable", missing.to_string())
-                        .hint(connect_hint(Some(UnknownDatabase)))
-                })?;
+            db::refuse_missing_file(&config.database.uri).await?;
             Ok(None)
         }
     }
@@ -1897,8 +1891,26 @@ async fn main_with(hooks: AnyApp, cli: Cli) -> Result<Reply, CliError> {
                 .await
                 .unwrap_or(error))
         }
+        Err(error) if db::names_readonly_file(&error.message) => {
+            Err(readonly_file(hooks, &environment.into())
+                .await
+                .unwrap_or(error))
+        }
         reply => reply,
     }
+}
+
+/// What to say when a statement could not write to the database's file, which SQLite does not name.
+#[cfg(loco_db)]
+async fn readonly_file(hooks: AnyApp, environment: &Environment) -> Option<CliError> {
+    let config = hooks.load_config(environment).await.ok()?;
+    let uri = &config.database.uri;
+    uri.starts_with("sqlite:").then(|| {
+        failure::database_file(
+            &loco_orm::migrate::DbConfig::primary(uri).database(),
+            "it cannot be written",
+        )
+    })
 }
 
 /// What to say instead of `error`, about a missing table, when the database has none yet.
@@ -2657,6 +2669,13 @@ impl From<Error> for CliError {
                 .hint("check the id or the value it was looked up by"),
             Error::IO(err) => failure::io(&err),
             Error::Scheduler(err) => failure::scheduler(err),
+            #[cfg(loco_db)]
+            Error::Orm(err) if matches!(*err, loco_orm::Error::DatabaseFile { .. }) => match *err {
+                loco_orm::Error::DatabaseFile { path, message } => {
+                    failure::database_file(&path, &message)
+                }
+                err => failure::unnamed(err.to_string()),
+            },
             #[cfg(loco_db)]
             Error::Orm(err) if connect_failure(&err).is_some() => {
                 let reason = connect_failure(&err).map(|failure| failure.reason);

@@ -303,6 +303,7 @@ These work in 2.x and are removed in 3.0:
 ### Fixed
 
 - Every failure of `cargo loco` has a `code` of its own and a `hint` with the next step. Arguments that cannot be used, such as an unknown column type, a name that is not one of Rust, a task's missing argument or a port over 65535, end with status 2 instead of 1.
+- A SQLite database that cannot be created, opened or written is named, with the setting to correct. It was `unable to open database file` or `File exists (os error 17)`.
 - `cargo loco logs` takes `--limit`, and prints the newest 100 entries under `--json` when you give none; `more` says how many it left out, as `jobs list` does now.
 - Commands that ask no setting, such as `generate`, `routes`, `version` and `scheduler --list`, run when a variable of `config/<env>.yaml` is not set.
 - The console log has colours on a terminal only, not in a file or a pipe, nor with `TERM=dumb`.

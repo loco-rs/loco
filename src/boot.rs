@@ -683,8 +683,12 @@ async fn prepare_database(hooks: AnyApp, app_context: &AppContext) -> Result<()>
 
 /// What every command that applies migrations does after them.
 #[cfg(loco_db)]
-async fn after_migrating(hooks: AnyApp, app_context: &AppContext) -> Result<()> {
-    db::say_unconverted_values(&app_context.db).await?;
+async fn after_migrating(
+    hooks: AnyApp,
+    app_context: &AppContext,
+    migrator: &loco_orm::migrate::Migrator<'_>,
+) -> Result<()> {
+    db::say_unconverted_values(migrator).await?;
     set_up_queue(app_context).await?;
     crate::doctor::warn_of_schema(hooks, &app_context.db).await;
     Ok(())
@@ -700,7 +704,7 @@ async fn migrate_to(hooks: AnyApp, app_context: &AppContext, version: i64) -> Re
         return Ok(());
     }
     runs.finish(migrator.up_to(version)).await?;
-    after_migrating(hooks, app_context).await
+    after_migrating(hooks, app_context, migrator).await
 }
 
 /// `db migrate --up` and `--down`.
@@ -718,7 +722,7 @@ async fn migrate_one(
         .await?
         .is_some();
     match direction {
-        Direction::Up if ran => after_migrating(hooks, app_context).await?,
+        Direction::Up if ran => after_migrating(hooks, app_context, migrator).await?,
         Direction::Up => say!("Nothing to do: migration {version} is already applied"),
         Direction::Down if ran => {}
         Direction::Down => say!("Nothing to do: migration {version} is not applied"),
@@ -743,7 +747,7 @@ async fn migrate_forward(hooks: AnyApp, app_context: &AppContext, steps: u32) ->
     later.truncate(steps as usize);
     if let Some(version) = later.last() {
         runs.finish(migrator.up_to(*version)).await?;
-        after_migrating(hooks, app_context).await?;
+        after_migrating(hooks, app_context, migrator).await?;
     }
     if left == 0 {
         say!("Nothing to apply: the last migration is applied");
@@ -825,7 +829,7 @@ async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbComman
             crate::doctor::check_migrations(hooks)?;
             let runs = db::cli_runs(hooks, &app_context.db);
             runs.finish(runs.migrator.up()).await?;
-            after_migrating(hooks, app_context).await?;
+            after_migrating(hooks, app_context, &runs.migrator).await?;
         }
         RunDbCommand::MigrateTo(version) => {
             crate::doctor::check_migrations(hooks)?;

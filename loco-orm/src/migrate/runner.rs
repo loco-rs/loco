@@ -282,6 +282,9 @@ pub struct Migrator<'a> {
     /// The two names came with the `Db`, affixes included.
     ledger_given: bool,
     metadata_given: bool,
+    /// With [`for_one_command`](Self::for_one_command), whether `seaql_migrations` was looked for
+    /// and is not there.
+    no_old_ledger: Option<Arc<std::sync::atomic::AtomicBool>>,
 }
 
 impl std::fmt::Debug for Migrator<'_> {
@@ -334,6 +337,8 @@ struct Session {
     lock_id: i64,
     /// What stops a statement left running by a dropped run.
     cancel: Option<i64>,
+    /// The migrator's.
+    no_old_ledger: Option<Arc<std::sync::atomic::AtomicBool>>,
 }
 
 impl Drop for Session {
@@ -810,7 +815,16 @@ impl<'a> Migrator<'a> {
             ledger: db.ledger_table_name().to_owned(),
             ledger_given: own.configured_ledger().is_some(),
             metadata_given: own.configured_metadata().is_some(),
+            no_old_ledger: None,
         }
+    }
+
+    /// For a migrator that lives as long as one command: once it has seen that Loco 1.x never
+    /// migrated the database (there is no `seaql_migrations`), it does not look again.
+    #[must_use]
+    pub fn for_one_command(mut self) -> Self {
+        self.no_old_ledger = Some(Arc::default());
+        self
     }
 
     /// Rails' `ActiveRecord.timestamped_migrations = false`: versions are plain numbers, so
@@ -1044,6 +1058,7 @@ impl<'a> Migrator<'a> {
             released: false,
             lock_id: 0,
             cancel,
+            no_old_ledger: self.no_old_ledger.clone(),
         })
     }
 
@@ -1524,6 +1539,7 @@ impl<'a> Migrator<'a> {
             ledger: self.ledger.clone(),
             ledger_given: self.ledger_given,
             metadata_given: self.metadata_given,
+            no_old_ledger: self.no_old_ledger.clone(),
         })
     }
 
