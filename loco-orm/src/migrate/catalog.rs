@@ -1674,9 +1674,9 @@ impl Catalog {
     /// Add what the database has on a table and the migrations do not name (a column, index or
     /// key made by hand, or forgotten when an app was ported): a rebuild would leave it out, with its
     /// data. Rails copies the table the database has.
-    pub(super) fn supplement(&mut self, live: super::live::Live) -> Result<()> {
+    pub(super) fn supplement(&mut self, live: super::live::Live) {
         let Some(table) = self.tables.get_mut(&live.def.name) else {
-            return Ok(());
+            return;
         };
         let mut described = table.def.clone();
         for column in &mut described.columns {
@@ -1737,7 +1737,6 @@ impl Catalog {
                 table.indexes.push(index);
             }
         }
-        Ok(())
     }
 
     /// The tables with a column of the enum `name`.

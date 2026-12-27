@@ -1069,26 +1069,26 @@ impl Hooks {
             Ok(list) => list.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
         };
-        for used in uses {
-            let used = &AssociationUse {
-                location: used.location.or(location),
-                ..*used
+        for given in uses {
+            let association = &AssociationUse {
+                location: given.location.or(location),
+                ..*given
             };
-            let mut message = used.message();
+            let mut message = association.message();
             if backtrace && mode == DeprecationMode::Warn {
-                for frame in crate::error::app_frames(used.location) {
+                for frame in crate::error::app_frames(association.location) {
                     message.push_str("\n\t");
                     message.push_str(&frame);
                 }
             }
             match mode {
-                DeprecationMode::Raise => return Err(Error::DeprecatedAssociation(*used)),
+                DeprecationMode::Raise => return Err(Error::DeprecatedAssociation(*association)),
                 DeprecationMode::Warn if hooks.is_empty() => {
                     tracing::warn!(target: "loco_orm::deprecation", "{message}");
                 }
                 DeprecationMode::Warn | DeprecationMode::Notify => {
                     for hook in &hooks {
-                        hook(used, &message);
+                        hook(association, &message);
                     }
                 }
             }

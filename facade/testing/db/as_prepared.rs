@@ -66,6 +66,7 @@ pub async fn note(db: &Db, source: &str) {
 }
 
 /// A hash of the columns and the rows of every table on the search path.
+#[allow(clippy::collection_is_never_read, reason = "read by its hash")]
 async fn content(db: &Db) -> loco_orm::Result<String> {
     let mut hash = DefaultHasher::new();
     let columns: Vec<(String,)> = raw::query(

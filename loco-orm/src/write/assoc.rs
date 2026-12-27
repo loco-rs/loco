@@ -3269,7 +3269,7 @@ where
 }
 
 /// `delete_all` of join rows nothing watches: one statement, no read (Rails `delete_records`).
-fn unwatched<R: ThroughJoin>(how: Option<Dependent>) -> bool {
+const fn unwatched<R: ThroughJoin>(how: Option<Dependent>) -> bool {
     matches!(how, None | Some(Dependent::DeleteAll))
         && !<R::Join as Model>::COUNTS
         && super::graph::removes_plainly::<R>()

@@ -16,6 +16,10 @@ thread_local! {
 /// The scope a task runs in.
 pub(super) struct Scopes;
 
+#[allow(
+    clippy::unused_self,
+    reason = "called on a static, as `tokio::task::LocalKey` is"
+)]
 impl Scopes {
     /// `future` polled, and dropped, in `scope`.
     pub(super) const fn scope<F: Future>(&self, scope: TaskScope, future: F) -> Scoped<F> {

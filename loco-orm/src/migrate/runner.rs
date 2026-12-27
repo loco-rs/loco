@@ -1968,7 +1968,7 @@ impl<'a> Migrator<'a> {
                 let known = catalog.index_names(&table);
                 let live = super::live::read(Erased::new(&s.conn), &table, true, &known).await?;
                 if let Some(live) = live {
-                    catalog.supplement(live)?;
+                    catalog.supplement(live);
                 }
             }
         }
