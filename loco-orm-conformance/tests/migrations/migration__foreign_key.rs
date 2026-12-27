@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::catx;
 use loco_orm::migrate::{Migrations, Migrator, OnDelete, Schema, TableNames};
+use loco_orm::reflect::Reflect;
 use loco_orm_conformance::mig::{self, Mig, Step, Sym};
 use loco_orm_conformance::oracle::{self, check_passes, Dialect};
 use loco_orm_conformance::prelude::*;
@@ -157,14 +158,15 @@ async fn fk_test_setup() -> Mig {
 /// The assertions shared by the two `test_foreign_keys` rows; `lines` are
 /// the source lines of the size, from-table, to-table, column, primary-key and
 /// name assertions.
-async fn check_fk_test(m: &mut Mig, lines: [&str; 6]) {
-    let fks = catx::foreign_keys(m, "fk_test_has_fk").await;
+async fn check_fk_test(m: &Mig, lines: [&str; 6]) {
+    let fks = m.db().schema().foreign_keys("fk_test_has_fk").await;
+    let fks = fks.unwrap_or_else(|e| panic!("foreign_keys: {e}"));
     check(lines[0], &fks.len());
     let fk = fks.first();
     check(lines[1], &fk.map(|f| f.from_table.clone()));
     check(lines[2], &fk.map(|f| f.to_table.clone()));
-    check(lines[3], &fk.map(|f| f.column.clone()));
-    check(lines[4], &fk.map(|f| f.primary_key.clone()));
+    check(lines[3], &fk.map(|f| f.columns.join(",")));
+    check(lines[4], &fk.map(|f| f.primary_keys.join(",")));
     // The key's name is not asserted on SQLite, which does not report it.
     if matches!(m.dialect(), Dialect::Postgres) {
         check(lines[5], &fk.map(|f| f.name.clone()));
@@ -173,14 +175,14 @@ async fn check_fk_test(m: &mut Mig, lines: [&str; 6]) {
 
 #[tokio::test]
 async fn migration__foreign_key__test_foreign_keys() {
-    let mut m = fk_test_setup().await;
-    check_fk_test(&mut m, ["L12", "L15", "L16", "L17", "L18", "L19"]).await;
+    let m = fk_test_setup().await;
+    check_fk_test(&m, ["L12", "L15", "L16", "L17", "L18", "L19"]).await;
 }
 
 #[tokio::test]
 async fn migration__foreign_key__test_foreign_keys_2() {
-    let mut m = fk_test_setup().await;
-    check_fk_test(&mut m, ["L199", "L202", "L203", "L204", "L205", "L206"]).await;
+    let m = fk_test_setup().await;
+    check_fk_test(&m, ["L199", "L202", "L203", "L204", "L205", "L206"]).await;
 }
 
 #[tokio::test]
@@ -249,8 +251,7 @@ async fn migration__foreign_key__test_remove_foreign_key_by_column() {
     let mut m = Mig::new().await;
     for class in 0..CHANGE_CLASSES.len() {
         let after = changed(&mut m, class, |s| {
-            s.remove_foreign_key("astronauts", "rockets")
-                .column("rocket_id");
+            s.remove_foreign_key_on("astronauts", "rocket_id");
         })
         .await;
         check("L130", &columns(&after));
@@ -471,8 +472,7 @@ async fn migration__foreign_key__test_remove_foreign_key_by_column_2() {
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L436", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rockets")
-            .column("rocket_id");
+        s.remove_foreign_key_on("astronauts", "rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -490,8 +490,7 @@ async fn migration__foreign_key__test_remove_foreign_key_by_symbol_column() {
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L444", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rockets")
-            .column("rocket_id");
+        s.remove_foreign_key_on("astronauts", "rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -680,9 +679,9 @@ async fn migration__foreign_key__test_remove_foreign_key_by_column_in_change_tab
     let mut m = Mig::new().await;
     for class in 0..CHANGE_CLASSES.len() {
         let after = changed(&mut m, class, |s| {
-            // `t.remove_foreign_key column: :rocket_id`: loco-orm names the referenced table too.
+            // `t.remove_foreign_key column: :rocket_id`
             s.change_table("astronauts", |t| {
-                t.remove_foreign_key("rockets").column("rocket_id");
+                t.remove_foreign_key_on("rocket_id");
             });
         })
         .await;
@@ -1636,8 +1635,7 @@ async fn migration__foreign_key__test_validate_foreign_key_by_column() {
     validate_by(
         None,
         |s| {
-            s.validate_foreign_key("astronauts", "rockets")
-                .column("rocket_id");
+            s.validate_foreign_key_on("astronauts", "rocket_id");
         },
         ["L515", "L518"],
     )
@@ -1653,8 +1651,7 @@ async fn migration__foreign_key__test_validate_foreign_key_by_symbol_column() {
     validate_by(
         None,
         |s| {
-            s.validate_foreign_key("astronauts", "rockets")
-                .column("rocket_id");
+            s.validate_foreign_key_on("astronauts", "rocket_id");
         },
         ["L523", "L526"],
     )

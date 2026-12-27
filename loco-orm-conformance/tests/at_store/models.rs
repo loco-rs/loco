@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use loco_orm::prelude::*;
-use loco_orm::{Key, Primary};
+use loco_orm::{Coded, Key, Primary, Yaml};
 use serde::{Deserialize, Serialize};
 
 /// Keys the accessors do not expose (`@john.settings[:icecream] = ..`).
@@ -108,7 +108,9 @@ pub struct StoreUser {
     pub json_data: Option<Json<JsonData>>,
     #[column(default)]
     pub json_data_empty: Option<Json<JsonDataEmpty>>,
-    pub params: Option<Json<Params>>,
+    /// `store :params, accessors: [:token], coder: YAML`.
+    #[column(default)]
+    pub params: Coded<Yaml<Params>>,
     pub json_options: Option<Json<JsonOptions>>,
 }
 loco_orm_conformance::ser_model!(StoreUser);
@@ -167,11 +169,6 @@ impl StoreUser {
             .map(|j| j.0)
             .unwrap_or_default()
     }
-    /// `store :params` initializes the store when the column is `NULL`.
-    pub fn params_doc(&self) -> Params {
-        self.params.clone().map(|j| j.0).unwrap_or_default()
-    }
-
     pub fn color(&self) -> Option<String> {
         self.settings_doc().color
     }
@@ -270,12 +267,21 @@ pub struct NestedSettings {
     pub homepage: Option<String>,
 }
 
-/// `Admin::User` over `admin_users`, with the nested `settings` document.
+/// `Admin::User` over `admin_users`, with the nested `settings` document in the YAML of `store`.
 #[model(table_name = "admin_users")]
 pub struct NestedStoreUser {
     pub id: Id<NestedStoreUser>,
     pub name: Option<String>,
-    pub settings: Option<Json<NestedSettings>>,
+    pub settings: Option<Coded<Yaml<NestedSettings>>>,
+}
+
+impl NestedStoreUser {
+    pub fn color(&self) -> Option<BTreeMap<String, String>> {
+        self.settings.clone().and_then(|j| j.0.color)
+    }
+    pub fn homepage(&self) -> Option<String> {
+        self.settings.clone().and_then(|j| j.0.homepage)
+    }
 }
 
 /// `Class.new(ActiveRecord::Base) { store_accessor :data, :color }`: one model, one list of keys.

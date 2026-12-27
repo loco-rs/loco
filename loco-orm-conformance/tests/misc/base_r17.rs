@@ -1,7 +1,7 @@
 //! `base_test.rb` rows that were `na(R17)` (`record-is-a-value`) and have a typed form (D3023):
 //! `first_or_initialize` answers a row or a new record, and says which (`persisted()`);
 //! `previously_new_record?` is "the write changed the key" (`Saved::saved_change_to_attribute(id)`) and a
-//! destroyed record's `previously_persisted?` is "the delete took a row away". A record that no write
+//! destroyed record's `previously_persisted?` is nearest to "its row is gone". A record that no write
 //! returned has no such answer, and nothing answers `previously_persisted?` by name: a delete takes the record.
 //! Those assertions are reported as left out.
 use loco_orm_conformance::fixtures::topics;
@@ -63,7 +63,8 @@ async fn base__test_previously_persisted_returns_boolean() {
     for key in ["L961", "L962", "L963"] {
         unchecked(key, &["assert_equal"], NOT_DELETED);
     }
-    // `Topic.first.destroy` and `Topic.first.delete`: a stored row is there before and not after.
+    // `Topic.first.destroy.previously_persisted?` and `.delete`: the record is gone with the call, so what is checked is
+    // that its row, there before, is not there after.
     let first = Topic::query().first().on(&tx).await.unwrap().unwrap();
     let id = first.id;
     first.destroy().on(&tx).await.unwrap();

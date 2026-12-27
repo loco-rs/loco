@@ -33,6 +33,12 @@ async fn first(db: &Db) {
     let _ = Post::query().order(Post::id).first().on(db).await;
 }
 
+/// `Post.none`, loaded.
+async fn none(db: &loco_orm::Db) {
+    let posts = loco_orm_conformance::models::Post::query().none().all();
+    posts.on(db).await.unwrap();
+}
+
 #[tokio::test]
 async fn assertions__query_assertions__test_assert_queries_count() {
     let cx = Cx::new(&["posts"]).await;
@@ -69,7 +75,7 @@ async fn assertions__query_assertions__test_assert_queries_count_any() {
 async fn assertions__query_assertions__test_assert_no_queries() {
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
-    assert_no_queries(async {}).on(db).await;
+    assert_no_queries(none(db)).on(db).await;
     check_held("L36", &["assert_nothing_raised"], true);
     let ((), one) = check_queries_count(Some(0), false, first(db)).on(db).await;
     check_failed("L38", &saying(one, "1 instead of 0"));
@@ -143,7 +149,7 @@ async fn assertions__query_assertions__test_assert_queries_match_when_there_are_
 async fn assertions__query_assertions__test_assert_no_queries_match() {
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
-    assert_no_queries_match("something", async {}).on(db).await;
+    assert_no_queries_match("something", none(db)).on(db).await;
     check_held("L74", &["assert_nothing_raised"], true);
     let ((), some) = check_queries_match(order_by, Some(0), false, first(db))
         .on(db)
@@ -193,7 +199,7 @@ async fn assertions__query_assertions__test_assert_no_queries_include_schema() {
     }
     let cx = Cx::new(&["posts"]).await;
     let db = cx.db();
-    assert_no_queries(async {}).on(db).await;
+    assert_no_queries(none(db)).on(db).await;
     check_held("L102", &["assert_nothing_raised"], true);
     let ((), one) = check_queries_count(Some(0), false, first(db)).on(db).await;
     check_failed("L104", &saying(one, "\\d instead of 0"));

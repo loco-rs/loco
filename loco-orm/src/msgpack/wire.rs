@@ -474,21 +474,41 @@ fn yaml_cell(v: &serde_yaml::Value) -> Cell {
     }
 }
 
+/// A character YAML text cannot hold as it is: a control character, a line break or a byte order mark.
+fn escaped(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{2028}' | '\u{2029}' | '\u{feff}')
+}
+
 fn yaml_scalar(text: &str) -> String {
     let plain = !text.is_empty()
         && text
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '.' | '_' | '@' | '-'))
-        && !text.starts_with(' ')
+        && text.starts_with(|c: char| c.is_ascii_alphabetic())
         && !text.ends_with(' ')
-        && !text.starts_with('-')
         && text.parse::<f64>().is_err()
+        // YAML 1.1, which Ruby reads, has these in any case.
         && !matches!(
-            text,
-            "true" | "false" | "null" | "yes" | "no" | "on" | "off"
+            text.to_ascii_lowercase().as_str(),
+            "true" | "false" | "null" | "yes" | "no" | "on" | "off" | "y" | "n"
         );
     if plain {
         text.to_owned()
+    } else if text.chars().any(escaped) {
+        // Between single quotes a line break is read as a space.
+        let mut out = String::from("\"");
+        for c in text.chars() {
+            match c {
+                '"' | '\\' => out.extend(['\\', c]),
+                '\n' => out.push_str("\\n"),
+                c if escaped(c) => {
+                    let _ = write!(out, "\\u{:04X}", u32::from(c));
+                }
+                c => out.push(c),
+            }
+        }
+        out.push('"');
+        out
     } else {
         format!("'{}'", text.replace('\'', "''"))
     }

@@ -163,3 +163,34 @@ async fn yaml_keeps_a_new_record_new() {
         db.close().await;
     }
 }
+
+/// A text is read back as it was, by this crate and by the YAML 1.1 rules of Ruby.
+#[test]
+fn a_text_in_rails_yaml_is_not_changed() {
+    let texts = [
+        "two\nlines\n",
+        "---\nomg: lol\n",
+        "tab\there \"quoted\" and \\ back",
+        "it's",
+        "\r\n",
+        "a\u{85}b\u{2028}c\u{7f}",
+        "Yes",
+        "NULL",
+        "~",
+        "1_000",
+        "2014-01-01",
+        "y",
+        " padded ",
+        "",
+        "plain text",
+    ];
+    for text in texts {
+        let author = Author {
+            id: Id::new(1),
+            name: text.to_owned(),
+        };
+        let yaml = RailsYaml::dump(&author).unwrap();
+        let read = RailsYaml::load::<Author>(&yaml).unwrap();
+        assert_eq!(read.name, text, "{yaml}");
+    }
+}

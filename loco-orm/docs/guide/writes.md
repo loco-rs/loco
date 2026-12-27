@@ -294,6 +294,12 @@ the model's rules; `normalize_attribute(Signup::name)` normalizes one column. A 
 does not go through it again. `Signup::normalize_value_for(Signup::name, value)` is what an
 assignment would store, without a record.
 
+A changeset answers one column with `attribute(Product::name)`, and the whole record with its values set, nothing written,
+with `unsaved()`: a method of your model reads the new values from it.
+
+`Tracked::change()` is the changeset of everything that differs, so a stored record changed in place is saved with
+`product.change().update()`; `product.change().attribute_change_key(..)` reads one key of a document that way.
+
 `changed_attributes()` lists the original value of every changed attribute. After `changes_applied`,
 `previous_changes()` lists what it applied, and `attribute_previous_change(Signup::name)` answers the
 values before and after for one column.

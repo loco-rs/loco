@@ -369,15 +369,15 @@ async fn connection_adapters__merge_and_resolve_default_url_config__test_tiered_
             "animals",
             five_connections(abstract_adapter()),
         );
-    let resolved = config.resolve_all("default_env", Some(PG)).unwrap();
-    let primary = resolved.iter().find(|(env, _)| env == "default_env");
-    let primary = rails_hash(&primary.unwrap().1);
-    check("L402", &as_number(primary, ":max_connections"));
-    let animals = config.find_db_config("animals", "default_env").unwrap();
-    check(
-        "L408",
-        &as_number(rails_hash(&animals.url), ":max_connections"),
-    );
+    let config = config
+        .with_urls("default_env", |variable| {
+            (variable == "DATABASE_URL").then(|| PG.to_owned())
+        })
+        .unwrap();
+    for (line, name) in [("L402", "primary"), ("L408", "animals")] {
+        let found = config.find_db_config(name, "default_env").unwrap();
+        check(line, &as_number(rails_hash(&found.url), ":max_connections"));
+    }
 }
 
 #[tokio::test]

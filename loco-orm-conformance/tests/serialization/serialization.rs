@@ -4,6 +4,13 @@
 //! A model has no `to_json`: the app derives `serde::Serialize` on it (SPEC §2) and a model loaded
 //! with `.with(Relation)` serializes as its fields plus one key per loaded relation. The Rails
 //! regexps are stated as the regexps that loco-orm's JSON text must match (`check_match`).
+use loco_orm::attributes::{Typed, ValueType};
+use loco_orm::filter::AttrFilter;
+use loco_orm::msgpack::wire::RailsYaml;
+use loco_orm::reflect::Reflect;
+use loco_orm::types::cast::JsonAttr;
+use loco_orm::types::AttributeInput;
+use loco_orm::write::tracked::Tracked;
 use loco_orm::write::NewRow;
 use loco_orm::{to_json_list, Serializable, Spec};
 use loco_orm_conformance::ar::assoc::bm_c::*;
@@ -58,12 +65,9 @@ async fn serialization__test_serialize_should_be_reversible() {
     let contact = contact_from(&to_json(&blank_contact()));
     let blank =
         contact.name.is_none() && contact.created_at.is_none() && contact.preferences.is_none();
-    let back = read_back(&to_json(&contact));
-    let mut keys: Vec<String> = back
-        .as_object()
-        .map(|o| o.keys().cloned().collect())
-        .unwrap_or_default();
-    keys.sort();
+    // `contact.attributes.keys`
+    let mut keys = loco_orm::write::tracked::attribute_names::<BmcContact>();
+    keys.sort_unstable();
     check("L37", &blank.then_some(keys));
 }
 
@@ -166,7 +170,11 @@ async fn json_serialization__test_includes_uses_association_name() {
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
-    let json = to_json(&david);
+    // `@david.to_json(include: :posts)`
+    let json = Serializable::of(&david)
+        .include(BmcAuthor::posts, Spec::new())
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
     check_match("L182", &json, r#""posts":\["#);
     check_match("L184", &json, r#""id":1"#);
     check_match("L185", &json, r#""name":"David""#);
@@ -488,18 +496,31 @@ async fn json_serialization__test_uses_serializable_hash_with_except_option() {
     check_match("L135", &json, "age");
 }
 
+/// Panics when the second hash of one view is not the first.
+fn check_same(
+    second: &serde_json::Map<String, serde_json::Value>,
+    first: &serde_json::Map<String, serde_json::Value>,
+) {
+    if second != first {
+        panic!("the options changed: {second:?} after {first:?}");
+    }
+}
+
 /// A frozen options hash is not modified: the view takes its options by value and `to_json`
 /// borrows it, so rendering twice gives the same text and nothing can be mutated.
 #[tokio::test]
 async fn json_serialization__test_serializable_hash_should_not_modify_options_in_argument() {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     let contact = konata();
     let view = Serializable::new(&contact).only(BmcContact::name);
-    let first = view.to_json().unwrap_or_else(|e| panic!("to_json: {e}"));
-    check("L165", &read_back(&first));
-    // A second render of the same view still works (nothing was consumed or changed).
-    view.to_json().unwrap_or_else(|e| panic!("to_json: {e}"));
+    let hash = || {
+        view.serializable_hash()
+            .unwrap_or_else(|e| panic!("serializable_hash: {e}"))
+    };
+    let first = hash();
+    check("L165", &serde_json::Value::Object(first.clone()));
+    // The options are the view's: a second hash of it is the same.
+    check_same(&hash(), &first);
 }
 
 #[tokio::test]
@@ -664,8 +685,8 @@ async fn json_serialization__test_should_allow_options_for_hash_of_authors() {
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
-    // `{ 1 => @david, 2 => @mary }` with `only: [1, :name]`: the hash's own key filter keeps
-    // key 1, and the value is encoded with the root and `only: :name`.
+    // `{ 1 => @david, 2 => @mary }` with `only: [1, :name]`. An option filters a record's attributes here, never the keys
+    // of a map around it: the port picks key 1 itself, so only the record in it is checked.
     let value = Serializable::new(&david)
         .only(SrAuthor::name)
         .root("author")
@@ -784,12 +805,6 @@ async fn reload(m: &Mig, r: &BmcJsonDataType) -> BmcJsonDataType {
         .unwrap_or_else(|e| panic!("find: {e}"))
 }
 
-macro_rules! changed_names {
-    ($c:expr) => {
-        $c.changed().iter().map(|c| c.name()).collect::<Vec<_>>()
-    };
-}
-
 /// `klass.columns_hash["payload"]`: the column reports the JSON type the database gives it, and
 /// its attribute type is not binary (`type_for_attribute("payload")`, a `Json<Value>` field).
 #[tokio::test]
@@ -830,25 +845,19 @@ async fn json_shared_test_cases__test_change_table_supports_json() {
 /// `type.deserialize(text)`: the document a JSON column reads back from stored text.
 #[tokio::test]
 async fn json_shared_test_cases__test_type_cast_json() {
-    let m = table().await;
-    insert_text(&m, r#"{"a_key":"a_value"}"#).await;
-    check("L61", &value(first(&m).await.payload));
-    check("L62", &value(first(&m).await.payload));
-    m.execute("DELETE FROM json_data_type")
-        .await
-        .unwrap_or_else(|e| panic!("{e}"));
-    insert_text(&m, "{}").await;
-    check("L64", &value(first(&m).await.payload));
-    m.execute("DELETE FROM json_data_type")
-        .await
-        .unwrap_or_else(|e| panic!("{e}"));
-    insert_text(&m, r#"{"key": null}"#).await;
-    check("L65", &value(first(&m).await.payload));
-    m.execute("DELETE FROM json_data_type")
-        .await
-        .unwrap_or_else(|e| panic!("{e}"));
-    insert_text(&m, r#"{"c":"}", "\"a\"":"b \"a b"}"#).await;
-    check("L66", &value(first(&m).await.payload));
+    let _m = table().await;
+    let ty = Typed::<JsonAttr>::new();
+    let deserialize = |text: &str| match ty.deserialize(AttributeInput::Text(text.to_owned())) {
+        Ok(AttributeInput::Json(document)) => document,
+        other => panic!("deserialize: {other:?}"),
+    };
+    let data = r#"{"a_key":"a_value"}"#;
+    let hash = deserialize(data);
+    check("L61", &hash);
+    check("L62", &deserialize(data));
+    check("L64", &deserialize("{}"));
+    check("L65", &deserialize(r#"{"key": null}"#));
+    check("L66", &deserialize(r#"{"c":"}", "\"a\"":"b \"a b"}"#));
 }
 
 #[tokio::test]
@@ -959,39 +968,69 @@ async fn json_shared_test_cases__test_rewrite_array_json_value() {
     check("L120", &saved.map(|_| true));
 }
 
+/// `JsonDataTypeWithFilter`: `filter_attributes` with `:password` added.
+#[model(table_name = "json_data_type", filter_attributes = [AttrFilter::name_contains("password")])]
+struct JsonDataTypeWithFilter {
+    id: Id<JsonDataTypeWithFilter>,
+    #[column(default)]
+    payload: Option<Json<serde_json::Value>>,
+}
+
+/// The `settings` document.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct Settings {
+    resolution: Option<String>,
+}
+
+/// `JsonDataType` with `store_accessor :settings, :resolution`.
+#[model(table_name = "json_data_type")]
+struct JsonStore {
+    id: Id<JsonStore>,
+    settings: Option<Json<Settings>>,
+}
+
+const RESOLUTION: loco_orm::Key<JsonStore, Settings, Option<String>> =
+    loco_orm::Key::new(JsonStore::settings, |settings| settings.resolution.clone());
+
+async fn first_store(m: &Mig) -> JsonStore {
+    let first = JsonStore::query().order(JsonStore::id).first();
+    let first = first
+        .on(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("first: {e}"));
+    first.unwrap_or_else(|| panic!("a row"))
+}
+
 /// `store_accessor :settings, :resolution`: a key of the `settings` document.
 #[tokio::test]
 async fn json_shared_test_cases__test_with_store_accessors() {
     let m = table().await;
-    let resolution = |d: Option<&Json<serde_json::Value>>| {
-        d.and_then(|j| j.0["resolution"].as_str().map(str::to_owned))
-    };
-    let draft = BmcJsonDataType::new().set(
-        BmcJsonDataType::settings,
-        doc(serde_json::json!({ "resolution": "320\u{d7}480" })),
-    );
-    check(
-        "L125",
-        &resolution(draft.attribute(BmcJsonDataType::settings).as_ref()),
-    );
+    // `x.resolution` is the key of the document; a new one is given with its document.
+    let settings = Json(Settings {
+        resolution: Some("320\u{d7}480".to_owned()),
+    });
+    let draft = JsonStore::new().set(JsonStore::settings, settings);
+    let given = draft.attribute_change_key(RESOLUTION);
+    check("L125", &given.and_then(|(_, now)| now));
     draft
         .create()
         .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let x = first(&m).await;
-    check("L129", &resolution(x.settings.as_ref()));
+    let mut x = Tracked::new(first_store(&m).await);
+    let read = |x: &JsonStore| x.settings.as_ref().and_then(|s| s.0.resolution.clone());
+    check("L129", &read(&x));
+    x.settings
+        .as_mut()
+        .unwrap_or_else(|| panic!("settings"))
+        .0
+        .resolution = Some("640\u{d7}1136".to_owned());
     x.change()
-        .set(
-            BmcJsonDataType::settings,
-            doc(serde_json::json!({ "resolution": "640\u{d7}1136" })),
-        )
         .update()
         .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
-    let x = first(&m).await;
-    check("L135", &resolution(x.settings.as_ref()));
+    check("L135", &read(&first_store(&m).await));
 }
 
 #[tokio::test]
@@ -1011,19 +1050,14 @@ async fn json_shared_test_cases__test_changes_in_place() {
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check("L164", &!saved.clone().change().has_changes_to_save());
-    // `json.payload["three"] = "four"` edits the document in place.
-    let mut edited = saved
-        .payload
-        .clone()
-        .map_or(serde_json::Value::Null, |j| j.0);
-    edited["three"] = serde_json::json!("four");
-    let change = saved.change().set(BmcJsonDataType::payload, doc(edited));
-    check("L167", &changed_names!(change).contains(&"payload"));
-    let saved = change
-        .update()
-        .on(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("update: {e}"));
+    let mut json = Tracked::new(saved);
+    json.payload.as_mut().unwrap_or_else(|| panic!("payload")).0["three"] = "four".into();
+    check(
+        "L167",
+        &json.change().will_save_change_to(BmcJsonDataType::payload),
+    );
+    let saved = json.change().update().on(m.db()).await;
+    let saved = saved.unwrap_or_else(|e| panic!("update: {e}"));
     let json = reload(&m, &saved).await;
     check("L172", &value(json.payload.clone()));
     check("L173", &!json.change().has_changes_to_save());
@@ -1032,8 +1066,7 @@ async fn json_shared_test_cases__test_changes_in_place() {
 #[tokio::test]
 async fn json_shared_test_cases__test_changes_in_place_ignores_key_order() {
     let m = table().await;
-    let blank = create(&m, doc(serde_json::json!({}))).await;
-    check("L178", &!blank.change().has_changes_to_save());
+    check("L178", &BmcJsonDataType::new().changes().is_empty());
     let json = create(
         &m,
         doc(serde_json::json!({ "three": "four", "one": "two" })),
@@ -1159,15 +1192,6 @@ async fn raw_text(m: &Mig, sql: &str) -> String {
         .0
 }
 
-/// The document inside a column default such as `'{"a":1}'::jsonb`.
-fn default_document(text: &str) -> serde_json::Value {
-    let doc = match (text.find('\''), text.rfind('\'')) {
-        (Some(a), Some(b)) if a < b => &text[a + 1..b],
-        _ => text,
-    };
-    serde_json::from_str(doc).unwrap_or_else(|e| panic!("default {text}: {e}"))
-}
-
 /// `json_data_type` with the column `test_default` adds.
 #[model(table_name = "json_data_type")]
 pub struct JsonPermissions {
@@ -1186,10 +1210,10 @@ async fn permissions_default(m: &mut Mig, lines: [&str; 2]) {
     })
     .await
     .unwrap_or_else(|e| panic!("add_column: {e}"));
-    let column = m.catalog().column("json_data_type", "permissions").await;
-    let text = column.and_then(|c| c.default).unwrap_or_default();
     // `klass.column_defaults["permissions"]`, then `klass.new.permissions`.
-    check(lines[0], &default_document(&text));
+    let text = default_text(m, "permissions").await;
+    let document = text.and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+    check(lines[0], &document);
     let new = JsonPermissions::new()
         .new_record(m.db())
         .await
@@ -1220,15 +1244,24 @@ async fn adapters__sqlite3__json__test_default() {
 
 /// `klass.new.with_defaults_before_type_cast`: what a new record holds of the column's default, as text.
 async fn check_with_defaults(line: &str) {
+    // `klass.new.with_defaults_before_type_cast`: the default as the column has it.
     let m = table().await;
-    let new = BmcJsonDataType::new()
-        .new_record(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("new: {e}"));
-    let text = new
-        .get(BmcJsonDataType::with_defaults)
-        .map(|doc| doc.0.to_string());
-    check(line, &text);
+    if Dialect::current() == Dialect::Postgres {
+        // `t.json`, which keeps the text of a document; `table` has the `jsonb` one.
+        let json = "ALTER TABLE json_data_type ALTER with_defaults DROP DEFAULT, \
+             ALTER with_defaults TYPE json, ALTER with_defaults SET DEFAULT '{\"list\":[]}'";
+        m.execute(json)
+            .await
+            .unwrap_or_else(|e| panic!("json: {e}"));
+    }
+    check(line, &default_text(&m, "with_defaults").await);
+}
+
+/// The text of a column's default.
+async fn default_text(m: &Mig, column: &str) -> Option<String> {
+    let column = m.db().schema().column("json_data_type", column).await;
+    let column = column.unwrap_or_else(|e| panic!("column: {e}"));
+    column.and_then(|c| c.default_text().map(str::to_owned))
 }
 
 #[tokio::test]
@@ -1378,14 +1411,18 @@ async fn adapters__postgresql__json__test_deserialize_with_array() {
 #[tokio::test]
 async fn json_shared_test_cases__test_pretty_print() {
     let m = table().await;
-    let x = create(&m, doc(serde_json::json!({}))).await;
-    let mut x = x;
-    x.payload = doc(serde_json::json!({ "11": "foo" }));
+    let x = JsonDataTypeWithFilter::new()
+        .set(JsonDataTypeWithFilter::payload, doc(serde_json::json!({})))
+        .create()
+        .on(m.db())
+        .await;
+    let mut x = x.unwrap_or_else(|e| panic!("create: {e}"));
+    x.payload.as_mut().unwrap_or_else(|| panic!("payload")).0["11"] = "foo".into();
     let out = x.pretty_print();
-    loco_orm_conformance::oracle::check_passes(
+    check_passes(
         "L279",
-        out.starts_with("#<BmcJsonDataType:0x")
-            && out.contains("\n payload: {\"11\" => \"foo\"},\n"),
+        out.starts_with("#<JsonDataTypeWithFilter:0x")
+            && out.contains(" payload: {\"11\" => \"foo\"}"),
     );
 }
 
@@ -1393,12 +1430,9 @@ async fn json_shared_test_cases__test_pretty_print() {
 #[tokio::test]
 async fn coders__json__test_returns_nil_if_empty_string_given() {
     let _cx = Cx::new(&[]).await;
-    check(
-        "L10",
-        &loco_orm::JsonText::load(Some(""))
-            .ok()
-            .filter(|v| !v.is_null()),
-    );
+    let loaded = loco_orm::JsonText::load(Some("")).unwrap_or_else(|e| panic!("load: {e}"));
+    // Its nil is JSON's.
+    check("L10", &(!loaded.is_null()).then_some(loaded));
 }
 
 /// `JSON.new(encode_options: { escape: true }).dump({ "k" => "<>&" })`: the HTML characters are `\u` escapes.
@@ -1496,12 +1530,8 @@ async fn json_serialization__test_should_include_root_in_json() {
 #[tokio::test]
 async fn coders__yaml_column__test_nil_is_ok() {
     let _cx = Cx::new(&[]).await;
-    check(
-        "L40",
-        &<loco_orm::Yaml<Option<String>> as loco_orm::Codec>::load(Some("--- "))
-            .ok()
-            .flatten(),
-    );
+    let loaded = <loco_orm::Yaml<Option<String>> as loco_orm::Codec>::load(Some("--- "));
+    check("L40", &loaded.unwrap_or_else(|e| panic!("load: {e}")));
 }
 
 /// `coder.load("foo")`: text that is not a YAML document is the string itself.
@@ -1576,14 +1606,18 @@ async fn serialization__test_include_root_in_json_is_false_by_default() {
     check("L29", &json.starts_with(r#"{"contact":"#));
 }
 
-/// `klass.new(payload: { "string" => "foo", :symbol => :bar })`: a symbol is a string in the document (L50 is the
-/// Ruby input before the cast, which has no Rust counterpart).
+/// `klass.new(payload: { "string" => "foo", :symbol => :bar })`: a symbol is a string in the document.
 #[tokio::test]
 async fn json_shared_test_cases__test_cast_value_on_write() {
     let m = table().await;
     let draft = BmcJsonDataType::new().set(
         BmcJsonDataType::payload,
         doc(serde_json::json!({ "string": "foo", "symbol": "bar" })),
+    );
+    unchecked(
+        "L50",
+        &["assert_equal"],
+        "the value before the cast has Ruby symbols, which a JSON document has not",
     );
     check("L51", &value(draft.attribute(BmcJsonDataType::payload)));
     let x = draft
@@ -1594,82 +1628,57 @@ async fn json_shared_test_cases__test_cast_value_on_write() {
     check("L53", &value(reload(&m, &x).await.payload));
 }
 
-/// `x.dup.resolution`: a copy of the record holds the same `settings` document.
+/// `x.dup.resolution`: the key of the copy's document.
 #[tokio::test]
 async fn json_shared_test_cases__test_duplication_with_store_accessors() {
-    let m = table().await;
-    let resolution = |d: Option<Json<serde_json::Value>>| {
-        d.and_then(|j| j.0["resolution"].as_str().map(str::to_owned))
+    let _m = table().await;
+    let settings = Json(Settings {
+        resolution: Some("320\u{d7}480".to_owned()),
+    });
+    let x = JsonStore::new().set(JsonStore::settings, settings);
+    let resolution = |x: &loco_orm::Build<JsonStore>| {
+        x.attribute_change_key(RESOLUTION).and_then(|(_, now)| now)
     };
-    let x = BmcJsonDataType::new().set(
-        BmcJsonDataType::settings,
-        doc(serde_json::json!({ "resolution": "320\u{d7}480" })),
-    );
-    check("L140", &resolution(x.attribute(BmcJsonDataType::settings)));
-    let y = x.clone();
-    check(
-        "L143#0",
-        &resolution(y.attribute(BmcJsonDataType::settings)),
-    );
-    // A stored record's copy holds it too.
-    let x = x
-        .create()
-        .on(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("create: {e}"));
-    let y = BmcJsonDataType::new_from(&x);
-    check(
-        "L143#0",
-        &resolution(y.attribute(BmcJsonDataType::settings)),
-    );
+    check("L140", &resolution(&x));
+    check("L143", &resolution(&x.clone()));
 }
 
-/// The record the YAML round trip writes and reads back.
-#[derive(serde::Serialize, serde::Deserialize)]
-#[model(table_name = "json_data_type")]
-pub struct YamlRecord {
-    pub id: Id<YamlRecord>,
-    pub settings: Option<Json<serde_json::Value>>,
-}
-
-/// `YAML.dump(x)` then load: the `settings` document survives a YAML round trip.
+/// `YAML.dump(x)` of a new record, then load.
 #[tokio::test]
 async fn json_shared_test_cases__test_yaml_round_trip_with_store_accessors() {
     let m = table().await;
-    let resolution = |x: &YamlRecord| {
-        x.settings
-            .as_ref()
-            .and_then(|j| j.0["resolution"].as_str().map(str::to_owned))
-    };
-    let x = YamlRecord::new()
-        .set(
-            YamlRecord::settings,
-            doc(serde_json::json!({ "resolution": "320\u{d7}480" })),
-        )
-        .create()
-        .on(m.db())
+    let settings = Json(Settings {
+        resolution: Some("320\u{d7}480".to_owned()),
+    });
+    let x = JsonStore::new().set(JsonStore::settings, settings);
+    let given = x.attribute_change_key(RESOLUTION);
+    check("L148", &given.and_then(|(_, now)| now));
+    let x = x
+        .unsaved(m.db())
         .await
-        .unwrap_or_else(|e| panic!("create: {e}"));
-    check("L148", &resolution(&x));
-    let payload = serde_yaml::to_string(&x).expect("dump");
-    let y: YamlRecord = serde_yaml::from_str(&payload).expect("load");
-    check("L152", &resolution(&y));
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    let payload = RailsYaml::dump_unsaved(&x).unwrap_or_else(|e| panic!("dump: {e}"));
+    let y = RailsYaml::load_unsaved::<JsonStore>(&payload);
+    let y = y.unwrap_or_else(|e| panic!("load: {e}"));
+    let settings = y.get(JsonStore::settings);
+    check("L152", &settings.and_then(|settings| settings.0.resolution));
 }
 
-/// `klass.create!(payload: time)`: a time stored in the document reads back as the string it was written as, and
-/// assigning it again is no change.
+/// `klass.create!(payload: time)`: a time is a string in the stored document, and assigning it again is no change.
 #[tokio::test]
 async fn json_shared_test_cases__test_changes_in_place_with_ruby_object() {
     let m = table().await;
-    let time = serde_json::json!("2026-12-11T09:00:00.123Z");
-    let json = create(&m, doc(time.clone())).await;
+    // `Time.now.utc`
+    let now = chrono::Utc::now();
+    let time = || doc(serde_json::to_value(now).expect("a time"));
+    let json = create(&m, time()).await;
     let json = reload(&m, &json).await;
     check("L200", &!json.change().has_changes_to_save());
     check(
         "L203",
         &!json
             .change()
-            .set(BmcJsonDataType::payload, doc(time))
+            .set(BmcJsonDataType::payload, time())
             .has_changes_to_save(),
     );
 }

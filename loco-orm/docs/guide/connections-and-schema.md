@@ -139,7 +139,11 @@ primary_key, auto_increment, comment, .. }` in table order. A default is a
 `nextval(..)`). `tables`, `views`, `view_exists`, `data_source_exists`, `column_exists`,
 `index_exists(table, &[cols])`, `index_named`, `foreign_key_exists`,
 `foreign_key_exists_on(table, column)`, `foreign_key_name_exists`, `check_constraint_name_exists` and
-`unique_constraints` (PostgreSQL) answer the `..exists?` questions. SQLite has no catalog for
+`unique_constraints` (PostgreSQL) answer the `..exists?` questions. For Rails' options
+(`index_exists?(:books, :title, unique: true)`) the `_with` forms take a closure:
+`index_exists_with("books", &["title"], |i| i.unique)`, where no columns means any index of the table, and
+`foreign_key_exists_with("books", |k| k.to_table == "authors" && k.primary_keys == ["id"])`, and so do
+`column_exists_with("books", "title", |c| c.limit == Some(100))` and `check_constraint_exists_with("books", |c| c.validated)`. SQLite has no catalog for
 unique constraints (they are indexes) and reports a foreign key's name only when the table was
 created with one. `unique_constraints` also reports `nulls_not_distinct` (PostgreSQL 15+) and a
 check's `validated`; a check added with `add_check_constraint_not_valid` is validated later by
@@ -535,7 +539,7 @@ indexes, a primary key's comment on `t.id()`), and writes a check added `NOT VAL
 
 **Validating a foreign key** added with `.validate(false)`: `s.validate_foreign_key("astronauts",
 "rockets")` (columns inferred; `.column(..)` / `.name(..)` pick another),
-`s.validate_foreign_key_named("astronauts", "fancy_fk")`, `s.validate_constraint("t", "name")`. A key
+`s.validate_foreign_key_on("astronauts", "rocket_id")`, `s.validate_foreign_key_named("astronauts", "fancy_fk")`, `s.validate_constraint("t", "name")`. A key
 the table does not have is `Error::Configuration`; SQLite has no unvalidated keys and sends nothing.
 
 **Bulk `change_table`.** `s.change_table_bulk("people", |t| { .. })` is Rails' `bulk: true`: on
@@ -1439,12 +1443,18 @@ statement runs**, as `execute` does; wrap it in `up_only(|s| s.run(..))` for a b
 
 ```rust,no_run
 # // no_run: connects to postgres://localhost/app_test and creates db/test.sqlite3
-# use loco_orm::{prelude::*, CreateDatabase, migrate::*};
+# use loco_orm::{prelude::*, CreateDatabase, CreateOptions, migrate::*};
 # async fn run(app_root: &std::path::Path) -> Result<()> {
 let url = "postgres://localhost/app_test";
 Db::create_database_with(url, &CreateDatabase::new().template("template0").collation("C").ctype("C")).await?;
 let config = DbConfig::primary("sqlite://db/test.sqlite3").root(app_root);
 println!("{}", DatabaseTasks::create_reported(&config).await?); // Created database 'db/test.sqlite3'
+// Rails' `encoding:`, `collation:` and `ctype:` of `database.yml`: `create` and `purge` make the database with them.
+let config = DbConfig::primary(url).create_options(CreateOptions {
+    collation: Some("C".to_owned()),
+    ..CreateOptions::default()
+});
+DatabaseTasks::purge(&config).await?;
 # Ok(()) }
 ```
 

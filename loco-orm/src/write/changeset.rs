@@ -216,6 +216,12 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
         self.__inner().attribute(column)
     }
 
+    /// The record with the values set here, nothing written: what a method of the model reads
+    /// after an assignment (Rails `john.color = "red"; john.color`).
+    fn unsaved(&self) -> Option<Self::Model> {
+        self.__inner().unsaved()
+    }
+
     /// Drop the pending change of a column (`restore_attribute!`).
     #[must_use]
     fn restore<C: Column<Model = Self::Model>>(self, column: C) -> Self {

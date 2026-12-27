@@ -180,8 +180,7 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_add_time
 
 #[tokio::test]
 async fn active_record_schema__test_has_primary_key() {
-    use loco_orm::migrate::PrimaryKeyPrefix;
-    use loco_orm::raw;
+    use loco_orm::migrate::{PrimaryKeyPrefix, SchemaMigration};
     use loco_orm::reflect::Reflect;
     let mut m = Mig::new().await;
     // `primary_key_prefix_type = :table_name_with_underscore`, then a migration run, which
@@ -197,29 +196,15 @@ async fn active_record_schema__test_has_primary_key() {
         .unwrap_or_else(|e| panic!("primary_key: {e}"));
     check("L29", &key.first());
     // `assert_difference "@schema_migration.count", 1 { create_version(12) }`.
-    let count = |m: &Mig| {
-        let db = m.db().clone();
-        async move {
-            raw::query::<(i64,)>("SELECT count(*) FROM schema_migrations")
-                .one()
-                .on(&db)
-                .await
-                .unwrap_or_else(|e| panic!("count: {e}"))
-                .0
-        }
-    };
-    let before = count(&m).await;
-    let now = if m.dialect() == loco_orm_conformance::oracle::Dialect::Sqlite {
-        "CURRENT_TIMESTAMP"
-    } else {
-        "now()"
-    };
-    m.execute(&format!(
-        "INSERT INTO schema_migrations (version, name, applied_at) VALUES (12, 'x', {now})"
-    ))
-    .await
-    .unwrap_or_else(|e| panic!("create_version: {e}"));
-    let after = count(&m).await;
+    // The migrator's ledger has more columns than Rails' table; `SchemaMigration` is the Rails one.
+    let ledger = SchemaMigration::new().table("rails_schema_migrations");
+    let made = ledger.create_table(m.db()).await;
+    made.unwrap_or_else(|e| panic!("create_table: {e}"));
+    let error = |e| panic!("schema migration: {e}");
+    let before = ledger.versions(m.db()).await.unwrap_or_else(error).len();
+    let version = ledger.create_version(m.db(), "12").await;
+    version.unwrap_or_else(|e| panic!("create_version: {e}"));
+    let after = ledger.versions(m.db()).await.unwrap_or_else(error).len();
     check("L31", &(after - before));
 }
 

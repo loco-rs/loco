@@ -293,6 +293,8 @@ impl loco_orm_conformance::ser::Ser for Response {
 }
 
 /// `middleware.call("REQUEST_METHOD" => method)`: the response of an app that is asked whether it runs under `role`.
+/// The middleware itself, `SelectDatabase`, is loco-rs' and is tested there (`src/db/selector.rs`): what is checked here
+/// is the role it asks this crate for.
 async fn called(method: &str, role: Role, connected_to: &str, response: &str) {
     let cx = Cx::new(&["people"]).await;
     let reg = registry(&cx);
@@ -325,7 +327,8 @@ async fn database_selector__test_the_middleware_chooses_reading_role_with_post_r
     }
     let cx = Cx::new(&["people"]).await;
     let reg = registry(&cx);
-    // `ReadonlyResolver#reading_request?` is true for every request, a POST too: the caller says so.
+    // `ReadonlyResolver#reading_request?` is true for every request, a POST too: the caller says so. The middleware does
+    // with `SelectDatabase::reading_when`, which loco-rs has and tests.
     let scope = DatabaseSelector::new(Duration::from_secs(2)).scope(now(), true);
     let routed = reg.route(BASE, &scope).unwrap();
     let app = async {

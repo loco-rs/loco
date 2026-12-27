@@ -1,7 +1,7 @@
 //! `yaml_serialization_test.rb` (D2624): a record dumped to YAML and loaded back. A model is a value: the app derives
 //! `Serialize` / `Deserialize` on it and the YAML is serde's. Rails' own `!ruby/object` wire format is Ruby-only.
 use loco_orm::msgpack::wire::RailsYaml;
-use loco_orm::types::Attr;
+use loco_orm::types::{Attr, IntegerAttr};
 use loco_orm::write::tracked::Tracked;
 use loco_orm::zone::{with_zone, TimeZone, ZonedAttr};
 use loco_orm::Coded;
@@ -21,19 +21,17 @@ struct ZonedTopic {
     written_on: Option<Attr<ZonedAttr>>,
 }
 
+/// `Topic.select("title")`: the model of a topic without its key.
+#[model(table_name = "topics", wire, primary_key = none, ignored_columns)]
+struct TitleOnly {
+    title: Option<String>,
+}
+
 /// The record as Rails shows it: the columns as stored, `content` decoded (`serialize :content`).
 fn shown(topic: &RoundTripTopic) -> serde_json::Value {
     let mut value = loco_orm_conformance::ser::record(topic);
     value["attributes"]["content"] = serde_json::json!(topic.content.0);
     value
-}
-
-fn dump<T: serde::Serialize>(value: &T) -> String {
-    serde_yaml::to_string(value).expect("dump")
-}
-
-fn load<T: serde::de::DeserializeOwned>(payload: &str) -> T {
-    serde_yaml::from_str(payload).expect("load")
 }
 
 #[tokio::test]
@@ -64,7 +62,7 @@ async fn yaml_serialization__test_roundtrip() {
     let tx = cx.tx().await;
     let topic = RoundTripTopic::find(1).on(&tx).await.unwrap();
     check("L23", &shown(&topic));
-    let t: RoundTripTopic = load(&dump(&topic));
+    let t: RoundTripTopic = RailsYaml::load(&RailsYaml::dump(&topic).unwrap()).unwrap();
     check("L25", &shown(&t));
 }
 
@@ -74,63 +72,62 @@ async fn yaml_serialization__test_psych_roundtrip() {
     let tx = cx.tx().await;
     let topic = RoundTripTopic::find(1).on(&tx).await.unwrap();
     check("L35", &shown(&topic));
-    let t: RoundTripTopic = load(&dump(&topic));
+    let t: RoundTripTopic = RailsYaml::load(&RailsYaml::dump(&topic).unwrap()).unwrap();
     check("L37", &shown(&t));
 }
 
 #[tokio::test]
 async fn yaml_serialization__test_roundtrip_serialized_column() {
     let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let topic = RoundTripContentTopic::new()
-        .set(
-            RoundTripContentTopic::content,
-            Coded(serde_json::json!({"omg": "lol"})),
-        )
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let t: RoundTripContentTopic = load(&dump(&topic));
-    check("L30", &t.content.0);
+    let content = Coded(serde_json::json!({"omg": "lol"}));
+    let topic = RoundTripContentTopic::new().set(RoundTripContentTopic::content, content);
+    let topic = topic.unsaved(cx.db()).await.unwrap();
+    let text = RailsYaml::dump_unsaved(&topic).unwrap();
+    let t = RailsYaml::load_unsaved::<RoundTripContentTopic>(&text).unwrap();
+    check("L30", &t.get(RoundTripContentTopic::content).map(|c| c.0));
 }
 
 #[tokio::test]
 async fn yaml_serialization__test_active_record_relation_serialization() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // `[Topic.all].to_yaml` writes the relation's records. A `Query` has no YAML of its own, so its rows are what is
+    // written here.
     let all = RoundTripTopic::query().all().on(&tx).await.unwrap();
+    let texts = all.iter().map(RailsYaml::dump);
     check_held(
         "L48",
         &["assert_nothing_raised"],
-        serde_yaml::to_string(&vec![all]).is_ok(),
+        texts.collect::<loco_orm::Result<Vec<_>>>().is_ok(),
     );
 }
 
 #[tokio::test]
 async fn yaml_serialization__test_cast_types_are_not_changed_on_round_trip() {
     let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `Topic.new(parent_id: "123")`: the column is an integer, the value is cast.
+    // `Topic.new(parent_id: "123")`: the column is an integer, the text is cast.
+    let parent_id = Attr::<IntegerAttr<i32>>::cast("123").unwrap();
     let topic = RoundTripTopic::new()
         .set(RoundTripTopic::content, Coded(String::new()))
-        .set(RoundTripTopic::parent_id, 123)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L61", &topic.parent_id);
-    let t: RoundTripTopic = load(&dump(&topic));
-    check("L62", &t.parent_id);
+        .set(
+            RoundTripTopic::parent_id,
+            parent_id.map(|id| i32::try_from(id.0).unwrap()),
+        );
+    let topic = topic.unsaved(cx.db()).await.unwrap();
+    check("L61", &topic.get(RoundTripTopic::parent_id));
+    let text = RailsYaml::dump_unsaved(&topic).unwrap();
+    let t = RailsYaml::load_unsaved::<RoundTripTopic>(&text).unwrap();
+    check("L62", &t.get(RoundTripTopic::parent_id));
 }
 
 #[tokio::test]
 async fn yaml_serialization__test_yaml_encoding_keeps_false_values() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut topic = RoundTripTopic::find(1).on(&tx).await.unwrap();
+    let mut topic = Tracked::new(RoundTripTopic::find(1).on(&tx).await.unwrap());
     topic.approved = Some(false);
-    let dumped: RoundTripTopic = load(&dump(&topic));
+    let text = RailsYaml::dump_tracked(&topic).unwrap();
+    let dumped = RailsYaml::load_tracked::<RoundTripTopic>(&text).unwrap();
     check("L149", &dumped.approved);
 }
 
@@ -162,21 +159,23 @@ async fn yaml_serialization__test_new_records_remain_new_after_round_trip() {
     check("L73", &(rows().await == before));
     check("L74", &(still_new(&text) || !stored(&text)));
 
-    let topic = RoundTripTopic::query()
-        .order(RoundTripTopic::id.desc())
-        .first()
+    // `Topic.select("title").last`: a loaded record without its id.
+    let topic = TitleOnly::query()
+        .all()
         .on(&tx)
         .await
         .unwrap()
+        .pop()
         .unwrap();
     let text = RailsYaml::dump(&topic).unwrap();
-    let found = RoundTripTopic::filter(RoundTripTopic::id.eq(topic.id))
-        .exists()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L78", &!found);
-    check("L79", &(still_new(&text) || !stored(&text)));
+    let is_new = RailsYaml::load_unsaved::<TitleOnly>(&text).is_ok();
+    // A row that was read is a `TitleOnly`, one that was not saved an `Unsaved<TitleOnly>`.
+    check("L78", &is_new);
+    let loaded = RailsYaml::load::<TitleOnly>(&text);
+    check(
+        "L79",
+        &loaded.map_or(true, |loaded| loaded.title != topic.title),
+    );
 }
 
 /// `author.name = "Sean"` on a tracked record: the change goes through the document.

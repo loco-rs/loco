@@ -11,10 +11,11 @@
 
 use std::ops::{Deref, DerefMut};
 
-use crate::model::{Column, Model};
+use crate::model::{Column, Keyed, Model, Writable};
 use crate::types::{Bind, SqlType};
 use crate::write::build::SetKey;
 use crate::write::dirty::Change;
+use crate::write::{Changes, OneRow};
 
 /// The current value of every attribute of `record` by name: the columns in `COLUMNS` order,
 /// then the `#[transient]` attributes.
@@ -139,8 +140,36 @@ impl<M: Model + Clone> Tracked<M> {
         tracked
     }
 
-    /// The record as it was when wrapped: `tracked.original().change().set(..).update().on(&db)` writes
-    /// the in-place change (Rails `save`).
+    /// The changeset of everything that differs from the original: `tracked.change().update()` writes the
+    /// in-place changes, as Rails' `save` does. A value changed in place goes through its column's
+    /// `normalize` function first. `#[transient]` attributes are left out: they have no column.
+    #[must_use]
+    pub fn change(&self) -> M::Changes<OneRow>
+    where
+        M: Keyed + Writable,
+    {
+        let mut changes = Changes::for_record(self.original_record.clone());
+        for (name, was, now) in self.changes() {
+            if !M::COLUMNS.iter().any(|column| column.name == name) {
+                continue;
+            }
+            if self.forced.contains(&name) {
+                changes = changes.stored_as(name, was);
+            }
+            let assigned = self.assigned.iter().any(|(n, value)| {
+                *n == name && super::same_value(crate::facts::facts::<M>(), name, &now, value)
+            });
+            let now = if assigned {
+                now
+            } else {
+                M::__normalize(name, now)
+            };
+            changes = changes.set_named(name, now);
+        }
+        changes.into()
+    }
+
+    /// The record as it was when wrapped.
     #[must_use]
     pub const fn original(&self) -> &M {
         &self.original_record

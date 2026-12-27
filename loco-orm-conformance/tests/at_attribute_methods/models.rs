@@ -6,8 +6,7 @@
 use loco_orm::prelude::*;
 use loco_orm_conformance::ser_model;
 
-/// `Topic` over the whole `topics` row. `content` is `serialize :content`: the column holds the
-/// document as text, which the port writes and reads itself (the `JsonBook` precedent).
+/// `Topic` over the whole `topics` row, `content` as the text it is; `DocTopic` has `serialize :content`.
 /// `alias_attribute :heading, :title` and the `id_value` alias Rails adds for an `id` column.
 #[model(table_name = "topics")]
 pub struct AtTopic {
@@ -123,6 +122,14 @@ impl loco_orm::coded::Codec for YamlList {
 pub struct YamlTopic {
     pub id: Id<YamlTopic>,
     pub content: Option<loco_orm::coded::Coded<YamlList>>,
+}
+
+/// `Topic` with `serialize :content`: any document, in the YAML Rails writes.
+#[model(table_name = "topics")]
+pub struct DocTopic {
+    pub id: Id<DocTopic>,
+    pub title: Option<String>,
+    pub content: Option<loco_orm::coded::Coded<loco_orm::coded::Yaml<serde_json::Value>>>,
 }
 
 /// `class EpochTimestamp < ActiveRecord::Type::DateTime` (`deserialize` is `Time.at(int).utc`,

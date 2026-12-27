@@ -3,7 +3,7 @@
 //! `db.schema()` (`loco_orm::reflect`).
 #![allow(missing_docs)]
 
-use loco_orm::reflect::{DbColumnType, DbForeignKey, Reflect};
+use loco_orm::reflect::{DbColumnType, Reflect};
 use loco_orm::Executor;
 
 /// Rails' `column.type` symbol for a reflected column type.
@@ -34,7 +34,7 @@ pub const fn rails_type(ty: DbColumnType) -> &'static str {
 
 /// The options of `column_exists?(table, name, type, **options)`: each one that is set
 /// must equal the column's value (`Some(None)` is Rails' `limit: nil`).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Want {
     pub ty: Option<&'static str>,
     pub limit: Option<Option<u32>>,
@@ -44,28 +44,32 @@ pub struct Want {
     pub default: Option<Option<&'static str>>,
 }
 
-/// `connection.column_exists?(table, name, **want)`.
+/// `connection.column_exists?(table, name, **want)`: the ORM's own predicate for the options given.
 #[allow(
     clippy::missing_panics_doc,
     reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract"
 )]
 pub async fn column_exists(db: &impl Executor, table: &str, name: &str, want: &Want) -> bool {
-    let col = db
-        .schema()
-        .column(table, name)
-        .await
-        .unwrap_or_else(|e| panic!("reflect: {e}"));
-    let Some(c) = col else { return false };
-    want.ty.is_none_or(|t| rails_type(c.ty) == t)
-        && want.limit.is_none_or(|l| c.limit == l)
-        && want.precision.is_none_or(|p| c.precision == p)
-        && want.scale.is_none_or(|s| c.scale == s)
-        && want.null.is_none_or(|n| c.null == n)
-        && want.default.is_none_or(|d| c.default_text() == d)
+    let schema = db.schema();
+    if *want == Want::default() {
+        schema.column_exists(table, name).await
+    } else {
+        schema
+            .column_exists_with(table, name, |c| {
+                want.ty.is_none_or(|t| rails_type(c.ty) == t)
+                    && want.limit.is_none_or(|l| c.limit == l)
+                    && want.precision.is_none_or(|p| c.precision == p)
+                    && want.scale.is_none_or(|s| c.scale == s)
+                    && want.null.is_none_or(|n| c.null == n)
+                    && want.default.is_none_or(|d| c.default_text() == d)
+            })
+            .await
+    }
+    .unwrap_or_else(|e| panic!("column_exists: {e}"))
 }
 
-/// `connection.index_exists?(table, columns, name:, unique:)`; an empty `columns` with a
-/// name matches the index by name alone.
+/// `connection.index_exists?(table, columns, name:, unique:)`: the ORM's own predicates, `index_exists` without
+/// options and `index_exists_with` with them.
 #[allow(
     clippy::missing_panics_doc,
     reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract"
@@ -77,20 +81,17 @@ pub async fn index_exists(
     name: Option<&str>,
     unique: Option<bool>,
 ) -> bool {
-    let all = db
-        .schema()
-        .indexes(table)
-        .await
-        .unwrap_or_else(|e| panic!("reflect: {e}"));
-    all.iter().any(|i| {
-        name.is_none_or(|n| i.name == n)
-            && (columns.is_empty() && name.is_some()
-                || i.columns
-                    .iter()
-                    .map(String::as_str)
-                    .eq(columns.iter().copied()))
-            && unique.is_none_or(|u| i.unique == u)
-    })
+    let schema = db.schema();
+    if name.is_none() && unique.is_none() {
+        schema.index_exists(table, columns).await
+    } else {
+        schema
+            .index_exists_with(table, columns, |i| {
+                name.is_none_or(|n| i.name == n) && unique.is_none_or(|u| i.unique == u)
+            })
+            .await
+    }
+    .unwrap_or_else(|e| panic!("index_exists: {e}"))
 }
 
 /// What `foreign_key_exists?(from, to_table, column:, primary_key:, name:)` asks.
@@ -102,30 +103,44 @@ pub struct FkWant<'a> {
     pub name: Option<&'a str>,
 }
 
-/// `connection.foreign_key_exists?(table, ..)`.
+/// `connection.foreign_key_exists?(table, ..)`: the ORM's own predicate for the options given.
 #[allow(
     clippy::missing_panics_doc,
     reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract"
 )]
 pub async fn foreign_key_exists(db: &impl Executor, table: &str, want: &FkWant<'_>) -> bool {
-    let keys: Vec<DbForeignKey> = db
-        .schema()
-        .foreign_keys(table)
-        .await
-        .unwrap_or_else(|e| panic!("reflect: {e}"));
-    keys.iter().any(|k| {
-        want.to_table.is_none_or(|t| k.to_table == t)
-            && want
-                .column
-                .is_none_or(|c| k.columns.iter().map(String::as_str).eq(c.iter().copied()))
-            && want.primary_key.is_none_or(|c| {
-                k.primary_keys
-                    .iter()
-                    .map(String::as_str)
-                    .eq(c.iter().copied())
-            })
-            && want.name.is_none_or(|n| k.name.as_deref() == Some(n))
-    })
+    let schema = db.schema();
+    match *want {
+        FkWant {
+            to_table: Some(to),
+            column: None,
+            primary_key: None,
+            name: None,
+        } => schema.foreign_key_exists(table, to).await,
+        FkWant {
+            to_table: None,
+            column: Some(&[column]),
+            primary_key: None,
+            name: None,
+        } => schema.foreign_key_exists_on(table, column).await,
+        FkWant {
+            to_table: None,
+            column: None,
+            primary_key: None,
+            name: Some(name),
+        } => schema.foreign_key_name_exists(table, name).await,
+        _ => {
+            schema
+                .foreign_key_exists_with(table, |k| {
+                    want.to_table.is_none_or(|t| k.to_table == t)
+                        && want.column.is_none_or(|c| k.columns == c)
+                        && want.primary_key.is_none_or(|c| k.primary_keys == c)
+                        && want.name.is_none_or(|n| k.name.as_deref() == Some(n))
+                })
+                .await
+        }
+    }
+    .unwrap_or_else(|e| panic!("foreign_key_exists: {e}"))
 }
 
 /// Rails' `Model.content_columns`: the columns that are not keys, the inheritance column or

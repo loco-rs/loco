@@ -1,6 +1,8 @@
 //! `binary_test.rb`. `test_unicode_input_casting` (a number assigned to a string column,
 //! `*_before_type_cast`) is assignment casting (R04).
+use loco_orm::types::{Attr, StringAttr};
 use loco_orm_conformance::models::Binary;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -73,32 +75,34 @@ fn encodings(keys: &[&str]) {
     }
 }
 
+/// `name_before_type_cast`.
+const NOT_KEPT: &str = "a typed record does not keep the value it was given before the cast";
+
 #[tokio::test]
 async fn binary__test_unicode_input_casting() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    // `Binary.new(name: 123, data: "text")`: `name` casts to "123"; the input stays 123.
-    let input = 123_i64;
+    // `Binary.new(name: 123, data: "text")`: `name` casts to "123".
+    let name = Attr::<StringAttr<{ usize::MAX }>>::cast(123_i64).unwrap();
     let draft = Binary::new()
-        .set(Binary::name, input.to_string())
+        .set(Binary::name, name.map(|name| name.0))
         .set(Binary::data, b"text".to_vec());
     check("L47", &draft.attribute(Binary::name));
-    check("L48", &input);
+    for key in ["L48", "L56", "L63"] {
+        unchecked(key, &["assert_equal"], NOT_KEPT);
+    }
     encodings(&["L49", "L50"]);
     let saved = draft
         .create()
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    // After `save!`, the attribute and its before-type-cast value are both the stored text.
     check("L55", &saved.name);
-    check("L56", &saved.name);
     encodings(&["L57", "L58"]);
     let found = Binary::find(saved.id)
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     check("L62", &found.name);
-    check("L63", &found.name);
     encodings(&["L64"]);
 }

@@ -1,7 +1,9 @@
 //! `base_test.rb` rows reopened in the sprint (XL, D3116).
 #![allow(non_snake_case)]
 
+use loco_orm::attributes::{AttributeTypes, Builder, ValueType};
 use loco_orm::reflect::Reflect;
+use loco_orm::types::AttributeInput;
 use loco_orm::NewRow;
 use loco_orm_conformance::ar::ds::DsPost;
 use loco_orm_conformance::oracle::{check_held, rails_skipped};
@@ -63,7 +65,8 @@ async fn base__test_sequence_name_with_abstract_class() {
         return;
     }
     let cx = Cx::new(&[]).await;
-    // `k.reset_sequence_name` reads the same sequence `k.sequence_name` did; the abstract parent adds nothing.
+    // A sequence name is read from the schema and kept nowhere: `reset_sequence_name` is to read it again. A model has no
+    // abstract parent here, so that one changes nothing is not checked.
     let reflect = cx.db().schema();
     let first = reflect.sequence_name::<Project>().await.unwrap();
     let again = reflect.sequence_name::<Project>().await.unwrap();
@@ -184,39 +187,35 @@ async fn base__test_column_types_on_queries_on_postgresql() {
 }
 
 /// `Class.new(ActiveRecord::Type::Value) { def cast(value) "t.lo" end }`.
-pub struct AlwaysTlo;
+#[derive(Debug)]
+struct AlwaysTlo;
 
-impl loco_orm::Codec for AlwaysTlo {
-    type Value = String;
-    fn dump(value: &String) -> Option<String> {
-        Some(value.clone())
+impl ValueType for AlwaysTlo {
+    fn cast(&self, _input: AttributeInput) -> loco_orm::Result<AttributeInput> {
+        Ok(AttributeInput::Text("t.lo".to_owned()))
     }
-    fn load(_text: Option<&str>) -> std::result::Result<String, String> {
-        Ok("t.lo".to_owned())
-    }
-}
-
-/// `Topic.instantiate(attrs, "author_name" => typecast.new)`: a row is given another type for a column by
-/// reading it into another model of the table.
-#[model(table_name = "topics")]
-pub struct TypecastTopic {
-    pub id: Id<TypecastTopic>,
-    pub author_name: Option<loco_orm::Coded<AlwaysTlo>>,
 }
 
 #[tokio::test]
 async fn base__test_column_types_typecast() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topic = loco_orm_conformance::models::Topic::first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let topic = Topic::first().on(&tx).await.unwrap().unwrap();
     check("L1667", &topic.author_name);
-    let topic = TypecastTopic::find(Id::new(topic.id.into_inner()))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1681", &topic.author_name.map(|name| name.0));
+    // `Topic.instantiate(attrs, types)`: the attributes of a record that is not a typed model, read back with the
+    // type the caller gives `author_name`.
+    let attrs = [
+        ("title", topic.title.clone()),
+        ("author_name", topic.author_name.clone()),
+    ];
+    let attrs = attrs.map(|(name, value)| {
+        let value = value.map_or(AttributeInput::Nil, AttributeInput::Text);
+        (name, value)
+    });
+    let types = AttributeTypes::new().with("author_name", AlwaysTlo);
+    let set = Builder::new(AttributeTypes::new()).build_from_database(attrs, &types);
+    match set.fetch_value("author_name").unwrap() {
+        AttributeInput::Text(name) => check("L1681", name.as_str()),
+        other => panic!("author_name: {other:?}"),
+    }
 }

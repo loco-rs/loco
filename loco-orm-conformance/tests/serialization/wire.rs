@@ -3,11 +3,19 @@
 use loco_orm::msgpack::wire::{
     MessagePackRecord, RailsYaml, EXT_BINARY, EXT_RECORD, EXT_TIME_OF_DAY,
 };
+use loco_orm::NewRow;
 use loco_orm_conformance::ar::assoc::xg::round_trip::Topic;
 use loco_orm_conformance::ar::assoc::xg::WireBinary;
 use loco_orm_conformance::oracle::{check_held, check_sequence_ids};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::record;
+
+/// `Topic` with a time-zone-aware `written_on`.
+#[model(table_name = "topics", wire)]
+struct ZonedTopic {
+    id: Id<ZonedTopic>,
+    written_on: Option<loco_orm::zone::Zoned>,
+}
 
 const FIXTURES: &[&str] = &["topics", "authors", "author_addresses", "posts"];
 
@@ -256,7 +264,8 @@ async fn message_pack__test_roundtrips_record_and_cached_associations() {
     check("L38", &same.then_some(sql.statements.len()));
 }
 
-/// `create_author!` on a new post saves the post, so `new_record?` is false on both sides.
+/// `create_author!` on a new post saves the author alone, so Rails packs a post that is new. `MessagePackRecord` takes
+/// stored records only: the post is stored here, and that a new one stays new is not checked.
 #[tokio::test]
 async fn message_pack__test_roundtrips_new_record_status() {
     let cx = Cx::new(FIXTURES).await;
@@ -308,27 +317,31 @@ async fn attribute_methods__test_should_unserialize_attributes_for_frozen_record
 
 #[tokio::test]
 async fn attribute_methods__test_yaml_dumping_a_record_with_time_zone_aware_attribute() {
-    let _cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(FIXTURES).await;
     let pacific = loco_orm::zone::TimeZone::named("Pacific Time (US & Canada)").unwrap();
     loco_orm::zone::with_zone(pacific, async {
-        // `Topic.new(id: 1)`: an unsaved record is its column values.
-        let record = Topic::new()
-            .set(Topic::id, Id::new(1))
+        let written_on = loco_orm::zone::Zoned::cast("Jan 01 00:00:00 2014").unwrap();
+        let record = ZonedTopic::new()
+            .set(ZonedTopic::id, Id::new(1))
+            .set(ZonedTopic::written_on, written_on);
+        let record = record.unsaved(cx.db()).await.unwrap();
+        let payload = RailsYaml::dump_unsaved(&record).unwrap();
+        let loaded = RailsYaml::load_unsaved::<ZonedTopic>(&payload).unwrap();
+        let of = |topic: &loco_orm::write::Unsaved<ZonedTopic>| {
+            let written_on = topic.get(ZonedTopic::written_on);
+            (topic.get(ZonedTopic::id), written_on.map(|t| t.0))
+        };
+        // The record as Rails shows it, with the columns `ZonedTopic` leaves out. Rails' `Topic` had its column types from
+        // before the zone was set, so its `written_on` is the wall time.
+        let (id, written_on) = of(&loaded);
+        let shown = Topic::new()
             .set(
-                Topic::written_on,
-                chrono::NaiveDate::from_ymd_opt(2014, 1, 1)
-                    .unwrap()
-                    .and_hms_opt(0, 0, 0)
-                    .unwrap(),
+                Topic::id,
+                id.map_or_else(|| Id::new(0), |id| Id::new(id.into_inner())),
             )
-            .attribute_binds();
-        let payload = RailsYaml::dump_binds::<Topic>(&record, true).unwrap();
-        let loaded = RailsYaml::load_binds::<Topic>(&payload).unwrap();
-        let of = loco_orm_conformance::ser::record_of::<Topic>;
-        check(
-            "L901",
-            &(of(loaded.clone()) == of(record)).then(|| of(loaded)),
-        );
+            .set(Topic::written_on, written_on.map(|t| t.time()));
+        let shown = loco_orm_conformance::ser::record_of::<Topic>(shown.attribute_binds());
+        check("L901", &(of(&loaded) == of(&record)).then_some(shown));
     })
     .await;
 }
@@ -443,8 +456,9 @@ async fn yaml_serialization__test_types_of_virtual_columns_are_not_changed_on_ro
     use loco_orm_conformance::ar::assoc::sr::{SrAuthor, SrPost};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Author.select("authors.*, count(posts.id) as posts_count").joins(:posts).group("authors.id").first`: the
-    // grouped row carries the count beside the author's columns.
+    // `Author.select("authors.*, count(posts.id) as posts_count").joins(:posts).group("authors.id").first`: Rails' record
+    // carries the count as an attribute. A model has no such attribute: the row is a tuple, and it is that which goes
+    // through YAML, not a record.
     let rows = SrAuthor::query()
         .joins(SrAuthor::posts)
         .group(SrAuthor::id)
@@ -462,28 +476,40 @@ async fn yaml_serialization__test_types_of_virtual_columns_are_not_changed_on_ro
     check("L90", &dumped.2);
 }
 
-#[tokio::test]
+/// `Topic` before `serialize :group`.
+#[model(table_name = "topics")]
+struct PlainGroupTopic {
+    id: Id<PlainGroupTopic>,
+    #[column(name = "group")]
+    group_: Option<String>,
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn serialized_attribute__test_serialized_attribute_works_under_concurrent_initial_access() {
     use loco_orm_conformance::ar::assoc::xg::GroupTopic;
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let topic = GroupTopic::new()
-        .set(GroupTopic::group_, Coded(serde_json::json!(1)))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    // Four readers at once: each one decodes the column the same way.
-    let read = || async {
-        topic
-            .clone()
-            .reload()
-            .on(&tx)
-            .await
-            .unwrap()
-            .group_
-            .map(|g| g.0)
-    };
-    let (a, b, c, d) = tokio::join!(read(), read(), read(), read());
-    check("L592", &vec![a, b, c, d]);
+    // Committed, so that every thread reads it.
+    let mut m = loco_orm_conformance::mig::Mig::new().await;
+    m.apply(|s| {
+        s.create_table("topics", |t| {
+            t.id();
+            t.string("group").null();
+        });
+    })
+    .await
+    .unwrap();
+    // `topic.update group: "1"`, before `group` is a serialized attribute.
+    let topic = PlainGroupTopic::new().set(PlainGroupTopic::group_, "1".to_owned());
+    let id = topic.create().on(m.db()).await.unwrap().id.into_inner();
+    let threads = [(); 4].map(|()| {
+        let db = m.db().clone();
+        tokio::spawn(async move {
+            let topic = GroupTopic::find(Id::new(id)).on(&db).await.unwrap();
+            topic.group_.map(|group| group.0)
+        })
+    });
+    let mut read = Vec::new();
+    for thread in threads {
+        read.push(thread.await.unwrap());
+    }
+    check("L592", &read);
 }

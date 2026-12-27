@@ -87,12 +87,20 @@ async fn adapters__sqlite3__sqlite_rake__test_checks_db_dir_is_absolute() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let root = scratch("abs");
-    let c = config("db_create.sqlite3", &root);
-    // A relative name is placed under the root; an absolute one is used as given.
+    // Whether the name is absolute decides which file goes: a relative one is under the root.
+    let (root, other) = (scratch("abs"), scratch("abs_other"));
+    for dir in [&root, &other] {
+        std::fs::write(dir.join("db_create.sqlite3"), b"").unwrap();
+    }
+    let given = other.join("db_create.sqlite3");
+    let absolute = DbConfig::primary(&format!("sqlite://{}", given.display())).root(&root);
+    DatabaseTasks::drop_reported(&absolute).await.unwrap();
+    let absolute = !given.exists() && root.join("db_create.sqlite3").exists();
+    let relative = config("db_create.sqlite3", &root);
+    DatabaseTasks::drop_reported(&relative).await.unwrap();
     check(
         "L95",
-        &(c.sqlite_path().as_deref() == Some(root.join("db_create.sqlite3").as_path())),
+        &(absolute && !root.join("db_create.sqlite3").exists()),
     );
 }
 
@@ -128,12 +136,13 @@ async fn adapters__sqlite3__sqlite_rake__test_generates_absolute_path_with_given
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let c = DbConfig::primary("sqlite://db_create.sqlite3").root("/rails/root");
-    check(
-        "L109",
-        &(c.sqlite_path().as_deref()
-            == Some(std::path::Path::new("/rails/root/db_create.sqlite3"))),
-    );
+    let root = scratch("joined");
+    let (joined, beside) = (root.join("db_create.sqlite3"), root.join("other.sqlite3"));
+    std::fs::write(&joined, b"").unwrap();
+    std::fs::write(&beside, b"").unwrap();
+    let config = config("db_create.sqlite3", &root);
+    DatabaseTasks::drop_reported(&config).await.unwrap();
+    check("L109", &(!joined.exists() && beside.exists()));
 }
 
 #[tokio::test]
@@ -227,6 +236,12 @@ async fn adapters__sqlite3__sqlite_rake__test_structure_dump_with_ignore_tables(
     let _cx = Cx::new(&[]).await;
     let dir = scratch("dumpignore");
     let (url, out) = two_tables(&dir).await;
+    let db = Db::connect(&url).await.unwrap();
+    for table in ["prefix_foo", "ignored_foo"] {
+        let create = format!("CREATE TABLE {table}(id INTEGER)");
+        raw::execute(&create).run().on(&db).await.unwrap();
+    }
+    db.close().await;
     let options = StructureDump {
         ignore_tables: vec![
             IgnoreTable::Prefix("prefix_".into()),
@@ -321,8 +336,8 @@ async fn adapters__sqlite3__sqlite_rake__test_db_create_establishes_a_connection
     let root = scratch("create_connects");
     let cfg = config("db_create.sqlite3", &root);
     DatabaseTasks::create_reported(&cfg).await.unwrap();
-    // Rails records the configuration `establish_connection` was handed: the adapter and the database.
-    // The connection made the file, under the name the configuration gives.
+    // Rails records the configuration `establish_connection` was handed: the adapter and the database. The task keeps no
+    // connection here, so what is read is what its own left behind: a SQLite file under the name the configuration gives.
     let made: Vec<_> = std::fs::read_dir(&root)
         .unwrap()
         .map(|entry| entry.unwrap().file_name())

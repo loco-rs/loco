@@ -1,6 +1,8 @@
 //! `asynchronous_queries_test.rb` (D2630): `load_async` on a pool that can run statements concurrently, and the
 //! async query executor configuration (`pool_settings::AsyncExecutors`).
-use loco_orm::pool_settings::{AsyncExecutors, AsyncQueryExecutor, PoolSettings, ThreadPool};
+use loco_orm::pool_settings::{
+    AsyncExecutors, AsyncQueryExecutor, FallbackPolicy, PoolSettings, ThreadPool,
+};
 use loco_orm::{Base, Cached};
 use loco_orm::{Db, Registry, ShardKey};
 use loco_orm_conformance::mig::Sym;
@@ -72,7 +74,9 @@ async fn asynchronous_queries__test_async_query_foreground_fallback() {
     let cx = Cx::isolated_file(&["posts"]).await;
     let db = cx.db();
     let seen = watch(db, "does_not_exists");
-    // No executor takes the query (`schedule_query` stubbed out): it runs in the foreground.
+    // No executor takes the query (`schedule_query` stubbed out), so Rails runs it when the result is read and reports
+    // it as not asynchronous. A `load_async` that cannot run in the background is read the same way here, but its
+    // event still says `is_async()`. What is checked is `load_now`, the call that runs in the foreground from the start.
     let loaded = MissingTable::query().load_now().on(db).await;
     check("L63", &loaded.map(|_| true));
     let seen = *seen.lock().unwrap();
@@ -119,7 +123,9 @@ fn shape(pool: &ThreadPool) -> (i64, i64, i64, Sym) {
         i64::from(pool.min_length),
         i64::from(pool.max_length),
         i64::from(pool.max_queue),
-        Sym::new("caller_runs"),
+        Sym::new(match pool.fallback_policy {
+            FallbackPolicy::CallerRuns => "caller_runs",
+        }),
     )
 }
 

@@ -418,6 +418,15 @@ struct TestRecord {
     id: Id<TestRecord>,
 }
 
+/// `ActiveRecord::Base.remove_connection` of the base `TestRecord` was connected through.
+fn removed(cx: &Cx) -> loco_orm::Registry {
+    let shard = loco_orm::ShardKey::DEFAULT;
+    let base = <TestRecord as loco_orm::Model>::DATABASE;
+    let reg = loco_orm::Registry::new().connect(base, shard, cx.db().clone());
+    TestRecord::routed(&reg, &loco_orm::Scope::new()).unwrap();
+    reg.remove_connection_pool(base, shard)
+}
+
 /// `TestRecord.find(1)` on the database the model is routed to.
 async fn find_test_record(reg: &loco_orm::Registry) -> loco_orm::Result<()> {
     let db = TestRecord::routed(reg, &loco_orm::Scope::new())?;
@@ -435,9 +444,8 @@ async fn unconnected__test_connection_no_longer_established() {
     if rails_skipped() {
         return;
     }
-    let _cx = Cx::new(&[]).await;
-    // `ActiveRecord::Base.remove_connection`: the registry has no pool for the model's base.
-    let reg = loco_orm::Registry::new();
+    let cx = Cx::new(&[]).await;
+    let reg = removed(&cx);
     check_err("L26", &find_test_record(&reg).await);
     check_err("L30", &save_test_record(&reg).await);
 }
@@ -447,8 +455,8 @@ async fn unconnected__test_error_message_when_connection_not_established() {
     if rails_skipped() {
         return;
     }
-    let _cx = Cx::new(&[]).await;
-    let error = find_test_record(&loco_orm::Registry::new()).await;
+    let cx = Cx::new(&[]).await;
+    let error = find_test_record(&removed(&cx)).await;
     check_err("L36", &error);
     check("L40", &error.unwrap_err().to_string());
 }

@@ -152,21 +152,36 @@ fn approved_after(values: &[&str]) -> Vec<bool> {
 
 #[tokio::test]
 async fn attribute_methods__test_read_attribute_when_false() {
-    let _cx = Cx::new(FIXTURES).await;
-    // `topic.approved = false; ... = "false"`, each read through `approved?`.
-    let t = AtTopic::new().set(AtTopic::approved, false);
-    check("L484", &t.predicate(AtTopic::approved));
-    let t = AtTopic::new().set(AtTopic::approved, cast::boolean("false"));
-    check("L486", &t.predicate(AtTopic::approved));
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = AtTopic::find(Id::new(1)).on(&tx).await.unwrap();
+    let change = topic.change().set(AtTopic::approved, false);
+    check(
+        "L484",
+        &change.unsaved().unwrap().predicate(AtTopic::approved),
+    );
+    let change = change.set(AtTopic::approved, cast::boolean("false"));
+    check(
+        "L486",
+        &change.unsaved().unwrap().predicate(AtTopic::approved),
+    );
 }
 
 #[tokio::test]
 async fn attribute_methods__test_read_attribute_when_true() {
-    let _cx = Cx::new(FIXTURES).await;
-    let t = AtTopic::new().set(AtTopic::approved, true);
-    check("L492", &t.predicate(AtTopic::approved));
-    let t = AtTopic::new().set(AtTopic::approved, cast::boolean("true"));
-    check("L494", &t.predicate(AtTopic::approved));
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = AtTopic::find(Id::new(1)).on(&tx).await.unwrap();
+    let change = topic.change().set(AtTopic::approved, true);
+    check(
+        "L492",
+        &change.unsaved().unwrap().predicate(AtTopic::approved),
+    );
+    let change = change.set(AtTopic::approved, cast::boolean("true"));
+    check(
+        "L494",
+        &change.unsaved().unwrap().predicate(AtTopic::approved),
+    );
 }
 
 #[tokio::test]

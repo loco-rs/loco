@@ -396,10 +396,13 @@ async fn migration__check_constraint__test_validated_check_constraint_exists() {
     }
     // `check_constraint_exists?(.., name:, validate: true)`.
     async fn validated_exists(m: &Mig) -> bool {
-        reflected(m, "trades")
+        let schema = m.db().schema();
+        let exists = schema.check_constraint_exists_with("trades", |c| {
+            c.name.as_deref() == Some("quantity_check") && c.validated
+        });
+        exists
             .await
-            .iter()
-            .any(|c| c.name.as_deref() == Some("quantity_check") && c.validated)
+            .unwrap_or_else(|e| panic!("check_constraint_exists_with: {e}"))
     }
     let mut m = setup().await;
     m.apply(|s| s.add_check_constraint_not_valid("trades", "quantity_check", "quantity > 0"))

@@ -801,8 +801,8 @@ async fn enum__test_enums_are_distinct_per_class() {
 async fn enum__test_enums_are_inheritable() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Class.new(Book)` inherits Book's enum; the subclass with its own `enum :status`
-    // overrides it. Both read and write the one `books` table.
+    // `Class.new(Book)` has Book's enum and the subclass with its own `enum :status` overrides it. A model names the enum
+    // of its own field: `EBook` stands for the first and `Klass2` for the second, and inheriting is not checked.
     let book1 = EBook::filter(EBook::status.eq(BStatus::Proposed))
         .create(EBook::new())
         .on(&tx)
@@ -1035,29 +1035,45 @@ async fn enum__test_overloaded_default_by_default() {
     );
 }
 
-/// `Book.type_for_attribute(col).type`: the symbol of the column's database type.
-async fn column_type(cx: &Cx, column: &str) -> loco_orm_conformance::mig::Sym {
-    use loco_orm::reflect::Reflect;
-    let col = cx
-        .db()
-        .schema()
-        .column("books", column)
-        .await
-        .unwrap()
-        .unwrap_or_else(|| panic!("no column {column}"));
-    loco_orm_conformance::mig::Sym::new(loco_orm_conformance::ar::assoc::s2::rails_type(col.ty))
+/// `type_for_attribute(..).type`: the symbol of what an enum is stored as.
+fn stored_as<E: loco_orm::types::SqlType>() -> loco_orm_conformance::mig::Sym {
+    use loco_orm::types::LogicalType;
+    loco_orm_conformance::mig::Sym::new(match E::LOGICAL {
+        LogicalType::SmallInt | LogicalType::Integer | LogicalType::BigInt => "integer",
+        LogicalType::Text => "string",
+        _ => "other",
+    })
+}
+
+/// The type of a column's attribute.
+fn type_of<C: loco_orm::Column>(_column: C) -> loco_orm_conformance::mig::Sym {
+    stored_as::<C::Type>()
+}
+
+/// `attribute :my_genre, :integer; enum :my_genre, [:adventure, :comic]`: `my_genre` is no column.
+#[db_enum(int)]
+pub enum MyGenre {
+    Adventure = 0,
+    Comic = 1,
+}
+
+#[model(table_name = "books")]
+pub struct GenreBook {
+    pub id: Id<GenreBook, i32>,
+    #[transient]
+    pub my_genre: Option<MyGenre>,
 }
 
 #[tokio::test]
 async fn enum__test_data_type_of_enum_type() {
-    let cx = Cx::new(FIXTURES).await;
-    check("L829", &column_type(&cx, "status").await);
+    let _cx = Cx::new(FIXTURES).await;
+    check("L829", &type_of(EBook::status));
 }
 
 #[tokio::test]
 async fn enum__test_supports_attributes_declared_with_a_explicit_type() {
-    let cx = Cx::new(FIXTURES).await;
-    check("L1154", &column_type(&cx, "language").await);
+    let _cx = Cx::new(FIXTURES).await;
+    check("L1154", &type_of(GenreBook::my_genre));
 }
 
 #[tokio::test]

@@ -161,6 +161,21 @@ async fn fixtures__test_resolves_belongs_to_symbols() {
     check("L1402", &parrot);
 }
 
+/// `Computer` with the `belongs_to :developer, foreign_key: "developer"` of Rails. A relation and a field cannot share a
+/// name, so it is `owner`; `developer:` in the YAML is the column.
+#[model(table_name = "computers")]
+#[belongs_to(owner: Developer, foreign_key = developer)]
+pub struct OwnedComputer {
+    pub id: Id<OwnedComputer>,
+    pub system: Option<String>,
+    pub developer: Id<Developer>,
+    #[column(name = "extendedWarranty")]
+    pub extended_warranty: i64,
+    pub timezone: Option<i64>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
 #[tokio::test]
 async fn fixtures__test_ignores_belongs_to_symbols_if_association_and_foreign_key_are_named_the_same(
 ) {
@@ -170,14 +185,13 @@ async fn fixtures__test_ignores_belongs_to_symbols_if_association_and_foreign_ke
         .table_file::<Developer>(file("developers.yml"))
         .unwrap()
         .habtm(Developer::shared_computers)
-        .table_file::<Computer>(file("computers.yml"))
-        .unwrap();
+        .table_file::<OwnedComputer>(file("computers.yml"))
+        .unwrap()
+        .refer(OwnedComputer::owner);
     fx.load().on(&tx).await.unwrap();
-    let workstation: Computer = fx.get("workstation").on(&tx).await.unwrap();
-    let developer = Developer::find(Id::new(workstation.developer))
-        .on(&tx)
-        .await
-        .unwrap();
+    let workstation: OwnedComputer = fx.get("workstation").on(&tx).await.unwrap();
+    let developer = workstation.related(OwnedComputer::owner).first();
+    let developer = developer.on(&tx).await.unwrap();
     check("L1406", &developer);
 }
 

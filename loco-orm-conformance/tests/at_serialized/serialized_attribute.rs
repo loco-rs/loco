@@ -8,10 +8,11 @@
 //! Rows where Rails recorded the opaque `MyObject` Struct can only skip.
 use loco_orm::raw;
 use loco_orm::types::Attr;
-use loco_orm::NewRow;
+use loco_orm::write::tracked::Tracked;
+use loco_orm::{zone, NewRow, Serializable};
 use loco_orm_conformance::ar::rq::expect_eq;
 use loco_orm_conformance::fixtures;
-use loco_orm_conformance::models::{Post, Topic};
+use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
@@ -128,17 +129,12 @@ async fn serialized_attribute__test_serialized_attributes_from_database_on_subcl
 async fn serialized_attribute__test_serialized_json_attribute_returns_unserialized_value() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let my_post = Post::find(Id::new(fixtures::posts::WELCOME))
+    let my_post = JsonPost::find(Id::new(fixtures::posts::WELCOME))
         .on(&tx)
         .await
         .unwrap();
-    // `coder: JSON` dumps the record's attributes.
-    let doc = json!({
-        "id": my_post.id.get(),
-        "author_id": my_post.author_id,
-        "title": my_post.title,
-        "body": my_post.body,
-    });
+    // `coder: JSON` dumps the record.
+    let doc = Serializable::new(&my_post).as_json().unwrap();
     let t = AnyTopic::new()
         .set(AnyTopic::content, Json(doc))
         .create()
@@ -173,14 +169,13 @@ async fn serialized_attribute__test_json_read_legacy_null() {
 async fn serialized_attribute__test_json_read_db_null() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let id = AnyTopic::new()
-        .set(AnyTopic::content, None::<Json<Value>>)
-        .create()
+    // `INSERT INTO topics (content) VALUES(NULL)`.
+    let (id,) = raw::query::<(i64,)>("INSERT INTO topics (content) VALUES (NULL) RETURNING id")
+        .one()
         .on(&tx)
         .await
-        .unwrap()
-        .id;
-    let t = AnyTopic::find(id).on(&tx).await.unwrap();
+        .unwrap();
+    let t = AnyTopic::find(Id::new(id)).on(&tx).await.unwrap();
     check("L149", &t.content);
 }
 
@@ -423,7 +418,8 @@ async fn serialized_attribute__test_where_by_serialized_attribute_with_hash_in_a
 async fn serialized_attribute__test_serialized_default_class() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = EmptyHashTopic::new().unsaved(&tx).await.unwrap();
+    let new = EmptyHashTopic::new();
+    let topic = new.clone().unsaved(&tx).await.unwrap();
     let content = topic.get(EmptyHashTopic::content);
     check("L271", &ruby_class(&content.ser()));
     // `read_attribute(:content)` is the value by the column's name.
@@ -435,9 +431,11 @@ async fn serialized_attribute__test_serialized_default_class() {
             _ => None,
         });
     check("L272", &ruby_class(&read.ser()));
+    // `topic.content["beer"] = ..`, then `topic.save`: a new record is its create shape, so the changed document is put
+    // back into the same one.
     let mut content = content.unwrap().0;
     content.insert("beer".to_owned(), json!("MadridRb"));
-    let saved = EmptyHashTopic::new()
+    let saved = new
         .set(EmptyHashTopic::content, Json(content))
         .create()
         .on(&tx)
@@ -516,29 +514,35 @@ async fn serialized_attribute__test_serialize_attribute_via_select_method_when_t
 {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `with_timezone_config aware_attributes: true` has no counterpart: no cast depends on it.
-    let topic = MyTopic::new()
-        .set(MyTopic::content, Json(mine()))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let selected = MyTopic::query()
-        .select(MyTopic::content)
-        .filter(MyTopic::id.eq(topic.id))
-        .one()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L325", &members(&selected));
-    let without = MyTopic::query()
-        .select_partial(MyTopic::id)
-        .filter(MyTopic::id.eq(topic.id))
-        .one()
-        .on(&tx)
-        .await
-        .unwrap();
-    check_err("L326", &without.get(MyTopic::content));
+    // `with_timezone_config aware_attributes: true`: the model has a time-zone-aware attribute.
+    zone::with_zone(zone::TimeZone::utc(), async {
+        let topic = ZonedMyTopic::new()
+            .set(ZonedMyTopic::content, Json(mine()))
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
+        let only = ZonedMyTopic::query().filter(ZonedMyTopic::id.eq(topic.id));
+        let selected = only
+            .clone()
+            .select_partial(ZonedMyTopic::content)
+            .one()
+            .on(&tx)
+            .await
+            .unwrap();
+        check(
+            "L325",
+            &members(&selected.get(ZonedMyTopic::content).unwrap()),
+        );
+        let without = only
+            .select_partial(ZonedMyTopic::id)
+            .one()
+            .on(&tx)
+            .await
+            .unwrap();
+        check_err("L326", &without.get(ZonedMyTopic::content));
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -650,15 +654,10 @@ async fn serialized_attribute__test_newly_emptied_serialized_hash_is_changed() {
         .on(&tx)
         .await
         .unwrap();
-    let mut content = topic.content.clone().map(|j| j.0).unwrap_or_default();
-    content.remove("things");
-    let topic = topic
-        .change()
-        .set(HashTopic::content, Serialized(content))
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
+    // `topic.content.delete("things"); topic.save!`: the save finds the document changed in place.
+    let mut topic = Tracked::new(topic);
+    topic.content.as_mut().unwrap().0.remove("things");
+    let topic = topic.change().update().on(&tx).await.unwrap();
     let topic = topic.reload().on(&tx).await.unwrap();
     check("L397", &topic.content);
 }
@@ -690,6 +689,7 @@ async fn serialized_attribute__test_is_not_changed_when_stored_blob() {
 
 #[tokio::test]
 async fn serialized_attribute__test_serialized_attribute_can_be_defined_in_abstract_classes() {
+    // Not shown: `serialize` declared in the abstract parent. A field, and so its type, is declared in the model itself.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let foo = hash_of([("foo", json!(1))]);
@@ -836,9 +836,9 @@ async fn serialized_attribute__test_serialized_attribute_on_alias_attribute_2() 
         .on(&tx)
         .await
         .unwrap();
-    check("L668", &topic.object);
+    check("L668", &topic.change().attribute(AliasHashTopic::object));
     let topic = topic.reload().on(&tx).await.unwrap();
-    check("L671", &topic.object);
+    check("L671", &topic.change().attribute(AliasHashTopic::object));
 }
 
 #[tokio::test]
@@ -872,29 +872,35 @@ async fn serialized_attribute__test_serialize_attribute_via_select_method_when_t
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let myobj = hash_of([("somevalue", json!("thevalue"))]);
-    let topic = HashTopic::new()
-        .set(HashTopic::content, Serialized(myobj))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let selected = HashTopic::query()
-        .select(HashTopic::content)
-        .filter(HashTopic::id.eq(topic.id))
-        .one()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L695", &selected);
-    let without = HashTopic::query()
-        .select_partial(HashTopic::id)
-        .filter(HashTopic::id.eq(topic.id))
-        .one()
-        .on(&tx)
-        .await
-        .unwrap();
-    check_err("L696", &without.get(HashTopic::content));
+    // `with_timezone_config aware_attributes: true`: the model has a time-zone-aware attribute.
+    zone::with_zone(zone::TimeZone::utc(), async {
+        let topic = ZonedHashTopic::new()
+            .set(
+                ZonedHashTopic::content,
+                Serialized(hash_of([("somevalue", json!("thevalue"))])),
+            )
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
+        let only = ZonedHashTopic::query().filter(ZonedHashTopic::id.eq(topic.id));
+        let selected = only
+            .clone()
+            .select_partial(ZonedHashTopic::content)
+            .one()
+            .on(&tx)
+            .await
+            .unwrap();
+        check("L695", &selected.get(ZonedHashTopic::content).unwrap());
+        let without = only
+            .select_partial(ZonedHashTopic::id)
+            .one()
+            .on(&tx)
+            .await
+            .unwrap();
+        check_err("L696", &without.get(ZonedHashTopic::content));
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -958,6 +964,8 @@ async fn serialized_attribute__test_decorated_type_with_type_for_attribute() {
         .on(&tx)
         .await
         .unwrap();
+    // Rails looks `:encrypted` up in its type registry and hands it the type of the column. A field has a Rust type, so
+    // both are written out: `Encrypted<JsonText>`.
     check("L516", &topic.content.map(|c| c.0));
 }
 
@@ -974,8 +982,9 @@ async fn serialized_attribute__test_decorated_type_with_decorator_block() {
         .on(&tx)
         .await
         .unwrap();
-    let found = EncryptedTopic::find(topic.id).on(&tx).await.unwrap();
-    check("L531", &found.content.map(|c| c.0));
+    // `decorate_attributes` puts `EncryptedType` around the type the column has; a field's type is written out, with the
+    // decorator around it: `Encrypted<JsonText>`.
+    check("L531", &topic.content.map(|c| c.0));
 }
 
 #[tokio::test]
@@ -983,14 +992,15 @@ async fn serialized_attribute__test_mutation_detection_does_not_double_serialize
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = LayeredTopic::new()
-        .set(LayeredTopic::content, Attr::<Layered>("bar".to_owned()))
+        .set(LayeredTopic::foo, Attr::<Layered>("bar".to_owned()))
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let held = topic.content.clone();
-    let change = topic.change().set(LayeredTopic::content, held);
-    check("L564", &!change.will_save_change_to(LayeredTopic::content));
+    let topic = Tracked::new(topic);
+    let read = topic.foo.as_ref().map(|foo| foo.0.as_str());
+    expect_eq("the attribute is read", &read, &Some("bar"));
+    check("L564", &!topic.changed());
 }
 
 #[tokio::test]
@@ -1186,12 +1196,12 @@ async fn serialized_attribute__test_serialized_attribute_calling_dup_method() {
 #[tokio::test]
 async fn serialized_attribute__test_serialize_does_not_eagerly_load_columns() {
     let _cx = Cx::new(FIXTURES).await;
-    // `Topic.serialize(:content)` is a declaration of the model's field type: loading the schema
-    // is not part of it, and building the typed write sends nothing.
-    let ((), sql) = capture(async {
-        let _ = MyTopic::new().set(MyTopic::content, Json(mine()));
-    })
-    .await;
+    // `Topic.serialize(:content)` is the type of a field. What the model knows of its columns comes from the declaration, so
+    // asking it sends nothing.
+    let (known, sql) =
+        capture(async { MyTopic::has_attribute("content") && !MyTopic::has_attribute("object") })
+            .await;
+    expect_eq("the model knows its columns", &known, &true);
     check("L37", &sql.statements.len());
 }
 
@@ -1199,17 +1209,23 @@ async fn serialized_attribute__test_serialize_does_not_eagerly_load_columns() {
 async fn serialized_attribute__test_serialized_attribute_on_alias_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `alias_attribute :object, :content; serialize :object, type: MyObject`: a field with another
-    // name than its column.
+    // `alias_attribute :object, :content; serialize :object, type: MyObject`: set and read through
+    // the alias.
     let topic = AliasObjectTopic::new()
         .set(AliasObjectTopic::object, Json(mine()))
         .create()
         .on(&tx)
         .await
         .unwrap();
-    check("L62", &as_struct(&Some(topic.object.clone())));
+    check(
+        "L62",
+        &as_struct(&topic.change().attribute(AliasObjectTopic::object)),
+    );
     let topic = topic.reload().on(&tx).await.unwrap();
-    check("L65", &as_struct(&Some(topic.object.clone())));
+    check(
+        "L65",
+        &as_struct(&topic.change().attribute(AliasObjectTopic::object)),
+    );
 }
 
 #[tokio::test]

@@ -1,6 +1,7 @@
 //! What the tasks that destroy a database look at first, and which databases they take.
 use std::path::Path;
 
+use loco_orm::migrate::reflect::Reflect;
 use loco_orm::migrate::{DatabaseTasks, DbConfig, EnvConfigs, Migrations, Migrator};
 use loco_orm::{Db, Error};
 
@@ -272,4 +273,38 @@ async fn a_configuration_opens_its_database() {
     assert!(dir.0.join("opened.db").metadata().unwrap().len() > 0);
     let missing = configs.connect("staging").await.err().unwrap();
     assert!(matches!(missing, Error::Configuration(_)), "{missing:?}");
+}
+
+/// `structure_dump`, `structure_load` and `charset_current` with no task registered.
+#[tokio::test]
+async fn the_built_in_tasks_dump_and_load_a_structure() {
+    let dir = File::new("tasks_structure");
+    let dir = dir.0.as_path();
+    let from = made_for(dir, "from", "test").await;
+    let to_url = format!("sqlite://{}/to.db", dir.display());
+    let to = DbConfig::named("to", &to_url);
+    DatabaseTasks::create(&to).await.unwrap();
+
+    let tasks = DatabaseTasks::new(dir);
+    let file = dir.join("structure.sql");
+    let file = file.to_str().unwrap();
+    tasks.structure_dump(&from, file, None).await.unwrap();
+    tasks.structure_load(&to, file, None).await.unwrap();
+
+    let configs = EnvConfigs::new().env("test", vec![from, to]);
+    let db = configs.connect("test").await.unwrap();
+    let tables = db.schema().tables().await.unwrap();
+    db.close().await;
+    assert!(tables.iter().any(|t| t == "schema_migrations"));
+    let db = Db::connect(&to_url).await.unwrap();
+    assert_eq!(db.schema().tables().await.unwrap(), tables);
+    db.close().await;
+
+    let charset = tasks.charset_current(&configs, "test", Some("to")).await;
+    assert_eq!(charset.unwrap(), "UTF-8");
+    let missing = tasks
+        .collation_current(&configs, "test", Some("other"))
+        .await;
+    let message = missing.unwrap_err().to_string();
+    assert!(message.contains("`test` environment has no database called `other`"));
 }

@@ -59,14 +59,20 @@ async fn enum__test_validation_with_validate_true_option() {
 
 #[tokio::test]
 async fn enum__test_validation_with_validate_hash_option() {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
-    let named = |n: &str| NilOkBook::new().set(NilOkBook::status, Status1::from_name(n));
-    check("L342", &named("proposed").validate().is_ok());
-    check("L345", &named("written").validate().is_ok());
-    check("L348", &NilOkBook::new().validate().is_ok());
-    // "unknown" is no variant: the cast has nothing to hand the column.
-    check("L351", &Status1::from_name("unknown").is_none());
+    let _cx = Cx::new(&[]).await;
+    // `klass.new(status: text).valid?`: a text that names no variant is the `inclusion` error of the column.
+    let valid = |text: Option<&str>| {
+        loco_orm::validate::enum_label::<Status1>(text).is_ok_and(|status| {
+            NilOkBook::new()
+                .set(NilOkBook::status, status)
+                .validate()
+                .is_ok()
+        })
+    };
+    check("L342", &valid(Some("proposed")));
+    check("L345", &valid(Some("written")));
+    check("L348", &valid(None));
+    check("L351", &!valid(Some("unknown")));
 }
 
 #[tokio::test]

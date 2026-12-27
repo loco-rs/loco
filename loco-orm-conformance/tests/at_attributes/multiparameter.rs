@@ -1,10 +1,13 @@
 //! `multiparameter_attributes_test.rb`: `topic.attributes = {"written_on(1i)" => "2004", ..}` (D2214). The assembly is
-//! `loco_orm::multiparameter`; a port assigns the pairs and checks the value that comes back.
-use chrono::{Datelike, Timelike};
+//! `loco_orm::multiparameter`, one attribute at a time; a port sets the value on the topic and reads the attribute.
+use chrono::{Datelike, NaiveDateTime, Timelike};
 use loco_orm::multiparameter::{self, Tz, Zone};
-use loco_orm::{DefaultTimezone, Error};
+use loco_orm::types::Attr;
+use loco_orm::zone::{with_zone, TimeZone, Zoned, ZonedTimeOfDayAttr};
+use loco_orm::{AggregateInfo, Composed, ComposedWrite, DefaultTimezone, Error, NewRow, Part};
+use loco_orm_conformance::ar::assoc::q3::Customer;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::oracle::{check_held, unchecked};
 use loco_orm_conformance::prelude::*;
 use std::ops::Not;
 
@@ -56,15 +59,7 @@ fn failed<T: std::fmt::Debug>(
     (r.map_err(multiparameter::Errors::into_error), attribute)
 }
 
-/// `assert_equal address, customer.address`: the class of the comparison, so an unequal pair is recorded as unequal.
-struct Same(bool);
-
-impl Ser for Same {
-    fn ser(&self) -> serde_json::Value {
-        serde_json::json!({ "__opaque": if self.0 { "Address" } else { "Unequal" } })
-    }
-}
-
+/// `Address` (`customer.rb`), whose parts can each be nil.
 #[derive(Debug, Clone, PartialEq)]
 struct Address {
     street: Option<String>,
@@ -72,13 +67,134 @@ struct Address {
     country: Option<String>,
 }
 
-fn address(values: Vec<Option<String>>) -> Address {
-    let mut it = values.into_iter();
-    Address {
-        street: it.next().flatten(),
-        city: it.next().flatten(),
-        country: it.next().flatten(),
+impl Composed<Customer> for Address {
+    fn matches(&self) -> Cond<Customer> {
+        Cond::all_of([
+            Customer::address_street.is_not_distinct_from(self.street.clone()),
+            Customer::address_city.is_not_distinct_from(self.city.clone()),
+            Customer::address_country.is_not_distinct_from(self.country.clone()),
+        ])
     }
+    fn blank() -> Cond<Customer> {
+        Cond::all_of([
+            Customer::address_street.is_null(),
+            Customer::address_city.is_null(),
+            Customer::address_country.is_null(),
+        ])
+    }
+    fn compose(row: &Customer) -> Option<Self> {
+        let address = Self {
+            street: row.address_street.clone(),
+            city: row.address_city.clone(),
+            country: row.address_country.clone(),
+        };
+        let blank = address.street.is_none() && address.city.is_none() && address.country.is_none();
+        (!blank).then_some(address)
+    }
+    fn aggregate() -> AggregateInfo {
+        AggregateInfo::new::<Customer, Self>("address")
+            .map(Customer::address_street, "street")
+            .map(Customer::address_city, "city")
+            .map(Customer::address_country, "country")
+            .allow_nil()
+    }
+}
+
+impl ComposedWrite<Customer> for Address {
+    fn decompose(&self) -> Vec<Part<Customer>> {
+        let street = self.street.clone().map_or_else(
+            || Part::null(Customer::address_street),
+            |v| Part::new(Customer::address_street, v),
+        );
+        let city = self.city.clone().map_or_else(
+            || Part::null(Customer::address_city),
+            |v| Part::new(Customer::address_city, v),
+        );
+        let country = self.country.clone().map_or_else(
+            || Part::null(Customer::address_country),
+            |v| Part::new(Customer::address_country, v),
+        );
+        vec![street, city, country]
+    }
+}
+
+/// `customer.attributes = pairs`, then the customer. Rails' is `Customer.new`; this one is stored, which an
+/// assignment does not see.
+async fn customer(tx: &Transaction<'_>, pairs: Pairs) -> Result<Customer, multiparameter::Errors> {
+    let customer = Customer::new().create().on(tx).await.expect("customer");
+    let Some(values) = multiparameter::assign_composed("address", pairs, 3)? else {
+        return Ok(customer);
+    };
+    let mut values = values.into_iter();
+    let address = Address {
+        street: values.next().flatten(),
+        city: values.next().flatten(),
+        country: values.next().flatten(),
+    };
+    let assigned = customer.change().compose(&address);
+    Ok(assigned.unsaved().expect("one record"))
+}
+
+type Pairs = Vec<(&'static str, &'static str)>;
+
+/// `Topic.find(1)`.
+async fn first(tx: &Transaction<'_>) -> Topic {
+    Topic::find(Id::new(1)).on(tx).await.expect("topic")
+}
+
+/// `topic.attributes = {"last_read(1i)" => ..}`, then the topic.
+async fn read_on(tx: &Transaction<'_>, day: [&'static str; 3]) -> Topic {
+    let last_read = multiparameter::assign_date("last_read", dated(day)).expect("assign");
+    let assigned = first(tx).await.change().set(Topic::last_read, last_read);
+    assigned.unsaved().expect("one record")
+}
+
+/// `topic.attributes = {"written_on(1i)" => ..}`, then the topic: the column keeps the UTC reading.
+async fn topic(
+    tx: &Transaction<'_>,
+    pairs: Pairs,
+    zone: Zone,
+) -> Result<Topic, multiparameter::Errors> {
+    let topic = first(tx).await;
+    let written_on = multiparameter::assign_datetime("written_on", pairs, zone)?;
+    let assigned = topic.change().set(
+        Topic::written_on,
+        written_on.map(|t| t.instant().naive_utc()),
+    );
+    Ok(assigned.unsaved().expect("one record"))
+}
+
+/// `topic.written_on` as the instant it is.
+fn instant(topic: &Topic) -> Option<Timestamp> {
+    topic.written_on.map(|t| t.and_utc())
+}
+
+/// `topics` under `time_zone_aware_attributes`: `written_on` is read in `Time.zone`.
+#[model(table_name = "topics")]
+struct AwareTopic {
+    id: Id<AwareTopic>,
+    written_on: Option<Zoned>,
+}
+
+/// `topic.attributes = pairs` on an aware topic, in the current zone.
+async fn aware(tx: &Transaction<'_>, pairs: Pairs) -> AwareTopic {
+    let topic = AwareTopic::find(Id::new(1)).on(tx).await.expect("topic");
+    let written_on = multiparameter::assign_datetime("written_on", pairs, Zone::Aware(pacific()));
+    let written_on = written_on.expect("assign").map(|t| t.instant().naive_utc());
+    let written_on = written_on.and_then(|t| Zoned::cast(t).expect("cast"));
+    let assigned = topic.change().set(AwareTopic::written_on, written_on);
+    assigned.unsaved().expect("one record")
+}
+
+/// `written_on` from its parts, a new topic's.
+fn plain(parts: &[&'static str]) -> Option<NaiveDateTime> {
+    let written_on = multiparameter::assign_datetime("written_on", written(parts), UTC);
+    written_on.expect("assign").map(|t| t.wall())
+}
+
+/// `Time.zone = -28800`.
+fn zone() -> TimeZone {
+    TimeZone::named("Pacific Time (US & Canada)").expect("zone")
 }
 
 /// The value object as Rails recorded it.
@@ -103,80 +219,71 @@ fn the_address() -> Address {
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_date() {
-    let _cx = Cx::new(&[]).await;
-    let last_read =
-        multiparameter::assign_date("last_read", dated(["2004", "6", "24"])).expect("assign");
-    check("L16", &last_read);
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    check("L16", &read_on(&tx, ["2004", "6", "24"]).await.last_read);
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_date_with_empty_year() {
-    let _cx = Cx::new(&[]).await;
-    let last_read =
-        multiparameter::assign_date("last_read", dated(["", "6", "24"])).expect("assign");
-    check("L23", &last_read);
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    check("L23", &read_on(&tx, ["", "6", "24"]).await.last_read);
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_date_with_empty_month() {
-    let _cx = Cx::new(&[]).await;
-    let last_read =
-        multiparameter::assign_date("last_read", dated(["2004", "", "24"])).expect("assign");
-    check("L30", &last_read);
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    check("L30", &read_on(&tx, ["2004", "", "24"]).await.last_read);
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_date_with_empty_day() {
-    let _cx = Cx::new(&[]).await;
-    let last_read =
-        multiparameter::assign_date("last_read", dated(["2004", "6", ""])).expect("assign");
-    check("L37", &last_read);
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    check("L37", &read_on(&tx, ["2004", "6", ""]).await.last_read);
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_date_with_empty_day_and_year()
 {
-    let _cx = Cx::new(&[]).await;
-    let last_read = multiparameter::assign_date("last_read", dated(["", "6", ""])).expect("assign");
-    check("L44", &last_read);
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    check("L44", &read_on(&tx, ["", "6", ""]).await.last_read);
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_date_with_empty_day_and_month(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let last_read =
-        multiparameter::assign_date("last_read", dated(["2004", "", ""])).expect("assign");
-    check("L51", &last_read);
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    check("L51", &read_on(&tx, ["2004", "", ""]).await.last_read);
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_date_with_empty_year_and_month(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let last_read =
-        multiparameter::assign_date("last_read", dated(["", "", "24"])).expect("assign");
-    check("L58", &last_read);
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    check("L58", &read_on(&tx, ["", "", "24"]).await.last_read);
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_date_with_all_empty() {
-    let _cx = Cx::new(&[]).await;
-    let last_read = multiparameter::assign_date("last_read", dated(["", "", ""])).expect("assign");
-    check("L65", &last_read);
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    check("L65", &read_on(&tx, ["", "", ""]).await.last_read);
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time() {
-    let _cx = Cx::new(&[]).await;
-    let written_on = multiparameter::assign_datetime(
-        "written_on",
-        written(&["2004", "6", "24", "16", "24", "00"]),
-        LOCAL,
-    )
-    .expect("assign")
-    .expect("a time");
-    check("L76", &written_on.instant());
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = topic(&tx, written(&["2004", "6", "24", "16", "24", "00"]), LOCAL)
+        .await
+        .expect("assign");
+    check("L76", &instant(&topic));
 }
 
 /// The pairs of the parts at positions 4..: for a test that names no date part.
@@ -196,12 +303,9 @@ fn written_keys(parts: &[&'static str]) -> Vec<(&'static str, &'static str)> {
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_no_date() {
-    let _cx = Cx::new(&[]).await;
-    let (result, attribute) = failed(multiparameter::assign_datetime(
-        "written_on",
-        written_keys(&["16", "24", "00"]),
-        UTC,
-    ));
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let (result, attribute) = failed(topic(&tx, written_keys(&["16", "24", "00"]), UTC).await);
     check_err("L81", &result);
     check("L88", &attribute.expect("an error"));
 }
@@ -209,41 +313,36 @@ async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_invalid_time_params(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let (result, attribute) = failed(multiparameter::assign_datetime(
-        "written_on",
-        written_keys(&["2004", "6", "24", "2004", "36", "64"]),
-        UTC,
-    ));
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let (result, attribute) = failed(
+        topic(
+            &tx,
+            written_keys(&["2004", "6", "24", "2004", "36", "64"]),
+            UTC,
+        )
+        .await,
+    );
     check_err("L92", &result);
     check("L100", &attribute.expect("an error"));
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_old_date() {
-    let _cx = Cx::new(&[]).await;
-    let written_on = multiparameter::assign_datetime(
-        "written_on",
-        written(&["1850", "6", "24", "16", "24", "00"]),
-        UTC,
-    )
-    .expect("assign")
-    .expect("a time");
-    check(
-        "L111",
-        &written_on.wall().format("%Y-%m-%d %H:%M:%S").to_string(),
-    );
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let parts = written(&["1850", "6", "24", "16", "24", "00"]);
+    let topic = topic(&tx, parts, UTC).await.expect("assign");
+    let text = topic.written_on.map(|t| t.format("%Y-%m-%d %H:%M:%S"));
+    check("L111", &text.map(|t| t.to_string()));
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_will_raise_on_big_time_if_missing_date_parts(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let (result, attribute) = failed(multiparameter::assign_datetime(
-        "written_on",
-        written_keys(&["16", "24"]),
-        UTC,
-    ));
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let (result, attribute) = failed(topic(&tx, written_keys(&["16", "24"]), UTC).await);
     check_err("L115", &result);
     check("L122", &attribute.expect("an error"));
 }
@@ -251,12 +350,9 @@ async fn multiparameter_attributes__test_multiparameter_attributes_on_time_will_
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_raise_on_small_time_if_missing_date_parts(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let (result, attribute) = failed(multiparameter::assign_datetime(
-        "written_on",
-        written_keys(&["16", "12", "02"]),
-        UTC,
-    ));
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let (result, attribute) = failed(topic(&tx, written_keys(&["16", "12", "02"]), UTC).await);
     check_err("L126", &result);
     check("L133", &attribute.expect("an error"));
 }
@@ -264,7 +360,8 @@ async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_will_ignore_hour_if_missing(
 ) {
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
     let pairs = vec![
         ("written_on(1i)", "2004"),
         ("written_on(2i)", "12"),
@@ -272,193 +369,177 @@ async fn multiparameter_attributes__test_multiparameter_attributes_on_time_will_
         ("written_on(5i)", "12"),
         ("written_on(6i)", "02"),
     ];
-    let written_on = multiparameter::assign_datetime("written_on", pairs, LOCAL)
-        .expect("assign")
-        .expect("a time");
-    check("L144", &written_on.instant());
+    let topic = topic(&tx, pairs, LOCAL).await.expect("assign");
+    check("L144", &instant(&topic));
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_will_ignore_hour_if_blank(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let written_on =
-        multiparameter::assign_datetime("written_on", written(&["", "", "", "", "12", "02"]), UTC)
-            .expect("assign");
-    check("L155", &written_on.map(|t| t.instant()));
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = topic(&tx, written(&["", "", "", "", "12", "02"]), UTC)
+        .await
+        .expect("assign");
+    check("L155", &instant(&topic));
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_will_ignore_date_if_empty(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let written_on =
-        multiparameter::assign_datetime("written_on", written(&["", "", "", "16", "24"]), UTC)
-            .expect("assign");
-    check("L165", &written_on.map(|t| t.instant()));
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = topic(&tx, written(&["", "", "", "16", "24"]), UTC)
+        .await
+        .expect("assign");
+    check("L165", &instant(&topic));
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_seconds_will_ignore_date_if_empty(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let written_on = multiparameter::assign_datetime(
-        "written_on",
-        written(&["", "", "", "16", "12", "02"]),
-        UTC,
-    )
-    .expect("assign");
-    check("L175", &written_on.map(|t| t.instant()));
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = topic(&tx, written(&["", "", "", "16", "12", "02"]), UTC)
+        .await
+        .expect("assign");
+    check("L175", &instant(&topic));
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_utc() {
-    let _cx = Cx::new(&[]).await;
-    let written_on = multiparameter::assign_datetime(
-        "written_on",
-        written(&["2004", "6", "24", "16", "24", "00"]),
-        UTC,
-    )
-    .expect("assign")
-    .expect("a time");
-    check("L186", &written_on.instant());
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = topic(&tx, written(&["2004", "6", "24", "16", "24", "00"]), UTC)
+        .await
+        .expect("assign");
+    check("L186", &instant(&topic));
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_time_zone_aware_attributes(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let written_on = multiparameter::assign_datetime(
-        "written_on",
-        written(&["2004", "6", "24", "16", "24", "00"]),
-        Zone::Aware(pacific()),
-    )
-    .expect("assign")
-    .expect("a time");
-    check("L199", &written_on.instant());
-    check("L200", &written_on.wall().and_utc());
-    check_held(
-        "L201",
-        &["assert_equal"],
-        written_on.time_zone() == Some(pacific()),
-    );
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    with_zone(zone(), async {
+        let parts = written(&["2004", "6", "24", "16", "24", "00"]);
+        let written_on = aware(&tx, parts).await.written_on.expect("a time").0;
+        check("L199", &written_on.utc());
+        check("L200", &written_on.time().and_utc());
+        check_held("L201", &["assert_equal"], written_on.time_zone() == zone());
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_and_invalid_time_params(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let written_on = multiparameter::assign_datetime(
-        "written_on",
-        vec![
-            ("written_on(1i)", "2004"),
-            ("written_on(2i)", ""),
-            ("written_on(3i)", ""),
-        ],
-        Zone::Aware(pacific()),
-    )
-    .expect("assign");
-    check("L215", &written_on.map(|t| t.instant()));
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    with_zone(zone(), async {
+        let parts = written(&["2004", "", ""]);
+        let written_on = aware(&tx, parts).await.written_on;
+        check("L215", &written_on.map(|t| t.0.utc()));
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_time_zone_aware_attributes_false(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let written_on = multiparameter::assign_datetime(
-        "written_on",
-        written(&["2004", "6", "24", "16", "24", "00"]),
-        LOCAL,
-    )
-    .expect("assign")
-    .expect("a time");
-    check("L229", &written_on.instant());
-    check("L230", &written_on.time_zone().is_none());
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    // `Time.zone` is set and the attribute is not aware of it: a `NaiveDateTime` column.
+    with_zone(zone(), async {
+        let parts = written(&["2004", "6", "24", "16", "24", "00"]);
+        let topic = topic(&tx, parts, LOCAL).await.expect("assign");
+        check("L229", &instant(&topic));
+    })
+    .await;
+    unchecked(
+        "L230",
+        &["refute_respond_to"],
+        "a `NaiveDateTime` has no `time_zone`: a call to it does not compile",
+    );
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_skip_time_zone_conversion_for_attributes(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let written_on = multiparameter::assign_datetime(
-        "written_on",
-        written(&["2004", "6", "24", "16", "24", "00"]),
-        UTC,
-    )
-    .expect("assign")
-    .expect("a time");
-    check("L244", &written_on.instant());
-    check("L245", &written_on.time_zone().is_none());
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    // A model says it per attribute: `Topic::written_on` is a plain column, `AwareTopic::written_on` a zoned one.
+    with_zone(zone(), async {
+        let parts = written(&["2004", "6", "24", "16", "24", "00"]);
+        let topic = topic(&tx, parts, UTC).await.expect("assign");
+        check("L244", &instant(&topic));
+    })
+    .await;
+    unchecked(
+        "L245",
+        &["refute_respond_to"],
+        "a `NaiveDateTime` has no `time_zone`: a call to it does not compile",
+    );
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_only_column_with_time_zone_aware_attributes_does_not_do_time_zone_conversion(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let pairs = vec![
-        ("bonus_time(1i)", "2000"),
-        ("bonus_time(2i)", "1"),
-        ("bonus_time(3i)", "1"),
-        ("bonus_time(4i)", "16"),
-        ("bonus_time(5i)", "24"),
-    ];
-    let bonus_time = multiparameter::assign_time("bonus_time", pairs, Zone::Aware(pacific()))
-        .expect("assign")
-        .expect("a time");
-    check("L261", &bonus_time.instant());
-    check("L262", &bonus_time.is_utc().not());
-    let blank = vec![
-        ("written_on(1i)", "2000"),
-        ("written_on(2i)", ""),
-        ("written_on(3i)", ""),
-        ("written_on(4i)", ""),
-        ("written_on(5i)", ""),
-    ];
-    let written_on = multiparameter::assign_datetime("written_on", blank, Zone::Aware(pacific()))
-        .expect("assign");
-    check("L269", &written_on.map(|t| t.instant()));
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    with_zone(zone(), async {
+        let pairs = vec![
+            ("bonus_time(1i)", "2000"),
+            ("bonus_time(2i)", "1"),
+            ("bonus_time(3i)", "1"),
+            ("bonus_time(4i)", "16"),
+            ("bonus_time(5i)", "24"),
+        ];
+        let bonus_time = multiparameter::assign_time("bonus_time", pairs, Zone::Aware(pacific()));
+        let bonus_time = bonus_time.expect("assign").map(|t| t.instant().naive_utc());
+        let bonus_time = bonus_time.and_then(|t| Attr::cast(t).expect("cast"));
+        // Read as it is assigned: a record keeps what the `time` column would, which has no date to carry the day
+        // that 16:24 in this zone reaches in UTC.
+        let bonus_time: Attr<ZonedTimeOfDayAttr> = bonus_time.expect("a time");
+        let bonus_time = bonus_time.0;
+        check("L261", &bonus_time.utc());
+        check("L262", &(bonus_time.offset_hours() != 0));
+        let topic = aware(&tx, written(&["2000", "", "", "", ""])).await;
+        check("L269", &topic.written_on.map(|t| t.0.utc()));
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_setting_time_attribute() {
-    let _cx = Cx::new(&[]).await;
-    let bonus_time = multiparameter::assign_time(
-        "bonus_time",
-        vec![("bonus_time(4i)", "01"), ("bonus_time(5i)", "05")],
-        UTC,
-    )
-    .expect("assign")
-    .expect("a time")
-    .wall();
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let pairs = vec![("bonus_time(4i)", "01"), ("bonus_time(5i)", "05")];
+    let bonus_time = multiparameter::assign_time("bonus_time", pairs, UTC).expect("assign");
+    let topic = Topic::new().set(Topic::bonus_time, bonus_time.map(|t| t.wall().time()));
+    let topic = topic.unsaved(&tx).await.expect("new");
+    let bonus_time = topic.get(Topic::bonus_time).expect("a time");
     check("L277", &i64::from(bonus_time.hour()));
     check("L278", &i64::from(bonus_time.minute()));
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_empty_seconds() {
-    let _cx = Cx::new(&[]).await;
-    let written_on = multiparameter::assign_datetime(
-        "written_on",
-        written(&["2004", "6", "24", "16", "24", ""]),
-        LOCAL,
-    )
-    .expect("assign")
-    .expect("a time");
-    check("L289", &written_on.instant());
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = topic(&tx, written(&["2004", "6", "24", "16", "24", ""]), LOCAL)
+        .await
+        .expect("assign");
+    check("L289", &instant(&topic));
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_setting_date_attribute() {
-    let _cx = Cx::new(&[]).await;
-    let pairs = vec![
-        ("written_on(1i)", "1952"),
-        ("written_on(2i)", "3"),
-        ("written_on(3i)", "11"),
-    ];
-    let written_on = multiparameter::assign_datetime("written_on", pairs, UTC)
-        .expect("assign")
-        .expect("a time")
-        .wall();
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let new = Topic::new().set(Topic::written_on, plain(&["1952", "3", "11"]));
+    let topic = new.unsaved(&tx).await.expect("new");
+    let written_on = topic.get(Topic::written_on).expect("a time");
     check("L295", &i64::from(written_on.year()));
     check("L296", &i64::from(written_on.month()));
     check("L297", &i64::from(written_on.day()));
@@ -467,16 +548,16 @@ async fn multiparameter_attributes__test_multiparameter_attributes_setting_date_
 #[tokio::test]
 async fn multiparameter_attributes__test_create_with_multiparameter_attributes_setting_date_attribute(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let pairs = vec![
-        ("written_on(1i)", "1952"),
-        ("written_on(2i)", "3"),
-        ("written_on(3i)", "11"),
-    ];
-    let written_on = multiparameter::assign_datetime("written_on", pairs, UTC)
-        .expect("assign")
-        .expect("a time")
-        .wall();
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let new = Topic::new().set(Topic::written_on, plain(&["1952", "3", "11"]));
+    let topic = Topic::query()
+        .create_with(new)
+        .build(Topic::new())
+        .unsaved(&tx)
+        .await
+        .expect("new");
+    let written_on = topic.get(Topic::written_on).expect("a time");
     check("L302", &i64::from(written_on.year()));
     check("L303", &i64::from(written_on.month()));
     check("L304", &i64::from(written_on.day()));
@@ -485,18 +566,11 @@ async fn multiparameter_attributes__test_create_with_multiparameter_attributes_s
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_attributes_setting_date_and_time_attribute()
 {
-    let _cx = Cx::new(&[]).await;
-    let pairs = vec![
-        ("written_on(1i)", "1952"),
-        ("written_on(2i)", "3"),
-        ("written_on(3i)", "11"),
-        ("written_on(4i)", "13"),
-        ("written_on(5i)", "55"),
-    ];
-    let written_on = multiparameter::assign_datetime("written_on", pairs, UTC)
-        .expect("assign")
-        .expect("a time")
-        .wall();
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let new = Topic::new().set(Topic::written_on, plain(&["1952", "3", "11", "13", "55"]));
+    let topic = new.unsaved(&tx).await.expect("new");
+    let written_on = topic.get(Topic::written_on).expect("a time");
     check("L314", &i64::from(written_on.year()));
     check("L315", &i64::from(written_on.month()));
     check("L316", &i64::from(written_on.day()));
@@ -507,18 +581,16 @@ async fn multiparameter_attributes__test_multiparameter_attributes_setting_date_
 #[tokio::test]
 async fn multiparameter_attributes__test_create_with_multiparameter_attributes_setting_date_and_time_attribute(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let pairs = vec![
-        ("written_on(1i)", "1952"),
-        ("written_on(2i)", "3"),
-        ("written_on(3i)", "11"),
-        ("written_on(4i)", "13"),
-        ("written_on(5i)", "55"),
-    ];
-    let written_on = multiparameter::assign_datetime("written_on", pairs, UTC)
-        .expect("assign")
-        .expect("a time")
-        .wall();
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let new = Topic::new().set(Topic::written_on, plain(&["1952", "3", "11", "13", "55"]));
+    let topic = Topic::query()
+        .create_with(new)
+        .build(Topic::new())
+        .unsaved(&tx)
+        .await
+        .expect("new");
+    let written_on = topic.get(Topic::written_on).expect("a time");
     check("L328", &i64::from(written_on.year()));
     check("L329", &i64::from(written_on.month()));
     check("L330", &i64::from(written_on.day()));
@@ -540,19 +612,19 @@ async fn multiparameter_attributes__test_multiparameter_attributes_setting_time_
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregation() {
-    let _cx = Cx::new(&[]).await;
-    let values = multiparameter::assign_composed(
-        "address",
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let customer = customer(
+        &tx,
         vec![
             ("address(1)", "The Street"),
             ("address(2)", "The City"),
             ("address(3)", "The Country"),
         ],
-        3,
     )
-    .expect("assign")
-    .expect("values");
-    let address = address(values);
+    .await
+    .expect("assign");
+    let address = Address::compose(&customer).expect("an address");
     check(
         "L346",
         &(address == the_address()).then(|| address_object(&address)),
@@ -561,19 +633,19 @@ async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregatio
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregation_out_of_order() {
-    let _cx = Cx::new(&[]).await;
-    let values = multiparameter::assign_composed(
-        "address",
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let customer = customer(
+        &tx,
         vec![
             ("address(3)", "The Country"),
             ("address(2)", "The City"),
             ("address(1)", "The Street"),
         ],
-        3,
     )
-    .expect("assign")
-    .expect("values");
-    let address = address(values);
+    .await
+    .expect("assign");
+    let address = Address::compose(&customer).expect("an address");
     check(
         "L354",
         &(address == the_address()).then(|| address_object(&address)),
@@ -583,12 +655,15 @@ async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregatio
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregation_with_missing_values(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let (result, attribute) = failed(multiparameter::assign_composed(
-        "address",
-        vec![("address(2)", "The City"), ("address(3)", "The Country")],
-        3,
-    ));
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (result, attribute) = failed(
+        customer(
+            &tx,
+            vec![("address(2)", "The City"), ("address(3)", "The Country")],
+        )
+        .await,
+    );
     check_err("L358", &result);
     check("L364", &attribute.expect("an error"));
 }
@@ -596,34 +671,38 @@ async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregatio
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregation_with_blank_values(
 ) {
-    let _cx = Cx::new(&[]).await;
-    let values = multiparameter::assign_composed(
-        "address",
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let customer = customer(
+        &tx,
         vec![
             ("address(1)", ""),
             ("address(2)", "The City"),
             ("address(3)", "The Country"),
         ],
-        3,
     )
-    .expect("assign")
-    .expect("values");
-    check("L372", &address_object(&address(values)));
+    .await
+    .expect("assign");
+    let address = Address::compose(&customer).expect("an address");
+    check("L372", &address_object(&address));
 }
 
 #[tokio::test]
 async fn multiparameter_attributes__test_multiparameter_assignment_of_aggregation_with_large_index()
 {
-    let _cx = Cx::new(&[]).await;
-    let (result, attribute) = failed(multiparameter::assign_composed(
-        "address",
-        vec![
-            ("address(1)", "The Street"),
-            ("address(2)", "The City"),
-            ("address(3000)", "The Country"),
-        ],
-        3,
-    ));
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let (result, attribute) = failed(
+        customer(
+            &tx,
+            vec![
+                ("address(1)", "The Street"),
+                ("address(2)", "The City"),
+                ("address(3000)", "The Country"),
+            ],
+        )
+        .await,
+    );
     check_err("L376", &result);
     check("L383", &attribute.expect("an error"));
 }
@@ -639,40 +718,20 @@ async fn multiparameter_attributes__test_multiparameter_assigned_attributes_did_
     )
     .expect("assign")
     .expect("a time");
+    // A typed record does not keep where a value came from, so this asks the cast, not the topic.
     let cast =
         loco_orm::types::cast::Casted::assembled("1952-03-11 13:55:00", Some(written_on.wall()));
     check("L394", &!cast.came_from_user());
 }
 
-/// `assert_equal Time.zone, topic.written_on.time_zone`.
-struct ZoneIs(bool);
-
-impl Ser for ZoneIs {
-    fn ser(&self) -> serde_json::Value {
-        serde_json::json!({ "__opaque": if self.0 { "ActiveSupport::TimeZone" } else { "Unequal" } })
-    }
-}
-
 // ---- rows of other files that assign multiparameter attributes (base_test, type/time_test) ----
-
-/// `assert_instance_of ::Time, value`: the class the oracle records.
-struct TimeClass;
-
-impl Ser for TimeClass {
-    fn ser(&self) -> serde_json::Value {
-        serde_json::json!({ "__class": "Time" })
-    }
-}
 
 /// `Topic.new("written_on(4i)" => "16", ..)`: no date part, so one error on `written_on`.
 #[tokio::test]
 async fn base__test_initialize_with_invalid_attribute() {
-    let _cx = Cx::new(&[]).await;
-    let (result, attribute) = failed(multiparameter::assign_datetime(
-        "written_on",
-        written_keys(&["16", "24", "00"]),
-        UTC,
-    ));
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let (result, attribute) = failed(topic(&tx, written_keys(&["16", "24", "00"]), UTC).await);
     check_err("L362", &result);
     let errors =
         multiparameter::assign_datetime("written_on", written_keys(&["16", "24", "00"]), UTC)
@@ -714,18 +773,18 @@ async fn type__time__test_default_year_is_correct() {
     )
     .expect("assign")
     .expect("a time");
-    let time = stamp.wall().time();
-    check("L13", &stamp.wall());
-    check("L14", &TimeClass);
-    let saved = Topic::new()
-        .set(Topic::bonus_time, time)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
+    let new = || Topic::new().set(Topic::bonus_time, stamp.wall().time());
+    let topic = new().unsaved(&tx).await.unwrap();
+    check("L13", &topic.get(Topic::bonus_time));
+    for class in ["L14", "L19", "L24"] {
+        unchecked(
+            class,
+            &["assert_instance_of"],
+            "`bonus_time` is an `Option<NaiveTime>` by its type, before and after a save",
+        );
+    }
+    let saved = new().create().on(&tx).await.unwrap();
     check("L18", &saved.bonus_time);
-    check("L19", &TimeClass);
     let reloaded = Topic::find(saved.id).on(&tx).await.unwrap();
     check("L23", &reloaded.bonus_time);
-    check("L24", &TimeClass);
 }
