@@ -763,6 +763,8 @@ pub struct Hop {
     /// relation's key type, so a hop-by-hop preload decodes keys of tables it has no
     /// model for.
     pub key: Option<KeyFn>,
+    /// The association whose last link this is (the outermost: a `through` ends in its source's).
+    pub rel: Option<std::any::TypeId>,
 }
 
 /// The typed scope of a relation (`scope = |q| q.filter(..).order(..)`): a condition on
@@ -1087,12 +1089,17 @@ pub fn link_scope_ast<L: Relation>(owner: &L::Source) -> LinkScope {
     Some(crate::query::owner_scope_ast::<L>(owner))
 }
 
-/// `hops` with the relation's own key decoder on each link that names none.
+/// The links of `R` with its own key decoder on each that names none, and its name on the last.
 #[doc(hidden)]
 #[must_use]
-pub fn keyed_hops(mut hops: Vec<Hop>, key: KeyFn) -> Vec<Hop> {
+pub fn keyed_hops<R: Relation>(mut hops: Vec<Hop>, key: KeyFn) -> Vec<Hop> {
+    let own = std::any::TypeId::of::<R>();
     for hop in &mut hops {
         hop.key.get_or_insert(key);
+        hop.rel.get_or_insert(own);
+    }
+    if let Some(last) = hops.last_mut() {
+        last.rel = Some(own);
     }
     hops
 }
@@ -1564,57 +1571,32 @@ fn push_hops(
     // A table the chain reaches again (the source table, or one a join already brought in)
     // is read under an alias, one per extra visit. The target is the
     // table typed columns name, so it keeps its own name.
-    // The relation is already joined (Rails' JoinDependency merges `joins(:posts)` and
-    // `left_outer_joins(:posts)` into one join, and the inner one wins): every link is a join
-    // of the query with the same table and condition, read under whatever name it has (an
-    // alias an earlier call chose included). An eager load reads the target's columns by its
-    // own name, so it reuses only an unaliased join.
-    // A through chain whose first links an earlier call already joined shares them (Rails'
-    // JoinDependency merges the tree): only the links after that prefix are joined. Only a chain
-    // whose links carry scope joins shares a prefix: two unrelated relations over one table keep
-    // their own joins, which the table-name collisions rely on.
+    // Rails' `JoinDependency`: the same association from the same table is one join, and an outer join
+    // shares the links it passes with those of an earlier outer one; anything else reads its tables
+    // again, under an alias.
+    let start = from.unwrap_or_else(|| hops.first().map_or(ast.table, |hop| hop.from_table));
+    let path: Vec<std::any::TypeId> = hops.iter().filter_map(|hop| hop.rel).collect();
+    // An `eager_load` that has no name to give reads the target's columns by its table's own name.
+    let named = alias_target || target_alias.is_some();
     let mut skip = 0;
-    let mut resume = from.unwrap_or_else(|| hops.first().map_or(ast.table, |hop| hop.from_table));
-    {
-        let mut from_name = resume;
-        let mut found: Vec<usize> = Vec::new();
-        for hop in hops {
-            let at = ast.joins.iter().position(|j| {
-                j.table == hop.to_table
-                    && (alias_target || j.alias.is_none())
-                    && hop_join_on(hop, from_name, j.alias.unwrap_or(j.table))
-                        .is_some_and(|on| on == j.on)
-            });
-            let Some(at) = at else {
-                break;
-            };
-            found.push(at);
-            from_name = ast.joins[at].alias.unwrap_or(ast.joins[at].table);
+    let mut resume = start;
+    if let Some((at, joins)) = joined_links(ast, hops, start, &path, left, named) {
+        for &join in &joins {
+            let join = &mut ast.joins[join];
+            join.left &= left;
+            // Only `joins` and `left_joins` alias their target.
+            join.asked |= alias_target;
+            join.eager |= !alias_target;
         }
-        // A partial prefix is shared only where the link carries a scope that joins (the tree
-        // merge of `general_posts` and `general_categorizations`): two unrelated relations
-        // that happen to start with the same table read it twice, under an alias.
-        let shared = found.len() == hops.len()
-            || found
-                .iter()
-                .zip(hops)
-                .all(|(_, hop)| !hop.scope.joins.is_empty());
-        if !hops.is_empty() && !found.is_empty() && shared {
-            for &at in &found {
-                let join = &mut ast.joins[at];
-                join.left &= left;
-                // Only `joins` and `left_joins` alias their target.
-                join.asked |= alias_target;
-                join.eager |= !alias_target;
+        let last = &mut ast.joins[joins[at]];
+        resume = last.alias.unwrap_or(last.table);
+        if at + 1 == hops.len() {
+            if let Some(link) = &mut last.link {
+                link.target = true;
             }
-            if found.len() == hops.len() {
-                return ast.joins[found[found.len() - 1]]
-                    .alias
-                    .unwrap_or(hops[hops.len() - 1].to_table);
-            }
-            skip = found.len();
-            resume = from_name;
+            return resume;
         }
+        skip = at + 1;
     }
     let mut used: Vec<&'static str> = vec![ast.table];
     // The name the query reads its own table under (`from_alias`) is taken too.
@@ -1706,6 +1688,12 @@ fn push_hops(
             left,
             assoc: (hop_at + 1 == hops.len()).then(plural),
             alias: (name != hop.to_table).then_some(name),
+            link: path.get(..=hop_at).map(|path| crate::ast::JoinLink {
+                start,
+                path: path.to_vec(),
+                target: hop_at + 1 == hops.len(),
+                shared: left,
+            }),
             ..plain_join(hop.to_table, on)
         });
         if !hop.scope.joins.is_empty() {
@@ -1731,6 +1719,73 @@ fn push_hops(
         }
     }
     from_name
+}
+
+/// The joins `ast` has for the first links of `hops`, a relation read from `start` whose links belong to the
+/// associations of `path`: how far they go, and where each is. The whole relation is there when it was
+/// joined before; an outer join finds the longest part an outer one made, short of another
+/// association's target.
+fn joined_links(
+    ast: &SelectAst,
+    hops: &[Hop],
+    start: &'static str,
+    path: &[std::any::TypeId],
+    left: bool,
+    named: bool,
+) -> Option<(usize, Vec<usize>)> {
+    if path.len() != hops.len() || ast.joins.is_empty() {
+        return None;
+    }
+    let last = hops.len().checked_sub(1)?;
+    (0..hops.len()).rev().find_map(|at| {
+        ast.joins.iter().enumerate().find_map(|(index, join)| {
+            let link = join.link.as_ref()?;
+            let whole = at == last && link.target;
+            let usable = whole || (left && join.left && link.shared);
+            if !usable
+                || link.start != start
+                || link.path != path[..=at]
+                || (at == last && !named && join.alias.is_some())
+            {
+                return None;
+            }
+            links_to(ast, hops, start, path, at, index).map(|joins| (at, joins))
+        })
+    })
+}
+
+/// The joins that lead from `start` to `ast.joins[index]`, which is link `at` of `hops`.
+fn links_to(
+    ast: &SelectAst,
+    hops: &[Hop],
+    start: &'static str,
+    path: &[std::any::TypeId],
+    at: usize,
+    index: usize,
+) -> Option<Vec<usize>> {
+    let join = &ast.joins[index];
+    let reads = |from| {
+        hop_join_on(&hops[at], from, join.alias.unwrap_or(join.table))
+            .is_some_and(|on| on == join.on)
+    };
+    if at == 0 {
+        return reads(start).then(|| vec![index]);
+    }
+    ast.joins[..index]
+        .iter()
+        .enumerate()
+        .find_map(|(before, from)| {
+            let link = from.link.as_ref()?;
+            if link.start != start
+                || link.path != path[..at]
+                || !reads(from.alias.unwrap_or(from.table))
+            {
+                return None;
+            }
+            let mut joins = links_to(ast, hops, start, path, at - 1, before)?;
+            joins.push(index);
+            Some(joins)
+        })
 }
 
 /// The `ON` of `hop` with its source read as `from` and its target as `name`; a scope on a
@@ -3976,6 +4031,12 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// `from` is the name the table it starts from is read under.
     #[doc(hidden)]
     fn promote(&mut self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
+    /// Whether the query's own `joins` names the association this load came with `includes` for (Rails
+    /// `joined_includes_values`).
+    #[doc(hidden)]
+    fn joined_too(&self, _ast: &SelectAst) -> bool {
+        false
+    }
     /// Whether this load came with `includes`, which a query may read through a join.
     #[doc(hidden)]
     fn may_join(&self) -> bool {
@@ -4078,6 +4139,11 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     /// [`Load::promote`] for every load of the set.
     #[doc(hidden)]
     fn promote(&mut self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
+    /// [`Load::joined_too`] of any load of the set.
+    #[doc(hidden)]
+    fn joined_too(&self, _ast: &SelectAst) -> bool {
+        false
+    }
     /// [`Load::may_join`] of any load of the set.
     #[doc(hidden)]
     fn may_join(&self) -> bool {
@@ -4268,6 +4334,9 @@ where
     fn promote(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
         self.1.promote(ast, from);
         Load::promote(&mut self.0, ast, from);
+    }
+    fn joined_too(&self, ast: &SelectAst) -> bool {
+        self.0.joined_too(ast) || self.1.joined_too(ast)
     }
     fn may_join(&self) -> bool {
         self.0.may_join() || self.1.may_join()
@@ -4464,6 +4533,9 @@ where
     }
     fn promote(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
         self.0.promote(ast, from);
+    }
+    fn joined_too(&self, ast: &SelectAst) -> bool {
+        self.0.joined_too(ast)
     }
     fn load_rows<E: Executor>(
         &self,
@@ -5020,6 +5092,18 @@ where
                 self.eager_joins(ast, from);
             }
         }
+    }
+
+    fn joined_too(&self, ast: &SelectAst) -> bool {
+        let own = std::any::TypeId::of::<R>();
+        !self.separate
+            && ast.joins.iter().any(|join| {
+                join.asked
+                    && !join.left
+                    && join.link.as_ref().is_some_and(|link| {
+                        link.target && link.start == ast.table && link.path.last() == Some(&own)
+                    })
+            })
     }
 
     fn promote(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
@@ -6963,6 +7047,7 @@ fn morph_hop_of<S: Keyed, K: Keyed, P: MorphTo<K>>(_field: P) -> Hop {
     Hop {
         from_table: S::TABLE,
         key: None,
+        rel: None,
         from_col: S::KEY_COLUMN,
         to_table: table,
         model: Some(<P::Model as Model>::NAME),
@@ -7057,6 +7142,7 @@ pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
     let table = <P::Model as Model>::TABLE;
     Hop {
         from_table: table,
+        rel: None,
         // The text of a column of the target, whatever the key of the relation is.
         key: P::LINK_COLUMN.map(|_| decode_key::<String> as KeyFn),
         from_col: P::ID_COLUMN,
@@ -8093,6 +8179,7 @@ mod scope_join_tests {
             star: None,
             to_col: "shop_id",
             key: None,
+            rel: None,
             extra: None,
             scope: HopScope {
                 filter: Some(filter),
