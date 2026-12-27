@@ -3315,6 +3315,43 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_error_that_no_retry_can_help_fails_the_job_at_once() {
+        struct Refused;
+        impl crate::jobs::Job for Refused {
+            type Args = Json<()>;
+            async fn perform(_: &crate::app::AppContext, _: Json<()>) -> crate::Result<()> {
+                let refused = crate::bgworker::Permanent("answered 404".to_string());
+                Err(crate::Error::wrap(refused))
+            }
+        }
+
+        let (_tree, pool) = fresh_queue().await;
+        let id = enqueue(
+            &pool,
+            "Refused",
+            serde_json::json!(null),
+            Utc::now(),
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        let ctx = tests_cfg::app::get_app_context().await;
+        let mut registry = JobRegistry::new();
+        let run = crate::bgworker::erase_job::<Refused>(ctx, crate::bgworker::JobScope::default());
+        registry.insert_handler("Refused".to_string(), run).unwrap();
+        registry
+            .set_retry_policy("Refused".to_string(), retrying(5, Duration::ZERO))
+            .unwrap();
+
+        run_for(&registry, &pool, Duration::from_millis(1500)).await;
+
+        assert_eq!(get_job(&pool, &id).await.status, JobStatus::Failed);
+        assert_eq!(attempts(&pool, &id).await, 1);
+    }
+
+    #[tokio::test]
     async fn a_failing_job_runs_max_retries_more_times_then_fails() {
         let (_tree, pool) = fresh_queue().await;
         let id = enqueue(

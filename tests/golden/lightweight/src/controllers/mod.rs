@@ -2,5 +2,4 @@
 #![allow(clippy::missing_errors_doc)]
 
 pub mod home;
-
 pub mod pages;

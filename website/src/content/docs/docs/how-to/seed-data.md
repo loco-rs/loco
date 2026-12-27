@@ -73,7 +73,7 @@ $ cargo loco db seed -e test
 
 A second run without `--reset` fails, because the rows are already there. `cargo loco db prepare` loads `db/seeds` too, when the database had no tables before.
 
-The seeds of a new app are two users with a password anyone can read in the repository. Keep `db/seeds` off your production servers, or replace them.
+The seeds of a new app are two users with a password anyone can read in the repository, so its `seed` hook logs a warning and loads nothing in production. To seed data production needs, load it before that check, from a file of its own.
 
 ## 4. Dump existing data back to seed files
 

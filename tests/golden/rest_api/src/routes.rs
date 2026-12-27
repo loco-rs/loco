@@ -25,4 +25,7 @@ pub fn draw(routes: &mut RouteSet) {
             routes.resources(resources!(controllers::passwords, only: [update]).param("token"));
         });
     });
+    routes.allow_unauthenticated(|routes| {
+        routes.root(controllers::home::current);
+    });
 }

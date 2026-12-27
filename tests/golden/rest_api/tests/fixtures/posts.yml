@@ -1,0 +1,7 @@
+# Rows every test starts with: https://loco.rs/docs/how-to/model-tests
+one:
+  title: one
+  content: one
+two:
+  title: two
+  content: two

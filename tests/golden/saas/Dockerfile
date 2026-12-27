@@ -1,22 +1,28 @@
 # syntax=docker/dockerfile:1
-# The production image, a static binary on a small runtime:
+# The production image. Both stages are the same Debian: the binary needs the
+# glibc it was linked with, or a later one.
 #   docker build -t saas .
 
-FROM rust:1.98-alpine AS build
-RUN apk add --no-cache gcc musl-dev
+FROM rust:1.98-slim-trixie AS build
 WORKDIR /app
 COPY . .
+# The linker flag makes the binary smaller. It needs glibc 2.36, which this Debian has.
 # Templates and static files are compiled into the binary.
-RUN cargo build --release --bin saas-cli --features loco-rs/embedded-assets
+RUN cargo rustc --profile deploy --bin saas-cli --features loco-rs/embedded-assets -- -C link-arg=-Wl,-z,pack-relative-relocs
 
-FROM alpine:3.22
-RUN apk add --no-cache ca-certificates tzdata && \
-    adduser -D -u 1000 app
+FROM debian:trixie-slim
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates tzdata && \
+    rm -rf /var/lib/apt/lists/* && \
+    useradd --uid 1000 --create-home app
 WORKDIR /app
 ENV LOCO_ENV=production
+# glibc's allocator keeps more freed blocks for each thread, so that threads wait
+# less for each other. It costs about 1 MB.
+ENV GLIBC_TUNABLES=glibc.malloc.tcache_count=100
 # The database is a file: keep /app/storage on a volume.
 ENV DATABASE_URL="sqlite:///app/storage/production.sqlite?mode=rwc"
-COPY --from=build /app/target/release/saas-cli bin/saas-cli
+COPY --from=build /app/target/deploy/saas-cli bin/saas-cli
 COPY --chmod=755 bin/docker-entrypoint bin/docker-entrypoint
 COPY config config
 # Translations are read from disk.

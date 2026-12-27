@@ -186,7 +186,7 @@ ssh user@server 'cd /opt/myapp && LOCO_ENV=production ./myapp-cli start --all'
 
 ## 8. Migrate the database
 
-`LOCO_ACTOR=release myapp-cli db prepare --write` creates the database when it is missing, then runs the migrations. Several servers may run it at once: one migrates and the others wait. A database that had no tables yet also gets the seeds of `db/seeds`, when that folder is on the server. The seeds of a new app are two users with a password everyone can read in the repository, so do not copy that folder to production; the images above leave it out. The database role needs `CREATEDB` only when there is a database to create.
+`LOCO_ACTOR=release myapp-cli db prepare --write` creates the database when it is missing, then runs the migrations. Several servers may run it at once: one migrates and the others wait. A database that had no tables yet also gets the seeds of `db/seeds`, when that folder is on the server. The `seed` hook of a new app loads nothing in production, because its seeds are sample users with a password everyone can read in the repository. Keep that check for sample data when you change the hook. The images above leave the folder out. The database role needs `CREATEDB` only when there is a database to create.
 
 An app that starts with `auto_migrate: false` logs a warning that names the migrations its database lacks, and `doctor` fails on them.
 
@@ -195,6 +195,25 @@ While a new version is rolled out, the old one still runs against the migrated d
 - **Remove a column.** First deploy code that does not use it: take the field out of the struct, and add `#[model(ignored_columns = ["subtitle"])]`. A column that is `NOT NULL` without a default also needs a migration that allows `NULL`, or inserts fail. Then remove the column in the next deploy, together with `ignored_columns`.
 - **Rename a column or a table.** Add the new one, write to both, copy the old rows, read from the new one, and remove the old one in a later deploy.
 - **Add an index to a large table** on PostgreSQL with `.concurrently()`, in a migration of its own: `s.add_index("posts", ["author_id"]).concurrently();`. Writes go on while it is built.
+
+### Behind PgBouncer
+
+In session mode everything works. In transaction mode, each transaction may run on another server connection, so Loco needs PgBouncer 1.21 or later with these settings:
+
+```ini
+; pgbouncer.ini
+pool_mode = transaction
+max_prepared_statements = 200
+ignore_startup_parameters = extra_float_digits,options
+```
+
+- `max_prepared_statements` is needed for queries with values. Without it they fail with `prepared statement .. already exists`.
+- `ignore_startup_parameters` lets Loco connect, in session mode too. PgBouncer then drops the options Loco sends, such as `statement_timeout` and `lock_timeout`: set them for the database user, with `ALTER ROLE .. SET`.
+- **Do not set `query_log_request_id`.** It turns prepared statements off, and in transaction mode a query can then get the rows of another request. Loco logs a warning when it sees both. The same holds for `prepared_statements(false)` on a connection of your own.
+- Migrate with a `DATABASE_URL` that goes to the server directly, and set `DB_AUTO_MIGRATE=false` for the app. The lock that lets one instance migrate at a time does not work through transaction mode.
+- An advisory lock, `SET` and a temporary table outlive a transaction, so use them only inside one, or on a direct connection.
+- A request that is cut off does not cancel its running query on the server. On a direct connection it does.
+- The Postgres queue sends no notices through it. See [Choose a queue backend](/docs/how-to/choose-queue-backend).
 
 ## Verify
 

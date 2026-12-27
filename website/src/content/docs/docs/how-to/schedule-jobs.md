@@ -75,7 +75,7 @@ cargo loco scheduler --config config/scheduler.yaml --list
 LOCO_ENV=production cargo loco scheduler --list
 ```
 
-`--list` checks that the file can be read and that every task exists. It does not check the schedules: a schedule that cannot be parsed stops the scheduler when it starts.
+`--list` checks that the file can be read, that every task exists and that every schedule can be parsed. It fails and names the job otherwise, as starting the scheduler does. `cargo loco doctor` checks the same for the `scheduler:` block and `SCHEDULER_CONFIG`.
 
 With `--json`, the list is `{"ok": true, "jobs": [..]}`: each job with its `name`, `run`, `shell`, `schedule`, `run_on_start`, `tags` and `output`.
 

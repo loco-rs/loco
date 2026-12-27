@@ -114,6 +114,8 @@ pub enum Resource {
     Dotenv,
     /// Route conflicts (which stop the boot) and suspicious routes.
     Routes,
+    /// Scheduled jobs that keep the scheduler from starting.
+    Scheduler,
     /// A toolchain that links slowly on this platform.
     Linker,
     /// A bare `tokio::spawn` whose future reaches the ORM.
@@ -467,6 +469,10 @@ async fn run_all_in(
     checks.insert(Resource::Dotenv, check_dotenv(&dir, production));
     checks.insert(Resource::Routes, check_routes_of(hooks));
 
+    if let Some(check) = check_scheduler(hooks, app_context) {
+        checks.insert(Resource::Scheduler, check);
+    }
+
     if production {
         checks.insert(
             Resource::ProductionSafety,
@@ -488,6 +494,28 @@ async fn run_all_in(
     }
 
     Ok(checks)
+}
+
+/// Whether the scheduler would start; `None` when no job is scheduled.
+fn check_scheduler(
+    hooks: crate::app::object::AnyApp,
+    app_context: &crate::app::AppContext,
+) -> Option<Check> {
+    let scheduler = crate::boot::scheduler(hooks, app_context, None, None, None);
+    let checked = scheduler.and_then(|scheduler| Ok(scheduler.check_schedules()?));
+    match checked {
+        Err(Error::Scheduler(crate::scheduler::Error::Empty)) => None,
+        Ok(()) => Some(Check {
+            status: CheckStatus::Ok,
+            message: "Scheduler: every schedule can be read".to_string(),
+            description: None,
+        }),
+        Err(err) => Some(Check {
+            status: CheckStatus::NotOk,
+            message: "Scheduler: would not start".to_string(),
+            description: Some(err.to_string()),
+        }),
+    }
 }
 
 /// Finds code that exists but is never reached.

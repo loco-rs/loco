@@ -263,6 +263,37 @@ async fn a_distinct_pluck_of_an_ordered_chain() {
             ids.iter().map(|id| *id.get()).collect::<Vec<_>>(),
             [1, 2, 3]
         );
+        // Rails: distinct.limit(2).pluck(:id) and .count are of the first records.
+        // Comment 0 is on the post that comes last.
+        run(&db, "INSERT INTO jn_comments VALUES (0, 2, 9)").await;
+        let once = || {
+            ann.related(Person::split)
+                .distinct()
+                .order(Comment::id.asc())
+        };
+        let whole = once().limit(2).all().on(&db).await.unwrap();
+        let whole: Vec<i64> = whole.iter().map(|c| *c.id.get()).collect();
+        assert_eq!(whole, [1, 2]);
+        assert_eq!(once().limit(2).count().on(&db).await.unwrap(), 2);
+        assert_eq!(once().offset(1).count().on(&db).await.unwrap(), 3);
+        assert!(once().offset(1).exists().on(&db).await.unwrap());
+        for ids in [
+            once().limit(2).ids().on(&db).await.unwrap(),
+            once().limit(2).pluck(Comment::id).on(&db).await.unwrap(),
+        ] {
+            let ids: Vec<i64> = ids.iter().map(|id| *id.get()).collect();
+            assert_eq!(ids, whole);
+        }
+        let last = ann
+            .related(Person::split)
+            .distinct()
+            .order(Comment::score.desc())
+            .offset(2)
+            .limit(2)
+            .pluck((Comment::id, Comment::post_id));
+        let last = last.on(&db).await.unwrap();
+        let last: Vec<_> = last.iter().map(|(c, p)| (*c.get(), *p.get())).collect();
+        assert_eq!(last, [(1, 1), (0, 2)]);
     }
 }
 
