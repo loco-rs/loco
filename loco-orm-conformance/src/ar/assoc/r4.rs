@@ -5,6 +5,7 @@ use loco_orm::prelude::*;
 
 /// `author_address.rb`: the key an author points at.
 #[model(table_name = "author_addresses")]
+#[has_one(author: R4Author, foreign_key = author_address_id)]
 pub struct R4AuthorAddress {
     pub id: Id<R4AuthorAddress>,
 }
@@ -32,6 +33,7 @@ crate::ser_model!(R4Author);
 #[belongs_to(author: R4Author)]
 #[has_many(comments: R4Comment, foreign_key = post_id)]
 #[has_many(taggings: R4Tagging, as = taggable)]
+#[has_many(labelled_comments: R4LabelledComment, foreign_key = post_id)]
 pub struct R4Post {
     pub id: Id<R4Post>,
     pub author_id: Option<Id<R4Author>>,
@@ -54,6 +56,15 @@ pub struct R4Post {
     #[column(default)]
     pub tags_with_nullify_count: Option<i32>,
     pub deleted_at: Option<NaiveDateTime>,
+}
+
+#[scopes]
+impl R4Post {
+    /// `scope :tagged_with, ->(id) { joins(:taggings).where(taggings: { tag_id: id }) }`.
+    #[scope]
+    pub fn tagged_with(q: Query<R4Post>, id: Id<R4Tag>) -> Query<R4Post, (R4Post, R4Tagging)> {
+        q.joins(R4Post::taggings).filter(R4Tagging::tag_id.eq(id))
+    }
 }
 crate::ser_model!(R4Post);
 
@@ -86,6 +97,24 @@ pub struct R4Comment {
 }
 crate::ser_model!(R4Comment);
 
+/// `enum :label, [:default, :child]` (`comment.rb`).
+#[db_enum(int)]
+pub enum R4Label {
+    Default = 0,
+    Child = 1,
+}
+
+/// `Comment` with its `label` enum.
+#[model(table_name = "comments")]
+#[belongs_to(post: R4Post, counter_cache = legacy_comments_count)]
+pub struct R4LabelledComment {
+    pub id: Id<R4LabelledComment>,
+    pub post_id: Id<R4Post>,
+    pub body: String,
+    #[column(default)]
+    pub label: Option<R4Label>,
+}
+
 #[model(table_name = "categories")]
 pub struct R4Category {
     pub id: Id<R4Category>,
@@ -109,8 +138,7 @@ pub struct R4Categorization {
 }
 crate::ser_model!(R4Categorization);
 
-/// `treasure.rb`: `has_many :price_estimates, as: :estimate_of` (`HiddenTreasure` is the same
-/// table and the same polymorphic name, `Treasure`).
+/// `treasure.rb`: `has_many :price_estimates, as: :estimate_of`.
 #[model(table_name = "treasures")]
 #[has_many(price_estimates: R4PriceEstimate, as = estimate_of)]
 #[has_many(price_estimates_of_thing: R4PriceEstimateOfThing, as = estimate_of)]
@@ -126,6 +154,23 @@ pub struct R4Treasure {
     pub ship_id: Option<Id<R4Ship>>,
 }
 crate::ser_model!(R4Treasure);
+
+/// The `type` of a treasure that is a subclass.
+#[db_enum]
+pub enum R4TreasureKind {
+    #[stored("HiddenTreasure")]
+    Hidden,
+}
+
+/// `HiddenTreasure < Treasure`: its polymorphic name is its base class's, `Treasure`.
+#[model(table_name = "treasures", sti(column = type_, kinds = [R4TreasureKind::Hidden]))]
+pub struct R4HiddenTreasure {
+    pub id: Id<R4HiddenTreasure>,
+    pub name: Option<String>,
+    #[column(name = "type")]
+    pub type_: R4TreasureKind,
+}
+crate::ser_model!(R4HiddenTreasure);
 
 #[model(table_name = "cars")]
 pub struct R4Car {
@@ -151,12 +196,20 @@ crate::ser_model!(R4Car);
 #[model(table_name = "price_estimates")]
 pub struct R4PriceEstimate {
     pub id: Id<R4PriceEstimate>,
-    #[polymorphic(R4Treasure = "Treasure", R4Car = "Car")]
+    #[polymorphic(R4Treasure = "Treasure", R4HiddenTreasure = "Treasure", R4Car = "Car")]
     pub estimate_of: R4PriceEstimateEstimateOf,
     pub price: Option<i32>,
     pub currency: Option<String>,
 }
 crate::ser_model!(R4PriceEstimate);
+
+/// `price_estimate.rb` read by the two columns of `estimate_of`.
+#[model(table_name = "price_estimates")]
+pub struct R4PriceEstimateColumns {
+    pub id: Id<R4PriceEstimate>,
+    pub estimate_of_type: Option<String>,
+    pub estimate_of_id: Option<i64>,
+}
 
 /// The same table with the model's second polymorphic reference, `belongs_to :thing`. The
 /// test schema's `price_estimates` has no `thing_*` columns, so this model is only rendered
@@ -164,7 +217,7 @@ crate::ser_model!(R4PriceEstimate);
 #[model(table_name = "price_estimates")]
 pub struct R4PriceEstimateOfThing {
     pub id: Id<R4PriceEstimateOfThing>,
-    #[polymorphic(R4Treasure = "Treasure")]
+    #[polymorphic(R4Treasure = "Treasure", R4HiddenTreasure = "Treasure")]
     pub estimate_of: R4PriceEstimateOfThingEstimateOf,
     #[polymorphic(R4Post = "Post")]
     pub thing: R4PriceEstimateOfThingThing,
@@ -238,13 +291,25 @@ pub struct R4Ship {
 }
 crate::ser_model!(R4Ship);
 
+/// `pet.rb`: `has_many :pet_treasures`, `has_many :treasures, through: :pet_treasures`.
+#[model(table_name = "pets")]
+#[has_many(pet_treasures: R4PetTreasure, foreign_key = pet_id)]
+#[has_many(treasures: R4Treasure, through = pet_treasures, source = treasure)]
+pub struct R4Pet {
+    #[primary_key]
+    pub pet_id: Id<R4Pet>,
+    pub name: Option<String>,
+}
+crate::ser_model!(R4Pet);
+
 /// `pet_treasure.rb`: `self.table_name = "pets_treasures"`.
 #[model(table_name = "pets_treasures")]
 #[belongs_to(treasure: R4Treasure)]
+#[belongs_to(pet: R4Pet, foreign_key = pet_id)]
 pub struct R4PetTreasure {
     pub id: Id<R4PetTreasure>,
     pub treasure_id: Option<Id<R4Treasure>>,
-    pub pet_id: Option<i32>,
+    pub pet_id: Option<Id<R4Pet>>,
     pub rainbow_color: Option<String>,
 }
 crate::ser_model!(R4PetTreasure);

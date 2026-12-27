@@ -45,13 +45,22 @@ pub struct AgAuthor {
 }
 crate::ser_model!(AgAuthor);
 
-/// `Essay` (`essays`): `belongs_to :writer, primary_key: :name, polymorphic: true`.
+/// `Human` (`humans`), a writer of essays.
+#[model(table_name = "humans")]
+pub struct AgHuman {
+    pub id: Id<AgHuman>,
+    pub name: String,
+}
+crate::ser_model!(AgHuman);
+
+/// `Essay` (`essays`): `belongs_to :writer, primary_key: :name, polymorphic: true`, `belongs_to :author, primary_key: :name`.
 #[model(table_name = "essays")]
+#[belongs_to(author: AgAuthor, foreign_key = author_id, primary_key = name)]
 pub struct AgEssay {
     pub id: Id<AgEssay>,
     pub r#type: Option<String>,
     pub name: Option<String>,
-    #[polymorphic(AgAuthor = "Author", primary_key = name)]
+    #[polymorphic(AgAuthor = "Author", primary_key = name, AgHuman = "Human", primary_key = name)]
     pub writer: Option<AgEssayWriter>,
     pub category_id: Option<String>,
     pub author_id: Option<String>,
@@ -63,6 +72,7 @@ impl crate::ser::Ser for AgEssayWriterRecord {
     fn ser(&self) -> serde_json::Value {
         match self {
             Self::AgAuthor(a) => a.ser(),
+            Self::AgHuman(h) => h.ser(),
         }
     }
 }
