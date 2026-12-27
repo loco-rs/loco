@@ -4,11 +4,12 @@
 //! reading is the value in the current zone (`TimeWithZone`).
 use chrono::NaiveDate;
 use loco_orm::prelude::*;
+use loco_orm::types::cast::TimeAttr;
 use loco_orm::types::{Attr, AttributeInput};
 use loco_orm::zone::{
     with_zone, TimeWithZone, TimeZone, ZonedAttr, ZonedTimeAttr, ZonedTimeOfDayAttr,
 };
-use loco_orm_conformance::oracle::{check_passes, rails_skipped};
+use loco_orm_conformance::oracle::{check_passes, rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -237,19 +238,33 @@ async fn attribute_methods__test_time_zone_aware_attribute_saved() {
     .await;
 }
 
+#[model(table_name = "topics")]
+pub struct PlainTimeTopic {
+    pub id: Id<PlainTimeTopic>,
+    pub bonus_time: Option<Attr<TimeAttr<6>>>,
+}
+
 #[tokio::test]
 async fn attribute_methods__test_removing_time_zone_aware_types() {
     if rails_skipped() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // `with_time_zone_aware_types(:datetime)`: a `time` column is not aware, so it is a UTC time on 2000-01-01.
+    // `with_time_zone_aware_types(:datetime)`: a `time` column is not aware, which a model says by its type. The value
+    // is a time of day, a UTC one on 2000-01-01 in Rails.
     with_zone(pacific(), async {
-        let t = TimeZone::utc().parse_time_of_day("10:00:00").unwrap();
-        check("L954", &t.utc());
-        check("L955", &(t.time_zone() == TimeZone::utc()));
+        let assigned = Attr::<TimeAttr<6>>::cast("10:00:00").unwrap();
+        let record = PlainTimeTopic::new().set(PlainTimeTopic::bonus_time, assigned);
+        let time = record.attribute(PlainTimeTopic::bonus_time).unwrap().0;
+        let day = NaiveDate::from_ymd_opt(2000, 1, 1).unwrap();
+        check("L954", &day.and_time(time).and_utc());
     })
     .await;
+    unchecked(
+        "L955",
+        &["assert_predicate"],
+        "a `NaiveTime` is in no zone, so it has no `utc?`",
+    );
 }
 
 #[model(table_name = "topics")]

@@ -1,7 +1,7 @@
 //! `attribute_methods_test.rb`, `alias_attribute` declared on a base class and read through a
-//! subclass (D2621 follow-up). A model is one struct and has no subclass; the alias is a second
-//! const of the column on the model that is built, so the observable part of the Rails row is
-//! the value read through the alias.
+//! subclass (D2621 follow-up). A model is one struct and takes no alias from another; the alias is a
+//! second const of the column on the model that is built. So the value read through the alias is
+//! checked, and that a subclass inherits it is not.
 #![allow(non_upper_case_globals)]
 use loco_orm::prelude::*;
 use loco_orm_conformance::oracle::rails_skipped;

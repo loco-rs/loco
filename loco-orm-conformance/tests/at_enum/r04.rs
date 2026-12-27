@@ -6,6 +6,7 @@ use super::models::*;
 use loco_orm::types::cast::{self, Casted};
 use loco_orm::types::DbBoolEnum;
 use loco_orm::types::DbIntEnum;
+use loco_orm::types::EnumLabels;
 use loco_orm::write::tracked::Tracked;
 use loco_orm_conformance::fixtures::books;
 use loco_orm_conformance::mig::Sym;
@@ -127,40 +128,42 @@ struct BooleanBook {
     clippy::unused_async,
     reason = "the port keeps the async signature its call sites await; test code"
 )]
-async fn assigned(text: &str) -> Option<BStatus> {
-    // `@book.status = text`: a blank string is nil, a name is its variant.
-    if text.trim().is_empty() {
-        None
-    } else {
-        BStatus::from_name(text)
-    }
+/// `@book.status = text`: the variant a label names, or nil for a text that names none.
+async fn assigned(cx: &Cx, text: &str) -> Option<BStatus> {
+    let tx = cx.tx().await;
+    let awdr = i32::try_from(books::AWDR).unwrap();
+    let book = EBook::find(awdr).on(&tx).await.unwrap();
+    let change = book.change().set(EBook::status, BStatus::from_label(text));
+    change.unsaved().unwrap().status
 }
 
 #[tokio::test]
 async fn enum__test_assign_empty_string_value() {
-    let _cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(FIXTURES).await;
     check(
         "L375",
-        &assigned("").await.map(super::models::BStatus::name),
+        &assigned(&cx, "").await.map(super::models::BStatus::name),
     );
 }
 
 #[tokio::test]
 async fn enum__test_assign_long_empty_string_value() {
-    let _cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(FIXTURES).await;
     check(
         "L390",
-        &assigned("   ").await.map(super::models::BStatus::name),
+        &assigned(&cx, "   ").await.map(super::models::BStatus::name),
     );
 }
 
 #[tokio::test]
 async fn enum__test_assign_false_value_to_a_field_defined_as_not_boolean() {
-    let _cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(FIXTURES).await;
     // `status = false`: `false` names no `status` variant (they are proposed, written, published).
     check(
         "L380",
-        &assigned("false").await.map(super::models::BStatus::name),
+        &assigned(&cx, "false")
+            .await
+            .map(super::models::BStatus::name),
     );
 }
 
@@ -189,7 +192,8 @@ async fn enum__test_attribute_before_type_cast() {
         .on(&tx)
         .await
         .unwrap();
-    // A record from the database keeps the stored integer as its text.
+    // A typed record keeps no value from before the cast: `Casted` has it, made here from the column's integer and from
+    // the text that is assigned.
     let stored = Casted::from_database(
         book.status.map(|s| s.as_int()).unwrap().to_string(),
         book.status,
