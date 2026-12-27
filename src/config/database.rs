@@ -59,6 +59,13 @@ pub struct Database {
     /// network that says nothing. Migrations count too.
     pub client_timeout: Option<u64>,
 
+    /// PostgreSQL behind `PgBouncer` with `pool_mode = session`. Loco refuses to
+    /// connect through a pooler that does not track prepared statements, as one
+    /// in session mode, unless this says that it is one. Never set it for
+    /// transaction mode: a query could get the rows of another client.
+    #[serde(default)]
+    pub session_pooler: bool,
+
     /// Run migration up when application loads. It is recommended to turn it on
     /// in development. In production keep it off, and explicitly migrate your
     /// database every time you need.

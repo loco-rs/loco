@@ -1248,6 +1248,9 @@ db.close().await;                             // waits for borrowed connections,
 - **`statement_cache_capacity` (default 100)** is per connection. Every statement is prepared
   once and reused; a query shape that varies (an `IN` list of changing length) takes a slot per
   shape, so raise it if the app has more distinct statements than that.
+- **`session_pooler(true)`** says that the PgBouncer in front of PostgreSQL runs in session mode. In transaction
+  mode, `connect` works when PgBouncer tracks prepared statements (`max_prepared_statements` above 0) and refuses
+  otherwise, because a query could get the rows of another client.
 - **`row_buffer_size`** (SQLite, default 50) is how many rows a connection's worker thread may
   run ahead of the caller. A larger buffer holds more rows in memory for each query.
 - **`copy_threshold`** (PostgreSQL, default 5000 rows). `insert_all(..).run().on(tx)` of that many

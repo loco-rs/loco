@@ -1556,6 +1556,7 @@ pub async fn converge(queue: &Queue, config: &QueueConfig) -> Result<()> {
             process: _,
             retention: _,
             enable_listen_notify: _,
+            session_pooler: _,
         }) => {
             if *dangerously_flush {
                 tracing::warn!("Flush mode enabled - clearing all jobs from queue");

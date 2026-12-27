@@ -214,6 +214,7 @@ pub struct ConnectOptions {
     read_only: bool,
     shared_cache: bool,
     statement_cache_capacity: usize,
+    session_pooler: bool,
     row_buffer_size: Option<usize>,
     lazy_pool: bool,
     slot_keepalive: Option<Duration>,
@@ -356,6 +357,7 @@ impl ConnectOptions {
             read_only: false,
             shared_cache: false,
             statement_cache_capacity: 100,
+            session_pooler: false,
             row_buffer_size: None,
             lazy_pool: false,
             slot_keepalive: None,
@@ -753,6 +755,20 @@ impl ConnectOptions {
         } else if self.statement_cache_capacity == 0 {
             self.statement_cache_capacity = 100;
         }
+        self
+    }
+
+    /// Whether the pooler (`PgBouncer`) in front of PostgreSQL runs in session mode, where a client
+    /// keeps its server process. Loco sees a pooler by itself, and connects through one in
+    /// transaction mode when it tracks prepared statements (`max_prepared_statements` above 0).
+    /// One in session mode never does, and looks like one that would mix up the statements of its
+    /// clients: without this option, connecting is `Error::Configuration`.
+    ///
+    /// Do not set it for a pooler in transaction mode: a query could then get the rows of another
+    /// client. On SQLite, and with no pooler, it does nothing.
+    #[must_use]
+    pub const fn session_pooler(mut self, on: bool) -> Self {
+        self.session_pooler = on;
         self
     }
 
@@ -2665,6 +2681,7 @@ impl Db {
             } else {
                 options.statement_cache_capacity
             },
+            session_pooler: options.session_pooler,
             local_timezone: options.default_timezone == DefaultTimezone::Local,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
