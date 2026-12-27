@@ -15,6 +15,7 @@ injections:
 use loco_rs::{cli::output::say_args, prelude::*};
 
 pub struct {{module_name}};
+
 impl Task for {{module_name}} {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -22,16 +23,14 @@ impl Task for {{module_name}} {
             detail: "Task generator".to_string(),
         }
     }
-    // Write it as `async fn run(..) -> Result<()>` once the body awaits something.
-    fn run(
-        &self,
-        _ctx: &AppContext,
-        _vars: &task::Vars,
-    ) -> impl std::future::Future<Output = Result<()>> + Send {
+
+    // Drop the `allow` once `run` awaits something.
+    #[allow(unknown_lints, clippy::unused_async_trait_impl)]
+    async fn run(&self, _ctx: &AppContext, _vars: &task::Vars) -> Result<()> {
         // `cargo loco task {{name}} key:value file.txt --flag`
         //   vars.cli_arg("key")  -> the `key:value` pairs
         //   vars.args()          -> every argument, verbatim (`&[String]`)
         say_args(format_args!("Task {{module_name}} generated"));
-        std::future::ready(Ok(()))
+        Ok(())
     }
 }
