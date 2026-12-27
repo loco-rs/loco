@@ -523,15 +523,25 @@ fn check_migrations_in(hooks: AnyApp, root: &Path) -> crate::Result<()> {
     if missing.is_empty() {
         return Ok(());
     }
-    Err(crate::Error::Message(unlisted_migrations_message(&missing)))
+    Err(crate::Error::coded(
+        "unlisted_migrations",
+        never_run(&missing),
+        list_them(&missing),
+    ))
 }
 
 #[cfg(loco_db)]
-fn unlisted_migrations_message(missing: &[String]) -> String {
-    let (names, lines) = (missing.join("`, `"), missing.join(", "));
+fn never_run(missing: &[String]) -> String {
+    let names = missing.join("`, `");
+    format!("the migration `{names}` is not listed, so it would never run")
+}
+
+#[cfg(loco_db)]
+fn list_them(missing: &[String]) -> String {
     format!(
-        "the migration `{names}` is not listed, so it would never run: add `{lines},` to the \
-         `migrations!` list in src/migrations/mod.rs, or name it there in a comment to leave it out"
+        "add `{},` to the `migrations!` list in src/migrations/mod.rs, or name it there in a \
+         comment to leave it out",
+        missing.join(", ")
     )
 }
 

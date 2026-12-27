@@ -42,19 +42,19 @@ const SIGN_IN: [&str; 4] = [
 pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
     let root = &appinfo.working_dir;
     if !rrgen.exists("src/migrations/mod.rs") {
-        return Err(Error::Message(
+        return Err(Error::AppNotReady(
             "authentication needs a database: there is no src/migrations/mod.rs".to_string(),
         ));
     }
     if !rrgen.exists("src/routes.rs") {
-        return Err(Error::Message(
+        return Err(Error::AppNotReady(
             "there is no src/routes.rs to draw the sign-in routes in; add one with \
              `pub fn draw(routes: &mut RouteSet)` and call it from `Hooks::routes`"
                 .to_string(),
         ));
     }
     if SIGN_IN.iter().all(|file| rrgen.exists(file)) {
-        return Err(Error::Message(
+        return Err(Error::Exists(
             "this app already has sign-in; nothing was generated. Its users are in \
              src/models/user.rs, their sessions in src/models/session.rs, and the pages or \
              endpoints in src/controllers/sessions.rs and src/controllers/passwords.rs"
@@ -62,7 +62,7 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
         ));
     }
     if let Some(taken) = TAKEN.iter().find(|file| rrgen.exists(file)) {
-        return Err(Error::Message(format!(
+        return Err(Error::Exists(format!(
             "`{taken}` already exists; nothing was generated. Move your users aside first, or \
              add `#[has_secure_password]` to the model you have"
         )));
@@ -138,7 +138,7 @@ fn plan_config(root: &Path, html: bool) -> Result<Vec<(PathBuf, String)>> {
         }
     }
     if writes.is_empty() {
-        return Err(Error::Message(
+        return Err(Error::AppNotReady(
             "no config/{development,test,production}.yaml found; run this from the app root"
                 .to_string(),
         ));

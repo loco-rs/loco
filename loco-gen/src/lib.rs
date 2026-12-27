@@ -59,6 +59,18 @@ pub struct GenerateResults {
 pub enum Error {
     #[error("{0}")]
     Message(String),
+    /// A name that cannot be used.
+    #[error("{0}")]
+    InvalidName(String),
+    /// A field that cannot become a column.
+    #[error("{0}")]
+    InvalidField(String),
+    /// What was asked for is in the app already.
+    #[error("{0}")]
+    Exists(String),
+    /// The app lacks something the generator builds on.
+    #[error("{0}")]
+    AppNotReady(String),
     #[error("template {} not found", path.display())]
     TemplateNotFound { path: PathBuf },
     #[error(transparent)]
@@ -411,7 +423,7 @@ fn verify_migrations_registered(working_dir: &Path) -> Result<()> {
         .collect::<Vec<_>>()
         .join("\n");
 
-    Err(Error::Message(format!(
+    Err(Error::AppNotReady(format!(
         "these migrations exist but are not listed in {MIGRATIONS_LIST}, so they will never \
          run:\n{names}\n\nAdd each name to the `migrations!` list and run this again. Nothing was \
          generated."

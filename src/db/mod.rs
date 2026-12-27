@@ -471,10 +471,14 @@ pub(crate) async fn drop_all(
         None => None,
     };
     if !app {
-        return Err(Error::string(&format!(
-            "Database '{}' does not exist",
-            DbConfig::primary(&config.database.uri).database()
-        )));
+        return Err(Error::coded(
+            "database_not_found",
+            format!(
+                "Database '{}' does not exist",
+                DbConfig::primary(&config.database.uri).database()
+            ),
+            "there is nothing to drop; `cargo loco db prepare` creates it",
+        ));
     }
     Ok([Some(config.database.uri.as_str()), queue]
         .into_iter()

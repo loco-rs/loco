@@ -5,7 +5,7 @@
 //!
 //! - under `--json` stdout is exactly one JSON object, with a boolean `ok`
 //!   that agrees with the exit status;
-//! - a failure is `{"ok":false,"error":{"code","message"[,"hint"]}}` with a
+//! - a failure is `{"ok":false,"error":{"code","message","hint"}}` with a
 //!   snake_case code and an exit status of 1, 2, 3 or 4 as documented;
 //! - nothing prompts: a command that needs a question answered exits 3;
 //! - every command of `help --json` runs for real, in a copy of the app
@@ -130,9 +130,10 @@ fn check_shape(command: &str, value: &Value, code: i32) {
         "`{command}`: no message in {value}"
     );
     assert!(
-        error.get("hint").is_none_or(Value::is_string),
-        "`{command}`: hint must be a string: {value}"
+        error["hint"].as_str().is_some_and(|hint| !hint.is_empty()),
+        "`{command}`: no hint in {value}"
     );
+    assert_ne!(code_name, "error", "`{command}`: {value}");
     let extra: Vec<&String> = error
         .as_object()
         .unwrap()
@@ -1596,7 +1597,7 @@ const COMMANDS: &[(&str, &[&str], i32)] = &[
     ("doctor", &["doctor", "--wiring"], 0),
     ("eval", &["eval", "1 + 1"], 0),
     ("eval", &["eval", "print(\"loud\")"], 0),
-    ("eval", &["eval", "nope("], 1),
+    ("eval", &["eval", "nope("], 2),
     ("console", &["console"], 0),
     ("runner", &["runner", "no_such_file.rs"], 4),
     // Only the development server writes one.
@@ -1742,6 +1743,297 @@ fn every_command_prints_one_json_object() {
             });
         }
     });
+}
+
+/// Arguments that cannot be used, for every command that takes any: the status and the code. What
+/// they name is missing (4), or they are wrong (2). The hint and the shape are checked for each.
+const BAD_ARGUMENTS: &[(&[&str], i32, &str)] = &[
+    (&["routes", "--contoller", "x"], 2, "usage"),
+    (&["routes", "--format", "nosuch"], 2, "usage"),
+    (&["middleware", "x"], 2, "usage"),
+    (&["db"], 2, "usage"),
+    (&["db", "migrate", "--to", "x"], 2, "usage"),
+    (&["db", "migrate", "--to", "5"], 4, "unknown_migration"),
+    (&["db", "rollback", "x"], 2, "usage"),
+    (&["db", "seed", "--from", "no/such"], 4, "not_found"),
+    (&["db", "seed", "--dump"], 1, "no_dump"),
+    (&["db", "schema", "load"], 1, "no_schema"),
+    (&["start", "--port", "99999"], 2, "usage"),
+    (&["start", "--port", "-5"], 2, "usage"),
+    (
+        &["start", "--binding", "203.0.113.1"],
+        1,
+        "address_unavailable",
+    ),
+    (&["generate", "model"], 2, "usage"),
+    (
+        &["generate", "model", "thing", "title:nosuchtype"],
+        2,
+        "invalid_field",
+    ),
+    (
+        &["generate", "model", "thing", "a:int", "a:int"],
+        2,
+        "invalid_field",
+    ),
+    (
+        &["generate", "model", "thing", "a:decimal_len:x:y"],
+        2,
+        "invalid_field",
+    ),
+    (
+        &["generate", "model", "9bad", "title:string"],
+        2,
+        "invalid_name",
+    ),
+    (&["generate", "model", "thing", ":string"], 2, "usage"),
+    (
+        &["generate", "model", "post", "title:string"],
+        1,
+        "already_exists",
+    ),
+    (
+        &["generate", "migration", "AddXToPosts", "x:nosuch"],
+        2,
+        "invalid_field",
+    ),
+    (&["generate", "migration", "../evil"], 2, "invalid_name"),
+    (
+        &["generate", "scaffold", "thing", "a:nosuch", "--no-auth"],
+        2,
+        "invalid_field",
+    ),
+    (&["generate", "controller", "9bad"], 2, "invalid_name"),
+    (
+        &["generate", "controller", "things", "9act"],
+        2,
+        "invalid_name",
+    ),
+    (&["generate", "task", "../evil"], 2, "invalid_name"),
+    (&["generate", "job", "9bad"], 2, "invalid_name"),
+    (&["generate", "mailer", "x", "9act"], 2, "invalid_name"),
+    (&["generate", "notifier", "../evil"], 2, "invalid_name"),
+    (&["generate", "data", "9bad"], 2, "invalid_name"),
+    (&["generate", "oauth", "../evil"], 2, "invalid_name"),
+    (&["generate", "deployment", "nosuch"], 2, "usage"),
+    (
+        &["generate", "override", "no/such", "--info"],
+        4,
+        "template_not_found",
+    ),
+    (&["destroy", "model", "nosuch"], 4, "not_generated"),
+    (&["task", "nosuch"], 4, "task_not_found"),
+    (
+        &["jobs", "import", "--file", "Cargo.toml"],
+        2,
+        "invalid_jobs_file",
+    ),
+    (&["jobs", "import", "--file", "src"], 2, "not_a_file"),
+    (
+        &["jobs", "dump", "--folder", "Cargo.toml"],
+        2,
+        "not_a_folder",
+    ),
+    (&["jobs", "list", "--limit", "x"], 2, "usage"),
+    // Further back than a date goes.
+    (
+        &["jobs", "purge", "--max-age", "99999999999999"],
+        2,
+        "usage",
+    ),
+    (
+        &["jobs", "requeue", "--from-age", "9999999999999999"],
+        2,
+        "usage",
+    ),
+    (&["scheduler", "--list"], 1, "not_configured"),
+    (
+        &["scheduler", "--list", "--config", "Cargo.toml"],
+        2,
+        "invalid_schedule",
+    ),
+    (&["scheduler", "--list", "--config", "src"], 2, "not_a_file"),
+    (&["config", "show", "-e", "nosuch"], 4, "config_not_found"),
+    (&["db", "status", "-e", "nosuch"], 4, "config_not_found"),
+    (
+        &["credentials", "edit", "--from-file", "no.yml"],
+        4,
+        "not_found",
+    ),
+    (
+        &["credentials", "edit", "--from-file", "src"],
+        2,
+        "not_a_file",
+    ),
+    (
+        &["credentials", "edit", "--from-file", "Cargo.toml"],
+        2,
+        "invalid_credentials",
+    ),
+    (&["logs", "--file", "src"], 2, "log_unreadable"),
+    (&["logs", "--file", "Cargo.toml"], 2, "log_not_json"),
+    (&["logs", "--since", "5"], 2, "usage"),
+    (&["help", "nosuch"], 4, "unknown_command"),
+    (&["app", "update", "x"], 2, "usage"),
+    (&["skills", "--nosuch"], 2, "usage"),
+    (&["doctor", "--config", "--wiring"], 2, "usage"),
+    (&["runner", "no_such.rs"], 4, "file_not_found"),
+    (&["runner", "src"], 2, "not_a_file"),
+    (&["eval", "1 +"], 2, "parse_error"),
+    (&["eval", "nope"], 1, "eval_failed"),
+    (&["eval", "1", "--limit", "x"], 2, "usage"),
+    (&["console", "--sandbox", "--write"], 2, "usage"),
+];
+
+#[test]
+fn bad_arguments_have_a_code_a_hint_and_status_2() {
+    let app = AppCopy::new("bad_arguments", None);
+    let (value, code) = app.json(&["db", "prepare"]);
+    assert_eq!(code, 0, "{value}");
+    let mut wrong = Vec::new();
+    for (args, status, name) in BAD_ARGUMENTS {
+        let ran = std::panic::catch_unwind(|| app.json(args));
+        match ran {
+            Ok((value, code)) if code == *status && value["error"]["code"] == *name => {}
+            Ok((value, code)) => wrong.push(format!("{args:?}: {code} {value}")),
+            Err(why) => wrong.push(
+                why.downcast_ref::<String>()
+                    .cloned()
+                    .unwrap_or_else(|| format!("{args:?}")),
+            ),
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+    // What clap says on more than one line is in the object.
+    let error = |args: &[&str]| app.json(args).0["error"].clone();
+    let missing = error(&["generate", "model"]);
+    assert_eq!(missing["message"], "missing: <NAME>");
+    assert!(missing["hint"].as_str().unwrap().contains("generate model"));
+    let near = error(&["routes", "--contoller", "x"]);
+    assert!(near["hint"].as_str().unwrap().contains("`--controller`"));
+    let environment = error(&["config", "show", "-e", "nosuch"]);
+    assert!(environment["hint"].as_str().unwrap().contains("test"));
+    // An argument of a job is not quoted.
+    std::fs::write(app.dir.join("jobs.yaml"), "- \"s3cret-argument\"\n").unwrap();
+    let jobs = error(&["jobs", "import", "--file", "jobs.yaml"]);
+    assert_eq!(jobs["code"], "invalid_jobs_file");
+    assert!(!jobs.to_string().contains("s3cret"), "{jobs}");
+}
+
+/// A command that asks no setting runs when a variable of the config is not set, and the schedule
+/// is read alone.
+#[test]
+fn commands_without_settings_run_when_a_variable_is_not_set() {
+    let app = AppCopy::new("no_settings", None);
+    let config = app.dir.join("config/production.yaml");
+    let mut yaml = std::fs::read_to_string(app.dir.join("config/test.yaml")).unwrap();
+    yaml.push_str(
+        "\nscheduler:\n  jobs:\n    sweep:\n      run: prune_drafts\n      schedule: every 5 minutes\n\
+         \nsettings:\n  oauth: <%= get_env(name=\"NO_SUCH_OAUTH_SECRET\") %>\n",
+    );
+    std::fs::write(&config, &yaml).unwrap();
+    let production = |args: &[&str]| app.json(&[args, &["-e", "production"]].concat());
+    for args in [
+        &["version"][..],
+        &["routes"],
+        &["describe"],
+        &["doctor", "--wiring"],
+        &["generate", "override"],
+        &["generate", "task", "sweep"],
+        &["destroy", "task", "sweep"],
+        &["scheduler", "--list"],
+    ] {
+        let (value, code) = production(args);
+        assert_eq!(code, 0, "{args:?}: {value}");
+    }
+    let (value, _) = production(&["scheduler", "--list"]);
+    assert!(value.to_string().contains("prune_drafts"), "{value}");
+    for args in [&["db", "status"][..], &["config", "show"]] {
+        let (value, code) = production(args);
+        assert_eq!(code, 1, "{args:?}: {value}");
+        assert_eq!(value["error"]["code"], "missing_env_vars", "{value}");
+    }
+    // One in the schedule itself is missed.
+    let yaml = yaml.replace("every 5 minutes", "<%= get_env(name=\"NO_SUCH_CRON\") %>");
+    std::fs::write(&config, yaml).unwrap();
+    let (value, _) = production(&["scheduler", "--list"]);
+    assert_eq!(value["error"]["code"], "missing_env_vars", "{value}");
+}
+
+/// Lines for a file or a pipe have no colours, whatever the terminal is.
+#[test]
+fn a_log_that_is_no_terminal_has_no_colours() {
+    let app = AppCopy::new("colours", None);
+    let config = app.dir.join("config/test.yaml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(&config, yaml.replacen("enable: false", "enable: true", 1)).unwrap();
+    for terminal in ["dumb", "xterm-256color"] {
+        for json in [&["--json"][..], &[]] {
+            let mut command = app.command(&["start", "--binding", "203.0.113.1"]);
+            command
+                .args(json)
+                .env("TERM", terminal)
+                .env_remove("NO_COLOR");
+            let out = command.output().unwrap();
+            let printed = [out.stdout, out.stderr].concat();
+            let printed = String::from_utf8_lossy(&printed);
+            assert!(
+                printed.contains("DEBUG") || printed.contains("INFO"),
+                "{printed}"
+            );
+            assert!(
+                !printed.contains('\u{1b}'),
+                "{terminal} {json:?}: {printed:?}"
+            );
+        }
+    }
+}
+
+/// A listing that grows with the app's use ends somewhere and says so.
+#[test]
+fn listings_say_that_they_left_something_out() {
+    let app = AppCopy::new("listings", None);
+    let log: String = (0..150)
+        .map(|n| format!("{{\"level\":\"INFO\",\"n\":{n}}}\n"))
+        .collect();
+    std::fs::write(app.dir.join("app.jsonl"), log).unwrap();
+    let logs = |more: &[&str]| {
+        let (value, code) = app.json(&[&["logs", "--file", "app.jsonl"], more].concat());
+        assert_eq!(code, 0, "{value}");
+        let logs = value["logs"].as_array().unwrap();
+        (logs[0]["n"].clone(), logs.len(), value["more"].clone())
+    };
+    assert_eq!(logs(&[]), (50.into(), 100, 50.into()));
+    assert_eq!(logs(&["--limit", "3"]), (147.into(), 3, 147.into()));
+    assert_eq!(logs(&["--limit", "0"]), (0.into(), 150, 0.into()));
+    let out = app
+        .command(&["logs", "--file", "app.jsonl", "--limit", "3"])
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout).lines().count(), 3);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("147 older"));
+
+    assert_eq!(app.json(&["db", "prepare"]).1, 0);
+    let job = |n| {
+        format!("- {{id: j{n}, name: Job, task_data: {{}}, status: queued, run_at: \"2024-01-01T00:00:00Z\"}}\n")
+    };
+    std::fs::write(
+        app.dir.join("jobs.yaml"),
+        (0..4).map(job).collect::<String>(),
+    )
+    .unwrap();
+    let (value, code) = app.json(&["jobs", "import", "--file", "jobs.yaml"]);
+    assert_eq!(code, 0, "{value}");
+    for (limit, shown, more) in [("3", 3, 1), ("4", 4, 0), ("0", 4, 0)] {
+        let (value, _) = app.json(&["jobs", "list", "--limit", limit]);
+        assert_eq!(value["jobs"].as_array().unwrap().len(), shown, "{value}");
+        assert_eq!(value["more"], more, "{value}");
+    }
 }
 
 /// `--help` is a command like the others: `routes --help --json` answers as

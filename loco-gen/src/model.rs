@@ -139,7 +139,7 @@ fn require_morph_targets(rrgen: &RRgen, self_module: &str, morphs: &[Value]) -> 
             if module == self_module || rrgen.exists(&format!("src/models/{module}.rs")) {
                 continue;
             }
-            return Err(crate::Error::Message(format!(
+            return Err(crate::Error::InvalidField(format!(
                 "`{}:morph{{..}}` names `{}`, but there is no model `src/models/{module}.rs`. \
                  Generate it first (`generate model {module} ...`)",
                 m["name"].as_str().unwrap_or_default(),
@@ -203,7 +203,7 @@ fn require_reference_targets(rrgen: &RRgen, self_module: &str, references: &[Val
             continue;
         }
         let relation = r["relation"].as_str().unwrap_or_default();
-        return Err(crate::Error::Message(format!(
+        return Err(crate::Error::InvalidField(format!(
             "`{relation}:references` points at the model `{module}`, but there is no model \
              `src/models/{module}.rs`. Generate it first (`generate model {module} ...`), or \
              name the model the key points at: `{relation}:references{{to_table=<table>}}`"

@@ -524,6 +524,8 @@ impl IntoResponse for Error {
             | Self::QueueProviderMissing
             | Self::TaskNotFound(_)
             | Self::NeedsConfirmation(_)
+            | Self::Argument(_)
+            | Self::NoConfig { .. }
             | Self::Scheduler(_)
             | Self::Axum(_)
             | Self::Tera(_)

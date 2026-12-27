@@ -15,7 +15,7 @@ In development, `cargo loco start` also writes `log/development.jsonl`:
 
 ```sh
 cargo loco logs --since 5m                # 90s, 5m, 2h, 1d
-cargo loco logs --level error --json
+cargo loco logs --level error --json      # the newest 100; `--limit 0` for all, `more` counts the rest
 ```
 
 Production writes no file: it logs to standard output, which Docker, Kamal or

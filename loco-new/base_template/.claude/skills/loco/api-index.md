@@ -2047,6 +2047,7 @@ Inherent methods and trait methods are listed under their type; trait
 ### `Error`
 
 - `variant` **Any**
+- `variant` **Argument** — An argument that a command or task needs is missing or cannot be used
 - `variant` **Axum**
 - `variant` **AxumFormRejection**
 - `variant` **BadRequest**
@@ -2067,6 +2068,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Model** (needs feature `postgres` or `sqlite`)
 - `variant` **Multipart** — A multipart form that cannot be read; one over the body limit is `413`
 - `variant` **NeedsConfirmation**
+- `variant` **NoConfig** — There is no configuration file for the environment
 - `variant` **NotFound**
 - `variant` **Orm** (needs feature `postgres` or `sqlite`) — A loco-orm error. Maps to a status in the response (`NotFound` 404,
 - `variant` **ParseAddress** (needs feature `mailer`)

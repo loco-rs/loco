@@ -10,9 +10,7 @@ impl Task for UserDelete {
         }
     }
     async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
-        let Ok(input) = vars.cli_arg("pid") else {
-            return Err(Error::string("pid is mandatory"));
-        };
+        let input = vars.cli_arg("pid")?;
         let force_flag = vars
             .cli_arg("force")
             .is_ok_and(|v| v.trim().to_lowercase() == "true");

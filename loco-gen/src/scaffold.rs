@@ -46,7 +46,7 @@ pub fn generate(
             Ok(ColumnKind::Morph { .. })
         )
     }) {
-        return Err(crate::Error::Message(format!(
+        return Err(crate::Error::InvalidField(format!(
             "`{field}` is a polymorphic reference, which a scaffold cannot edit as a form field: \
              generate the model (`generate model`) and write the controller by hand"
         )));
@@ -61,7 +61,7 @@ pub fn generate(
     let protected = crate::has_authentication(rrgen);
     if auth && !protected {
         // `generate authentication` refuses an app that has users of its own.
-        return Err(crate::Error::Message(
+        return Err(crate::Error::AppNotReady(
             if crate::has_model(rrgen, "user", "users") {
                 "this app signs users in its own way, and a scaffold is put behind the sessions of \
                  a new app: pass `--no-auth`, and draw the new routes where your own sign-in \
@@ -76,7 +76,7 @@ pub fn generate(
     let exports = frontend || flavor == Flavor::Inertia;
     let typescript = has_ts_rs(&appinfo.working_dir);
     if exports && !typescript {
-        return Err(crate::Error::Message(
+        return Err(crate::Error::AppNotReady(
             "the pages of the frontend read types that the `ts-rs` crate writes, and this app \
              does not depend on it: add `ts-rs = { version = \"12\", features = \
              [\"chrono-impl\", \"serde-compat\"] }` to `[dependencies]` in Cargo.toml"
