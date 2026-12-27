@@ -256,14 +256,7 @@ async fn encryption__encryptable_record_api__test_ciphertext_for_returns_the_cip
     // `EncryptedBook.new(name: "Dune")`: the draft holds the ciphertext it would write.
     let book = EncBook::new().set(EncBook::name, Some(Encrypted::new("Dune")));
     let value = book.attribute(EncBook::name).unwrap().0;
-    let at = EncBook::COLUMNS
-        .iter()
-        .position(|c| c.name == "name")
-        .unwrap();
-    let ct = match book.attribute_binds().swap_remove(at) {
-        loco_orm::__private::Bind::Text(text) => text,
-        other => panic!("name is not text: {other:?}"),
-    };
+    let ct = book.ciphertext_for(EncBook::name).unwrap();
     ciphertext_decrypts_to("L111", &value, &ct, &dec_name(&ct));
 }
 

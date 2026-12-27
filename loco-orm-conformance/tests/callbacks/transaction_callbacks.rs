@@ -14,7 +14,7 @@
 //! commit callbacks and `after_touch`, and `before_commit` exists (unit A3, D127): the ports of those
 //! are at the end of the file, on `ar::assoc::a3`'s chain models.
 
-use loco_orm::write::tracked::Tracked;
+use declared::{ActionAndCondition, MultipleActions, OnDestroy, OnUpdate, SavedTopic, GONE, RACE};
 use loco_orm_conformance::ar::{
     take_events, PersonWithCallbacks, TopicOnActionAndCondition, TopicOnDestroyOrUpdate,
     TopicOnMultipleActions, TopicWithCallbacks,
@@ -26,6 +26,166 @@ use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :owners, :pets` (`transaction_callbacks_test.rb:7`).
 const FIXTURES: &[&str] = &["topics", "owners", "pets"];
+
+/// Models whose callbacks are declared as the test's classes declare them, with `history` as [`take`](declared::take).
+mod declared {
+    use loco_orm::write::dirty::Saved;
+    use loco_orm_conformance::mig::Sym;
+    use loco_orm_conformance::prelude::*;
+    use std::future::{Future, IntoFuture};
+    use std::pin::Pin;
+    use std::sync::{Mutex, PoisonError};
+
+    static HISTORY: Mutex<Vec<Sym>> = Mutex::new(Vec::new());
+
+    fn note(event: &str) {
+        let mut history = HISTORY.lock().unwrap_or_else(PoisonError::into_inner);
+        history.push(Sym::new(event));
+    }
+
+    /// `history`, emptied.
+    pub fn take() -> Vec<Sym> {
+        std::mem::take(&mut *HISTORY.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    const SAVE: &[Op] = &[Op::Create, Op::Update];
+
+    /// `TopicWithCallbacks` with `after_commit_block(:save)`.
+    #[model(table_name = "topics", callbacks)]
+    pub struct SavedTopic {
+        pub id: Id<SavedTopic>,
+        pub title: Option<String>,
+    }
+
+    impl Callbacks for SavedTopic {
+        fn callbacks(chain: &mut Chain<Self>) {
+            chain.after_commit_on(SAVE, |_, _| note("after_save"));
+        }
+    }
+
+    /// `TopicWithCallbacksOnMultipleActions` (`transaction_callbacks_test.rb:593`).
+    #[model(table_name = "topics", callbacks)]
+    pub struct MultipleActions {
+        pub id: Id<MultipleActions>,
+        #[column(default)]
+        pub approved: Option<bool>,
+        /// `attr_accessor :save_before_commit_history`.
+        #[transient]
+        pub save_before_commit_history: bool,
+    }
+
+    impl Callbacks for MultipleActions {
+        fn callbacks(chain: &mut Chain<Self>) {
+            chain
+                .after_commit_on(&[Op::Create, Op::Delete], |_, _| note("create_and_destroy"))
+                .after_commit_on(SAVE, |_, _| note("create_and_update"))
+                .after_commit_on(&[Op::Update, Op::Delete], |_, _| note("update_and_destroy"))
+                .before_commit(|topic, _| {
+                    if topic.save_before_commit_history {
+                        note("before_commit");
+                    }
+                });
+        }
+    }
+
+    /// `TopicWithCallbacksOnActionAndCondition` (`transaction_callbacks_test.rb:862`).
+    #[model(table_name = "topics", callbacks)]
+    pub struct ActionAndCondition {
+        pub id: Id<ActionAndCondition>,
+        #[column(default)]
+        pub approved: Option<bool>,
+    }
+
+    impl ActionAndCondition {
+        fn run_callback(&self) -> bool {
+            note("run_callback?");
+            *self.id.get() > 0
+        }
+    }
+
+    impl Callbacks for ActionAndCondition {
+        fn callbacks(chain: &mut Chain<Self>) {
+            chain.after_commit_on(SAVE, |topic, _| {
+                if topic.run_callback() {
+                    note("create_or_update");
+                }
+            });
+        }
+    }
+
+    /// `TopicWithCallbacksOnDestroy` (`transaction_callbacks_test.rb:757`).
+    #[model(table_name = "topics", callbacks)]
+    pub struct OnDestroy {
+        pub id: Id<OnDestroy>,
+        pub author_name: Option<String>,
+    }
+
+    /// What `before_destroy_for_transaction` of the next record does: it writes the author of the clone, if
+    /// there is one to write, and destroys the clone.
+    #[derive(Default)]
+    pub struct Race {
+        pub clone: Option<(OnDestroy, Option<&'static str>)>,
+        pub updated: Option<Saved<OnDestroy>>,
+    }
+
+    pub static RACE: Mutex<Race> = Mutex::new(Race {
+        clone: None,
+        updated: None,
+    });
+
+    type Written<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
+
+    impl Callbacks for OnDestroy {
+        fn callbacks(chain: &mut Chain<Self>) {
+            chain.after_commit_on(&[Op::Delete], |_, _| note("commit_on_destroy"));
+            chain.after_rollback_on(&[Op::Delete], |_, _| note("rollback_on_destroy"));
+        }
+
+        async fn before_destroy_in<E: loco_orm::Primary>(&self, _db: &E) -> Result<()> {
+            let next = RACE.lock().unwrap().clone.take();
+            let Some((mut clone, author)) = next else {
+                return Ok(());
+            };
+            if let Some(author) = author {
+                let change = clone.change().set(Self::author_name, author);
+                let update: Written<'_, _> = Box::pin(change.update_saved().into_future());
+                let saved = update.await?;
+                clone = saved.clone();
+                RACE.lock().unwrap().updated = Some(saved);
+            }
+            let destroy: Written<'_, _> = Box::pin(clone.destroy().into_future());
+            destroy.await.map(drop)
+        }
+    }
+
+    /// `TopicWithCallbacksOnUpdate` (`transaction_callbacks_test.rb:767`).
+    #[model(table_name = "topics", callbacks)]
+    pub struct OnUpdate {
+        pub id: Id<OnUpdate>,
+        pub author_name: Option<String>,
+    }
+
+    /// The record `before_save_for_transaction` destroys.
+    pub static GONE: Mutex<Option<OnUpdate>> = Mutex::new(None);
+
+    impl Callbacks for OnUpdate {
+        fn callbacks(chain: &mut Chain<Self>) {
+            chain.after_commit_on(&[Op::Update], |_, _| note("commit_on_update"));
+        }
+
+        async fn before_save_in<E: loco_orm::Primary>(
+            _draft: &mut Draft<'_, Self>,
+            _op: Op,
+            _db: &E,
+        ) -> Result<()> {
+            let gone = GONE.lock().unwrap().take();
+            if let Some(topic) = gone {
+                topic.destroy().await?;
+            }
+            Ok(())
+        }
+    }
+}
 
 /// `TopicWithCallbacks` for the rows that need a validation or a `touch`: `after_commit_block { :after_commit }`,
 /// `after_rollback_block { :after_rollback }`, and a rule that a topic without a title breaks.
@@ -190,32 +350,24 @@ async fn transaction_callbacks__test_dont_call_after_commit_on_destroy_based_on_
 async fn transaction_callbacks__test_only_call_after_commit_on_save_after_transaction_commits_for_saving_record(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    take_events();
-    let record = TopicWithCallbacks::new()
-        .set(TopicWithCallbacks::title, "New topic")
+    drop(declared::take());
+    let record = SavedTopic::new()
+        .set(SavedTopic::title, "New topic")
         .create()
         .on(cx.db())
         .await
         .unwrap();
-    // `after_commit_block(:save)`: `after_save_commit` is create and update.
-    let saves = |events: &[String]| {
-        events
-            .iter()
-            .filter(|e| *e == "commit:create" || *e == "commit:update")
-            .map(|_| Sym::new("after_save"))
-            .collect::<Vec<_>>()
-    };
-    check("L172", &saves(&take_events()));
+    // `record.history` keeps every event.
+    let mut history = declared::take();
+    check("L172", &history);
     record
         .change()
-        .set(TopicWithCallbacks::title, "Another topic")
+        .set(SavedTopic::title, "Another topic")
         .update()
         .on(cx.db())
         .await
         .unwrap();
-    // Rails' history is cumulative; the first save's event is still in it.
-    let mut history = vec![Sym::new("after_save")];
-    history.extend(saves(&take_events()));
+    history.extend(declared::take());
     check("L175", &history);
 }
 
@@ -298,53 +450,29 @@ async fn transaction_callbacks__test_after_commit_callbacks_with_optimistic_lock
 #[tokio::test]
 async fn transaction_callbacks__test_after_commit_on_multiple_actions() {
     let cx = Cx::isolated(FIXTURES).await;
-    take_events();
-    let topic = TopicOnMultipleActions::new()
-        .create()
-        .on(cx.db())
-        .await
-        .unwrap();
-    let names = |events: Vec<String>| events.into_iter().map(|e| Sym::new(&e)).collect::<Vec<_>>();
-    check("L617", &names(take_events()));
-    let topic = topic
-        .change()
-        .set(TopicOnMultipleActions::approved, true)
-        .update()
-        .on(cx.db())
-        .await
-        .unwrap();
-    check("L622", &names(take_events()));
-    topic.destroy().on(cx.db()).await.unwrap();
-    check("L626", &names(take_events()));
+    let db = cx.db();
+    // Active Record's own tests run the callbacks in the old order, the last declared first.
+    db.set_run_after_transaction_callbacks_in_order_defined(false);
+    drop(declared::take());
+    let topic = MultipleActions::new().create().on(db).await.unwrap();
+    check("L617", &declared::take());
+    let approved = topic.change().set(MultipleActions::approved, true);
+    let topic = approved.update().on(db).await.unwrap();
+    check("L622", &declared::take());
+    topic.destroy().on(db).await.unwrap();
+    check("L626", &declared::take());
 }
 
 #[tokio::test]
 async fn transaction_callbacks__test_trigger_once_on_multiple_deletion_within_transaction() {
     let cx = Cx::isolated(FIXTURES).await;
-    let topic = TopicOnDestroyOrUpdate::new()
-        .create()
-        .on(cx.db())
-        .await
-        .unwrap();
-    let clone = TopicOnDestroyOrUpdate::find(topic.id)
-        .on(cx.db())
-        .await
-        .unwrap();
-    take_events();
-    // `before_destroy_for_transaction { topic_clone.destroy }`: a second record deletes the
-    // same row inside the transaction of the first delete.
-    cx.db()
-        .transaction::<_, _, loco_orm::Error>(async |tx| {
-            let inner = clone.destroy().on(tx).await;
-            let outer = topic.destroy().on(tx).await;
-            Ok((inner.is_ok(), outer.is_ok()))
-        })
-        .await
-        .unwrap();
-    check(
-        "L788",
-        &only(&take_events(), "commit:destroy", "commit_on_destroy"),
-    );
+    let topic = OnDestroy::new().create().on(cx.db()).await.unwrap();
+    let clone = OnDestroy::find(topic.id).on(cx.db()).await.unwrap();
+    RACE.lock().unwrap().clone = Some((clone, None));
+    drop(declared::take());
+    // The clone's destroy meets the one that is running, which takes the row.
+    topic.destroy().on(cx.db()).await.unwrap();
+    check("L788", &declared::take());
 }
 
 #[tokio::test]
@@ -373,58 +501,31 @@ async fn transaction_callbacks__test_trigger_once_on_multiple_deletions() {
 #[tokio::test]
 async fn transaction_callbacks__test_trigger_on_update_where_row_was_deleted() {
     let cx = Cx::isolated(FIXTURES).await;
-    let topic = TopicOnDestroyOrUpdate::new()
-        .create()
-        .on(cx.db())
-        .await
-        .unwrap();
-    let clone = TopicOnDestroyOrUpdate::find(topic.id)
-        .on(cx.db())
-        .await
-        .unwrap();
-    take_events();
-    // `before_save_for_transaction { topic.destroy }`: the row goes inside the transaction of the clone's save,
-    // whose update then matches nothing.
-    cx.db()
-        .transaction::<_, _, Error>(async |tx| {
-            topic.destroy().on(tx).await?;
-            let _gone = clone
-                .change()
-                .set(TopicOnDestroyOrUpdate::author_name, "Test Author")
-                .update()
-                .on(tx)
-                .await;
-            Ok(())
-        })
-        .await
-        .unwrap();
-    check(
-        "L855",
-        &only(&take_events(), "commit:update", "commit_on_update"),
-    );
+    let topic = OnUpdate::new().create().on(cx.db()).await.unwrap();
+    let clone = OnUpdate::find(topic.id).on(cx.db()).await.unwrap();
+    *GONE.lock().unwrap() = Some(topic);
+    drop(declared::take());
+    let author = clone.change().set(OnUpdate::author_name, "Test Author");
+    // The update finds no row, which it reports as an error where Rails' `save` is silent.
+    match author.update().on(cx.db()).await {
+        Err(Error::NotFound { .. }) => {}
+        other => panic!("a row that is gone was updated: {other:?}"),
+    }
+    check("L855", &declared::take());
 }
 
 #[tokio::test]
 async fn transaction_callbacks__test_callback_on_action_with_condition() {
     let cx = Cx::isolated(FIXTURES).await;
-    take_events();
-    let names = |events: Vec<String>| events.into_iter().map(|e| Sym::new(&e)).collect::<Vec<_>>();
-    let topic = TopicOnActionAndCondition::new()
-        .create()
-        .on(cx.db())
-        .await
-        .unwrap();
-    check("L886", &names(take_events()));
-    let topic = topic
-        .change()
-        .set(TopicOnActionAndCondition::approved, true)
-        .update()
-        .on(cx.db())
-        .await
-        .unwrap();
-    check("L891", &names(take_events()));
-    topic.destroy().on(cx.db()).await.unwrap();
-    check("L895", &names(take_events()));
+    let db = cx.db();
+    drop(declared::take());
+    let topic = ActionAndCondition::new().create().on(db).await.unwrap();
+    check("L886", &declared::take());
+    let approved = topic.change().set(ActionAndCondition::approved, true);
+    let topic = approved.update().on(db).await.unwrap();
+    check("L891", &declared::take());
+    topic.destroy().on(db).await.unwrap();
+    check("L895", &declared::take());
 }
 
 // ---- `CallbackOrderTest` (unit A3, D127) -------------------------------------------------------
@@ -565,12 +666,8 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_update_after_tr
         first.change().update().on(tx).await.map(|_| ())
     })
     .await;
-    // `add_transaction_execution_blocks`: only the `on: :update` rollback block ran.
-    let rollbacks: Vec<String> = take_events()
-        .into_iter()
-        .filter(|e| e.starts_with("rollback"))
-        .collect();
-    check("L274", &on_ops(&rollbacks));
+    // `add_transaction_execution_blocks`: of the blocks for each end and action, only one ran.
+    check("L274", &on_ops(&take_events()));
 }
 
 #[tokio::test]
@@ -594,11 +691,7 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_destroy_after_t
     let first = first(cx.db()).await;
     take_events();
     rolled_back(&cx, async |tx| first.destroy().on(tx).await).await;
-    let rollbacks: Vec<String> = take_events()
-        .into_iter()
-        .filter(|e| e.starts_with("rollback"))
-        .collect();
-    check("L296", &on_ops(&rollbacks));
+    check("L296", &on_ops(&take_events()));
 }
 
 #[tokio::test]
@@ -615,11 +708,7 @@ async fn transaction_callbacks__test_only_call_after_rollback_on_create_after_tr
             .map(|_| ())
     })
     .await;
-    let rollbacks: Vec<String> = take_events()
-        .into_iter()
-        .filter(|e| e.starts_with("rollback"))
-        .collect();
-    check("L308", &on_ops(&rollbacks));
+    check("L308", &on_ops(&take_events()));
 }
 
 #[tokio::test]
@@ -689,28 +778,12 @@ use loco_orm_conformance::ar::assoc::d2::{take_names, D2Destroy, D2Multi};
 #[tokio::test]
 async fn transaction_callbacks__test_before_commit_actions() {
     let cx = Cx::isolated(FIXTURES).await;
-    take_names();
-    D2Multi::new().create().on(cx.db()).await.unwrap();
-    let names: Vec<Sym> = take_names().iter().map(|n| Sym::new(n)).collect();
-    check("L634", &names);
-}
-
-/// `record.update!(author_name: name)` on a record edited in place: the edit is written, and stays
-/// pending until the transaction is known to have committed (`changes_applied`).
-async fn update_author(
-    record: &mut Tracked<D2Destroy>,
-    name: &str,
-    tx: &loco_orm::Transaction<'_>,
-) -> loco_orm::Result<()> {
-    record.set(D2Destroy::author_name, name);
-    let author = record.author_name.clone();
-    let row = record.original().clone();
-    row.change()
-        .set(D2Destroy::author_name, author)
-        .update()
-        .on(tx)
-        .await
-        .map(drop)
+    let db = cx.db();
+    db.set_run_after_transaction_callbacks_in_order_defined(false);
+    drop(declared::take());
+    let topic = MultipleActions::new().set(MultipleActions::save_before_commit_history, true);
+    topic.create().on(db).await.unwrap();
+    check("L634", &declared::take());
 }
 
 /// `topic.destroy; topic.destroy` in one transaction. The second destroy finds no row and says so
@@ -738,35 +811,33 @@ async fn transaction_callbacks__test_trigger_once_on_multiple_deletions_in_a_tra
 #[tokio::test]
 async fn transaction_callbacks__test_rollback_on_multiple_deletions() {
     let cx = Cx::isolated(FIXTURES).await;
-    let topic = D2Destroy::new().create().on(cx.db()).await.unwrap();
-    let clone = D2Destroy::find(topic.id).on(cx.db()).await.unwrap();
-    let (mut topic, mut clone) = (Tracked::new(topic), Tracked::new(clone));
-    take_names();
+    let topic = OnDestroy::new().create().on(cx.db()).await.unwrap();
+    let clone = OnDestroy::find(topic.id).on(cx.db()).await.unwrap();
+    RACE.lock().unwrap().clone = Some((clone.clone(), Some("Test Author Clone")));
+    drop(declared::take());
+    let mut updated = None;
     rolled_back(&cx, async |tx| {
-        update_author(&mut topic, "Test Author", tx).await?;
-        // `before_destroy_for_transaction`: the clone updates and destroys itself first.
-        update_author(&mut clone, "Test Author Clone", tx).await?;
-        clone.original().clone().destroy().on(tx).await?;
-        match topic.original().clone().destroy().on(tx).await {
-            Err(loco_orm::Error::NotFound { .. }) => Ok(()),
-            other => panic!("the second destroy answered {other:?}"),
-        }
+        let author = topic
+            .clone()
+            .change()
+            .set(OnDestroy::author_name, "Test Author");
+        let saved = author.update_saved().on(tx).await?;
+        saved.clone().destroy().on(tx).await?;
+        updated = Some(saved);
+        Ok(())
     })
     .await;
-    // Neither record is destroyed once the transaction is undone, and each still has the
-    // change it was about to save.
-    check(
-        "L834",
-        &topic.original().clone().reload().on(cx.db()).await.is_ok(),
-    );
-    check(
-        "L835",
-        &clone.original().clone().reload().on(cx.db()).await.is_ok(),
-    );
-    check("L836", &topic.attribute_change(D2Destroy::author_name));
-    check("L837", &clone.attribute_change(D2Destroy::author_name));
-    let names: Vec<Sym> = take_names().iter().map(|n| Sym::new(n)).collect();
-    check("L839", &names);
+    // `destroyed?`: a record does not learn of the rollback, so the table is asked (D6282).
+    let destroyed = async |id| OnDestroy::find(id).on(cx.db()).await.is_err();
+    check("L834", &!destroyed(topic.id).await);
+    check("L835", &!destroyed(clone.id).await);
+    // What each write changed is to be saved again.
+    let topic = updated.unwrap().rolled_back(topic);
+    check("L836", &topic.attribute_change(OnDestroy::author_name));
+    let clone_updated = RACE.lock().unwrap().updated.take();
+    let clone = clone_updated.unwrap().rolled_back(clone);
+    check("L837", &clone.attribute_change(OnDestroy::author_name));
+    check("L839", &declared::take());
 }
 
 // ---- known gaps (unit D2, D163) ----------------------------------------------------------------
@@ -803,7 +874,8 @@ async fn transaction_callbacks__test_after_commit_callback_should_not_rollback_s
         .on(db)
         .await
         .unwrap();
-    // The hook ran, its update failed validation, and the committed row keeps its title.
+    // `assert_predicate topic, :persisted?`: a record does not say so itself (D6282). The hook ran, its update
+    // failed validation, and the committed row is there with its title.
     let outcomes = take_valid_outcomes();
     let stored = BeValidTopic::find(first.id).on(db).await;
     let kept = stored
@@ -1240,8 +1312,8 @@ async fn transaction_callbacks__test_after_rollback_callback_when_raise_should_r
         other => panic!("the rollback callback's error ends the block: {other:?}"),
     }
     tx::arm(Plan::default());
-    // `assert_nil first.id`: a record is a value and keeps no state to restore, so the
-    // rolled-back save is observed as the row that is not there.
+    // `assert_nil first.id`: a record is a value and does not learn of the rollback (D5103), so its id is not
+    // checked; what is: no row has it.
     let db = cx.db();
     let gone = async |id: Option<i64>| {
         TxTopic::query()

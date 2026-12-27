@@ -1047,7 +1047,7 @@ async fn validations__uniqueness_validation__test_validate_straight_inheritance_
         .await;
     check("L487", &w1.is_ok());
 
-    // The rule of the base class.
+    // The rule of the base class, which each model states itself: that it is inherited is not checked (D6283).
     let w2 = wiz!(IneptWizard, "Rincewind", "Quirm")
         .validate_with()
         .on(&tx)
@@ -1431,10 +1431,7 @@ async fn validations__uniqueness_validation__test_uniqueness_on_relation() {
         .await
         .unwrap();
     let t = QlTopicWithEvent::new()
-        .set(
-            QlTopicWithEvent::parent_id,
-            i32::try_from(*e1.id.get()).unwrap(),
-        )
+        .set(QlTopicWithEvent::event, &e1)
         .create()
         .on(db)
         .await
@@ -1451,10 +1448,7 @@ async fn validations__uniqueness_validation__test_uniqueness_on_relation() {
     check("L777", &sql.statements.len());
     let (_, sql) = Box::pin(capture(async {
         t.change()
-            .set(
-                QlTopicWithEvent::parent_id,
-                i32::try_from(*e2.id.get()).unwrap(),
-            )
+            .set(QlTopicWithEvent::event, &e2)
             .validate_with()
             .on(db)
             .await

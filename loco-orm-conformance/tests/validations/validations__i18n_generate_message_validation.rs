@@ -84,7 +84,8 @@ async fn validations__i18n_generate_message_validation__test_recordinvalid_excep
 async fn validations__i18n_generate_message_validation__test_translation_for_taken_can_be_overridden(
 ) {
     let _cx = Cx::new(&[]).await;
-    let m = Messages::new().default_message(&ErrorKind::Taken, "Custom taken message");
+    let text = "Custom taken message";
+    let m = Messages::new().global_attribute_message(VaTopic::title, &ErrorKind::Taken, text);
     check(
         "L66",
         &m.generate_message(VaTopic::title, &ErrorKind::Taken, None, Some("title")),

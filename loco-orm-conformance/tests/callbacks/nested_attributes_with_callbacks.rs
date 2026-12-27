@@ -118,6 +118,37 @@ fn assignment_affects_records(pirate: &AuPirate, birds: &[AuBird]) {
     check("L143", &destroyed.marked_for_destruction());
 }
 
+/// The target of `birds_with_add` with the stored birds loaded and `params` assigned onto them.
+macro_rules! loaded {
+    ($tx:expr, $graph:expr) => {
+        $graph
+            .load_target(AuPirate::birds_with_add)
+            .on($tx)
+            .await
+            .unwrap()
+    };
+}
+
+/// `assert_callbacks_not_called` (L107, L108) over the loaded association.
+async fn callbacks_not_called_loaded(
+    tx: &Transaction<'_>,
+    pirate: &AuPirate,
+    birds: &[AuBird],
+    params: String,
+) {
+    let params: Vec<AuBirdParams> = serde_json::from_str(&params).unwrap();
+    let graph = Graph::of(pirate).nested(AuPirate::birds_with_add, params);
+    let target = loaded!(tx, graph);
+    // `birds_with_add.to_a - @birds`: the records built, and any stored one that is not of the two.
+    let stored = target.stored.iter().map(|(bird, _)| bird.id);
+    let others = stored.filter(|id| !birds.iter().any(|old| old.id == *id));
+    let new_birds = others.count() + target.built.len() + target.held;
+    check("L107", &vec![0; new_birds]);
+    drop(target);
+    graph.save().on(tx).await.unwrap();
+    check("L108", &take_ship_log());
+}
+
 fn load_params(birds: &[AuBird]) -> Vec<AuBirdParams> {
     serde_json::from_str(&format!(
         r#"[{{"id": "{}", "name": "New Name"}}, {{"name": "New Bird"}}, {{"id": "{}", "_destroy": true}}]"#,
@@ -159,12 +190,33 @@ async fn nested_attributes_with_callbacks__test_before_add_called_for_new_bird_w
 
 #[tokio::test]
 async fn nested_attributes_with_callbacks__test_before_add_called_for_new_bird_when_loaded() {
-    // nested_attributes_with_callbacks_test.rb:71: the new bird is the draft the graph holds before the save (`Graph::targets`:
-    // no id, the owner's key); `before_add` runs once for it, as the log shows.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, _birds) = pirate_with_two_birds(&tx).await;
-    new_bird_with_callback_called(&tx, &pirate).await;
+    let params: Vec<AuBirdParams> = serde_json::from_str(r#"[{"name": "New Bird"}]"#).unwrap();
+    let graph = Graph::of(&pirate).nested(AuPirate::birds_with_add, params);
+    let target = loaded!(&tx, graph);
+    check("L78", &(target.len() - target.stored.len()));
+    let built: Vec<_> = target
+        .built
+        .iter()
+        .map(|bird| bird.get(AuBird::name))
+        .collect();
+    drop(target);
+    graph.save().on(&tx).await.unwrap();
+    // As many as the callback saw.
+    let seen = built.into_iter().take(take_ship_log().len());
+    let new_birds: Vec<_> = seen
+        .map(|name| {
+            serde_json::json!({"__record": "Bird", "attributes": {
+                "id": null,
+                "name": name,
+                "color": null,
+                "pirate_id": pirate.id.get(),
+            }})
+        })
+        .collect();
+    check("L79", &new_birds);
 }
 
 #[tokio::test]
@@ -183,12 +235,10 @@ async fn nested_attributes_with_callbacks__test_before_add_not_called_for_identi
 #[tokio::test]
 async fn nested_attributes_with_callbacks__test_before_add_not_called_for_identical_assignment_when_loaded(
 ) {
-    // nested_attributes_with_callbacks_test.rb:88: the target is stored rows here, so
-    // `@pirate.birds_with_add.to_a - @birds` is the birds that were not there before.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
-    callbacks_not_called(&tx, &pirate, &birds, identical_params(&birds)).await;
+    callbacks_not_called_loaded(&tx, &pirate, &birds, identical_params(&birds)).await;
 }
 
 #[tokio::test]
@@ -207,12 +257,10 @@ async fn nested_attributes_with_callbacks__test_before_add_not_called_for_destro
 #[tokio::test]
 async fn nested_attributes_with_callbacks__test_before_add_not_called_for_deletion_assignment_when_loaded(
 ) {
-    // nested_attributes_with_callbacks_test.rb:100: the target is stored rows here, so
-    // `@pirate.birds_with_add.to_a - @birds` is the birds that were not there before.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
-    callbacks_not_called(&tx, &pirate, &birds, destroy_params(&birds)).await;
+    callbacks_not_called_loaded(&tx, &pirate, &birds, destroy_params(&birds)).await;
 }
 
 #[tokio::test]
@@ -230,13 +278,24 @@ async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_ta
 
 #[tokio::test]
 async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded() {
-    // nested_attributes_with_callbacks_test.rb:119: the target is the drafts the graph holds (`Graph::targets`): nothing is read, so
-    // "loaded" and "not loaded" are the same graph, and `name_changed?` is "assigns a name
-    // other than the stored one".
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
-    assignment_affects_records(&pirate, &birds);
+    let graph = Graph::of(&pirate).nested(AuPirate::birds_with_add, load_params(&birds));
+    let target = loaded!(&tx, graph);
+    // The assignment changed the loaded bird itself.
+    let (bird, _) = target
+        .stored
+        .iter()
+        .find(|(bird, _)| bird.id == birds[0].id)
+        .unwrap();
+    check("L141", &(bird.name != birds[0].name));
+    let (_, marked) = target
+        .stored
+        .iter()
+        .find(|(bird, _)| bird.id == birds[1].id)
+        .unwrap();
+    check("L143", marked);
 }
 
 #[tokio::test]
