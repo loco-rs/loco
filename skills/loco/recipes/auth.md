@@ -241,7 +241,8 @@ fn sign_out(cookies: Cookies) -> Result<Response> {
     Ok((cookies.clear(), format::redirect("/")?).into_response())
 }
 
-// every device on a server-side store (the generated User also has sign_out_everywhere)
+// everything with this session id. With `generate authentication` that is one sign-in:
+// `user.sign_out_everywhere()` ends them all
 async fn sign_out_devices(ctx: &AppContext, id: &str) -> Result<()> {
     loco_rs::auth::session_store::sign_out_everywhere(ctx, id).await?;
     Ok(())

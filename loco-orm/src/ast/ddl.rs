@@ -81,6 +81,7 @@ pub enum ColType {
 
 impl ColType {
     /// The type of an array's elements; any other type itself.
+    #[must_use]
     pub fn element(&self) -> &Self {
         match self {
             Self::Array(inner) => inner.element(),
@@ -237,10 +238,13 @@ pub struct IndexDef {
 /// What a foreign key to remove or validate was given beside its tables and columns: the key
 /// meant has all of it. The actions and `deferrable` say so themselves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct ForeignKeyGiven {
     pub name: bool,
     pub primary_key: bool,
     pub validate: bool,
+    /// Its table alone (`Migration[8.0]`): the only key to that table is meant, on any column.
+    pub table_alone: bool,
 }
 
 /// A foreign key.

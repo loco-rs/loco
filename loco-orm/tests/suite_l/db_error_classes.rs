@@ -471,3 +471,54 @@ async fn sqlite() {
     }
     let _ = std::fs::remove_file(dir);
 }
+
+/// PostgreSQL refuses a value of another type than the column's: the error says what to write.
+#[tokio::test]
+async fn a_bound_value_of_another_type_says_how_to_cast_it() {
+    let Some(db) = crate::common::pg("dec_bound").await else {
+        return;
+    };
+    setup(&db).await;
+    let advice = "A bound value has the type it has in Rust: bind one of the column's type, or cast it in the SQL, \
+                  as in `CAST(? AS text)`";
+    let compared = Sample::filter(raw::condition("CAST(value AS text) = ?").bind(0_i64))
+        .all()
+        .on(&db)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        compared.to_string(),
+        format!("database error: operator does not exist: text = bigint. {advice}")
+    );
+    let row = |value| {
+        raw::insert_values("dec_samples")
+            .columns(["value"])
+            .row([value])
+    };
+    let inserted = row(raw::InsertValue::bound("1"))
+        .run()
+        .on(&db)
+        .await
+        .unwrap_err();
+    assert!(inserted.to_string().ends_with(advice), "{inserted}");
+    // Both ways out, and an untyped literal.
+    Sample::filter(raw::condition("CAST(value AS text) = CAST(? AS text)").bind(0_i64))
+        .all()
+        .on(&db)
+        .await
+        .unwrap();
+    let one = format!("'{}'", raw::quoting::quote_string("1"));
+    row(raw::InsertValue::literal(one))
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    assert_eq!(values(&db, "dec_samples").await, [1]);
+    // A statement with no value has nothing to cast.
+    let plain = Sample::filter(raw::condition("CAST(value AS text) = 0"))
+        .all()
+        .on(&db)
+        .await
+        .unwrap_err();
+    assert!(!plain.to_string().contains("bound value"), "{plain}");
+}

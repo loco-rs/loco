@@ -5,11 +5,17 @@
 //! compiled with this crate, serves every model.
 
 use std::any::TypeId;
+use std::future::Future;
+use std::pin::Pin;
 
 use crate::error::{Error, Result};
 use crate::model::{ColumnInfo, Model, StaticSql};
 
 /// The constants of a model the shared helpers read.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one constant of the model each"
+)]
 pub struct Facts {
     pub(crate) name: &'static str,
     pub(crate) table: &'static str,
@@ -98,6 +104,15 @@ impl Facts {
             None => Ok(()),
         }
     }
+}
+
+/// The future of a branch few models or relations take, boxed. A branch on a constant is not compiled where it
+/// is not taken, unless it awaits: the code after the `await` is an entry of the future of its own, and
+/// brings the awaited one along for every model.
+pub(crate) fn rare<'a, T>(
+    future: impl Future<Output = T> + Send + 'a,
+) -> Pin<Box<dyn Future<Output = T> + Send + 'a>> {
+    Box::pin(future)
 }
 
 /// The facts of `M`, built by the compiler.

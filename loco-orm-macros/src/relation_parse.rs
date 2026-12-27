@@ -1,8 +1,8 @@
 //! Relation attributes (`#[belongs_to]`, `#[has_many]`, ..): `RelationDecl` and `parse_relation`.
 
 use crate::{
-    format_ident, quote, Attribute, Error, Expr, ExprLit, Ident, IdentExt, Lit, Parse, ParseStream,
-    Punctuated, Result, Spanned, Token, Tokens, Type,
+    args::Given, format_ident, quote, Attribute, Error, Expr, ExprLit, Ident, IdentExt, Lit, Parse,
+    ParseStream, Punctuated, Result, Spanned, Token, Tokens, Type,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -116,6 +116,9 @@ pub struct RelationDecl {
     /// `before_add` / `after_add` / `before_remove` / `after_remove = f`: a typed
     /// `fn(&Owner, Member<Target>) -> Result<()>` run around a collection's writes.
     pub(crate) callbacks: Vec<(&'static str, Expr)>,
+    /// `before_add_in = f` and the like: an `async fn(Owner, Member, &db) -> Result<()>`, by the
+    /// `CollectionPoint` it runs at.
+    pub(crate) callbacks_in: Vec<(&'static str, Expr)>,
     /// `nested(allow_destroy, limit = n, reject_if = f, update_only, index_errors)`.
     pub(crate) nested: Option<NestedDecl>,
     /// `counter_cache = field`: the parent's count column.
@@ -269,7 +272,16 @@ const OPTIONS: [(&[RelationKind], &[&str]); 8] = {
         (&[BelongsTo, HasMany], &["counter_cache"]),
         (
             &[HasMany, Habtm],
-            &["before_add", "after_add", "before_remove", "after_remove"],
+            &[
+                "before_add",
+                "after_add",
+                "before_remove",
+                "after_remove",
+                "before_add_in",
+                "after_add_in",
+                "before_remove_in",
+                "after_remove_in",
+            ],
         ),
         (&[Habtm], &["join_table", "association_foreign_key"]),
     ]
@@ -333,6 +345,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
         default: None,
         size: None,
         callbacks: Vec::new(),
+        callbacks_in: Vec::new(),
         nested: None,
         counter_cache: None,
         counter_inactive: false,
@@ -344,8 +357,13 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
         habtm_other: None,
     };
     let has = !matches!(kind, RelationKind::BelongsTo | RelationKind::Habtm);
+    let mut given = Given::default();
     for (key, value) in body.options {
         let name = key.to_string();
+        // The callbacks of a collection add up.
+        if !["before_add", "after_add", "before_remove", "after_remove"].contains(&name.as_str()) {
+            given.once(&name, key.span())?;
+        }
         let literal = |value: &Expr| match value {
             Expr::Lit(syn::ExprLit {
                 lit: syn::Lit::Str(text),
@@ -662,6 +680,19 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
                         "`update_only` is for a `has_one` or `belongs_to`: a collection has no single record to update",
                     ));
                 }
+                let limited = nested.limit.is_some() || nested.limit_fn.is_some() || nested.limit_of.is_some();
+                if limited && matches!(kind, RelationKind::HasOne | RelationKind::BelongsTo) {
+                    return Err(Error::new(
+                        key.span(),
+                        "a limit is for the records of a collection: a `has_one` or `belongs_to` takes one",
+                    ));
+                }
+                if nested.index_errors && kind != RelationKind::HasMany {
+                    return Err(Error::new(
+                        key.span(),
+                        "`index_errors` numbers the records of a `has_many`",
+                    ));
+                }
                 if decl.autosave.is_none() {
                     decl.autosave = Some(true);
                 }
@@ -677,6 +708,17 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
                     _ => "AFTER_REMOVE",
                 };
                 decl.callbacks.push((which, value));
+            }
+            "before_add_in" | "after_add_in" | "before_remove_in" | "after_remove_in"
+                if matches!(kind, RelationKind::HasMany | RelationKind::Habtm) =>
+            {
+                let point = match name.as_str() {
+                    "before_add_in" => "BeforeAdd",
+                    "after_add_in" => "AfterAdd",
+                    "before_remove_in" => "BeforeRemove",
+                    _ => "AfterRemove",
+                };
+                decl.callbacks_in.push((point, value));
             }
             "counter_cache" if matches!(kind, RelationKind::BelongsTo | RelationKind::HasMany) => {
                 // a bare `counter_cache` on a `has_many` is `counter_cache: true`: the owner's
@@ -761,6 +803,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
         for (set, what) in [
             (decl.foreign_key.is_some(), "foreign_key"),
             (decl.morph_as.is_some(), "as"),
+            (decl.primary_key.is_some(), "primary_key"),
         ] {
             if set {
                 return Err(Error::new(
@@ -786,6 +829,9 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
         // `foreign_key` here only state them (Rails spells them out on both sides), and a
         // mismatch with the field is a compile error.
         decl.morph_key = decl.foreign_key.take();
+        given.refuse(&["inverse_of", "inverse"], |name| {
+            format!("`{name}` does not go with `as`, which names the field that points back")
+        })?;
     } else if decl.morph_type.is_some() {
         return Err(Error::new(
             decl.name.span(),

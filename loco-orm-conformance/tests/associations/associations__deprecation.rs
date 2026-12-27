@@ -2,14 +2,13 @@
 //!
 //! `ActiveRecord.deprecated_associations_options =` is `Db::set_deprecated_associations`; the
 //! `:mode` is a `DeprecationMode`, the report goes to `Db::on_deprecated_association` (`:warn`,
-//! `:notify`) or fails the statement with `Error::DeprecatedAssociation` (`:raise`). Rails also names
-//! the line that used the association (`file:line:in ..`, `backtrace: true`); a loco-orm report names
-//! none, so the five tests that check it are the gap `deprecated-association-location`. Not ported, because a typed enum or bool cannot
+//! `:notify`) or fails the statement with `Error::DeprecatedAssociation` (`:raise`). The report names
+//! the line that used the association (`AssociationUse::location`), and with `backtrace: true` a warning lists the
+//! callers. Not ported, because a typed enum or bool cannot
 //! hold the value (R04): `not_a_hash`, `invalid_keys`, `invalid_mode`, `invalid_values` and the
 //! `true/false` singleton of the backtrace flag.
 use std::sync::{Arc, Mutex};
 
-use super::common::gap;
 use loco_orm::load::RelationInfo;
 use loco_orm::{AssociationUse, DeprecatedAssociations, DeprecationMode};
 use loco_orm_conformance::ar::assoc::z1::*;
@@ -74,6 +73,8 @@ async fn read_deprecated_tires(tx: &Transaction<'_>) -> Result<Vec<Tire>> {
     let car = Car::query().order(Car::id).first().on(tx).await?.unwrap();
     car.related(Car::deprecated_tires).all().on(tx).await
 }
+/// The line of the read above.
+const READ_LINE: u32 = line!() - 3;
 
 #[tokio::test]
 async fn associations__deprecation__test_report_does_not_assume_the_logger_is_present() {
@@ -95,9 +96,6 @@ async fn associations__deprecation__test_report_does_not_assume_the_logger_is_pr
 
 #[tokio::test]
 async fn associations__deprecation__test_report_raises_an_error_in_raise_mode() {
-    if gap("deprecated-association-location") {
-        return;
-    }
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     cx.db()
@@ -109,9 +107,6 @@ async fn associations__deprecation__test_report_raises_an_error_in_raise_mode() 
 
 #[tokio::test]
 async fn associations__deprecation__test_report_raises_an_error_in_raise_mode_2() {
-    if gap("deprecated-association-location") {
-        return;
-    }
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     cx.db().set_deprecated_associations(
@@ -165,9 +160,6 @@ fn notified(cx: &Cx) -> Arc<Mutex<Vec<AssociationUse>>> {
 #[tokio::test]
 async fn associations__deprecation__test_report_publishes_an_active_support_notification_in_notify_mode(
 ) {
-    if gap("deprecated-association-location") {
-        return;
-    }
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let uses = notified(&cx);
@@ -182,7 +174,12 @@ async fn associations__deprecation__test_report_publishes_an_active_support_noti
         "L239",
         &reflection(&seen[0], &RelationInfo::describe(Car::deprecated_tires)),
     );
-    // The message names the line; `payload[:location]` and `payload[:backtrace]` (L243-L247) hold it too.
+    // `payload[:location]`: the read in `read_deprecated_tires`.
+    let at = seen[0].location.unwrap();
+    check_held("L243", &["assert_equal"], at.file() == file!());
+    check_held("L244", &["assert_equal"], at.line() == READ_LINE);
+    // The message names the line. `payload[:backtrace]` (L246, L247) has no counterpart: a hook runs in the
+    // call and can capture its own.
     check_match("L38", &messages.lock().unwrap()[0], WARNING);
 }
 
@@ -413,9 +410,6 @@ const LOCATION: &str = r"associations__deprecation\.rs:\d+";
 
 #[tokio::test]
 async fn associations__deprecation__test_report_warns_in_warn_mode() {
-    if gap("deprecated-association-location") {
-        return;
-    }
     let cx = Cx::new(&["cars"]).await;
     let messages = warned(&cx, false).await;
     check_match("L38", &messages[0], WARNING);
@@ -423,12 +417,13 @@ async fn associations__deprecation__test_report_warns_in_warn_mode() {
 
 #[tokio::test]
 async fn associations__deprecation__test_report_warns_in_warn_mode_2() {
-    if gap("deprecated-association-location") {
-        return;
-    }
     let cx = Cx::new(&["cars"]).await;
     // `backtrace: true`: the message, then the caller's frames (`\tfile:line:in ..`).
     let messages = warned(&cx, true).await;
     check_match("L38", &messages[0], WARNING);
-    check_match("L152", &messages[0], r"\tassociations__deprecation\.rs:\d+");
+    check_match(
+        "L152",
+        &messages[0],
+        r"\t\S*associations__deprecation\.rs:\d+",
+    );
 }

@@ -117,7 +117,6 @@ impl Callbacks for HmClient {
 #[belongs_to(parent: HmTopic, foreign_key = parent_id, counter_cache = replies_count)]
 pub struct HmTopic {
     pub id: Id<HmTopic>,
-    #[column(max_len = 250)]
     pub title: Option<String>,
     pub author_name: Option<String>,
     pub author_email_address: Option<String>,

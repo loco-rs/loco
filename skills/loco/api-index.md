@@ -1886,6 +1886,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **MigrationFailed**` { version: i64, name: String, direction: Direction, stopped: bool, hint: Option<String>, source: Box<Error> }` — A migration failed: which one, what is left of it, and why (`source`)
 - `struct` **MultiDb**` { db: HashMap<String, Db> }` — Several named databases, opened from a `name: database-config` map (the
 - `struct` **OrmClock** — `ctx.clock` as the ORM's clock, so `created_at`/`updated_at` and `db.now()` follow
+- `struct` **SelectDatabase** — Runs a `GET` or `HEAD` request on the read replica (`database.replica_uri`)
 - `fn` **check_imported**`(db: &Db) -> Result<()>` — Refuse a database Loco 1.x migrated whose records `cargo loco db migrations import` has not
 - `fn` **connect**`(config: &Database, clock: &Clock) -> Result<Db>` — Open the pool described by `config`, with the app's clock
 - `fn` **converge**`(ctx: &AppContext, config: &Database) -> Result<()>` — Boot-time convergence, with the config switches Loco has always had
@@ -1912,6 +1913,12 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `fn` **get**`(self: &Self, name: &str) -> Result<&Db>` — The database called `name`
 - `fn` **new**`(dbs_config: HashMap<String, Database>) -> Result<Self>` — Open every database in `dbs_config`, on the system clock
+
+### `SelectDatabase`
+
+- `fn` **around**`(self: Self, router: Router, ctx: &AppContext) -> Router` — `router`, with every request to it on the database it selects
+- `fn` **new**`(delay: Duration) -> Self` — Reads go to the replica from `delay` after the last write
+- `fn` **reading_when**`(self: Self, reads: impl Trait) -> Self` — Decides otherwise which requests only read (Rails'
 ## `db::encryption` (needs feature `postgres` or `sqlite`)
 
 - `trait` **KeySource** — Where the encryption keys come from
@@ -2701,6 +2708,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **confirm**`(self: &Self, question: &str) -> Result<()>` — Asks `question` before a task does what cannot be undone, and returns
 - `fn` **from_args**`(args: Vec<String>) -> Self` — Create [`Vars`] from the raw tokens given after the task name
 - `fn` **from_cli_args**`(args: Vec<(String, String)>) -> Self` — Create [`Vars`] instance from cli arguments
+- `fn` **secret_arg**`(self: &Self, key: &str) -> Result<String>` — `cli_arg` for a secret: `password:-` reads it from the first line of standard input. The
 ## `testing::app` (needs feature `testing`)
 
 - `struct` **BootTest** — [`boot_test`]'s options; `.await` it to boot
@@ -2727,7 +2735,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **deliveries** (needs feature `mailer`)`(self: &Self) -> Deliveries` — The mails sent so far (Rails' `ActionMailer::Base.deliveries`)
 - `fn` **enqueued_jobs**`(self: &Self) -> Vec<EnqueuedJob>` — Every job queued since boot (or the last
 - `fn` **enqueued_jobs_of**`(self: &Self) -> Vec<EnqueuedJob>` — The queued jobs of `J`, oldest first
-- `fn` **fixture** (needs feature `postgres` or `sqlite`)`(self: &Self, label: &str) -> Result<M> where M: Keyed<Key = Id<M>>` — The `M` fixture labelled `label`, as this test sees it (Rails'
+- `fn` **fixture** (needs feature `postgres` or `sqlite`)`(self: &Self, label: &str) -> Result<R> where R: FixtureRecord, R::Model: Keyed<Key = Id<R::Model>>` — The fixture labelled `label`, as this test sees it (Rails'
 - `fn` **perform_enqueued_jobs**`(self: &Self) -> Result<usize>` — Runs the jobs waiting on the queue, and the jobs they queue in turn,
 - `fn` **performed_jobs**`(self: &Self) -> Vec<EnqueuedJob>` — Every job run so far, oldest first
 - `fn` **run_task**`(self: &Self, name: &str, vars: &[(&str, &str)]) -> Result<()>` — Runs the task `name` with `vars` (`[("dry_run", "true")]`) as

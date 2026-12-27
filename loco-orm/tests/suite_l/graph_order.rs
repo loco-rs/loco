@@ -705,6 +705,25 @@ fn user(json: serde_json::Value) -> UserParams {
 /// other's way, and a missing one is told.
 #[tokio::test]
 async fn a_shared_join_record_has_its_required_parents() {
+    required_parents().await;
+}
+
+/// The threads of a tokio runtime and of `cargo test` have 2 MiB. This repository's own tests are given more.
+#[test]
+fn a_graph_three_records_deep_fits_a_worker_thread() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(move || runtime.block_on(required_parents()))
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+async fn required_parents() {
     for db in &parcels("go_required").await {
         let sized = || Graph::create(Parcel::new()).has_many(Parcel::sized, Item::new());
         let saved = sized()

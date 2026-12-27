@@ -409,6 +409,7 @@ pub mod __private {
     pub use crate::inspect::Inspect;
     pub use crate::inspect::{own_debug, relation_pretty, relation_text, Entry as InspectEntry};
     pub use crate::integration::{CacheFormat, CacheStamp, ParamText};
+    pub use crate::load::CollectionPoint;
     pub use crate::load::Frozen;
     pub use crate::load::WireRow;
     pub use crate::load::{
@@ -539,5 +540,5 @@ pub mod guide_pg_types {}
 #[doc = include_str!("../docs/guide/connections-and-schema.md")]
 pub mod guide_connections_and_schema {}
 #[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/differential-tests.md")]
+#[doc = include_str!("../docs/differential-tests.md")]
 pub mod guide_differential_tests {}

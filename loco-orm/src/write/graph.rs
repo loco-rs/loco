@@ -35,9 +35,9 @@ use super::{
 };
 use crate::ast::Node;
 use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
-use crate::exec::{Executor, MultiStatement, PrimaryOnly, Run, Suits};
+use crate::exec::{AsPrimary, Erased, Executor, MultiStatement, PrimaryOnly, Run, Suits};
 use crate::inspect::DebugValues;
-use crate::load::{Many, OptionalOne, Relation};
+use crate::load::{CollectionPoint, Many, OptionalOne, Relation};
 use crate::model::{Column, Keyed, Model};
 use crate::types::{Bind, SqlType};
 
@@ -415,6 +415,72 @@ collection_callback! {
     before_remove: BEFORE_REMOVE;
     after_remove: AFTER_REMOVE;
 }
+
+/// The `_in` callbacks of `point`: the ones that get the database.
+pub(super) fn fire_in<'a, R: Relation, E: Executor>(
+    point: CollectionPoint,
+    owner: &'a R::Source,
+    member: Member<'a, R::Target>,
+    db: &'a E,
+) -> super::steps::DynFuture<'a, ()> {
+    Box::pin(async move {
+        let db = Erased::new(db);
+        R::__collection_in(point, Owner::Stored(owner), member, &AsPrimary::over(&db)).await
+    })
+}
+
+/// Whether `R` has a callback with a database at `point`.
+pub(super) const fn has_in<R: Relation>(point: CollectionPoint) -> bool {
+    R::POINTS_IN & point as u8 != 0
+}
+
+/// Whether nothing runs before or after a record is added to `R`.
+pub(super) const fn adds_plainly<R: Relation>() -> bool {
+    R::BEFORE_ADD.is_empty() && one_add::<R>()
+}
+
+/// Whether adding a record to `R` needs no transaction for its callbacks: none runs after the
+/// write, and none can write.
+pub(super) const fn one_add<R: Relation>() -> bool {
+    R::AFTER_ADD.is_empty()
+        && !has_in::<R>(CollectionPoint::BeforeAdd)
+        && !has_in::<R>(CollectionPoint::AfterAdd)
+}
+
+/// Whether nothing runs before or after a record is removed from `R`.
+pub(super) const fn removes_plainly<R: Relation>() -> bool {
+    R::BEFORE_REMOVE.is_empty()
+        && R::AFTER_REMOVE.is_empty()
+        && !has_in::<R>(CollectionPoint::BeforeRemove)
+        && !has_in::<R>(CollectionPoint::AfterRemove)
+}
+
+/// Run the callbacks of one point of a collection, then those that get the database:
+/// `hooks!(before_add::<R>(owner, member, db))`. With `unless told`, the first kind has run already.
+macro_rules! hooks {
+    (before_add::<$r:ty>($($arg:expr),+ $(,)?) $(unless $told:expr)?) => {
+        $crate::write::graph::hooks!(@ before_add, BeforeAdd, $r, ($($arg),+), (false $(|| $told)?))
+    };
+    (after_add::<$r:ty>($($arg:expr),+ $(,)?) $(unless $told:expr)?) => {
+        $crate::write::graph::hooks!(@ after_add, AfterAdd, $r, ($($arg),+), (false $(|| $told)?))
+    };
+    (before_remove::<$r:ty>($($arg:expr),+ $(,)?)) => {
+        $crate::write::graph::hooks!(@ before_remove, BeforeRemove, $r, ($($arg),+), (false))
+    };
+    (after_remove::<$r:ty>($($arg:expr),+ $(,)?)) => {
+        $crate::write::graph::hooks!(@ after_remove, AfterRemove, $r, ($($arg),+), (false))
+    };
+    (@ $name:ident, $point:ident, $r:ty, ($owner:expr, $member:expr, $db:expr), ($told:expr)) => {{
+        use $crate::load::CollectionPoint::$point;
+        if !$told {
+            $crate::write::graph::$name::<$r>($owner, $member)?;
+        }
+        if $crate::write::graph::has_in::<$r>($point) {
+            $crate::write::graph::fire_in::<$r, _>($point, $owner, $member, $db).await?;
+        }
+    }};
+}
+pub(super) use hooks;
 
 /// Whether `__persist` of an attached record with this mode writes it (a new record always,
 /// a stored one when the mode saves stored records).
@@ -1359,7 +1425,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     }
 
     /// Whether a stored owner has `size(..)` rules to count against the table.
-    fn sizes_deferred(&self) -> bool {
+    const fn sizes_deferred(&self) -> bool {
         if !matches!(self.root, Root::Existing(_)) {
             return false;
         }
@@ -1666,15 +1732,12 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         PrimaryOnly<MultiStatement>,
     > {
         let at = std::panic::Location::caller();
+        let graph = Box::new(self);
         Run::__lazy(move || async move {
-            if crate::exec::__listening() {
-                Box::pin(crate::exec::__source(at, async move {
-                    self.in_scope().await.map(Saved::into_record)
-                }))
+            graph
+                .in_scope_from(at)
                 .await
-            } else {
-                self.in_scope().await.map(Saved::into_record)
-            }
+                .map(super::dirty::Saved::into_record)
         })
     }
 
@@ -1686,27 +1749,42 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         self.__in_save_saved(db).await.map(Saved::into_record)
     }
 
+    // The graph is boxed from here on. By value it is in every future below, each of which a debug build
+    // copies more than once, and so again for every record attached to an attached one: a few levels outgrew
+    // the 2 MB stack of a worker thread.
+    async fn in_scope_from(
+        self: Box<Self>,
+        at: &'static std::panic::Location<'static>,
+    ) -> Result<Saved<M>> {
+        let saving = Box::pin(self.in_scope());
+        if crate::exec::__listening() {
+            Box::pin(crate::exec::__source(at, saving)).await
+        } else {
+            saving.await
+        }
+    }
+
     /// The executor in scope: a pool opens a transaction, an open transaction a savepoint.
-    async fn in_scope(self) -> Result<Saved<M>> {
+    async fn in_scope(self: Box<Self>) -> Result<Saved<M>> {
         let cur = crate::exec::Current::get()?;
         if let Some(db) = cur.__as_db() {
-            return self.__in_save_saved(db).await;
+            return self.saved_in(db).await;
         }
         // An open transaction: its own (lazy) savepoint block, so a save that writes nothing
         // sends nothing (Rails `assert_no_queries { ship.save! }`).
         match cur.__tx_ref() {
             Some(crate::exec::TxRef::Tx(tx)) => {
                 cur.__dirty_cache();
-                return self.__in_save_saved(tx).await;
+                return self.saved_in(tx).await;
             }
             Some(crate::exec::TxRef::Savepoint(sp)) => {
                 cur.__dirty_cache();
-                return self.__in_save_saved(sp).await;
+                return self.saved_in(sp).await;
             }
             None => {}
         }
         if let Some(sp) = cur.__savepoint().await? {
-            let saved = self.__in_save_saved(&sp).await;
+            let saved = self.saved_in(&sp).await;
             if saved.is_ok() {
                 sp.commit().await?;
             } else {
@@ -1715,7 +1793,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             return saved;
         }
         match cur.__bulk_pool() {
-            Some(db) => self.__in_save_saved(db).await,
+            Some(db) => self.saved_in(db).await,
             None => Err(Error::Configuration(
                 "saving a graph needs a database or a transaction".into(),
             )),
@@ -1751,21 +1829,19 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         PrimaryOnly<MultiStatement>,
     > {
         let at = std::panic::Location::caller();
-        Run::__lazy(move || async move {
-            if crate::exec::__listening() {
-                Box::pin(crate::exec::__source(
-                    at,
-                    async move { self.in_scope().await },
-                ))
-                .await
-            } else {
-                self.in_scope().await
-            }
-        })
+        let graph = Box::new(self);
+        Run::__lazy(move || graph.in_scope_from(at))
     }
 
     #[doc(hidden)]
-    pub async fn __in_save_saved<E>(mut self, db: &E) -> Result<Saved<M>>
+    pub async fn __in_save_saved<E>(self, db: &E) -> Result<Saved<M>>
+    where
+        E: Executor + Suits<MultiStatement> + crate::exec::Transact,
+    {
+        Box::new(self).saved_in(db).await
+    }
+
+    async fn saved_in<E>(mut self: Box<Self>, db: &E) -> Result<Saved<M>>
     where
         E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
@@ -1791,12 +1867,14 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     #[doc(hidden)]
     pub async fn __save_in<E: Executor>(self, db: &E) -> Result<M> {
         self.kids.__precheck()?;
-        Box::pin(self.checked(db)).await.map(Saved::into_record)
+        Box::pin(Box::new(self).checked(db))
+            .await
+            .map(Saved::into_record)
     }
 
     /// Validate the owner and what is attached (reading what the attached records need), then
     /// write. Nothing is written before every failure is known.
-    async fn checked<E: Executor>(mut self, db: &E) -> Result<Saved<M>> {
+    async fn checked<E: Executor>(mut self: Box<Self>, db: &E) -> Result<Saved<M>> {
         let skip = self.skip;
         let deferred = self.sizes_deferred();
         let mut errors = match self.check(!deferred) {
@@ -1819,20 +1897,9 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         self.persist_saved(Vec::new(), skip, db).await
     }
 
-    async fn persist_with<E: Executor>(
-        self,
-        inject: Vec<(&'static str, Bind)>,
-        skip: bool,
-        db: &E,
-    ) -> Result<M> {
-        self.persist_saved(inject, skip, db)
-            .await
-            .map(Saved::into_record)
-    }
-
     #[allow(clippy::similar_names, reason = "names kept as written")]
     async fn persist_saved<E: Executor>(
-        self,
+        self: Box<Self>,
         inject: Vec<(&'static str, Bind)>,
         skip: bool,
         db: &E,
@@ -1843,7 +1910,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             skip: own,
             siblings,
             ..
-        } = self;
+        } = *self;
         let skip = skip || own;
         let mut extra = inject;
         let fresh = matches!(root, Root::New(_));
@@ -2097,7 +2164,7 @@ where
             (_, MODE_OFF) | (Root::Existing(_), MODE_NEW) => return Ok(None),
             _ => {}
         }
-        let mut this = self;
+        let mut this = Box::new(self);
         // A stored record attached to another graph with nothing changed is not validated again
         // (Rails `association_valid?` skips a record that is not `changed_for_autosave?`).
         if let Root::Existing(changes) = &mut this.root
@@ -2114,7 +2181,10 @@ where
         {
             *changes = changes.clone().skip_validation();
         }
-        this.persist_with(inject, skip, db).await.map(Some)
+        // Its own allocation: the graph this record is attached to does not hold this one's futures.
+        Box::pin(this.persist_saved(inject, skip, db))
+            .await
+            .map(|saved| Some(saved.into_record()))
     }
 }
 
@@ -3116,9 +3186,8 @@ where
             let left = release_old_targets::<R, E>(record, &key, keep.as_ref(), db).await?;
             self.joined -= i64::try_from(left).unwrap_or(0);
         }
-        let adds = written && !self.attached;
-        if adds {
-            before_add::<R>(record, member(before.as_ref(), &shape))?;
+        if written {
+            hooks!(before_add::<R>(record, member(before.as_ref(), &shape), db) unless self.attached);
         }
         match child.__persist(inject, mode_, skip, db).await {
             // A stored record that cannot join stops the save; a new one is left unsaved.
@@ -3135,8 +3204,8 @@ where
                 let joins = i64::from(!linked);
                 self.joined += joins;
                 move_owner_counter::<R, E>(record, joins, db).await?;
-                if adds {
-                    after_add::<R>(record, Member::Stored(&row))?;
+                if written {
+                    hooks!(after_add::<R>(record, Member::Stored(&row), db) unless self.attached);
                 }
                 Ok(())
             }
@@ -3166,9 +3235,10 @@ where
     if mode_ == MODE_ON
         && let Some(row) = &before
     {
-        before_remove::<R>(record, Member::Stored(row))?;
+        hooks!(before_remove::<R>(record, Member::Stored(row), db));
         child.__persist(inject, mode_, skip, db).await?;
-        return after_remove::<R>(record, Member::Stored(row));
+        hooks!(after_remove::<R>(record, Member::Stored(row), db));
+        return Ok(());
     }
     child.__persist(inject, mode_, skip, db).await.map(|_| ())
 }
@@ -3191,13 +3261,13 @@ where
         return Ok(());
     };
     if let Some(row) = &before {
-        before_remove::<R>(record, Member::Stored(row))?;
+        hooks!(before_remove::<R>(record, Member::Stored(row), db));
     }
     habtm_remove::<R, E>(owner, target, db).await?;
-    match &before {
-        Some(row) => after_remove::<R>(record, Member::Stored(row)),
-        None => Ok(()),
+    if let Some(row) = &before {
+        hooks!(after_remove::<R>(record, Member::Stored(row), db));
     }
+    Ok(())
 }
 
 /// A `has_many through` child marked for destruction: as a habtm, the join rows go and the
@@ -3217,9 +3287,10 @@ where
     let Some(target) = before else {
         return Ok(());
     };
-    before_remove::<R>(record, Member::Stored(&target))?;
+    hooks!(before_remove::<R>(record, Member::Stored(&target), db));
     join_remove::<R, E>(owner, &target, db).await?;
-    after_remove::<R>(record, Member::Stored(&target))
+    hooks!(after_remove::<R>(record, Member::Stored(&target), db));
+    Ok(())
 }
 
 /// The record a `belongs_to` attachment linked, and what is left to do for it once the owner is written.
@@ -3998,8 +4069,8 @@ where
             return habtm_destroy_marked::<M, R, E>(record, &owner, stored, before, db).await;
         }
         let mode_ = owned_mode::<R>(fresh);
-        if !self.attached && !self.linked {
-            before_add::<R>(record, member(before.as_ref(), &shape))?;
+        if !self.linked {
+            hooks!(before_add::<R>(record, member(before.as_ref(), &shape), db) unless self.attached);
         }
         let saved = match child.__persist(Vec::new(), mode_, skip, db).await {
             Ok(saved) => saved,
@@ -4014,16 +4085,15 @@ where
             return Ok(());
         }
         habtm_ensure::<R, E>(&owner, row.key().to_bind(), fresh, db).await?;
-        if self.attached {
-            return Ok(());
-        }
-        after_add::<R>(record, Member::Stored(&row))
+        hooks!(after_add::<R>(record, Member::Stored(&row), db) unless self.attached);
+        Ok(())
     }
 }
 
 /// A `has_many … through` attachment: the target is saved like a `has_many` child, then
 /// one join row links it to the owner.
 #[derive(Clone)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct Through<R, G> {
     child: Option<G>,
     attached: bool,
@@ -4200,9 +4270,7 @@ where
             self.unlinked = true;
             return through_destroy_marked::<M, R, E>(record, &owner, before, db).await;
         }
-        if !self.attached {
-            before_add::<R>(record, member(before.as_ref(), &shape))?;
-        }
+        hooks!(before_add::<R>(record, member(before.as_ref(), &shape), db) unless self.attached);
         let saved = match child
             .__persist(Vec::new(), owned_mode::<R>(fresh), skip, db)
             .await
@@ -4227,10 +4295,8 @@ where
         }
         join_insert::<R, E>(record, &owner, &target, join, db).await?;
         self.joined = true;
-        if self.attached {
-            return Ok(());
-        }
-        after_add::<R>(record, Member::Stored(&target))
+        hooks!(after_add::<R>(record, Member::Stored(&target), db) unless self.attached);
+        Ok(())
     }
 }
 

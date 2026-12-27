@@ -171,6 +171,24 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             "a model has one `#[soft_delete]` field",
         ));
     }
+    if args.lock_off && !fields.iter().any(|f| f.lock_version) {
+        return Err(Error::new(
+            item.ident.span(),
+            "`lock_optimistically` is for a model with a `#[lock_version]` field",
+        ));
+    }
+    for relation in relations.iter().filter(|r| r.optional) {
+        let key = relation
+            .foreign_key
+            .clone()
+            .unwrap_or_else(|| format_ident!("{}_id", syn::ext::IdentExt::unraw(&relation.name)));
+        if fields.iter().any(|f| f.ident == key && !f.nullable) {
+            return Err(Error::new(
+                relation.name.span(),
+                format!("an `optional` parent needs a key that can be NULL: `{key}: Option<..>`"),
+            ));
+        }
+    }
     if fields.iter().filter(|f| f.lock_version).count() > 1 {
         return Err(Error::new(
             item.ident.span(),
@@ -284,7 +302,17 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             "`#[primary_key]` contradicts `#[model(primary_key = none)]`",
         ));
     }
-    if keys.len() > 1 || (keys.is_empty() && !args.view && !args.keyless && composite.is_empty()) {
+    if let [first, second, ..] = keys[..] {
+        return Err(Error::new(
+            second.ident.span(),
+            format!(
+                "`#[model]` needs exactly one key; a key of several columns is named on the model: \
+                 `#[model(primary_key = ({}, {}))]`",
+                first.ident, second.ident
+            ),
+        ));
+    }
+    if keys.is_empty() && !args.view && !args.keyless && composite.is_empty() {
         return Err(Error::new(
             item.ident.span(),
             "`#[model]` needs exactly one key: a field named `id` or one marked `#[primary_key]` \
@@ -577,7 +605,7 @@ pub struct Parts<'a> {
 /// `struct Name<generics> { fields }`, spanned at `name`. The compiler puts the span of a type into
 /// the code that drops it, and a span the macro makes changes with the arguments of `#[model]`:
 /// every unit that drops the type, shared ones included, would compile again after an edit of those.
-pub(crate) fn structure(name: &Ident, generics: Option<&Tokens>, fields: &Tokens) -> Tokens {
+pub fn structure(name: &Ident, generics: Option<&Tokens>, fields: &Tokens) -> Tokens {
     let generics = generics.map(|inside| quote_spanned!(name.span()=> <#inside>));
     quote_spanned!(name.span()=> struct #name #generics { #fields })
 }

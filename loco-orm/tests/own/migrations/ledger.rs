@@ -370,3 +370,35 @@ async fn the_environment_of_the_database_is_stored_by_a_run() {
         assert_eq!(stored().await.as_deref(), Some("test"));
     }
 }
+
+/// `schema_migrations` can be a table of another tool: the message says so, and it is left alone.
+#[tokio::test]
+async fn a_ledger_with_other_columns_is_named() {
+    for db in dbs("mg_foreign_ledger").await {
+        for columns in ["id bigint, note text", "version varchar(255)"] {
+            run(&db, &format!("CREATE TABLE schema_migrations ({columns})")).await;
+            let migrator = Migrator::new(&db, Migrations::new().add(1, "one", F(|_| {})));
+            let errors = [
+                migrator.up().await.map(drop).unwrap_err(),
+                migrator.status().await.map(drop).unwrap_err(),
+                migrator.down(1).await.map(drop).unwrap_err(),
+            ];
+            let first = columns.split(' ').next().unwrap();
+            for error in errors {
+                let text = error.to_string();
+                assert!(
+                    text.contains(&format!("`schema_migrations` has the columns {first}"))
+                        && text.contains("ledger_table"),
+                    "{text}"
+                );
+            }
+            run(&db, "DROP TABLE schema_migrations").await;
+        }
+        run(&db, "CREATE TABLE schema_migrations (id bigint)").await;
+        let text = db
+            .dump_schema(&DumpOptions::new().versions())
+            .await
+            .unwrap_err();
+        assert!(text.to_string().contains("has the columns id"), "{text}");
+    }
+}

@@ -19,7 +19,7 @@ logger:
   format: rails
 ```
 
-`rails` prints one block per request: the `Started` line with the request id, the handler and its filtered params, each SQL statement with the line of your code that ran it, the jobs it enqueued, and the status with timings.
+`rails` prints one block per request: the `Started` line with the request id, the handler and its filtered params, each SQL statement with the line of your code that ran it (the first 200), the jobs it enqueued, and the status with timings.
 
 ```text
 Started POST /api/posts for 127.0.0.1 [req 5b0c..]
@@ -148,6 +148,8 @@ LOCO_ACTOR=ada cargo loco db migrate --write --environment production
 
 Without either one the command exits with status 3 and changes nothing. Only the environment called `production` asks for them.
 
+Write `--environment` before the parameters of a `task` and before the arguments of a `runner` script. After them it is refused: `cargo loco task cleanup days:30 --environment production` stops with an error and runs nothing.
+
 | Command | In production |
 |---|---|
 | `db drop`, `db schema load` | refused, also with `--write` |
@@ -155,7 +157,7 @@ Without either one the command exits with status 3 and changes nothing. Only the
 | `jobs cancel`, `tidy`, `purge`, `import`, `retry`, `requeue` | needs `--write` |
 | `credentials edit`, `task <name>`, `runner`, `scheduler --config <file>` | needs `--write` |
 | `console`, `eval` | read-only without `--write` |
-| `generate`, `app update`, `skills`, `db schema`, `db schema dump`, `db seed --dump`, `jobs dump` | runs: it only writes files into the folder you are in |
+| `generate`, `destroy`, `app update`, `skills`, `db schema`, `db schema dump`, `db seed --dump`, `jobs dump` | runs: it only writes or deletes files in the folder you are in |
 | `start`, `scheduler` without `--config`, `watch` | runs: it starts the app itself |
 | everything else | runs: it changes nothing |
 

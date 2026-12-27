@@ -7,7 +7,7 @@ use super::{cast, Date, Timestamp};
 use crate::exec::DefaultTimezone;
 
 /// `2004-01-01`, `12004-01-01`, `0044-03-15 BC`.
-pub(crate) fn date(text: &str) -> Option<Date> {
+pub fn date(text: &str) -> Option<Date> {
     let (day, bc) = era(text);
     day_of(day, bc)
 }
@@ -31,7 +31,7 @@ fn day_of(text: &str, bc: bool) -> Option<Date> {
 }
 
 /// A date, a clock, and the seconds east of UTC the text names, if it does.
-pub(crate) fn stamp(text: &str) -> Option<(NaiveDateTime, Option<i64>)> {
+pub fn stamp(text: &str) -> Option<(NaiveDateTime, Option<i64>)> {
     let (text, bc) = era(text);
     let (day, rest) = text.split_once([' ', 'T'])?;
     let (clock, zone) = rest.split_at(rest.find(['Z', '+', '-']).unwrap_or(rest.len()));
@@ -61,7 +61,7 @@ pub(crate) fn stamp(text: &str) -> Option<(NaiveDateTime, Option<i64>)> {
 }
 
 /// The instant a text names: at its own offset, else as a wall time in `zone`.
-pub(crate) fn instant(text: &str, zone: DefaultTimezone) -> Option<Timestamp> {
+pub fn instant(text: &str, zone: DefaultTimezone) -> Option<Timestamp> {
     let (stamp, offset) = stamp(text).or_else(|| {
         let (moment, named) = cast::datetime_and_offset(text)?;
         Some((moment.naive_utc(), named.then_some(0)))
@@ -76,13 +76,13 @@ pub(crate) fn instant(text: &str, zone: DefaultTimezone) -> Option<Timestamp> {
 
 /// An element of an array's text: its text (`None` for `NULL`), or an array of the next dimension.
 #[derive(Debug, PartialEq)]
-pub(crate) enum Item {
+pub enum Item {
     Leaf(Option<String>),
     List(Vec<Self>),
 }
 
 /// PostgreSQL array text (`{1,NULL,"a b"}`, `{{1,2},{3,4}}`) with its dimensions kept. `None` for any other text.
-pub(crate) fn array(text: &str, delimiter: char) -> Option<Vec<Item>> {
+pub fn array(text: &str, delimiter: char) -> Option<Vec<Item>> {
     let text = text.trim();
     // The bounds a text may start with (`[0:1]={1,2}`) are dropped.
     let text = if text.starts_with('[') {
@@ -138,7 +138,7 @@ fn finished((text, quoted): (String, bool)) -> Item {
 }
 
 /// The elements of a one-dimensional array's text.
-pub(crate) fn list(text: &str, delimiter: char) -> Option<Vec<Option<String>>> {
+pub fn list(text: &str, delimiter: char) -> Option<Vec<Option<String>>> {
     array(text, delimiter)?
         .into_iter()
         .map(|item| match item {

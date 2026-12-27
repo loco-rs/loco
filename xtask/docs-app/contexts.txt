@@ -207,7 +207,15 @@ mod controllers {
     }
 }
 {{snippet}}
-=== docs/tutorials/the-tour.md: AnnouncePostJob::perform_later
+=== docs/tutorials/the-tour.md: pub async fn comments_for_post
+use crate::controllers::comments::CommentView;
+{{snippet}}
+=== docs/tutorials/the-tour.md: async fn announces_a_post() [test]
+use myapp as tour_app;
+{{snippet}}
+=== docs/tutorials/the-tour.md: let location = path(show, &post)?;
+use axum::http::{header, StatusCode};
+use crate::controllers::posts::show;
 #[derive(Deserialize)]
 struct PostParams { title: String, content: Option<String> }
 {{snippet}}
@@ -509,13 +517,6 @@ impl WebhookSource for GitHub { const NAME: &'static str = "github"; }
 {{body server: axum_test::TestServer}}
 === docs/how-to/write-task.md: vars.confirm(
 {{body vars: &task::Vars}}
-=== docs/how-to/model-validations-callbacks.md: AppContext::current()
-struct NotifyCommentersJob;
-impl Job for NotifyCommentersJob {
-    type Args = Comment;
-    async fn perform(_ctx: &AppContext, _comment: Comment) -> Result<()> { Ok(()) }
-}
-{{snippet}}
 === docs/how-to/write-task.md: fn tasks(tasks: &mut Tasks)
 use crate::tasks;
 use loco_rs::task::Tasks;

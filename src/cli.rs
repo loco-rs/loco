@@ -685,7 +685,7 @@ impl ComponentArg {
 #[cfg(loco_db)]
 #[derive(Subcommand)]
 enum DbCommands {
-    /// Create the database
+    /// Create the database, unless it is there
     Create,
     /// Create the database if it is missing, then load the schema (or migrate) and
     /// seed an empty database, or migrate one that has recorded migrations. Drops nothing
@@ -979,16 +979,33 @@ fn gate(
     typed: Vec<String>,
 ) -> Result<Option<Audit>, CliError> {
     let mut write = cli.write;
-    // A task's or a script's arguments are passed through, so `--write` after
-    // its name arrives among them.
-    if *environment == Environment::Production {
-        let passed = match &mut cli.command {
-            Commands::Task { params, .. } => Some(params),
-            #[cfg(all(feature = "console", loco_db))]
-            Commands::Runner { args, .. } => Some(args),
-            _ => None,
-        };
-        if let Some(passed) = passed {
+    let passed = match &mut cli.command {
+        Commands::Task { params, .. } => Some(params),
+        #[cfg(all(feature = "console", loco_db))]
+        Commands::Runner { args, .. } => Some(args),
+        _ => None,
+    };
+    if let Some(passed) = passed {
+        if let Some(flag) = misplaced_environment(passed) {
+            return Err(CliError::usage(
+                "misplaced_environment",
+                format!(
+                    "`{flag}` after the arguments goes to the task or script, and this would run in \
+                     `{environment}`"
+                ),
+            )
+            .hint(format!(
+                "write it before the command: `cargo loco {flag} {}`",
+                if matches!(cli.command, Commands::Task { .. }) {
+                    "task .."
+                } else {
+                    "runner .."
+                }
+            )));
+        }
+        // A task's or a script's arguments are passed through, so `--write`
+        // after its name arrives among them.
+        if *environment == Environment::Production {
             let count = passed.len();
             passed.retain(|param| param != "--write");
             write |= passed.len() != count;
@@ -1012,6 +1029,22 @@ fn gate(
         ),
         Effect::Reads | Effect::WritesFiles | Effect::RunsApp => Ok(None),
     }
+}
+
+/// The `--environment` meant for Loco among the arguments of a task or script.
+/// `-e` may be the task's own, so it counts only before an environment's name.
+fn misplaced_environment(passed: &[String]) -> Option<String> {
+    passed.iter().enumerate().find_map(|(i, arg)| {
+        let value = passed.get(i + 1).map_or("", String::as_str);
+        let names_one = ["production", "development", "test"].contains(&value);
+        if arg.starts_with("--environment=") {
+            Some(arg.clone())
+        } else if arg == "--environment" || (arg == "-e" && names_one) {
+            Some(format!("{arg} {value}").trim_end().to_string())
+        } else {
+            None
+        }
+    })
 }
 
 /// The words after the program's name.
@@ -1195,8 +1228,8 @@ enum JobsCommands {
     },
     /// Change `processing` status to `queue`.
     Requeue {
-        /// Change `processing` jobs older than the specified
-        /// maximum age in minutes.
+        /// Only jobs `processing` for more than this many minutes. With 0, all of
+        /// them, those a live worker is running too.
         #[arg(long, default_value_t = 0)]
         from_age: i64,
     },
@@ -1567,12 +1600,20 @@ async fn database_before_boot(
         DbCommands::Create => {
             logger::init_of(hooks, &config.logger)?;
             audit.into_iter().for_each(Audit::log);
-            // First: `create` refuses a database that is there.
-            db::create_queue_database(config).await?;
-            db::create(&config.database.uri).await?;
+            // As in Rails, a database that is there is no error.
+            let uri = &config.database.uri;
+            let created = db::create_if_missing(uri).await?;
+            let queue = db::create_queue_database(config).await?;
             Ok(Some(Reply {
-                json: serde_json::json!({ "created": true }),
-                text: String::new(),
+                json: serde_json::json!({ "created": created.is_some() }),
+                text: [
+                    Some(created.unwrap_or_else(|| db::already_exists(uri))),
+                    queue,
+                ]
+                .into_iter()
+                .flatten()
+                .map(|line| line + "\n")
+                .collect(),
             }))
         }
         // `db drop` never connects to the database it drops.
@@ -1732,7 +1773,15 @@ async fn context_for(
         Commands::Middleware { .. } | Commands::Doctor { .. }
     )
     .then(|| config.clone());
-    let context = Box::pin(boot::create_context_on(hooks, environment, config, pinned)).await;
+    // Connecting would create the SQLite file that `doctor` looks for.
+    let missing = match offline {
+        Some(_) => db::refuse_missing_file(&config.database.uri).await,
+        None => Ok(()),
+    };
+    let context = match missing {
+        Ok(()) => Box::pin(boot::create_context_on(hooks, environment, config, pinned)).await,
+        Err(missing) => Err(missing),
+    };
     let (Err(error), Some(config)) = (&context, offline) else {
         return context;
     };
@@ -2973,6 +3022,7 @@ mod tests {
             num_workers: 1,
             reaper: None,
             process: crate::config::WorkerProcessConfig::default(),
+            retention: crate::config::RedisRetentionConfig::default(),
         };
         let wait = std::time::Duration::from_secs(1);
         let down = queue("redis://me:s3cret@127.0.0.1:9");
@@ -3697,6 +3747,29 @@ mod tests {
             panic!("a task");
         };
         assert_eq!(params, ["a:b"]);
+    }
+
+    /// The task would get it, and run in development.
+    #[test]
+    fn an_environment_after_a_task_is_refused() {
+        for (args, refused) in [
+            (&["a:b", "-e", "production"][..], true),
+            (&["a:b", "--environment", "staging"], true),
+            (&["a:b", "--environment=staging"], true),
+            (&["a:b", "-e", "s/a/b/"], false),
+            (&["environment:x"], false),
+        ] {
+            let words = ["loco", "task", "prune"].iter().chain(args);
+            let mut cli = Cli::try_parse_from(words).expect("parses");
+            let result = gate(&mut cli, &Environment::Development, Vec::new());
+            assert_eq!(result.is_err(), refused, "{args:?}");
+            if let Err(error) = result {
+                assert_eq!(error.code, "misplaced_environment");
+            }
+        }
+        let mut cli = Cli::try_parse_from(["loco", "-e", "production", "task", "prune"]).unwrap();
+        assert_eq!(cli.environment.as_deref(), Some("production"));
+        assert!(gate(&mut cli, &Environment::Development, Vec::new()).is_ok());
     }
 
     /// `--json` and `--yes` work on every command, and `--environment` is

@@ -232,10 +232,33 @@ fn has_given(held: &ForeignKeyDef, wanted: &ForeignKeyDef) -> bool {
         && (!wanted.deferrable || (held.deferrable && held.immediate == wanted.immediate))
 }
 
+/// The serial type of a column `op` makes: PostgreSQL fills one from its sequence, and SQLite fills
+/// only a primary key.
+fn serial_column(op: &DdlOp) -> Option<&'static str> {
+    let columns = match op {
+        DdlOp::CreateTable { def, .. } => &def.columns[..],
+        DdlOp::AddColumn { column, .. } | DdlOp::ChangeColumn { column, .. } => {
+            std::slice::from_ref(column)
+        }
+        _ => &[],
+    };
+    let plain = columns.iter().filter(|column| !column.primary_key);
+    plain.map(|column| &column.ty).find_map(|ty| match ty {
+        ColType::Raw(ty) if ty == "serial" => Some("serial columns"),
+        ColType::Raw(ty) if ty == "bigserial" => Some("bigserial columns"),
+        ColType::Raw(ty) if ty == "smallserial" => Some("smallserial columns"),
+        _ => None,
+    })
+}
+
 /// Where the key a removal or `validate_foreign_key` means is in `keys` (Rails `foreign_key_for`):
 /// one with every option given. With the columns inferred, a table with no key on them gives any
 /// of its keys, and so does a name. Of several, the one that has the default name, else the first.
 pub(super) fn find_foreign_key(keys: &[ForeignKeyDef], wanted: &ForeignKeyDef) -> Option<usize> {
+    if wanted.given.table_alone {
+        let mut meant = (0..keys.len()).filter(|at| has_given(&keys[*at], wanted));
+        return meant.next().filter(|_| meant.next().is_none());
+    }
     let any_column = wanted.columns.is_empty()
         || (wanted.any_column
             && (wanted.given.name || !keys.iter().any(|k| k.columns == wanted.columns)));
@@ -263,6 +286,9 @@ pub(super) fn no_foreign_key(wanted: &ForeignKeyDef) -> String {
     } else {
         &wanted.ref_table
     });
+    if wanted.given.table_alone {
+        message.push_str(", or has several: name the column with `.column(..)`");
+    }
     let mut given = Vec::new();
     if !wanted.columns.is_empty() && !wanted.any_column {
         given.push(wanted.columns.join(", "));
@@ -416,6 +442,25 @@ fn read_table(op: &DdlOp, dialect: Dialect) -> Option<(&String, bool)> {
     Some((table, false))
 }
 
+/// The tables `steps` cannot be planned without; `true` for one that is rebuilt ([`read_table`]).
+fn read_tables<'a>(
+    steps: impl Iterator<Item = &'a DdlOp>,
+    dialect: Dialect,
+) -> BTreeMap<String, bool> {
+    fn collect(op: &DdlOp, dialect: Dialect, out: &mut BTreeMap<String, bool>) {
+        if let DdlOp::Bulk { ops, .. } = op {
+            for op in ops {
+                collect(op, dialect, out);
+            }
+        } else if let Some((table, rebuilt)) = read_table(op, dialect) {
+            *out.entry(table.clone()).or_default() |= rebuilt;
+        }
+    }
+    let mut out = BTreeMap::new();
+    steps.for_each(|step| collect(step, dialect, &mut out));
+    out
+}
+
 #[derive(Clone, Debug)]
 struct Table {
     def: TableDef,
@@ -503,26 +548,77 @@ pub fn mentions(text: &str, word: &str) -> bool {
     false
 }
 
-/// Replace whole-identifier occurrences of `from` in `text`.
-fn replace_word(text: &str, from: &str, to: &str) -> String {
-    if from.is_empty() {
-        return text.to_owned();
-    }
+/// Where the SQL expression `text` names the column `name`: the byte range of each, quotes included. A string, a
+/// function (`name(`), a type (`AS name`, `::name`) and a collation of that name are not the column.
+fn column_uses(text: &str, name: &str) -> Vec<std::ops::Range<usize>> {
     let bytes = text.as_bytes();
+    let mut uses = Vec::new();
+    // Whether what comes next is the name of a type or a collation.
+    let mut typed = false;
+    let mut at = 0;
+    while at < bytes.len() {
+        let start = at;
+        match bytes[at] {
+            quote @ (b'\'' | b'"' | b'`') => {
+                at += 1;
+                while at < bytes.len() {
+                    if bytes[at] != quote {
+                        at += 1;
+                    } else if bytes.get(at + 1) == Some(&quote) {
+                        at += 2;
+                    } else {
+                        break;
+                    }
+                }
+                at = (at + 1).min(bytes.len());
+                let mark = char::from(quote).to_string();
+                let quoted = format!(
+                    "{mark}{}{mark}",
+                    name.replace(quote as char, &mark.repeat(2))
+                );
+                if quote != b'\'' && text[start..at] == quoted && !typed {
+                    uses.push(start..at);
+                }
+                typed = false;
+            }
+            b if is_word_byte(b) || !b.is_ascii() => {
+                while at < bytes.len() && (is_word_byte(bytes[at]) || !bytes[at].is_ascii()) {
+                    at += 1;
+                }
+                let word = &text[start..at];
+                let called = text[at..].trim_start().starts_with('(');
+                if word.eq_ignore_ascii_case(name) && !called && !typed {
+                    uses.push(start..at);
+                }
+                typed = word.eq_ignore_ascii_case("as") || word.eq_ignore_ascii_case("collate");
+            }
+            b => {
+                at += 1;
+                if b == b':' {
+                    typed = start > 0 && bytes[start - 1] == b':';
+                } else if !b.is_ascii_whitespace() {
+                    typed = false;
+                }
+            }
+        }
+    }
+    uses
+}
+
+/// Whether the SQL expression `text` reads the column `name`.
+fn reads_column(text: &str, name: &str) -> bool {
+    !column_uses(text, name).is_empty()
+}
+
+/// The SQL expression `text` after the column `from` became `to`, which is quoted, as `SQLite`'s own rename does.
+fn rename_column_text(text: &str, from: &str, to: &str) -> String {
+    let to = format!("\"{}\"", to.replace('"', "\"\""));
     let mut out = String::with_capacity(text.len());
     let mut last = 0;
-    let mut from_at = 0;
-    while let Some(at) = text[from_at..].find(from) {
-        let start = from_at + at;
-        let end = start + from.len();
-        let before = start == 0 || !is_word_byte(bytes[start - 1]);
-        let after = end >= bytes.len() || !is_word_byte(bytes[end]);
-        if before && after {
-            out.push_str(&text[last..start]);
-            out.push_str(to);
-            last = end;
-        }
-        from_at = end;
+    for used in column_uses(text, from) {
+        out.push_str(&text[last..used.start]);
+        out.push_str(&to);
+        last = used.end;
     }
     out.push_str(&text[last..]);
     out
@@ -1124,7 +1220,7 @@ impl Catalog {
         })
     }
 
-    fn index_names(&self, table: &str) -> Vec<String> {
+    pub(super) fn index_names(&self, table: &str) -> Vec<String> {
         self.tables.get(table).map_or_else(Vec::new, |t| {
             t.indexes.iter().map(|i| i.name.clone()).collect()
         })
@@ -1458,6 +1554,12 @@ impl Catalog {
                 "Table '{table}' has no constraint {name}"
             )));
         }
+        if let Some(column) = serial_column(op) {
+            return Err(Error::Unsupported {
+                feature: column,
+                dialect,
+            });
+        }
         let rebuild_table = rebuilt_table(op);
         if let DdlOp::RenameEnumValue { name, .. } = op
             && self.tables.values().any(|t| {
@@ -1525,13 +1627,7 @@ impl Catalog {
     fn apply_enum_value(&mut self, op: &DdlOp, name: &str) -> Result<Vec<DdlOp>> {
         self.apply(op);
         let users: Vec<(String, TableDef)> = self
-            .tables
-            .iter()
-            .filter(|(_, t)| {
-                t.def.columns.iter().any(
-                    |c| matches!(&c.ty, ColType::EnumNative { type_name, .. } if type_name == name),
-                )
-            })
+            .users_of_enum(name)
             .map(|(n, t)| (n.clone(), t.def.clone()))
             .collect();
         let mut out = Vec::new();
@@ -1550,24 +1646,102 @@ impl Catalog {
         steps: impl Iterator<Item = &'a DdlOp>,
         dialect: Dialect,
     ) -> BTreeMap<String, bool> {
-        fn collect<'a>(op: &'a DdlOp, dialect: Dialect, out: &mut Vec<(&'a String, bool)>) {
-            if let DdlOp::Bulk { ops, .. } = op {
-                for o in ops {
-                    collect(o, dialect, out);
-                }
-            } else if let Some(found) = read_table(op, dialect) {
-                out.push(found);
-            }
-        }
-        let mut found = Vec::new();
-        steps.for_each(|s| collect(s, dialect, &mut found));
-        let mut out = BTreeMap::new();
-        for (table, rebuilt) in found {
-            if self.replayed(table).is_none() {
-                *out.entry(table.clone()).or_default() |= rebuilt;
-            }
-        }
+        let mut out = read_tables(steps, dialect);
+        out.retain(|table, _| self.replayed(table).is_none());
         out
+    }
+
+    /// The tables `steps` rebuild on SQLite that the migrations describe. The database may have
+    /// more: see [`supplement`](Self::supplement).
+    pub(super) fn known_rebuilds<'a>(
+        &self,
+        steps: impl Iterator<Item = &'a DdlOp> + Clone,
+    ) -> Vec<String> {
+        let mut out: BTreeSet<String> = read_tables(steps.clone(), Dialect::Sqlite)
+            .into_iter()
+            .filter_map(|(table, rebuilt)| rebuilt.then_some(table))
+            .collect();
+        // An enum that gets a value rebuilds the tables that use it.
+        for step in steps {
+            if let DdlOp::AddEnumValue { name, .. } = step {
+                out.extend(self.users_of_enum(name).map(|(table, _)| table.clone()));
+            }
+        }
+        out.retain(|table| self.replayed(table).is_some());
+        out.into_iter().collect()
+    }
+
+    /// Add what the database has on a table and the migrations do not name (a column, index or
+    /// key made by hand, or forgotten when an app was ported): a rebuild would leave it out, with its
+    /// data. Rails copies the table the database has.
+    pub(super) fn supplement(&mut self, live: super::live::Live) -> Result<()> {
+        let Some(table) = self.tables.get_mut(&live.def.name) else {
+            return Ok(());
+        };
+        let created = crate::render::ddl::render(
+            &DdlOp::CreateTable {
+                def: table.def.clone(),
+                indexes: Vec::new(),
+                cond: crate::ast::ddl::Presence::default(),
+            },
+            Dialect::Sqlite,
+        )
+        .unwrap_or_default()
+        .concat();
+        let bare = |sql: &str| {
+            sql.chars()
+                .filter(|c| !c.is_whitespace() && !matches!(c, '"' | '`' | '[' | ']' | '(' | ')'))
+                .collect::<String>()
+                .to_lowercase()
+        };
+        let created = bare(&created);
+        let same = |a: &[String], b: &[String]| {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.eq_ignore_ascii_case(b))
+        };
+        for column in live.def.columns {
+            if !table
+                .def
+                .columns
+                .iter()
+                .any(|c| c.name.eq_ignore_ascii_case(&column.name))
+            {
+                table.def.columns.push(column);
+            }
+        }
+        for key in live.def.foreign_keys {
+            if !table.def.foreign_keys.iter().any(|k| {
+                same(&k.columns, &key.columns) && k.ref_table.eq_ignore_ascii_case(&key.ref_table)
+            }) {
+                table.def.foreign_keys.push(key);
+            }
+        }
+        for check in live.def.checks {
+            if !created.contains(&bare(&check.sql)) {
+                table.def.checks.push(check);
+            }
+        }
+        for index in live.indexes {
+            if !table.indexes.iter().any(|i| {
+                i.name.eq_ignore_ascii_case(&index.name)
+                    || (same(&i.columns, &index.columns)
+                        && i.unique == index.unique
+                        && i.expression.is_none()
+                        && index.expression.is_none()
+                        && i.where_.is_some() == index.where_.is_some())
+            }) {
+                table.indexes.push(index);
+            }
+        }
+        Ok(())
+    }
+
+    /// The tables with a column of the enum `name`.
+    fn users_of_enum<'a>(&'a self, name: &'a str) -> impl Iterator<Item = (&'a String, &'a Table)> {
+        self.tables.iter().filter(move |(_, t)| {
+            t.def.columns.iter().any(
+                |c| matches!(&c.ty, ColType::EnumNative { type_name, .. } if type_name == name),
+            )
+        })
     }
 
     /// Leave the views and triggers around a rebuild to the runner.
@@ -1592,7 +1766,7 @@ impl Catalog {
     fn known(&self, table: &str) -> Result<&Table> {
         match self.tables.get(table) {
             Some(t) if t.tainted => Err(Error::Unsupported {
-                feature: "rebuilding a SQLite table changed by execute()",
+                feature: "rebuilding a SQLite table that execute() changed in the same migration (give the execute() a migration of its own)",
                 dialect: Dialect::Sqlite,
             }),
             Some(t) => Ok(t),
@@ -1624,7 +1798,7 @@ impl Catalog {
             let reads_it = index
                 .where_
                 .as_deref()
-                .is_some_and(|w| mentions(w, removed));
+                .is_some_and(|w| reads_column(w, removed));
             if index.expression.is_some() || reads_it || !index.columns.iter().any(|c| c == removed)
             {
                 continue;
@@ -1761,14 +1935,17 @@ fn remove_column_from(t: &mut Table, name: &str) {
     t.def
         .foreign_keys
         .retain(|fk| !fk.columns.iter().any(|c| c == name));
-    t.def.checks.retain(|check| !mentions(&check.sql, name));
+    t.def.checks.retain(|check| !reads_column(&check.sql, name));
     t.indexes.retain(|index| {
         !index.columns.iter().any(|c| c == name)
             && !index
                 .expression
                 .as_deref()
-                .is_some_and(|e| mentions(e, name))
-            && !index.where_.as_deref().is_some_and(|w| mentions(w, name))
+                .is_some_and(|e| reads_column(e, name))
+            && !index
+                .where_
+                .as_deref()
+                .is_some_and(|w| reads_column(w, name))
     });
 }
 
@@ -1779,10 +1956,10 @@ fn rename_column_in(t: &mut Table, from: &str, to: &str) {
             to.clone_into(&mut column.name);
         }
         if let Some(check) = &mut column.check {
-            *check = replace_word(check, from, to);
+            *check = rename_column_text(check, from, to);
         }
         if let Some(generated) = &mut column.generated {
-            *generated = replace_word(generated, from, to);
+            *generated = rename_column_text(generated, from, to);
         }
     }
     rename_in(&mut t.def.primary_key, from, to);
@@ -1793,10 +1970,10 @@ fn rename_column_in(t: &mut Table, from: &str, to: &str) {
         rename_in(&mut unique.columns, from, to);
     }
     for exclusion in &mut t.exclusions {
-        exclusion.expression = replace_word(&exclusion.expression, from, to);
+        exclusion.expression = rename_column_text(&exclusion.expression, from, to);
     }
     for check in &mut t.def.checks {
-        check.sql = replace_word(&check.sql, from, to);
+        check.sql = rename_column_text(&check.sql, from, to);
     }
     for index in &mut t.indexes {
         rename_column_in_index(index, from, to);
@@ -1818,10 +1995,10 @@ fn rename_column_in_index(index: &mut IndexDef, from: &str, to: &str) {
         }
     }
     if let Some(e) = &mut index.expression {
-        *e = replace_word(e, from, to);
+        *e = rename_column_text(e, from, to);
     }
     if let Some(w) = &mut index.where_ {
-        *w = replace_word(w, from, to);
+        *w = rename_column_text(w, from, to);
     }
 }
 
@@ -1840,7 +2017,7 @@ const fn sqlite_can_add(column: &ColumnDef) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{index_name, mentions, replace_word, sha256};
+    use super::{column_uses, index_name, mentions, rename_column_text, sha256};
 
     #[test]
     fn sha256_known_answer() {
@@ -1872,6 +2049,26 @@ mod tests {
     fn words() {
         assert!(mentions("SELECT * FROM posts", "posts"));
         assert!(!mentions("SELECT * FROM posts_old", "posts"));
-        assert_eq!(replace_word("a + ab + a", "a", "b"), "b + ab + b");
+    }
+
+    #[test]
+    fn a_renamed_column_in_an_expression() {
+        for (text, renamed) in [
+            ("a + ab + A", r#""b" + ab + "b""#),
+            (
+                "x = 'a' OR \"a\" = 'it''s a'",
+                r#"x = 'a' OR "b" = 'it''s a'"#,
+            ),
+            ("a(a) > 1 AND a IN (1)", r#"a("b") > 1 AND "b" IN (1)"#),
+            (
+                "CAST(a AS a) = a::a COLLATE a",
+                r#"CAST("b" AS a) = "b"::a COLLATE a"#,
+            ),
+            ("t.a > 'é' AND éa > 1", r#"t."b" > 'é' AND éa > 1"#),
+            ("a = 'open", r#""b" = 'open"#),
+        ] {
+            assert_eq!(rename_column_text(text, "a", "b"), renamed);
+        }
+        assert_eq!(column_uses(r#""q""x" > 1"#, r#"q"x"#), [0..6]);
     }
 }

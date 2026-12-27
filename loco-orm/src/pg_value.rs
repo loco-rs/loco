@@ -376,6 +376,10 @@ trait PgLiteral: Sized {
 
 /// The bind of a column of this kind whose literal default is `text`; `None` when the text is no value of the kind.
 /// A time without an offset is a wall time in `zone`.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pg` exports what is `pub` here"
+)]
 pub(crate) fn literal_bind(kind: PgKind, text: &str, zone: DefaultTimezone) -> Option<Bind> {
     /// The text a bind of the same value has, so that the two are equal.
     fn canonical<T: PgLiteral + SqlType>(text: &str) -> Option<String> {
@@ -895,17 +899,19 @@ pub struct Money(pub Decimal);
 
 impl Money {
     /// Rails' `OID::Money#cast` over a string: `$`, `,` or `.` thousands separators, either decimal
-    /// mark, a leading `-` or surrounding parentheses for a negative amount. Anything else casts
-    /// to zero, as `BigDecimal#to_d` does. Linear in the input (no regular expression).
+    /// mark, a leading `-` or surrounding parentheses for a negative amount. In any other text it is the
+    /// number the text starts with (`"12abc"` is 12), or zero, as in `String#to_d`. An amount past what a
+    /// [`Decimal`] holds is its limit, which no `money` column takes. Linear in the input (no regular
+    /// expression).
     #[must_use]
     pub fn cast(input: &str) -> Self {
-        let t = input.trim();
-        let (neg_paren, t) = match t.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
-            Some(inner) => (true, inner),
-            None => (false, t),
+        // Ruby's `$` matches before a final newline.
+        let line = input.strip_suffix('\n').unwrap_or(input);
+        let text = match line.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
+            Some(inner) if !inner.is_empty() => format!("-{inner}"),
+            _ => line.to_owned(),
         };
-        let (neg_sign, rest) = t.strip_prefix('-').map_or((false, t), |r| (true, r));
-        let neg = neg_paren || neg_sign;
+        let rest = text.strip_prefix('-').unwrap_or(&text);
         // `\D*[\d<group>]+<mark>\d{2}` with the group and mark characters swapped between forms.
         let shaped = |group: char, mark: char| -> bool {
             let b = rest.as_bytes();
@@ -921,31 +927,18 @@ impl Money {
             let body = head.trim_start_matches(|c: char| !c.is_ascii_digit() && c != group);
             !body.is_empty() && body.chars().all(|c| c.is_ascii_digit() || c == group)
         };
-        let digits = if shaped(',', '.') {
-            rest.chars()
-                .filter(|c| c.is_ascii_digit() || *c == '.')
-                .collect::<String>()
-        } else if shaped('.', ',') {
-            let mut seen = false;
-            rest.chars()
-                .filter(|c| c.is_ascii_digit() || *c == ',')
-                .map(|c| {
-                    if c == ',' && !seen {
-                        seen = true;
-                        '.'
-                    } else {
-                        c
-                    }
-                })
+        let kept = |mark: char| -> String {
+            text.chars()
+                .filter(|c| c.is_ascii_digit() || matches!(c, '-') || *c == mark)
                 .collect()
-        } else {
-            rest.to_owned()
         };
-        let mut amount = digits.parse::<Decimal>().unwrap_or(Decimal::ZERO);
-        if neg {
-            amount = -amount;
-        }
-        Self(amount)
+        Self(crate::validate::string_to_d(&if shaped(',', '.') {
+            kept('.')
+        } else if shaped('.', ',') {
+            kept(',').replacen(',', ".", 1)
+        } else {
+            text.clone()
+        }))
     }
 }
 

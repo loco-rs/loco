@@ -1,13 +1,13 @@
 use loco_rs::{
-    Result,
     app::{AppContext, Hooks, Initializer},
-    boot::{BootResult, StartMode, create_app},
+    boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::RouteSet,
     db,
     environment::Environment,
     jobs::Jobs,
     task::Tasks,
+    Result,
 };
 use std::path::Path;
 

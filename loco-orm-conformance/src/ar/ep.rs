@@ -176,13 +176,9 @@ pub struct EpDeveloper {
     pub salary: Option<i32>,
     pub firm_id: Option<i64>,
     pub mentor_id: Option<Id<EpMentor>>,
-    #[timestamp(none)]
     pub legacy_created_at: Option<NaiveDateTime>,
-    #[timestamp(none)]
     pub legacy_updated_at: Option<NaiveDateTime>,
-    #[timestamp(none)]
     pub legacy_created_on: Option<NaiveDateTime>,
-    #[timestamp(none)]
     pub legacy_updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(EpDeveloper);

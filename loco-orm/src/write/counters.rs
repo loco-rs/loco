@@ -261,7 +261,7 @@ where
     write_unchecked::<M, E>(deltas, resets, touch, now, filter, db).await
 }
 
-async fn write_unchecked<M: Writable, E>(
+pub(super) async fn write_unchecked<M: Writable, E>(
     deltas: &[(&'static str, i64)],
     resets: &[(&'static str, i64)],
     touch: Option<&[&'static str]>,

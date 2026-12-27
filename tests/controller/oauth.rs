@@ -147,6 +147,9 @@ impl OAuthHandler for Handler {
         if identity.login.as_deref() == Some("blocked") {
             return Err(Error::Unauthorized("not on the allowlist".to_string()));
         }
+        if identity.login.as_deref() == Some("broken") {
+            return Err(Error::string("the database is down"));
+        }
         // The session id carries what the test wants to assert on.
         let sign_in = SignIn::new(format!(
             "{}:{}:{}",
@@ -447,6 +450,20 @@ async fn on_sign_in_can_deny() {
     let res = server.get(&visit_provider(&authorize).await).await;
     assert_eq!(location!(res), "/login?error=denied&provider=github");
     server.get("/me").await.assert_status_unauthorized();
+}
+
+#[tokio::test]
+async fn an_error_in_on_sign_in_spends_the_state_too() {
+    let App { server, fake, .. } = app(|_| {}).await;
+    fake.lock().unwrap().login = "broken".to_string();
+    let authorize = location!(server.get("/auth/github").await);
+    let res = server.get(&visit_provider(&authorize).await).await;
+    res.assert_status_internal_server_error();
+    let cleared = res.iter_headers_by_name("set-cookie").any(|cookie| {
+        let cookie = cookie.to_str().unwrap();
+        cookie.contains("oauth") && cookie.contains("Max-Age=0")
+    });
+    assert!(cleared, "{:?}", res.headers());
 }
 
 #[tokio::test]

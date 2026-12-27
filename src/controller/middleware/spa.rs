@@ -32,13 +32,16 @@
 //!       path: "frontend/dist"
 //! ```
 
-use std::path::{Path, PathBuf};
+use std::{
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
 
 use axum::{
     body::Body,
     extract::Request,
     http::{
-        header::{HeaderValue, CACHE_CONTROL, CONTENT_TYPE},
+        header::{HeaderValue, ACCEPT_ENCODING, CACHE_CONTROL, CONTENT_TYPE},
         Method, StatusCode,
     },
     response::{IntoResponse, Response},
@@ -203,6 +206,52 @@ fn mount_path(uri: &str) -> Result<String> {
     Ok(uri.to_string())
 }
 
+/// Takes `identity` out of `Accept-Encoding`, which means the plain file
+/// anyway. For a file that is not there, `ServeDir` answers it with the path
+/// without its extension: `/a.css.x` is `a.css`, and `/..x` a folder.
+fn accept_plain_files(req: &mut Request) {
+    let encodings: Vec<String> = req
+        .headers()
+        .get_all(ACCEPT_ENCODING)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .map(str::trim)
+        .filter(|item| {
+            let coding = item.split(';').next().unwrap_or_default().trim();
+            !coding.is_empty() && !coding.eq_ignore_ascii_case("identity")
+        })
+        .map(ToString::to_string)
+        .collect();
+    req.headers_mut().remove(ACCEPT_ENCODING);
+    if let Ok(value) = HeaderValue::from_str(&encodings.join(", "))
+        && !encodings.is_empty()
+    {
+        req.headers_mut().insert(ACCEPT_ENCODING, value);
+    }
+}
+
+/// The answer of `files`. `ServeDir` alone has a `500` for a name the system
+/// refuses, one too long or with a NUL byte; that file is not there either.
+pub(super) async fn find(files: &mut ServeDir, mut req: Request) -> Response {
+    accept_plain_files(&mut req);
+    match files.try_call(req).await {
+        Ok(res) => res.into_response(),
+        Err(err)
+            if matches!(
+                err.kind(),
+                ErrorKind::InvalidFilename | ErrorKind::InvalidInput
+            ) =>
+        {
+            StatusCode::NOT_FOUND.into_response()
+        }
+        Err(err) => {
+            tracing::error!(error = %err, "failed to read a static file");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
 #[derive(Clone)]
 struct SpaService {
     files: ServeDir,
@@ -226,10 +275,7 @@ impl SpaService {
         let file_req = Request::from_parts(parts.clone(), body);
 
         let mut files = self.files.clone();
-        let mut res = match files.call(file_req).await {
-            Ok(res) => res.into_response(),
-            Err(err) => match err {},
-        };
+        let mut res = find(&mut files, file_req).await;
 
         let mut shell = false;
         if res.status() == StatusCode::NOT_FOUND && client_route {
@@ -349,7 +395,7 @@ impl MiddlewareLayer for Spa {
 #[cfg(test)]
 mod tests {
     use axum::{
-        http::header::{ACCEPT_ENCODING, IF_MODIFIED_SINCE, LOCATION},
+        http::header::{IF_MODIFIED_SINCE, LOCATION},
         routing::get,
     };
     use tower::ServiceExt;
@@ -430,6 +476,34 @@ mod tests {
         let spa: Spa = serde_yaml::from_str("enable: true\ncache_control:\n  html: ~\n").unwrap();
         assert_eq!(spa.cache_control.assets.as_deref(), Some(IMMUTABLE));
         assert_eq!(spa.cache_control.html, None);
+    }
+
+    #[tokio::test]
+    async fn asking_for_no_compression_asks_for_the_same_files() {
+        let tree = build_folder();
+        let app = router(&spa(&tree.root, "/")).await;
+        for (path, status) in [
+            ("/robots.txt", StatusCode::OK),
+            ("/robots.txt.x", StatusCode::NOT_FOUND),
+            ("/..x", StatusCode::NOT_FOUND),
+        ] {
+            let req = Request::builder()
+                .uri(path)
+                .header(ACCEPT_ENCODING, "identity");
+            assert_eq!(send(&app, req).await.0, status, "{path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_name_no_file_can_have_is_a_missing_file() {
+        let tree = build_folder();
+        let app = router(&spa(&tree.root, "/")).await;
+        for path in [format!("/{}.js", "a".repeat(300)), "/%00.js".to_string()] {
+            for method in [Method::GET, Method::HEAD] {
+                let (status, ..) = call(&app, method, &path).await;
+                assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
+            }
+        }
     }
 
     #[test]

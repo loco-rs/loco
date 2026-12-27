@@ -44,13 +44,13 @@ pub enum DeprecationMode {
     Notify,
 }
 
-/// `deprecated_associations_options`: the mode, and whether a report carries the call
-/// site (`backtrace`; kept for the API, unused: an async chain has no call site).
+/// `deprecated_associations_options`: the mode, and whether a warning lists the callers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DeprecatedAssociations {
     /// What a use does.
     pub mode: DeprecationMode,
-    /// Rails' `backtrace` flag.
+    /// Rails' `backtrace` flag: in `Warn` mode the message goes on with the functions of the app that led
+    /// to the use, one per line, innermost first; a build without line tables has the names of the outer ones only. A hook of `Notify` mode runs in the call and can capture its own.
     pub backtrace: bool,
 }
 
@@ -1063,13 +1063,24 @@ impl Hooks {
         if uses.is_empty() {
             return Ok(());
         }
-        let mode = self.deprecation_config().mode;
+        let DeprecatedAssociations { mode, backtrace } = self.deprecation_config();
+        let location = super::erased::current_source();
         let hooks = match self.dep_list.read() {
             Ok(list) => list.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
         };
         for used in uses {
-            let message = used.message();
+            let used = &AssociationUse {
+                location: used.location.or(location),
+                ..*used
+            };
+            let mut message = used.message();
+            if backtrace && mode == DeprecationMode::Warn {
+                for frame in crate::error::app_frames(used.location) {
+                    message.push_str("\n\t");
+                    message.push_str(&frame);
+                }
+            }
             match mode {
                 DeprecationMode::Raise => return Err(Error::DeprecatedAssociation(*used)),
                 DeprecationMode::Warn if hooks.is_empty() => {
@@ -1327,6 +1338,11 @@ impl Pending {
         })
     }
 
+    /// A statement whose rows were handed over one at a time: how many, and what ended it.
+    pub fn streamed(self, rows: u64, error: Option<&Error>) -> Option<Error> {
+        self.emit(error.map_or(Outcome::Returned(rows), Outcome::Failed))
+    }
+
     pub fn executed(self, result: &Result<u64>) -> Option<Error> {
         self.emit(match result {
             Ok(n) => Outcome::Affected(*n),
@@ -1361,6 +1377,22 @@ pub fn fetched_first<T>(pending: Option<Pending>, result: Result<Option<T>>) -> 
     match error {
         Some(error) if result.is_ok() => Err(error),
         _ => result,
+    }
+}
+
+/// Report `pending`, if any, when `result`, a stream and how long it waited for its connection, ends.
+pub fn streaming(
+    pending: Option<Pending>,
+    result: Result<(crate::driver::RowCursor, Duration)>,
+) -> Result<crate::driver::RowCursor> {
+    match result {
+        Ok((rows, waited)) => Ok(rows.tell(pending.map(|p| p.with_lock_wait(waited)))),
+        Err(error) => {
+            if let Some(pending) = pending {
+                pending.streamed(0, Some(&error));
+            }
+            Err(error)
+        }
     }
 }
 

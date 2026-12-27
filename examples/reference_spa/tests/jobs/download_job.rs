@@ -1,21 +1,23 @@
-use loco_rs::prelude::{Job, Json};
-use loco_rs::testing::prelude::*;
 use reference_spa::{
     app::App,
     jobs::download_job::{DownloadJob, DownloadJobArgs},
 };
 
-#[tokio::test]
-async fn can_perform_the_download_job() {
-    let app = boot_test::<App>().await.unwrap();
+use loco_rs::testing::prelude::*;
 
-    // The test config runs jobs inline (`ForegroundBlocking`).
+#[tokio::test]
+async fn test_download_job() -> Result<()> {
+    let app = boot_test::<App>().await?;
     let args = DownloadJobArgs {
-        user_guid: "11111111-1111-1111-1111-111111111111".to_string(),
+        user_guid: "1".to_string(),
     };
-    DownloadJob::perform_later(&app.ctx, &Json(args))
-        .await
-        .unwrap();
+
+    let args = Json(args);
+    let queued = DownloadJob::perform_later(&app.ctx, &args);
+    app.scope(queued).await?;
+    // Nothing is left to run when the test config runs jobs inline.
+    app.perform_enqueued_jobs().await?;
 
     app.assert_performed_jobs(1);
+    Ok(())
 }

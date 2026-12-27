@@ -382,6 +382,7 @@ pub mod tests {
     }
 
     /// Whether an unfinished job `name` of this process has started.
+    #[cfg(feature = "sqlite")]
     pub fn has_started(name: &str) -> bool {
         let jobs = JOBS.unfinished();
         jobs.values().any(|job| *job == (name, true))

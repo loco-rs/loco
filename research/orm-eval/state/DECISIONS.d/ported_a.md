@@ -11,3 +11,5 @@
 | D4904 | `Model.new` with a default scope is read from the unsaved record | [D4904](../decisions/D4904.md) |
 | D4940 | small differences from Rails, and what stays a gap | [D4940](../decisions/D4940.md) |
 | D4941 | the two scope name rows are compile-fail again | [D4941](../decisions/D4941.md) |
+| D4942 | callbacks that get the database: `validate_in`, `before_add_in` and the like | [D4942](../decisions/D4942.md) |
+| D4943 | a bound value keeps its Rust type in raw SQL; the error says how to cast it | [D4943](../decisions/D4943.md) |

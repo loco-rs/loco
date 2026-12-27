@@ -184,10 +184,10 @@ def map_pg(typ):
         raise Unmapped("array column: loco-orm has no array SqlType")
     m = re.match(r"^character varying(?:\((\d+)\))?$", ty)
     if m:
-        return "String", ([f"max_len = {m.group(1)}"] if m.group(1) else [])
+        return "String", []
     m = re.match(r"^character\((\d+)\)$", ty)
     if m:
-        return "String", [f"char({m.group(1)})"]
+        return "String", []
     m = re.match(r"^numeric(?:\((\d+)(?:,\s*(\d+))?\))?$", ty)
     if m:
         if not m.group(1):
@@ -222,9 +222,9 @@ def map_sqlite(typ):
     if base == "bigint":
         return "i64", []
     if base == "varchar":
-        return "String", ([f"max_len = {a}"] if a else [])
+        return "String", []
     if base == "char":
-        return "String", [f"char({a})"] if a else []
+        return "String", []
     if base == "text":
         return "String", []
     if base == "float":

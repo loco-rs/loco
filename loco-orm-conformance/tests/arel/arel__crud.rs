@@ -3,21 +3,19 @@
 
 use loco_orm_conformance::prelude::*;
 
+/// A string as Rails writes it: `'1'`, with no type.
+fn quoted(text: &str) -> loco_orm::raw::InsertValue {
+    loco_orm::raw::InsertValue::literal(format!("'{}'", loco_orm::raw::quoting::quote_string(text)))
+}
+
 #[tokio::test]
 async fn arel__crud__test_insert_should_call_insert_on_the_connection() {
-    // Rails writes the string as an untyped literal, which PostgreSQL reads as the column's integer;
-    // a value bound as text is refused there.
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "raw-insert-text-into-integer",
-    ) {
-        return;
-    }
+    // Rails writes the string as an untyped literal, which PostgreSQL reads as the column's integer.
     let cx = Cx::arel().await;
     // `fc.compile_insert [[table[:id], "foo"]]`
     let q = loco_orm::raw::insert_values("users")
         .columns(["id"])
-        .row([loco_orm::raw::InsertValue::bound("foo")]);
+        .row([quoted("foo")]);
     check_subject_sql(3, &Sql::of(&q, cx.db().dialect()));
     check_node_sql("L41", &Sql::of(&q, cx.db().dialect()));
 }

@@ -105,7 +105,6 @@ pub fn topic_replies_count() -> i32 {
 #[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
-    #[column(max_len = 250)]
     pub title: Option<String>,
     pub author_name: Option<String>,
     pub author_email_address: Option<String>,

@@ -332,6 +332,12 @@ order; most of these disappear a step at a time.
 | `cannot find trait Authenticable` (E0405) | `impl SessionUser for User`: `find_by_claims` and `find_by_api_key` take the context, and `CurrentUser<User>` replaces the extractors (`recipes/auth.md`). |
 | `async closure does not implement FnMut because it captures state` or `captured variable cannot escape FnMut closure body` at `find_in_batches(..)`, `find_each(..)` | The closure changes a variable outside it. Do that before the `async` part: `\|rows\| { out.extend(rows); async { Ok(()) } }`. |
 | `cannot find Model in users` (E0433), `users::ActiveModel`, `users::Entity` | They are all `User`. |
+| `` `#[model]` needs exactly one key `` on a join table | Name both columns: `#[model(crate = loco_rs::orm, primary_key = (tag_id, post_id))]`. `#[primary_key]` on two fields gives the same error. |
+| `duplicate definitions with name active` (E0592), then `multiple active found` (E0034) wherever the column is used | A method has the name of a column, and `Post::active` is the column. Rename the method. |
+| `` expected `Vec<Post>`, found `Vec<LoadedPost<..>>` `` (E0308) | The query has `.includes(Post::user)`. Return `Vec<post::With<(post::user,)>>`; in another file, `use super::post::{post, Post};`. |
+| `no method named user found for struct Post` (E0599) after `.includes(Post::user)` | The function between returns `Post`, which has no loaded relations. Return the type of the row above. |
+| `expected an expression` at `inclusion(in = [..])` | The list comes first, without a name: `inclusion(["draft", "live"], message = "..")`. |
+| `` expected `u64`, found `i64` `` at `.count()` (E0308) | `count()` gives an `i64`. |
 | `unresolved import loco_rs::model::query`; `cannot find module or crate query` | `Post::query()`, with `PaginationQuery` from the prelude and `.paginate(page, page_size)`. |
 | `cannot find function Set` (E0425) | `Post::new().set(Post::title, title)` or `post.change().set(..).update()`. |
 | `cannot find type Routes` / `unresolved import loco_rs::controller::AppRoutes` | Draw the route in `src/routes.rs`; remove `routes()` from the controller and make its handlers `pub`. |

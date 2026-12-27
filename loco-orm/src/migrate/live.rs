@@ -134,9 +134,14 @@ pub(super) fn text_stmt(sql: &str, binds: Vec<Bind>) -> Statement {
 }
 
 /// `table` as the live database has it, to be `rebuilt` or only asked what it has; `None` when
-/// there is no such table.
+/// there is no such table. The indexes `known` by name are left out.
 #[boxed]
-pub(super) async fn read(exec: Erased<'_>, table: &str, rebuilt: bool) -> Result<Option<Live>> {
+pub(super) async fn read(
+    exec: Erased<'_>,
+    table: &str,
+    rebuilt: bool,
+    known: &[String],
+) -> Result<Option<Live>> {
     let Some(db) = crate::migrate::reflect::SchemaReader::internal(exec)
         .table(table)
         .await?
@@ -176,6 +181,7 @@ pub(super) async fn read(exec: Erased<'_>, table: &str, rebuilt: bool) -> Result
     let mut indexes: Vec<IndexDef> = db
         .indexes
         .iter()
+        .filter(|i| !known.contains(&i.name))
         .map(|i| {
             if !i.columns.is_empty() && !i.expressions.is_empty() {
                 return Err(unsupported(
