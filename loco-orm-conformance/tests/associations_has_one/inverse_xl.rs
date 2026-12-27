@@ -44,20 +44,18 @@ async fn associations__inverse_associations__test_parent_instance_should_find_ch
     let tx = cx.tx().await;
     let human = Human::new().create().on(&tx).await.unwrap();
     let interest = Interest::new().create().on(&tx).await.unwrap();
-    human
+    // `human.interests = [interest]`: the interest the association holds.
+    let held = human
         .assoc(Human::interests)
         .replace(std::slice::from_ref(&interest))
         .on(&tx)
         .await
         .unwrap();
-    // `interest` has its key set by the write; the rows read back hold it.
-    let mut interest = interest;
-    interest.human_id = Some(human.id);
     let interests = || human.related(Human::interests);
     let first = interests().first().on(&tx).await.unwrap().unwrap();
     let found = interests().find(interest.id).on(&tx).await.unwrap();
-    check_held("L583", &["assert"], *first == interest);
-    check_held("L584", &["assert"], *found == interest);
+    check_held("L583", &["assert"], held.len() == 1 && *first == held[0]);
+    check_held("L584", &["assert"], *found == held[0]);
     check_held("L585", &["assert"], first.human() == Some(&human));
     check_held("L586", &["assert"], found.human() == Some(&human));
 }

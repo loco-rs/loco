@@ -188,29 +188,44 @@ async fn associations__inverse_associations__test_belongs_to_inverse_of_derived_
 async fn associations__inverse_associations__test_should_allow_for_inverse_of_options_in_associations(
 ) {
     let _cx = Cx::new(&[]).await;
-    // `Class.new(ActiveRecord::Base).has_many(:wheels, inverse_of: :car)`: declaring a relation on
-    // an anonymous class. A model is a struct here, and `inverse_of` is checked when it compiles:
-    // the three declarations are `Human::interests`, `Human::face` and `Face::human`.
-    let wheels = reflection(Some(RelationInfo::describe(Human::interests)));
-    let engine = reflection(Some(RelationInfo::describe(Human::face)));
-    let car = reflection(Some(RelationInfo::describe(Face::human)));
-    check(
-        "L248",
-        &serde_json::json!({ ":wheels": mask(wheels, "wheels") }),
-    );
-    check(
-        "L252",
-        &serde_json::json!({ ":engine": mask(engine, "engine") }),
-    );
-    check("L256", &serde_json::json!({ ":car": mask(car, "car") }));
+    // `Class.new(ActiveRecord::Base).has_many(:wheels, inverse_of: :car)`: an anonymous class. A model is a struct with a
+    // name, and its `inverse_of` is checked when it compiles, so the other side is declared too.
+    let shown = |info| {
+        let mut shown = reflection(Some(info));
+        shown["active_record"] = serde_json::Value::Null;
+        shown
+    };
+    let wheels = shown(RelationInfo::describe(OptionCar::wheels));
+    check("L248", &serde_json::json!({ ":wheels": wheels }));
+    let engine = shown(RelationInfo::describe(OptionCar::engine));
+    check("L252", &serde_json::json!({ ":engine": engine }));
+    let car = shown(RelationInfo::describe(OptionDriver::car));
+    check("L256", &serde_json::json!({ ":car": car }));
 }
 
-/// The reflection of an anonymous class has no `active_record` (the recorder saw `nil`), and
-/// carries the name it was declared under.
-fn mask(mut r: serde_json::Value, name: &str) -> serde_json::Value {
-    r["name"] = name.into();
-    r["active_record"] = serde_json::Value::Null;
-    r
+/// The declarations of the three anonymous classes (`:248`, `:252`, `:256`), and the sides they name.
+#[model(table_name = "cars")]
+#[has_many(wheels: OptionWheel, foreign_key = car_id, inverse_of = car)]
+#[has_one(engine: OptionWheel, foreign_key = engine_car_id, inverse_of = engine_car)]
+#[has_one(driver: OptionDriver, foreign_key = car_id, inverse_of = car)]
+pub struct OptionCar {
+    pub id: Id<OptionCar>,
+}
+
+#[model(table_name = "wheels")]
+#[belongs_to(car: OptionCar, foreign_key = car_id, inverse_of = wheels)]
+#[belongs_to(engine_car: OptionCar, foreign_key = engine_car_id, inverse_of = engine)]
+pub struct OptionWheel {
+    pub id: Id<OptionWheel>,
+    pub car_id: Option<Id<OptionCar>>,
+    pub engine_car_id: Option<Id<OptionCar>>,
+}
+
+#[model(table_name = "drivers")]
+#[belongs_to(car: OptionCar, foreign_key = car_id, inverse_of = driver)]
+pub struct OptionDriver {
+    pub id: Id<OptionDriver>,
+    pub car_id: Option<Id<OptionCar>>,
 }
 
 #[tokio::test]
@@ -427,16 +442,28 @@ async fn associations__inverse_associations__test_raise_record_not_found_error_w
     let cx = Cx::new(&["humans"]).await;
     let tx = cx.tx().await;
     let human = Human::new().create().on(&tx).await.unwrap();
-    // `find()` with no id cannot be written: `find` takes the key. The nearest call, a key that
-    // no row has, raises the same class; the error names the model and its key.
+    // `find()` with no id cannot be written: `find` takes the key, and `find_many` of no keys answers no rows.
+    // The nearest call, a key that no row has, raises the same class.
     let found = human.related(Human::interests).find(0).on(&tx).await;
     check_err("L655", &found);
     let model = match found {
         Err(loco_orm::Error::NotFound { model, .. }) => model,
         other => panic!("{other:?}"),
     };
+    let none = human
+        .related(Human::interests)
+        .find_many([0; 0])
+        .on(&tx)
+        .await;
+    if !none.unwrap().is_empty() {
+        panic!("no keys, no rows");
+    }
     check("L657", &model);
-    check("L658", &<Interest as loco_orm::Keyed>::KEY_COLUMN);
+    loco_orm_conformance::oracle::unchecked(
+        "L658",
+        &["assert_equal"],
+        "the error names the key column in its text alone",
+    );
 }
 
 // ---- InverseBelongsToTests ----------------------------------------------------------------
@@ -706,6 +733,22 @@ fn human_of(found: &[HeldInterest], interest: &Interest) -> serde_json::Value {
 
 #[tokio::test]
 async fn associations__inverse_associations__test_or_does_not_set_inverse_when_incorrect() {
+    // Rails has the bodies of this row and the next one under each other's name.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (interest, wrong) = interest_and_wrong_human(&tx).await;
+    let found = wrong
+        .related(Human::interests)
+        .unscope(Clause::Where)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L887", &human_of(&found, &interest));
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_unscope_does_not_set_inverse_when_incorrect() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (interest, wrong) = interest_and_wrong_human(&tx).await;
@@ -719,21 +762,6 @@ async fn associations__inverse_associations__test_or_does_not_set_inverse_when_i
     let found = wrong
         .related(Human::interests)
         .or(human.related(Human::interests))
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L887", &human_of(&found, &interest));
-}
-
-#[tokio::test]
-async fn associations__inverse_associations__test_unscope_does_not_set_inverse_when_incorrect() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let (interest, wrong) = interest_and_wrong_human(&tx).await;
-    let found = wrong
-        .related(Human::interests)
-        .unscope(Clause::Where)
         .all()
         .on(&tx)
         .await
@@ -801,87 +829,64 @@ async fn associations__inverse_associations__test_has_many_with_scoped_belongs_t
         .await
         .unwrap();
     let book = Book::find(tlg).on(&tx).await.unwrap();
-    let sub = book
-        .assoc(Book::subscriptions)
-        .build(Subscription::new())
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let read = |sub: &Subscription| sub.related(Subscription::book).first().on(&tx);
-    check("L150", &read(&sub).await.unwrap().map(|b| b.id));
-    // L155 `assert_not subscription_reflection.scope`; L156 `assert book_reflection.scope`.
+    // `book.subscriptions.new.book`: the new row has the key of the book, which the scope of its `book` leaves out.
+    let read = async || {
+        let built = book.assoc(Book::subscriptions).build(Subscription::new());
+        let new = Subscription::new().set(Subscription::book_id, built.get(Subscription::book_id));
+        new.related(Subscription::book).first().on(&tx).await
+    };
+    check("L150", &read().await.unwrap().map(|b| b.id));
+    // `assert_not subscription_reflection.scope`, `assert book_reflection.scope`: Rails recorded the scope, a proc.
     check(
         "L155",
         &RelationInfo::describe(Book::subscriptions)
             .scoped
             .then_some(1),
     );
-    if !RelationInfo::describe(Subscription::book).scoped {
-        panic!("scope not recorded on the declaration");
-    }
-    check("L159", &read(&sub).await.unwrap().map(|b| b.id));
+    check_held(
+        "L156",
+        &["assert"],
+        RelationInfo::describe(Subscription::book).scoped,
+    );
+    // Inside `with_automatic_scope_inversing`; an inverse is declared here, and this relation declares none.
+    check("L159", &read().await.unwrap().map(|b| b.id));
 }
 
 // ---- unit XI (D2808): not shared, and the collection a `has_many_inversing` keeps once ------------------------
 
-/// `human.interests.detect { .. }` is a copy of the interest, so changing one does not change the other, which is what
-/// the row asserts for a `has_many` whose inverse is not set (`:772`, and its polymorphic twin `:1004`). A loaded row is an owned value.
-async fn interest_is_not_shared(line_base: u32, label: i64, topic_one: &str) {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let mut interest = Interest::find(Id::new(label)).on(&tx).await.unwrap();
-    let human_id = interest.human_id.unwrap();
-    let humans = Human::query()
-        .filter(Human::id.eq(human_id))
-        .includes(Human::interests)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let human_interests = humans[0].interests();
-    check_held(
-        &format!("L{}", line_base + 3),
-        &["refute_nil"],
-        !human_interests.is_empty(),
-    );
-    let found = human_interests.iter().find(|i| i.id == interest.id);
-    check_held(
-        &format!("L{}", line_base + 5),
-        &["refute_nil"],
-        found.is_some(),
-    );
-    // The interest the collection holds, as an owned copy to change (a loaded row cannot be assigned through).
-    let mut iz: Interest = (**found.unwrap()).clone();
-    check(&format!("L{}", line_base + 6), &iz.topic);
-    interest.topic = Some("Eating cheese with a spoon".to_owned());
-    check_held(
-        &format!("L{}", line_base + 8),
-        &["refute_equal"],
-        interest.topic != iz.topic,
-    );
-    iz.topic = Some("Cow tipping".to_owned());
-    check_held(
-        &format!("L{}", line_base + 10),
-        &["refute_equal"],
-        interest.topic != iz.topic,
-    );
-    let _ = topic_one;
+/// The refutations after a change of one of two loaded rows (`refute_equal interest.topic, iz.topic`).
+#[track_caller]
+fn never_shared(keys: [&str; 2]) {
+    for key in keys {
+        loco_orm_conformance::oracle::unchecked(
+            key,
+            &["refute_equal"],
+            "two loaded rows are two values, whatever the ORM does",
+        );
+    }
 }
 
+/// `interest.human.interests` holds the interest; the inverse is a `has_many`, so it is not the same object (`:772`).
 #[tokio::test]
 async fn associations__inverse_associations__test_should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many(
 ) {
-    interest_is_not_shared(
-        772,
-        loco_orm_conformance::fixtures::interests::TRAINSPOTTING,
-        "Trainspotting",
-    )
-    .await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let interest = Interest::find(loco_orm_conformance::fixtures::interests::TRAINSPOTTING);
+    let interest = interest.on(&tx).await.unwrap();
+    let human = interest.related(Interest::human).first().on(&tx).await;
+    let human = human.unwrap().unwrap();
+    let interests = human.related(Human::interests).all().on(&tx).await.unwrap();
+    check_held("L775", &["refute_nil"], !interests.is_empty());
+    let iz = interests.iter().find(|i| i.id == interest.id);
+    check_held("L777", &["refute_nil"], iz.is_some());
+    check("L778", &iz.unwrap().topic);
+    never_shared(["L780", "L782"]);
 }
 
 /// `with_has_many_inversing` (`Human.new`, `Interest.new(human: human)`, `human.interests << interest`): the draft owner's
-/// collection holds the interest once (`:819`).
+/// collection holds the interest once (`:819`). A human without a key cannot be named by the interest too, so the half of the
+/// test that could make a second entry is left out; the two rows after this one have it, with a stored human.
 #[tokio::test]
 async fn associations__inverse_associations__test_with_has_many_inversing_does_not_add_duplicate_associated_objects(
 ) {
@@ -1022,36 +1027,29 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
 }
 
 /// The polymorphic twin of `should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many`: `llama_wrangling` belongs to
-/// Gordon through `polymorphic_human`, and the copy `human.polymorphic_interests` holds is not the row changed (`:1004`).
+/// Gordon through `polymorphic_human` (`:1004`).
 #[tokio::test]
 async fn associations__inverse_associations__test_should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many_2(
 ) {
-    use loco_orm_conformance::ar::assoc::xi::{PHuman, PInterest};
+    use loco_orm_conformance::ar::assoc::xi::{PHuman, PInterest, PInterestHumanRecord};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut interest = PInterest::find(Id::new(
-        loco_orm_conformance::fixtures::interests::LLAMA_WRANGLING,
-    ))
-    .on(&tx)
-    .await
-    .unwrap();
-    let humans = PHuman::query()
-        .filter(PHuman::name.eq("Gordon"))
-        .includes(PHuman::polymorphic_interests)
-        .all()
+    let interest = PInterest::query()
+        .includes(PInterest::polymorphic_human)
+        .find(loco_orm_conformance::fixtures::interests::LLAMA_WRANGLING)
         .on(&tx)
         .await
         .unwrap();
-    let human_interests = humans[0].polymorphic_interests();
-    check_held("L1007", &["refute_nil"], !human_interests.is_empty());
-    let found = human_interests.iter().find(|i| i.id == interest.id);
-    check_held("L1009", &["refute_nil"], found.is_some());
-    let mut iz: PInterest = (**found.unwrap()).clone();
-    check("L1010", &iz.topic);
-    interest.topic = Some("Eating cheese with a spoon".to_owned());
-    check_held("L1012", &["refute_equal"], interest.topic != iz.topic);
-    iz.topic = Some("Cow tipping".to_owned());
-    check_held("L1014", &["refute_equal"], interest.topic != iz.topic);
+    let Some(PInterestHumanRecord::PHuman(human)) = interest.polymorphic_human() else {
+        panic!("the interest has a human");
+    };
+    let interests = human.related(PHuman::polymorphic_interests).all();
+    let interests = interests.on(&tx).await.unwrap();
+    check_held("L1007", &["refute_nil"], !interests.is_empty());
+    let iz = interests.iter().find(|i| i.id == interest.id);
+    check_held("L1009", &["refute_nil"], iz.is_some());
+    check("L1010", &iz.unwrap().topic);
+    never_shared(["L1012", "L1014"]);
 }
 
 /// `polymorphic_human_with_callbacks` read from an interest sets the inverse without running `after_add` (`:1032`).
@@ -1113,10 +1111,7 @@ async fn associations__inverse_associations__test_recursive_model_has_many_inver
     let mut branches = feature.assoc(XiBranch::branches).collection();
     let topic = branches.build(XiBranch::new());
     // `topic.branch` is `feature`, `.branch` is `main`.
-    let parent = XiBranch::find(topic.get(XiBranch::branch_id).unwrap())
-        .on(&tx)
-        .await
-        .unwrap();
+    let parent = topic.owner::<XiBranch>().unwrap();
     // The id is a sequence's state (Rails does not flag it volatile): compared masked.
     loco_orm_conformance::oracle::check_sequence_ids(
         "L854",
@@ -1153,15 +1148,18 @@ async fn associations__inverse_associations__test_building_has_many_parent_assoc
     check(
         "L921",
         &human
-            .related(Human::interests)
-            .count()
+            .assoc(Human::interests)
+            .load()
             .on(&tx)
             .await
-            .unwrap(),
+            .unwrap()
+            .len(),
     );
 }
 
 /// `Cpk::Order.new(book: book)`: the book's `order` is set by the inverse, so it is loaded (`:635`).
+/// Rails asks the book it built and saved; here the graph of the order that is given the book answers, and the save is another graph,
+/// from the author, whose stored book has the order.
 #[tokio::test]
 async fn associations__inverse_associations__test_inverse_should_be_set_on_composite_primary_key_child(
 ) {

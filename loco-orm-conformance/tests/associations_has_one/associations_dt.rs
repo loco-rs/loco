@@ -60,25 +60,23 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_for
     use loco_orm_conformance::ar::assoc::ah::AhMember;
     let cx = Cx::new(&["sponsors", "members"]).await;
     let tx = cx.tx().await;
-    let load = |tx| async move {
-        AgSponsor::query()
-            .includes(AgSponsor::sponsorable)
-            .includes(AgSponsor::thing)
-            .filter(AgSponsor::id.eq(Id::new(sponsors::MOUSTACHE_CLUB_SPONSOR_FOR_GROUCHO)))
-            .first()
-            .on(tx)
-            .await
-            .unwrap()
-            .unwrap()
-    };
-    let sponsor = load(&tx).await;
+    let sponsor = AgSponsor::find(sponsors::MOUSTACHE_CLUB_SPONSOR_FOR_GROUCHO);
+    let sponsor = sponsor.on(&tx).await.unwrap();
     macro_rules! read {
         ($sponsor:expr) => {{
-            let sponsorable = match $sponsor.sponsorable() {
+            let held = AgSponsor::query()
+                .includes(AgSponsor::sponsorable)
+                .includes(AgSponsor::thing)
+                .preload_onto(vec![$sponsor.clone()])
+                .on(&tx)
+                .await
+                .unwrap()
+                .remove(0);
+            let sponsorable = match held.sponsorable() {
                 Some(AgSponsorableRecord::AhMember(m)) => record(m),
                 None => unreachable!("sponsorable is set"),
             };
-            let thing = match $sponsor.thing() {
+            let thing = match held.thing() {
                 Some(AgThingRecord::AhMember(m)) => record(m),
                 None => unreachable!("thing is set"),
             };
@@ -93,29 +91,27 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_for
         .on(&tx)
         .await
         .unwrap();
-    AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
+    let sponsor = sponsor
         .change()
         .set(AgSponsor::thing, AgThing::AhMember(other.id))
-        .update_all()
+        .update()
         .on(&tx)
         .await
         .unwrap();
-    let sponsor = load(&tx).await;
     let (sponsorable, thing) = read!(sponsor);
     check("L1421", &sponsorable);
     check("L1422", &thing);
     // `sponsor.sponsorable = groucho`: and the other way round
-    AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
+    let sponsor = sponsor
         .change()
         .set(
             AgSponsor::sponsorable,
             AgSponsorable::AhMember(Id::new(members::GROUCHO)),
         )
-        .update_all()
+        .update()
         .on(&tx)
         .await
         .unwrap();
-    let sponsor = load(&tx).await;
     let (sponsorable, thing) = read!(sponsor);
     check("L1426", &sponsorable);
     check("L1427", &thing);
