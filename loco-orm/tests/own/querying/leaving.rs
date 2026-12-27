@@ -3,6 +3,7 @@ use super::*;
 
 #[model(table_name = "lv_shelves")]
 #[has_many(books: Book, foreign_key = shelf_id)]
+#[has_many(sold: Book, foreign_key = shelf_id, dependent = delete_all)]
 #[has_many(good: Book, foreign_key = shelf_id, scope = |q| q.filter(Book::score.gt(1)))]
 pub struct Shelf {
     pub id: Id<Shelf>,
@@ -175,5 +176,21 @@ async fn links_cleared_through_a_join_model_are_not_saved() {
         assert_eq!(state().await, (vec![None, None, Some(3)], vec![0, 0, 1]));
         of.clear().on(&db).await.unwrap();
         assert_eq!(state().await, (vec![None, None, None], vec![0, 0, 0]));
+    }
+}
+
+/// `delete_all` is one `DELETE`, and the owner's count and lock version move once.
+#[tokio::test]
+async fn children_deleted_at_once_move_the_owner_once() {
+    for db in worlds("own_lv_sold").await {
+        let shelf = Shelf::find(1).on(&db).await.unwrap();
+        let books = Book::query().order(Book::id).all().on(&db).await.unwrap();
+        let sold = shelf.assoc(Shelf::sold);
+        assert_eq!(sold.delete_many(&books[..2]).on(&db).await.unwrap(), 2);
+        assert_eq!(state(&db).await, (1, vec![(Some(1), 3, 0)]));
+        assert_eq!(Shelf::find(1).on(&db).await.unwrap().lock_version, 1);
+        assert_eq!(sold.clear().on(&db).await.unwrap(), 1);
+        assert_eq!(state(&db).await, (0, vec![]));
+        assert_eq!(Shelf::find(1).on(&db).await.unwrap().lock_version, 2);
     }
 }
