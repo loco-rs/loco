@@ -982,6 +982,10 @@ impl Hooks for App {
 }
 ```
 
+- `cargo loco db prepare`, which the new Dockerfile runs at each start, also calls
+  `seed` when the database had no tables. The seeds of a 1.x starter are users with a
+  password anyone can read in its repository. Unless you replaced them, start `seed`
+  with `if ctx.environment == Environment::Production { return Ok(()); }`.
 - `Hooks::models` is new: name every model. `cargo loco doctor`, `describe` and the
   console know only those, and in development the log warns about one that is missing.
 - `truncate_table(&db, users::Entity)` is `db::truncate::<User>(&db)`, and

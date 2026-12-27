@@ -94,7 +94,7 @@ async fn pause(
 }
 ```
 
-`deliver_later` returns a `Report` (`accepted`, `skipped`, `failed`), not a `Result`: a channel that cannot be enqueued is logged and counted, and never fails the request. When rendering one channel fails, no channel is sent, and `failed` is 1. `deliver_now` sends inline, skipping the queue and its retries, and returns an error if any channel failed. An endpoint that refuses the notification with a `4xx` (other than `408` and `429`) is only logged, and counts as `accepted`. `deliver_now` is meant for tasks and scripts.
+`deliver_later` returns a `Report` (`accepted`, `skipped`, `failed`), not a `Result`: a channel that cannot be enqueued is logged and counted, and never fails the request. A channel that cannot be rendered counts as `failed` too, and the others are still sent. `deliver_now` sends inline, skipping the queue and its retries. It tries every channel, and then returns an error that names each one that failed and why, such as `slack: answered 404 Not Found`. The others have been sent: calling it again sends to them again. `deliver_now` is meant for tasks and scripts.
 
 ## 4. Configure the channels
 
@@ -246,7 +246,7 @@ Deliveries run on the background worker, like mail:
 cargo loco start --server-and-worker
 ```
 
-`NotificationWorker` is registered automatically. A delivery that fails with a connection error, a timeout or a retryable answer (`408`, `429` or any `5xx`, such as Slack's `429`) returns an error so the queue retries it with exponential backoff. Any other `4xx` (a revoked Slack URL, a `401` from your endpoint) will never succeed, so it is logged as a warning and the job completes without retrying. Only the Postgres and SQLite queue providers retry. On Redis the worker polls the `notifications` queue by default, and each delivery is tried once; boot logs a warning about that. In `BackgroundAsync` mode deliveries run on a spawned task with no retries. In `ForegroundBlocking` mode they run inline.
+`NotificationWorker` is registered automatically. A delivery that fails with a connection error, a timeout or a retryable answer (`408`, `429` or any `5xx`, such as Slack's `429`) returns an error so the queue retries it with exponential backoff. Any other `4xx` (a revoked Slack URL, a `401` from your endpoint) will never succeed, so the job fails at once, without a retry. `cargo loco jobs show <id>` has the status, and `jobs retry` sends it again once you fixed the cause. Each channel is a job of its own, so a retry never sends to a channel that got the notification. Only the Postgres and SQLite queue providers retry. On Redis the worker polls the `notifications` queue by default, and each delivery is tried once; boot logs a warning about that. In `BackgroundAsync` mode deliveries run on a spawned task with no retries. In `ForegroundBlocking` mode they run inline.
 
 ## Customize payloads
 
