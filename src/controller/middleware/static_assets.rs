@@ -11,13 +11,14 @@
 
 use std::{convert::Infallible, path::PathBuf};
 
+use axum::body::Body;
 use axum::extract::Request;
 use axum::http::header::{
     HeaderValue, CACHE_CONTROL, IF_MATCH, IF_MODIFIED_SINCE, IF_NONE_MATCH, IF_UNMODIFIED_SINCE,
     RANGE,
 };
 use axum::http::StatusCode;
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use axum::Router as AXRouter;
 use serde::{Deserialize, Serialize};
 use tower::{service_fn, ServiceExt};
@@ -152,7 +153,25 @@ impl MiddlewareLayer for StaticAssets {
                 Ok::<_, Infallible>(res)
             }
         });
-        let serve_dir = ServeDir::new(&self.folder.path).fallback(missing);
+        let mut serve_dir = ServeDir::new(&self.folder.path);
+        if self.precompressed {
+            serve_dir = serve_dir.precompressed_gzip();
+        }
+        let base_service = service_fn(move |req: Request| {
+            let (mut files, missing) = (serve_dir.clone(), missing.clone());
+            async move {
+                let (parts, body) = req.into_parts();
+                let again = Request::from_parts(parts.clone(), Body::empty());
+                let res = spa::find(&mut files, Request::from_parts(parts, body)).await;
+                if res.status() == StatusCode::NOT_FOUND {
+                    return missing
+                        .oneshot(again)
+                        .await
+                        .map(IntoResponse::into_response);
+                }
+                Ok(res)
+            }
+        });
 
         // Create static service with cache control if configured
         let static_service = if let Some(cache_control) = &self.cache_control {
@@ -167,22 +186,11 @@ impl MiddlewareLayer for StaticAssets {
                     .then(|| cache_control.clone())
                 });
 
-            let base_service = if self.precompressed {
-                serve_dir.precompressed_gzip()
-            } else {
-                serve_dir
-            };
-
             // Create a router with the cache control layer applied to the static service
             AXRouter::new()
                 .fallback_service(base_service)
                 .layer(cache_header_layer)
         } else {
-            let base_service = if self.precompressed {
-                serve_dir.precompressed_gzip()
-            } else {
-                serve_dir
-            };
             AXRouter::new().fallback_service(base_service)
         };
 

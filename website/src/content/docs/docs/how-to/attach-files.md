@@ -62,7 +62,9 @@ for photo in user.photos().blobs().await? {
 user.avatar().purge().await?;
 ```
 
-A URL is signed and does not expire: whoever has it can read the file. `destroy` purges a record's attachments; `delete` and `delete_all` run no callbacks, so they purge nothing.
+Images and PDFs are shown in the browser, anything else is a download. HTML, SVG, scripts and a type with a comma in it are sent as `application/octet-stream`, so an uploaded file never runs on the app's own address.
+
+A URL is signed and does not expire: whoever has it can read the file. The log shows it as `[FILTERED]`. `destroy` purges a record's attachments; `delete` and `delete_all` run no callbacks, so they purge nothing.
 
 ## 5. Upload from the browser
 
