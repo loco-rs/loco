@@ -351,6 +351,7 @@ stage_loco-gen() {
 # Unit/snapshot tests of the generator only; the build-every-starter matrix is
 # its own stage so a quick re-run can skip it.
 stage_loco-new() {
+  run need_redis
   run_tests loco-new --all-features -- --skip test_starter_combinations \
     --skip test_embedded_assets_serverside_builds
 }
