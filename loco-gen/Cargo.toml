@@ -42,8 +42,6 @@ tracing = { workspace = true }
 chrono = { workspace = true }
 colored = { workspace = true }
 heck = { workspace = true }
-duct = { workspace = true }
-clap = { version = "4.4.7", features = ["derive"] }
 include_dir = { version = "0.7.4" }
 rand = "0.9"
 # Finds the places in an app's source that generated code is added to.
