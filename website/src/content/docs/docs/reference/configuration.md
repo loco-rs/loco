@@ -289,6 +289,7 @@ database:
 | `database.strict_loading_by_default` | `bool` | optional, default `false` | Reading the rows of an association lazily is an error. Set it the same in development and test. See [Relate models](/docs/how-to/model-associations) |
 | `database.query_log_tags` | `bool` | optional, default `false` | Ends each statement with a comment naming the action or job that sent it. See [See what a request did](/docs/how-to/see-what-a-request-did) |
 | `database.query_log_request_id` | `bool` | optional, default `false` | Adds the request's id to that comment. Each statement's text is then new, so the database keeps no prepared statements |
+| `database.session_pooler` | `bool` | optional, default `false` | PostgreSQL behind PgBouncer with `pool_mode = session`. Never set it for transaction mode. See [Behind PgBouncer](/docs/how-to/deploy#behind-pgbouncer) |
 
 Note: the `db_min_conn()=1` / `db_max_conn()=20` / `db_connect_timeout()=5000` / `db_idle_timeout()=300000` helper functions in `database.rs` are **not** defaults for `Database` itself (whose numeric fields have no `#[serde(default)]` and are required) — they are reused as the `#[serde(default = ...)]` values for the Postgres/Sqlite [`queue`](#queue) configs below.
 
@@ -439,7 +440,7 @@ queue:
   kind: Sqlite
   uri: sqlite://...
   poll_interval_sec: 1                  # optional, default 1 (own default fn)
-  # ...remaining keys identical to Postgres except `enable_listen_notify` and the default `max_connections` of 20, including the optional `process`, `reaper` and `retention`
+  # ...remaining keys identical to Postgres except `enable_listen_notify`, `session_pooler` and the default `max_connections` of 20, including the optional `process`, `reaper` and `retention`
 ```
 
 | Key | Type | Required? | Notes |
@@ -463,13 +464,14 @@ queue:
 | `queue.idle_timeout` | `u64` (ms) | optional, default `300000` (`db_idle_timeout()`) | |
 | `queue.poll_interval_sec` | `u32` | optional, default `1` (`pgq_poll_interval()`) | |
 | `queue.enable_listen_notify` | `bool` | optional, default `true` | Postgres only. Workers hear of jobs queued by other processes through `LISTEN`/`NOTIFY`, for one more connection per worker process. See [the Postgres queue](/docs/how-to/choose-queue-backend#postgres) |
+| `queue.session_pooler` | `bool` | optional, default `false` | As `database.session_pooler`, for the queue's `uri` |
 | `queue.num_workers` | `u32` | optional, default `2` | |
 | `queue.process` | `WorkerProcessConfig` | optional | See below |
 | `queue.reaper` | `Option<ReaperConfig>` | optional, default `None` (disabled) | See below |
 | `queue.retention` | `Option<RetentionConfig>` | optional, default `None` (disabled) | See below |
 | **Sqlite** (`SqliteQueueConfig`) | | | |
 | `queue.pragmas` | `Map<String, String>` | optional, default empty | SQLite PRAGMAs merged over the same defaults as `database.sqlite.pragmas`, on every connection of the queue's own pool |
-| — | otherwise identical fields to Postgres except `enable_listen_notify`, including `queue.process`, `queue.reaper` and `queue.retention` | | `poll_interval_sec` defaults via its own `sqlt_poll_interval()=1`; all other defaults are shared with Postgres via the same `db_*` helper functions |
+| — | otherwise identical fields to Postgres except `enable_listen_notify` and `session_pooler`, including `queue.process`, `queue.reaper` and `queue.retention` | | `poll_interval_sec` defaults via its own `sqlt_poll_interval()=1`; all other defaults are shared with Postgres via the same `db_*` helper functions |
 | **`WorkerProcessConfig`** (`queue.rs`, all three backends) | | | Heartbeats of the worker processes and recovery of the jobs of a dead one. Always on. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies) |
 | `queue.process.heartbeat_interval_seconds` | `u64` | optional, default `60` | Seconds between two heartbeats of a worker process. Each one also looks for dead processes |
 | `queue.process.alive_threshold_seconds` | `u64` | optional, default `300` | A process silent for longer counts as dead, and its jobs go back to the queue. Must be more than the interval, or the app does not start |

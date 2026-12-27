@@ -6,7 +6,7 @@ use std::str::FromStr;
 use sqlx::postgres::{PgConnectOptions, PgRow};
 use sqlx::{ConnectOptions as _, Row as _};
 
-use super::{translate, translate_for, PoolConfig, Row, RowInner};
+use super::{pooler, translate, translate_for, PoolConfig, Row, RowInner};
 use crate::ast::Statement;
 use crate::error::{ConnectFailure, ConnectReason, Dialect, Error, Result};
 use crate::types::{
@@ -240,22 +240,27 @@ fn check_variable_names(config: &PoolConfig) -> Result<()> {
     Ok(())
 }
 
-/// A setting of our own among the startup options. `PgBouncer` passes no startup options on, so a
-/// connection without it goes through a pooler, and the server process behind it may be another
-/// one for the next transaction.
-const DIRECT: &str = "loco.direct";
+/// `SET` for as long as `conn` lives; `value` is SQL.
+async fn set(conn: &mut sqlx::PgConnection, name: &str, value: &str) -> Result<()> {
+    let sql = super::statement_text(format!("SET {name} TO {value}"))
+        .map_err(|e| translate(e, Dialect::Postgres))?;
+    sqlx::query(sql)
+        .execute(conn)
+        .await
+        .map(drop)
+        .map_err(|e| translate_for(e, Dialect::Postgres, true))
+}
 
-/// The process serving `conn`, or `None` when a pooler sits in between.
-async fn server_pid(conn: &mut sqlx::PgConnection) -> Result<Option<i64>> {
-    // One message, so a pooler cannot answer it with another client's statement.
-    sqlx::raw_sql(
-        "SELECT CASE current_setting('loco.direct', true) WHEN '1' \
-         THEN pg_backend_pid()::int8 END",
-    )
-    .fetch_one(conn)
-    .await
-    .and_then(|row| row.try_get(0))
-    .map_err(|e| translate_for(e, Dialect::Postgres, true))
+/// Through a pooler in transaction mode a `SET` reaches whichever server process answers.
+fn refuse_variables(variables: &[(String, String)]) -> Result<()> {
+    let Some((name, _)) = variables.first() else {
+        return Ok(());
+    };
+    Err(Error::Configuration(format!(
+        "the session variable `{name}` cannot be set through a pooler in transaction mode: it \
+         would stay behind for other clients. Set it for the database user with \
+         `ALTER ROLE .. SET`"
+    )))
 }
 
 pub(super) async fn connect(
@@ -273,7 +278,7 @@ pub(super) async fn connect(
         // Rails' `configure_connection` runs `SET client_min_messages TO 'warning'` (`client_min_messages`
         // defaults to `warning`), so notices are not sent.
         ("client_min_messages".to_owned(), "warning".to_owned()),
-        (DIRECT.to_owned(), "1".to_owned()),
+        (pooler::DIRECT.to_owned(), "1".to_owned()),
     ];
     // The session zone is UTC, or under `default_timezone :local` the process zone, so the wall time of a
     // literal means the same instant in the database and in the process.
@@ -296,15 +301,18 @@ pub(super) async fn connect(
     let configure = config.configure_connection.clone();
     let options = PgConnectOptions::from_str(&config.url)
         .map_err(|e| Error::Configuration(e.to_string()))?
-        .statement_cache_capacity(config.statement_cache_capacity)
-        .options(startup)
+        // Behind a pooler every statement needs a name, which the driver gives to those it keeps.
+        .statement_cache_capacity(config.statement_cache_capacity.max(1))
+        .options(startup.clone())
         // The driver would log every statement with its literals; `loco_orm::sql` logs them.
         .disable_statement_logging();
-    let unprepared = config.statement_cache_capacity == 0;
+    let session_pooler = config.session_pooler;
+    let settings = std::sync::Arc::new(startup);
     let connect: super::slots::Connector<super::PgLink> = {
         let options = options.clone();
         std::sync::Arc::new(move || {
             let pooled = pooled.clone();
+            let settings = settings.clone();
             let options = options.clone();
             let variables = variables.clone();
             let configure = configure.clone();
@@ -313,49 +321,37 @@ pub(super) async fn connect(
                 let mut conn = open(options.clone())
                     .await
                     .map_err(|e| not_established(&options, e))?;
-                let pid = server_pid(&mut conn).await?;
-                if pid.is_none()
-                    && !pooled.swap(true, std::sync::atomic::Ordering::Relaxed)
-                    && unprepared
-                {
-                    tracing::warn!(
-                        "the database is behind a pooler, and prepared statements are off: in its \
-                         transaction mode a query can get the rows of another client. Turn \
-                         prepared statements on, or connect to the server directly"
-                    );
+                let route = pooler::route(&mut conn, session_pooler).await?;
+                if route == pooler::Route::Transaction {
+                    refuse_variables(&variables)?;
+                    pooled.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+                if let pooler::Route::Session(_) = route {
+                    // It dropped the startup options, and what is set here stays with this client.
+                    for (name, value) in settings.iter().filter(|(name, _)| name != pooler::DIRECT)
+                    {
+                        set(&mut conn, name, &crate::render::quote::text(value)).await?;
+                    }
                 }
                 if let Some(zone) = &local_zone {
-                    let sql = format!("SET TIME ZONE {}", crate::render::quote::text(zone));
-                    sqlx::query(
-                        super::statement_text(sql).map_err(|e| translate(e, Dialect::Postgres))?,
-                    )
-                    .execute(&mut conn)
-                    .await
-                    .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
+                    set(&mut conn, "TimeZone", &crate::render::quote::text(zone)).await?;
                 }
                 for (name, rhs) in &variables {
-                    let sql = format!("SET {name} TO {rhs}");
-                    sqlx::query(
-                        super::statement_text(sql).map_err(|e| translate(e, Dialect::Postgres))?,
-                    )
-                    .execute(&mut conn)
-                    .await
-                    .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
+                    set(&mut conn, name, rhs).await?;
                 }
                 if let Some(hook) = &configure {
                     (hook.0)().await?;
                 }
                 Ok(super::PgLink {
                     conn: crate::hidden::Hidden::new(conn),
-                    pid,
+                    pid: route.pid(),
                 })
             })
         })
     };
-    let settings = super::slots::Settings::for_config(config);
+    let slots = super::slots::Settings::for_config(config);
     let wire = wire(config, options, lost.clone());
-    let pool =
-        super::slots::SlotPool::open(settings, connect, wire, config, false, started).await?;
+    let pool = super::slots::SlotPool::open(slots, connect, wire, config, false, started).await?;
     // The release check starts after the probe above, which went back untested.
     // With a client deadline a connection returned mid-statement may be on a dead path; one that
     // cannot answer a ping in time is closed, not pooled.
@@ -431,8 +427,15 @@ impl sqlx::Encode<'_, sqlx::Postgres> for Document<'_> {
 fn prepare(statement: &Statement, cfg: &super::PgOpts) -> Result<Query> {
     // A statement without a name is parsed by one message and run by the next, and a pooler may
     // take another server process in between, where the last one parsed is someone else's.
-    let named = cfg.pooled.load(std::sync::atomic::Ordering::Relaxed);
-    encode(statement, named)
+    // A name leads to its own.
+    let names = if cfg.pooled.load(std::sync::atomic::Ordering::Relaxed) {
+        Names::All
+    } else if cfg.unprepared {
+        Names::None
+    } else {
+        Names::Kept
+    };
+    encode(statement, names)
         .map_err(|e| super::bind_names::hide_values(e, &statement.sql, &statement.binds))
 }
 
@@ -471,8 +474,17 @@ impl sqlx::Encode<'_, sqlx::Postgres> for WholeMicros {
     }
 }
 
+/// Which statements are prepared under a name.
+#[derive(Clone, Copy)]
+enum Names {
+    All,
+    /// Those worth keeping ([`super::keeps_prepared`]).
+    Kept,
+    None,
+}
+
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
-fn encode(statement: &Statement, named: bool) -> Result<Query> {
+fn encode(statement: &Statement, names: Names) -> Result<Query> {
     use sqlx::Arguments as _;
 
     let is_untyped = |bind: &Bind| matches!(bind, Bind::Text(v) if v.ends_with(' '));
@@ -491,7 +503,11 @@ fn encode(statement: &Statement, named: bool) -> Result<Query> {
     } else {
         format!("{sql} /* untyped:{} */", untyped.join(",")).into()
     };
-    let cached = named || super::keeps_prepared(&sql, !statement.binds.is_empty());
+    let cached = match names {
+        Names::All => true,
+        Names::Kept => super::keeps_prepared(&sql, !statement.binds.is_empty()),
+        Names::None => false,
+    };
     // Room for every bind up front: the argument buffer then never regrows while binding.
     let mut args = sqlx::postgres::PgArguments::default();
     let size = |b: &Bind| 4 + if let Bind::Text(v) = b { v.len() } else { 16 };

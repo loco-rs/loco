@@ -198,7 +198,7 @@ While a new version is rolled out, the old one still runs against the migrated d
 
 ### Behind PgBouncer
 
-In session mode everything works. In transaction mode, each transaction may run on another server connection, so Loco needs PgBouncer 1.21 or later with these settings:
+In transaction mode, each transaction may run on another server connection. Loco needs PgBouncer 1.21 or later with these settings:
 
 ```ini
 ; pgbouncer.ini
@@ -207,13 +207,20 @@ max_prepared_statements = 200
 ignore_startup_parameters = extra_float_digits,options
 ```
 
-- `max_prepared_statements` is needed for queries with values. Without it they fail with `prepared statement .. already exists`.
-- `ignore_startup_parameters` lets Loco connect, in session mode too. PgBouncer then drops the options Loco sends, such as `statement_timeout` and `lock_timeout`: set them for the database user, with `ALTER ROLE .. SET`.
-- **Do not set `query_log_request_id`.** It turns prepared statements off, and in transaction mode a query can then get the rows of another request. Loco logs a warning when it sees both. The same holds for `prepared_statements(false)` on a connection of your own.
+- `max_prepared_statements` makes PgBouncer keep the prepared statements of its clients apart. Without it a query could get the rows of another client, so Loco sees that it is missing and does not connect.
+- `ignore_startup_parameters` lets Loco connect. PgBouncer then drops the options Loco sends, among them the `statement_timeout` of 30 seconds. Set it for the database user: `ALTER ROLE myapp SET statement_timeout = '30s'`.
 - Migrate with a `DATABASE_URL` that goes to the server directly, and set `DB_AUTO_MIGRATE=false` for the app. The lock that lets one instance migrate at a time does not work through transaction mode.
-- An advisory lock, `SET` and a temporary table outlive a transaction, so use them only inside one, or on a direct connection.
+- An advisory lock, `SET` and a temporary table outlive a transaction, so use them only inside one, or on a direct connection. Loco does not connect when a session variable is set on the connection (`ConnectOptions::session_variable`). The time zone is safe: PgBouncer keeps it for each client.
 - A request that is cut off does not cancel its running query on the server. On a direct connection it does.
-- The Postgres queue sends no notices through it. See [Choose a queue backend](/docs/how-to/choose-queue-backend).
+- The Postgres queue works, but gets no notices. See [Choose a queue backend](/docs/how-to/choose-queue-backend).
+
+In session mode, a client keeps its server connection and all of the above works as without PgBouncer. It still needs `ignore_startup_parameters`. PgBouncer tracks no prepared statements in this mode, so Loco cannot tell it from the unsafe one: say so in the config, for the queue too when it has the same `uri`.
+
+```yaml
+database:
+  uri: <%= get_env(name="DATABASE_URL") %>
+  session_pooler: true # only with pool_mode = session
+```
 
 ## Verify
 

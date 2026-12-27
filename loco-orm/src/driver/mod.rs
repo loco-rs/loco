@@ -61,6 +61,8 @@ mod copy;
 pub mod literals;
 mod opentx;
 #[cfg(feature = "postgres")]
+pub mod pooler;
+#[cfg(feature = "postgres")]
 mod postgres;
 pub mod reaper;
 pub mod slots;
@@ -321,6 +323,8 @@ pub struct PoolConfig {
     pub shared_cache: bool,
     /// Prepared statements cached per connection (LRU).
     pub statement_cache_capacity: usize,
+    /// The caller's word that a pooler in between runs in session mode.
+    pub session_pooler: bool,
     /// `DefaultTimezone::Local`: PostgreSQL keeps the server's session time zone.
     pub local_timezone: bool,
     /// PostgreSQL: a plain multi-row `INSERT` of at least this many rows is sent as `COPY`.
@@ -604,6 +608,8 @@ pub struct PgOpts {
     pub(crate) lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Set when the connections go through a pooler ([`PgLink::pid`]).
     pub(crate) pooled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Prepared statements are off.
+    pub(crate) unprepared: bool,
     /// Column types read for `COPY`, per table; cleared with the schema cache.
     pub(crate) types: std::sync::Arc<postgres::TypeCache>,
     /// What to do with a server warning; shared by every handle on the pool.
@@ -744,6 +750,7 @@ impl Pool {
                     postgres::connect(config, lost.clone(), pooled.clone()).await?,
                     PgOpts {
                         pooled,
+                        unprepared: config.statement_cache_capacity == 0,
                         copy_at: config.copy_threshold,
                         timeout: config.client_timeout,
                         lost,
