@@ -991,6 +991,10 @@ impl Hooks for App {
 - `db::dump::<users::ActiveModel>(&ctx.db, "path")` in `Hooks::dump` is
   `db::dump::<User>(&ctx.db, &base.join("users.yaml"))`. It needs `Deserialize` on the
   model and no `Serialize`.
+- `db::verify_access(&db)` is gone. It asked PostgreSQL only whether the user owns a
+  table, so it failed for a user who was granted the rights, and for a new, empty
+  database. `cargo loco doctor` names the tables the user may not read or write; in
+  code, run a query on the table you need.
 - `Hooks::seed` reads `db/seeds/` now: run `mkdir -p db && git mv src/fixtures
   db/seeds`. While YAML files are left in `src/fixtures/`, `cargo loco db seed`
   stops with an error.

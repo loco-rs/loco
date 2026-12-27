@@ -277,12 +277,21 @@ async fn check_rights(hooks: crate::app::object::AnyApp, db: &loco_orm::Db) -> O
             missing.grant(&rights, tables)
         ));
     }
+    if !missing.sequences.is_empty() {
+        lines.push(format!(
+            "`{role}` may insert rows and not use the sequence of their key ({}), so the insert fails: {}",
+            missing.sequences.join(", "),
+            missing
+                .grant("USAGE", &missing.sequences)
+                .replacen(" ON ", " ON SEQUENCE ", 1)
+        ));
+    }
     let (status, message) = if !missing.read.is_empty() {
         (
             CheckStatus::NotOk,
             format!("rights: {} table(s) cannot be read", missing.read.len()),
         )
-    } else if !missing.write.is_empty() {
+    } else if !(missing.write.is_empty() && missing.sequences.is_empty()) {
         (
             CheckStatus::NotConfigure,
             format!("rights: `{role}` may read every table, and not write to all"),

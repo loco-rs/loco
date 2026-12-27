@@ -192,6 +192,8 @@ impl Models {
         db: &loco_orm::Db,
     ) -> loco_orm::Result<Option<MissingRights>> {
         use loco_orm::raw::quoting::quote_table_name;
+        type Row = (String, String, bool, bool, bool, bool, bool, Vec<String>);
+
         let tables: std::collections::BTreeSet<_> = self
             .schema
             .iter()
@@ -207,10 +209,21 @@ impl Models {
         if db.dialect() != loco_orm::Dialect::Postgres || tables.is_empty() {
             return Ok(None);
         }
-        let rows: Vec<(String, String, bool, bool, bool, bool, bool)> = loco_orm::raw::query(
+        // An insert calls `nextval` on the sequence a `serial` key has as its default. The sequence of
+        // an identity column needs no right of its own. The `CASE` keeps the server from asking for the right
+        // to a table, which is an error.
+        let rows: Vec<Row> = loco_orm::raw::query(
             "SELECT current_user::text, t.name, c.relkind IN ('v', 'm'), \
              has_table_privilege(c.oid, 'SELECT'), has_table_privilege(c.oid, 'INSERT'), \
-             has_table_privilege(c.oid, 'UPDATE'), has_table_privilege(c.oid, 'DELETE') \
+             has_table_privilege(c.oid, 'UPDATE'), has_table_privilege(c.oid, 'DELETE'), \
+             ARRAY(SELECT s.oid::regclass::text FROM pg_index i \
+                 JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = ANY (i.indkey) \
+                 JOIN pg_depend p ON p.classid = 'pg_attrdef'::regclass AND p.objid = d.oid \
+                     AND p.refclassid = 'pg_class'::regclass \
+                 JOIN pg_class s ON s.oid = p.refobjid \
+                 WHERE i.indrelid = c.oid AND i.indisprimary AND CASE s.relkind \
+                     WHEN 'S' THEN NOT has_sequence_privilege(s.oid, 'USAGE, UPDATE') \
+                     ELSE false END) \
              FROM unnest($1::text[]) AS t(name) JOIN pg_class c ON c.oid = to_regclass(t.name) \
              ORDER BY t.name",
         )
@@ -222,14 +235,20 @@ impl Models {
             tables: rows.len(),
             ..MissingRights::default()
         };
-        for (role, table, view, select, insert, update, delete) in rows {
+        for (role, table, view, select, insert, update, delete, sequences) in rows {
             missing.role = role;
             if !select {
                 missing.read.push(table.clone());
             }
+            // Nothing writes to a view.
+            if view || !written.contains(&table) {
+                continue;
+            }
+            if insert {
+                missing.sequences.extend(sequences);
+            }
             for (right, given) in [("INSERT", insert), ("UPDATE", update), ("DELETE", delete)] {
-                // Nothing writes to a view.
-                if !given && !view && written.contains(&table) {
+                if !given {
                     missing.write.entry(right).or_default().push(table.clone());
                 }
             }
@@ -258,15 +277,17 @@ pub(crate) struct MissingRights {
     pub(crate) read: Vec<String>,
     /// The tables that lack `INSERT`, `UPDATE` or `DELETE`.
     pub(crate) write: std::collections::BTreeMap<&'static str, Vec<String>>,
+    /// The sequences that number the rows of a table that may be inserted into, and may not be used.
+    pub(crate) sequences: Vec<String>,
 }
 
 #[cfg(loco_db)]
 impl MissingRights {
-    /// The `GRANT` that gives `rights` on `tables`.
-    pub(crate) fn grant(&self, rights: &str, tables: &[String]) -> String {
+    /// The `GRANT` that gives `rights` on `objects`.
+    pub(crate) fn grant(&self, rights: &str, objects: &[String]) -> String {
         format!(
             "GRANT {rights} ON {} TO {};",
-            tables.join(", "),
+            objects.join(", "),
             loco_orm::raw::quoting::quote_column_name(&self.role)
         )
     }
