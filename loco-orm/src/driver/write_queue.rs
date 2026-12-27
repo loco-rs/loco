@@ -436,7 +436,7 @@ mod tests {
             drop(joined);
             (held, !free())
         };
-        let mut w = Writer::new(Some(queue.clone()));
+        let mut w = Writer::new(Some(queue.clone()), Duration::ZERO);
         assert_eq!(run(&mut w, "INSERT INTO t", true).await, (true, false));
         assert_eq!(run(&mut w, "BEGIN IMMEDIATE", false).await, (true, false));
         for (begin, held) in [("BEGIN IMMEDIATE", true), ("BEGIN", false)] {
