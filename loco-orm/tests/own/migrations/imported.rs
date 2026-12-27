@@ -65,6 +65,44 @@ async fn an_import_says_what_it_does() {
     }
 }
 
+/// The app went back to Loco 1.x, which applied one more: running it again would do its work twice.
+#[tokio::test]
+async fn what_1x_applied_after_the_import_is_imported_too() {
+    for db in dbs("own_mg_import_again").await {
+        seaorm(&db, &["m20220101_000001_users", "m20220101_000002_notes"]).await;
+        let first = Migrations::new()
+            .add(20_220_101_000_001, "users", F(|_| {}))
+            .add(20_220_101_000_002, "notes", F(|_| {}));
+        let migrator = Migrator::new(&db, first);
+        migrator.import().await.unwrap();
+        // Rolled back here: nothing is left to carry over.
+        assert_eq!(migrator.down(1).await.unwrap().len(), 1);
+        migrator.check_imported().await.unwrap();
+        assert_eq!(migrator.up().await.unwrap().len(), 1);
+
+        let row = "INSERT INTO seaql_migrations VALUES ('m20240101_000000_later', 1700000001)";
+        run(&db, row).await;
+        let migrator = Migrator::new(&db, app());
+        let status = migrator.status().await.map(|_| ());
+        let up = migrator.up().await.map(|_| ());
+        for refused in [migrator.check_imported().await, status, up] {
+            let refused = refused.unwrap_err();
+            assert!(
+                matches!(&refused, Error::UnimportedMigrations { missing, .. }
+                    if *missing == ["m20240101_000000_later"]),
+                "{refused:?}"
+            );
+            let said = refused.to_string();
+            assert!(
+                said.contains("does not record m20240101_000000_later."),
+                "{said}"
+            );
+        }
+        assert_eq!(migrator.import().await.unwrap().imported.len(), 1);
+        assert_eq!(migrator.up().await.unwrap().len(), 0);
+    }
+}
+
 /// A row that stands for no migration in the code stops the import, and is named.
 #[tokio::test]
 async fn an_import_of_a_migration_the_app_lost_is_refused() {

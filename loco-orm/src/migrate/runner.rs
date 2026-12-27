@@ -971,7 +971,7 @@ impl<'a> Migrator<'a> {
     /// Create the ledger table unless it is there: PostgreSQL refuses `CREATE TABLE IF NOT
     /// EXISTS` to a role that may not create tables, whether or not there is one to create.
     async fn ensure_ledger(&self, session: &Session) -> Result<()> {
-        session.refuse_unimported().await?;
+        session.refuse_unimported(&self.metadata).await?;
         if !session.has_ledger().await? {
             session
                 .execute(ledger_ddl(&self.ledger, session.dialect))
@@ -1103,7 +1103,7 @@ impl<'a> Migrator<'a> {
         f: impl FnOnce(&BTreeMap<i64, Recorded>) -> Result<T>,
     ) -> Result<T> {
         Self::finish(self.reader().await?, async |s| {
-            s.refuse_unimported().await?;
+            s.refuse_unimported(&self.metadata).await?;
             f(&s.rows_if_any().await?)
         })
         .await
@@ -1913,7 +1913,8 @@ impl<'a> Migrator<'a> {
     }
 
     /// A table no migration created (or `execute()` changed) that SQLite has to rebuild, or
-    /// that an index, key or constraint is removed from, is read from the database.
+    /// that an index, key or constraint is removed from, is read from the database. So is what the
+    /// database has on a table SQLite rebuilds and the migrations do not name.
     async fn adopt_unknown_tables(
         s: &Session,
         ops: &[super::schema::Op],
@@ -1921,8 +1922,20 @@ impl<'a> Migrator<'a> {
     ) -> Result<()> {
         let steps = ops.iter().flat_map(|op| op.steps.iter());
         for (table, rebuilt) in catalog.unknown_tables(steps, s.dialect) {
-            if let Some(live) = super::live::read(Erased::new(&s.conn), &table, rebuilt).await? {
+            if let Some(live) =
+                super::live::read(Erased::new(&s.conn), &table, rebuilt, &[]).await?
+            {
                 catalog.adopt(live);
+            }
+        }
+        if s.dialect == Dialect::Sqlite {
+            let steps = ops.iter().flat_map(|op| op.steps.iter());
+            for table in catalog.known_rebuilds(steps) {
+                let known = catalog.index_names(&table);
+                let live = super::live::read(Erased::new(&s.conn), &table, true, &known).await?;
+                if let Some(live) = live {
+                    catalog.supplement(live)?;
+                }
             }
         }
         Ok(())

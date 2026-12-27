@@ -8,7 +8,7 @@ use loco_orm::{
 };
 
 use super::{
-    check_unapplied, converge, create_if_missing, dump_schema, refuse_missing_file,
+    check_unapplied, converge, create_if_missing, dump_schema, refuse_missing_file, refuse_old,
     runs::{repair_with, rollback_with, MigrationFailed, Runs},
     unapplied_line, unapplied_migrations,
 };
@@ -389,6 +389,58 @@ async fn a_boot_without_auto_migrate_refuses_a_database_of_loco_1x() {
         );
     })
     .await;
+}
+
+/// A task, the scheduler and the seeds write too: none runs beside records or values of Loco 1.x.
+#[tokio::test]
+async fn an_old_database_is_refused_outside_of_the_server_too() {
+    let mut ctx = get_app_context().await;
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    ctx.db = db.clone();
+    let mut config = test_config().database;
+    config.auto_migrate = false;
+    config.dangerously_recreate = false;
+    config.dangerously_truncate = false;
+    let hooks = crate::app::object::hooks_of::<App>();
+    for text in [
+        "CREATE TABLE seaql_migrations (version varchar(255) PRIMARY KEY, applied_at bigint)",
+        "INSERT INTO seaql_migrations VALUES ('m20240101_000001_posts', 1)",
+        "CREATE TABLE users (id integer PRIMARY KEY, pid uuid_text)",
+        "INSERT INTO users VALUES (1, x'67e5504410b1426f9247bb680e5fe0c8')",
+    ] {
+        sql(&db, text).await;
+    }
+    let refused = async |hint: &str| {
+        let started = converge::<App>(&ctx, &config).await;
+        let name = "any".to_string();
+        let vars = crate::task::Vars::default();
+        let task = crate::boot::run_task::<App>(&ctx, Some(&name), &vars);
+        for refused in [started, task.await, refuse_old(hooks, &db).await] {
+            let refused = refused.unwrap_err().to_string();
+            assert!(refused.contains(hint), "{refused}");
+        }
+    };
+    refused("cargo loco db migrations import").await;
+
+    sql(
+        &db,
+        "CREATE TABLE schema_migrations (version varchar PRIMARY KEY)",
+    )
+    .await;
+    sql(
+        &db,
+        "INSERT INTO schema_migrations VALUES ('20240101000001')",
+    )
+    .await;
+    refused("users.pid holds values written by Loco 1.x").await;
+
+    sql(
+        &db,
+        "UPDATE users SET pid = '67e55044-10b1-426f-9247-bb680e5fe0c8'",
+    )
+    .await;
+    converge::<App>(&ctx, &config).await.unwrap();
+    refuse_old(hooks, &db).await.unwrap();
 }
 
 #[tokio::test]

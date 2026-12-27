@@ -302,7 +302,17 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             "`#[primary_key]` contradicts `#[model(primary_key = none)]`",
         ));
     }
-    if keys.len() > 1 || (keys.is_empty() && !args.view && !args.keyless && composite.is_empty()) {
+    if let [first, second, ..] = keys[..] {
+        return Err(Error::new(
+            second.ident.span(),
+            format!(
+                "`#[model]` needs exactly one key; a key of several columns is named on the model: \
+                 `#[model(primary_key = ({}, {}))]`",
+                first.ident, second.ident
+            ),
+        ));
+    }
+    if keys.is_empty() && !args.view && !args.keyless && composite.is_empty() {
         return Err(Error::new(
             item.ident.span(),
             "`#[model]` needs exactly one key: a field named `id` or one marked `#[primary_key]` \
