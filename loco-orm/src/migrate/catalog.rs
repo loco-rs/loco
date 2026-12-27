@@ -2069,6 +2069,9 @@ mod tests {
         ] {
             assert_eq!(rename_column_text(text, "a", "b"), renamed);
         }
-        assert_eq!(column_uses(r#""q""x" > 1"#, r#"q"x"#), [0..6]);
+        assert_eq!(
+            column_uses(r#""q""x" > 1"#, r#"q"x"#),
+            std::iter::once(0..6).collect::<Vec<_>>()
+        );
     }
 }

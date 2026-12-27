@@ -198,6 +198,10 @@ fn commands_follow_the_output_contract() {
     assert!(help["commands"].as_array().unwrap().len() > 20);
     assert!(help["error"]["properties"]["error"].is_object());
 
+    // `db status` makes no database, and no other test need have made this one.
+    let (created, code) = json_run(&["db", "create"]);
+    assert_eq!(code, 0, "{created}");
+
     // Commands that read state and change nothing: run for real.
     for command in [
         vec!["version"],
