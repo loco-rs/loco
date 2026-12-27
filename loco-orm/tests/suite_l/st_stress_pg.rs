@@ -568,3 +568,31 @@ async fn cancelled_work_leaves_pool_clean() {
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     }
 }
+
+/// A transaction whose `ROLLBACK` the server refuses is still open on its connection: nobody gets that connection again.
+#[tokio::test]
+async fn a_refused_rollback_closes_its_connection() {
+    let Some(url) = pg_url() else { return };
+    let (proxy, through) = crate::faultproxy::Proxy::start(&url).await;
+    let db = Db::connect_with(ConnectOptions::new(&through).max_connections(1))
+        .await
+        .unwrap();
+    let pid = async |on: &loco_orm::Transaction| {
+        raw::query::<(i32,)>("SELECT pg_backend_pid()")
+            .one()
+            .on(on)
+            .await
+            .unwrap()
+            .0
+    };
+    let tx = db.begin().await.unwrap();
+    let left = pid(&tx).await;
+    proxy.mode(crate::faultproxy::Mode::Garble {
+        pattern: b"ROLLBACK",
+        with: b"ROLLBACX",
+    });
+    drop(tx);
+    // The pool has one place, so this waits for the end of the rollback.
+    let tx = db.begin().await.unwrap();
+    assert_ne!(pid(&tx).await, left);
+}
