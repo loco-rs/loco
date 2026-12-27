@@ -243,6 +243,7 @@ pub fn created_by(
 ///
 /// [`DestroyError::Edited`], with nothing changed, when a file is not as the
 /// generator left it and `force` is off.
+#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 pub fn destroy(
     root: &Path,
     generator: &str,
@@ -502,7 +503,8 @@ fn users_of(file: &str, files: &BTreeMap<String, String>, deleted: &[String]) ->
         .iter()
         .filter(|(user, content)| {
             // Notes and tools may name a view; they do not render it.
-            let renders = !user.starts_with('.') && !user.ends_with(".md");
+            let renders = !user.starts_with('.')
+                && Path::new(user).extension().is_none_or(|kind| kind != "md");
             renders && *user != file && !deleted.contains(user) && content.contains(view)
         })
         .map(|(user, _)| user.clone())

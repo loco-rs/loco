@@ -409,16 +409,16 @@ impl CheckHost {
                 escape(&write)
             );
             if let Some((or, any)) = or {
-                page += &format!("<p>{}</p>\n<pre>{}</pre>\n", text(or), escape(any));
+                page.extend(["<p>", &text(or), "</p>\n<pre>", &escape(any), "</pre>\n"]);
             }
-            page += &format!("<p>{end}</p>\n</body>\n</html>\n");
+            page.extend(["<p>", end, "</p>\n</body>\n</html>\n"]);
             return (StatusCode::FORBIDDEN, Html(page)).into_response();
         }
         let mut body = format!("{title}\n{from}\n\n{intro}\n\n{write}\n");
         if let Some((or, any)) = or {
-            body += &format!("\n{or}\n\n{any}\n");
+            body.extend(["\n", or, "\n\n", any, "\n"]);
         }
-        body += &format!("\n{end}\n");
+        body.extend(["\n", end, "\n"]);
         (StatusCode::FORBIDDEN, body).into_response()
     }
 }
