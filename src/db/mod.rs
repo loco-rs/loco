@@ -168,11 +168,18 @@ pub(crate) fn install_message_verifiers(
 /// that is rolled back when the test ends ([`Db::pinned`]). A `SQLite` file is copied
 /// for the test first.
 ///
+/// Called by the app in a console session that may not write (`--read-only`,
+/// `--sandbox`, `eval` without `--write`), the database is held as the app's own is.
+///
 /// # Errors
 ///
 /// When the URI is not usable, the pool cannot be opened, or `run_on_start` fails.
 pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> Result<Db> {
-    if let Some(test) = loco_orm::Current::db().filter(Db::is_pinned)
+    let current = loco_orm::Current::db();
+    if let Some(session) = current.as_ref().filter(|db| db.protection().is_some()) {
+        return Ok(session.__protect(open(config, clock).await?).await?);
+    }
+    if let Some(test) = current.filter(Db::is_pinned)
         && let Some(open) = NAMED.get()
     {
         return open(test, config.clone(), clock.clone()).await;

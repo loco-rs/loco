@@ -85,6 +85,44 @@ impl HostAuthorization {
     }
 }
 
+/// A host the app answers for, for a request that comes from the app itself:
+/// the public one when it may, else the first that `server.hosts` names.
+#[cfg(all(feature = "console", loco_db))]
+pub(crate) fn an_allowed_host(ctx: &AppContext) -> String {
+    const LOCAL: &str = "localhost";
+    let permissions: Vec<Permission> = HostAuthorization::new(ctx)
+        .hosts
+        .iter()
+        .filter_map(|entry| Permission::parse(entry).ok())
+        .collect();
+    let own = ctx.config.server.host.parse::<Uri>().ok();
+    let own = own
+        .as_ref()
+        .and_then(|uri| uri.authority().map(|a| a.as_str()));
+    if permissions.is_empty() {
+        return LOCAL.to_string();
+    }
+    if let Some(own) = own.filter(|own| allowed(&permissions, own)) {
+        return own.to_string();
+    }
+    permissions
+        .iter()
+        .find_map(|permission| match permission {
+            Permission::Any | Permission::Range(..) => None,
+            Permission::Host(name, port) | Permission::Domain(name, port) => {
+                Some(port.map_or_else(|| name.clone(), |port| format!("{name}:{port}")))
+            }
+        })
+        .or_else(|| {
+            permissions.iter().find_map(|permission| match permission {
+                Permission::Range(IpAddr::V6(ip), _) => Some(format!("[{ip}]")),
+                Permission::Range(ip, _) => Some(ip.to_string()),
+                _ => None,
+            })
+        })
+        .unwrap_or_else(|| LOCAL.to_string())
+}
+
 /// Logs that `server.hosts` accepts any host.
 pub(crate) fn warn_any_host(config: &Config) {
     let any = |hosts: &Vec<String>| hosts.iter().any(|host| host.trim() == "*");
