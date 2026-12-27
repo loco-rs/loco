@@ -103,7 +103,8 @@ async fn readonly__test_readonly_scoping() {
             &!writable.is_readonly(),
         );
     }
-    // `Post.readonly(true).scoping`: the scope itself is readonly.
+    // `Post.readonly(true).scoping`: a readonly query is a type of its own with no `scoping()`, so the three reads
+    // start from it as they are.
     let scope = Post::query().readonly();
     check(
         "L142",

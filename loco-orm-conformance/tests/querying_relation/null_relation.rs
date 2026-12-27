@@ -9,6 +9,13 @@ use loco_orm_conformance::schema::d::Developer;
 /// `fixtures :posts, :comments` (`null_relation_test.rb:11`).
 const FIXTURES: &[&str] = &["posts", "comments"];
 
+/// The rows of a query started in the background (`async_count` and the like on a grouped relation).
+async fn loaded<T: Clone>(
+    started: loco_orm::Result<loco_orm::Loading<'_, Vec<T>>>,
+) -> loco_orm::Result<Vec<T>> {
+    started?.get().await.cloned()
+}
+
 #[tokio::test]
 async fn null_relation__test_null_relation_used_with_constraints() {
     let cx = Cx::new(FIXTURES).await;
@@ -42,17 +49,15 @@ async fn null_relation__test_none() {
     let (rows, sql) = Box::pin(capture(async {
         (
             Developer::query().none().all().on(&tx).await,
-            // `Developer.all.none`
+            // `Developer.all.none`: `Developer.none` is this call too.
             Developer::query().none().all().on(&tx).await,
         )
     }))
     .await;
     let (none, all_none) = rows;
-    // No statement and no row: both are `0`.
-    check(
-        "L16",
-        &(sql.statements.len() + none.unwrap().len() + all_none.unwrap().len()),
-    );
+    // No statement and no row: both are `0`. Rails recorded no rows for the two relations, only the text they would send.
+    let rows = none.unwrap().len() + all_none.unwrap().len();
+    check("L16", &(sql.statements.len() + rows));
 }
 
 /// `Developer.none.where(name: "David")` (`assert_queries_count(0)`): the filter after `none`
@@ -69,6 +74,7 @@ async fn null_relation__test_none_chainable() {
             .on(&tx),
     )
     .await;
+    // No statement and no row: both are `0`. Rails recorded no rows for the relation, only the text it would send.
     check("L23", &(sql.statements.len() + rows.unwrap().len()));
 }
 
@@ -283,7 +289,10 @@ async fn null_relation__test_null_relation_method_async() {
         let grouped = none()
             .group(RawComment::post_id)
             .select((RawComment::post_id, count()));
-        (*total.get().await.unwrap(), grouped.all().on(&tx).await)
+        (
+            *total.get().await.unwrap(),
+            loaded(grouped.load_async().on(&tx).await).await,
+        )
     }))
     .await;
     check("L90#0", &sql.statements.len());
@@ -296,7 +305,10 @@ async fn null_relation__test_null_relation_method_async() {
         let grouped = none()
             .group(RawComment::post_id)
             .select((RawComment::post_id, sum(RawComment::post_id)));
-        (*total.get().await.unwrap(), grouped.all().on(&tx).await)
+        (
+            *total.get().await.unwrap(),
+            loaded(grouped.load_async().on(&tx).await).await,
+        )
     }))
     .await;
     check("L90#0", &sql.statements.len());
@@ -320,7 +332,10 @@ async fn null_relation__test_null_relation_method_async_2() {
             .await
             .unwrap();
         let grouped = by_post().select((RawComment::post_id, avg(RawComment::post_id)));
-        (*average.get().await.unwrap(), grouped.all().on(&tx).await)
+        (
+            *average.get().await.unwrap(),
+            loaded(grouped.load_async().on(&tx).await).await,
+        )
     }))
     .await;
     check("L106#0", &sql.statements.len());
@@ -331,7 +346,10 @@ async fn null_relation__test_null_relation_method_async_2() {
     let (out, sql) = Box::pin(capture(async {
         let mut least = none().minimum_async(RawComment::id).on(&tx).await.unwrap();
         let grouped = by_post().select((RawComment::post_id, min(RawComment::id)));
-        (*least.get().await.unwrap(), grouped.all().on(&tx).await)
+        (
+            *least.get().await.unwrap(),
+            loaded(grouped.load_async().on(&tx).await).await,
+        )
     }))
     .await;
     check("L106#0", &sql.statements.len());
@@ -342,7 +360,10 @@ async fn null_relation__test_null_relation_method_async_2() {
     let (out, sql) = Box::pin(capture(async {
         let mut greatest = none().maximum_async(RawComment::id).on(&tx).await.unwrap();
         let grouped = by_post().select((RawComment::post_id, max(RawComment::id)));
-        (*greatest.get().await.unwrap(), grouped.all().on(&tx).await)
+        (
+            *greatest.get().await.unwrap(),
+            loaded(grouped.load_async().on(&tx).await).await,
+        )
     }))
     .await;
     check("L106#0", &sql.statements.len());

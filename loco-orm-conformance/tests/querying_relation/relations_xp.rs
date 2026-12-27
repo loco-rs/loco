@@ -3,8 +3,9 @@
 //! a raw `where` kept as `raw::condition`, `select("DISTINCT accounts.firm_id")` as a typed
 //! distinct select.
 
+use super::relations_xn::{NamedA, Subquery};
 use loco_orm::raw::condition;
-use loco_orm::sql::count_of;
+use loco_orm::sql::{count_of, raw_expr};
 use loco_orm_conformance::ar::assoc::r3::{RAuthor, RComment, RPost, RTopic};
 use loco_orm_conformance::models::{Account, Post};
 use loco_orm_conformance::oracle::check_held;
@@ -25,6 +26,66 @@ const FIXTURES: &[&str] = &[
     "comments",
 ];
 
+/// The derived tables `subquery` and `a` of `Topic.from(relation)` and `from(relation, :a)`.
+macro_rules! derived_topics {
+    ($($name:ident = $table:literal),+) => {$(
+        #[model(table_name = $table)]
+        pub struct $name {
+            pub id: Id<RTopic>,
+            pub title: Option<String>,
+            pub author_name: Option<String>,
+            pub author_email_address: Option<String>,
+            pub written_on: Option<NaiveDateTime>,
+            pub bonus_time: Option<Time>,
+            pub last_read: Option<Date>,
+            pub content: Option<String>,
+            pub important: Option<String>,
+            pub binary_content: Option<Vec<u8>>,
+            pub approved: Option<bool>,
+            pub replies_count: Option<i32>,
+            pub unique_replies_count: Option<i32>,
+            pub parent_id: Option<i32>,
+            pub parent_title: Option<String>,
+            #[column(name = "type")]
+            pub type_: Option<String>,
+            #[column(name = "group")]
+            pub group_: Option<String>,
+            #[timestamp(none)]
+            pub created_at: Option<NaiveDateTime>,
+            #[timestamp(none)]
+            pub updated_at: Option<NaiveDateTime>,
+        }
+        impl Ser for $name {
+            fn ser(&self) -> serde_json::Value {
+                let row = self.clone();
+                RTopic {
+                    id: row.id,
+                    title: row.title,
+                    author_name: row.author_name,
+                    author_email_address: row.author_email_address,
+                    written_on: row.written_on,
+                    bonus_time: row.bonus_time,
+                    last_read: row.last_read,
+                    content: row.content,
+                    important: row.important,
+                    binary_content: row.binary_content,
+                    approved: row.approved,
+                    replies_count: row.replies_count,
+                    unique_replies_count: row.unique_replies_count,
+                    parent_id: row.parent_id,
+                    parent_title: row.parent_title,
+                    type_: row.type_,
+                    group_: row.group_,
+                    created_at: row.created_at,
+                    updated_at: row.updated_at,
+                }
+                .ser()
+            }
+        }
+    )+};
+}
+derived_topics!(SubqueryTopic = "subquery", NamedTopic = "a");
+
 /// The statement count of a block, or an impossible count when its values are not Rails' (the
 /// `relations_r2.rs` convention for `assert_queries_count`).
 const fn counted(sql: &Sql, values_hold: bool) -> usize {
@@ -44,20 +105,15 @@ async fn relations__test_finding_with_subquery() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let relation = || RTopic::filter(RTopic::approved.eq(true));
-    let want = relation().all().on(&tx).await.unwrap();
-    // `Topic.select("*").from(relation)`, `select("subquery.*")`, `from(relation, :a)`: the
-    // model's columns read from the derived table, whatever it is called.
-    for key in ["L175", "L176", "L177"] {
-        let derived = RTopic::query()
-            .from_query(relation())
-            .all()
-            .on(&tx)
-            .await
-            .unwrap();
-        let key = format!("{key}#0");
-        check_held(&key, &["assert_equal"], derived == want);
-        check(&key, &derived);
-    }
+    check("L175#0", &relation().all().on(&tx).await);
+    let derived = RTopic::query().from_query(relation());
+    check("L175#0", &derived.all().on(&tx).await);
+    // `select("subquery.*").from(relation)` and `select("a.*").from(relation, :a)`: the derived table under a name.
+    let inner = relation().to_sql_inline(tx.dialect()).unwrap();
+    let subquery = SubqueryTopic::query().from_text(format!("({inner}) subquery"));
+    check("L176#0", &subquery.all().on(&tx).await);
+    let named = NamedTopic::query().from_text(format!("({inner}) a"));
+    check("L177#0", &named.all().on(&tx).await);
 }
 
 #[tokio::test]
@@ -72,18 +128,15 @@ async fn relations__test_finding_with_subquery_with_binds() {
         .unwrap()
         .unwrap();
     let relation = || first.related(RPost::comments);
-    let want = relation().all().on(&tx).await.unwrap();
-    for key in ["L182", "L183", "L184"] {
-        let derived = RComment::query()
-            .from_query(relation())
-            .all()
-            .on(&tx)
-            .await
-            .unwrap();
-        let key = format!("{key}#0");
-        check_held(&key, &["assert_equal"], derived == want);
-        check(&key, &derived);
-    }
+    check("L182#0", &relation().all().on(&tx).await);
+    let derived = RComment::query().from_query(relation());
+    check("L182#0", &derived.all().on(&tx).await);
+    // `select("subquery.*").from(relation)` and `select("a.*").from(relation, :a)`: the derived table under a name.
+    let inner = relation().to_sql_inline(tx.dialect()).unwrap();
+    let subquery = Subquery::query().from_text(format!("({inner}) subquery"));
+    check("L183#0", &subquery.all().on(&tx).await);
+    let named = NamedA::query().from_text(format!("({inner}) a"));
+    check("L184#0", &named.all().on(&tx).await);
 }
 
 #[tokio::test]
@@ -92,7 +145,7 @@ async fn relations__test_loading_with_one_association() {
     let tx = cx.tx().await;
     let greetings = RComment::find(Id::new(1)).on(&tx).await.unwrap();
     let posts = RPost::query()
-        .includes(RPost::comments)
+        .preload(RPost::comments)
         .all()
         .on(&tx)
         .await
@@ -106,7 +159,7 @@ async fn relations__test_loading_with_one_association() {
     );
     // `Post.where("posts.title = 'Welcome to the weblog'").preload(:comments).first`
     let post = RPost::filter(condition("posts.title = 'Welcome to the weblog'"))
-        .includes(RPost::comments)
+        .preload(RPost::comments)
         .first()
         .on(&tx)
         .await
@@ -119,7 +172,7 @@ async fn relations__test_loading_with_one_association() {
         post.comments().iter().any(|c| c.id == greetings.id),
     );
     let posts = RPost::query()
-        .includes(RPost::last_comment)
+        .preload(RPost::last_comment)
         .all()
         .on(&tx)
         .await
@@ -150,9 +203,13 @@ async fn relations__test_to_sql_on_scoped_proxy() {
         .await
         .unwrap()
         .unwrap();
-    // `Post.where("1=1").written_by(auth)`: a separate relation, which must not leak into
-    // `auth.posts`.
-    let _ = RPost::filter(condition("1=1")).filter(RPost::author_id.eq(auth.id));
+    // `scope :written_by, ->(author) { where(id: author.posts.pluck(:id)) }`, on `Post.where("1=1")`: the scope reads
+    // `author.posts` while the condition is in force.
+    let written_by = async |q: Query<RPost>, author: &RAuthor| {
+        let posts = author.related(RAuthor::posts).ids().on(&tx).await.unwrap();
+        q.filter(RPost::id.in_list(posts))
+    };
+    let _written = written_by(RPost::filter(condition("1=1")), &auth).await;
     let sql = auth
         .related(RAuthor::posts)
         .to_sql(cx.db().dialect())
@@ -167,8 +224,7 @@ async fn relations__test_size_with_eager_loading_and_manual_distinct_select_and_
     // `Account.select("DISTINCT accounts.firm_id").order("accounts.firm_id")`
     let accounts = || {
         Account::query()
-            .select(Account::firm_id)
-            .distinct()
+            .select(raw_expr::<i64>("DISTINCT accounts.firm_id"))
             .order(Account::firm_id.asc())
     };
     let (n, sql) = capture(accounts().size().on(&tx)).await;
@@ -199,6 +255,7 @@ async fn relations__test_count_explicit_columns() {
         .narrow_select(Post::legacy_comments_count)
         .filter(Post::id.is_not_null())
         .group(Post::id)
+        .order(Post::id)
         .count()
         .on(&tx)
         .await
@@ -254,29 +311,24 @@ async fn relations__test_empty_complex_chained_relations() {
 
 #[tokio::test]
 async fn relations__test_find_on_hash_conditions() {
+    use loco_orm_conformance::ar::assoc::t3::Topic;
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    // `Topic.all.merge!(where: { approved: false }).to_a == Topic.where(approved: false).to_a`:
-    // the merged query is the typed `merge` of the filtered one.
-    let merged = loco_orm_conformance::ar::assoc::t3::Topic::query()
-        .merge(loco_orm_conformance::ar::assoc::t3::Topic::filter(
-            loco_orm_conformance::ar::assoc::t3::Topic::approved.eq(false),
-        ))
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L566", &merged);
+    let filtered = || Topic::filter(Topic::approved.eq(false));
+    let merged = Topic::query().merge(filtered()).all().on(&tx).await;
+    check("L566#0", &merged);
+    check("L566#0", &filtered().all().on(&tx).await);
 }
 
 #[tokio::test]
 async fn relations__test_doesnt_add_having_values_if_options_are_blank() {
     let cx = Cx::new(&[]).await;
     let dialect = cx.db().dialect();
-    // `Post.having("")` and `Post.having([])`: a blank raw condition (no text, no values) adds
-    // no `HAVING`.
-    for key in ["L1867", "L1870"] {
-        let sql = Post::query().having(condition("")).to_sql(dialect).unwrap();
+    // `Post.having("")`: a raw condition with no text. `Post.having([])`: no condition at all.
+    let text = Post::query().having(condition(""));
+    let absent = Post::query().having(None::<Cond<Post>>);
+    for (key, scope) in [("L1867", text), ("L1870", absent)] {
+        let sql = scope.to_sql(dialect).unwrap();
         check_held(key, &["assert_empty"], !sql.contains("HAVING"));
     }
 }

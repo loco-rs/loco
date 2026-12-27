@@ -77,18 +77,63 @@ developer! {
 fn jamis(q: Query<CalledJamis>) -> Query<CalledJamis> {
     q.filter(CalledJamis::name.eq("Jamis"))
 }
+impl CalledJamis {
+    /// `scope :david, -> { where(name: "David") }`.
+    #[must_use]
+    pub fn david() -> Query<Self> {
+        Self::filter(Self::name.eq("David"))
+    }
+
+    /// `scope :david2, -> { unscoped.where(name: "David") }`.
+    #[must_use]
+    pub fn david2() -> Query<Self> {
+        Self::unscoped().filter(Self::name.eq("David"))
+    }
+}
+
+/// The scopes the "poor Jamis" models share: `default_scope { where(name: "Jamis") }` of the parent class and
+/// `default_scope { where(salary: 50000) }`, which one of them takes from a module.
+macro_rules! poor_jamis {
+    ($name:ident, $jamis:ident, $poor:ident) => {
+        fn $jamis(q: Query<$name>) -> Query<$name> {
+            q.filter($name::name.eq("Jamis"))
+        }
+        fn $poor(q: Query<$name>) -> Query<$name> {
+            q.filter($name::salary.eq(50_000))
+        }
+    };
+}
 
 developer! {
-    /// `InheritedPoorDeveloperCalledJamis` and `MultiplePoorDeveloperCalledJamis`: two
-    /// default scopes, applied in the order written.
+    /// `PoorDeveloperCalledJamis`: `default_scope { where(name: "Jamis", salary: 50000) }`.
     #[model(table_name = "developers", default_scope = poor_jamis_name, default_scope = poor_jamis_salary)]
     PoorJamis
 }
-fn poor_jamis_name(q: Query<PoorJamis>) -> Query<PoorJamis> {
-    q.filter(PoorJamis::name.eq("Jamis"))
+poor_jamis!(PoorJamis, poor_jamis_name, poor_jamis_salary);
+
+developer! {
+    /// `InheritedPoorDeveloperCalledJamis < DeveloperCalledJamis`: a model has no parent to take a scope from, so it
+    /// names the parent's before its own.
+    #[model(table_name = "developers", default_scope = inherited_jamis, default_scope = inherited_poor)]
+    InheritedPoorJamis
 }
-fn poor_jamis_salary(q: Query<PoorJamis>) -> Query<PoorJamis> {
-    q.filter(PoorJamis::salary.eq(50_000))
+poor_jamis!(InheritedPoorJamis, inherited_jamis, inherited_poor);
+
+developer! {
+    /// `ModuleIncludedPoorDeveloperCalledJamis < DeveloperCalledJamis`: the second scope comes from `include SalaryDefaultScope`.
+    #[model(table_name = "developers", default_scope = module_jamis, default_scope = module_poor)]
+    ModulePoorJamis
+}
+poor_jamis!(ModulePoorJamis, module_jamis, module_poor);
+
+developer! {
+    /// `MultiplePoorDeveloperCalledJamis < DeveloperCalledJamis`: `default_scope { }` adds nothing, then the salary.
+    #[model(table_name = "developers", default_scope = multiple_jamis, default_scope = multiple_none, default_scope = multiple_poor)]
+    MultiplePoorJamis
+}
+poor_jamis!(MultiplePoorJamis, multiple_jamis, multiple_poor);
+const fn multiple_none(q: Query<MultiplePoorJamis>) -> Query<MultiplePoorJamis> {
+    q
 }
 
 developer! {
@@ -133,11 +178,10 @@ fn mixed_firm(q: Query<MixedScopes>) -> Query<MixedScopes> {
 
 developer! {
     /// `DeveloperCalledDavid` (`default_scope { where("name = 'David'") }`): a string
-    /// condition gives a new row no default. `like` is the typed condition that is not an
-    /// equality, so a created row keeps a null `name`.
-    #[model(table_name = "developers", default_scope = david_like)]
+    /// condition gives a new row no default.
+    #[model(table_name = "developers", default_scope = david_text)]
     CalledDavidCond
 }
-fn david_like(q: Query<CalledDavidCond>) -> Query<CalledDavidCond> {
-    q.filter(CalledDavidCond::name.like("David"))
+fn david_text(q: Query<CalledDavidCond>) -> Query<CalledDavidCond> {
+    q.filter(loco_orm::raw::condition("name = 'David'"))
 }

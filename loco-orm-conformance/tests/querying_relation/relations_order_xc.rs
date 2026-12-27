@@ -16,7 +16,7 @@ async fn relations__test_finding_with_cross_table_order_and_limit() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let tags = Tag::query()
-        .eager_load(Tag::taggings)
+        .includes(Tag::taggings)
         .order((
             raw_expr::<String>("tags.name asc"),
             raw_expr::<String>("taggings.taggable_id asc"),
@@ -35,7 +35,8 @@ async fn relations__test_finding_with_complex_order_and_limit() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let tags = Tag::query()
-        .eager_load(Tag::taggings)
+        .includes(Tag::taggings)
+        .references(Tag::taggings)
         .order(raw_expr::<String>(REPLACE))
         .limit(1)
         .all()
@@ -50,7 +51,8 @@ async fn relations__test_finding_with_complex_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let tags = Tag::query()
-        .eager_load(Tag::taggings)
+        .includes(Tag::taggings)
+        .references(Tag::taggings)
         .order(raw_expr::<String>(REPLACE))
         .all()
         .on(&tx)
@@ -145,7 +147,7 @@ async fn relations__test_size_with_eager_loading_and_custom_select_and_order() {
     let tx = cx.tx().await;
     let posts = || {
         Post::query()
-            .eager_load(Post::comments)
+            .includes(Post::comments)
             .order(raw_expr::<i64>("comments.id"))
             .select(Post::type_)
     };

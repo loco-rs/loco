@@ -91,7 +91,11 @@ async fn relations__test_group_with_subquery_string_in_from_does_not_use_origina
         .unwrap();
     let mut values: Vec<f64> = averages.iter().filter_map(|(_, a)| *a).collect();
     values.sort_by(f64::total_cmp);
-    check("L252", &values);
+    check("L252#0", &values);
+    let grouped = counts!().all().on(&tx).await.unwrap();
+    let mut posts: Vec<i64> = grouped.iter().map(|(count, _)| *count).collect();
+    posts.sort_unstable();
+    check("L252#0", &posts);
 }
 
 #[tokio::test]
@@ -108,13 +112,13 @@ async fn relations__test_finding_with_subquery_without_select_does_not_change_th
     use loco_orm_conformance::models::Topic;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Topic.from(Topic.where(approved: true))`: a subquery in `FROM` with no alias; the outer select names `topics`, which the
+    // `Topic.from(Topic.where(approved: true))`: the subquery is read as `subquery`; the outer select names `topics`, which the
     // subquery does not provide.
     let inner = Topic::filter(Topic::approved.eq(true))
         .to_sql(tx.dialect())
         .unwrap();
     let read = Topic::query()
-        .from_text(format!("({inner})"))
+        .from_text(format!("({inner}) subquery"))
         .all()
         .on(&tx)
         .await
@@ -138,15 +142,16 @@ async fn relations__test_includes_with_select() {
 
 #[tokio::test]
 async fn relations__test_finding_with_subquery_with_eager_loading_in_from() {
-    use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
+    use loco_orm_conformance::ar::assoc::r3::RComment;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `relation = Comment.includes(:post).where("posts.type": "Post").order(:id)`, and the same rows
     // read back through `from(relation)`.
     let relation = || {
         RComment::query()
-            .eager_load(RComment::post)
-            .filter(RPost::type_.eq("Post"))
+            .includes(RComment::post)
+            .references(RComment::post)
+            .filter(loco_orm::raw::condition("posts.type = 'Post'"))
             .order(RComment::id)
     };
     let whole = RComment::query().from_query(relation());

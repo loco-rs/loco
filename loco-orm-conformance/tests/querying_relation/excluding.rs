@@ -148,7 +148,8 @@ async fn excluding__test_result_set_does_not_include_collection_of_excluded_reco
     check("L53/2:refute", &records.iter().any(|p| p.id == welcome.id));
     check_unordered("L54", &records);
     check("L54/2:refute", &records.iter().any(|p| p.id == thinking.id));
-    // The record and the query given as they are: loco-orm reads the query inside the one statement.
+    // The record and the query given as they are: loco-orm reads the query inside the one statement, where Rails
+    // sends two (L49).
     let chained = RqPost::query()
         .excluding([&welcome])
         .excluding_query(RqPost::filter(RqPost::id.eq(thinking.id)))

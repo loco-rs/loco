@@ -123,10 +123,8 @@ async fn relations__test_build_with_array() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let green = YBird::query().filter(YBird::color.eq("green"));
-    let birds: Vec<_> = ["parrot", "canary"]
-        .into_iter()
-        .map(|name| green.build(YBird::new().set(YBird::name, name)))
-        .collect();
+    let birds =
+        green.build_many(["parrot", "canary"].map(|name| YBird::new().set(YBird::name, name)));
     check(
         "L1355",
         &birds.iter().map(|b| b.get(YBird::name)).collect::<Vec<_>>(),
@@ -208,8 +206,7 @@ async fn relations__test_first_or_initialize_with_block() {
         .on(&tx)
         .await
         .unwrap();
-    // The block: `bird.name = "parrot"`, `enable_count = true`, and `assert_equal canary,
-    // Bird.find_by!(name: "canary")`.
+    // The block builds the row and cannot wait for a query, so the lookup it makes in Rails runs before it.
     let found = YBird::query()
         .filter(YBird::name.eq("canary"))
         .first()
@@ -225,7 +222,7 @@ async fn relations__test_first_or_initialize_with_block() {
     );
     let parrot = YBird::query()
         .filter(YBird::color.eq("green"))
-        .first_or_initialize(YBird::new().set(YBird::name, "parrot"))
+        .first_or_initialize_with(|| YBird::new().set(YBird::name, "parrot"))
         .on(&tx)
         .await
         .unwrap();
@@ -841,8 +838,9 @@ async fn relations__test_where_with_take_memoization() {
     five_posts(&tx).await;
     // `posts.take` and `posts.where(title: "3").take`: two statements; the second is not
     // answered from the first.
-    let first = Post::query().take().on(&tx).await.unwrap();
-    let (third, sql) = capture(Post::filter(Post::title.eq("3")).take().on(&tx)).await;
+    let posts = Post::query();
+    let first = posts.clone().take().on(&tx).await.unwrap();
+    let (third, sql) = capture(posts.filter(Post::title.eq("3")).take().on(&tx)).await;
     let third = third.unwrap().unwrap();
     check("L2438", &third.title);
     check_sql_tail("L2438", &sql);
@@ -856,16 +854,12 @@ async fn relations__test_find_by_with_take_memoization() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     five_posts(&tx).await;
-    let first = Post::query().take().on(&tx).await.unwrap();
-    let third = Post::query()
-        .find_by(Post::title.eq("3"))
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let posts = Post::query();
+    let first = posts.clone().take().on(&tx).await.unwrap();
+    let (third, sql) = capture(posts.find_by(Post::title.eq("3")).on(&tx)).await;
+    let third = third.unwrap().unwrap();
     check("L2451", &third.title);
-    // The statement is not compared: `find_by` orders by the key when the query has no order, where
-    // Rails' `take` sends none (the sibling `test_where_with_take_memoization` compares that one).
+    check_sql_tail("L2451", &sql);
     let differs = first.map(|p| p.id) != Some(third.id);
     check("L2452", &differs.then_some(&third));
 }
@@ -972,7 +966,7 @@ async fn relations__test_create_with_polymorphic_association() {
     let post = Post::find(1).on(&tx).await.unwrap();
     // `Comment.where(post: post, author: author).create!(body: "hello")`.
     let comment = RtComment::filter(
-        RtComment::post_id.eq(post.id) & RtComment::author.eq(RtCommentAuthor::from(author.id)),
+        RtComment::post.is(&post).unwrap() & RtComment::author.eq(RtCommentAuthor::from(author.id)),
     )
     .create(RtComment::new().set(RtComment::body, "hello"))
     .on(&tx)
@@ -985,7 +979,7 @@ async fn relations__test_create_with_polymorphic_association() {
     );
     check(
         "L1343",
-        &Post::find(*comment.post_id.get()).on(&tx).await.unwrap(),
+        &comment.related(RtComment::post).first().on(&tx).await,
     );
 }
 
@@ -996,19 +990,19 @@ async fn relations__test_to_a_should_dup_target() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let original_size = Post::query().size().on(&tx).await.unwrap();
-    let mut posts = Post::query().all().on(&tx).await.unwrap();
-    let removed = posts.pop().unwrap();
+    let posts = Post::query().load().on(&tx).await.unwrap();
+    let removed = posts.records().to_vec().pop().unwrap();
     check("L1295#0", &original_size);
-    check("L1295#0", &Post::query().size().on(&tx).await.unwrap());
-    // The popped row is still read back.
-    let again = Post::query().all().on(&tx).await.unwrap();
-    check("L1296", &again.contains(&removed).then_some(again));
+    check("L1295#0", &posts.size());
+    let kept = posts.records().contains(&removed);
+    check("L1296", &kept.then(|| posts.records().to_vec()));
 }
 
 /// `Post.locked` is `locked?`, and `lock!(false)` takes the lock off again: the plain relation.
 #[tokio::test]
 async fn relations__test_locked_should_not_build_arel() {
     let _cx = Cx::new(FIXTURES).await;
+    // `posts.lock!(false)` changes the relation; a query is a value, so `unlocked` answers the changed one.
     let locked = Post::query().lock();
     check("L2409", &locked.locked());
     let dialect = loco_orm::Dialect::Postgres;

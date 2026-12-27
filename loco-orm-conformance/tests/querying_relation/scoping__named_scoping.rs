@@ -306,16 +306,18 @@ mod r3 {
     async fn scoping__named_scoping__test_reload_expires_cache_of_found_items() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let loaded = base().order(Topic::id.asc()).all().on(&tx).await.unwrap();
+        // A `Loaded` holds rows and not the query, so `reload` is the query loaded again into it.
+        let query = base().order(Topic::id.asc());
+        let mut all_posts = query.clone().load().on(&tx).await.unwrap();
         Topic::new()
             .set(Topic::author_email_address, "test@test.com")
             .create()
             .on(&tx)
             .await
             .unwrap();
-        check("L38", &Rel("Topic", &loaded));
-        let reloaded = base().order(Topic::id.asc()).all().on(&tx).await.unwrap();
-        check("L39", &Rel("Topic", &reloaded));
+        check("L38", &Rel("Topic", all_posts.records()));
+        all_posts = query.load().on(&tx).await.unwrap();
+        check("L39", &Rel("Topic", all_posts.records()));
     }
 
     #[tokio::test]
@@ -903,21 +905,16 @@ mod r3 {
 
     #[tokio::test]
     async fn scoping__named_scoping__test_class_method_in_scope() {
+        use loco_orm_conformance::ar::assoc::t3::{Reply, Topic};
         // `scope :ordered, -> { Reply.order(:id) }` answers a relation of its own, not the one it is
         // called on: every reply, whatever its parent and approval.
-        fn ordered(_replies: Query<Topic>) -> Query<Topic> {
-            Topic::query()
-                .filter(Topic::type_.is_not_null())
-                .order(Topic::id.asc())
+        fn ordered(_replies: Query<Reply>) -> Query<Reply> {
+            Reply::query().order(Reply::id.asc())
         }
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        // `topics(:first).approved_replies`.
         let first = Topic::query().find(1).on(&tx).await.unwrap();
-        let key = i32::try_from(*first.id.get()).unwrap();
-        let approved_replies = approved(base())
-            .filter(Topic::type_.is_not_null())
-            .filter(Topic::parent_id.eq(key));
+        let approved_replies = first.related(Topic::approved_replies);
         let replies = ordered(approved_replies).all().on(&tx).await.unwrap();
         check("L481", &Rel("Reply", &replies));
     }
@@ -942,14 +939,16 @@ mod r3 {
 
     #[tokio::test]
     async fn scoping__named_scoping__test_nested_scoping() {
+        use loco_orm_conformance::ar::assoc::t3::Reply;
         // `def self.nested_scoping(scope) scope.base end`, and `scope :base, -> { all }`: the
         // argument's relation, not the receiver's.
-        fn nested_scoping(_receiver: Query<Topic>, scope: Query<Topic>) -> Query<Topic> {
+        fn nested_scoping(_receiver: Query<Topic>, scope: Query<Reply>) -> Query<Reply> {
             scope
         }
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let expected = approved(base().filter(Topic::type_.eq("Reply"))).order(Topic::id.asc());
+        // `Reply.approved`: the scope of `Topic`, on the subclass.
+        let expected = Reply::filter(Reply::approved.eq(true)).order(Reply::id.asc());
         let nested = nested_scoping(rejected(base()), expected.clone());
         check(
             "L491#0",

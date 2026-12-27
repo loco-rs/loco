@@ -144,15 +144,15 @@ async fn relations__test_default_scope_order_with_scope_order() {
 async fn relations__test_unscoped_block_style() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    // `unscoped { .. }` is the scope taken off the starting query.
-    let cool = order_by_name(CoolCar::unscoped())
+    // `unscoped { .. }`: what the block reads starts from the scope value.
+    let cool = order_by_name(CoolCar::unscoped().scoping().all())
         .limit(1)
         .first()
         .on(&tx)
         .await
         .unwrap();
     check("L1829", &cool.and_then(|c| c.name));
-    let fast = fast_order_using_new_style(FastCar::unscoped())
+    let fast = fast_order_using_new_style(FastCar::unscoped().scoping().all())
         .limit(1)
         .first()
         .on(&tx)
@@ -190,10 +190,11 @@ async fn relations__test_unscope_specific_where_value() {
 async fn relations__test_unscope_grouped_where() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    // `where(title: [a, b, nil])` is `title IN (a, b) OR title IS NULL`.
-    let posts = Post::query().filter(
-        Post::title.in_list(["Welcome to the weblog", "So I was thinking"]) | Post::title.is_null(),
-    );
+    let posts = Post::query().filter(Post::title.in_list_nullable([
+        Some("Welcome to the weblog"),
+        Some("So I was thinking"),
+        None,
+    ]));
     check("L2389", &posts.clone().count().on(&tx).await);
     check("L2390", &posts.unscope(Post::title).count().on(&tx).await);
 }
@@ -202,7 +203,7 @@ async fn relations__test_unscope_grouped_where() {
 async fn relations__test_unscope_with_double_dot_where() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    let posts = Post::query().filter(Post::id.ge(Id::new(1)) & Post::id.le(Id::new(2)));
+    let posts = Post::query().filter(Post::id.in_range(Id::new(1)..=Id::new(2)));
     check("L2396", &posts.clone().count().on(&tx).await);
     check("L2397", &posts.unscope(Post::id).count().on(&tx).await);
 }
@@ -211,7 +212,7 @@ async fn relations__test_unscope_with_double_dot_where() {
 async fn relations__test_unscope_with_triple_dot_where() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    let posts = Post::query().filter(Post::id.ge(Id::new(1)) & Post::id.lt(Id::new(3)));
+    let posts = Post::query().filter(Post::id.in_range(Id::new(1)..Id::new(3)));
     check("L2403", &posts.clone().count().on(&tx).await);
     check("L2404", &posts.unscope(Post::id).count().on(&tx).await);
 }
@@ -290,15 +291,26 @@ async fn relations__test_default_scoping_finder_methods() {
     check("L700", &ids.iter().map(|d| d.id.get()).collect::<Vec<_>>());
 }
 
-/// `extending(NamedExtension)`: methods on a relation are a trait on `Query<Post>`; a query is a
-/// value, so the extension survives `limit`.
-trait NamedExtension {
-    fn author(&self) -> &'static str;
+/// `Post::NamedExtension`, and the block of `extending do .. end`: a trait implemented for the query, and a name
+/// the query records when it is extended with it.
+struct Named;
+struct Anonymous;
+
+impl loco_orm::Extension for Named {
+    const NAME: &'static str = "NamedExtension";
+}
+impl loco_orm::Extension for Anonymous {
+    const NAME: &'static str = "Anonymous";
 }
 
-impl NamedExtension for Query<Post> {
-    fn author(&self) -> &'static str {
-        "lifo"
+/// `def author; "lifo"; end`. A query not extended with `E` has no such method: `None`.
+trait Author {
+    fn author<E: loco_orm::Extension>(&self) -> Option<&'static str>;
+}
+
+impl Author for Query<Post> {
+    fn author<E: loco_orm::Extension>(&self) -> Option<&'static str> {
+        self.is_extended_by::<E>().then_some("lifo")
     }
 }
 
@@ -307,9 +319,10 @@ async fn relations__test_anonymous_extension() {
     let _cx = Cx::new(&["posts"]).await;
     let relation = Post::query()
         .filter(Post::author_id.eq(Id::new(1)))
-        .order(Post::id.asc());
-    check("L1797", &relation.author());
-    check("L1798", &relation.limit(1).author());
+        .order(Post::id.asc())
+        .extending::<Anonymous>();
+    check("L1797", &relation.author::<Anonymous>());
+    check("L1798", &relation.limit(1).author::<Anonymous>());
 }
 
 #[tokio::test]
@@ -317,16 +330,17 @@ async fn relations__test_named_extension() {
     let _cx = Cx::new(&["posts"]).await;
     let relation = Post::query()
         .filter(Post::author_id.eq(Id::new(1)))
-        .order(Post::id.asc());
-    check("L1803", &relation.author());
-    check("L1804", &relation.limit(1).author());
+        .order(Post::id.asc())
+        .extending::<Named>();
+    check("L1803", &relation.author::<Named>());
+    check("L1804", &relation.limit(1).author::<Named>());
 }
 
 // ---- unscope over STI `Post` / `Comment` (the `t3` family, records compared whole) ----
 
 mod sti {
     use loco_orm_conformance::ar::assoc::q3::Relation;
-    use loco_orm_conformance::ar::assoc::t3::{Comment, Post};
+    use loco_orm_conformance::ar::assoc::t3::{Author, Comment, Post};
     use loco_orm_conformance::prelude::*;
 
     const FIXTURES: &[&str] = &["posts", "comments", "authors", "author_addresses"];
@@ -436,17 +450,16 @@ mod sti {
 
     #[tokio::test]
     async fn relations__test_unscope_with_aliased_column() {
-        // `alias_attribute :text, :body` is a second name of the column.
-        let text = Post::body;
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
+        let mary = Author::find(Id::new(2)).on(&tx).await.unwrap();
         let in_order = |r: loco_orm::Result<Vec<Post>>| r.map(|v| Relation("Post", v));
-        let by_mary = Post::filter(Post::author_id.eq(Id::new(2)))
-            .filter(text.eq("hullo"))
+        let by_mary = Post::filter(Post::author.is(&mary).unwrap())
+            .filter(Post::text.eq("hullo"))
             .order(Post::id.asc());
         check("L2344", &in_order(by_mary.clone().all().on(&tx).await));
         // `unscope(where: :"posts.text")`.
-        let by_mary = by_mary.unscope(text);
+        let by_mary = by_mary.unscope(Post::text);
         check("L2347", &in_order(by_mary.all().on(&tx).await));
     }
 }
@@ -461,7 +474,7 @@ async fn relations__test_order_using_scoping() {
     let scope = CoolCar::query().order(CoolCar::id.desc()).scoping();
     let car1 = scope
         .all()
-        .order(CoolCar::id.asc())
+        .merge(CoolCar::query().order(CoolCar::id.asc()))
         .first()
         .on(&tx)
         .await
@@ -470,7 +483,7 @@ async fn relations__test_order_using_scoping() {
     let scope = FastCar::query().order(FastCar::id.desc()).scoping();
     let car2 = scope
         .all()
-        .order(FastCar::id.asc())
+        .merge(FastCar::query().order(FastCar::id.asc()))
         .first()
         .on(&tx)
         .await

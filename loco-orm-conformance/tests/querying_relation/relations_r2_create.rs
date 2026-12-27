@@ -65,10 +65,14 @@ async fn relations__test_first_or_create_with_no_parameters() {
         &["assert_kind_of"],
         "a row that is not stored is an error, not a record",
     );
-    let refused = matches!(parrot, Err(loco_orm::Error::Validation(_)));
+    let Err(loco_orm::Error::Validation(refused)) = parrot else {
+        panic!("a bird without a name is refused: {parrot:?}");
+    };
+    // The unsaved bird, as the error holds it.
+    let parrot = YBird::query().build(refused.record::<YBird>().unwrap());
     let stored = YBird::query().count().on(&tx).await.unwrap();
-    check("L1406", &(refused && stored == 0));
-    check("L1407", &green().scope_for_create().get(YBird::color));
+    check("L1406", &(stored == 0));
+    check("L1407", &parrot.get(YBird::color));
 }
 
 #[tokio::test]

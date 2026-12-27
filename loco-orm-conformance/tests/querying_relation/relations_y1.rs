@@ -37,7 +37,9 @@ async fn relations__test_create() {
         &["assert_kind_of"],
         "`create` of an invalid row returns the validation error, not an unsaved record",
     );
-    check("L1319", &sparrow.is_err());
+    let refused = matches!(&sparrow, Err(loco_orm::Error::Validation(e))
+        if e.has_kind(YBird::name, &loco_orm::error::ErrorKind::Blank));
+    check("L1319", &refused);
     let hen = YBird::query()
         .filter(YBird::name.eq("hen"))
         .create(YBird::new())
@@ -120,17 +122,15 @@ async fn relations__test_find_or_create_by_with_create_with() {
     let tx = cx.tx().await;
     // `Bird.find_by(name: "bob")`.
     let none = Bird::query()
-        .filter(Bird::name.eq("bob"))
-        .first()
+        .find_by(Bird::name.eq("bob"))
         .on(&tx)
         .await
         .unwrap();
     check("L1565", &none);
     // `Bird.create_with(color: "green").find_or_create_by(name: "bob")`.
     let (bird, created) = Bird::query()
-        .filter(Bird::name.eq("bob"))
         .create_with(Bird::new().set(Bird::color, "green"))
-        .first_or_create(Bird::new())
+        .find_or_create_by(Bird::name.eq("bob"), Bird::new())
         .on(&tx)
         .await
         .unwrap();
@@ -138,9 +138,8 @@ async fn relations__test_find_or_create_by_with_create_with() {
     check("L1569", &bird.color);
     // The same call with another colour finds the row that is there.
     let (again, created) = Bird::query()
-        .filter(Bird::name.eq("bob"))
         .create_with(Bird::new().set(Bird::color, "blue"))
-        .first_or_create(Bird::new())
+        .find_or_create_by(Bird::name.eq("bob"), Bird::new())
         .on(&tx)
         .await
         .unwrap();
@@ -154,9 +153,9 @@ async fn relations__test_explicit_create_with() {
     let tx = cx.tx().await;
     let _ = &tx;
     let hens = Bird::query().filter(Bird::name.eq("hen"));
-    check("L1748", &hens.scope_for_create().get(Bird::name));
+    check("L1748", &hens.build(Bird::new()).get(Bird::name));
     let hens = hens.create_with(Bird::new().set(Bird::name, "cock"));
-    check("L1751", &hens.scope_for_create().get(Bird::name));
+    check("L1751", &hens.build(Bird::new()).get(Bird::name));
 }
 
 // ---- relation_test.rb --------------------------------------------------------------------
@@ -221,16 +220,12 @@ fn object(hash: &loco_orm::ScopeForCreate<Post>) -> serde_json::Value {
 async fn relation__test_empty_where_values_hash() {
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
-    check("L71", &pinned(&Post::query()));
-    // `where!(id.not_eq(10))` and `where!(id.is_distinct_from(10))` pin nothing.
-    check(
-        "L74",
-        &pinned(&Post::query().filter(Post::id.ne(Id::new(10)))),
-    );
-    check(
-        "L77",
-        &pinned(&Post::query().filter(Post::id.is_distinct_from(Id::new(10)))),
-    );
+    let relation = Post::query();
+    check("L71", &pinned(&relation));
+    let relation = relation.filter(Post::id.ne(Id::new(10)));
+    check("L74", &pinned(&relation));
+    let relation = relation.filter(Post::id.is_distinct_from(Id::new(10)));
+    check("L77", &pinned(&relation));
 }
 
 #[tokio::test]
@@ -245,13 +240,20 @@ async fn relation__test_has_values() {
 
 #[tokio::test]
 async fn relation__test_values_wrong_table() {
+    use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
-    // `where! Comment.arel_table[:id].eq(10)`: a condition on another table pins no column of posts.
-    let q = Post::query().filter(loco_orm::raw::condition(
-        "comments.id IN (SELECT comments.id FROM comments WHERE comments.id = 10)",
-    ));
-    check("L96", &pinned(&q));
+    // `where! Comment.arel_table[:id].eq(10)`: a condition on another table pins no column of posts. The typed
+    // condition needs that table in the query, so it is joined.
+    let q = RPost::query()
+        .joins(RPost::comments)
+        .filter(RComment::id.eq(Id::new(10)));
+    let pinned = q.where_values_hash().get(RPost::id);
+    let hash = pinned.map_or_else(
+        || serde_json::json!({}),
+        |id| serde_json::json!({ "id": id.ser() }),
+    );
+    check("L96", &hash);
 }
 
 #[tokio::test]

@@ -83,6 +83,8 @@ topic! {
     /// `Topic`: the base class; `has_many :replies, foreign_key: "parent_id"`.
     #[model(table_name = "topics", sti(column = type_))]
     #[has_many(replies: Reply, foreign_key = parent_id)]
+    #[has_many(open_replies: Reply, foreign_key = parent_id, scope = |q| q.filter(Reply::approved.eq(true)))]
+    #[has_many(approved_replies: Reply, foreign_key = parent_id, scope = |q| q.filter(Reply::approved.eq(true)))]
     Topic, Option<WhichTopic>
 }
 
@@ -310,6 +312,10 @@ fn sub_untitled(q: Query<SubConditionalStiPost>) -> Query<SubConditionalStiPost>
 }
 
 impl Post {
+    /// `alias_attribute :text, :body`: the same column under a second name.
+    #[allow(non_upper_case_globals)]
+    pub const text: post::body = post::body;
+
     /// `scope :containing_the_letter_a, -> { where("body LIKE '%a%'") }`.
     #[must_use]
     pub fn containing_the_letter_a() -> Query<Self> {

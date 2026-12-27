@@ -73,7 +73,11 @@ async fn relations__test_to_sql_on_eager_join() {
     let query = EPost::query()
         .eager_load(EPost::last_comment)
         .order(loco_orm::sql::raw_expr::<i64>("comments.id DESC"));
-    check_relation_sql("L776", &Sql::of(&query, cx.db().dialect()));
+    let tx = cx.tx().await;
+    let (rows, sent) = capture(query.clone().all().on(&tx)).await;
+    rows.expect("posts");
+    check_relation_sql("L776#0", &sent);
+    check_relation_sql("L776#0", &Sql::of(&query, cx.db().dialect()));
 }
 
 /// Whether the statement a relation sends is the JOIN form (Rails `eager_loading?`: `includes` + a reference to the table).
@@ -87,29 +91,18 @@ fn joined(query: &impl loco_orm_conformance::sql::Renders, cx: &Cx) -> bool {
 async fn relations__test_references_triggers_eager_loading() {
     let cx = Cx::new(FIXTURES).await;
     // `includes(:comments)` alone preloads: no JOIN.
-    check(
-        "L1896",
-        &!joined(&EPost::query().includes(EPost::comments), &cx),
-    );
+    let scope = EPost::query().includes(EPost::comments);
+    check("L1896", &!(scope.eager_loading() || joined(&scope, &cx)));
     // `.references(:comments)` joins it.
-    check(
-        "L1897",
-        &joined(
-            &EPost::query()
-                .includes(EPost::comments)
-                .references(EPost::comments),
-            &cx,
-        ),
-    );
+    let scope = scope.references(EPost::comments);
+    check("L1897", &(scope.eager_loading() && joined(&scope, &cx)));
 }
 
 #[tokio::test]
 async fn relations__test_references_doesnt_trigger_eager_loading_if_reference_not_included() {
     let cx = Cx::new(FIXTURES).await;
-    check(
-        "L1902",
-        &!joined(&EPost::query().references(EPost::comments), &cx),
-    );
+    let query = EPost::query().references(EPost::comments);
+    check("L1902", &!(query.eager_loading() || joined(&query, &cx)));
 }
 
 #[tokio::test]

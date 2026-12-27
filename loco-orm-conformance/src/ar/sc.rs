@@ -42,7 +42,22 @@ pub struct ThreadsafeDeveloper {
 }
 crate::ser_model!(ThreadsafeDeveloper);
 
-const fn limit_one(q: Query<ThreadsafeDeveloper>) -> Query<ThreadsafeDeveloper> {
+thread_local! {
+    /// `Thread.current[:default_scope_delay]`: what this thread does inside the default scope, once.
+    static DEFAULT_SCOPE_DELAY: std::cell::Cell<Option<Box<dyn FnOnce()>>> = const { std::cell::Cell::new(None) };
+}
+
+impl ThreadsafeDeveloper {
+    /// `Thread.current[:default_scope_delay] = delay`.
+    pub fn delay_default_scope(delay: impl FnOnce() + 'static) {
+        DEFAULT_SCOPE_DELAY.set(Some(Box::new(delay)));
+    }
+}
+
+fn limit_one(q: Query<ThreadsafeDeveloper>) -> Query<ThreadsafeDeveloper> {
+    if let Some(delay) = DEFAULT_SCOPE_DELAY.take() {
+        delay();
+    }
     q.limit(1)
 }
 
@@ -328,8 +343,8 @@ crate::ser_model!(ReferencedDeveloper);
 fn references_developer(
     q: Query<CommentWithDefaultScopeReferencesAssociation>,
 ) -> Query<CommentWithDefaultScopeReferencesAssociation> {
-    // `includes(:developer).order("developers.name").references(:developer)`: the reference makes
-    // the include a join, so the order reads the joined table.
+    // `includes(:developer).order("developers.name").references(:developer)`: the scope joins, and
+    // `default_eager_load` reads the developer from that join.
     requery(
         q.left_joins(CommentWithDefaultScopeReferencesAssociation::developer)
             .order(ReferencedDeveloper::name.asc()),
@@ -340,6 +355,7 @@ fn references_developer(
 #[model(
     table_name = "comments",
     default_scope = references_developer,
+    default_eager_load = [developer],
     sti(column = type_, kinds = [ReferencesCommentKind::CommentWithDefaultScopeReferencesAssociation])
 )]
 #[belongs_to(developer: ReferencedDeveloper, foreign_key = developer_id)]
