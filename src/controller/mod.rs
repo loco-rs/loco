@@ -456,10 +456,9 @@ const REFUSALS: [(&str, Option<&str>); 10] = [
 /// A longer text is not looked at: it is no refusal.
 const LONGEST_REFUSAL: usize = 64 * 1024;
 
-/// `response`, in the usual shape of an error when an extractor of axum gave it.
-pub(crate) async fn answer_of_an_extractor(response: Response) -> Response {
-    let status = response.status();
-    let plain = matches!(status.as_u16(), 400 | 413 | 415 | 422)
+/// Whether an extractor of axum may have given `response`.
+pub(crate) fn may_be_of_an_extractor(response: &Response) -> bool {
+    matches!(response.status().as_u16(), 400 | 413 | 415 | 422)
         && response.extensions().get::<ErrorInfo>().is_none()
         && response
             .headers()
@@ -467,10 +466,12 @@ pub(crate) async fn answer_of_an_extractor(response: Response) -> Response {
             .is_some_and(|kind| kind == "text/plain; charset=utf-8")
         && axum::body::HttpBody::size_hint(response.body())
             .exact()
-            .is_some_and(|size| size <= LONGEST_REFUSAL as u64);
-    if !plain {
-        return response;
-    }
+            .is_some_and(|size| size <= LONGEST_REFUSAL as u64)
+}
+
+/// `response`, in the usual shape of an error when an extractor of axum gave it.
+pub(crate) async fn answer_of_an_extractor(response: Response) -> Response {
+    let status = response.status();
     let (parts, body) = response.into_parts();
     let Ok(text) = axum::body::to_bytes(body, LONGEST_REFUSAL).await else {
         return (status, Json(refused_body_detail(status))).into_response();

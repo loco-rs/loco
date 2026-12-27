@@ -197,7 +197,8 @@ async fn json_rejection() {
     let res_json: serde_json::Value = serde_json::from_str(&res_text).expect("Valid JSON response");
 
     let expected_json = serde_json::json!({
-        "error": "Bad Request",
+        "error": "unprocessable_entity",
+        "description": "The request body does not have the expected content",
     });
 
     assert_eq!(res_json, expected_json);

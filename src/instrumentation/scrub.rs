@@ -133,7 +133,7 @@ fn known_in(mut clean: String) -> String {
 /// [`text`] for a written log line, whose names `scan` looks for. One that is a
 /// JSON object stays one. `ours` is the line of the request, whose parts are
 /// clean already.
-pub fn line<'a>(line: &'a str, scan: impl Fn(&str) -> Cow<'_, str>, ours: bool) -> Cow<'a, str> {
+pub fn line(line: &str, scan: impl Fn(&str) -> Cow<'_, str>, ours: bool) -> Cow<'_, str> {
     let json = line.starts_with('{');
     let line = named(line, scan, json);
     if ours || line.contains(UNREAD) || !missed() {
@@ -182,7 +182,7 @@ fn up_to_quotes(value: Value) -> Value {
 }
 
 /// `text` without the secrets known here and what `scan` finds.
-fn named<'a>(text: &'a str, scan: impl Fn(&str) -> Cow<'_, str>, json: bool) -> Cow<'a, str> {
+fn named(text: &str, scan: impl Fn(&str) -> Cow<'_, str>, json: bool) -> Cow<'_, str> {
     let mut broken = false;
     with_secrets(|secrets| broken = broken || holds_any(text, secrets, Which::Broken));
     let text = if broken {
@@ -349,6 +349,15 @@ fn forms(secret: &str) -> Vec<String> {
     forms
 }
 
+/// The longest part of `secret` that all its [`forms`] have as it is: a text
+/// without it has none of them, which is far cheaper to find out.
+fn core(secret: &str) -> &str {
+    secret
+        .split(|c: char| !matches!(c, ' '..='~') || matches!(c, '"' | '\'' | '\\'))
+        .max_by_key(|part| part.len())
+        .unwrap_or_default()
+}
+
 /// Whether a JSON string can hold `text` as it is written.
 fn is_in_json(text: &str) -> bool {
     serde_json::from_str::<serde::de::IgnoredAny>(&format!("\"{text}\"")).is_ok()
@@ -392,9 +401,10 @@ fn holds_any(text: &str, secrets: &[String], which: Which) -> bool {
             if is_plain(secret) {
                 return text.contains(secret.as_str());
             }
-            forms(secret)
-                .iter()
-                .any(|form| text.contains(form.as_str()))
+            text.contains(core(secret))
+                && forms(secret)
+                    .iter()
+                    .any(|form| text.contains(form.as_str()))
         })
 }
 
@@ -407,6 +417,9 @@ fn replace_all(text: &mut String, secrets: &[String], which: Which, json: bool) 
         }
         if is_plain(secret) {
             replace(text, secret, json);
+            continue;
+        }
+        if !text.contains(core(secret)) {
             continue;
         }
         for form in forms(secret) {

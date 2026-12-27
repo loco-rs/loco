@@ -824,7 +824,12 @@ async fn process_action(info: Option<&RouteInfo>, req: Request, route: &Route) -
     };
     #[cfg(not(loco_db))]
     let response = run.await;
-    let response = crate::controller::answer_of_an_extractor(response).await;
+    let response = if crate::controller::may_be_of_an_extractor(&response) {
+        // Boxed so that this rare path does not size every request.
+        Box::pin(crate::controller::answer_of_an_extractor(response)).await
+    } else {
+        response
+    };
     span.record("http.response.status_code", response.status().as_u16());
     response
 }
