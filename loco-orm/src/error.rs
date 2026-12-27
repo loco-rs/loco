@@ -811,6 +811,28 @@ impl<'a> Iterator for Messages<'a> {
     }
 }
 
+/// The query an [`Error::MultipleRows`] is about, read with [`Error::relation`].
+#[derive(Clone, Default)]
+pub struct Asked(Option<Box<(std::any::TypeId, crate::ast::SelectAst)>>);
+
+impl Asked {
+    pub(crate) fn new<M: 'static>(ast: crate::ast::SelectAst) -> Self {
+        Self(Some(Box::new((std::any::TypeId::of::<M>(), ast))))
+    }
+
+    fn of<M: crate::model::Model>(&self) -> Option<crate::Query<M>> {
+        let (model, ast) = self.0.as_deref()?;
+        (*model == std::any::TypeId::of::<M>()).then(|| crate::Query::from_ast(ast.clone()))
+    }
+}
+
+/// Its values may be secrets.
+impl fmt::Debug for Asked {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("..")
+    }
+}
+
 /// Every failure loco-orm reports.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -864,6 +886,8 @@ pub enum Error {
     MultipleRows {
         /// The model whose query matched more than one row.
         model: &'static str,
+        /// The query: [`Error::relation`].
+        query: Asked,
     },
     /// A class with no table (Rails `TableNotSpecified`): `columns_hash` of an abstract class.
     TableNotSpecified {
@@ -1413,6 +1437,29 @@ impl Error {
         Self::Other(std::sync::Arc::new(error))
     }
 
+    /// The query that `sole` found more than one row for (Rails `SoleRecordExceeded#record`): count it, or
+    /// read what it matched. It has the conditions, joins and order of the query, and not its
+    /// `includes`. `None` for another error, another model, and a query with no model (raw SQL).
+    ///
+    /// ```
+    /// # use loco_orm::{guide::bookstore::*, prelude::*};
+    /// # async fn run(db: &Db) -> Result<()> {
+    /// let found = Customer::filter(Customer::last_name.eq("Lewis")).sole().on(db).await;
+    /// if let Err(error) = &found
+    ///     && let Some(twins) = error.relation::<Customer>()
+    /// {
+    ///     println!("{} customers have that name", twins.count().on(db).await?);
+    /// }
+    /// # Ok(()) }
+    /// ```
+    #[must_use]
+    pub fn relation<M: crate::model::Model>(&self) -> Option<crate::Query<M>> {
+        match self {
+            Self::MultipleRows { query, .. } => query.of(),
+            _ => None,
+        }
+    }
+
     /// The validation failures, when validation stopped the write.
     #[must_use]
     pub const fn validation(&self) -> Option<&ValidationErrors> {
@@ -1631,7 +1678,7 @@ impl fmt::Display for Error {
                     }
                 }
             }
-            Self::MultipleRows { model } => write!(f, "Wanted only one {model}"),
+            Self::MultipleRows { model, .. } => write!(f, "Wanted only one {model}"),
             // Rails: `Attempted to #{attempted_action} a stale object: #{record.class.name}.`
             Self::Stale { model, action, .. } => write!(f, "Attempted to {action} a stale object: {model}."),
             Self::TableNotSpecified { class } => write!(f, "{class} has no table configured. Set one with {class}.table_name="),

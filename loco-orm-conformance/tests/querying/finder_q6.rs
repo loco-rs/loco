@@ -12,7 +12,7 @@ use loco_orm_conformance::ar::assoc::t3::{Reply, Topic as ReplyTopic, WhichTopic
 use loco_orm_conformance::ar::assoc::{j1, t3, Account, AsRails, Client, Company};
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{CpkBook, Customer, Developer, Topic};
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -831,12 +831,6 @@ async fn finder__test_find_by_with_alias() {
 
 #[tokio::test]
 async fn finder__test_sole_record_exceeded_record_accessor() {
-    if known_gap(OracleDialect::Sqlite, "multiple-rows-relation") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "multiple-rows-relation") {
-        return;
-    }
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let relation = || Topic::filter(raw::condition("author_name = 'Carl'"));
@@ -847,21 +841,17 @@ async fn finder__test_sole_record_exceeded_record_accessor() {
         "L835/2:assert",
         &message.and_then(|text| text.find("Wanted only one Topic")),
     );
-    // `error.record`: `Error::MultipleRows` names the model and holds no query.
-    let record: Option<Query<Topic>> = match error {
-        Err(loco_orm::Error::MultipleRows { model: _ }) => None,
-        _ => Some(Topic::query()),
-    };
+    // `error.record`
+    let record = error.as_ref().err().and_then(Error::relation::<Topic>);
     check(
         "L839",
         &record
             .as_ref()
             .map(|_| serde_json::json!({ "__class": "ActiveRecord::Relation" })),
     );
-    let count = match record {
-        Some(query) => query.count().on(&tx).await.ok(),
-        None => None,
-    };
+    let counted = relation().count().on(&tx).await.unwrap();
+    let count = record.unwrap().count().on(&tx).await.unwrap();
+    assert_eq!(count, counted);
     check("L840", &count);
 }
 

@@ -144,7 +144,7 @@ let newest: Option<Customer> = Customer::query().order(Customer::created_at).las
 // find_by: any one row matching a condition (Rails `where(..).take`: LIMIT 1, no ORDER BY).
 let lifo: Option<Customer> = Customer::find_by(Customer::first_name.eq("Lifo")).on(db).await?;
 
-// sole: exactly one row, or Err(NotFound) / Err(MultipleRows).
+// sole: exactly one row, or Err(NotFound) / Err(MultipleRows); `error.relation::<Customer>()` is the query of the last.
 let by_email: Customer = Customer::filter(Customer::email.eq("lifo@example.com")).sole().on(db).await?;
 // find_sole_by: the same, with the condition as an argument.
 let by_name: Customer = Customer::query().find_sole_by(Customer::first_name.eq("Lifo")).on(db).await?;

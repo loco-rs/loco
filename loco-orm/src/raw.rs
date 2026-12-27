@@ -14,7 +14,7 @@ use std::marker::PhantomData;
 
 use crate::ast::Statement;
 use crate::driver::Row;
-use crate::error::{Error, Result};
+use crate::error::{Asked, Error, Result};
 use crate::exec::{Executor, Primary, Unsent};
 use crate::model::Model;
 use crate::names::{last, Names, MISSING};
@@ -424,7 +424,10 @@ impl<T: FromRow> RawQuery<T> {
         match rows.len() {
             1 => rows.pop().ok_or(Error::not_found(T::NAME)),
             0 => Err(Error::not_found(T::NAME)),
-            _ => Err(Error::MultipleRows { model: T::NAME }),
+            _ => Err(Error::MultipleRows {
+                model: T::NAME,
+                query: Asked::default(),
+            }),
         }
     }
 }

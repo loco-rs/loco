@@ -97,7 +97,7 @@ fn errors(e: &Error) -> Value {
 fn raised(e: &Error) -> Value {
     match e {
         Error::NotFound { model, .. } => json!(["RecordNotFound", model]),
-        Error::MultipleRows { model } => json!(["SoleRecordExceeded", model]),
+        Error::MultipleRows { model, .. } => json!(["SoleRecordExceeded", model]),
         e if e.validation().is_some() => json!(["RecordInvalid", errors(e)]),
         e if e.is_unique_violation() => json!(["RecordNotUnique"]),
         e => json!(["other", e.to_string()]),

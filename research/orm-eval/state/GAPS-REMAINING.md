@@ -16,7 +16,6 @@ row names is still missing. The rows are in `gaps/`.
 | `dot-node-classes` (runs) | `Group`, `On`, `Ordering`, `TableAlias`, `Casted` in `to_dot` | the ports draw other classes in their place |
 | `keyless-callbacks` (runs) | callbacks on a model without a key | the write code of a model with callbacks reads the key (D4940) |
 | `missing-attribute-name` (no port) | `MissingAttribute` for a runtime attribute that was not loaded | the error holds static names |
-| `multiple-rows-relation` | the query on `Error::MultipleRows` | the error holds the model's name |
 | `nested-target-second-level` (runs) | reading a record nested two levels down before the save | the port reads it after the save |
 | `partial-select` (runs) | a relation whose scope selects a column of the join table | the port writes the join out |
 | `polymorphic-undeclared-type` (no port) | a row whose polymorphic type is not declared cannot be read | the field is an enum of the declared types (D4940) |
