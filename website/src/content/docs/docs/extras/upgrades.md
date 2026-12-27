@@ -479,8 +479,8 @@ pub enum Status { Draft = 0, Published = 1 }
 pub enum Status { Draft, Published }
 ```
 
-  With `#[derive(Serialize, Deserialize)]` its JSON, also in `db/seeds/`, is now the stored text (`"draft"`), where 1.x
-  wrote the variant's name (`"Draft"`). `#[serde(rename_all = "PascalCase")]` keeps the old one.
+With `#[derive(Serialize, Deserialize)]` its JSON, also in `db/seeds/`, is now the stored text (`"draft"`), where 1.x
+wrote the variant's name (`"Draft"`). `#[serde(rename_all = "PascalCase")]` keeps the old one.
 
 | `validator` rule in 1.x | `#[validate(..)]` on the `#[model]` field |
 |---|---|
@@ -1119,8 +1119,8 @@ mkdir -p tests/fixtures
 sed -E '/^---$/d; s/^- id: ([0-9]+)$/user\1:\n  id: \1/' db/seeds/users.yaml > tests/fixtures/users.yml
 ```
 
-On PostgreSQL a fixture cannot fill a column of a native enum: `column .. is of type .. but expression is of type
-text`, in every test. Leave that table out of `tests/fixtures/`, and call `db::seed::<Ticket>(&app.ctx.db, ..)` with
+On PostgreSQL a fixture cannot fill a column of a native enum. Every test then fails with
+`column .. is of type .. but expression is of type text`. Leave that table out of `tests/fixtures/`, and call `db::seed::<Ticket>(&app.ctx.db, ..)` with
 its file in `db/seeds/` in the tests that need it.
 
 The old test database has 1.x's tables and records. Delete it once, so that it
