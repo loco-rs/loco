@@ -72,7 +72,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **before_routes**`(_ctx: &AppContext) -> impl Trait` — Returns the initial Axum router for the application, allowing the user
 - `fn` **before_run**`(_app_context: &AppContext) -> impl Trait` — Calling the function before run the app
 - `fn` **boot**`(mode: StartMode, environment: &Environment, config: Config) -> impl Trait where Self: Sized` — Initializes and boots the application based on the specified mode and
-- `fn` **dump** (needs feature `postgres` or `sqlite`)`(_ctx: &AppContext, _base: &Path) -> impl Trait` — Dumps database tables to YAML fixtures under `base`, the counterpart to
+- `fn` **dump** (needs feature `postgres` or `sqlite`)`(_ctx: &AppContext, _base: &Path) -> impl Trait` — Dumps database tables to YAML files under `base`, the counterpart to
 - `fn` **init_logger**`(_ctx: &AppContext) -> Result<bool>` — Override and return `Ok(true)` to provide an alternative logging and
 - `fn` **initializers**`(_ctx: &AppContext) -> impl Trait` — Provide a list of initializers
 - `fn` **jobs**`(_jobs: &mut Jobs)` — Lists the app's `Job` types (`jobs.register::<NotifyCommentersJob>()`),
@@ -84,7 +84,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **on_shutdown**`(_ctx: &AppContext) -> impl Trait` — Called when the application is shutting down
 - `fn` **routes**`(routes: &mut RouteSet)` — Draws the app's routes
 - `fn` **schema** (needs feature `postgres` or `sqlite`)`() -> Option<_>` — The schema `cargo loco db schema load` builds the database from (Rails'
-- `fn` **seed** (needs feature `postgres` or `sqlite`)`(_ctx: &AppContext, path: &Path) -> impl Trait` — Seeds the database with initial data from the fixtures under `path`
+- `fn` **seed** (needs feature `postgres` or `sqlite`)`(_ctx: &AppContext, path: &Path) -> impl Trait` — Seeds the database with initial data from the files under `path`
 - `fn` **serve**`(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> impl Trait` — Start serving the Axum web application on the specified address and
 - `fn` **tasks**`(_tasks: &mut Tasks)` — Lists the app's `Task`s (`tasks.register(PublishPost)`),
 - `fn` **truncate** (needs feature `postgres` or `sqlite`)`(ctx: &AppContext) -> impl Trait` — Empties the database: at boot when `database.dangerously_truncate` is

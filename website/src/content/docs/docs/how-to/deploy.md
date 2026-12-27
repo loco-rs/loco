@@ -64,7 +64,7 @@ This writes two files to your project root:
 - `Dockerfile` — multi-stage build: compiles with `cargo rustc --release` in a `rust:1.98-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. An `assets/` folder, which holds views and mail templates, and the folders `server.middlewares.static` and `spa` point to are copied into the final image too. When the first mailer comes later, add a `COPY` for `assets/`.
 - `.dockerignore` — excludes `target/`, `.git`, every `.env` file, local config files and credential keys from the Docker build context.
 
-This image runs `start --all`, which applies pending migrations when `database.auto_migrate` is on but does not create a PostgreSQL database, so run `db prepare` as a step of your release: `docker run --env-file .env.production -e LOCO_ACTOR=release myapp db prepare --write`. The image does not set `LOCO_ENV`, so put `LOCO_ENV=production` in that file.
+This image runs `start --all`, which applies pending migrations when `database.auto_migrate` is on but does not create a PostgreSQL database, so run `db prepare` as a step of your release: `docker run --env-file .env.production -e LOCO_ACTOR=release myapp db prepare --write`. The image sets `LOCO_ENV=production`.
 
 ### The memory allocator
 
@@ -196,11 +196,18 @@ ssh user@server 'cd /opt/myapp && LOCO_ENV=production GLIBC_TUNABLES=glibc.mallo
 
 An app that starts with `auto_migrate: false` logs a warning that names the migrations its database lacks, and `doctor` fails on them.
 
-While a new version is rolled out, the old one still runs against the migrated database. Three changes need more than one deploy, or a concurrent index:
+While a new version is rolled out, the old one still runs against the migrated database. These changes break the old version, or stop its writes, unless they are done in steps:
 
 - **Remove a column.** First deploy code that does not use it: take the field out of the struct, and add `#[model(ignored_columns = ["subtitle"])]`. A column that is `NOT NULL` without a default also needs a migration that allows `NULL`, or inserts fail. Then remove the column in the next deploy, together with `ignored_columns`.
 - **Rename a column or a table.** Add the new one, write to both, copy the old rows, read from the new one, and remove the old one in a later deploy.
 - **Add an index to a large table** on PostgreSQL with `.concurrently()`, in a migration of its own: `s.add_index("posts", ["author_id"]).concurrently();`. Writes go on while it is built.
+- **Change a column's type.** The old version fails on every read and write of the table, unless both types are integers and the values fit. Do as for a rename: add a column of the new type, write to both, copy, read from the new one, and remove the old one in a later deploy.
+- **Add a value to an enum.** The old version cannot read a row that has the new value. First deploy the code that knows the value and does not write it yet. Write it from the next deploy on. A migration with `add_enum_value` cannot be rolled back.
+- **Add a `NOT NULL` column without a default.** On a table with rows the migration is refused. On an empty table it runs, and the old version's inserts fail. Give the column a default, or add it as `NULL`able, and make it `NOT NULL` in a later deploy with `change_column_null`.
+
+Adding a column that is `NULL`able or has a default, and adding a table, are safe.
+
+On PostgreSQL, a migration that alters a table waits for the transactions that use it, and other queries of the table wait behind it. After 5 seconds it gives up with a lock timeout and changes nothing. Run it again when the long transaction has ended.
 
 ### Behind PgBouncer
 
