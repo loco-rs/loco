@@ -27,6 +27,8 @@ Section numbers run across the topic pages; [the index](index.md#numbered-sectio
 - [178. A bulk expression update without the `updated_at` stamp](#178-a-bulk-expression-update-without-the-updated_at-stamp)
 - [208. Set a column from a subquery](#208-set-a-column-from-a-subquery)
 - [450. A record that is not stored yet](#450-a-record-that-is-not-stored-yet)
+- [604. Assigning what a form sends: `assign`, `assign_parts`](#604-assigning-what-a-form-sends-assign-assign_parts)
+- [605. Saving what changed in place, and one key of a document](#605-saving-what-changed-in-place-and-one-key-of-a-document)
 
 ## 19. Find or create
 
@@ -1286,6 +1288,91 @@ Finding through a loaded owner keeps the back-reference: `human.related(Human::i
 .with_owner(Interest::human, &human).find(id).on(&db)` returns a child whose `human()` is the owner with no
 read. A `through` whose source key is the join model's own `id` (`foreign_key = id, primary_key =
 category_id`) reads like any other `through`.
+
+## 604. Assigning what a form sends: `assign`, `assign_parts`
+
+`set` takes a value of the column's type. `assign` takes any value and casts it as Rails does when a parameter is assigned:
+`"12"` is 12 in an integer column, `"0"` is `false` in a boolean one, and an enum takes its label or its stored value (blank is
+nil). It is there on `Model::new()` and on `record.change()`.
+
+```rust
+# use loco_orm::{prelude::*, ComposedParts, NewRow};
+#[db_enum(int)]
+pub enum Status { Proposed = 0, Published = 2 }
+
+#[model(table_name = "form_books")]
+pub struct Book {
+    pub id: Id<Book>,
+    pub pages: Option<i32>,
+    pub status: Option<Status>,
+    pub printed_on: Option<Date>,
+}
+
+# fn main() -> Result<()> {
+let form = [("printed_on(1i)", "2004"), ("printed_on(2i)", "6"), ("printed_on(3i)", "24")];
+let book = Book::new()
+    .assign(Book::pages, "240 pages")?
+    .assign(Book::status, "published")?
+    .assign_parts(Book::printed_on, form)?;
+assert_eq!(book.attribute(Book::pages), Some(240));
+assert_eq!(book.before_type_cast(Book::pages), "240 pages".into()); // what the form sent
+assert_eq!(book.attribute(Book::printed_on).unwrap().to_string(), "2004-06-24");
+assert!(!book.came_from_user(Book::printed_on)); // no one typed this value
+
+assert!(Book::new().assign(Book::status, "gone").is_err()); // Rails: ArgumentError
+let book = Book::new().assign_validated(Book::status, "gone")?; // `enum .., validate: true`
+assert_eq!(book.validate().unwrap_err().full_messages(), ["Status is not included in the list"]);
+# Ok(()) }
+```
+
+- A column type that `assign` takes implements `CastInput`; `Status::cast_input("published".into())` is the cast alone. An enum has it, and
+  so has every `Attr<..>` with its type's own `cast`.
+- `assign_parts` reads the pairs of its column and leaves the others, so the whole form can be given. All parts blank is NULL, and parts that
+  make no value are `Error::MultiparameterAssignment`. A `Zoned` column reads them in the current zone, any other in UTC (`AssembledInput`).
+- `assign_composed_parts::<Address, _, _>(form)` does it for a value object, from `("address(1)", ..)`, `("address(2)", ..)`. The value object
+  says how many parts it takes and what they make (`ComposedParts`).
+
+## 605. Saving what changed in place, and one key of a document
+
+A document column is often changed in place (Rails `user.settings[:color] = "red"`). `Tracked` compares the record with what it was, and
+`tracked.change()` is a changeset of everything that differs:
+
+```rust
+# use loco_orm::{prelude::*, Key, NewRow};
+# use loco_orm::write::{dirty::Writes, tracked::Tracked};
+# #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+# pub struct Settings { pub color: Option<String>, pub size: Option<i64> }
+# #[model(table_name = "key_users")]
+# pub struct User { pub id: Id<User>, pub settings: Option<Json<Settings>> }
+impl User {
+    pub const COLOR: Key<Self, Settings, Option<String>, Writes> =
+        Key::new(Self::settings, |s: &Settings| s.color.clone()).writes(|s, color| s.color = color);
+}
+
+# #[tokio::main] async fn main() -> Result<()> {
+# let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+# loco_orm::guide::bookstore::worlds::create_table::<User>(&db).await?; let db = &db;
+let user = User::new().set(User::COLOR, Some("red".to_owned())).create().on(db).await?;
+
+let mut user = Tracked::new(user);
+user.settings.as_mut().unwrap().0.size = Some(4);
+assert!(!user.attribute_changed_key(User::COLOR));
+let user = user.change().update().on(db).await?;
+
+let user = user.change().set(User::COLOR, Some("blue".to_owned())).update().on(db).await?; // `size` stays
+assert_eq!(user.settings.unwrap().0.size, Some(4));
+
+let mut draft = User::new().unsaved(db).await?;
+draft.change_in_place(User::settings, |settings| settings.0.size = Some(1));
+draft.into_build().create().on(db).await?;
+# Ok(()) }
+```
+
+- `Key::writes` makes a key one that `set` takes: the other keys of the document stay as they are. A NULL document starts from
+  `Default`. Without `writes` a key is read only, and `set` of it does not compile.
+- `Tracked` answers `attribute_changed_key`, `attribute_change_key`, `attribute_was_key` and, after `changes_applied`,
+  `attribute_previous_change_key`.
+- A record that is not stored yet is an `Unsaved`: change it with `set` and `change_in_place`, and save it with `into_build().create()`.
 
 ## 529. update_attribute, toggle!, increment!
 

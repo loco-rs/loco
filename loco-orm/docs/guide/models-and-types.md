@@ -2202,7 +2202,10 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `RailsYaml` | Rails' YAML text of a record (`active_record_yaml_version: 2`). |
 | `dump_as` | dump under another class name (a record whose class has since been removed). |
 | `dump_tracked`, `load_tracked` | The YAML of a `Tracked` record: its values and the ones it was loaded with, so `changes` survives. |
-| `dump_unsaved`, `load_unsaved` | The YAML of a record that is not saved, which is still new when it is read. |
+| `dump_unsaved`, `load_unsaved` | The YAML (`RailsYaml`) or the MessagePack (`MessagePackRecord`) of a record that is not saved, which is still new when it is read. |
+| `dump_list`, `load_list` | The YAML of a list of records, such as the rows of a query. |
+| `dump_partial`, `load_partial` | The YAML of a record loaded with some of its columns (`select_partial`). |
+| `dump_with_values`, `load_with_values` | The YAML of a `WithValues`: the record and the values selected beside it, in a struct. |
 | `dump_binds` | The YAML of column values in column order (`new_record` is true for a record not yet saved). |
 | `extension_types` | The extension types dump uses for `record`, sorted: Rails' `registered_types`. |
 | `load_binds` | The column values (in column order) a document holds, for a record that is not saved and so is not a model value. |
