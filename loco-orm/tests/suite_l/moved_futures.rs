@@ -119,7 +119,9 @@ async fn every_statement_stays(a: (Db, Log), b: (Db, Log)) {
     let books = shelf.assoc(Shelf::books);
     stays("association", &a, &b, || books.clear()).await;
     stays("find_each", &a, &b, || {
-        Shelf::query().batch_size(1).find_in_batches(async |_rows| Ok(()))
+        Shelf::query()
+            .batch_size(1)
+            .find_in_batches(async |_rows| Ok(()))
     })
     .await;
     stays("transaction", &a, &b, || {
