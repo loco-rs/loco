@@ -214,8 +214,7 @@ fn query_payload<T: DeserializeOwned>(
     uri: &Uri,
 ) -> Result<(axum::extract::Query<T>, Bytes), Error> {
     let raw = Bytes::copy_from_slice(uri.query().unwrap_or_default().as_bytes());
-    let payload = axum::extract::Query::<T>::try_from_uri(uri)
-        .map_err(|rejection| Error::BadRequest(format!("Invalid query string: {rejection}")))?;
+    let payload = axum::extract::Query::<T>::try_from_uri(uri)?;
     Ok((payload, raw))
 }
 
@@ -349,6 +348,7 @@ impl Invalid {
             Self::Body(err) => {
                 let description = match err {
                     Error::BadRequest(msg) if !msg.is_empty() => msg,
+                    Error::AxumQueryRejection(_) => crate::controller::QUERY_REFUSED.to_string(),
                     _ => "Bad Request".to_string(),
                 };
                 let mut errors = ModelValidationErrors {
@@ -937,7 +937,7 @@ mod tests {
         let req = query_request("username=alice");
         let invalid = query_valid(req).await.unwrap_err();
         assert!(
-            matches!(invalid, Invalid::Body(Error::BadRequest(_))),
+            matches!(invalid, Invalid::Body(Error::AxumQueryRejection(_))),
             "{invalid:?}"
         );
         assert_eq!(invalid.into_response().status(), StatusCode::BAD_REQUEST);

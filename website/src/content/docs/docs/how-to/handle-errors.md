@@ -50,7 +50,7 @@ Each returns `Result<U>` (always the `Err` arm), so `return unauthorized(msg)` t
 
 ## 2. Everything else falls through to 500
 
-`Error` is `#[non_exhaustive]` with many more variants (`Orm`, `Model`, `IO`, `Tera`, `Message`, `InternalServerError`, ...). Besides the three above, a status of their own have `CustomError`, `Http` (your own `HttpError`), `Validation`, the rejected bodies (`JsonRejection`, `AxumFormRejection`, `Multipart`), and `Model` and `Orm`, below. **Every other variant becomes `500 Internal Server Error`** with body `{"error":"internal_server_error","description":"Internal Server Error"}`.
+`Error` is `#[non_exhaustive]` with many more variants (`Orm`, `Model`, `IO`, `Tera`, `Message`, `InternalServerError`, ...). Besides the three above, a status of their own have `CustomError`, `Http` (your own `HttpError`), `Validation`, the rejected input (`JsonRejection`, `AxumFormRejection`, `AxumQueryRejection`, `Multipart`), and `Model` and `Orm`, below. **Every other variant becomes `500 Internal Server Error`** with body `{"error":"internal_server_error","description":"Internal Server Error"}`.
 
 In practice this means: if you `?`-propagate an `std::io::Error`, a failed query, or anything else that converts into `Error` via `#[from]`, and you haven't matched it explicitly, the client gets a generic 500 — which is usually what you want (don't leak internals), and the error is logged, so you still see the real cause server-side.
 

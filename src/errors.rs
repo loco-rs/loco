@@ -88,6 +88,9 @@ pub enum Error {
     #[error(transparent)]
     AxumFormRejection(#[from] axum::extract::rejection::FormRejection),
 
+    #[error(transparent)]
+    AxumQueryRejection(#[from] axum::extract::rejection::QueryRejection),
+
     /// A multipart form that cannot be read; one over the body limit is `413`.
     #[error(transparent)]
     Multipart(#[from] axum::extract::multipart::MultipartError),

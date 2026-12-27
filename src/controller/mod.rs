@@ -433,15 +433,15 @@ fn refused_body_detail(status: StatusCode) -> ErrorDetail {
     ErrorDetail::new(crate::errors::canonical_code(status), description)
 }
 
+/// What the client is told of a query string that was refused.
+pub(crate) const QUERY_REFUSED: &str = "The query string is not valid";
+
 /// How the plain text starts that axum's own extractors (`Query`, `Path`,
 /// `Form`, its `Json`, ..) answer a request with that they refuse, and what the
 /// client is told instead when that is not [`refused_body_detail`]. Nothing else marks such
 /// an answer.
 const REFUSALS: [(&str, Option<&str>); 10] = [
-    (
-        "Failed to deserialize query string",
-        Some("The query string is not valid"),
-    ),
+    ("Failed to deserialize query string", Some(QUERY_REFUSED)),
     ("Invalid URL: ", Some("The path is not valid")),
     ("Failed to deserialize form", None),
     ("Form requests must have ", None),
@@ -511,7 +511,10 @@ impl IntoResponse for Error {
             }
             error => error,
         };
-        let refused_body = matches!(error, Self::JsonRejection(_) | Self::AxumFormRejection(_));
+        let refused_body = matches!(
+            error,
+            Self::JsonRejection(_) | Self::AxumFormRejection(_) | Self::AxumQueryRejection(_)
+        );
         #[cfg(loco_db)]
         let busy = match &error {
             Self::Orm(e) | Self::Model(ModelError::Orm(e)) => {
@@ -554,6 +557,10 @@ impl IntoResponse for Error {
             Self::JsonRejection(err) => {
                 tracing::debug!(err = scrub::text(&err.body_text()), "json rejection");
                 (err.status(), refused_body_detail(err.status()))
+            }
+            Self::AxumQueryRejection(err) => {
+                tracing::debug!(err = scrub::text(&err.body_text()), "query rejection");
+                (err.status(), ErrorDetail::new("Bad Request", QUERY_REFUSED))
             }
             Self::AxumFormRejection(err) => {
                 tracing::debug!(err = scrub::text(&err.body_text()), "form rejection");
