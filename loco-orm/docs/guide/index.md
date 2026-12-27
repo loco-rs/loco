@@ -428,3 +428,4 @@ Sections of the topic pages keep the numbers they were first written under; the 
 | 600 | [What a column can hold](models-and-types.md#600-what-a-column-can-hold) | models-and-types |
 | 601 | [A migration under a running app](connections-and-schema.md#601-a-migration-under-a-running-app) | connections-and-schema |
 | 602 | [Calls that answer or write something else](differences.md#602-calls-that-answer-or-write-something-else) | differences |
+| 603 | [Not in loco-orm](differences.md#603-not-in-loco-orm) | differences |

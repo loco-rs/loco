@@ -5,7 +5,8 @@ The Loco SaaS starter (`loco new`: users, JWT auth, mailer, background job, task
 API in a realistic app and find where it is awkward.
 
 ```sh
-cargo test
+cargo test                                                     # SQLite
+ORM_PG_URL=postgres://orm:orm@localhost/orm_saas_test cargo test    # PostgreSQL
 cargo clippy --all-targets -- -D warnings
 cargo run -- routes
 cargo run -- db migrate

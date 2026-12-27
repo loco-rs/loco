@@ -17,10 +17,10 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
   | `ctx.db: DatabaseConnection`, passed to every query | `ctx.db: loco_rs::orm::Db`; a query runs on the database in scope, or on the one given with `.on(&db)` |
   | applied versions in `seaql_migrations` | `schema_migrations`; run `cargo loco db migrations import` once before the first `db migrate` |
   | `Error::DB(DbErr)`, `ModelError::DbErr(..)`, `ModelError::TenantMismatch` | `Error::Orm(..)`, `ModelError::Orm(..)`; the last has no replacement |
-  | `loco_rs::model::query::*` (`condition`, `paginate`, `PageResponse`, ..) | query methods on the model |
+  | `loco_rs::model::query::*` (`condition`, `ConditionBuilder`, `paginate`, `PageResponse`, ..) | query methods on the model |
   | `TenantEntity`, `TenantActiveModelExt` | `TenantModel`, `TenantQueryExt` |
   | `Authenticable::find_by_api_key(db, key)`, `find_by_claims_key(db, key)` | `SessionUser` on the `User` model, see below |
-  | SeaORM names from `loco_rs::prelude::*` (`EntityTrait`, `Set`, `Condition`, ..) | gone; the prelude exports loco-orm's traits |
+  | SeaORM names from `loco_rs::prelude::*` (`Set`, `Condition`, `EntityTrait`, `ModelTrait`, `ActiveModelTrait`, `IntoActiveModel`, `QueryFilter`, `QueryOrder`, `QuerySelect`, `TransactionTrait`, ..) | gone; the prelude exports loco-orm's traits |
 
 - **SQLite: values written by 1.x must be converted.** 1.x stored UUIDs as 16-byte blobs, datetimes with a time zone as `2025-03-01T10:00:00+05:00`, and other datetimes and times in forms 2.0 does not write: it writes UUIDs as text and datetimes in Rails' form, `YYYY-MM-DD HH:MM:SS` in UTC, with a `.ffffff` fraction only when there is one. Unconverted, a row with a UUID fails to load, and dates and times compare and sort wrongly without an error. Back up the database, carry the migration records over, then run the conversion migration of the upgrade guide with your own tables and columns ([step 3](https://loco.rs/docs/extras/upgrades/#step-3-values-stored-by-1x-on-sqlite)). While such values are left, the app names their columns at start, after `cargo loco db migrate`, `db status` and `db migrations import`, and in `cargo loco doctor`. It finds them by the column types 1.x declared, so check columns you made with raw SQL yourself. PostgreSQL needs no conversion.
 - **Extensions built for 1.x do not work**, because they use the types of `loco-rs` 1.x. Every crate on crates.io that depends on `loco-rs` is affected. Remove it from `Cargo.toml`, or wait for its release for 2.0:
@@ -123,7 +123,8 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
   | `FormValidate<T>`, `FormValidateWithMessage<T>` | `Valid<Form<T>>` |
   | `QueryValidate<T>`, `QueryValidateWithMessage<T>` | `Valid<Query<T>>` |
   | `SharedStore<T>` as a handler argument | `Service<T>` |
-  | `extract_jwt_from_request_parts`, `extract_token` and the like | `MaybeCurrentUser<T>` |
+  | `extract_jwt_from_request_parts`, `extract_token`, `extract_token_from_header`, `extract_token_from_cookie`, `extract_token_from_query` | `MaybeCurrentUser<T>` |
+  | `auth::get_jwt_from_config(ctx)` | `ctx.config.auth.as_ref().and_then(\|auth\| auth.jwt.as_ref())` |
 
   A failed validation always names the fields; the variants without `WithMessage` answered a bare `400`.
 - `Mailer::mail(ctx, &email)` is now `Mailer::deliver_email(ctx, &email)`; `mail(action, locals)` starts a message from a template. `AppContext::mailer` is an `EmailSender`, no longer an `Option`.
