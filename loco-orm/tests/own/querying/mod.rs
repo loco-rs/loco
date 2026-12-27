@@ -50,6 +50,7 @@ mod shown;
 mod sized;
 mod strict;
 mod taken_off;
+mod tallied;
 mod text;
 mod typed;
 mod unlinked;
