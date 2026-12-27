@@ -66,11 +66,19 @@ struct Entries {
 }
 
 /// A read answered from the cache, as [`Cached::on_hit`] reports it.
-#[derive(Debug)]
 pub struct CacheHit<'a> {
     sql: &'a str,
     binds: &'a [Bind],
     in_transaction: bool,
+}
+
+impl std::fmt::Debug for CacheHit<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CacheHit")
+            .field("statement", &super::log::Unsent(self.sql, self.binds))
+            .field("in_transaction", &self.in_transaction)
+            .finish()
+    }
 }
 
 impl CacheHit<'_> {
@@ -659,12 +667,18 @@ impl<E: Executor> Executor for Cached<'_, E> {
         self.inner.__in_block()
     }
 
-    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
-        self.inner.__later(key, columns, statement)
+    fn __later(
+        &self,
+        key: String,
+        columns: Vec<&'static str>,
+        own: bool,
+        statement: Statement,
+    ) -> bool {
+        self.inner.__later(key, columns, own, statement)
     }
 
-    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
-        self.inner.__take_later(key)
+    fn __take_later(&self, key: &str, for_good: bool) -> Option<Vec<&'static str>> {
+        self.inner.__take_later(key, for_good)
     }
 
     fn __no_touch(&self, table: &str) -> bool {

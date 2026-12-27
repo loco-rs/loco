@@ -19,7 +19,8 @@ end
 ActiveRecord::Encryption.configure(
   primary_key: "primary-secret",
   deterministic_key: "deterministic-secret",
-  key_derivation_salt: "medrecords-salt"
+  key_derivation_salt: "medrecords-salt",
+  hash_digest_class: OpenSSL::Digest::SHA256 # load_defaults 7.1+, what Loco derives with
 )
 
 $history = []

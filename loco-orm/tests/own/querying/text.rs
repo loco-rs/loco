@@ -124,3 +124,69 @@ async fn a_condition_inside_another_keeps_its_own_reading() {
         }
     }
 }
+
+/// Every text contains the empty text, and NULL contains nothing, as `LIKE '%%'` answers.
+#[tokio::test]
+async fn an_empty_text_is_in_every_text_and_not_in_null() {
+    for db in &shops("own_qt_empty").await {
+        run(db, "ALTER TABLE items ADD COLUMN label text").await;
+        run(db, "UPDATE items SET label = '' WHERE name = 'Tea'").await;
+        run(db, "UPDATE items SET label = 'x' WHERE name = 'Mug'").await;
+        let label = || loco_orm::sql::raw_expr::<String>("label");
+        let count = async |cond| Item::filter(cond).count().on(db).await.unwrap();
+        for empty in [
+            label().contains(""),
+            label().starts_with(""),
+            label().ends_with(""),
+        ] {
+            assert_eq!(count(empty).await, 2);
+        }
+        assert_eq!(count(!label().contains("")).await, 0);
+        assert_eq!(count(label().ends_with("x")).await, 1);
+        // The row with the empty text.
+        for x in [
+            label().contains("x"),
+            label().starts_with("x"),
+            label().ends_with("x"),
+        ] {
+            assert_eq!(count(!x).await, 1);
+        }
+    }
+}
+
+#[model(table_name = "papers")]
+pub struct Paper {
+    pub id: Id<Paper>,
+    pub doc: loco_orm::Json<serde_json::Value>,
+}
+
+/// A key is a key, whatever is in it.
+#[tokio::test]
+async fn a_json_key_is_found_by_its_name() {
+    use loco_orm::expr::JsonPath;
+    for db in &shops("own_qt_keys").await {
+        run(db, "CREATE TABLE papers (id integer PRIMARY KEY, doc json)").await;
+        let keys = [
+            "a", "a.b", "a\"b", "\"", "\\", "a\\b", "\\\"", "\\n", "\n", "\u{1}", "[0]", "$", "é",
+        ];
+        for (id, key) in (1_i64..).zip(keys) {
+            let doc = serde_json::json!({ key: "x", "in": { key: "x" } });
+            Paper::new()
+                .set(Paper::id, Id::<Paper>::new(id))
+                .set(Paper::doc, loco_orm::Json(doc))
+                .create()
+                .on(db)
+                .await
+                .unwrap();
+        }
+        for (id, key) in (1_i64..).zip(keys) {
+            for found in [
+                loco_orm::sql::json_text(Paper::doc, key).eq("x"),
+                Paper::doc.text_at(&["in", key]).eq("x"),
+            ] {
+                let ids = Paper::filter(found).pluck(Paper::id).on(db).await.unwrap();
+                assert_eq!(ids, [Id::<Paper>::new(id)], "{key:?}");
+            }
+        }
+    }
+}

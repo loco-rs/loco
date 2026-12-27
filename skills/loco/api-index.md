@@ -14,13 +14,13 @@ Inherent methods and trait methods are listed under their type; trait
 
 `use loco_rs::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AppContext`, `Authentication`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `FilteredDebug`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `PaginationUpTo`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `RateLimit`, `Record`, `RemoteIP`, `RequestId`, `RequireAuthentication`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ValidatorTrait`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `header`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
+`AppContext`, `Authentication`, `Clock`, `CsrfToken`, `CurrentUser`, `DateTime`, `Dir`, `EncryptedCookies`, `Error`, `FilteredDebug`, `Flash`, `Form`, `Format`, `HttpError`, `Identity`, `Inertia`, `InertiaConfig`, `Initializer`, `IntoResponse`, `Invalid`, `Job`, `JobArgs`, `Jobs`, `Json`, `Mail`, `MailDefaults`, `Mailer`, `MaybeCurrentUser`, `MiddlewareStack`, `ModelError`, `ModelQuery`, `ModelResult`, `Multipart`, `Notifier`, `OAuthFailure`, `OAuthHandler`, `OrErr`, `OrNotFound`, `Pager`, `PagerMeta`, `PaginationQuery`, `PaginationUpTo`, `Path`, `PathParams`, `PoweredBy`, `Query`, `Queue`, `RateLimit`, `Record`, `RemoteIP`, `RequestId`, `RequireAuthentication`, `Resources`, `RespondTo`, `Response`, `Result`, `RouteInfo`, `RouteSet`, `RouteTable`, `Rules`, `Service`, `Session`, `SessionUser`, `Settings`, `SignIn`, `SignedCookies`, `SignedWebhook`, `State`, `StatusCode`, `Task`, `TaskInfo`, `TenantModel`, `TenantQueryExt`, `TeraView`, `Valid`, `ValidWith`, `Validatable`, `Validate`, `ValidateWith`, `ViewEngine`, `ViewRenderer`, `WebhookSource`, `async_trait`, `bad_request`, `clock`, `cookie`, `data`, `debug_handler`, `delete`, `format`, `get`, `head`, `header`, `include_dir`, `mailer`, `not_found`, `notifications`, `options`, `orm`, `patch`, `path`, `post`, `prelude`, `put`, `resource`, `resources`, `select`, `sql`, `task`, `trace`, `unauthorized`, `validation`
 
 ## `loco_rs::testing::prelude`
 
 `use loco_rs::testing::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`EnqueuedJob`, `Method`, `RouteTable`, `app`, `db`, `inertia`, `prelude`, `redaction`, `request`, `routing`, `select`, `selector`, `sign_in`
+`EnqueuedJob`, `Method`, `RouteTable`, `app`, `db`, `inertia`, `prelude`, `redaction`, `request`, `response`, `routing`, `select`, `selector`, `sign_in`
 
 ## `loco_rs`
 
@@ -31,8 +31,9 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **spawn**`(fut: F) -> JoinHandle<F::Output> where F: Future + Send, F::Output: Send` — Spawns a task that runs on the caller's database and clock
 ## `app`
 
-- `struct` **AppContext**` { environment: Environment, db: Db, queue_provider: Option<Arc<Queue>>, config: Config, mailer: EmailSender, storage: Arc<Storage>, cache: Arc<Cache>, shared_store: Arc<SharedStore>, clock: Clock, routes: RouteTable, errors: ErrorReporter }` — Represents the application context for a web server
+- `struct` **AppContext** — The application context: everything a handler, job or task reaches the app
 - `struct` **AppContextBuilder** — Builder for [`AppContext`]
+- `struct` **Components**` { environment: Environment, db: Db, queue_provider: Option<Arc<Queue>>, config: Config, mailer: EmailSender, storage: Arc<Storage>, cache: Arc<Cache>, shared_store: Arc<SharedStore>, clock: Clock, routes: RouteTable, errors: ErrorReporter }` — The parts of an [`AppContext`], which derefs to this struct. Built with
 - `trait` **Hooks** — A trait that defines hooks for customizing and extending the behavior of a
 - `trait` **Initializer** — An initializer
 - `struct` **RefGuard**
@@ -43,6 +44,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `fn` **builder** (needs feature `postgres` or `sqlite`)`(environment: Environment, db: Db, config: Config) -> AppContextBuilder` — Start building an [`AppContext`] around a database handle
 - `fn` **credential**`(self: &Self, name: &str) -> Option<String>` — A credential by dotted name (`ctx.credential("smtp.password")`) from
+- `fn` **current**`() -> Result<Self>` — The app the running code belongs to, for code that is handed no
 - `fn` **into_builder**`(self: Self) -> AppContextBuilder` — Turn an existing context back into a builder, carrying **every**
 - `fn` **path**`(self: &Self, handler: H, params: impl Trait) -> Result<String> where H: RouteHandler<T>` — The path of the route `handler` answers, with its `{params}` filled:
 - `fn` **settings**`(self: &Self) -> Result<Arc<T>> where T: DeserializeOwned + Send + Sync` — The config's `settings:` block as `T`, parsed once per process and
@@ -230,7 +232,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **AllowUnauthenticated** — Put in a request's extensions, outside [`RequireAuthentication`], it opens
 - `struct` **Authenticated** — The service of [`RequireAuthentication`]
 - `struct` **Authentication** — How the app tells who is signed in: its user model
-- `struct` **RequireAuthentication** — Answers a signed-out request instead of the routes it is layered on. See
+- `struct` **RequireAuthentication** — Answers a signed-out request instead of the routes it is layered on: the
 
 ### `Authentication`
 
@@ -261,7 +263,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **add**`(self: Self, cookie: impl Trait) -> Self` — Encrypts and adds `cookie`
 - `fn` **from_headers**`(headers: &HeaderMap, key: Key, options: CookieOptions) -> Self` — A jar over `headers`' cookies, decrypted with `key`
 - `fn` **get**`(self: &Self, name: &str) -> Option<Cookie>` — The decrypted cookie `name`, if present and authentic
-- `fn` **into_inner**`(self: Self) -> PrivateCookieJar` — The underlying axum-extra jar
+- `fn` **into_inner**`(self: Self) -> PrivateCookieJar` — The same cookies and changes in an axum-extra jar
 - `fn` **options**`(self: &Self) -> &CookieOptions` — The app's cookie attributes
 - `fn` **remove**`(self: Self, name: &str) -> Self` — Removes the cookie `name`
 
@@ -270,7 +272,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **add**`(self: Self, cookie: impl Trait) -> Self` — Signs and adds `cookie`
 - `fn` **from_headers**`(headers: &HeaderMap, key: Key, options: CookieOptions) -> Self` — A jar over `headers`' cookies, verified with `key`
 - `fn` **get**`(self: &Self, name: &str) -> Option<Cookie>` — The verified cookie `name`, if present and untampered
-- `fn` **into_inner**`(self: Self) -> SignedCookieJar` — The underlying axum-extra jar
+- `fn` **into_inner**`(self: Self) -> SignedCookieJar` — The same cookies and changes in an axum-extra jar
 - `fn` **options**`(self: &Self) -> &CookieOptions` — The app's cookie attributes, for building cookies to `add`
 - `fn` **remove**`(self: Self, name: &str) -> Self` — Removes the cookie `name`, using the app's cookie attributes so the
 ## `auth::jwt` (needs feature `auth`)
@@ -520,9 +522,11 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **enqueue_unique**`(self: &Self, class: String, _queue: Option<String>, _args: JsonValue, _tags: Option<Vec<String>>, _priority: Option<i32>, _key: String) -> Pin<Box<dyn Future + Send>>` — Adds a job unless a queued job with the same `class` and `key` already
 - `fn` **get_job**`(self: &Self, id: &str) -> Pin<Box<dyn Future + Send>>` — The job with this id, in any state, or `None`
 - `fn` **get_jobs**`(self: &Self, status: Option<&Vec<JobStatus>>, age_days: Option<i64>) -> Pin<Box<dyn Future + Send>>` — Retrieves jobs from this provider, optionally filtered
+- `fn` **jobs_added**`(self: &Self, _count: usize, _tags: Option<&[String]>)` — Told by [`Queue`] once `count` jobs that are due have been queued with
 - `fn` **ping**`(self: &Self) -> Pin<Box<dyn Future + Send>>` — Pings this provider
 - `fn` **prepare**`(self: &Self, _job: &mut NewJob) -> Result<()>` — Checks a job whose enqueue waits for the commit of the transaction it was
 - `fn` **register_handler**`(self: &Self, name: String, handler: JobHandler) -> Pin<Box<dyn Future + Send>>` — Registers a pre-erased job handler under `name`
+- `fn` **report_failures_to**`(self: &Self, _errors: ErrorReporter) -> Pin<Box<dyn Future + Send>>` — Takes where to report a job that fails, before `run`. A
 - `fn` **requeue**`(self: &Self, age_minutes: &i64) -> Pin<Box<dyn Future + Send>>` — Requeues jobs stuck in processing for longer than `age_minutes`
 - `fn` **retry_failed**`(self: &Self, id: Option<&str>) -> Pin<Box<dyn Future + Send>>` — Moves failed jobs back to [`JobStatus::Queued`], returning how many
 - `fn` **run**`(self: &Self, tags: Vec<String>) -> Pin<Box<dyn Future + Send>>` — Runs the worker loop for this provider
@@ -535,7 +539,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **delay**`(self: &Self, retry: u32) -> Duration` — Delay before retry number `retry` (1-based)
 ## `bgworker::inspect`
 
-- `struct` **JobView**` { id: String, name: String, queue: String, status: JobStatus, args: JobData, attempts: u32, last_error: Option<String>, backtrace: Option<String>, priority: i32, tags: Vec<String>, run_at: DateTime<Utc>, created_at: Option<DateTime<Utc>>, updated_at: Option<DateTime<Utc>> }` — A queued job with its arguments and the last failure, if any
+- `struct` **JobView**` { id: String, name: String, queue: String, status: JobStatus, args: JobData, request_id: Option<String>, attempts: u32, last_error: Option<String>, backtrace: Option<String>, priority: i32, tags: Vec<String>, run_at: DateTime<Utc>, created_at: Option<DateTime<Utc>>, updated_at: Option<DateTime<Utc>> }` — A queued job with its arguments and the last failure, if any
 
 ### `JobView`
 
@@ -543,7 +547,7 @@ Inherent methods and trait methods are listed under their type; trait
 ## `bgworker::pg` (needs feature `postgres`)
 
 - `struct` **JobRegistry**
-- `struct` **PgDriver** — [`Driver`] implementation delegating to the Postgres-specific
+- `struct` **PgDriver** — `Driver` implementation delegating to the Postgres-specific
 - `struct` **PgQueue**` { pool: PgPool, registry: Arc<Mutex<JobRegistry>>, run_opts: RunOpts, token: CancellationToken }` — The Postgres [`QueueProvider`]
 - `struct` **RunOpts**` { num_workers: u32, poll_interval_sec: u32, reaper: Option<ReaperConfig>, retention: Option<RetentionConfig>, process: WorkerProcessConfig, shutdown_timeout: Duration }`
 - `fn` **apply_retention**`(pool: &PgPool, config: &RetentionConfig) -> Result<u64>` — Runs one retention sweep: deletes finished jobs older than the ages in
@@ -566,6 +570,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **handlers**`(self: &Self) -> &Arc<HashMap<String, JobHandler>>` — Returns a reference to the job handlers
 - `fn` **insert_handler**`(self: &mut Self, name: String, handler: JobHandler) -> Result<()>` — Inserts a pre-erased job handler under `name` (see
 - `fn` **new**`() -> Self` — Creates a new `JobRegistry`
+- `fn` **report_failures_to**`(self: &mut Self, errors: ErrorReporter)` — Sets where failed jobs are reported
 - `fn` **run**`(self: &Self, pool: &D::Pool, opts: &RunOpts, token: &CancellationToken, tags: &[String], process: Option<&Receiver<Option<String>>>) -> Vec<JoinHandle<()>>` — Runs the job handlers with the provided number of workers. With a
 - `fn` **set_retry_policy**`(self: &mut Self, name: String, policy: RetryPolicy) -> Result<()>` — Sets the retry policy for jobs of worker `name`
 ## `bgworker::redis` (needs feature `redis`)
@@ -574,18 +579,19 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **JobRegistry**
 - `type` **RedisPool**
 - `struct` **RedisQueue**` { client: RedisPool, registry: Arc<Mutex<JobRegistry>>, run_opts: RunOpts, token: CancellationToken }` — Redis [`QueueProvider`]: holds the client, job registry, run options and
-- `struct` **RunOpts**` { num_workers: u32, poll_interval_sec: u32, queues: Option<Vec<String>>, reaper: Option<ReaperConfig>, process: WorkerProcessConfig, shutdown_timeout: Duration }`
-- `fn` **cancel_jobs_by_name**`(client: &RedisPool, job_name: &str) -> Result<()>` — Cancels jobs with the specified name in the Redis queue
+- `struct` **RunOpts**` { num_workers: u32, poll_interval_sec: u32, queues: Option<Vec<String>>, reaper: Option<ReaperConfig>, retention: RedisRetentionConfig, process: WorkerProcessConfig, shutdown_timeout: Duration }`
+- `fn` **cancel_jobs_by_name**`(client: &RedisPool, job_name: &str, keep: &RedisRetentionConfig) -> Result<()>` — Cancels jobs with the specified name in the Redis queue
 - `fn` **clear**`(client: &RedisPool) -> Result<()>` — Clear tasks
 - `fn` **clear_by_status**`(client: &RedisPool, status: Vec<JobStatus>) -> Result<()>` — Clears jobs based on their status from the Redis queue
 - `fn` **clear_jobs_older_than**`(client: &RedisPool, age_days: i64, status: Option<&Vec<JobStatus>>) -> Result<()>` — Clears jobs older than the specified number of days from the Redis queue
 - `fn` **create_provider**`(qcfg: &RedisQueueConfig, shutdown_timeout: Duration) -> Result<Queue>` — Create this provider. `shutdown_timeout` is how long running jobs may take to
 - `fn` **enqueue**`(client: &RedisPool, class: String, queue: Option<String>, args: impl Trait, tags: Option<Vec<String>>, priority: Option<i32>) -> Result<JobId>` — Add a task
 - `fn` **enqueue_batch**`(client: &RedisPool, class: String, queue: Option<String>, jobs: Vec<(Value, Option<i32>)>, tags: Option<Vec<String>>) -> Result<Vec<JobId>>` — Enqueue multiple jobs in a single atomic pipeline operation
+- `fn` **expire_finished**`(client: &RedisPool, keep: &RedisRetentionConfig) -> Result<()>` — Has the finished jobs that are kept for good expire as `keep` says: 1.x stored them
 - `fn` **get_jobs**`(client: &RedisPool, status: Option<&Vec<JobStatus>>, age_days: Option<i64>) -> Result<Vec<Job>>` — Retrieves a list of jobs, optionally filtered by `status` and age
 - `fn` **get_queues**`(config_queues: &Option<Vec<String>>) -> Vec<String>`
 - `fn` **ping**`(client: &RedisPool) -> Result<()>` — Ping system
-- `fn` **requeue**`(client: &RedisPool, age_minutes: &i64) -> Result<()>` — Requeues failed or stalled jobs that are older than a specified number of minutes
+- `fn` **requeue**`(client: &RedisPool, age_minutes: &i64) -> Result<()>` — Puts jobs back in their queue that a worker took more than `age_minutes` ago,
 - `fn` **retry_failed**`(client: &RedisPool, id: Option<&str>) -> Result<u64>` — Moves failed jobs back onto their queue, returning how many moved
 
 ### `JobRegistry`
@@ -593,10 +599,11 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **handlers**`(self: &Self) -> &Arc<HashMap<String, JobHandler>>` — Returns a reference to the job handlers
 - `fn` **insert_handler**`(self: &mut Self, name: String, handler: JobHandler) -> Result<()>` — Inserts a pre-erased job handler under `name` (see
 - `fn` **new**`() -> Self` — Creates a new [`JobRegistry`]
+- `fn` **report_failures_to**`(self: &mut Self, errors: ErrorReporter)` — Sets where failed jobs are reported
 - `fn` **run**`(self: &Self, client: &RedisPool, opts: &RunOpts, token: &CancellationToken, tags: &[String], process: Option<&Receiver<Option<String>>>) -> Vec<JoinHandle<()>>` — Runs the job handlers with the provided number of workers
 ## `bgworker::sqlt` (needs feature `sqlite`)
 
-- `struct` **SqliteDriver** — [`Driver`] implementation delegating to the `SQLite`-specific
+- `struct` **SqliteDriver** — `Driver` implementation delegating to the `SQLite`-specific
 - `struct` **SqliteQueue**` { pool: SqlitePool, registry: Arc<Mutex<JobRegistry>>, run_opts: RunOpts, token: CancellationToken }` — The `SQLite` [`QueueProvider`]
 - `fn` **apply_retention**`(pool: &SqlitePool, config: &RetentionConfig) -> Result<u64>` — Runs one retention sweep: deletes finished jobs older than the ages in
 - `fn` **cancel_jobs_by_name**`(pool: &SqlitePool, name: &str) -> Result<()>` — Cancels jobs in the `sqlt_loco_queue` table by their name
@@ -634,10 +641,17 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `RunDbCommand`
 
-- `variant` **Down** — Run one or more down migrations
+- `variant` **AbortIfPendingMigrations** — Fail when a migration is pending (Rails `db:abort_if_pending_migrations`)
+- `variant` **Down** — Roll back the last `n` migrations. `None` is one, and is refused right after a
 - `variant` **FixturesLoad** — Replace the rows of every table that has a fixture file in the folder (Rails
+- `variant` **Forward** — Apply the next `n` migrations (Rails `db:forward`)
 - `variant` **Migrate** — Apply pending migrations
+- `variant` **MigrateDown** — Roll back one migration (Rails `db:migrate:down VERSION=x`)
+- `variant` **MigrateReset** — Drop all tables and reapply all migrations, without seeds (Rails `db:migrate:reset`)
+- `variant` **MigrateTo** — Migrate up or down to a version (Rails `db:migrate VERSION=x`)
+- `variant` **MigrateUp** — Apply one migration (Rails `db:migrate:up VERSION=x`)
 - `variant` **MigrationsImport** — Record in `schema_migrations` the migrations Loco 1.x applied, or only print them
+- `variant` **MigrationsRepair** (needs feature `postgres` or `sqlite`) — Clear the migration that stopped half way. Without a mark, only when nothing it did is
 - `variant` **Prepare** — Load the schema (or migrate) and seed an empty database; migrate one that has
 - `variant` **Redo** — Roll back the last `n` migrations and apply them again
 - `variant` **Reset** — Drop all tables, reapply all migrations and seed (Rails `db:reset`)
@@ -646,6 +660,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Seed** — Seed database
 - `variant` **Status** — Check the status of all migrations
 - `variant` **Truncate** — Truncate tables, by executing the implementation in [`Hooks::truncate`]
+- `variant` **Version** — Print the version of the last applied migration (Rails `db:version`)
 
 ### `StartMode`
 
@@ -760,6 +775,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `struct` **Audit** — A production write that was allowed. It must be recorded before it runs
 - `enum` **DeploymentKind**
+- `type` **Main** — The future of [`main`], boxed: what an app's own `app::main` returns
 - `struct` **Reply**` { json: Value, text: String }` — What a command reports on success: the JSON fields printed under
 - `enum` **RoutesFormat** — How `cargo loco routes` prints
 - `fn` **format_templates_as_tree**`(paths: Vec<PathBuf>) -> String`
@@ -795,8 +811,10 @@ Inherent methods and trait methods are listed under their type; trait
 - `enum` **OutputFormat** — What a command prints on stdout
 - `fn` **emit**`(format: OutputFormat, value: &T, text: &str) -> ExitCode` — Prints a success in `format`: the JSON object from [`success_json`], or
 - `fn` **emit_error**`(format: OutputFormat, err: &CliError) -> ExitCode` — Prints a failure in `format`: the JSON object on stdout, or the message
-- `fn` **is_interactive**`(yes: bool) -> bool` — Whether a command may prompt: only when `--yes` was not given and both
+- `fn` **is_interactive**`(yes: bool) -> bool` — Whether a command may prompt: only when neither `--yes` nor `--json` was
 - `fn` **json_mode**`() -> bool` — Whether the command runs under `--json`
+- `fn` **print_line**`(line: &str)` — Prints a command's result on stdout. A reader that has gone away
+- `fn` **release_stdout** (needs feature `console`)`()` — Undoes `claim_stdout`, for a program that takes this one's place
 - `fn` **said**`() -> Vec<String>` — The lines `say!` has printed so far
 - `fn` **say_args**`(args: Arguments)` — Human-readable progress or tables a command prints while it works:
 - `fn` **set_json_mode**`(json: bool)` — Called once by the CLI entry point: under `--json`, `say!` writes to
@@ -833,7 +851,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `const` **SPECS** — Every command's spec
 - `struct` **Spec**` { path: &str, fields: &[(&str, &str)], streaming: bool, interactive: bool, non_interactive: Option<&str>, mutates: bool }` — What one command promises
-- `fn` **document**`(root: &Command, version: &str) -> Value` — The document `help --json` prints
+- `fn` **document**`(root: &Command, version: &str, of: &str) -> Value` — The document `help --json` prints: of the command `of` and those under it,
 - `fn` **error_schema**`() -> Value` — The failure object every command prints under `--json`
 - `fn` **exit_codes**`() -> [ExitCode; 5]` — The exit codes, for the contract test
 - `fn` **find**`(path: &str) -> Option<&Spec>` — The spec of a command path, an exact entry before a `family *` one
@@ -848,7 +866,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **freeze**`(self: &Self)` — Stops the clock at the current time (Rails: `freeze_time`). A frozen
 - `fn` **instant**`(self: &Self) -> Instant` — A monotonic instant on this clock, for measuring TTLs. While the clock
 - `fn` **now**`(self: &Self) -> DateTime<Utc>` — The current time on this clock
-- `fn` **scope**`(self: &Self, future: F) -> F::Output` — Runs `future` with this clock as the one [`now`] reads
+- `fn` **scope**`(self: &Self, future: F) -> impl Trait` — Runs `future` with this clock as the one [`now`] reads
 - `fn` **system**`() -> Self` — The system clock
 - `fn` **timestamp**`(self: &Self) -> i64` — The current time on this clock, as Unix seconds
 - `fn` **travel**`(self: &Self, by: Duration)` — Moves the clock by `by` (negative goes back) and stops it there
@@ -863,7 +881,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `enum` **CacheConfig** — Cache configurations for the application
 - `struct` **Config**` { logger: Logger, server: Server, database: Database, cache: CacheConfig, storage: StorageConfig, queue: Option<QueueConfig>, auth: Option<Auth>, workers: Workers, mailer: Option<Mailer>, notifications: Option<Notifications>, webhooks: BTreeMap<String, Webhook>, initializers: Option<Initializers>, settings: Option<Value>, scheduler: Option<Config>, shutdown_timeout: u64, errors: Errors }` — Main application configuration structure
 - `const` **DEV_SESSION_SECRET** — The secret every signed cookie is keyed off when `auth.session.secret` is
-- `struct` **Database**` { uri: String, replica_uri: Option<String>, enable_logging: bool, min_connections: u32, max_connections: u32, connect_timeout: u64, idle_timeout: u64, acquire_timeout: Option<u64>, auto_migrate: bool, dangerously_truncate: bool, dangerously_recreate: bool, run_on_start: Option<String>, sqlite: SqliteConfig, strict_loading_by_default: bool, query_log_tags: bool }` — Database configuration
+- `struct` **Database**` { uri: String, replica_uri: Option<String>, enable_logging: bool, min_connections: u32, max_connections: u32, connect_timeout: u64, idle_timeout: u64, acquire_timeout: Option<u64>, client_timeout: Option<u64>, auto_migrate: bool, dangerously_truncate: bool, dangerously_recreate: bool, run_on_start: Option<String>, sqlite: SqliteConfig, strict_loading_by_default: bool, query_log_tags: bool, query_log_request_id: bool }` — Database configuration
 - `struct` **DatabaseCacheConfig** (needs feature `postgres` or `sqlite`)` { sweep_every: u64, sweep_batch: u64 }` — Settings of the database cache (`cache.kind: Database`). Both fields have
 - `struct` **EmailNotifications**` { to: Vec<String>, from: Option<String> }` — Default email destination
 - `struct` **Errors**` { validation_response: ValidationResponse, pages: bool, debug_page: Option<bool>, sinks: Vec<String> }` — How errors are turned into responses
@@ -886,18 +904,19 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **OAuthProviderConfig**` { strategy: Option<OAuthStrategy>, client_id: String, client_secret: String, scopes: Option<Vec<String>>, base_url: Option<String>, api_url: Option<String>, authorize_url: Option<String>, token_url: Option<String>, userinfo_url: Option<String>, emails_url: Option<String>, redirect_uri: Option<String>, authorize_params: BTreeMap<String, String>, pkce: Option<bool>, token_auth: Option<OAuthTokenAuth> }` — One OAuth provider. Every URL is overridable, for GitHub Enterprise,
 - `enum` **OAuthStrategy** — Which provider preset a configured provider uses
 - `enum` **OAuthTokenAuth** — How the client authenticates to the token endpoint
-- `struct` **PostgresQueueConfig**` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, process: WorkerProcessConfig, retention: Option<RetentionConfig> }`
+- `struct` **PostgresQueueConfig**` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, process: WorkerProcessConfig, retention: Option<RetentionConfig>, enable_listen_notify: bool }`
 - `enum` **QueueConfig**
 - `struct` **ReaperConfig**` { age_minutes: i64, interval_seconds: u64 }` — Configuration for an opt-in visibility-timeout reaper
 - `struct` **RedisCacheConfig**` { uri: String, max_size: u32 }`
-- `struct` **RedisQueueConfig**` { uri: String, dangerously_flush: bool, queues: Option<Vec<String>>, num_workers: u32, reaper: Option<ReaperConfig>, process: WorkerProcessConfig }`
+- `struct` **RedisQueueConfig**` { uri: String, dangerously_flush: bool, queues: Option<Vec<String>>, num_workers: u32, reaper: Option<ReaperConfig>, process: WorkerProcessConfig, retention: RedisRetentionConfig }`
+- `struct` **RedisRetentionConfig**` { completed_days: Option<u32>, cancelled_days: Option<u32>, failed_days: Option<u32> }` — How long the Redis queue keeps finished jobs
 - `struct` **RetentionConfig**` { completed_days: Option<i64>, cancelled_days: Option<i64>, failed_days: Option<i64>, interval_seconds: u64 }` — Configuration for opt-in retention of finished jobs
 - `struct` **Server**` { binding: String, port: i32, host: String, ident: Option<String>, hosts: Option<Vec<String>>, csp: Option<ContentSecurityPolicy>, timeouts: Timeouts, max_connections: Option<usize>, max_page_size: u64, middlewares: Config }` — Server configuration structure
 - `struct` **SessionConfig**` { secret: Option<String>, cookie_name: Option<String>, max_age: Option<u64>, secure: Option<bool>, sign_in_path: Option<String>, return_to_param: Option<String>, navigational_formats: Option<Vec<String>>, store: SessionStoreKind, ttl: Option<u64>, remember_for: Option<u64>, remember_cookie_name: Option<String>, redis_uri: Option<String> }` — Signed cookies and the cookie session, Rails' `secret_key_base` plus its
 - `enum` **SessionStoreKind** — Where [`SessionConfig::store`] keeps the session
 - `enum` **SignatureEncoding** — How the digest bytes are written in the header
 - `struct` **SlackNotifications**` { webhook_url: String }` — Default Slack destination
-- `struct` **SmtpMailer**` { enable: bool, host: String, port: u16, secure: bool, tls: Option<MailerTls>, auth: Option<MailerAuth>, hello_name: Option<String> }` — SMTP mailer configuration structure
+- `struct` **SmtpMailer**` { enable: bool, host: String, port: u16, secure: Option<bool>, tls: Option<MailerTls>, auth: Option<MailerAuth>, hello_name: Option<String> }` — SMTP mailer configuration structure
 - `struct` **SqliteConfig**` { pragmas: BTreeMap<String, String> }` — `SQLite` settings shared by the database and the `SQLite` queue
 - `struct` **SqliteQueueConfig** (needs feature `sqlite`)` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, process: WorkerProcessConfig, retention: Option<RetentionConfig>, pragmas: BTreeMap<String, String> }`
 - `enum` **StorageConfig** — Storage configuration for the application
@@ -908,7 +927,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `enum` **WebhookScheme** — The signature layouts `SignedWebhook` understands
 - `enum` **WorkerMode** — Worker mode configuration
 - `struct` **WorkerProcessConfig**` { heartbeat_interval_seconds: u64, alive_threshold_seconds: u64, max_recoveries: u32 }` — How a worker process shows it is alive, and what happens to its jobs when it
-- `struct` **Workers**` { mode: WorkerMode }` — Background worker configuration
+- `struct` **Workers**` { mode: WorkerMode, max_concurrent_jobs: Option<NonZeroUsize> }` — Background worker configuration
 - `fn` **db_connect_timeout**`() -> u64`
 - `fn` **db_idle_timeout**`() -> u64`
 - `fn` **db_max_conn**`() -> u32`
@@ -957,7 +976,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `variant` **Implicit** — Implicit TLS: the connection is encrypted from the first byte (SMTPS,
 - `variant` **None** — No transport security (cleartext). For local sinks like Mailpit only
-- `variant` **Starttls** — Opportunistic TLS: connect in cleartext, then upgrade with `STARTTLS`
+- `variant` **Starttls** — Connect in cleartext, then upgrade with `STARTTLS` (the SMTP submission
 
 ### `OAuthStrategy`
 
@@ -976,6 +995,10 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Redis** — Redis queue
 - `variant` **Sqlite** (needs feature `sqlite`) — Sqlite queue (requires `sqlite` feature)
 - `fn` **dangerously_flush**`(self: &Self) -> bool` — Whether this queue is configured to discard all jobs on startup,
+
+### `RedisRetentionConfig`
+
+- `fn` **seconds**`(self: &Self, status: &JobStatus) -> Option<u64>` — How many seconds a job that got `status` is kept; `None` for good
 
 ### `RetentionConfig`
 
@@ -999,7 +1022,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `SmtpMailer`
 
-- `fn` **tls_mode**`(self: &Self) -> MailerTls` — Resolve the effective TLS mode: explicit [`SmtpMailer::tls`] when set,
+- `fn` **tls_mode**`(self: &Self) -> MailerTls` — The TLS mode in use: [`SmtpMailer::tls`], else what
 
 ### `StorageConfig`
 
@@ -1059,6 +1082,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `variant` **Param** — The parameter must match the regex in full: `("id", r"\d+")`
 - `variant` **Request** — The request must pass the predicate (Rails' request lambda)
+- `variant` **Subdomain** — The request must be for this subdomain
 
 ### `Endpoint`
 
@@ -1146,6 +1170,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **shallow**`(self: &mut Self) -> &mut Self` — Draws nested resources' member routes at the top (`/comments/{id}`)
 - `fn` **show**`(self: &mut Self, handler: H) -> &mut Self where H: RouteHandler<T>` — `GET /posts/{id}`: shows one
 - `fn` **singular**`(name: &str) -> Self` — A singular resource named `name` (`"profile"`): one per user or per
+- `fn` **subdomain**`(self: &mut Self, name: impl Trait) -> &mut Self` — Requires every request to this resource to be for the subdomain `name`: Rails'
 - `fn` **update**`(self: &mut Self, handler: H) -> &mut Self where H: RouteHandler<T>` — `PATCH` and `PUT /posts/{id}`: changes one
 - `fn` **with**`(self: &mut Self, concern: F) -> &mut Self where F: FnOnce` — Applies a reusable set of routes: Rails' `concern`. The concern is a
 
@@ -1169,6 +1194,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **rate_limit**`(self: &mut Self, to: u32, within: Duration) -> &mut Self` — Answers `429` to the requests over `to` from one address in `within`:
 - `fn` **route_name**`(self: &Self) -> Option<&str>` — The name, scope prefixes included: `api_post`. Scope prefixes are
 - `fn` **source**`(self: &Self) -> &Location` — Where the route was drawn: the file and line of the drawing call
+- `fn` **subdomain**`(self: &mut Self, name: impl Trait) -> &mut Self` — Requires the request to be for the subdomain `name`: Rails'
 - `fn` **to_action**`(self: &Self) -> String` — The route as `controller#action` (`api/posts#show`), as Rails prints
 - `fn` **verbs**`(self: &Self) -> Verbs` — The verbs it answers
 
@@ -1227,6 +1253,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **resources**`(self: &mut Self, resources: impl Trait)` — Draws `resources` (see `resources!`): the
 - `fn` **root**`(self: &mut Self, handler: H) -> &mut Route where H: RouteHandler<T>` — `GET /` runs `handler`, named `root`: Rails' `root to:`. Inside a
 - `fn` **scope**`(self: &mut Self, path: &str, draw: F) where F: FnOnce` — Draws `draw` under `path`, names unchanged: Rails' `scope "/path"`
+- `fn` **subdomain**`(self: &mut Self, name: impl Trait) -> &mut Self` — Requires every request to the current scope to be for the subdomain `name`: Rails'
 
 ### `RouteTable`
 
@@ -1426,7 +1453,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `struct` **Config**` { compression: Option<Compression>, etag: Option<Etag>, limit_payload: Option<LimitPayload>, logger: Option<Config>, catch_panic: Option<CatchPanic>, timeout_request: Option<TimeOut>, cors: Option<Cors>, static_assets: Option<StaticAssets>, spa: Option<Spa>, secure_headers: Option<SecureHeader>, remote_ip: Option<RemoteIpMiddleware>, fallback: Option<Fallback>, request_id: Option<RequestId>, method_override: Option<Config>, respond_to: Option<Config>, forgery_protection: Option<ForgeryProtection> }` — Server middleware configuration structure
 - `trait` **MiddlewareLayer** — Trait representing the behavior of middleware components in the application
-- `struct` **MiddlewareStack** — The ordered middleware of an app, outermost first. See the
+- `struct` **MiddlewareStack** — The ordered middleware of an app, outermost first: Rails'
 - `fn` **build_stack**`(ctx: &AppContext) -> Result<MiddlewareStack>` — The stack `H` serves: [`default_stack`] edited by
 - `fn` **default_stack**`(ctx: &AppContext) -> MiddlewareStack` — The built-in middleware as a [`MiddlewareStack`], outermost first, each
 
@@ -1576,7 +1603,7 @@ Inherent methods and trait methods are listed under their type; trait
 ### `HostAuthorization`
 
 - `fn` **allowing**`(hosts: impl Trait) -> Self` — Allows exactly `hosts`, written as in `server.hosts`
-- `fn` **new**`(ctx: &AppContext) -> Self` — Allows the hosts in `server.hosts`; in production, without a list, the
+- `fn` **new**`(ctx: &AppContext) -> Self` — Allows the hosts in `server.hosts`. Without a list, production allows
 ## `controller::middleware::limit_payload`
 
 - `enum` **DefaultBodyLimitKind**
@@ -1595,6 +1622,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `struct` **Config**` { enable: bool }` — `server.middlewares.method_override`
 - `struct` **MethodOverride** — The `method_override` middleware
+- `struct` **Overridden** — Marks a request whose method is no longer the one it was routed by
 
 ### `MethodOverride`
 
@@ -1631,7 +1659,7 @@ Inherent methods and trait methods are listed under their type; trait
 ## `controller::middleware::secure_headers`
 
 - `struct` **SecureHeader**` { enable: bool, preset: String, overrides: Option<BTreeMap<String, String>> }` — Sets a predefined or custom set of secure headers
-- `struct` **SecureHeaders** — The [`SecureHeaders`] layer which wraps around the service and injects
+- `struct` **SecureHeaders**
 - `struct` **SecureHeadersMiddleware** — The secure headers middleware
 
 ### `SecureHeaders`
@@ -1647,7 +1675,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `struct` **EmbeddedAssets**
 - `struct` **FolderConfig**` { uri: String, path: PathBuf }`
-- `struct` **StaticAssets**` { enable: bool, must_exist: bool, folder: FolderConfig, fallback: PathBuf, precompressed: bool }` — Static asset middleware configuration
+- `struct` **StaticAssets**` { enable: bool, must_exist: bool, folder: FolderConfig, fallback: PathBuf, precompressed: bool, cache_control: Option<String> }` — Static asset middleware configuration
 - `fn` **get_embedded_static_assets**`() -> HashMap<String, &[u8]>`
 ## `controller::middleware::timeout`
 
@@ -1678,6 +1706,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `trait` **RouteHandler** — What a route runs: an axum handler over [`AppContext`]. Every handler is one; the trait is
 - `struct` **RouteReport** — The rows to print
 - `struct` **RouteRow**` { prefix: String, verb: String, uri: String, action: String, source: String, layers: Vec<String>, constraints: Vec<String>, kind: String }` — One printed route
+- `fn` **subdomain**`(parts: &Parts, tld_length: usize) -> String` — The subdomain of the host a request is for: `admin` for `admin.example.com`
 
 ### `Recognized`
 
@@ -1695,7 +1724,6 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **of**`(table: &RouteTable) -> Self` — The report of a route table
 - `fn` **rows**`(self: &Self) -> &[RouteRow]` — The rows
 - `fn` **table**`(self: &Self) -> String` — Rails' table. A prefix that repeats the row above is left blank, as
-- `fn` **with_unlisted**`(self: Self, notes: impl Trait) -> Self` — Notes routes the table cannot see, those an app adds to the raw
 
 ### `RouteRow`
 
@@ -1769,7 +1797,7 @@ Inherent methods and trait methods are listed under their type; trait
 ## `controller::views::engine_embedded` (needs feature `embedded-assets`)
 
 - `static` **DEFAULT_ASSET_FOLDER**
-- `struct` **TeraView**` { tera: Tera, default_context: Context }`
+- `struct` **TeraView**` { tera: Arc<Tera>, default_context: Context }`
 - `fn` **get_embedded_templates**`() -> HashMap<String, &str>`
 
 ### `TeraView`
@@ -1791,7 +1819,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **ordinal**`(number: i64) -> &str` — The suffix [`ordinalize`] adds: `"st"`, `"nd"`, `"rd"` or `"th"`
 - `fn` **ordinalize**`(number: i64) -> String` — A number as an ordinal: `"1st"`, `"2nd"`, `"11th"`, `"23rd"`, `"-1st"`
 - `fn` **pluralize**`(count: impl Trait, singular: &str, plural: Option<&str>) -> String` — `count` followed by `singular` or its plural: `"1 person"`, `"2 people"`
-- `fn` **pluralize_word**`(word: &str) -> String` — The plural of an English noun, using the same inflector Loco uses for
+- `fn` **pluralize_word**`(word: &str) -> String` — The plural of an English noun, by the rules of Rails that also name the
 - `fn` **time_ago_in_words**`(from: impl Trait, include_seconds: bool) -> String` — Distance between `from` and now, in words: `"3 days"`, `"about 1 hour"`
 - `fn` **to_sentence**`(words: &[S]) -> String` — Joins words into a sentence: `"a"`, `"a and b"`, `"a, b, and c"`
 - `fn` **to_sentence_with**`(words: &[S], connectors: &SentenceConnectors) -> String` — [`to_sentence`] with custom connectors
@@ -1848,7 +1876,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **load**`(self: &Self) -> Result<Credentials>` — Loads the decrypted credentials; empty when there is no file
 - `fn` **new**`(config_folder: &Path, env: &str) -> Self` — The paths for `env` under `config_folder`
 - `fn` **read_key**`(self: &Self) -> Result<Option<[u8; 32]>>` — Reads the key: `LOCO_MASTER_KEY`, else the key file. `None` when
-- `fn` **write**`(self: &Self, yaml: &str) -> Result<()>` — Encrypts `yaml` and writes the file, creating the folder
+- `fn` **write**`(self: &Self, yaml: &str) -> Result<()>` — Encrypts `yaml` and writes the file, creating the folder. The file gets
 
 ### `Credentials`
 
@@ -1861,15 +1889,18 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **load_json_file_sync**`(path: &str) -> Result<T>` — Load a data JSON file synchronously
 ## `db` (needs feature `postgres` or `sqlite`)
 
+- `struct` **MigrationFailed**` { version: i64, name: String, direction: Direction, stopped: bool, hint: Option<String>, source: Box<Error> }` — A migration failed: which one, what is left of it, and why (`source`)
 - `struct` **MultiDb**` { db: HashMap<String, Db> }` — Several named databases, opened from a `name: database-config` map (the
 - `struct` **OrmClock** — `ctx.clock` as the ORM's clock, so `created_at`/`updated_at` and `db.now()` follow
+- `struct` **SelectDatabase** — Runs a `GET` or `HEAD` request on the read replica (`database.replica_uri`)
 - `fn` **check_imported**`(db: &Db) -> Result<()>` — Refuse a database Loco 1.x migrated whose records `cargo loco db migrations import` has not
 - `fn` **connect**`(config: &Database, clock: &Clock) -> Result<Db>` — Open the pool described by `config`, with the app's clock
 - `fn` **converge**`(ctx: &AppContext, config: &Database) -> Result<()>` — Boot-time convergence, with the config switches Loco has always had
 - `fn` **create**`(db_uri: &str) -> Result<()>` — `CREATE DATABASE` for the URI's database on PostgreSQL (through the `postgres` admin
-- `fn` **create_if_missing**`(db_uri: &str) -> Result<Option<String>>` — Create the database unless it is there (`db prepare`): Rails' `Created database
+- `fn` **create_if_missing**`(db_uri: &str) -> Result<Option<String>>` — Create the database unless it is there (`db prepare`)
 - `fn` **down**`(db: &Db, steps: u32) -> Result<()>` — Roll back the last `steps` migrations
-- `fn` **drop**`(db_uri: &str, environment: &Environment) -> Result<String>` — Drop the database (Rails `db:drop`): `Dropped database 'name'`. Refused in production,
+- `fn` **drop**`(db_uri: &str, environment: &Environment) -> Result<String>` — Drop the database (Rails `db:drop`): `Dropped database 'name'`
+- `fn` **dump**`(db: &Db, path: &Path) -> Result<()> where M: Model + DeserializeOwned` — Write every row of `M` to a YAML file, which `seed` loads back unchanged
 - `fn` **dump_schema**`(db: &Db) -> Result<SchemaDump>` — The live schema, to write as loco-orm migration source with
 - `fn` **extract_db_name**`(conn_str: &str) -> Result<&str>` — The database name of a connection string (`postgres://u:p@host/name?x=y` → `name`)
 - `fn` **load_fixtures**`(db: &Db, dir: &Path) -> Result<usize>` — Load the fixture folder `dir` (`tests/fixtures/<table>.yml`, Rails' fixture files) in
@@ -1878,16 +1909,23 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **redo**`(db: &Db, steps: u32) -> Result<()>` — Roll back the last `steps` migrations and apply them again
 - `fn` **refuse_in_production**`(environment: &Environment, command: &str) -> Result<()>` — Rails' protected environments: a command that destroys data does not run in production
 - `fn` **reset**`(db: &Db) -> Result<()>` — Drop every table, then apply every migration
-- `fn` **seed**`(db: &Db, path: &Path) -> Result<()> where M: Writable + Keyed + DeserializeOwned + NewRow<M>, M::Key: KeyType, M::Key::Raw: Into<i64>, Db: Writes<M>, Current: Writes<M>` — Load a YAML fixture (a list of rows) into `M`
+- `fn` **seed**`(db: &Db, path: &Path) -> Result<()> where M: Writable + DeserializeOwned + NewRow<M>, Db: Writes<M>, Current: Writes<M>` — Load a YAML file (a list of rows) into `M`; [`dump`] writes one
 - `fn` **status**`(db: &Db) -> Result<Vec<Status>>` — Every migration in the code or the database, in version order
 - `fn` **status_table**`(db: &Db) -> Result<String>` — The table `cargo loco db status` prints: `Migrator::status_table`
 - `fn` **truncate**`(db: &Db) -> Result<u64> where Db: Writes<M>, Current: Writes<M>` — Delete every row of `M` with one `DELETE` (no hooks, no callbacks) and say how many
+- `fn` **unapplied_migrations**`(db: &Db) -> Result<Option<String>>` — The migrations of the code that `db` does not have, or has half of: one sentence that names
 - `fn` **unconverted_values**`(db: &Db) -> Result<Option<String>>` — What to tell about values Loco 1.x wrote to a `SQLite` database in a form this version reads or
 
 ### `MultiDb`
 
 - `fn` **get**`(self: &Self, name: &str) -> Result<&Db>` — The database called `name`
 - `fn` **new**`(dbs_config: HashMap<String, Database>) -> Result<Self>` — Open every database in `dbs_config`, on the system clock
+
+### `SelectDatabase`
+
+- `fn` **around**`(self: Self, router: Router, ctx: &AppContext) -> Router` — `router`, with every request to it on the database it selects
+- `fn` **new**`(delay: Duration) -> Self` — Reads go to the replica from `delay` after the last write
+- `fn` **reading_when**`(self: Self, reads: impl Trait) -> Self` — Decides otherwise which requests only read (Rails'
 ## `db::encryption` (needs feature `postgres` or `sqlite`)
 
 - `trait` **KeySource** — Where the encryption keys come from
@@ -1927,10 +1965,10 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **check_db** (needs feature `postgres` or `sqlite`)`(config: &Database) -> Check` — Checks the database connection
 - `fn` **check_deps**`() -> Result<Check>` — Checks "blessed" / major dependencies in a Loco app Cargo.toml, and
 - `fn` **check_dotenv**`(dir: &Path, production: bool) -> Check` — Reports which `.env*` files config rendering read, and warns when `.env`
-- `fn` **check_linker**`() -> Option<Check>` — Warns when the toolchain's default linker is slow. See [`linker_advice`]
+- `fn` **check_linker**`() -> Option<Check>` — Warns when the toolchain's default linker is slow. See `linker_advice`
 - `fn` **check_production_safety**`(config: &Config) -> Check` — Flags configuration that is fine in development and harmful in production
 - `fn` **check_published_loco_version**`() -> Result<Check>` — Check for the latest Loco version
-- `fn` **check_queue**`(config: &Config) -> Check` — Checks the Redis connection
+- `fn` **check_queue**`(config: &Config) -> Check` — Checks the queue's connection
 - `fn` **check_routes**`() -> Check` — The boot-time route check, without booting: every conflict the router
 - `fn` **check_schema** (needs feature `postgres` or `sqlite`)`(db: &Db) -> Check` — Compares each model of `Hooks::models` with its table
 - `fn` **check_spawn**`(root: &Path) -> Check` — Finds each bare `tokio::spawn` whose future reaches the ORM
@@ -1956,10 +1994,13 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Dotenv** — Which `.env*` files fed config rendering, and whether they are safe
 - `variant` **Initializer**
 - `variant` **Linker** — A toolchain that links slowly on this platform
+- `variant` **Migrations** — Migrations of the code that the database does not have
 - `variant` **ProductionSafety** — Settings that are safe in development and dangerous in production
 - `variant` **PublishedLocoVersion**
 - `variant` **Queue**
+- `variant` **Rights** — Tables of the models that the database user may not read or write
 - `variant` **Routes** — Route conflicts (which stop the boot) and suspicious routes
+- `variant` **Scheduler** — Scheduled jobs that keep the scheduler from starting
 - `variant` **Schema** — Models whose table lacks a column, or takes `NULL` where the field is
 - `variant` **Spawn** — A bare `tokio::spawn` whose future reaches the ORM
 - `variant` **Unscoped** — ORM statements on a path with no database scope: a thread, a
@@ -2024,6 +2065,8 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Message**
 - `variant` **MissingEnvVars** — A config file uses `get_env` for variables that are not set and have
 - `variant` **Model** (needs feature `postgres` or `sqlite`)
+- `variant` **Multipart** — A multipart form that cannot be read; one over the body limit is `413`
+- `variant` **NeedsConfirmation**
 - `variant` **NotFound**
 - `variant` **Orm** (needs feature `postgres` or `sqlite`) — A loco-orm error. Maps to a status in the response (`NotFound` 404,
 - `variant` **ParseAddress** (needs feature `mailer`)
@@ -2154,6 +2197,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **add**`(name: &str)` — Adds `name` to the filter, as Rails does for an `encrypts` column
 - `fn` **current**`() -> Arc<ParameterFilter>` — The filter log lines go through now
 - `fn` **install**`(parameters: Option<&[String]>)` — Makes `parameters` (`logger.filter_parameters`), or the defaults, the
+- `fn` **with_current**`(f: impl Trait) -> R` — Runs `f` with [`current`]'s filter
 
 ### `Filtered<W>`
 
@@ -2172,7 +2216,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `const` **DEFAULT_FROM_SENDER**
 - `const` **DEFAULT_MAILER_PRIORITY** — Default background-queue priority used when enqueuing mailer jobs. Higher
 - `struct` **DeliverMailJob** — The job behind `deliver_later`: sends one rendered mail. The framework
-- `struct` **Deliveries** (needs feature `testing`)` { count: usize, messages: Vec<String> }` — The mails sent so far under the test transport, as Rails'
+- `struct` **Deliveries**` { count: usize, messages: Vec<String> }` — The mails sent so far under the test transport, as Rails'
 - `struct` **Email**` { from: Option<String>, to: String, reply_to: Option<String>, subject: String, text: String, html: String, bcc: Option<String>, cc: Option<String>, headers: Option<EmailHeaders> }` — The structure representing an email details
 - `struct` **EmailHeaders**` { references: Option<String>, in_reply_to: Option<String>, message_id: Option<String> }`
 - `struct` **EmailSender**` { transport: EmailTransport }` — A structure representing the email sender, encapsulating the chosen
@@ -2189,7 +2233,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `EmailSender`
 
-- `fn` **deliveries** (needs feature `testing`)`(self: &Self) -> Deliveries`
+- `fn` **deliveries**`(self: &Self) -> Deliveries`
 - `fn` **is_configured**`(self: &Self) -> bool` — Whether a transport is set up
 - `fn` **mail**`(self: &Self, email: &Email) -> Result<()>` — Sends an email using the configured transport method
 - `fn` **mail_multi**`(self: &Self, email: &MultiEmail) -> Result<()>` — Sends an email with multiple recipients using the configured transport
@@ -2299,7 +2343,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **BlockedAddress** — The error for a refused destination. Its message names the host, never
 - `struct` **GuardedResolver** (needs feature `notifications` or `oauth`) — A DNS resolver that keeps only the addresses an [`OutboundGuard`]
 - `struct` **OutboundGuard**` { allow_private: bool, allow: Vec<String> }` — Which outbound addresses are allowed
-- `enum` **RefusedUrl** — Why [`OutboundGuard::check_url`] refused a URL
+- `enum` **RefusedUrl** — Why `OutboundGuard::check_url` refused a URL
 - `fn` **is_blocked** (needs feature `notifications` or `oauth`)`(err: &Error) -> bool` — Whether a reqwest error was caused by the guard refusing an address
 - `fn` **is_public**`(ip: IpAddr) -> bool` — Whether `ip` is a publicly routable address
 
@@ -2370,7 +2414,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **channels**`(self: &Self, ctx: &AppContext) -> Vec<Channel>` — Where to deliver it. Decided per notification, so it can depend on
 - `fn` **deliver_later**`(self: &Self, ctx: &AppContext) -> Pin<Box<dyn Future + Send>>` — Delivers to every channel in the background, through the
 - `fn` **deliver_now**`(self: &Self, ctx: &AppContext) -> Pin<Box<dyn Future + Send>>` — Delivers to every channel now, in this task, bypassing the queue and
-- `fn` **deliveries**`(self: &Self, ctx: &AppContext) -> Result<(Vec<Delivery>, usize)>` — Renders one [`Delivery`] per deliverable channel
+- `fn` **deliveries**`(self: &Self, ctx: &AppContext) -> Result<(Vec<Delivery>, usize)>` — Renders one [`Delivery`] per deliverable channel, and counts the
 - `fn` **email** (needs feature `mailer`)`(self: &Self, message: &Message) -> Result<EmailContent>` — The email's parts. Defaults to [`EmailContent::from_message`]; use
 - `fn` **event**`() -> String` — The event name sent to webhooks (`X-Loco-Event`). Defaults to the
 - `fn` **message**`(self: &Self) -> Message` — The notification's content
@@ -2470,9 +2514,11 @@ Inherent methods and trait methods are listed under their type; trait
 ### `Scheduler`
 
 - `fn` **by_spec**`(self: Self, include_jobs: &Spec) -> Self` — Filters the scheduler's jobs based on the provided specification
+- `fn` **check_schedules**`(self: &Self) -> Result<()>` — Whether [`Self::run`] would start: it does not with a schedule that
 - `fn` **from_config**`(config: &Path, environment: &Environment) -> Result<Self>` — Creates a new scheduler instance from the given configuration file
 - `fn` **new**`(data: &Config, environment: &Environment) -> Result<Self>` — Creates a new scheduler instance from the provided configuration data
-- `fn` **run**`(self: Self) -> Result<()>` — Runs the scheduled jobs according to their cron expressions
+- `fn` **run**`(self: Self) -> Result<()>` — Runs the scheduled jobs according to their cron expressions, until
+- `fn` **shutdown_timeout**`(self: Self, limit: Duration) -> Self` — How long running jobs have to finish once the scheduler stops, 25
 ## `storage`
 
 - `struct` **Storage**` { stores: BTreeMap<String, Box<dyn StoreDriver>>, strategy: Box<dyn StorageStrategy> }`
@@ -2669,8 +2715,10 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `fn` **args**`(self: &Self) -> &[String]` — Every argument given after the task name, verbatim and in order
 - `fn` **cli_arg**`(self: &Self, key: &str) -> Result<&str>` — Retrieves the value associated with the given key from the `cli` list
+- `fn` **confirm**`(self: &Self, question: &str) -> Result<()>` — Asks `question` before a task does what cannot be undone, and returns
 - `fn` **from_args**`(args: Vec<String>) -> Self` — Create [`Vars`] from the raw tokens given after the task name
 - `fn` **from_cli_args**`(args: Vec<(String, String)>) -> Self` — Create [`Vars`] instance from cli arguments
+- `fn` **secret_arg**`(self: &Self, key: &str) -> Result<String>` — `cli_arg` for a secret: `password:-` reads it from the first line of standard input. The
 ## `testing::app` (needs feature `testing`)
 
 - `struct` **BootTest** — [`boot_test`]'s options; `.await` it to boot
@@ -2697,7 +2745,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **deliveries** (needs feature `mailer`)`(self: &Self) -> Deliveries` — The mails sent so far (Rails' `ActionMailer::Base.deliveries`)
 - `fn` **enqueued_jobs**`(self: &Self) -> Vec<EnqueuedJob>` — Every job queued since boot (or the last
 - `fn` **enqueued_jobs_of**`(self: &Self) -> Vec<EnqueuedJob>` — The queued jobs of `J`, oldest first
-- `fn` **fixture** (needs feature `postgres` or `sqlite`)`(self: &Self, label: &str) -> Result<M> where M: Keyed<Key = Id<M>>` — The `M` fixture labelled `label`, as this test sees it (Rails'
+- `fn` **fixture** (needs feature `postgres` or `sqlite`)`(self: &Self, label: &str) -> Result<R> where R: FixtureRecord, R::Model: Keyed<Key = Id<R::Model>>` — The fixture labelled `label`, as this test sees it (Rails'
 - `fn` **perform_enqueued_jobs**`(self: &Self) -> Result<usize>` — Runs the jobs waiting on the queue, and the jobs they queue in turn,
 - `fn` **performed_jobs**`(self: &Self) -> Vec<EnqueuedJob>` — Every job run so far, oldest first
 - `fn` **run_task**`(self: &Self, name: &str, vars: &[(&str, &str)]) -> Result<()>` — Runs the task `name` with `vars` (`[("dry_run", "true")]`) as
@@ -2747,10 +2795,10 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **RequestConfigBuilder** — Builder pattern for constructing [`RequestConfig`] instances
 - `const` **TEST_BINDING_SERVER** — The hostname to which the test server binds
 - `const` **TEST_PORT_SERVER** — The port on which the test server will run
-- `fn` **get_available_port**`() -> i32` — Returns a unique port number. Usually increments by 1 starting from 59126
+- `fn` **get_available_port**`() -> i32` — Returns a port number that no other call and no other process gets while this process runs
 - `fn` **get_base_url_port**`(port: i32) -> String` — Constructs and returns the base URL used for the test server
 - `fn` **request**`(callback: F) where F: FnOnce, Fut: Future<Output = ()>` — Boots the app with `boot_test` and calls `callback`
-- `fn` **request_with_config**`(config: RequestConfig, callback: F) where F: FnOnce, Fut: Future<Output = ()>` — [`request`] with a custom [`RequestConfig`]
+- `fn` **request_with_config**`(config: RequestConfig, callback: F) where F: FnOnce, Fut: Future<Output = ()>` — `request` with a custom [`RequestConfig`]
 
 ### `RequestConfigBuilder`
 
@@ -2759,6 +2807,18 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **default_scheme**`(self: Self, scheme: S) -> Self` — Sets the default scheme to use for requests
 - `fn` **new**`() -> Self` — Creates a new [`RequestConfigBuilder`] with default values
 - `fn` **save_cookies**`(self: Self, save: bool) -> Self` — Sets whether cookies should be saved for future requests
+## `testing::response` (needs feature `testing`)
+
+- `enum` **Expected** — What [`assert_response`] expects: a kind of answer, or one status
+- `fn` **assert_response**`(response: &TestResponse, expected: impl Trait)` — Asserts the status of a response. Unlike `assert_status`, a failure shows
+
+### `Expected`
+
+- `variant` **Error** — Any `5xx`: Rails' `:error`
+- `variant` **Missing** — `404`: Rails' `:missing`
+- `variant` **Redirect** — Any `3xx`: Rails' `:redirect`
+- `variant` **Status** — This status
+- `variant` **Success** — Any `2xx`: Rails' `:success`
 ## `testing::routing` (needs feature `testing`)
 
 - `fn` **assert_generates**`(table: &RouteTable, path: &str, handler: H, params: [(&str, &str); N]) where H: RouteHandler<T>` — Asserts that `handler` filled with `params` builds `path`

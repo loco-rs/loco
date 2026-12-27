@@ -26,7 +26,7 @@ use super::{
 };
 use crate::ast::Statement;
 use crate::error::{Error, Result};
-use crate::exec::{Dialect, Erased, Executor, Primary};
+use crate::exec::{atomically, Dialect, Erased, Executor, Primary};
 use crate::migrate::reflect::{DbColumn, DbColumnType, DbForeignKey, Reflect};
 use crate::model::{ColumnInfo, Keyed, Model};
 use crate::render::quote::{ident, ident_list};
@@ -90,13 +90,17 @@ impl FixtureFolder {
             .collect()
     }
 
-    /// Empty every table of the folder, then write its rows, and return how many were written.
+    /// Empty every table of the folder, then write its rows, and return how many were written. One
+    /// transaction (a savepoint of an open one): a failed load leaves the tables as they were.
     ///
     /// # Errors
     /// A key that is neither a column nor a reference, a label the referenced file does not
     /// have, a value the column cannot take, or the database refusing a row.
     pub async fn load<E: Primary>(&self, db: &E) -> Result<usize> {
-        self.load_on(Erased::new(db)).await
+        atomically(Erased::new(db), async |tx| {
+            self.load_on(Erased::new(tx)).await
+        })
+        .await
     }
 
     #[boxed]
@@ -335,23 +339,9 @@ fn insert(
         names.push(key.name.clone());
         binds.push(key_bind(key, &row.label));
     }
-    for stamp in STAMPS {
-        if column(stamp).is_some() && !names.iter().any(|n| n == stamp) {
-            names.push(stamp.to_string());
-            binds.push(match column(stamp).map(|c| c.ty) {
-                Some(DbColumnType::Moment) => Bind::NaiveDateTime(now.naive_utc()),
-                _ => Bind::Timestamp(now),
-            });
-        }
-    }
+    add_stamps(columns, now, &mut names, &mut binds);
     let cols = ident_list(&names);
-    let marks = (1..=binds.len())
-        .map(|n| match dialect {
-            Dialect::Postgres => format!("${n}"),
-            Dialect::Sqlite => "?".to_string(),
-        })
-        .collect::<Vec<_>>()
-        .join(", ");
+    let (marks, bound) = marks(columns, &names, binds, dialect);
     let sql = if names.is_empty() {
         format!("INSERT INTO {} DEFAULT VALUES", ident(&set.table))
     } else {
@@ -360,7 +350,86 @@ fn insert(
             ident(&set.table)
         )
     };
-    Ok(Statement::new(sql, binds))
+    Ok(Statement::new(sql, bound))
+}
+
+/// Give `names` and `binds` the stamp columns the row leaves out, as Rails does.
+pub(super) fn add_stamps(
+    columns: &[DbColumn],
+    now: Timestamp,
+    names: &mut Vec<String>,
+    binds: &mut Vec<Bind>,
+) {
+    for stamp in STAMPS {
+        let Some(column) = columns.iter().find(|c| c.name == stamp) else {
+            continue;
+        };
+        if !names.iter().any(|n| n == stamp) {
+            names.push(stamp.to_string());
+            binds.push(match column.ty {
+                DbColumnType::Moment => Bind::NaiveDateTime(now.naive_utc()),
+                _ => Bind::Timestamp(now),
+            });
+        }
+    }
+}
+
+/// The `VALUES` list for `binds`, each under the cast its column needs, and what is bound.
+pub(super) fn marks(
+    columns: &[DbColumn],
+    names: &[String],
+    binds: Vec<Bind>,
+    dialect: Dialect,
+) -> (String, Vec<Bind>) {
+    let mut marks = Vec::with_capacity(binds.len());
+    let mut bound = Vec::with_capacity(binds.len());
+    for (name, bind) in names.iter().zip(binds) {
+        // A bound NULL has a type, which need not be the column's.
+        if matches!(bind, Bind::Null(_)) {
+            marks.push("NULL".to_owned());
+            continue;
+        }
+        let n = bound.len() + 1;
+        let column = columns.iter().find(|c| c.name == *name);
+        marks.push(match dialect {
+            Dialect::Postgres => match column.and_then(|c| cast_of(c, &bind)) {
+                Some(ty) => format!("CAST(${n} AS {ty})"),
+                None => format!("${n}"),
+            },
+            Dialect::Sqlite => "?".to_owned(),
+        });
+        bound.push(bind);
+    }
+    (marks.join(", "), bound)
+}
+
+/// The type a text has to be cast to before PostgreSQL stores it in `column`: Rails sends a quoted
+/// literal, which takes the type of its column, and a bound text is a text. `None` where it is
+/// stored as it is.
+///
+/// A cast cuts a value to the length it names and an `INSERT` refuses it, so the type goes
+/// without one: the column checks the length.
+fn cast_of(column: &DbColumn, bind: &Bind) -> Option<String> {
+    if column.ty != DbColumnType::Other
+        || !matches!(bind, Bind::Text(_) | Bind::Array(Element::Text, _))
+    {
+        return None;
+    }
+    let (ty, array) = match column.sql_type.strip_suffix("[]") {
+        Some(ty) => (ty, "[]"),
+        None => (column.sql_type.as_str(), ""),
+    };
+    // `interval(0)`, `time(3) with time zone`; a quoted name may hold a parenthesis of its own.
+    let ty = match (ty.ends_with('"'), ty.find('('), ty.find(')')) {
+        (false, Some(from), Some(to)) if from < to => format!("{}{}", &ty[..from], &ty[to + 1..]),
+        _ => ty.to_owned(),
+    };
+    match ty.as_str() {
+        "character" | "bpchar" => None,
+        // `bit` alone is `bit(1)`.
+        "bit" => Some(format!("bit varying{array}")),
+        _ => Some(format!("{ty}{array}")),
+    }
 }
 
 /// A key Rails fills from the label: an integer or a uuid.
@@ -401,7 +470,7 @@ const fn element(ty: DbColumnType) -> Element {
 }
 
 /// A live column as the typed binder sees one.
-const fn info(column: &DbColumn) -> ColumnInfo {
+pub(super) const fn info(column: &DbColumn) -> ColumnInfo {
     let logical = match column.ty {
         DbColumnType::Boolean => LogicalType::Bool,
         DbColumnType::SmallInt => LogicalType::SmallInt,

@@ -15,7 +15,7 @@ Generate a dedicated file:
 cargo loco generate scheduler
 ```
 
-This creates `config/scheduler.yaml`. Alternatively, add a `scheduler:` block directly to your environment YAML (`config/development.yaml`, etc.) — both forms use the same schema.
+This creates `config/scheduler.yaml`. Alternatively, add a `scheduler:` block directly to your environment YAML (`config/development.yaml`, etc.). The dedicated file has the same keys without `scheduler:` around them: `output` and `jobs` are at the top.
 
 ## 2. Define jobs
 
@@ -27,19 +27,19 @@ scheduler:
       shell: true # run `run` as a shell command (default: false = run a task)
       run: "echo loco >> ./scheduler.txt"
       schedule: run every 1 second # English syntax
-      output: silent # overrides the job-level default
+      output: silent # overrides the default above
       tags: ["base", "infra"]
 
     run_task:
-      run: "foo" # a registered task name
+      run: "user_report" # a registered task name
       schedule: "at 10:00 am"
       run_on_start: true # also run once when the scheduler starts
 
-    list_if_users:
-      run: "user_report"
+    vacuum:
+      run: "psql -c 'VACUUM ANALYZE'"
       shell: true
-      schedule: "* 2 * * * *" # cron syntax
-      tags: ["base", "users"]
+      schedule: "0 0 2 * * *" # cron syntax: at 2:00:00
+      tags: ["base", "db"]
 ```
 
 Each job entry has:
@@ -55,13 +55,13 @@ Each job entry has:
 
 ### Schedule syntax
 
-`schedule` accepts either form — Loco auto-detects cron syntax by checking whether the string starts with a digit or `*`; anything else is parsed as English via `english_to_cron`:
+`schedule` accepts either form — Loco auto-detects cron syntax by checking whether the string starts with a digit or `*`; anything else is parsed as English via `english_to_cron`. Both are in UTC:
 
-- English: `every 15 seconds`, `run every minute`, `fire every day at 4:00 pm`, `at 10:00 am`, `run at midnight on the 1st and 15th of the month`, `On Sunday at 12:00`, `7pm every Thursday`, `midnight on Tuesdays`
-- Cron (7 fields, **UTC**, includes seconds and year):
+- English: `every 15 seconds`, `run every minute`, `fire every day at 4:00 pm`, `at 10:00 am`, `run at midnight on the 1st and 15th of the month`, `On Sunday at 12:00`, `every Thursday at 7 pm`, `midnight on Tuesdays`. A phrase that starts with a digit, such as `7pm every Thursday`, is read as cron and refused.
+- Cron (**UTC**, starts with seconds, 6 fields and an optional year; a 5-field crontab line is refused):
 
   ```
-  sec   min   hour   day of month   month   day of week   year
+  sec   min   hour   day of month   month   day of week   [year]
   *     *     *      *              *       *             *
   ```
 
@@ -75,7 +75,9 @@ cargo loco scheduler --config config/scheduler.yaml --list
 LOCO_ENV=production cargo loco scheduler --list
 ```
 
-With `--json`, the list is `{"jobs": [..]}`: each job with its `name`, `run`, `shell`, `schedule`, `run_on_start`, `tags` and `output`.
+`--list` checks that the file can be read, that every task exists and that every schedule can be parsed. It fails and names the job otherwise, as starting the scheduler does. `cargo loco doctor` checks the same for the `scheduler:` block and `SCHEDULER_CONFIG`.
+
+With `--json`, the list is `{"ok": true, "jobs": [..]}`: each job with its `name`, `run`, `shell`, `schedule`, `run_on_start`, `tags` and `output`.
 
 ## 4. Run it
 

@@ -220,6 +220,7 @@ async fn deprecations(db: &Db, north: &Shop) -> Result<()> {
     db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Notify));
     north.related(Shop::items).all().on(db).await?;
     assert!(seen.lock().unwrap().is_empty());
+    let line = line!();
     north.related(Shop::old_items).all().on(db).await?;
     Shop::query().joins(Shop::old_items).count().on(db).await?;
     Shop::query().includes(Shop::old_items).all().on(db).await?;
@@ -234,8 +235,18 @@ async fn deprecations(db: &Db, north: &Shop) -> Result<()> {
     );
     assert_eq!(
         used[0].message(),
-        "The association Shop#old_items is deprecated, the method old_items was invoked"
+        format!(
+            "The association Shop#old_items is deprecated, the method old_items was invoked ({}:{})",
+            file!(),
+            line + 1
+        )
     );
+    // Each names the line that ran it.
+    let lines: Vec<_> = used
+        .iter()
+        .map(|u| u.location.map(|at| (at.file(), at.line())))
+        .collect();
+    assert_eq!(lines, [1, 2, 3].map(|n| Some((file!(), line + n))));
 
     db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Raise));
     let raised = north.related(Shop::old_items).all().on(db).await;

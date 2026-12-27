@@ -31,6 +31,32 @@ pub struct Note {
     pub deleted_at: Option<Timestamp>,
 }
 
+/// Attachments of models named as the generated code names its own, and of any attachment name.
+#[allow(dead_code)]
+mod any_name {
+    macro_rules! attached {
+        ($($module:ident $name:ident $word:ident)*) => {$(
+            mod $module {
+                #[crate::orm::model(crate = crate::orm, table_name = "att_users")]
+                #[has_one_attached($word)]
+                pub struct $name {
+                    pub id: crate::orm::Id<$name>,
+                }
+                #[crate::orm::model(crate = crate::orm, table_name = "att_users")]
+                #[has_many_attached($word)]
+                #[belongs_to(up: $name, optional)]
+                pub struct Other {
+                    pub id: crate::orm::Id<Other>,
+                }
+            }
+        )*};
+    }
+    attached! {
+        a A file b B record c Option name d Result db e Vec record_type f String blob g E value
+        h T ctx i Some error j Box storage k S attachment l Attachment files
+    }
+}
+
 /// The migration `cargo loco generate attachments` writes, plus the models'.
 struct Schema1;
 
@@ -374,6 +400,90 @@ async fn serving(ctx: AppContext) {
     );
 }
 
+/// Whoever has one of these URLs can read or write the file.
+#[test]
+fn the_log_hides_the_signed_part_of_every_path() {
+    let mut set = RouteSet::new();
+    routes(&mut set);
+    direct_upload_routes(&mut set);
+    let filter = crate::logger::filter::ParameterFilter::default();
+    let table = format!("{set:?}");
+    let params: Vec<&str> = table
+        .split('{')
+        .filter_map(|rest| rest.split_once('}'))
+        .map(|(name, _)| name)
+        .filter(|name| name.chars().all(|c| c.is_ascii_lowercase() || c == '_'))
+        .collect();
+    assert_eq!(params.len(), 4, "{table}");
+    for name in params {
+        assert!(name == "filename" || filter.matches(name), "{name}");
+    }
+}
+
+/// A browser takes the last type of a list, and runs a script for any of its
+/// old names, also when the answer is a download.
+async fn no_scripts(ctx: AppContext) {
+    let router = build_router::<App>(drawn_routes::<App>(), ctx.clone(), axum::Router::new())
+        .expect("router");
+    let owner = user("a").await;
+    for (declared, served, shown) in [
+        (
+            "application/pdf;x,text/html",
+            "application/octet-stream",
+            "attachment; ",
+        ),
+        (
+            "image/png;x,text/html",
+            "application/octet-stream",
+            "attachment; ",
+        ),
+        (
+            "text/plain;x,text/javascript",
+            "application/octet-stream",
+            "attachment; ",
+        ),
+        (
+            "application/ecmascript",
+            "application/octet-stream",
+            "attachment; ",
+        ),
+        (
+            "application/x-javascript",
+            "application/octet-stream",
+            "attachment; ",
+        ),
+        (
+            "Text/JScript; charset=utf-8",
+            "application/octet-stream",
+            "attachment; ",
+        ),
+        (
+            "text/javascript1.5",
+            "application/octet-stream",
+            "attachment; ",
+        ),
+        (
+            "text/livescript",
+            "application/octet-stream",
+            "attachment; ",
+        ),
+        ("Image/PNG; a=b", "image/png", "inline; "),
+        (
+            "text/plain; charset=utf-8",
+            "text/plain; charset=utf-8",
+            "attachment; ",
+        ),
+    ] {
+        let upload = Upload::new("a", "alert(1)").content_type(declared);
+        let blob = owner.avatar().attach(upload).await.unwrap();
+        let (status, headers, _) = send(&router, get(&blob.url(&ctx).unwrap())).await;
+        assert_eq!(status, StatusCode::OK, "{declared}");
+        assert_eq!(headers["content-type"], served, "{declared}");
+        let disposition = headers["content-disposition"].to_str().unwrap();
+        assert!(disposition.starts_with(shown), "{declared}: {disposition}");
+    }
+}
+
 async fn direct_upload(ctx: AppContext) {
     let router = build_router::<App>(drawn_routes::<App>(), ctx.clone(), axum::Router::new())
         .expect("router");
@@ -414,6 +524,17 @@ async fn direct_upload(ctx: AppContext) {
 
     owner.avatar().attach(signed_id).await.unwrap();
     assert_eq!(owner.avatar().download().await.unwrap().unwrap(), "hello");
+
+    // The storage service may serve the file itself, so it gets no list of types.
+    let mut listed = declare;
+    listed["blob"]["content_type"] = "image/png;x,text/html".into();
+    let post = axum::http::Request::post("/loco/storage/direct_uploads")
+        .header("content-type", "application/json")
+        .body(axum::body::Body::from(listed.to_string()))
+        .unwrap();
+    let (_, _, body) = send(&router, post).await;
+    let answer: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(answer["content_type"], "application/octet-stream");
 }
 
 /// `TestApp::scope` puts this app's storage in scope, not the last booted one.
@@ -526,6 +647,7 @@ on_both!(
     many_and_destroy,
     transactions_and_soft_delete,
     serving,
+    no_scripts,
     direct_upload,
     pinned_test_database
 );

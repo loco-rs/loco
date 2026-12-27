@@ -15,6 +15,8 @@ use testcontainers::{
 pub struct TestRedis {
     _container: Option<ContainerAsync<GenericImage>>,
     process: Option<std::process::Child>,
+    /// Keeps the port of the process; see [`held_port`].
+    _port: Option<tokio::net::TcpSocket>,
 }
 
 impl Drop for TestRedis {
@@ -67,16 +69,24 @@ pub async fn setup_redis_container() -> (String, TestRedis) {
     (redis_url, guard)
 }
 
+/// A free port, and on Linux the socket that keeps it: it never listens, the server started on
+/// the port can, and the kernel gives it to nobody else.
+fn held_port() -> (u16, Option<tokio::net::TcpSocket>) {
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_reuseaddr(true).unwrap();
+    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = socket.local_addr().unwrap().port();
+    // Elsewhere a second socket cannot use the port.
+    (port, cfg!(target_os = "linux").then_some(socket))
+}
+
 fn start_process(bin: &str) -> (String, TestRedis) {
     let bin = if bin.is_empty() || bin == "1" {
         "redis-server"
     } else {
         bin
     };
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .and_then(|l| l.local_addr())
-        .expect("Failed to find a free port")
-        .port();
+    let (port, held) = held_port();
     let child = std::process::Command::new(bin)
         .args(["--port", &port.to_string(), "--bind", "127.0.0.1"])
         .args(["--save", "", "--appendonly", "no"])
@@ -89,6 +99,7 @@ fn start_process(bin: &str) -> (String, TestRedis) {
         TestRedis {
             _container: None,
             process: Some(child),
+            _port: held,
         },
     )
 }
@@ -109,6 +120,7 @@ async fn start_container() -> (String, TestRedis) {
         TestRedis {
             _container: Some(container),
             process: None,
+            _port: None,
         },
     )
 }

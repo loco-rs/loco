@@ -26,7 +26,6 @@ macro_rules! topic {
         $(#[$m])*
         pub struct $name {
             pub id: Id<$name>,
-            #[column(max_len = 250)]
             pub title: Option<String>,
             pub author_name: Option<String>,
             pub author_email_address: Option<String>,
@@ -277,7 +276,7 @@ post! {
 post! {
     /// `SubAbstractStiPost < AbstractStiPost < Post`: `AbstractStiPost` is `abstract_class` with
     /// `self.base_class` of its own, so a polymorphic reference stores `SubAbstractStiPost`.
-    #[model(table_name = "posts", sti(column = type_, kinds = [WhichPost::SubAbstractStiPost], within = [Post]))]
+    #[model(table_name = "posts", sti(column = type_, kinds = [WhichPost::SubAbstractStiPost], within = [Post], base = Self))]
     #[has_many(taggings: Tagging, as = taggable)]
     SubAbstractStiPost, WhichPost
 }

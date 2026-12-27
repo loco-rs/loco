@@ -3,6 +3,8 @@
 //! `strftime` there (D956); the port compares the Postgres text, which is Rails' text, and
 //! does not run it.
 
+#![allow(deprecated, reason = "Arel's `extract(\"date\")`")]
+
 use loco_orm::sql::{extract, DatePart};
 use loco_orm_conformance::arel::{Named, UserClock};
 use loco_orm_conformance::prelude::*;

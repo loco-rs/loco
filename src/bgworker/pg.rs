@@ -608,6 +608,7 @@ async fn connect(cfg: &PostgresQueueConfig) -> Result<PgPool> {
     if !cfg.enable_logging {
         conn_opts = conn_opts.disable_statement_logging();
     }
+    conn_opts = conn_opts.options([(loco_orm::__pooler::DIRECT, "1")]);
     let options = PgPoolOptions::new()
         .min_connections(cfg.min_connections)
         .max_connections(cfg.max_connections)
@@ -617,11 +618,15 @@ async fn connect(cfg: &PostgresQueueConfig) -> Result<PgPool> {
         .idle_timeout(Duration::from_millis(cfg.idle_timeout))
         .acquire_timeout(Duration::from_millis(cfg.connect_timeout));
     // The pool also opens its `min_connections` on the runtime it is made on.
-    logins()
+    let pool = logins()
         .spawn(answering_here(options.connect_with(conn_opts)))
         .await
         .unwrap_or(Err(sqlx::Error::PoolClosed))
-        .map_err(failed)
+        .map_err(failed)?;
+    let mut conn = pool.acquire().await.map_err(failed)?;
+    loco_orm::__pooler::route(&mut conn, cfg.session_pooler).await?;
+    drop(conn);
+    Ok(pool)
 }
 
 /// Initialize job tables
@@ -1110,10 +1115,19 @@ async fn add(
         Ok(Err(err)) if !is_lost(&err) => return Err(err.into()),
         Ok(Err(_)) | Err(_) => drop(taken.conn.detach().close_hard().await),
     }
-    let mut conn =
-        checkout_within(pool, limit.saturating_sub(started.elapsed()).max(limit / 2)).await?;
-    insert(INSERT_AGAIN).execute(&mut *conn).await?;
-    Ok(id)
+    loop {
+        let left = limit.saturating_sub(started.elapsed()).max(limit / 2);
+        let mut conn = checkout_within(pool, left).await?;
+        match insert(INSERT_AGAIN).execute(&mut *conn).await {
+            Ok(_) => return Ok(id),
+            // One whose runtime has ended can still answer the question of `checkout`, when the
+            // server is quicker than the first look for its answer.
+            Err(err) if is_lost(&err) && started.elapsed() < limit => {
+                drop(conn.detach().close_hard().await);
+            }
+            Err(err) => return Err(err.into()),
+        }
+    }
 }
 
 /// Adds the job of [`enqueue`].
@@ -1787,6 +1801,7 @@ mod tests {
             process: crate::config::WorkerProcessConfig::default(),
             retention: None,
             enable_listen_notify: true,
+            session_pooler: false,
         };
         let queue = create_provider(&qcfg, std::time::Duration::from_secs(5))
             .await
@@ -1796,6 +1811,28 @@ mod tests {
     }
 
     #[cfg(feature = "sqlite")]
+    /// Its statements could be mixed up with those of other clients: see `loco_orm::driver::pooler`.
+    #[tokio::test]
+    async fn a_pooler_that_tracks_no_statements_needs_a_word() {
+        let Ok(url) = std::env::var("ORM_PGBOUNCER_URL") else {
+            use std::io::Write as _;
+            let _ = writeln!(
+                std::io::stderr(),
+                "skipped: the queue behind a pooler: ORM_PGBOUNCER_URL not set"
+            );
+            return;
+        };
+        let uri = url.replace("orm_pooled", "orm_pooled_session");
+        let config = |session: bool| -> PostgresQueueConfig {
+            let config = serde_json::json!({ "uri": &uri, "session_pooler": session });
+            serde_json::from_value(config).unwrap()
+        };
+        let error = connect(&config(false)).await.unwrap_err().to_string();
+        assert!(error.contains("session_pooler: true"), "{error}");
+        connect(&config(true)).await.unwrap().close().await;
+    }
+
+    #[cfg(feature = "sqlite")] // its model is in a SQLite database
     #[tokio::test]
     async fn a_job_without_a_handler_fails_on_postgres() {
         let (pg_url, _container) = setup_postgres_database().await;
@@ -1813,6 +1850,7 @@ mod tests {
             process: crate::config::WorkerProcessConfig::default(),
             retention: None,
             enable_listen_notify: true,
+            session_pooler: false,
         };
         let before = create_provider(&qcfg, std::time::Duration::from_secs(5))
             .await
@@ -2984,6 +3022,7 @@ mod tests {
             }),
             retention: None,
             enable_listen_notify: true,
+            session_pooler: false,
         };
 
         let provider = build_provider(&qcfg, std::time::Duration::from_secs(5))
@@ -3014,6 +3053,7 @@ mod tests {
             process: crate::config::WorkerProcessConfig::default(),
             retention: None,
             enable_listen_notify: true,
+            session_pooler: false,
         };
 
         let provider = build_provider(&qcfg, std::time::Duration::from_secs(5))
@@ -3656,7 +3696,7 @@ mod tests {
         let result = crate::bgworker::sql::run_with_heartbeat::<PgDriver>(
             &pool,
             &id,
-            Duration::from_millis(100),
+            Some(Duration::from_millis(100)),
             async {
                 sleep(Duration::from_millis(350)).await;
                 Ok(())

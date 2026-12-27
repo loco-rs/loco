@@ -11,8 +11,7 @@ into the ciphertext), safe to commit. The key is not: it is read from
 `LOCO_MASTER_KEY` (64 hex characters), else from `config/credentials/<env>.key`
 (`loco new` git-ignores it; `credentials edit` adds the rule to `.gitignore`
 and `.dockerignore` when it creates a key). Under `LOCO_CONFIG_FOLDER` the
-folder moves with it. Only you can read the key file. The encrypted file gets
-the mode of any new file, so a server that runs as another user can open it.
+folder moves with it.
 
 ```sh
 cargo loco credentials edit --environment production   # opens $VISUAL / $EDITOR
@@ -56,8 +55,11 @@ credential, or a missing key, fails the config load.
 In code, by dotted name: `ctx.credential("smtp.password")` or
 `ctx.config.credential(..)`, an `Option<String>` (scalars are stringified).
 
-A key under `active_record_encryption` encrypts database columns. To replace
-one, see [Rotate encryption keys](/docs/how-to/rotate-encryption-keys).
+The keys under `active_record_encryption` encrypt database columns. Any other
+name there, or a misspelling of the block's own name, stops the app. Production
+does not start with a `primary_key` or `deterministic_key` that is short (under
+32 characters) or a placeholder, nor with such a `LOCO_MASTER_KEY`. To replace a
+key, see [Rotate encryption keys](/docs/how-to/rotate-encryption-keys).
 
 ## Seeing the config without the secrets
 

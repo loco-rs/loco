@@ -6,10 +6,9 @@
 //! `WHERE <key> IN (<ids>)`, so what the caller added (`filter`, `order`, `limit`, `count`,
 //! `pluck`) applies to the target as on any query.
 
-use crate::ast::Node;
-use crate::ast::SelectAst;
+use crate::ast::{Func, Node, SelectAst};
 use crate::error::Result;
-use crate::exec::Executor;
+use crate::exec::{Dialect, Executor};
 use crate::load::in_keys;
 use crate::model::Model;
 use crate::types::Bind;
@@ -21,6 +20,8 @@ pub struct InMemory {
     key_cols: Vec<&'static str>,
     limit: Option<u64>,
     offset: Option<u64>,
+    /// See [`DisabledJoins::tail`](crate::ast::DisabledJoins::tail).
+    tail: Option<(u64, u64)>,
 }
 
 impl InMemory {
@@ -78,12 +79,22 @@ impl InMemory {
                 slots[at].push(row);
             }
         }
-        slots
+        let window = slots
             .into_iter()
             .flatten()
             .skip(self.offset.unwrap_or(0) as usize)
-            .take(self.limit.map_or(usize::MAX, |n| n as usize))
-            .collect()
+            .take(self.limit.map_or(usize::MAX, |n| n as usize));
+        match self.tail {
+            None => window.collect(),
+            Some((n, skip)) => {
+                let mut rows: Vec<usize> = window.collect();
+                rows.reverse();
+                rows.into_iter()
+                    .skip(skip as usize)
+                    .take(n as usize)
+                    .collect()
+            }
+        }
     }
 }
 
@@ -206,9 +217,10 @@ async fn next_ids<E: Executor>(
     Ok(next)
 }
 
-/// Order `ast` by the position of its key among `ids`, as the in-memory order does.
+/// Order `ast` by the position of its key among `ids`, as the in-memory order does: before the
+/// order it has when it reads rows or a window of them (`leading`), else after it.
 #[allow(clippy::cast_possible_wrap, reason = "count or index, far below max")]
-fn order_by_ids(ast: &mut SelectAst, key_cols: &[&'static str], ids: &[Bind]) {
+fn order_by_ids(ast: &mut SelectAst, key_cols: &[&'static str], ids: &[Bind], leading: bool) {
     let arms: Vec<(Node, Node)> = ids
         .iter()
         .enumerate()
@@ -228,7 +240,7 @@ fn order_by_ids(ast: &mut SelectAst, key_cols: &[&'static str], ids: &[Bind]) {
             (test, Node::Bind(Bind::I64(at as i64 + 1)))
         })
         .collect();
-    ast.order.push(crate::ast::OrderAst {
+    let by_id = crate::ast::OrderAst {
         expr: Node::Case {
             operand: None,
             arms,
@@ -237,7 +249,28 @@ fn order_by_ids(ast: &mut SelectAst, key_cols: &[&'static str], ids: &[Bind]) {
         desc: false,
         nulls: None,
         bare: false,
-    });
+    };
+    let at = if leading { 0 } else { ast.order.len() };
+    ast.order.insert(at, by_id);
+}
+
+/// `SELECT DISTINCT a .. ORDER BY b` as `SELECT a .. GROUP BY a ORDER BY MIN(b)`: PostgreSQL orders a distinct list only
+/// by what is in it, and the order of the ids is not.
+fn group_distinct(ast: &mut SelectAst) {
+    let plain = ast.columns.iter().all(|c| matches!(c, Node::Column { .. }));
+    if !ast.distinct || !plain || !ast.group_by.is_empty() || !ast.set_ops.is_empty() {
+        return;
+    }
+    ast.distinct = false;
+    ast.group_by.clone_from(&ast.columns);
+    for order in &mut ast.order {
+        if ast.columns.contains(&order.expr) {
+            continue;
+        }
+        let first = if order.desc { Func::Max } else { Func::Min };
+        let expr = std::mem::replace(&mut order.expr, Node::Const(false));
+        order.expr = Node::Func(first, vec![expr]);
+    }
 }
 
 /// What a terminal does with the order, limit and offset of an ordered-link chain.
@@ -248,6 +281,14 @@ pub enum Window {
     /// The terminal counts, tests or plucks: the window stays in the statement, which bounds the
     /// result and does not depend on the order of the rows.
     Sql,
+    /// The terminal reads values (`pluck`): as `Sql`, and a distinct list is cut in the order of the ids.
+    List,
+    /// A bulk write: as `Sql`, and with no window there is nothing to order.
+    Write,
+    /// A calculation: one value for all the rows, or for each group, in no order.
+    Value,
+    /// The terminal reads rows joined to others (`eager_load`): they are ordered in the statement.
+    Ordered,
 }
 
 /// Read the links before the last and rewrite `ast` to read the last. `None` when the query is
@@ -285,11 +326,19 @@ pub async fn resolve<E: Executor>(
     if !disabled.memory_order {
         return Ok(None);
     }
-    if window == Window::Sql {
+    if window != Window::Memory {
         // Rows are not read, but a `limit` or `offset` still picks rows: order them by the
         // position of their key among the ids, as the in-memory order does, so the window holds
         // the same rows as Rails' (which loads, orders by the ids, then cuts).
-        order_by_ids(ast, &last.key_cols, &ids);
+        let leading = window == Window::Ordered || ast.limit.is_some() || ast.offset.is_some();
+        // A distinct list with no window keeps the order asked for (Rails plucks without the ids' order).
+        let listed = leading || (window != Window::Write && !ast.distinct);
+        if window != Window::Value && listed {
+            order_by_ids(ast, &last.key_cols, &ids, leading);
+        }
+        if window == Window::List && leading && db.dialect() == Dialect::Postgres {
+            group_distinct(ast);
+        }
         return Ok(None);
     }
     let shape = InMemory {
@@ -297,8 +346,8 @@ pub async fn resolve<E: Executor>(
         key_cols: last.key_cols.clone(),
         limit: ast.limit.take(),
         offset: ast.offset.take(),
+        tail: disabled.tail,
     };
-    ast.order.clear();
     Ok(Some(shape))
 }
 
@@ -322,6 +371,9 @@ async fn read_layer<E: Executor>(
         step.and_filter(f.clone());
     }
     step.order = link.order.clone();
+    for note in &link.notes {
+        step.annotate(note);
+    }
     let rows = db
         .__fetch(crate::render::select(&step, db.dialect())?)
         .await?;
@@ -342,17 +394,16 @@ async fn read_layer<E: Executor>(
     Ok((pairs, next))
 }
 
-/// The keys `owner` reaches by following each layer's `(from, to)` pairs in turn.
+/// The keys `owner` reaches by following each layer's `(from, to)` pairs in turn: one for each
+/// path, in the order the links were read (Rails `through_records.flat_map`).
 fn walk_layers(owner: &Bind, layers: &[Vec<(Bind, Bind)>]) -> Vec<Bind> {
     let mut ids = vec![owner.clone()];
     for layer in layers {
-        let mut next: Vec<Bind> = Vec::new();
-        for (from, to) in layer {
-            if has(&ids, from) && !has(&next, to) {
-                next.push(to.clone());
-            }
-        }
-        ids = next;
+        ids = ids
+            .iter()
+            .flat_map(|id| layer.iter().filter(move |(from, _)| same_key(from, id)))
+            .map(|(_, to)| to.clone())
+            .collect();
     }
     ids
 }
@@ -372,6 +423,9 @@ pub async fn preload_rows<R: crate::load::Relation, E: Executor>(
     let mut hops = R::hops();
     crate::load::apply_deleted(&mut hops, deleted);
     let t = crate::query::TargetMeta::of::<R::Target>();
+    let last = hops.last().map(|hop| &hop.scope);
+    let once = last.is_some_and(|scope| scope.distinct);
+    let ordered = !order.is_empty() || last.is_some_and(|scope| !scope.order.is_empty());
     let (layers, rows) =
         read_preload(hops, keys, filter, order, t, &crate::exec::Erased::new(db)).await?;
     let mut targets: Vec<(R::Target, Bind)> = Vec::with_capacity(rows.len());
@@ -380,13 +434,34 @@ pub async fn preload_rows<R: crate::load::Relation, E: Executor>(
     }
     let mut out = Vec::new();
     for owner in keys {
-        let ids = walk_layers(owner, &layers);
-        let owner_key = <R::Key as SqlType>::from_bind(owner);
-        for (target, key) in &targets {
-            if has(&ids, key) {
-                out.push((target.clone(), owner_key.clone()));
-            }
+        let mut ids = walk_layers(owner, &layers);
+        if once {
+            let mut seen: Vec<Bind> = Vec::new();
+            ids.retain(|id| {
+                !has(&seen, id) && {
+                    seen.push(id.clone());
+                    true
+                }
+            });
         }
+        let owner_key = <R::Key as SqlType>::from_bind(owner);
+        let mut reached: Vec<usize> = ids
+            .iter()
+            .flat_map(|id| {
+                let rows = targets.iter().enumerate();
+                rows.filter(move |(_, (_, key))| same_key(key, id))
+            })
+            .map(|(at, _)| at)
+            .collect();
+        if ordered {
+            // The order of the last statement, over all the links' rows.
+            reached.sort_unstable();
+        }
+        out.extend(
+            reached
+                .into_iter()
+                .map(|at| (targets[at].0.clone(), owner_key.clone())),
+        );
     }
     Ok(out)
 }
@@ -425,7 +500,7 @@ async fn read_preload<E: Executor>(
         return none();
     }
     let width = t.columns.len();
-    let mut columns = t.columns_nodes();
+    let mut columns = t.named_nodes();
     columns.extend(last.key_cols.iter().map(|c| Node::column(last.table, c)));
     let mut ast = SelectAst::new(t.table, columns);
     ast.model = hops.last().and_then(|hop| hop.model);
@@ -439,6 +514,9 @@ async fn read_preload<E: Executor>(
     ast.order = last.order.clone();
     ast.distinct = last.distinct;
     ast.order.extend(order.iter().cloned());
+    for note in &last.notes {
+        ast.annotate(note);
+    }
     if ast.is_empty_set() {
         return none();
     }
@@ -464,6 +542,7 @@ mod tests {
             key_cols: vec!["key"],
             limit,
             offset,
+            tail: None,
         };
         let rows = keys
             .iter()

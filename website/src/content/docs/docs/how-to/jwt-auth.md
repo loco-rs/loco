@@ -18,13 +18,13 @@ A new app with a database already has this. It is Rails 8's generator: sign-in w
 
 | The app | Sign-in | `auth.strategies` |
 |---|---|---|
-| has `src/initializers/view_engine.rs` | HTML forms at `/session/new` and `/passwords/new`, and a cookie | `[session]` |
+| has `src/initializers/view_engine.rs`, or Inertia pages | forms at `/session/new` and `/passwords/new`, and a cookie | `[session]` |
 | any other | JSON at `/api/session` and `/api/passwords`, answering a JWT | `[jwt]` |
 
-There is no registration page. Create a user with `User::register(email, password)`, or, in an app from `loco new`, with the task:
+There is no registration page. Create a user with `User::register(email, password)`, or, in an app from `loco new`, with the task. `password:-` reads the password from standard input, so it stays out of the shell's history:
 
 ```sh
-cargo loco task user:create email:ann@example.com password:securepassword
+cargo loco task user:create email:ann@example.com password:-
 ```
 
 In a JSON app:
@@ -44,11 +44,11 @@ The token names a row in `sessions`, so signing out revokes it. As in Rails, a r
 
 The reset request queues a `PasswordResetJob` for every address, known or not, and the job starts a second later, so the time the answer takes does not tell who has an account.
 
- Sign-in and the reset mail are limited to 10 requests in 3 minutes per address.
+Sign-in and the reset mail are each limited to 10 requests in 3 minutes per IP address. The next one gets `429`.
 
 ## 2. Protect routes
 
-The generator adds `routes.layer(RequireAuthentication)` to `src/routes.rs`. It closes every route drawn there, before or after it, except those in `allow_unauthenticated`. Loco's own health checks stay open:
+The generator adds `routes.layer(RequireAuthentication)` to `src/routes.rs`. It closes every route drawn there, before or after it, except those in `allow_unauthenticated`. Loco's own health checks stay open, and in development so does the page of jobs at `/_loco/jobs`:
 
 ```rust
 // src/routes.rs
@@ -125,8 +125,8 @@ Production does not start with a secret that is shorter than 32 characters, a pl
 
 Two facts that will save you a confusing error message:
 
-- **The secret must be valid base64.** Loco encodes/decodes tokens with `EncodingKey::from_base64_secret` / `DecodingKey::from_base64_secret`. With any other string no token can be signed, so production does not start; in development and test the error comes with the first token. Generate one with `openssl rand -hex 64` (hex digits are valid base64) and inject it via `get_env` as above rather than hardcoding it.
-- **The default signing algorithm is HS512**, not HS256. It's set in code (`Algorithm::HS512`) and isn't a YAML key — override it only from Rust, via `JWT::algorithm(..)` when constructing the signer.
+- **The secret must be valid base64.** The signing key is the decoded secret (standard base64, with its padding). With any other string no token can be signed, so production does not start; in development and test the error comes with the first token. Generate one with `openssl rand -hex 64` (hex digits are valid base64) and inject it via `get_env` as above rather than hardcoding it.
+- **The default signing algorithm is HS512**, not HS256. It isn't a YAML key. `JWT::algorithm(..)` changes it for a signer you construct in Rust. The `jwt` strategy accepts HS512 only.
 
 For the full `auth.jwt` key reference, including `location`, see the [configuration reference](/docs/reference/configuration#auth). Token location (`Bearer` / `Query` / `Cookie`) is covered in its own guide: [Configure where Loco looks for the JWT](/docs/how-to/jwt-locations).
 
@@ -160,7 +160,9 @@ async fn find_by_claims(
 }
 ```
 
-Such a token is accepted until it expires: there is no session to end. Keep `auth.jwt.expiration` short.
+The other service must sign with the bytes of `auth.jwt.secret` decoded from base64, and with HS512. The token needs a `pid` claim that is a string and an `exp` claim, and must have no `aud` claim. Any other token gets `401`.
+
+Such a token is accepted until its `exp`: there is no session to end. The service that signs it sets that time, not `auth.jwt.expiration`, so have it set a short one.
 
 ## Verify it works
 

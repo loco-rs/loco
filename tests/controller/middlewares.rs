@@ -418,6 +418,34 @@ async fn static_assets() {
         "<h1>404 not found</h1>".to_string()
     );
 
+    // Asking for no compression asks for the same files.
+    let client = reqwest::Client::new();
+    for (path, status) in [
+        ("static.html", StatusCode::OK),
+        ("static.html.x", StatusCode::NOT_FOUND),
+        ("..x", StatusCode::NOT_FOUND),
+        ("..%5cx", StatusCode::NOT_FOUND),
+        ("...x", StatusCode::NOT_FOUND),
+    ] {
+        let answer = client
+            .get(format!("{}static/{path}", get_base_url_port(port)))
+            .header("accept-encoding", "gzip, identity")
+            .send()
+            .await
+            .expect("valid response");
+        assert_eq!(answer.status(), status, "{path}");
+        answer.text().await.expect("a whole body");
+    }
+
+    // No file can have these names.
+    for path in ["a".repeat(300), "a/".repeat(3000), "%00".to_string()] {
+        let url = format!("{}static/{path}", get_base_url_port(port));
+        for request in [client.get(&url), client.head(&url)] {
+            let answer = request.send().await.expect("valid response");
+            assert_eq!(answer.status(), StatusCode::NOT_FOUND, "{path}");
+        }
+    }
+
     handle.abort();
 }
 

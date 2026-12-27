@@ -114,10 +114,10 @@ pub fn install(db: &Db, config: &Config, environment: &Environment) {
 
 /// Whether anything but the count and the time of a statement is logged.
 fn wants_details(print: bool) -> bool {
-    match recording() {
-        Some(recording) => recording == Recording::Text,
-        None => print && tracing::enabled!(target: "loco_rs::sql", tracing::Level::DEBUG),
-    }
+    recording().map_or_else(
+        || print && tracing::enabled!(target: "loco_rs::sql", tracing::Level::DEBUG),
+        |recording| recording == Recording::Text,
+    )
 }
 
 /// One statement: into the current request's record, else (a job, a task) its

@@ -122,8 +122,9 @@ async fn a_reference_had_no_index_in_4_2() {
         s.compat(Compat::V4_2);
         s.remove_reference("books", "author_id", "authors");
     });
+    // Whatever index it has goes with the column (`at_4_2_a_reference_goes_with_or_without_an_index`).
     let removed = removed.await;
-    assert!(removed.contains("DROP INDEX"), "{removed}");
+    assert_eq!(removed, r#"ALTER TABLE "books" DROP COLUMN "author_id""#);
 }
 
 /// `timestamp` had no digits up to 6.1.

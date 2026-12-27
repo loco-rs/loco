@@ -94,8 +94,8 @@ Copy the `[profile.dev]` sections from the `Cargo.toml` of an app that 2.0's
 `loco new` wrote, all of them: they set how far each dependency is optimised, and
 they turn the debug checks off for every dependency but Loco's own crates.
 
-Several features were renamed. The old names still work in 2.0 and are removed
-in the release after it:
+Several features were renamed. The old names are deprecated: they work in 2.x and are
+removed in 3.0:
 
 | 1.x | 2.0 |
 |---|---|
@@ -188,8 +188,8 @@ impl Change for Migration {
 }
 ```
 
-There is no `down` to write: `change` is reversed for you. `create_table`
-added `created_at` and `updated_at` by itself in 1.x; the two `t.timestamp`
+There is no `down` to write: `change` is reversed for you, all but `s.execute(..)`,
+which needs the SQL that undoes it. `create_table` added `created_at` and `updated_at` by itself in 1.x; the two `t.timestamp`
 lines are those columns. New tables use `t.timestamps()`, which has no default
 and, on PostgreSQL, no time zone. A 1.x reference also deleted the children
 with their parent (`ON DELETE CASCADE`; `SET NULL` for `"user?"`) and had no
@@ -208,14 +208,14 @@ and your tests run against rules that production does not have.
 | `Boolean`, `Uuid` | `t.boolean(..)`, `t.uuid(..)` |
 | `Blob`, `Binary`, `BinaryLen(n)`, `VarBinary(n)` | `t.binary(..)` |
 | `VarBitLen(n)` | `t.bit_varying(.., n)` (PostgreSQL) |
-| `Interval(..)` | `t.interval(..)` (PostgreSQL) |
+| `Interval(..)` | `t.interval(..)` (PostgreSQL); the field is a `loco_rs::orm::pg::PgInterval` |
 | `Date`, `Time` | `t.date(..)`, `t.time(..)` |
 | `TimestampWithTimeZone`, `DateTime` | `t.timestamp(..)`, `t.datetime(..)` |
 | `Json`, `JsonBinary` | `t.json(..)`, `t.jsonb(..)` |
 | `Array(..)`, `Enum(name, ..)` | `t.array(.., \|e\| { e.text(); })`, `t.enum_native(.., name)` after `s.create_enum(name, [..])` |
 | `..Null` | `.null()`; without it a column is `NOT NULL` |
 | `..Uniq` | `.unique()` |
-| `..WithDefault(v)` | `.default(v)` |
+| `..WithDefault(v)` | `.default(v)`, and `#[column(default)]` on the field in [step 4](#step-4-models) |
 | reference `("user", "")` | `t.references("user_id", "users")` with the options above |
 | reference `("user?", "")` | the same with `.null()`, `.on_delete(OnDelete::SetNull)` and no `on_update` |
 | `add_column(m, "posts", "slug", ColType::StringNull)` | `s.add_column("posts", "slug", \|c\| { c.string().null(); })` |
@@ -225,8 +225,8 @@ and your tests run against rules that production does not have.
 | `create_join_table(m, "tags_posts", ..)` | `s.create_table(..)` with both references and `t.primary_key(["tag_id", "post_id"])` |
 | `create_table_without_timestamps` | `s.create_table(..)` without the two timestamp columns |
 | `add_enum_values`, `drop_enum_type` | `s.add_enum_value("status", "archived")`, `s.drop_enum("status", ["draft", "archived"])` |
-| `m.create_index(..)` | `s.add_index("posts", ["slug"]).unique()` |
-| `m.get_connection().execute_unprepared("..")` | `s.execute("..")` |
+| `m.create_index(..)` | `s.add_index("posts", ["slug"]).unique().name("..")`, with the name it had |
+| `m.get_connection().execute_unprepared("..")` | `s.execute_with_down("..", "..")`, or `s.execute("..")`, which cannot be rolled back |
 
 The column helpers of `sea_orm_migration::schema` and `loco_rs::schema` are named after the
 types above: `string_null` is `String` with `..Null`. `big_integer` and `timestamptz` are
@@ -268,14 +268,16 @@ SQLite has no date, time or UUID type, and 1.x wrote them in another form than
 
 Until they are converted, `WHERE created_at > ..` and `ORDER BY` give **wrong
 results** on old rows without an error, and a row with a UUID cannot be read
-(`cannot decode User.pid: invalid utf-8 sequence`). Dates, numbers, booleans,
+(`cannot decode User.pid: invalid utf-8 sequence`). Some answers also change for the better: 1.x
+compared the stored text, so it counted wrong rows when a row or a bound was not in UTC, and in
+`date_range`. Dates, numbers, booleans,
 JSON and text are the same in both.
 
 **The app tells you which columns are left.** Once the migration records are
-carried over (step 13), it prints a warning that names every column with such
-values: at start (as an error in the log; users whose `pid` is one of these
-values cannot sign in), after `cargo loco db migrate`, `db status` and `db
-migrations import`, and in `cargo loco doctor`:
+carried over (step 13), a message names every column with such values. The app does not
+start with them, and `cargo loco task`, `scheduler` and `db seed` stop too, before they
+change anything. `db migrate`, `db status` and `db migrations import` print it as a
+warning, and so does `cargo loco doctor`:
 
 ```text
 Warning: posts.published_at, users.pid hold values written by Loco 1.x. ..
@@ -437,22 +439,35 @@ pub struct User {
   [Validations and callbacks](/docs/how-to/model-validations-callbacks).
 - A key is an `Id<User>`, not an `i32` or `i64`: `Id::new(1)` makes one and
   `id.into_inner()` gives the number. `Id<User>` and `Id<Post>` do not mix.
+- A UUID key (`PkUuid`) stays a `Uuid`: `#[primary_key]` and `#[column(generate = Uuid::new_v4)]` on
+  `pub id: Uuid`.
 - The rules have Rails' names, listed below, and a message goes inside the rule's
   own parentheses, as above. Without one the text differs from 1.x (`is
   invalid`, `is too short (minimum is 2 characters)`).
-- A `NOT NULL` text column left unset now fails validation with `can't be
-  blank`, and the other rules do not run; in 1.x the database refused it.
+- A `NOT NULL` column left unset now fails validation with `can't be blank`. If the database has a
+  default for it (`..WithDefault` in 1.x), mark the field `#[column(default)]`, with a scale
+  `#[column(decimal(10, 2), default)]`; otherwise every create that relied on the default fails.
 - `length`, `range`, `numericality`, `inclusion` and `format` refuse a `NULL`, as
   in Rails; 1.x skipped it. A nullable column that may stay empty adds `allow_nil`:
   `#[validate(range(min = 1, max = 5), allow_nil)]`.
+- The name of a `belongs_to` is that of the key without `_id`: `#[belongs_to(assignee: User)]` for `assignee_id`,
+  `#[belongs_to(parent: Category)]` for a `parent_id` to the same table.
 - A table whose name is not the plural of the struct's needs
   `#[model(crate = loco_rs::orm, table_name = "..")]`.
+- The table of a many-to-many relation has a model too. It has no `id`, so name its key columns:
+  `#[model(crate = loco_rs::orm, table_name = "tags_posts", primary_key = (tag_id, post_id))]` on
+  `pub struct Tagging`, with `#[belongs_to(tag: Tag)]` and `#[belongs_to(post: Post)]`. `Tag` then has
+  `#[has_many(taggings: Tagging)]` and `#[has_many(posts: Post, through = taggings)]`.
+- Each column is a constant of the struct, `Post::active`, so a method cannot have the name of a column.
+  Rename a finder such as `fn active()`.
 - `Column` types become: `DateTimeWithTimeZone` → `Timestamp`, `DateTime` →
   `chrono::NaiveDateTime`, `Date` → `chrono::NaiveDate`, `Time` →
   `chrono::NaiveTime`, `Json` → `serde_json::Value`, an `i64` key → `Id<User>`.
-  `Decimal` and `Uuid` stay, and are in the prelude.
+  `Decimal`, `Uuid` and `Vec<String>` stay; the first two are in the prelude.
+- An `Interval` column is a `loco_rs::orm::pg::PgInterval`. A `String`, as 1.x generated it, compiles but cannot be read or written;
+  `cargo loco doctor` names it.
 - A `Decimal` column with a scale says so: `#[column(decimal(10, 2))]`. Values are
-  then rounded to it.
+  then rounded to it. On SQLite a value just written now prints with its scale, `168.00` where 1.x gave `168`.
 - An enum with `DeriveActiveEnum` becomes one of these, where `#[stored("..")]` is the old
   `string_value` if it is not the variant's name in `snake_case`:
 
@@ -467,6 +482,9 @@ pub enum Status { Draft = 0, Published = 1 }
 pub enum Status { Draft, Published }
 ```
 
+With `#[derive(Serialize, Deserialize)]` its JSON, also in `db/seeds/`, is now the stored text (`"draft"`), where 1.x
+wrote the variant's name (`"Draft"`). `#[serde(rename_all = "PascalCase")]` keeps the old one.
+
 | `validator` rule in 1.x | `#[validate(..)]` on the `#[model]` field |
 |---|---|
 | `length(min = 2, max = 9)`, `length(equal = 4)` | `length(minimum = 2, maximum = 9)`, `length(is = 4)` |
@@ -475,7 +493,7 @@ pub enum Status { Draft, Published }
 | `regex(path = ..)` | `format = "^[a-z]+$"` |
 | `contains(..)`, `does_not_contain(..)` | `format(with = "..")`, `format(without = "..")` |
 | `must_match(other = "..")` | `confirmation`, with a `#[transient]` field `<name>_confirmation` |
-| `custom(function = "check")` | `custom = check` |
+| `custom(function = "check")` | `custom = check`; for a fixed list, `inclusion(["draft", "live"], message = "..")` |
 | `code = ".."` | not supported; the codes are Rails' (`blank`, `too_short`, `taken`) |
 | a query for a duplicate | `uniqueness` |
 
@@ -594,12 +612,10 @@ let views: Vec<(Id<User>, Option<i64>)> = Post::query()
     .await?;
 ```
 
-**Raw SQL read into a model must name its columns, in the order of the struct.** 1.x matched
-them by name; `raw::query::<Post>(..)` reads them by position. `SELECT *` gives them in the order
-of the table, where 1.x put `created_at` and `updated_at` first. It then fails, or
-swaps two columns of the same type without an error, and tests don't show it: their
-tables come from the new migrations. A struct with `#[derive(Row)]` reads by name
-and may use `SELECT *`.
+Raw SQL read into a model matches the columns by name, as in 1.x, so `SELECT *` works whatever the
+order of the table. A column of the struct that the statement leaves out is an error. A tuple reads
+the columns in the order of the statement. On PostgreSQL an interval cast to text is ISO 8601 now, `P2DT3H` for
+`2 days 03:00:00`.
 
 If the model signs users in, `Authenticable` becomes `SessionUser`, which names
 no database:
@@ -644,7 +660,11 @@ Requests, jobs and tasks have a database in scope. Elsewhere, or to use a second
 database, name it before the `.await`: `Post::query().all().on(&db).await?`. See
 [How a query finds its database](/docs/explanation/finding-the-database).
 
-`find_by` gives an `Option`; `.required()` turns `None` into the not-found
+A query with `.includes(..)` gives a type of its own, which has the accessor `post.user()`. A finder that
+returns it says so: `ModelResult<Vec<post::With<(post::user,)>>>`. The module `post` is made beside the struct,
+so another file imports it with `use super::post::{post, Post};`.
+
+`count()` gives an `i64`, where 1.x gave a `u64`. `find_by` gives an `Option`; `.required()` turns `None` into the not-found
 error. The other calls are in [Query API mapping](#query-api-mapping).
 
 ### Step 6: routes
@@ -754,6 +774,14 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
   now answers with `page: 1`. Loco's own envelope, which new apps use, is
   `Pager::from(page)`: `{"results": [..], "pagination": {..}}`. Keep your `Page`
   if clients read its JSON.
+- `orm::Page` is not `Serialize`. A handler that sent the `PageResponse` itself answered
+  `{"page": [..], "meta": {..}}`: to keep that, send a struct of your own with these two fields, filled from
+  `results` and `info` of `Pager::from(page)`.
+- A handler that sent a model itself needs a struct in `src/views/` with the same fields, or `Serialize` on
+  the model, which sends every column.
+- **A page has at most 100 rows.** A larger `page_size` is lowered to that without an error, so a client that
+  asked for all rows at once now gets the first 100. Raise `server.max_page_size`, or take
+  `Query<PaginationUpTo<1000>>` in that handler.
 - One extractor says who is signed in, whatever the credential. `auth::JWT`,
   `auth::JWTWithUser<T>`, `auth::ApiToken<T>` and `Authenticable` are gone:
 
@@ -816,6 +844,9 @@ impl From<Post> for PostDto {
 `Timestamp` is in UTC and its JSON is the same as before,
 `2024-03-05T06:07:08Z`. Only a value that 1.x stored on SQLite with another
 offset (`+03:00`) is now written in UTC. Tera templates need no change.
+
+Keep the `#[ts(..)]` attributes of a DTO: `cargo test` writes the same types to
+`frontend/src/bindings/` as before.
 
 ### Step 9: mailers
 
@@ -967,18 +998,30 @@ impl Hooks for App {
 }
 ```
 
+- `cargo loco db prepare`, which the new Dockerfile runs at each start, also calls
+  `seed` when the database had no tables. The seeds of a 1.x starter are users with a
+  password anyone can read in its repository. Unless you replaced them, start `seed`
+  with `if ctx.environment == Environment::Production { return Ok(()); }`.
 - `Hooks::models` is new: name every model. `cargo loco doctor`, `describe` and the
   console know only those, and in development the log warns about one that is missing.
 - `truncate_table(&db, users::Entity)` is `db::truncate::<User>(&db)`, and
   `db::seed` takes the model and a `&Path`. `db::migrate::<Migrator>(&db)`, `reset`,
   `down` and `status` take the app: `db::migrate::<App>(&db)`. `reset_autoincrement`,
-  `dump`, `dump_tables`, `get_tables`, `entities`, `run_app_seed` and `run_app_dump` are gone.
+  `dump_tables`, `get_tables`, `entities`, `run_app_seed` and `run_app_dump` are gone.
+- `db::dump::<users::ActiveModel>(&ctx.db, "path")` in `Hooks::dump` is
+  `db::dump::<User>(&ctx.db, &base.join("users.yaml"))`. It needs `Deserialize` on the
+  model and no `Serialize`.
+- `db::verify_access(&db)` is gone. It asked PostgreSQL only whether the user owns a
+  table, so it failed for a user who was granted the rights, and for a new, empty
+  database. `cargo loco doctor` names the tables the user may not read or write; in
+  code, run a query on the table you need.
 - `Hooks::seed` reads `db/seeds/` now: run `mkdir -p db && git mv src/fixtures
   db/seeds`. While YAML files are left in `src/fixtures/`, `cargo loco db seed`
   stops with an error.
 - `Hooks::middlewares` returned a list; `Hooks::middleware(stack)` changes the
   default one, outermost layer first: `stack.push(..)`, `insert_before::<M>(..)`,
-  `swap::<M>(..)`, `remove::<M>()`.
+  `swap::<M>(..)`, `remove::<M>()`. It gets no `ctx`: add a layer that needs the settings in
+  `Hooks::after_routes(router, ctx)`.
 - `AppContext` shares its fields, so one cannot be moved out of it. Where the
   compiler says `cannot move out of dereference of AppContext`, clone the field:
   `ctx.config` → `ctx.config.clone()`. Reading a field and
@@ -1035,25 +1078,29 @@ async fn can_find_by_email() {
 |---|---|
 | `boot.app_context` | `app.ctx` |
 | `boot_test_with_create_db`, `boot_test_unique_port` | `boot_test` |
-| `request_with_create_db`, `request_config_with_create_db` | `request`, `request_with_config` |
+| `request`, `request_with_create_db` | `boot_test`, then `app.request` and `app.ctx`. `request` is deprecated and removed in 3.0 |
+| `request_with_config`, `request_config_with_create_db` | `boot_test::<App>().request_config(config)`. `request_with_config` is deprecated and removed in 3.0 |
 | `ctx.mailer.unwrap().deliveries()` | `ctx.mailer.deliveries()` |
-| `Worker::perform_later(..)` | `Report::perform_later(..)`, then `app.perform_enqueued_jobs()` |
+| `Worker::perform_later(..)` | `Report::perform_later(..)`. With `workers.mode: ForegroundBlocking`, as in the `config/test.yaml` of 1.x, it runs the job at once and returns its error, as before; with a queue, follow it with `app.perform_enqueued_jobs()` |
 
 - `loco_rs::testing::prelude::*` includes `loco_rs::prelude::*`, so a test imports only
   the first; importing both warns. That replaces the `sea_orm` imports of the tests too.
 - A helper that returned an `ActiveModel` to insert returns a `loco_rs::orm::Build<Post>`,
   what `Post::new().set(..)` gives, and the test calls `.create()` on it.
 - Many tests no longer use `ctx`: write `_ctx` where the compiler says so.
+- A `serde_json::Value` keeps the order of its keys, where 1.x sorted them. A snapshot of one changes, and so
+  does the order of the keys in a response made with `json!`.
 - A snapshot of a validation error changes from `Err(Custom("{..}"))` to
   `Err(Validation(ValidationErrors { .. }))`. Review it and accept it
   (`cargo insta review`, or `INSTA_UPDATE=always cargo test` without that tool).
-- The starter's `test_can_validate_model` leaves `password` unset, so 2.0 would
-  report only `password can't be blank`. Add `.set(User::password, "12341234")`
-  there before you accept its snapshot, which must still list `email` and
+- The starter's `test_can_validate_model` leaves `password` unset, so 2.0 also
+  reports `password can't be blank`. Add `.set(User::password, "12341234")`
+  there before you accept its snapshot, which must still list only `email` and
   `name`.
 - On PostgreSQL, tests run in parallel on one database. Two that insert the
   same unique value wait for each other, so they pass but take longer; give each
-  its own email to avoid that.
+  its own email to avoid that. The ids of new rows go on counting from one run to the next: find a row
+  by another column, and filter ids out of snapshots.
 
 Test data moves from a list, `src/fixtures/users.yaml` (now
 `db/seeds/users.yaml`), to `tests/fixtures/users.yml`, where each row has a name.
@@ -1071,12 +1118,16 @@ user1:
   email: user1@example.com
 ```
 
-For a list whose rows start with `- id:`, this writes the new file:
+For a list whose rows start with `- id:` and a number, this writes the new file. Name other rows, such as those with
+a UUID or of a join table, by hand:
 
 ```sh
 mkdir -p tests/fixtures
 sed -E '/^---$/d; s/^- id: ([0-9]+)$/user\1:\n  id: \1/' db/seeds/users.yaml > tests/fixtures/users.yml
 ```
+
+A fixture holds the stored text of an enum (`draft`), also where `rename_all` keeps `Draft` in `db/seeds/`: change it in
+the copied file.
 
 The old test database has 1.x's tables and records. Delete it once, so that it
 is built from the new migrations: remove the `*_test.sqlite*` files, or run
@@ -1112,8 +1163,8 @@ SeaORM recorded applied migrations in `seaql_migrations`; loco-orm uses
 `schema_migrations`. Until the records are carried over, `cargo loco db
 migrate`, the other `db` commands that change the schema or empty tables, and
 `auto_migrate` at boot stop with an error that names this command, before they
-change anything. `cargo loco db status` stops with it too, and so does the
-start of the app, with or without `auto_migrate`. Do not drop
+change anything. `cargo loco db status`, `db seed`, `task` and `scheduler` stop with it
+too, and so does the start of the app, with or without `auto_migrate`. Do not drop
 `seaql_migrations` first: the import reads it, and without it `db migrate`
 fails with `relation "users" already exists`.
 
@@ -1130,9 +1181,8 @@ has no matching file, it lists it and records nothing: add the missing file, or
 correct its name.
 
 - A migration that is in the app and not in the records is listed as pending.
-  `db migrate` runs it, as it does the one from step 3. Until that one has run
-  on SQLite, these commands and the app's start warn about the unconverted
-  columns; `auto_migrate: true` runs it at the next start.
+  `db migrate` runs it, as it does the one from step 3; `auto_migrate: true` runs it at
+  the next start.
 - If your 1.x migrator overrode `migration_table_name`, Loco cannot see its
   records, so nothing stops `db migrate` either. Rename that table to
   `seaql_migrations` first.
@@ -1160,7 +1210,7 @@ whose meaning or default changed:
 | Key | What to do |
 |---|---|
 | `server.hosts` | list every public host name: production answers `403` to others. An empty list no longer starts there; write `["*"]` to accept any host ([details](#hosts-log-filtering-and-the-starters-sign-in)) |
-| `auth.session.secret`, `auth.jwt.secret` | production needs random ones of at least 32 characters. The session secret is required, also in an app that only uses JWT |
+| `auth.session.secret`, `auth.jwt.secret` | production needs random ones of at least 32 characters. The session secret is required, also in an app that only uses JWT, and it turns on `forgery_protection`: posts from a front end on another origin, also those with a JWT, then get a `403` until that origin is in `server.middlewares.forgery_protection.trusted_origins` |
 | `server.middlewares.cors.allow_origins` | required when `cors` is enabled; write `["*"]` to allow any site |
 | `server.middlewares.limit_payload.enable` | delete it: nothing read it. `body_limit: disable` turns the limit off |
 | `server.host` | set the public address: links in mails, OAuth callbacks and `url_for` use it |
@@ -1168,12 +1218,20 @@ whose meaning or default changed:
 | `errors.validation_response` | `unprocessable_entity` (`422`) by default; `bad_request` keeps the answer of 1.x (step 7) |
 | `queue.max_connections` | 10 by default on PostgreSQL, 20 in 1.x; set it to keep more |
 | `errors.pages` | on by default; `false` keeps JSON errors for browsers when `assets/views/errors/` has templates |
+| a PostgreSQL pooler | behind PgBouncer in transaction mode, set its `max_prepared_statements` above 0; in session mode, add `session_pooler: true` to `database`, and to `queue` if that goes through it. Otherwise 2.0 does not connect ([details](/docs/how-to/deploy#behind-pgbouncer)) |
 | `.env` | read in development and test; production does not read it unless `LOCO_DOTENV=1` is set |
 
 Commands that write in production need `--write`, in deploy scripts, cron and
 CI too ([details](#production-writes-need---write)). `cargo loco app update
 --pretend` shows the optional differences with a new app's files; the list is
-long.
+long. It leaves `src/bin/main.rs` out until `src/app.rs` has the `main` function
+the new one calls, and prints that function. `--yes` replaces your `config/` with
+that of a new app, without your own settings, queue and `api_key` strategy: commit
+first, and go through `git diff config/` after it.
+
+The `frontend/` of a clientside app stays as it is, and `app update` doesn't look
+at it: the `spa` middleware still serves `frontend/dist`, and the pages keep calling
+`/api/auth/*` with the token in `localStorage`.
 
 Outside `config/`:
 
@@ -1194,7 +1252,8 @@ Outside `config/`:
    one SQLite file at the same time. On PostgreSQL and Redis a 1.x worker left
    over by mistake does no harm to the queue: it does not see the jobs of 2.0,
    and 2.0 runs the jobs of both.
-3. Back up the database.
+3. Back up the database. On SQLite, copy the file and its `-wal` file, if there is
+   one.
 4. `cargo loco db migrations import --write`, check `cargo loco db status`, then
    `cargo loco db migrate --write`. Both need `LOCO_ACTOR` and a `log/` they can write to
    ([details](#production-writes-need---write)).
@@ -1218,12 +1277,38 @@ To go back to 1.x:
    cargo loco jobs list --status queued,processing
    ```
 
+   A job that waits for its next attempt can take an hour. Drop the ones you do not need with
+   `cargo loco jobs cancel --name Report --write`.
+
    Also deal with `--status failed`: `jobs retry` of 1.x would run a job of 2.0
    without its arguments.
 3. Stop the 2.0 workers.
-4. Restore the backup, which drops what was written since, or, on PostgreSQL
-   and as long as no new migration has run, start 1.x on the upgraded database.
-   On SQLite 1.x needs the backup after step 3 of this guide.
+4. **PostgreSQL**: start 1.x on the upgraded database. It reads what 2.0 wrote, and
+   everyone can sign in. This works until a new migration drops or renames something
+   that 1.x uses, or adds a `NOT NULL` column without a default. Then restore the
+   backup, or undo an added column with `cargo loco db rollback --write`.
+
+   **SQLite**: once the migration of step 3 has run, 1.x starts but cannot read the
+   UUIDs, so nobody can sign in. Restore the backup, and delete the database's
+   `-wal` and `-shm` files before you do: SQLite would mix them into the restored
+   file. To keep what 2.0 wrote, convert each UUID and time column back instead:
+
+   ```sql
+   UPDATE users SET pid = unhex(replace(pid, '-', '')) WHERE typeof(pid) = 'text'; -- SQLite 3.41 or newer
+   UPDATE shops SET opens_at = substr(opens_at, 12) WHERE opens_at LIKE '2000-01-01 %';
+   ```
+
+   1.x reads the converted timestamps as they are, but compares and sorts them
+   wrongly beside its own. If a new migration of 2.0 removed or changed a column, or you rolled an added one back, 2.0
+   rebuilt that table, and 1.x cannot read a row in it whose decimal is a whole number: restore the backup.
+
+A restored backup lacks everything written since, and a job that was waiting in it runs
+again.
+
+To upgrade again, repeat the deployment. If 1.x has migrated the database since, 2.0 asks for the
+import once more. Each version leaves the other's migration records alone. On an SQLite file that you converted back, first delete the record of the
+migration of step 3, or it does not run again:
+`DELETE FROM schema_migrations WHERE version = 20261223000001;`.
 
 Tokens, session cookies and cache entries of one version are read by the other,
 as long as the secrets stay the same, so nobody has to sign in again.
@@ -1249,6 +1334,10 @@ routes.scope("/api", |api| {
     api.resources(resources!(controllers::posts, except: [new, edit]));
 });
 ```
+
+In a clientside app the first scaffold also adds what its pages use: `frontend/src/pager.ts`, and
+`errors` on `ApiClientError` in `frontend/src/api/client.ts`. If you changed that part of the
+client, it writes nothing and says what to add.
 
 ### Extensions that do not work with 2.0
 
@@ -1286,10 +1375,20 @@ The starters are part of `loco new`, which writes 2.0 apps.
 | `unresolved import migration`, `loco_rs::schema` | 2 |
 | `unresolved import sea_orm`; `cannot find trait ActiveModelBehavior`, `ConnectionTrait`; `cannot find type DbErr` | 4 |
 | `unknown #[validate] rule`, or `min` / `max` refused in `length` | 4 |
+| `#[model] needs exactly one key` on a join table | 4: `primary_key = (a, b)` |
+| `duplicate definitions with name ..` (E0592), `multiple .. found` (E0034) on a model | 4: a method has the name of a column |
+| `expected Vec<Post>, found Vec<LoadedPost<..>>` | 5: `post::With<(post::user,)>` |
 | `unresolved import loco_rs::model::query`; `cannot find type DatabaseConnection` | 5 |
+| `this function takes 1 argument but 2 arguments were supplied` (E0061); `no method named into_active_model` | 5: drop `db`, and the call |
 | `method find_by_api_key has an incompatible type for trait` (E0053) | 5 |
 | `cannot find type Routes`; `unresolved import loco_rs::controller::AppRoutes` | 6 |
+| `cannot find function routes in module controllers::..` | 6 |
 | `cannot find module or crate query`; `cannot find function Set` | 7 |
+| `cannot find module or crate auth`; `cannot find type JsonValidate`, `SharedStore` | 7: `CurrentUser`, [`Valid` and `Service`](#removed-extractors) |
+| `Page<..> cannot be sent as JSON` | 7: a struct of your own, or `Pager` |
+| `expected i64, found Id<..>` | 8: `id.into_inner()` |
+| `no method named unwrap` or `as_ref` on `EmailSender` | 9: `ctx.mailer` is no `Option` |
+| `cannot find workers in the crate root`; `method connect_workers is not a member of trait Hooks` | 10, 11 |
 | `column .. is Id<..> and NOT NULL; it cannot take i64` | 7 |
 | `lifetime parameters or bounds on associated function .. do not match the trait declaration` (E0195) | 10 for a task, 11 for `Hooks` |
 | `not all trait items implemented, missing: migrations`; `method register_tasks is not a member of trait Hooks` | 11 |
@@ -1299,7 +1398,8 @@ The starters are part of `loco new`, which writes 2.0 apps.
 | `Orm(UnimportedMigrations { .. })` in a test | 12: delete the old test database |
 | the same at boot or from a `db` command | 13 |
 | `cannot decode User.pid: invalid utf-8 sequence` | 3 |
-| `Decode { .. }` from `raw::query::<Post>("SELECT * ..")` | 5: name the columns |
+| `can't be blank` for a column with a database default | 4: `#[column(default)]` |
+| `the statement returned no column of that name` from `raw::query::<Post>(..)` | 5: select every column of the struct |
 
 `skills/loco/errors.md` has the fix for each one.
 
@@ -1325,6 +1425,8 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 
 **Jobs of a killed worker are run again.** Nothing has to be configured any more. A job may therefore run twice, so check that a second run does no harm. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies). Jobs that were already stuck in `processing` when you upgraded do not say which process had them, and are left alone: once every old worker has stopped, run `cargo loco jobs requeue` (with `--write` in production). If you had set `queue.reaper` for this alone, you can remove it.
 
+**Finished jobs on Redis expire**: completed and cancelled ones after a day, failed ones after 180 days. 1.x kept them until you ran `jobs tidy` or `purge`. The first worker of 2.0 also has the ones 1.x left expire, counted from when they finished, and deletes those that are older. To keep them, set `queue.retention` before you upgrade; `null` keeps a status forever. See [automatic cleanup](/docs/how-to/choose-queue-backend#automatic-cleanup-retention). The Redis queue needs Redis 5 or later.
+
 **A stopping worker waits 25 seconds for its jobs**, where it used to wait without limit. Jobs still running then go back to the queue. The limit is the top-level `shutdown_timeout`, which also holds for requests. `docker stop` waits only 10 seconds, so raise that time or lower the setting. See [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker).
 
 **`BackgroundAsync` runs a limited number of jobs at once**: five for each processor, where it used to start every job right away. The others wait for their turn. A job that never ends, such as a loop that listens to something, holds its place for good, and one that waits for another job can wait forever once the places are taken. Set `workers.max_concurrent_jobs` to raise the limit.
@@ -1342,12 +1444,24 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 ## Rules on associations and shared tables
 
 - `size(min = 1)` and `presence` on a `has_many` are checked when the owner is created and updated. Create the owner and its children together, in a [`Graph`](/docs/how-to/model-associations).
-- `uniqueness` on a type of a shared table (`sti(..)`) looks among the rows of that type. Write `uniqueness(within = Base)` to look among all of them.
+- `uniqueness` on a type of a shared table (`sti(..)`) looks among the rows of that type, unless its base model has the same rule: then it looks among all of the base's. `uniqueness(within = Model)` says otherwise.
 - `post.assoc(Post::comments)` of a strict-loading record is refused where it would load the comments. Preload them with `with(..)`.
 
 ## Values that cannot be stored are refused
 
 A write whose value would come back changed now fails with `Error::UnstorableValue`, before anything is sent. On SQLite that includes decimals with more digits than it holds exactly: keep those as text, or as an integer number of cents. A `decimal(p, s)` field is rounded to its scale on assignment, as in Rails.
+
+## Associations with a scope keep the rows outside it
+
+`clear`, `replace`, `set_ids` and `delete_all` on an association with a scope take out only the rows the association reads, and so does `dependent` when the owner is destroyed. Rows outside the scope stay, with their join rows and foreign keys. If destroying an owner has to remove all of its rows, put `dependent` on an association without a scope, or an `ON DELETE CASCADE` on the foreign key.
+
+## `pluck` joins what the query includes
+
+`Post::query().includes(Post::comments).pluck(Post::title)` answers a title for each comment, and one for a post without comments, as Rails does. It answered one for each post. For one row per post, leave out the `includes`, or write `preload(..)` or `select(..)`. `sum`, `average`, `minimum` and `maximum` join in the same way: a sum adds a post once for each comment.
+
+## Filtered values are hidden in `{:?}` too
+
+The `Debug` output of a model shows `[FILTERED]` for the columns that `logger.filter_parameters` names, `email`, `token` and `passw` among them by default, as `inspect` does in Rails. A snapshot test that prints a whole record changes: compare the fields it is about, or give the model `#[model(filter_attributes = [])]`.
 
 ## Hosts, log filtering and the starter's sign-in
 
@@ -1359,6 +1473,15 @@ server:
 ```
 
 `hosts: ["*"]` turns the check off, and the app logs a warning at start. Without a list, `server.host` has to be a public host: production does not start with `hosts: []`, nor with no list (or a blank `hosts:`) and a `server.host` such as `http://localhost`.
+
+**Development refuses unknown hosts too**, as Rails does. Without `server.hosts` it answers for `localhost`, names under `.localhost` and `.test`, every IP address, and the host in `server.host`. If you open the app by a container's name, through a tunnel or in a cloud IDE, you get a `403` page with the line to write in `config/development.yaml`:
+
+```yaml
+server:
+  hosts: [".localhost", ".test", "0.0.0.0/0", "::/0", web]
+```
+
+A list replaces the defaults, so this one repeats them. When the name changes each time, write `hosts: ["*"]`. The test environment and environments of your own accept any host until you set a list.
 
 **Every response has Rails' default security headers.** `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Permitted-Cross-Domain-Policies: none` and `X-XSS-Protection: 0` are sent in every environment. If other sites embed your pages in a frame, change that one header:
 
@@ -1578,7 +1701,9 @@ your dependencies, along with `sea-orm` and `sea-orm-migration`.
    pub fn main() -> loco_rs::cli::Main {
        Box::pin(loco_rs::cli::main::<App>())
    }
+   ```
 
+   ```rust
    // src/bin/main.rs
    #[tokio::main]
    async fn main() -> loco_rs::Result<()> {
@@ -1616,6 +1741,7 @@ where `ok_or(ModelError::EntityNotFound)` stood.
 | `.apply_if(v, ..)`, `.add_option(..)` | `.filter(v.map(\|v\| Post::views.eq(v)))`: `None` adds nothing |
 | `.order_by_asc(C)`, `.order_by_desc(C)`, `.order_by(C, Order::Desc)` | `.order(Post::created_at)`, `.order(Post::created_at.desc())`; `.asc().nulls_last()` |
 | `.limit(n)`, `.offset(n)`, `.distinct()`, `.having(c)`, `.group_by(C)` | the same, but `.group(Post::user_id)`, with `having` after it and before `select` |
+| several columns in one of these | a tuple: `.order((Post::user_id, Post::id.desc()))`, `.group((Post::user_id, Post::title))`, and `.update((Post::title, Post::views))` of an upsert |
 | `.select_only().column(C).into_tuple()` | `.select(Post::title)`, `.select((Post::id, Post::title))`; `.ids()` for the keys |
 | `C.sum()`, `.max()`, `.count()`, `Func::..`, `Expr::cust(..)` | `sql::sum(Post::views)`, `sql::max(..)`, `sql::count()`, `sql::lower(..)`; `raw::condition("..").bind(v)` |
 | `DerivePartialModel` + `.into_partial_model()` | `#[projection(Post, crate = loco_rs::orm)]` + `.select_as::<PostLine>()` |
@@ -1658,7 +1784,7 @@ where `ok_or(ModelError::EntityNotFound)` stood.
 | `db.transaction(\|txn\| Box::pin(async move { .. }))` | `transaction(async \|_tx\| { .. })`, or `db.transaction(..)` for another database |
 | `db.begin_with_config(..)` | `transaction_with(TxOptions::new().isolation(..), async \|_tx\| { .. })` |
 | `DatabaseConnection`, `DatabaseTransaction`, `C: ConnectionTrait` in a signature | drop it; a function for another database takes `db: &Db` |
-| `db.query_all(Statement::from_sql_and_values(..))`, `find_by_statement`, `from_raw_sql` | `raw::query::<T>("SELECT ..").portable().bind(v).all()`; `T` is a tuple, a model ([by position](#step-5-queries)) or a `Row` |
+| `db.query_all(Statement::from_sql_and_values(..))`, `find_by_statement`, `from_raw_sql` | `raw::query::<T>("SELECT ..").portable().bind(v).all()`; `T` is a tuple, a model or a `Row` |
 | `db.execute(..)`, `execute_unprepared(..)` | `raw::execute("UPDATE ..").portable().bind(v).run()` |
 | `FromQueryResult` | `#[derive(Row)]` with `#[row(crate = loco_rs::orm)]` |
 | `db.get_database_backend()` | `db.dialect()`, an `orm::Dialect` |
@@ -1688,7 +1814,7 @@ Other API changes that come with it:
   `CurrentUser<User>` ([Step 5](#step-5-queries)).
 - **Errors**: `Error::DB(DbErr)` becomes `Error::Orm(..)`. `NotFound` answers
   404, `UniqueViolation` / `Stale` 409, `Validation` / `Aborted` 422, a value that cannot be
-  stored 400, nearly all the rest 500. `ModelError` converts
+  stored 400, a full password queue 503, nearly all the rest 500. `ModelError` converts
   `NotFound` → `EntityNotFound`, `UniqueViolation` → `EntityAlreadyExists`,
   and validation errors → `Validation`.
 - **Tests**: use `boot_test::<App>()` instead of hand-written truncate/seed, and

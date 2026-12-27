@@ -7,7 +7,7 @@
 //! forwarders and one trait method. No generic impls are emitted.
 
 use proc_macro2::{Span, TokenStream as Tokens};
-use quote::{format_ident, quote};
+use quote::{format_ident, quote, ToTokens};
 use syn::ext::IdentExt;
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
@@ -75,6 +75,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut decls = Vec::new();
     let mut defs = Vec::new();
     let mut query_ty: Option<Tokens> = None;
+    let mut own = true;
     let mut trait_vis = Visibility::Inherited;
 
     for item in &mut block.items {
@@ -84,7 +85,22 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
         if func.attrs.len() == before {
             continue;
         }
-        let parts = scope_parts(func)?;
+        let mut parts = scope_parts(func)?;
+        own &=
+            matches!(&parse_query(&parts.query.to_token_stream())?, Some(args) if args.len() == 1);
+        if cfg!(feature = "console") {
+            let hidden = format_ident!("__scope_{}", func.sig.ident);
+            console.extend(console_scope(
+                &krate, model, model_name, &parts, func, &hidden,
+            ));
+        }
+        as_the_model_starts(&mut parts.query, model, model_name, &krate);
+        if let Some(FnArg::Typed(first)) = func.sig.inputs.first_mut() {
+            as_the_model_starts(&mut first.ty, model, model_name, &krate);
+        }
+        if let syn::ReturnType::Type(_, output) = &mut func.sig.output {
+            as_the_model_starts(output, model, model_name, &krate);
+        }
         let query = unself(&parts.query, model);
         match &query_ty {
             None => query_ty = Some(query),
@@ -132,12 +148,6 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
         let names = &parts.arg_names;
         let tys = &parts.arg_types;
         let t_tys: Vec<_> = tys.iter().map(|t| unself(t, model)).collect();
-
-        if cfg!(feature = "console") {
-            console.extend(console_scope(
-                &krate, model, model_name, &parts, func, &hidden,
-            ));
-        }
 
         statics.push(quote! {
             #(#docs)*
@@ -191,7 +201,6 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
     );
     // Only the block over the model's own query names the model's scopes: a second block, over
     // another query type, must not declare the constant again.
-    let own = matches!(&parse_query(&query_ty)?, Some(args) if args.len() == 1);
     let names_const = own.then(|| {
         quote! {
             #[doc(hidden)]
@@ -246,6 +255,44 @@ fn parse_query(query: &Tokens) -> Result<Option<Vec<syn::GenericArgument>>> {
     })
 }
 
+/// Whether `ty` is `Query<Self>` or `Query<Post>`, the query of the block's own model.
+fn over_model(ty: &Type, model_name: &Ident) -> bool {
+    let Type::Path(path) = ty else { return false };
+    let Some(last) = path.path.segments.last() else {
+        return false;
+    };
+    let syn::PathArguments::AngleBracketed(generics) = &last.arguments else {
+        return false;
+    };
+    // `ModelQuery` is Loco's name for it.
+    (last.ident == "Query" || last.ident == "ModelQuery")
+        && generics.args.len() == 1
+        && matches!(
+            generics.args.first(),
+            Some(syn::GenericArgument::Type(Type::Path(arg)))
+                if arg.path.segments.last().is_some_and(|name| name.ident == "Self" || name.ident == *model_name)
+        )
+}
+
+/// `Query<Post>` in a scope is what `Post::query()` answers: with the relations a model loads by
+/// default, and strict when the model is. For any other model that is `Query<Post>` itself.
+fn as_the_model_starts(ty: &mut Type, model: &Type, model_name: &Ident, krate: &Tokens) {
+    if !over_model(ty, model_name) {
+        return;
+    }
+    let Type::Path(path) = ty else { return };
+    if let Some(last) = path.path.segments.last_mut()
+        && let syn::PathArguments::AngleBracketed(generics) = &mut last.arguments
+    {
+        generics
+            .args
+            .push(syn::parse_quote!(<#model as #krate::Model>::QueryScope));
+        generics
+            .args
+            .push(syn::parse_quote!(<#model as #krate::Model>::DefaultLoads));
+    }
+}
+
 /// The console registration of one scope, when it is over the model's own query and a script can
 /// pass its arguments.
 fn console_scope(
@@ -256,23 +303,7 @@ fn console_scope(
     func: &ImplItemFn,
     hidden: &Ident,
 ) -> Option<Tokens> {
-    let over_model = |ty: &Type| {
-        let Type::Path(path) = ty else { return false };
-        let Some(last) = path.path.segments.last() else {
-            return false;
-        };
-        let syn::PathArguments::AngleBracketed(generics) = &last.arguments else {
-            return false;
-        };
-        // `ModelQuery` is Loco's name for it.
-        (last.ident == "Query" || last.ident == "ModelQuery")
-            && generics.args.len() == 1
-            && matches!(
-                generics.args.first(),
-                Some(syn::GenericArgument::Type(Type::Path(arg)))
-                    if arg.path.is_ident("Self") || arg.path.is_ident(model_name)
-            )
-    };
+    let over_model = |ty: &Type| over_model(ty, model_name);
     let syn::ReturnType::Type(_, output) = &func.sig.output else {
         return None;
     };
@@ -406,7 +437,13 @@ mod tests {
         .to_string();
         assert!(out.contains("fn __scope_recent"), "{out}");
         assert!(out.contains("pub trait PostScopes"), "{out}");
-        assert!(out.contains("impl PostScopes for Query < Post >"), "{out}");
+        // What `Post::query()` answers.
+        let started = "Query < Post , < Post as loco_rs :: orm :: Model > :: QueryScope , \
+                       < Post as loco_rs :: orm :: Model > :: DefaultLoads >";
+        assert!(
+            out.contains(&format!("impl PostScopes for {started}")),
+            "{out}"
+        );
         assert!(
             out.contains("< Self as loco_rs :: orm :: Model > :: query ()"),
             "{out}"

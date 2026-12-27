@@ -55,6 +55,11 @@ fn deploy_files(
         dockerfile.contains("COPY --from=frontend /app/frontend/dist frontend/dist"),
         matches!(asset, AssetsOption::Clientside | AssetsOption::Inertia)
     );
+    // Mail templates are embedded in a server-rendered app, and read from disk in the others.
+    assert_eq!(
+        dockerfile.contains("COPY --from=build /app/assets assets\n"),
+        asset != AssetsOption::Serverside
+    );
     // A binary needs the glibc it was linked with, or a later one.
     let debian = dockerfile
         .lines()
@@ -68,6 +73,9 @@ fn deploy_files(
             && dockerfile.contains(" -- -C link-arg=-Wl,-z,pack-relative-relocs\n"),
         "{dockerfile}"
     );
+    // Set in the stage that runs the app; a process reads it only when it starts.
+    let runtime = dockerfile.rsplit("\nFROM ").next().unwrap_or_default();
+    assert!(runtime.contains("\nENV GLIBC_TUNABLES=glibc.malloc.tcache_count=100\n"));
     // The audit file goes into log/, and the app does not run as root.
     assert!(dockerfile.contains("chown app:app storage log"));
     let entrypoint = read(&generator, "bin/docker-entrypoint");
@@ -150,9 +158,9 @@ fn a_container_is_not_killed_before_the_app_has_shut_down() {
 }
 
 /// No file with secrets is committed, whatever directory or environment it is
-/// for; the example is.
+/// for; the example is. Nor is a file that a user of the app uploaded.
 #[test]
-fn git_ignores_every_env_file() {
+fn git_ignores_every_env_file_and_the_uploads() {
     let generator = generate(false);
     let root = generator.path("");
     let git = |args: &[&str]| {
@@ -169,6 +177,7 @@ fn git_ignores_every_env_file() {
         ".env.production",
         ".env.development.local",
         "frontend/.env.local",
+        "storage/uploads/blobs/0a1b",
     ] {
         assert!(git(&["check-ignore", "--quiet", ignored]), "{ignored}");
     }

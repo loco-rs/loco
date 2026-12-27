@@ -17,7 +17,7 @@ pub struct PoolSettings {
     pub max_connections: Option<u32>,
     /// Connections kept open. Default 0.
     pub min_connections: u32,
-    /// Longest a connection lives; `None` is forever (the default).
+    /// Longest a connection lives; `None` is forever (the default, and `0` or less).
     pub max_age: Option<Duration>,
     /// Idle time after which a connection is validated; `None` disables (`false` or `0`).
     /// Default 600 s.
@@ -80,7 +80,7 @@ fn pool_jitter_of<'a>(get: &impl Fn(&str) -> Option<Option<&'a str>>) -> Result<
 /// `keepalive`: 600 s when unset, `false` or zero for none.
 fn keepalive_of<'a>(get: &impl Fn(&str) -> Option<Option<&'a str>>) -> Result<Option<Duration>> {
     match get("keepalive") {
-        None | Some(None) => Ok(Some(Duration::from_secs(600))),
+        None | Some(None | Some("true")) => Ok(Some(Duration::from_secs(600))),
         Some(Some("false")) => Ok(None),
         Some(Some(text)) => positive("keepalive", text),
     }
@@ -171,7 +171,7 @@ impl PoolSettings {
         let min_connections = non_negative(&get, "min_connections")?;
         let max_age = match get("max_age").flatten() {
             None => None,
-            Some(text) => Some(duration(secs("max_age", text)?)),
+            Some(text) => positive("max_age", text)?,
         };
         let keepalive = keepalive_of(&get)?;
         let checkout_timeout = match get("checkout_timeout").flatten() {
@@ -200,11 +200,15 @@ impl PoolSettings {
         })
     }
 
-    /// Threads the pool is sized for: `max_threads` when set, else `max_connections`, or 5
-    /// when that is unlimited.
+    /// Threads the pool is sized for: `max_threads` when set, else `max_connections`, but no more than 5
+    /// (nor when that is unlimited).
     #[must_use]
     pub fn max_threads(&self) -> u32 {
-        self.threads.or(self.max_connections).unwrap_or(5)
+        if self.threads_disabled {
+            return 0;
+        }
+        self.threads
+            .unwrap_or_else(|| self.max_connections.unwrap_or(5).min(5))
     }
 
     /// Callers allowed to wait for a connection: four per thread.

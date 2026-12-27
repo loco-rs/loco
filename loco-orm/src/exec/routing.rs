@@ -146,7 +146,7 @@ pub struct ConnectEvent {
     pub config: crate::error::Dialect,
     /// The base the pool was registered as (Rails `connection_name`).
     pub connection_name: &'static str,
-    /// The role (`"writing"`: a registered `Db` carries both roles, the event is for its writing one).
+    /// The role: `"writing"` for a `Db` that carries both roles, else the name it was registered under.
     pub role: &'static str,
     /// The shard.
     pub shard: ShardKey,
@@ -156,7 +156,8 @@ type ConnectHook = Arc<dyn Fn(&ConnectEvent) + Send + Sync>;
 
 impl Registry {
     /// Subscribe to the registration of pools (Rails `ActiveSupport::Notifications.subscribe("!connection.active_record")`): `hook` is
-    /// called for each [`connect`](Self::connect) after it.
+    /// called for each [`connect`](Self::connect), [`connect_writing_only`](Self::connect_writing_only) and
+    /// [`connect_named`](Self::connect_named) after it.
     #[must_use]
     pub fn on_connect(mut self, hook: impl Fn(&ConnectEvent) + Send + Sync + 'static) -> Self {
         Arc::make_mut(&mut self.connect_hooks).push(Arc::new(hook));
@@ -231,18 +232,30 @@ impl Registry {
     #[must_use]
     pub fn connect(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
         let base = self.bind_name(base);
-        let event = ConnectEvent {
-            config: crate::exec::Executor::dialect(&db),
-            connection_name: base.0,
-            role: "writing",
-            shard,
-        };
+        let config = crate::exec::Executor::dialect(&db);
         Arc::make_mut(&mut self.databases).insert((base, shard), db);
         self.note_shard(base, shard);
+        self.announce(config, base, "writing", shard);
+        self
+    }
+
+    /// Tell the [`on_connect`](Self::on_connect) hooks of a pool that is registered now.
+    fn announce(
+        &self,
+        config: crate::error::Dialect,
+        base: Base,
+        role: &'static str,
+        shard: ShardKey,
+    ) {
+        let event = ConnectEvent {
+            config,
+            connection_name: base.0,
+            role,
+            shard,
+        };
         for hook in self.connect_hooks.iter() {
             hook(&event);
         }
-        self
     }
 
     fn note_shard(&mut self, base: Base, shard: ShardKey) {
@@ -298,9 +311,11 @@ impl Registry {
     #[must_use]
     pub fn connect_writing_only(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
         let base = self.bind_name(base);
+        let config = crate::exec::Executor::dialect(&db);
         Arc::make_mut(&mut self.databases).insert((base, shard), db);
         Arc::make_mut(&mut self.writing_only).insert((base, shard));
         self.note_shard(base, shard);
+        self.announce(config, base, "writing", shard);
         self
     }
 
@@ -316,8 +331,10 @@ impl Registry {
         db: Db,
     ) -> Self {
         let base = self.bind_name(base);
+        let config = crate::exec::Executor::dialect(&db);
         Arc::make_mut(&mut self.named).insert((base, shard, role), db);
         self.note_shard(base, shard);
+        self.announce(config, base, role, shard);
         self
     }
 
@@ -545,13 +562,15 @@ impl Registry {
                 role: role_name(role).to_owned(),
             }
         })?;
+        let prevent = prevent.unwrap_or(kind == Role::Reading);
         Ok(Routed {
+            refusing: refuses_writes(prevent, kind).then(|| db.refusing_writes()),
             db,
             base: named,
             shard,
             role,
             kind,
-            prevent: prevent.unwrap_or(kind == Role::Reading),
+            prevent,
         })
     }
 }
@@ -797,6 +816,9 @@ pub struct Routed {
     /// What it behaves as: `Writing`, `Reading` or a named role.
     kind: Role,
     prevent: bool,
+    /// `db` refusing writes, when this role or scope refuses them: a write of several statements
+    /// opens its own transaction on it.
+    refusing: Option<Db>,
 }
 
 impl Routed {
@@ -832,7 +854,11 @@ impl Routed {
     pub fn db_config(&self, registry: &Registry) -> Option<RoleConfig> {
         registry
             .configs
-            .get(&(self.base, self.shard, role_name(self.role)))
+            .get(&(
+                registry.connection_specification_name(self.base),
+                self.shard,
+                role_name(self.role),
+            ))
             .cloned()
     }
 
@@ -948,6 +974,12 @@ impl DatabaseSelector {
                 .to_std()
                 .map_or(true, |elapsed| elapsed < self.delay)
         })
+    }
+
+    /// Rails `reading_request?`: whether a request with the HTTP verb `method` only reads (`GET` and `HEAD`).
+    #[must_use]
+    pub fn is_reading_method(method: &str) -> bool {
+        matches!(method, "GET" | "HEAD")
     }
 
     /// The role a request runs under: a write request, or a read within the delay of the last write,
@@ -1165,11 +1197,17 @@ impl Executor for Routed {
     fn __destroyed(&self) -> Option<&DeletingRows> {
         self.db.__destroyed()
     }
-    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
-        self.db.__later(key, columns, statement)
+    fn __later(
+        &self,
+        key: String,
+        columns: Vec<&'static str>,
+        own: bool,
+        statement: Statement,
+    ) -> bool {
+        self.db.__later(key, columns, own, statement)
     }
-    fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
-        self.db.__take_later(key)
+    fn __take_later(&self, key: &str, for_good: bool) -> Option<Vec<&'static str>> {
+        self.db.__take_later(key, for_good)
     }
     fn __in_transaction(&self) -> bool {
         self.db.__in_transaction()
@@ -1193,10 +1231,10 @@ impl Executor for Routed {
         self.db.__hooks()
     }
     fn __pool(&self) -> Option<&Db> {
-        self.db.__pool()
+        self.refusing.as_ref().or_else(|| self.db.__pool())
     }
     fn __bulk_pool(&self) -> Option<&Db> {
-        self.db.__bulk_pool()
+        self.refusing.as_ref().or_else(|| self.db.__bulk_pool())
     }
     fn __no_touch(&self, table: &str) -> bool {
         self.db.__no_touch(table)

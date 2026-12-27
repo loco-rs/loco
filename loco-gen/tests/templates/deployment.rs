@@ -32,6 +32,24 @@ fn assert_dockerfile_rust_meets_msrv(dockerfile: &str) {
     );
 }
 
+#[test]
+fn a_new_app_and_the_deployment_generator_build_on_the_same_image() {
+    let image = |file: &str| {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+        let dockerfile = fs::read_to_string(format!("{path}/{file}")).unwrap();
+        let from = dockerfile
+            .lines()
+            .find(|line| line.starts_with("FROM rust:"));
+        from.and_then(|line| line.split(' ').nth(1))
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(
+        image("loco-gen/src/templates/deployment/docker/docker.t"),
+        image("loco-new/base_template/Dockerfile.t")
+    );
+}
+
 /// A binary needs the glibc it was linked with, or a later one: both stages name the same Debian.
 fn assert_dockerfile_stages_share_a_debian(dockerfile: &str) {
     let images: Vec<&str> = dockerfile
@@ -43,6 +61,12 @@ fn assert_dockerfile_stages_share_a_debian(dockerfile: &str) {
     assert_eq!(images[1], format!("debian:{built_on}-slim"));
     // That Debian has a glibc that reads packed relocations.
     assert!(dockerfile.contains("-- -C link-arg=-Wl,-z,pack-relative-relocs\n"));
+}
+
+/// The stage that runs the app sets it: a process reads it only when it starts.
+fn assert_dockerfile_tunes_the_allocator(dockerfile: &str) {
+    let runtime = dockerfile.rsplit("\nFROM ").next().unwrap();
+    assert!(runtime.contains("\nENV GLIBC_TUNABLES=glibc.malloc.tcache_count=100\n"));
 }
 
 #[rstest::rstest]
@@ -84,7 +108,7 @@ fn can_generate_docker(
     );
     insta::with_settings!({
         filters => vec![
-            (r"FROM rust:\d+\.\d+\.\d+-slim", "FROM rust:[version]-slim"),
+            (r"FROM rust:\d+\.\d+(\.\d+)?-slim", "FROM rust:[version]-slim"),
         ]
     }, {
         assert_snapshot!(
@@ -101,6 +125,7 @@ fn can_generate_docker(
         fs::read_to_string(tree_fs.root.join("Dockerfile")).expect("Dockerfile missing");
     assert_dockerfile_rust_meets_msrv(&dockerfile);
     assert_dockerfile_stages_share_a_debian(&dockerfile);
+    assert_dockerfile_tunes_the_allocator(&dockerfile);
 
     assert_eq!(
         fs::read_to_string(tree_fs.root.join(".dockerignore")).expect(".dockerignore missing"),
@@ -236,7 +261,7 @@ fn can_generate_lambda(#[values(true, false)] db: bool) {
 
     assert_eq!(
         collect_messages(&gen_result),
-        "* Lambda entrypoint + cargo-lambda config generated. Deploy in two commands: `cargo lambda build --release --arm64 --output-format zip` then `cargo lambda deploy --enable-function-url` (prints a live HTTPS URL).\n"
+        "* Lambda entrypoint + cargo-lambda config generated. Deploy in two commands: `cargo lambda build --release --arm64 --output-format zip` then `cargo lambda deploy --enable-function-url --binary-name lambda tester` (prints a live HTTPS URL).\n"
     );
 
     let cargo = fs::read_to_string(tree_fs.root.join("Cargo.toml")).expect("Cargo.toml missing");

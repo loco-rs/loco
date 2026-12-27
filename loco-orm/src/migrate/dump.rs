@@ -196,7 +196,7 @@ impl DumpOptions {
 
     /// Dump a foreign key without its name when `unnamed` answers `true` for the name
     /// (Rails `SchemaDumper.fk_ignore_pattern`). A name loco-orm derives
-    /// (`fk_<table>_<columns>`) is never dumped.
+    /// (`fk_rails_<hash>`) is never dumped.
     #[must_use]
     pub fn fk_ignore_where(
         mut self,
@@ -377,12 +377,12 @@ impl Db {
             ledger = affixed;
         }
         // A table Rails made has no `dirty`.
-        let finished = if schema
-            .columns(&ledger)
-            .await?
-            .iter()
-            .any(|c| c.name == "dirty")
-        {
+        let columns = schema.columns(&ledger).await?;
+        if !columns.iter().any(|c| c.name == "version") {
+            let columns: Vec<String> = columns.into_iter().map(|c| c.name).collect();
+            return Err(super::ledger::foreign(&ledger, &columns));
+        }
+        let finished = if columns.iter().any(|c| c.name == "dirty") {
             " WHERE NOT dirty"
         } else {
             ""
@@ -549,8 +549,7 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
     if let Some(inner) = text.strip_suffix("[]") {
         // An array of a type the DSL has no element for stays the type it is.
         return match pg_type(inner, enums) {
-            DumpType::Char(_)
-            | DumpType::Enum(_)
+            DumpType::Enum(_)
             | DumpType::Pg(_)
             | DumpType::Bits(..)
             | DumpType::Other(_)
@@ -582,7 +581,8 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
                 DumpType::DateTime(frac)
             }
         }
-        t if t.starts_with("time") => DumpType::Time(digits),
+        // `time with time zone` has no column of its own.
+        t if t.starts_with("time") && !zone => DumpType::Time(digits),
         t if enums.contains(&unquote(t)) => DumpType::Enum(unquote(t)),
         _ => DumpType::Other(text.to_owned()),
     }
@@ -1237,10 +1237,12 @@ impl DumpColumn {
             | DumpType::Double
             | DumpType::Decimal(_) => self.number_call(n),
             DumpType::Date | DumpType::Time(_) | DumpType::Timestamp(_) | DumpType::DateTime(_) => {
-                self.temporal_call(n, timestamptz, tail)
+                let (method, digits) = temporal(&self.ty, dialect, timestamptz);
+                tail.push_str(&digits);
+                format!("t.{method}({n})")
             }
             DumpType::Pg(_) | DumpType::Bits(..) | DumpType::Enum(_) | DumpType::Array(_) => {
-                self.pg_call(n)
+                self.pg_call(n, dialect, timestamptz)
             }
             DumpType::Other(_) => return None,
             _ => self.text_call(n, tail),
@@ -1319,45 +1321,8 @@ impl DumpColumn {
         }
     }
 
-    /// The call of a `Date`, `Time`, `Timestamp` or `DateTime` column.
-    fn temporal_call(&self, n: &str, timestamptz: bool, tail: &mut String) -> String {
-        match &self.ty {
-            DumpType::Date => format!("t.date({n})"),
-            DumpType::Time(p) => {
-                if let Some(p) = p {
-                    let _ = write!(tail, ".precision({p})");
-                }
-                format!("t.time({n})")
-            }
-            DumpType::Timestamp(p) => {
-                if let Some(t) = p.tail() {
-                    tail.push_str(&t);
-                }
-                // `datetime_type = :timestamptz`: `t.datetime` is the zoned column (Rails dumps it
-                // as `datetime`).
-                if timestamptz {
-                    format!("t.datetime({n})")
-                } else {
-                    format!("t.timestamp({n})")
-                }
-            }
-            DumpType::DateTime(p) => {
-                if let Some(t) = p.tail() {
-                    tail.push_str(&t);
-                }
-                // ... and a column without a zone is the explicit `timestamp_naive` (Rails: `timestamp`).
-                if timestamptz {
-                    format!("t.timestamp_naive({n})")
-                } else {
-                    format!("t.datetime({n})")
-                }
-            }
-            _ => String::new(),
-        }
-    }
-
     /// The call of a PostgreSQL value, bit string, enum or array column.
-    fn pg_call(&self, n: &str) -> String {
+    fn pg_call(&self, n: &str, dialect: Dialect, timestamptz: bool) -> String {
         match &self.ty {
             DumpType::Pg(method) => format!("t.{method}({n})"),
             DumpType::Bits(varying, limit) => match (varying, limit) {
@@ -1368,12 +1333,8 @@ impl DumpColumn {
             },
             DumpType::Enum(name) => format!("t.enum_native({n}, {})", rust_str(name)),
             DumpType::Array(inner) => {
-                let element = array_element(inner);
-                if let DumpType::Decimal(Some((p, sc))) = &**inner {
-                    format!("t.array({n}, |e| {{ e.decimal({p}, {sc}); }})")
-                } else {
-                    format!("t.array({n}, |e| {{ e.{element}(); }})")
-                }
+                let element = array_element(inner, dialect, timestamptz);
+                format!("t.array({n}, |e| {{ e.{element}; }})")
             }
             _ => String::new(),
         }
@@ -1428,9 +1389,48 @@ fn collation_name(collation: &str) -> String {
     }
 }
 
-/// The DSL method of an array's element type (`text` for one it has no element for).
-const fn array_element(inner: &DumpType) -> &'static str {
+/// The method and the `.precision(..)` of a `Date`, `Time`, `Timestamp` or `DateTime` type.
+fn temporal(ty: &DumpType, dialect: Dialect, timestamptz: bool) -> (&'static str, String) {
+    match ty {
+        DumpType::Time(None) if dialect == Dialect::Postgres => {
+            // `t.time(..)` is `time(6)` there.
+            ("time", ".precision(None)".to_owned())
+        }
+        DumpType::Time(p) => (
+            "time",
+            p.map_or_else(String::new, |p| format!(".precision({p})")),
+        ),
+        // `datetime_type = :timestamptz`: `t.datetime` is the zoned column (Rails dumps it as
+        // `datetime`), and a column without a zone is `timestamp_naive` (Rails: `timestamp`).
+        DumpType::Timestamp(p) => (
+            if timestamptz { "datetime" } else { "timestamp" },
+            p.tail().unwrap_or_default(),
+        ),
+        DumpType::DateTime(p) => (
+            if timestamptz {
+                "timestamp_naive"
+            } else {
+                "datetime"
+            },
+            p.tail().unwrap_or_default(),
+        ),
+        _ => ("date", String::new()),
+    }
+}
+
+/// The DSL call of an array's element type (`text()` for one it has no element for).
+fn array_element(inner: &DumpType, dialect: Dialect, timestamptz: bool) -> String {
     match inner {
+        DumpType::Varchar(Some(limit)) => return format!("string().limit({limit})"),
+        DumpType::Char(length) => return format!("char({length})"),
+        DumpType::Decimal(Some((p, sc))) => return format!("decimal({p}, {sc})"),
+        DumpType::Date | DumpType::Time(_) | DumpType::Timestamp(_) | DumpType::DateTime(_) => {
+            let (method, digits) = temporal(inner, dialect, timestamptz);
+            return format!("{method}(){digits}");
+        }
+        _ => {}
+    }
+    let method = match inner {
         DumpType::Boolean => "boolean",
         DumpType::SmallInt => "small_integer",
         DumpType::Integer(_) => "integer",
@@ -1439,24 +1439,14 @@ const fn array_element(inner: &DumpType) -> &'static str {
         DumpType::Real => "float",
         DumpType::Float | DumpType::Double => "double",
         DumpType::Decimal(_) => "decimal_unbounded",
-        _ => array_text_element(inner),
-    }
-}
-
-/// The DSL method of a non-numeric array element type (`text` for one it has no element for).
-const fn array_text_element(inner: &DumpType) -> &'static str {
-    match inner {
         DumpType::Varchar(_) => "string",
         DumpType::Binary => "binary",
-        DumpType::Date => "date",
-        DumpType::Time(_) => "time",
-        DumpType::Timestamp(_) => "timestamp",
-        DumpType::DateTime(_) => "datetime",
         DumpType::Uuid => "uuid",
         DumpType::Json => "json",
         DumpType::Jsonb => "jsonb",
         _ => "text",
-    }
+    };
+    format!("{method}()")
 }
 
 fn render_index(i: &DbIndex) -> String {
@@ -1649,14 +1639,49 @@ fn mentions(sql: &str, word: &str) -> bool {
         .any(|(i, _)| !sql[..i].ends_with(inside) && !sql[i + word.len()..].starts_with(inside))
 }
 
-/// Whether the DSL has no way to say what a SQLite `CREATE TABLE` (without comments) does: `STRICT`,
-/// `WITHOUT ROWID`, an `ON CONFLICT` clause.
-fn sqlite_only(sql: &str) -> bool {
-    let after = sql.rsplit(')').next().unwrap_or_default();
-    if !after.trim().is_empty() {
-        return true;
+/// Key `index` by the text of its statement, which holds what the columns alone do not say: a
+/// collation, the operator class or the place of `NULL` of an expression.
+fn key_as_written(index: &mut DbIndex, sql: &str) {
+    let Some(key) = crate::reflect::index_text_parts(sql).0 else {
+        return;
+    };
+    let key = on_one_line(&key);
+    if index.expressions.join(", ") == key {
+        return;
     }
-    // Outside quotes.
+    index.columns.clear();
+    index.desc.clear();
+    index.order.clear();
+    index.opclass.clear();
+    index.expressions = vec![key];
+}
+
+/// `sql` with one space for the white space between two words, and none inside a parenthesis; what is
+/// in quotes stays.
+fn on_one_line(sql: &str) -> String {
+    let mut out = String::with_capacity(sql.len());
+    let mut quote: Option<char> = None;
+    let mut space = false;
+    for c in sql.trim().chars() {
+        if quote.is_none() && c.is_whitespace() {
+            space = true;
+            continue;
+        }
+        if std::mem::take(&mut space) && !out.ends_with('(') && c != ')' {
+            out.push(' ');
+        }
+        match quote {
+            Some(q) if c == q => quote = None,
+            None if matches!(c, '\'' | '"') => quote = Some(c),
+            _ => {}
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// `sql` without what is in quotes, and with a space for every kind of white space.
+fn bare(sql: &str) -> String {
     let mut bare = String::new();
     let mut quote: Option<char> = None;
     for c in sql.chars() {
@@ -1670,6 +1695,17 @@ fn sqlite_only(sql: &str) -> bool {
             },
         }
     }
+    bare
+}
+
+/// Whether the DSL has no way to say what a SQLite `CREATE TABLE` (without comments) does: `STRICT`,
+/// `WITHOUT ROWID`, an `ON CONFLICT` clause.
+fn sqlite_only(sql: &str) -> bool {
+    let after = sql.rsplit(')').next().unwrap_or_default();
+    if !after.trim().is_empty() {
+        return true;
+    }
+    let bare = bare(sql);
     let words: Vec<&str> = bare.split_whitespace().collect();
     words.windows(2).any(|w| {
         w[0].eq_ignore_ascii_case("on")
@@ -1738,14 +1774,21 @@ impl SchemaDump {
         self.dependencies = found.dependencies;
         self.unlogged = found.unlogged;
         for table in &mut self.tables {
-            let name = table.name.clone();
+            let of = |name: &String| (table.name.clone(), name.clone());
             table.foreign_keys.retain(|k| {
                 k.name.as_ref().is_none_or(|n| {
-                    !found
-                        .derived_foreign_keys
-                        .contains(&(name.clone(), n.clone()))
+                    !found.derived_foreign_keys.contains(&of(n))
+                        && !found.constraints.contains(&of(n))
                 })
             });
+            table
+                .checks
+                .retain(|c| (c.name.as_ref()).is_none_or(|n| !found.constraints.contains(&of(n))));
+            for index in &mut table.indexes {
+                if let Some(sql) = found.indexes.get(&of(&index.name)) {
+                    key_as_written(index, sql);
+                }
+            }
         }
         if part.is_none() && !options.partial {
             let (first, rest) = schemas.split_at(schemas.len().min(1));
@@ -1778,7 +1821,7 @@ impl SchemaDump {
             }
         }
         // A virtual table whose arguments the DSL cannot carry is written as it is.
-        for (kind, name, sql) in &statements {
+        for (kind, name, _, sql) in &statements {
             let start = strip_comments(sql).to_uppercase();
             if kind == "table"
                 && start.split_whitespace().nth(1) == Some("VIRTUAL")
@@ -1811,6 +1854,15 @@ impl SchemaDump {
             }
         }
         let checks = schema.sqlite_column_checks().await?;
+        for index in self.tables.iter_mut().flat_map(|t| &mut t.indexes) {
+            let sql = statements
+                .iter()
+                .find(|(kind, _, name, _)| kind == "index" && *name == index.name)
+                .map(|(.., sql)| sql);
+            if let Some(sql) = sql.filter(|sql| bare(sql).to_lowercase().contains("collate")) {
+                key_as_written(index, sql);
+            }
+        }
         for table in &self.tables {
             let mut read = SqliteTable {
                 column_checks: checks
@@ -1838,12 +1890,12 @@ impl SchemaDump {
                 read.uniques
                     .push(columns.iter().map(|(name, _)| name.clone()).collect());
             }
-            let own = statements.iter().filter(|(_, t, _)| *t == table.name);
+            let own = statements.iter().filter(|(_, t, ..)| *t == table.name);
             odd |= own
                 .clone()
-                .any(|(kind, _, sql)| kind == "table" && sqlite_only(&strip_comments(sql)));
+                .any(|(kind, _, _, sql)| kind == "table" && sqlite_only(&strip_comments(sql)));
             if odd && options.strip(&table.name) == table.name {
-                read.verbatim = own.map(|(_, _, sql)| sql.clone()).collect();
+                read.verbatim = own.map(|(.., sql)| sql.clone()).collect();
             }
             self.sqlite
                 .insert(options.strip(&table.name).to_owned(), read);

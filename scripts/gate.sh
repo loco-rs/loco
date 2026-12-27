@@ -26,6 +26,9 @@
 #   ORM_PG18_URL          a PostgreSQL 18 server with pg_hint_plan loaded, for the
 #                         few ported Rails tests that exist only there.
 #   GATE_WITHOUT_PG18     1 = accept that those are skipped.
+#   ORM_PGBOUNCER_URL     PgBouncer in front of the same server, see need_pgbouncer.
+#                         Without it one is started, when `pgbouncer` is installed.
+#   GATE_WITHOUT_PGBOUNCER  1 = accept that its tests are skipped.
 #   GATE_SEMVER_BASELINE  crates.io version to compare loco-rs against (default:
 #                         the last published one).
 #   GATE_SEMVER_RELEASE   patch|minor|major, what may have changed since then
@@ -125,6 +128,40 @@ need_postgres() {
   [ "$super" = t ] || { echo "the role in ORM_PG_URL is not a superuser" >&2; return 1; }
 }
 
+# PgBouncer with two databases: `orm_pooled` in transaction mode, and
+# `orm_pooled_session`, which the tests find by the added `_session`.
+need_pgbouncer() {
+  [ -n "${ORM_PGBOUNCER_URL:-}" ] && return 0
+  command -v pgbouncer >/dev/null 2>&1 || { echo "pgbouncer is not installed"; return 0; }
+  local hostport="${ORM_PG_URL#*@}" login="${ORM_PG_URL#*://}" dir as=()
+  hostport="${hostport%%/*}"; login="${login%%@*}"
+  local host="${hostport%%:*}" port=5432 user="${login%%:*}"
+  [[ "$hostport" == *:* ]] && port="${hostport##*:}"
+  local database="host=$host port=$port user=$user password=${login#*:} dbname=orm_pooled"
+  psql "$ORM_PG_URL" -Xqc "CREATE DATABASE orm_pooled" 2>/dev/null
+  dir="$(mktemp -d)"; chmod 777 "$dir"
+  cat > "$dir/pgbouncer.ini" <<INI
+[databases]
+orm_pooled = $database pool_mode=transaction
+orm_pooled_session = $database pool_mode=session
+[pgbouncer]
+listen_addr = 127.0.0.1
+listen_port = 6432
+unix_socket_dir =
+logfile = $dir/log
+pidfile = $dir/pid
+auth_type = any
+default_pool_size = 3
+max_prepared_statements = 200
+ignore_startup_parameters = extra_float_digits,options
+INI
+  # It does not run as root.
+  [ "$(id -u)" = 0 ] && as=(-u nobody)
+  pgbouncer -q -d "${as[@]}" "$dir/pgbouncer.ini" || return 1
+  sleep 1
+  export ORM_PGBOUNCER_URL="postgres://$user@127.0.0.1:6432/orm_pooled?sslmode=disable"
+}
+
 need_tool() { # need_tool <binary> <crate> [extra cargo-install args]
   command -v "$1" >/dev/null 2>&1 && return 0
   echo "installing $2" >&2
@@ -190,6 +227,7 @@ SKIP_PATTERN='^(skip|skipped|skipping)( [A-Za-z]+( tests)?)?[:;]|_URL (is )?not 
 skipped_tests() {
   local allowed='^$'
   [ -n "${GATE_WITHOUT_PG18:-}" ] && allowed='needs the PostgreSQL 18 server'
+  [ -n "${GATE_WITHOUT_PGBOUNCER:-}" ] && allowed="$allowed|ORM_PGBOUNCER_URL not set"
   awk '/^\+ \(cd .*\) cargo test /{on = 1} /^== end of these tests$/{on = 0} on' "$1" |
     grep -vE '^    [A-Za-z0-9_:]+$' | grep -E "$SKIP_PATTERN" | grep -vE "$allowed" | sort | uniq -c
 }
@@ -258,6 +296,17 @@ stage_hack() {
   done
   run cargo hack clippy -p loco-orm --lib --feature-powerset --depth 3 --keep-going \
     --at-least-one-of sqlite,postgres --exclude-features default,guide -- -D warnings
+  # The tests too, with one database, and without the command line: the library
+  # alone does not show a test or a helper that needs both, or needs `cli`.
+  for features in sqlite postgres; do
+    run cargo clippy -p loco-orm --tests --no-default-features --features "$features" -- -D warnings
+    run cargo clippy -p loco-orm --tests --no-default-features \
+      --features "$features,yaml,msgpack,encryption,fixtures" -- -D warnings
+    run cargo clippy -p loco-core -p loco-rs --tests --no-default-features \
+      --features "loco-rs/$features,loco-rs/auth,loco-rs/mailer,loco-rs/cli,loco-rs/testing" -- -D warnings
+    run cargo clippy -p loco-core -p loco-rs --tests --no-default-features \
+      --features "loco-rs/$features,loco-rs/auth,loco-rs/mailer,loco-rs/testing" -- -D warnings
+  done
   run cargo hack clippy -p loco-gen -p loco-orm-macros --each-feature --keep-going -- -D warnings
 }
 
@@ -276,7 +325,7 @@ NO_DATABASE=auth,cli,compression-full,testing,redis
 CONFORMANCE=(loco-orm-conformance loco-orm-conformance-core)
 
 stage_tests() {
-  run need_redis; run need_postgres
+  run need_redis; run need_postgres; run need_pgbouncer
   run_tests . --all-features --workspace --exclude loco-gen --exclude loco "${CONFORMANCE[@]/#/--exclude=}"
   run_tests . -p loco-core -p loco-rs --lib --features serde_json/arbitrary_precision bgworker::tests
   run_tests . -p loco-core -p loco-rs --lib --tests --no-default-features --features "$NOT_EMBEDDED"

@@ -319,34 +319,15 @@ pub trait Driver: Send + Sync + 'static {
     ) -> impl std::future::Future<Output = crate::Result<()>> + Send;
 }
 
-/// How often a running job reports it is alive when the reaper is on: four
-/// heartbeats per reaper age, so a job is only reaped after missing several.
-pub(super) fn heartbeat_every(reaper: Option<&ReaperConfig>) -> Option<Duration> {
-    let age_secs = u64::try_from(reaper?.age_minutes).unwrap_or(0) * 60;
-    Some(Duration::from_secs((age_secs / 4).max(1)))
-}
-
 /// Runs `job` to completion, calling [`Driver::heartbeat`] for `id` every
-/// `every` while it runs.
+/// `every` while it runs, if that is set.
 pub(super) async fn run_with_heartbeat<D: Driver>(
     pool: &D::Pool,
     id: &JobId,
-    every: Duration,
+    every: Option<Duration>,
     job: impl std::future::Future<Output = Result<()>>,
 ) -> Result<()> {
-    tokio::pin!(job);
-    let mut ticks = tokio::time::interval(every);
-    ticks.tick().await; // the first tick fires at once; dequeue just set updated_at
-    loop {
-        tokio::select! {
-            result = &mut job => return result,
-            _ = ticks.tick() => {
-                if let Err(err) = D::heartbeat(pool, id).await {
-                    error!(error = %err, job_id = %id, "Failed to record job heartbeat");
-                }
-            }
-        }
-    }
+    process::run_with_heartbeat(every, id, || D::heartbeat(pool, id), job).await
 }
 
 /// One worker's hold on a job while it records how the run went.
@@ -427,6 +408,7 @@ impl<D: Driver> Held<'_, D> {
         };
         let recorded = if let Some((policy, attempts)) = policy.zip(attempts)
             && attempts <= policy.max_retries
+            && !super::Permanent::is(err)
         {
             let delay = chrono::Duration::from_std(policy.delay(attempts))
                 .unwrap_or_else(|_| chrono::Duration::hours(1));
@@ -539,7 +521,7 @@ impl JobRegistry {
                     process: process.cloned(),
                     poll_interval: Duration::from_secs(opts.poll_interval_sec.into()),
                     shutdown_timeout: opts.shutdown_timeout,
-                    heartbeat: heartbeat_every(opts.reaper.as_ref()),
+                    heartbeat: process::heartbeat_every(opts.reaper.as_ref()),
                 };
                 tokio::spawn(worker.run())
             })
@@ -655,12 +637,7 @@ impl<D: Driver> Worker<D> {
             return Some(Completed::Only);
         };
         let run = handler(job.id.clone(), data);
-        let run = async {
-            match self.heartbeat {
-                Some(every) => run_with_heartbeat::<D>(&self.pool, &job.id, every, run).await,
-                None => run.await,
-            }
-        };
+        let run = run_with_heartbeat::<D>(&self.pool, &job.id, self.heartbeat, run);
         match process::run_until_shutdown(run, &self.token, self.shutdown_timeout).await {
             Some(Ok(())) => return Some(held.complete(&self.tags).await),
             Some(Err(err)) => {

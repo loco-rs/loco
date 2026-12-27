@@ -56,7 +56,8 @@ server:
 ```
 
 `exempt` takes path prefixes. `trusted_origins` takes origins that may post
-across sites, such as a second front end you own. Both apply in either mode.
+across sites, such as a second front end you own. Both apply in either mode. In
+token mode a post from a trusted origin still needs the token.
 
 ## 3. Optional: authenticity tokens
 
@@ -143,6 +144,6 @@ In token mode, a post without the field or header gets `403` with
 
 ## Next
 
-- [Middleware catalog](/docs/reference/middleware/#10-forgery_protection) lists every knob.
+- [Middleware catalog](/docs/reference/middleware/#11-forgery_protection) lists every knob.
 - [Render views](/docs/how-to/render-views/) covers the Tera templates the
   token functions run in.

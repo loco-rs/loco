@@ -36,7 +36,7 @@ Every middleware is `Option<T>`. When the key is **absent**, the framework's own
 default applies — and `catch_panic`, `etag`, `logger`, `request_id`, and (outside
 production) `fallback` default to **enabled**.
 
-The moment you write the key — even as an empty mapping `etag: {}` — the
+The moment you write the key of one of these — even as an empty mapping `etag: {}` — the
 struct's `#[serde(default)]` takes over, and that resolves `enable` to `false`.
 
 ```yaml
@@ -132,8 +132,9 @@ server:
 ```
 
 - `server.hosts` is Rails' `config.hosts`. In production it is on without the
-  key, for the host in `server.host`; `hosts: ["*"]` turns it off, and an empty
-  list does not start. The health checks (`/up`, `/_ping`,
+  key, for the host in `server.host`; in development, for that one, `localhost`,
+  `.localhost`, `.test` and IP addresses. A list replaces both; `hosts: ["*"]`
+  turns it off. Production does not start with an empty list. The health checks (`/up`, `/_ping`,
   `/_health`, `/_readiness`) always answer.
 - `server.csp` sends `Content-Security-Policy` with a nonce per request.
   Templates use `<script nonce="{{ csp_nonce() }}">` (or `csp_meta_tag()`);
@@ -184,6 +185,7 @@ a P1 violation.
 ## Verifying
 
 ```sh
+cargo loco middleware  # the stack, outermost first, and what is disabled
 cargo loco routes      # shows registered routes
 cargo loco doctor      # config sanity
 ```

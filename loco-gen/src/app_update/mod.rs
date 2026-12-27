@@ -27,6 +27,32 @@ const OWNED_FILES: &[&str] = &[
     "AGENTS.md",
 ];
 
+/// The program an app's `src/bin/main.rs` runs in this version, which 1.x apps have not.
+const MAIN: &str = "src/bin/main.rs";
+
+/// Why [`plan`] leaves [`MAIN`] out: the new one calls `app::main`, and the app has no such
+/// function, so taking it would leave an app that does not compile. `None` when it has.
+#[must_use]
+pub fn main_left_out(root: &Path) -> Option<String> {
+    let app = fs::read_to_string(root.join("src/app.rs")).ok()?;
+    let has_main = syn::parse_file(&app).map_or_else(
+        |_| app.contains("fn main("),
+        |file| {
+            file.items
+                .iter()
+                .any(|item| matches!(item, syn::Item::Fn(f) if f.sig.ident == "main"))
+        },
+    );
+    (!has_main).then(|| {
+        format!(
+            "{MAIN} is left as it is: the new one runs `app::main()`, which src/app.rs does not \
+             have. To take it, add this to src/app.rs and run `cargo loco app update` again:\n\n    \
+             pub fn main() -> loco_rs::cli::Main {{\n        \
+             Box::pin(loco_rs::cli::main::<App>())\n    }}"
+        )
+    })
+}
+
 /// A template file as it would be written now, and what the app has.
 #[derive(Debug, Clone)]
 pub struct FileUpdate {
@@ -266,7 +292,11 @@ pub fn plan(root: &Path, all: bool, templates: &template::Templates) -> Result<V
     let paths: Vec<String> = first.keys().cloned().collect();
     let (first, second) = (lay_out(&first)?, lay_out(&second)?);
     let mut files = Vec::new();
+    let no_main = main_left_out(root).is_some();
     for path in paths {
+        if no_main && path == MAIN {
+            continue;
+        }
         // The placeholder a fresh app has until its frontend is built, and the
         // description `cargo loco skills` writes from the app's own code.
         if path.starts_with("frontend/dist/")
@@ -321,6 +351,27 @@ mod tests {
         assert_eq!(
             keep_secrets(first, second, current),
             "auth:\n  secret: dev\n  secret: mine\n  expiration: 1\n"
+        );
+    }
+
+    #[test]
+    fn the_program_waits_for_an_app_with_a_main() {
+        let left_out = |app: &str| {
+            let tree = tree_fs::TreeBuilder::default()
+                .drop(true)
+                .add("src/app.rs", app)
+                .create()
+                .unwrap();
+            main_left_out(&tree.root)
+        };
+        let why = left_out("pub struct App;\n// fn main()\n").unwrap();
+        assert!(
+            why.contains("pub fn main() -> loco_rs::cli::Main {"),
+            "{why}"
+        );
+        assert_eq!(
+            left_out("pub struct App;\npub fn main() -> cli::Main { todo!() }\n"),
+            None
         );
     }
 

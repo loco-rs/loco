@@ -5,6 +5,11 @@ use crate::{
     IdentExt, RelationKind, Spanned, Tokens,
 };
 
+/// Rules read an `#[encrypts]` field as the text it was declared as.
+fn clear_text(field: &FieldInfo) -> Option<Tokens> {
+    crate::field_info::is_encrypted_text(&field.ty).then(|| quote!(.map(|__x| &__x.0)))
+}
+
 impl Generator<'_> {
     /// The `#[model(callbacks)]` hooks: the chain the application's `Callbacks` implementation runs on each write.
     pub(crate) fn callback_items(&self) -> Option<Tokens> {
@@ -32,6 +37,21 @@ impl Generator<'_> {
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Callbacks>::before_save_in(draft, op, db)
+                }
+                #[inline]
+                fn __validate_in<E: #p::Primary>(
+                    draft: &#p::Draft<'_, Self>,
+                    errors: &mut #p::ValidationErrors,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::validate_in(draft, errors, db)
+                }
+                #[inline]
+                fn __after_validation_in<E: #p::Primary>(
+                    draft: &mut #p::Draft<'_, Self>,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::after_validation_in(draft, db)
                 }
                 #[inline]
                 fn __before_delete(&self) -> #p::Result<()> {
@@ -192,6 +212,7 @@ impl Generator<'_> {
                 .filter(|f| f.rules.iter().any(|r| !r.query))
                 .map(|f| {
                     let (column, ty) = (f.draft_name(), &f.ty);
+                    let clear = clear_text(f);
                     // `confirmation` also runs when the write sets only the confirmation: its block
                     // is entered for either, and each other rule keeps its own gate.
                     let also: Vec<&Ident> =
@@ -207,7 +228,7 @@ impl Generator<'_> {
                     quote! {
                         if __d.__core.applies(#column) #(|| __d.__core.applies(const { #krate::validate::column_name(Self::#also) }))* {
                             let __value = __d.__core.read::<#ty>(#column);
-                            let __v = __value.as_ref();
+                            let __v = __value.as_ref()#clear;
                             let _ = __v;
                             #(#rules)*
                         }
@@ -227,6 +248,7 @@ impl Generator<'_> {
                         return quote!(#morph);
                     }
                     let (column, ty) = (f.draft_name(), &f.ty);
+                    let clear = clear_text(f);
                     let rules = f.rules.iter().map(|r| {
                         let body = r.in_context(p, &ctx_enum);
                         if r.query {
@@ -240,7 +262,7 @@ impl Generator<'_> {
                         #morph
                         {
                             let __value = __d.__core.read::<#ty>(#column);
-                            let __v = __value.as_ref();
+                            let __v = __value.as_ref()#clear;
                             let _ = __v;
                             #(#rules)*
                         }
@@ -398,7 +420,7 @@ impl Generator<'_> {
                 .map(|r| r.name.to_string())
                 .collect();
             let module = &self.module;
-            let sizes = (!sized.is_empty()).then(|| {
+            let counted_sizes = (!sized.is_empty()).then(|| {
                 quote! {
                     const SIZED_RELATIONS: &'static [#p::Size] = &[#(#p::Size::of::<#module::#sized>()),*];
                     #[inline]
@@ -417,7 +439,7 @@ impl Generator<'_> {
             });
             quote! {
                 const VALIDATED: bool = true;
-                #sizes
+                #counted_sizes
                 const PRESENT_RELATIONS: &'static [&'static str] = &[#(#present),*];
                 const REQUIRED_RELATIONS: &'static [&'static str] = &[#(#required_one),*];
                 const RULES: &'static [#krate::validate::RuleInfo] = &[#(#rule_infos),*];

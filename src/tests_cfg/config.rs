@@ -40,6 +40,7 @@ pub fn test_config() -> Config {
         auth: None,
         workers: config::Workers {
             mode: config::WorkerMode::ForegroundBlocking,
+            max_concurrent_jobs: None,
         },
         mailer: None,
         notifications: None,
@@ -80,6 +81,7 @@ pub fn get_database_config() -> config::Database {
         strict_loading_by_default: false,
         query_log_tags: false,
         query_log_request_id: false,
+        session_pooler: false,
         uri: "sqlite::memory:".to_string(),
         enable_logging: false,
         min_connections: 1,
@@ -87,6 +89,7 @@ pub fn get_database_config() -> config::Database {
         connect_timeout: 500,
         idle_timeout: 500,
         acquire_timeout: None,
+        client_timeout: None,
         sqlite: crate::config::SqliteConfig::default(),
         auto_migrate: false,
         dangerously_truncate: false,

@@ -44,13 +44,13 @@ pub enum DeprecationMode {
     Notify,
 }
 
-/// `deprecated_associations_options`: the mode, and whether a report carries the call
-/// site (`backtrace`; kept for the API, unused: an async chain has no call site).
+/// `deprecated_associations_options`: the mode, and whether a warning lists the callers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DeprecatedAssociations {
     /// What a use does.
     pub mode: DeprecationMode,
-    /// Rails' `backtrace` flag.
+    /// Rails' `backtrace` flag: in `Warn` mode the message goes on with the functions of the app that led
+    /// to the use, one per line, innermost first; a build without line tables has the names of the outer ones only. A hook of `Notify` mode runs in the call and can capture its own.
     pub backtrace: bool,
 }
 
@@ -1063,21 +1063,32 @@ impl Hooks {
         if uses.is_empty() {
             return Ok(());
         }
-        let mode = self.deprecation_config().mode;
+        let DeprecatedAssociations { mode, backtrace } = self.deprecation_config();
+        let location = super::erased::current_source();
         let hooks = match self.dep_list.read() {
             Ok(list) => list.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
         };
-        for used in uses {
-            let message = used.message();
+        for given in uses {
+            let association = &AssociationUse {
+                location: given.location.or(location),
+                ..*given
+            };
+            let mut message = association.message();
+            if backtrace && mode == DeprecationMode::Warn {
+                for frame in crate::error::app_frames(association.location) {
+                    message.push_str("\n\t");
+                    message.push_str(&frame);
+                }
+            }
             match mode {
-                DeprecationMode::Raise => return Err(Error::DeprecatedAssociation(*used)),
+                DeprecationMode::Raise => return Err(Error::DeprecatedAssociation(*association)),
                 DeprecationMode::Warn if hooks.is_empty() => {
                     tracing::warn!(target: "loco_orm::deprecation", "{message}");
                 }
                 DeprecationMode::Warn | DeprecationMode::Notify => {
                     for hook in &hooks {
-                        hook(used, &message);
+                        hook(association, &message);
                     }
                 }
             }
@@ -1320,11 +1331,16 @@ impl Pending {
                 let taken = self
                     .receiver
                     .as_ref()
-                    .map_or(0, |receiver| receiver.taken());
+                    .map_or(0, super::receive::Receiver::taken);
                 Outcome::Returned(u64::try_from(taken + rows.len()).unwrap_or(u64::MAX))
             }
             Err(error) => Outcome::Failed(error),
         })
+    }
+
+    /// A statement whose rows were handed over one at a time: how many, and what ended it.
+    pub fn streamed(self, rows: u64, error: Option<&Error>) -> Option<Error> {
+        self.emit(error.map_or(Outcome::Returned(rows), Outcome::Failed))
     }
 
     pub fn executed(self, result: &Result<u64>) -> Option<Error> {
@@ -1361,6 +1377,22 @@ pub fn fetched_first<T>(pending: Option<Pending>, result: Result<Option<T>>) -> 
     match error {
         Some(error) if result.is_ok() => Err(error),
         _ => result,
+    }
+}
+
+/// Report `pending`, if any, when `result`, a stream and how long it waited for its connection, ends.
+pub fn streaming(
+    pending: Option<Pending>,
+    result: Result<(crate::driver::RowCursor, Duration)>,
+) -> Result<crate::driver::RowCursor> {
+    match result {
+        Ok((rows, waited)) => Ok(rows.tell(pending.map(|p| p.with_lock_wait(waited)))),
+        Err(error) => {
+            if let Some(pending) = pending {
+                pending.streamed(0, Some(&error));
+            }
+            Err(error)
+        }
     }
 }
 
@@ -1407,7 +1439,6 @@ enum Outcome<'a> {
 /// after it finished.
 ///
 /// [`Db::on_statement`]: crate::exec::Db::on_statement
-#[derive(Debug)]
 pub struct StatementEvent<'a> {
     sql: &'a str,
     binds: &'a [Value],
@@ -1522,12 +1553,16 @@ impl StatementEvent<'_> {
     }
 
     /// Rails' `payload[:name]`: the model and verb (`Book Load`, `Book Exists?`, `Book Count`,
-    /// `Book Pluck`, `Book Create`, `Book Update`, `Book Destroy`, `Book Update All`,
-    /// `Book Delete All`, `Book Eager Load`); `SCHEMA` for introspection; `None` when no
-    /// model owns the statement (raw SQL, transaction control).
+    /// `Book Sum`, `Book Pluck`, `Book Create`, `Book Update`, `Book Destroy`, `Book Update All`,
+    /// `Book Delete All`, `Book Eager Load`); `SCHEMA` for introspection; `TRANSACTION` for
+    /// transaction control; `None` when no model owns the statement (raw SQL).
     #[must_use]
     pub fn name(&self) -> Option<String> {
-        let label = self.label?;
+        let Some(label) = self.label else {
+            return self
+                .is_transaction_control()
+                .then(|| "TRANSACTION".to_owned());
+        };
         match name_part(label.kind) {
             NamePart::Verb(verb) => Some(format!("{} {verb}", label.model)),
             NamePart::Whole(name) => Some(name.into()),
@@ -1975,7 +2010,16 @@ const fn name_part(kind: crate::ast::StatementKind) -> NamePart {
         K::Schema => NamePart::Whole("SCHEMA"),
         K::Explain => NamePart::Whole("EXPLAIN"),
         K::Raw => NamePart::Model,
-        K::Load | K::EagerLoad | K::Exists | K::Count | K::Pluck => NamePart::Verb(read_verb(kind)),
+        K::Load
+        | K::EagerLoad
+        | K::Exists
+        | K::Count
+        | K::Sum
+        | K::Average
+        | K::Minimum
+        | K::Maximum
+        | K::Pluck
+        | K::Ids => NamePart::Verb(read_verb(kind)),
         _ => NamePart::Verb(write_verb(kind)),
     }
 }
@@ -1987,7 +2031,12 @@ const fn read_verb(kind: crate::ast::StatementKind) -> &'static str {
         K::EagerLoad => "Eager Load",
         K::Exists => "Exists?",
         K::Count => "Count",
+        K::Sum => "Sum",
+        K::Average => "Average",
+        K::Minimum => "Minimum",
+        K::Maximum => "Maximum",
         K::Pluck => "Pluck",
+        K::Ids => "Ids",
         _ => "Load",
     }
 }

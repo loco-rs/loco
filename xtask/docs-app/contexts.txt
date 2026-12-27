@@ -32,11 +32,11 @@ use std::sync::Arc;
 === *: values [test]
 mut app: TestApp
 === docs/explanation/appcontext-and-di.md: pub struct AppContext(Arc<Components>);
-use loco_rs::{app::SharedStore, clock::Clock, config::Config, environment::Environment, storage::Storage, *};
+use loco_rs::{app::SharedStore, clock::Clock, config::Config, environment::Environment, error_reporter::ErrorReporter, storage::Storage, *};
 use axum::extract::FromRef;
 {{snippet}}
 === docs/reference/app-context.md: pub struct AppContext(Arc<Components>);
-use loco_rs::{app::SharedStore, clock::Clock, config::Config, environment::Environment, storage::Storage, *};
+use loco_rs::{app::SharedStore, clock::Clock, config::Config, environment::Environment, error_reporter::ErrorReporter, storage::Storage, *};
 use axum::extract::FromRef;
 {{snippet}}
 === docs/explanation/appcontext-and-di.md: "api key: {}"
@@ -140,10 +140,10 @@ struct ReportJob;
 async fn build_report(_ctx: &AppContext, _month: &str) -> Result<()> { Ok(()) }
 {{snippet}}
 === docs/how-to/add-worker.md: jobs.register::<NotifyCommentersJob>()
-use crate::jobs::notify_commenters::NotifyCommentersJob;
+use crate::jobs::notify_commenters_job::NotifyCommentersJob;
 {{snippet}}
 === docs/how-to/add-worker.md: ReportJob::perform_later
-use crate::jobs::notify_commenters::NotifyCommentersJob;
+use crate::jobs::notify_commenters_job::NotifyCommentersJob;
 #[derive(FilteredDebug, Deserialize, Serialize)]
 struct ReportArgs { month: String }
 struct ReportJob;
@@ -188,6 +188,9 @@ pub struct Post {
     pub published_at: Option<Timestamp>,
 }
 {{snippet}}
+=== docs/how-to/build-an-inertia-app.md: inertia.render("Home",
+use crate::inertia::AppInertia;
+{{snippet}}
 === docs/how-to/build-an-inertia-app.md: form: Result<Valid<Json<GreetingParams>>
 #[derive(FilteredDebug, Deserialize, Validate)]
 pub struct GreetingParams { pub name: String }
@@ -204,7 +207,15 @@ mod controllers {
     }
 }
 {{snippet}}
-=== docs/tutorials/the-tour.md: AnnouncePostJob::perform_later
+=== docs/tutorials/the-tour.md: pub async fn comments_for_post
+use crate::views::comments::CommentView;
+{{snippet}}
+=== docs/tutorials/the-tour.md: async fn announces_a_post() [test]
+use myapp as tour_app;
+{{snippet}}
+=== docs/tutorials/the-tour.md: let location = path(show, &post)?;
+use axum::http::{header, StatusCode};
+use crate::controllers::posts::show;
 #[derive(Deserialize)]
 struct PostParams { title: String, content: Option<String> }
 {{snippet}}
@@ -253,15 +264,6 @@ struct User { password_hash: String }
 use loco_rs::controller::turbo::TurboStream;
 async fn body(post: Post, count: i64) -> Result<Response> {
 let id = post.id;
-{{snippet}}
-}
-=== docs/how-to/live-updates.md: async fn after_routes(
-use axum::{Extension, Router as AxumRouter};
-use loco_rs::controller::views::engines;
-struct ViewEngineInitializer;
-#[async_trait]
-impl Initializer for ViewEngineInitializer {
-    fn name(&self) -> String { "view-engine".to_string() }
 {{snippet}}
 }
 === docs/how-to/live-updates.md: .get::<engines::TeraView>()
@@ -367,11 +369,6 @@ async fn load_item(_ctx: &AppContext) -> Result<serde_json::Value> { Err(Error::
 {{snippet}}
 === docs/how-to/respond-formats.md: let item = load_item(&ctx, id).await?;
 #[derive(serde::Serialize)]
-struct Item { title: String }
-async fn load_item(_ctx: &AppContext, _id: i64) -> Result<Item> { Err(Error::NotFound) }
-{{snippet}}
-=== docs/how-to/respond-formats.md: let res = load_item(&ctx, id).await;
-#[derive(Serialize)]
 struct Item { title: String }
 async fn load_item(_ctx: &AppContext, _id: i64) -> Result<Item> { Err(Error::NotFound) }
 {{snippet}}
@@ -504,6 +501,8 @@ impl WebhookSource for GitHub { const NAME: &'static str = "github"; }
 {{snippet}}
 === docs/how-to/verify-webhooks.md: sign(&config, body.as_bytes() [test]
 {{body server: axum_test::TestServer}}
+=== docs/how-to/write-task.md: vars.confirm(
+{{body vars: &task::Vars}}
 === docs/how-to/write-task.md: fn tasks(tasks: &mut Tasks)
 use crate::tasks;
 use loco_rs::task::Tasks;
@@ -607,6 +606,11 @@ pub struct ReportArgs {}
 === docs/extras/upgrades.md: async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> { todo!() }
 struct UserDelete;
 {{snippet}}
+=== docs/extras/upgrades.md: pub fn main() -> loco_rs::cli::Main
+use crate::app::App;
+{{snippet}}
+=== docs/extras/upgrades.md: myapp::app::main().await [test]
+{{snippet}}
 === docs/extras/upgrades.md: jobs.register::<Report>();
 use std::path::Path;
 use loco_rs::{
@@ -616,7 +620,7 @@ use loco_rs::{
     environment::Environment,
     task::Tasks,
 };
-use crate::{jobs::notify_commenters::NotifyCommentersJob as Report, routes, tasks};
+use crate::{jobs::notify_commenters_job::NotifyCommentersJob as Report, routes, tasks};
 {{snippet}}
 === docs/how-to/query-data.md: .between(from, to);
 {{body from: Timestamp, to: Timestamp}}

@@ -33,7 +33,8 @@ pub fn derive_row_impl(input: Tokens) -> Result<Tokens> {
     let name = &item.ident;
     let name_text = name.to_string();
     let mut reads = Vec::new();
-    for field in &fields.named {
+    let mut columns = Vec::new();
+    for (at, field) in fields.named.iter().enumerate() {
         #[allow(clippy::expect_used, reason = "`Fields::Named` fields have idents")]
         let ident = field.ident.as_ref().expect("named field");
         let mut column = ident.unraw().to_string();
@@ -50,17 +51,26 @@ pub fn derive_row_impl(input: Tokens) -> Result<Tokens> {
         }
         let ty = &field.ty;
         reads.push(quote_spanned! {ty.span()=>
-            #ident: #krate::raw::read_named::<#ty>(row, #name_text, #column)?
+            #ident: #krate::raw::read_named::<#ty>(row, start + #at, #name_text, #column)?
         });
+        columns.push(column);
     }
     let (impl_generics, ty_generics, where_clause) = item.generics.split_for_impl();
     Ok(quote! {
         impl #impl_generics #krate::raw::FromRow for #name #ty_generics #where_clause {
             const NAME: &'static str = #name_text;
-            fn __from_raw(row: &#krate::__private::Row) -> #krate::Result<Self> {
+            const NAMED: bool = true;
+            fn __places(
+                names: &[::std::string::String],
+            ) -> #krate::Result<::std::vec::Vec<usize>> {
+                ::core::result::Result::Ok(#krate::raw::places(names, &[#(#columns),*]))
+            }
+            fn __from_raw(row: &#krate::__private::Row, start: usize) -> #krate::Result<Self> {
                 ::core::result::Result::Ok(Self { #(#reads,)* })
             }
         }
+
+        impl #impl_generics #krate::raw::ExtraValues for #name #ty_generics #where_clause {}
     })
 }
 

@@ -35,7 +35,7 @@ use crate::facts::{facts, Facts};
 use crate::filter::AttrFilter;
 use crate::load::{Cardinality, Relation};
 use crate::model::{ColumnInfo, Model, ModelTag, Record, Writable};
-use crate::query::Query;
+use crate::query::{Query, Start};
 use crate::types::Bind;
 use crate::write::held::{Doomed, Edited, Made};
 
@@ -646,7 +646,7 @@ fn inspect(kind: &'static Kind, mut ast: SelectAst) -> ScriptResult<Dynamic> {
     let mut text = records
         .iter()
         .take(SHOWN)
-        .map(|record| kind.of(record, |record| record.inspect()))
+        .map(|record| kind.of(record, Held::inspect))
         .collect::<ScriptResult<Vec<String>>>()?;
     if records.len() > SHOWN {
         text.push("..".to_string());
@@ -1121,11 +1121,11 @@ impl<'e, M: Model> Registration<'e, M> {
     }
 
     /// A scope without arguments: `Post::published()` and `query.published()`.
-    pub fn scope0(&mut self, name: &'static str, scope: fn(Query<M>) -> Query<M>) {
+    pub fn scope0(&mut self, name: &'static str, scope: fn(Start<M>) -> Start<M>) {
         self.model.scope(
             name,
             0,
-            Rc::new(move |ast, _| Ok(scope(Query::from_ast(ast)).into_ast())),
+            Rc::new(move |ast, _| Ok(scope(Query::started(ast)).into_ast())),
         );
     }
 
@@ -1133,12 +1133,12 @@ impl<'e, M: Model> Registration<'e, M> {
     pub fn scope1(
         &mut self,
         name: &'static str,
-        scope: fn(Query<M>, Dynamic) -> ScriptResult<Query<M>>,
+        scope: fn(Start<M>, Dynamic) -> ScriptResult<Start<M>>,
     ) {
         self.model.scope(
             name,
             1,
-            Rc::new(move |ast, [a, _]| Ok(scope(Query::from_ast(ast), a)?.into_ast())),
+            Rc::new(move |ast, [a, _]| Ok(scope(Query::started(ast), a)?.into_ast())),
         );
     }
 
@@ -1146,12 +1146,12 @@ impl<'e, M: Model> Registration<'e, M> {
     pub fn scope2(
         &mut self,
         name: &'static str,
-        scope: fn(Query<M>, Dynamic, Dynamic) -> ScriptResult<Query<M>>,
+        scope: fn(Start<M>, Dynamic, Dynamic) -> ScriptResult<Start<M>>,
     ) {
         self.model.scope(
             name,
             2,
-            Rc::new(move |ast, [a, b]| Ok(scope(Query::from_ast(ast), a, b)?.into_ast())),
+            Rc::new(move |ast, [a, b]| Ok(scope(Query::started(ast), a, b)?.into_ast())),
         );
     }
 

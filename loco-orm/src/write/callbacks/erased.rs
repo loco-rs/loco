@@ -16,66 +16,66 @@ use crate::types::Bind;
 use crate::write::graph::NewValues;
 
 /// A callback that may read and change what a write sets.
-pub(crate) trait OnDraft: Send + Sync {
+pub trait OnDraft: Send + Sync {
     fn run(&self, draft: &mut DraftCore<'_>) -> Result<()>;
 }
 /// One that may build children too.
-pub(crate) trait OnDraftKids: Send + Sync {
+pub trait OnDraftKids: Send + Sync {
     fn run(&self, draft: &mut DraftCore<'_>, pending: &mut PendingCore) -> Result<()>;
 }
 /// A `validate` callback.
-pub(crate) trait OnCheck: Send + Sync {
+pub trait OnCheck: Send + Sync {
     fn run(&self, draft: &DraftCore<'_>, errors: &mut ValidationErrors);
 }
 /// The before half of an `around_save|create|update`.
-pub(crate) trait OnAround: Send + Sync {
+pub trait OnAround: Send + Sync {
     fn run(&self, draft: &mut DraftCore<'_>) -> Result<Began>;
 }
 /// A callback that sees a row and may fail.
-pub(crate) trait OnRow: Send + Sync {
+pub trait OnRow: Send + Sync {
     fn run(&self, row: &dyn Bound) -> Result<()>;
 }
 /// An `after_save|create|update` callback.
-pub(crate) trait OnSaved: Send + Sync {
+pub trait OnSaved: Send + Sync {
     fn run(&self, row: &dyn Bound, saved: &Saved<'_>) -> Result<()>;
 }
 /// A `before_destroy` callback.
-pub(crate) trait OnGate: Send + Sync {
+pub trait OnGate: Send + Sync {
     fn run(&self, row: &dyn Bound, by_association: bool) -> Result<()>;
 }
 /// The before half of an `around_destroy`.
-pub(crate) trait OnAroundRow: Send + Sync {
+pub trait OnAroundRow: Send + Sync {
     fn run(&self, row: &dyn Bound) -> Result<Began>;
 }
 /// A commit or rollback callback.
-pub(crate) trait OnSettled: Send + Sync {
+pub trait OnSettled: Send + Sync {
     fn run(&self, row: &dyn Bound, op: Op) -> Result<()>;
 }
 /// A callback of a loaded row (`None`: a new record).
-pub(crate) trait OnLoaded: Send + Sync {
+pub trait OnLoaded: Send + Sync {
     fn run(&self, row: Option<&dyn Bound>);
 }
 /// A callback of a row loaded through a relation, with the owner it was loaded through.
-pub(crate) trait OnThrough: Send + Sync {
+pub trait OnThrough: Send + Sync {
     fn run(&self, row: &dyn Bound, owner: &dyn Any);
 }
 /// An `after_initialize` of a record an association builds.
-pub(crate) trait OnBuilt: Send + Sync {
+pub trait OnBuilt: Send + Sync {
     fn run(&self, values: &[(&'static str, Bind)]);
 }
 /// The after half of an `around_*`.
-pub(crate) trait End: Send {
+pub trait End: Send {
     fn end(self: Box<Self>, row: Option<&dyn Bound>) -> Result<()>;
 }
 
 /// What the before half of an `around_*` left: [`Yield`] without its model.
-pub(crate) struct Began {
+pub struct Began {
     pub(crate) skip: bool,
     pub(crate) end: Box<dyn End>,
 }
 
 /// The row as its model.
-pub(crate) fn own<M: Model>(row: &dyn Bound) -> &M {
+pub fn own<M: Model>(row: &dyn Bound) -> &M {
     let row: &dyn Any = row;
     match row.downcast_ref::<M>() {
         Some(row) => row,
@@ -98,7 +98,7 @@ fn another_model() -> ! {
 }
 
 /// A callback `F` of the model `M`.
-pub(crate) struct Typed<M, F>(F, PhantomData<fn() -> M>);
+pub struct Typed<M, F>(F, PhantomData<fn() -> M>);
 
 impl<M, F> Typed<M, F> {
     #[inline(always)]
@@ -108,7 +108,7 @@ impl<M, F> Typed<M, F> {
 }
 
 /// An `after_save|create|update` callback that does not ask what changed.
-pub(crate) struct Unchanged<M, F>(F, PhantomData<fn() -> M>);
+pub struct Unchanged<M, F>(F, PhantomData<fn() -> M>);
 
 impl<M, F> Unchanged<M, F> {
     #[inline(always)]
@@ -118,7 +118,7 @@ impl<M, F> Unchanged<M, F> {
 }
 
 /// A callback that cannot fail, where the list holds ones that can.
-pub(crate) struct Unfailing<M, F>(F, PhantomData<fn() -> M>);
+pub struct Unfailing<M, F>(F, PhantomData<fn() -> M>);
 
 impl<M, F> Unfailing<M, F> {
     #[inline(always)]
@@ -128,7 +128,7 @@ impl<M, F> Unfailing<M, F> {
 }
 
 /// An `around_*` callback that always yields.
-pub(crate) struct Yielding<M, F>(F, PhantomData<fn() -> M>);
+pub struct Yielding<M, F>(F, PhantomData<fn() -> M>);
 
 impl<M, F> Yielding<M, F> {
     #[inline(always)]
@@ -138,7 +138,7 @@ impl<M, F> Yielding<M, F> {
 }
 
 /// A callback of rows loaded through the relation `I`.
-pub(crate) struct ThroughOne<I, F>(F, PhantomData<fn() -> I>);
+pub struct ThroughOne<I, F>(F, PhantomData<fn() -> I>);
 
 impl<I, F> ThroughOne<I, F> {
     #[inline(always)]

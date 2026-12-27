@@ -56,8 +56,7 @@ pub(super) async fn send(http: &reqwest::Client, url: &str, payload: &Value) -> 
     } else {
         response.text().await.unwrap_or_default()
     };
-    check_status("slack webhook", status, || body.chars().take(200).collect())?;
-    Ok(Outcome::Delivered)
+    check_status("slack webhook", status, || body.chars().take(200).collect())
 }
 
 #[cfg(test)]
@@ -75,8 +74,12 @@ mod tests {
                 String::new,
             )
         };
-        for code in [200, 204, 400, 401, 403, 404, 410, 422] {
-            assert!(ok(code).is_ok(), "{code} should not retry");
+        for code in [200, 204] {
+            assert_eq!(ok(code).unwrap(), Outcome::Delivered, "{code}");
+        }
+        for code in [400, 401, 403, 404, 410, 422] {
+            let status = StatusCode::from_u16(code).unwrap();
+            assert_eq!(ok(code).unwrap(), Outcome::Rejected(status), "{code}");
         }
         for code in [408, 429, 500, 502, 503] {
             assert!(ok(code).is_err(), "{code} should retry");

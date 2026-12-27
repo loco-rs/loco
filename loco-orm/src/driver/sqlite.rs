@@ -320,6 +320,10 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
         started,
     )
     .await?;
+    if in_memory {
+        pool.marks()
+            .fetch_or(IN_MEMORY, std::sync::atomic::Ordering::Relaxed);
+    }
     // The first checkout above created the file: read connections can open it now.
     let readers = ReadPool::for_config(config, &db_path, false);
     let writers = ReadPool::for_config(config, &db_path, true);
@@ -444,6 +448,13 @@ type LimitMemo = std::sync::Mutex<
 const SESSION_STATE: u8 = 1;
 /// A pool's mark: a read asked for state of the writing connection (`last_insert_rowid()`).
 const CONNECTION_STATE: u8 = 2;
+/// A pool's mark: its one connection is the database (`:memory:`), which goes when the connection closes.
+const IN_MEMORY: u8 = 4;
+
+/// Whether the connection of the pool with `marks` is the database itself.
+pub(super) fn is_the_database(marks: &std::sync::atomic::AtomicU8) -> bool {
+    marks.load(std::sync::atomic::Ordering::Relaxed) & IN_MEMORY != 0
+}
 
 /// Mark `marks` (the pool the statement runs on) when `sql` makes connection-local state.
 pub(super) fn note_session_state(marks: &std::sync::atomic::AtomicU8, sql: &str) {
@@ -467,7 +478,71 @@ pub(super) fn note_tx_state(tx: &super::opentx::SqliteTx, sql: &str) {
     }
 }
 
-fn prepare(mut statement: Statement) -> Result<(Query, Kept)> {
+/// Whether the columns of `sql` are those its tables have (`*`, `t.*`, `RETURNING *`). (`count(*)` and a
+/// multiplication are no list.)
+///
+/// SQLite compiles a statement for the tables this connection knows, and again at its first step
+/// when another connection has changed them. sqlx reads the rows with the columns of the first
+/// compilation: wrong names, or a panic when there are more of them. So such a statement is not kept,
+/// and [`CHECKED`] goes before it.
+fn selects_star(sql: &str) -> bool {
+    sql.match_indices('*').any(|(at, _)| {
+        let before = sql[..at].trim_end();
+        let word = before
+            .rfind(|c: char| !c.is_ascii_alphabetic())
+            .map_or(before, |end| &before[end..])
+            .trim_start_matches(|c: char| !c.is_ascii_alphabetic());
+        // Neither end of a comment is a list.
+        !sql[at + 1..].starts_with('/')
+            && (before.ends_with(['.', ','])
+                || before.ends_with("*/")
+                || ["select", "all", "distinct", "returning"]
+                    .iter()
+                    .any(|known| word.eq_ignore_ascii_case(known)))
+    })
+}
+
+#[cfg(test)]
+#[test]
+fn a_star_list_is_told_from_other_stars() {
+    for sql in [
+        "SELECT * FROM t",
+        "select\n*\nfrom t",
+        "SELECT \"t\".* FROM \"t\"",
+        "SELECT 1, * FROM t",
+        "SELECT DISTINCT t.* FROM t",
+        "UPDATE t SET a = ? RETURNING *",
+        "SELECT /* all of it */ * FROM t",
+        "SELECT a FROM (SELECT * FROM t)",
+    ] {
+        assert!(selects_star(sql), "{sql}");
+    }
+    for sql in [
+        "SELECT COUNT(*) FROM t",
+        "SELECT a * 2, b*c, (a) * 3 FROM t",
+        "SELECT a FROM t /* controller:posts, action:show */",
+        "UPDATE t SET a = a * ? RETURNING id",
+    ] {
+        assert!(!selects_star(sql), "{sql}");
+    }
+}
+
+/// A read of nothing that has the connection learn what its tables are now.
+const CHECKED: &str = "SELECT 1 FROM sqlite_master LIMIT 0; ";
+
+/// What becomes of the rows a statement returns.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Answer {
+    /// Nothing: only the count of changes is wanted.
+    No,
+    /// They are read, but no read of the schema may go before the statement: it may be the first
+    /// write of a `BEGIN DEFERRED`, and would be refused if another process wrote in between.
+    AsIs,
+    /// They are read.
+    Checked,
+}
+
+fn prepare(mut statement: Statement, answer: Answer) -> Result<(Query, Kept)> {
     let mut kept = Kept::room(&statement.binds);
     // A limit and an offset leave the binds when they are written into the text.
     let all = statement.binds.len();
@@ -480,7 +555,13 @@ fn prepare(mut statement: Statement) -> Result<(Query, Kept)> {
         Some(text) => std::sync::Arc::<str>::from(text),
         None => statement.sql.shared(),
     };
-    let cached = super::keeps_prepared(&text, !statement.binds.is_empty());
+    let star = answer != Answer::No && selects_star(&text);
+    let cached = !star && super::keeps_prepared(&text, !statement.binds.is_empty());
+    let text = if star && answer == Answer::Checked {
+        Arc::<str>::from([CHECKED, &text].concat())
+    } else {
+        text
+    };
     let text = super::statement_text(text).map_err(|e| translate(e, Dialect::Sqlite))?;
     let mut query: Query = sqlx::query(text).persistent(cached);
     let written = all - statement.binds.len();
@@ -507,9 +588,9 @@ fn prepare(mut statement: Statement) -> Result<(Query, Kept)> {
             Bind::F64(v) => query.bind(v),
             Bind::Text(v) | Bind::Numeric(v) => query.bind(v),
             Bind::Bytes(v) => query.bind(v),
-            Bind::Timestamp(v) => query.bind(quoted_date(&v.naive_utc())),
-            Bind::NaiveDateTime(v) => query.bind(quoted_date(&v)),
-            Bind::Date(v) => query.bind(v.format(DATE_FORMAT).to_string()),
+            Bind::Timestamp(v) => query.bind(sortable(quoted_date(&v.naive_utc()))),
+            Bind::NaiveDateTime(v) => query.bind(sortable(quoted_date(&v))),
+            Bind::Date(v) => query.bind(sortable(v.format(DATE_FORMAT).to_string())),
             // Rails stores a time of day as a datetime on 2000-01-01 (`quoted_time`).
             Bind::Time(v) => query.bind(quoted_time(v)),
             Bind::Uuid(v) => query.bind(v.hyphenated().to_string()),
@@ -652,7 +733,11 @@ fn sent_with(mut error: Error, binds: &Kept) -> Error {
     error
 }
 
-pub(super) async fn fetch<'c, X>(executor: X, statement: Statement) -> Result<Vec<Row>>
+pub(super) async fn fetch<'c, X>(
+    executor: X,
+    statement: Statement,
+    answer: Answer,
+) -> Result<Vec<Row>>
 where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
@@ -661,7 +746,7 @@ where
     let sql = statement.sql.shared();
     let mut statement = statement;
     let receiver = statement.receiver.take();
-    let (query, binds) = prepare(statement)?;
+    let (query, binds) = prepare(statement, answer)?;
     let started = std::time::Instant::now();
     super::read_all!(query.fetch(executor), receiver, |row| {
         Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)
@@ -681,7 +766,7 @@ pub(super) async fn stream_into<'c, X>(
     let read = super::is_read(&statement.sql);
     let local = statement.local;
     let sql = statement.sql.shared();
-    let (query, binds) = match prepare(statement) {
+    let (query, binds) = match prepare(statement, Answer::Checked) {
         Ok(prepared) => prepared,
         Err(error) => {
             out.send(Err(error)).await.ok();
@@ -711,7 +796,7 @@ where
     let read = super::is_read(&statement.sql);
     let local = statement.local;
     let sql = statement.sql.shared();
-    let (query, binds) = prepare(statement)?;
+    let (query, binds) = prepare(statement, Answer::Checked)?;
     let started = std::time::Instant::now();
     let row = query
         .fetch_optional(executor)
@@ -725,7 +810,7 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
     let sql = statement.sql.shared();
-    let (query, binds) = prepare(statement)?;
+    let (query, binds) = prepare(statement, Answer::No)?;
     let started = std::time::Instant::now();
     let done = query
         .execute(executor)
@@ -891,10 +976,26 @@ fn parse_naive_fast(value: &str) -> Option<NaiveDateTime> {
     )
 }
 
+/// The text of a date to compare with: chrono writes a year past 9999 as `+10000`, which is before
+/// every stored date. `:` comes right after `9`.
+fn sortable(mut date: String) -> String {
+    if date.starts_with('+') {
+        date.replace_range(..1, ":");
+    }
+    date
+}
+
+/// The date [`sortable`] wrote, when an expression hands it back.
+fn unsorted(date: &str) -> Cow<'_, str> {
+    date.strip_prefix(':')
+        .map_or(Cow::Borrowed(date), |rest| Cow::Owned(format!("+{rest}")))
+}
+
 fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {
     if let Some(fast) = parse_naive_fast(value) {
         return Ok(fast);
     }
+    let value = &*unsorted(value);
     NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S%.f")
         .or_else(|_| NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f"))
         // Rails writes a Date given to a datetime column as the bare date: midnight.
@@ -940,7 +1041,7 @@ pub(super) fn get_naive_datetime(row: &SRow, index: usize) -> Result<Option<Naiv
 pub(super) fn get_date(row: &SRow, index: usize) -> Result<Option<Date>> {
     match get_string(row, index)? {
         None => Ok(None),
-        Some(value) => Date::parse_from_str(&value, DATE_FORMAT)
+        Some(value) => Date::parse_from_str(&unsorted(&value), DATE_FORMAT)
             .map(Some)
             .map_err(|e| fail(index, format!("`{value}` is not a date: {e}"))),
     }
@@ -1638,7 +1739,10 @@ impl ReadPool {
 }
 
 fn date_param(v: &NaiveDateTime) -> Param<'static> {
-    quoted_date_buf(v).map_or_else(|s| Param::Text(Cow::Owned(s)), |(b, n)| Param::Inline(b, n))
+    quoted_date_buf(v).map_or_else(
+        |s| Param::Text(Cow::Owned(sortable(s))),
+        |(b, n)| Param::Inline(b, n),
+    )
 }
 
 /// What a [`Statement`] needs to run on a read connection, or `None` to keep it on sqlx.
@@ -1657,7 +1761,7 @@ pub(super) fn direct_params(binds: &[Bind]) -> Option<Vec<Param<'_>>> {
             Bind::Bytes(v) => Param::Blob(v.as_slice()),
             Bind::Timestamp(v) => date_param(&v.naive_utc()),
             Bind::NaiveDateTime(v) => date_param(v),
-            Bind::Date(v) => Param::Text(Cow::Owned(v.format(DATE_FORMAT).to_string())),
+            Bind::Date(v) => Param::Text(Cow::Owned(sortable(v.format(DATE_FORMAT).to_string()))),
             Bind::Time(v) => Param::Text(Cow::Owned(quoted_time(*v))),
             Bind::Uuid(v) => Param::Text(Cow::Owned(v.hyphenated().to_string())),
             Bind::Decimal(v) => match sqlite_decimal::whole(v) {

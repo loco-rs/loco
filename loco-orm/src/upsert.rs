@@ -160,7 +160,8 @@ impl<M: Writable, R> Upsert<M, R> {
                 .into_iter()
                 .map(|row| {
                     let mut values = NewRow::__values(row);
-                    crate::write::sti_default::<M>(&mut values);
+                    // The base of a family has no type to give, and a stored row keeps its own.
+                    crate::write::sti_type::<M>(&mut values);
                     values
                 })
                 .collect(),
@@ -168,6 +169,22 @@ impl<M: Writable, R> Upsert<M, R> {
             refused: None,
             _marker: PhantomData,
         }
+    }
+
+    /// [`__new`](Self::__new) for `Post::upsert` and `Post::upsert_all`: the rows start with the default scope's values.
+    #[doc(hidden)]
+    pub fn __of_model<I>(rows: I) -> Self
+    where
+        I: IntoIterator,
+        I::Item: NewRow<M>,
+    {
+        let mut this = Self::__new(rows);
+        if M::SCOPED {
+            for row in &mut this.rows {
+                crate::write::default_values::<M>(row);
+            }
+        }
+        this
     }
 
     pub(crate) fn __refused(mut self, refused: Option<crate::error::Error>) -> Self {
@@ -307,7 +324,7 @@ impl<M: Writable, S: CanCopy, R> UpsertOn<M, S, R> {
 
 impl<M: Writable, S: CanSet, R> UpsertOn<M, S, R> {
     /// On a conflict set every column the rows set to its proposed value, except the
-    /// conflict target, the key, `#[column(readonly)]` columns and `created_at` (Rails' default for `upsert_all`).
+    /// conflict target, the key, `#[column(readonly)]` columns and a `created_at` no row gave (Rails' default for `upsert_all`).
     pub fn update_all_columns(mut self) -> UpsertOn<M, Updating, R> {
         self.all = true;
         self.into_state()
@@ -459,8 +476,8 @@ fn target_key(row: &[(&'static str, Bind)], target: &[&'static str]) -> Option<S
 }
 
 impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
-    /// Rows with the same target values collapse into the last of them (a database
-    /// refuses to touch one row twice in a statement).
+    /// Rows with the same target values collapse into the last of them, which is what `update_all_columns` leaves
+    /// (a database refuses to touch one row twice in a statement).
     fn deduplicated(
         rows: Vec<Vec<(&'static str, Bind)>>,
         target: &[&'static str],
@@ -476,6 +493,28 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
             .collect();
         kept.reverse();
         kept
+    }
+
+    /// `rows` cut where a target comes again, for a statement each: a row then meets what the ones before it wrote,
+    /// on PostgreSQL too, which refuses to touch one row twice in a statement.
+    fn unrepeated(
+        rows: Vec<Vec<(&'static str, Bind)>>,
+        target: &[&'static str],
+    ) -> Vec<Vec<Vec<(&'static str, Bind)>>> {
+        let (mut runs, mut seen) = (vec![Vec::new()], HashSet::new());
+        for row in rows {
+            if let Some(key) = target_key(&row, target)
+                && !seen.insert(key.clone())
+            {
+                runs.push(Vec::new());
+                seen.clear();
+                seen.insert(key);
+            }
+            if let Some(run) = runs.last_mut() {
+                run.push(row);
+            }
+        }
+        runs
     }
 
     /// The `ON CONFLICT` of a statement that inserts `columns`.
@@ -580,6 +619,15 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
         }
     }
 
+    /// Rails: `"Bulk " if inserts.many?`.
+    const fn kind(&self) -> crate::ast::StatementKind {
+        if self.rows.len() < 2 {
+            crate::ast::StatementKind::Upsert
+        } else {
+            crate::ast::StatementKind::BulkUpsert
+        }
+    }
+
     /// Hash the passwords of the rows, before a transaction holds a connection.
     async fn hashed(mut self) -> Result<Self> {
         if let Some(refused) = self.refused.take() {
@@ -596,22 +644,33 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
         returning: &[&'static str],
     ) -> crate::error::Result<Vec<InsertAst>> {
         let given = std::mem::take(&mut self.rows);
+        let plain = self.sets.is_empty() && self.filter.is_none();
+        let ignores = plain && !self.all && self.copy.is_empty();
         // An expression target cannot be read off a row: the database refuses a row it
         // would touch twice.
-        let mut rows = if self.target_exprs.is_empty() {
+        let mut rows = if self.all && plain && self.target_exprs.is_empty() {
             Self::deduplicated(given, &self.target)
         } else {
             given
         };
         crate::write::check_rows::<M>(&mut rows)?;
-        Ok(plan_statements::<M>(
-            rows,
-            now,
-            limit,
-            returning,
-            self.record.unwrap_or(M::RECORD_TIMESTAMPS),
-            &|columns, explicit| Some(self.conflict(columns, explicit, now)),
-        ))
+        let runs = if ignores || !self.target_exprs.is_empty() {
+            vec![rows]
+        } else {
+            Self::unrepeated(rows, &self.target)
+        };
+        let mut out = Vec::new();
+        for rows in runs {
+            out.extend(plan_statements::<M>(
+                rows,
+                now,
+                limit,
+                returning,
+                self.record.unwrap_or(M::RECORD_TIMESTAMPS),
+                &|columns, explicit| Some(self.conflict(columns, explicit, now)),
+            ));
+        }
+        Ok(out)
     }
 }
 
@@ -629,11 +688,12 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
         E: Executor + Suits<MultiStatement>,
     {
         check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
+        let kind = self.kind();
         let asts = self
             .hashed()
             .await?
             .statements(db.now(), bind_limit(db.dialect()), &[])?;
-        crate::write::run_asts(asts, db, (M::NAME, crate::ast::StatementKind::BulkUpsert)).await
+        crate::write::run_asts(asts, db, (M::NAME, kind)).await
     }
 
     /// Send the rows and return the rows the database stored, in input order. A row a
@@ -644,14 +704,17 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     {
         check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let columns = column_names(crate::facts::facts::<M>());
+        let kind = self.kind();
         let asts = self
             .hashed()
             .await?
             .statements(db.now(), bind_limit(db.dialect()), &columns)?;
-        crate::write::fetch_asts(
+        crate::write::fetch_asts_in(
             asts,
             db,
-            (M::NAME, crate::ast::StatementKind::BulkUpsert),
+            (M::NAME, kind),
+            crate::names::Names::whole::<M>,
+            crate::write::is_subtype::<M>(),
             |row| M::__from_row(row, 0),
         )
         .await
@@ -692,23 +755,19 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
         check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let dialect = db.dialect();
         let columns = column_names(crate::facts::facts::<M>());
-        let mut stored = None;
-        for ast in self
+        let asts = self
             .hashed()
             .await?
-            .statements(db.now(), bind_limit(dialect), &columns)?
-        {
-            if let Some(row) = db
-                .__fetch(
-                    crate::render::insert(&ast, dialect)?
-                        .labelled(M::NAME, crate::ast::StatementKind::Upsert),
-                )
-                .await?
-                .first()
-            {
-                stored = Some(M::__from_row(row, 0)?);
-            }
-        }
-        Ok(stored)
+            .statements(db.now(), bind_limit(dialect), &columns)?;
+        let mut stored = crate::write::fetch_asts_in(
+            asts,
+            db,
+            (M::NAME, crate::ast::StatementKind::Upsert),
+            crate::names::Names::whole::<M>,
+            crate::write::is_subtype::<M>(),
+            |row| M::__from_row(row, 0),
+        )
+        .await?;
+        Ok(stored.pop())
     }
 }

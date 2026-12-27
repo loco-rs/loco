@@ -12,11 +12,23 @@ Section numbers run across the topic pages; [the index](index.md#numbered-sectio
 - [102. Deleting join rows moves the join's counter, `numericality`](#102-deleting-join-rows-moves-the-joins-counter-numericality)
 - [110. `through` in a graph, where an autosave runs, association callbacks](#110-through-in-a-graph-where-an-autosave-runs-association-callbacks)
 - [120. What loco-orm refuses that Rails refuses](#120-what-loco-orm-refuses-that-rails-refuses)
-- [121. Model-level validation, `valid()` and `validates_associated`](#121-model-level-validation-valid-and-validatesassociated)
+- [121. Model-level validation, `valid()` and `validates_associated`](#121-model-level-validation-valid-and-validates_associated)
 - [137. Decimal transients, `find` messages, validating children in a context](#137-decimal-transients-find-messages-validating-children-in-a-context)
 - [149. Updating each row of a query through its callbacks](#149-updating-each-row-of-a-query-through-its-callbacks)
 - [152. Nested entries as targets, and their add callbacks](#152-nested-entries-as-targets-and-their-add-callbacks)
-- [160. Association callbacks on built records, and `after_initialize` with the key](#160-association-callbacks-on-built-records-and-afterinitialize-with-the-key)
+- [160. Association callbacks on built records, and `after_initialize` with the key](#160-association-callbacks-on-built-records-and-after_initialize-with-the-key)
+- [520. Numericality options and the order of validation errors](#520-numericality-options-and-the-order-of-validation-errors)
+- [533. Callback order, `prepend`, and halting](#533-callback-order-prepend-and-halting)
+- [535. Numericality order, `in_range`, and `when` / `unless` on a field](#535-numericality-order-in_range-and-when--unless-on-a-field)
+- [542. Saved changes, inherited and skipped callbacks, destroy order](#542-saved-changes-inherited-and-skipped-callbacks-destroy-order)
+- [544. Rollback callbacks run once per row](#544-rollback-callbacks-run-once-per-row)
+- [546. Callback order that follows declaration order](#546-callback-order-that-follows-declaration-order)
+- [551. Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names](#551-message-catalogs-formats-value-model-scopes-and-plural-names)
+- [552. Errors as objects](#552-errors-as-objects)
+- [553. Commit callback order: `run_after_transaction_callbacks_in_order_defined`](#553-commit-callback-order-run_after_transaction_callbacks_in_order_defined)
+- [559. An around callback that does not yield, and when a parent is touched](#559-an-around-callback-that-does-not-yield-and-when-a-parent-is-touched)
+- [570. `allow_nil`, `allow_blank` and `strict` beside the rules of a field](#570-allow_nil-allow_blank-and-strict-beside-the-rules-of-a-field)
+- [594. Reference: the remaining public names](#594-reference-the-remaining-public-names)
 
 ## 45. Unique values and validation contexts
 
@@ -25,9 +37,10 @@ on the write's own executor, so inside its transaction, and an update leaves the
 out. `uniqueness(scope = org)` or `uniqueness(scope = (org, kind))` narrows it to rows that agree on
 the scope columns, `uniqueness(case_insensitive)` compares `LOWER(..)` on both sides, and
 `uniqueness(allow_null)` skips a `None`. A taken value is `ErrorKind::Taken`
-("has already been taken"). On a type of a shared table (`sti(..)`) the rule looks at the rows of that type and
-the types under it, as Rails looks from the class that declares it; `uniqueness(within = Base)` looks at the rows of
-the model `Base` instead. `validate()` stays synchronous and skips `uniqueness`;
+("has already been taken"). On a type of a shared table (`sti(..)`) the rule looks, as in Rails, at the rows of the class that
+declares it and the types under it. A type repeats the rules of its base here, so a rule that a model of its
+`within = [..]` list has too (the same column, `scope` and case) is that model's rule, and looks at that model's rows; a rule none of them has is
+the type's own. `uniqueness(within = Model)` says where to look instead, the type itself included. `validate()` stays synchronous and skips `uniqueness`;
 `validate_with(&db)` is the same check with the queries.
 
 The rule alone does not keep a value unique. Two writes at once can both look, both find nothing and
@@ -95,8 +108,9 @@ assert_eq!(kinds(&no_note.unwrap_err(), User::note), vec![ErrorKind::Blank]);
 An update through `change()` on a loaded record validates the whole merged record, as Rails does
 on every `save`: the stored values and the ones the changeset sets, every rule of the update context
 (`on = update` included) over columns the changeset leaves alone too, so a stored row that breaks a
-rule cannot be saved until it is fixed. The one query rule, `uniqueness`, still looks again only when the
-value, a scope column or a condition changed (Rails `validation_needed?`), or the value is `NULL`. A bulk
+rule cannot be saved until it is fixed. The one query rule, `uniqueness`, leaves its query out when the
+changeset changes neither the value nor a scope column, none of them is `NULL` and a unique index already covers them; with
+`conditions`, `case_sensitive` or `case_insensitive` it always asks (Rails `validation_needed?`). A bulk
 write with no record in hand (`update_all`) validates nothing.
 
 ## 62. Callback chains
@@ -143,8 +157,6 @@ impl Callbacks for Note {
 # Ok(()) }
 ```
 
-The tested version is `guide_example` in `loco-orm/tests/suite_i/grp_aw_correlate/callbacks_chain.rs`.
-
 **Callbacks on a type that is not a model.** `ModelCallbacks` is Rails' `ActiveModel::Callbacks`: name a step with
 `define`, register callbacks around it, and run the step between them. An `around` callback gets the `Rest` of the chain and calls it.
 
@@ -182,14 +194,15 @@ A Rails `after_commit { raise }` is not swallowed: the exception leaves the `sav
 the transaction back and is the write's error. An `after_commit` error comes after the commit
 (the row is stored) and stops the chain: the callbacks that would run after it do not.
 An `after_rollback` error is the error of the block that rolled back (`set_rollback_only`); a
-block that returned its own `Err` keeps that error, and every `after_rollback` still runs.
+block that returned its own `Err` keeps that error. Either way it stops the chain too: the
+`after_rollback` callbacks that would run after it, those of later rows included, do not.
 `after_commit` and `after_rollback` stay infallible for a callback that cannot fail.
 
 On SQLite a transaction begins with `BEGIN IMMEDIATE`, as Rails' SQLite adapter does, so the
-write lock is taken first and a read-then-write transaction cannot fail on the upgrade. This
-holds for **every** SQLite transaction, a read-only one included: transactions are serialised
-(a writer on another connection waits for the lock), and there is no way to ask for a deferred
-`BEGIN` until `begin_with(TxOptions)` exists. An error of a rolled-back savepoint's
+write lock is taken first and a read-then-write transaction cannot fail on the upgrade. A
+transaction that only reads takes it as well, so transactions are serialised (a writer on another
+connection waits for the lock); `TxOptions::new().deferred()`, given to `transaction_with` or
+`begin_with`, sends a plain `BEGIN` instead. An error of a rolled-back savepoint's
 `try_after_rollback` is returned when the transaction that holds it ends.
 `db.after_commit(f)` outside a transaction runs `f` at once.
 
@@ -266,8 +279,6 @@ pub struct Propeller {
 # Ok(()) }
 ```
 
-`tests/suite_b/grp_a1_au/ab_features.rs` runs this page on SQLite and Postgres (`guide_through_counter_page`), with the statements as sent snapshotted.
-
 ## 110. `through` in a graph, where an autosave runs, association callbacks
 
 A parent saved after children were built in memory is a `Graph` carrying the unsaved children ([writes, section 51](writes.md#51-autosave-saving-a-record-with-what-it-owns)): a record is a row and an
@@ -313,9 +324,9 @@ Graph::of(&post).through(Post::people, Destroy(sean)).save().on(db).await?;     
 
 The join record's own rules count: when `Reader` (or `Categorization`) is invalid the save fails with `Error::Validation` and
 `ValidationErrors` says `Readers is invalid` (Rails' `RecordInvalid`, `Categorizations is invalid`); nothing is written. What a
-graph does not say is in memory: the size of an unsaved `categorizations`, a through read from an owner that has no row, or a
-callback that builds a child for the save to insert. Those rows are known gaps (`association-target-memory`,
-`through-unsaved-owner`, `callback-built-children`), not a different spelling.
+graph holds is not an association in memory: `Graph::attached(rel)` counts it, and `post.assoc(Post::people).size()` counts the
+stored rows. A callback that builds a child for the save to insert is `before_save_with_children` or `before_create_with_children`:
+it gets the draft and a `Pending` to `build` into.
 
 **Where an autosave runs.** Rails saves a `has_one` / `has_many` as an `after_create` / `after_update` callback at the position the
 association is declared, so a callback declared before it sees the child unsaved and one declared after sees it saved. A chain
@@ -383,11 +394,44 @@ and before anything is written, with `Owner::New` and `Member::New` (a stored re
 (`category.categorizations.size` of the join records a through attach builds) before it is saved, and `Graph::detach(rel, shape)` takes back a
 record that was attached as a create shape and not saved yet (Rails `post.people.delete(built)`).
 
-`tests/suite_b/grp_a1_au/au_features.rs` runs this page on SQLite and Postgres (`guide_example` and the checks around it), with the statements as sent snapshotted.
+`before_add_in`, `after_add_in`, `before_remove_in` and `after_remove_in` name an `async fn` that also gets the database, to
+read or write other rows (Rails' `before_add` that does `post.readers.to_a`). They run right after the option of the same name without `_in`:
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::{Member, Op, Owner};
+# #[model(table_name = "readers")]
+# #[belongs_to(post: Post, foreign_key = post_id)]
+# pub struct Reader { pub id: Id<Reader>, pub post_id: Option<Id<Post>> }
+#[model(table_name = "posts")]
+#[has_many(readers: Reader, foreign_key = post_id, before_add_in = seats_left)]
+pub struct Post { pub id: Id<Post>, pub title: Option<String> }
+
+async fn seats_left<E: Primary>(owner: Owner<'_, Post>, _: Member<'_, Reader>, db: &E) -> Result<()> {
+    if let Owner::Stored(post) = owner
+        && post.related(Post::readers).count().on(db).await? >= 2
+    {
+        return Err(Error::aborted::<Post>(Op::Create));
+    }
+    Ok(())
+}
+# #[tokio::main] async fn main() -> Result<()> {
+# let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+# loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?;
+# loco_orm::guide::bookstore::worlds::create_table::<Reader>(&db).await?;
+# let post = Post::new().create().on(&db).await?;
+post.assoc(Post::readers).create(Reader::new()).on(&db).await?;
+post.assoc(Post::readers).create(Reader::new()).on(&db).await?;
+assert!(post.assoc(Post::readers).create(Reader::new()).on(&db).await.is_err());
+# Ok(()) }
+```
+
+What they write is undone with the operation. They always run at the write, so under a new owner of a `Graph` they are told
+`Owner::Stored`, and `build_added`, which has no database, does not run them.
 
 ## 120. What loco-orm refuses that Rails refuses
 
-Rails finds these mistakes when the line runs; here the compiler finds them. Each is a trybuild probe (`tests/ui/sa_*.rs`), and `tests/suite_a/grp_qgen_sr/sa_features.rs` runs the page below on SQLite and Postgres (`guide_sa_page`).
+Rails finds these mistakes when the line runs; here the compiler finds them.
 
 **A first or last with no order.** `Edge.all.first` raises `MissingRequiredOrderError` when `Edge` has no key and no `implicit_order_column`. A model with neither (`primary_key = none`, a view without `#[primary_key]`) is not `Ordered`, and `first`, `last`, `first_n`, `last_n`, `nth` and `nth_last` (and `Edge::first().on(db)`) do not compile for it. Name the order instead: `first_in_order(order, db)` and `last_in_order(order, db)` add it to the query's own and read one row.
 
@@ -518,8 +562,8 @@ let errors = messages.translate::<Topic>(&errors);   // attribute, model, record
 # Ok(()) }
 ```
 
-`messages_and_human_names` in `tests/suite_d/grp_st_w4/va_features.rs` runs it. One `Messages` is one locale; locale
-fallback (`en-US` to `en`) is a known gap (`i18n-locale`).
+One `Messages` is one locale;
+`fallback(parent)` names the catalogue asked next (`en-US` to `en`, section 137).
 
 ### `validates_associated` and `validates_size_of` on a relation
 
@@ -552,7 +596,7 @@ Every save checks `size(..)` and the `presence` of a `has_many`, as Rails does. 
 `Owner::new().create()` is refused when `size(min = 1)` holds: create the owner with its children, in a `Graph`.
 `update` counts the stored rows with one `SELECT COUNT(*)`, and a `Graph` the stored rows with what it adds and
 removes. `skip_validation()` skips the rule with the others. `validate_children(..)` checks the children in the
-create context and `valid_with(..)` in the update context, so rules with `on = create` or `on = update` count there too. `declarative_children` in `tests/suite_d/grp_st_w4/va_features.rs` runs it.
+create context and `valid_with(..)` in the update context, so rules with `on = create` or `on = update` count there too.
 
 ## 121. Model-level validation, `valid()` and `validates_associated`
 
@@ -562,6 +606,9 @@ leaves it (the value the write sets, else the stored one) and files errors with 
 and `base`. It runs wherever the field rules run (create, update, `insert_all`, `upsert`,
 `upsert_all`, `validate()`), after them, and on every update. `validate(with = f, on = create)` limits
 it to a context.
+
+While an association makes the record (`car.assoc(Car::bulbs).create(..)`, or `build(..)` and then `create()`), `bulb.owner::<Car>()` in
+the validator is the car it is made for, Rails' `inverse_of`. It is `None` for a record made in another way.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -592,7 +639,7 @@ relation when any of the associated records' own `validate()` / `valid()` failed
 `validates_associated`); `associated_with(.., "message")` is `message:`. A `Uuid` key the application
 generates is `#[primary_key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
 
-`record.valid_without_queries()` is `valid()` without the rules that query (`unique`): no executor, no
+`record.valid_without_queries()` is `valid()` without the rules that query (`uniqueness`): no executor, no
 await, for code that cannot await. It returns the `ValidationErrors` directly:
 
 ```rust
@@ -602,12 +649,8 @@ let _outcome: Result<(), loco_orm::error::ValidationErrors> = book.valid_without
 # }
 ```
 
-`tests/suite_d/grp_st_w4/va_features.rs` runs this page on SQLite and Postgres (`guide_model_validate`,
-`associated_validation`, `generated_uuid_key`).
-
 `unique(conditions = f)` is Rails' `conditions: -> { where(approved: true) }`: `f` takes the draft
 (`fn(&Draft<Topic>) -> Cond<Topic>`) and only the rows it selects can make the value taken.
-`unique_conditions` in `tests/suite_d/grp_st_w4/va_features.rs` runs it.
 
 ## 137. Decimal transients, `find` messages, validating children in a context
 
@@ -616,7 +659,8 @@ precision: 4, scale: 2`: the setter takes a float, text or `Decimal` (`DecimalIn
 makes of it. A float goes through its shortest decimal text, rounds to the scale (half away from zero) and to
 `precision` significant digits; text is parsed (`0` when it is not a number). `range(.., digits = n)` compares the
 value and its bounds each rounded to `n` significant digits, which is what `validates_numericality_of` does
-(`n` is `Float::DIG`, 15, unless the column says less). A strict bound (`greater_than`) is a `custom = f` rule.
+(`n` is `Float::DIG`, 15, unless the column says less). `numericality(greater_than = ..)` and `less_than` are the strict
+bounds ([section 520](#520-numericality-options-and-the-order-of-validation-errors)).
 
 ```rust
 # use loco_orm::prelude::*;
@@ -637,7 +681,8 @@ assert_eq!(price.attribute(Price::amount), Some(Decimal::new(10_000, 2)));
 **`find` says what it looked for.** `Model::find` and `find_many` answer `Error::NotFound { model, lookup }` (`lookup` is
 `Some(KeyLookup { column, ids, found })`; still `is_not_found()`, label `not_found`); its text is Rails' `RecordNotFound#message`:
 ``Couldn't find Car with 'name'="Hello World!"`` and ``Couldn't find all Cars with 'name': ("a", "b") (found 1
-results, but was looking for 2).`` Every other finder (`first!`, `find_by!`, `sole`) keeps `Error::NotFound`.
+results, but was looking for 2).`` The finders by condition (`first!`, `find_by!`, `sole`) name the condition:
+``Couldn't find Car with [WHERE "cars"."wheels" = ?]``.
 An empty `Cond::any_of([])` renders `1 = 0` (`where(author: [])`); `Cond::never()` stays `FALSE`.
 
 **Validating children in a context.** `Owner::notes.holding(&notes).on(OwnerContext::Audit)` is
@@ -654,9 +699,6 @@ held (Rails' duck-typed `valid?`).
 **Message locales.** `Messages::fallback(parent)` names the parent locale's catalogue (`en` for `en-US`): each
 scope (attribute, model, record-wide, global) is asked of the whole chain before the next, wider scope is, as
 `I18n::Backend::Fallbacks` does. A catalogue is still a value you pass, never ambient state.
-
-`tests/suite_d/grp_st_w4/vi_features.rs` runs this page on SQLite and Postgres (`guide_decimal_transient`, `guide_key_not_found`,
-`guide_associated_contexts`, `duck_typed_children`, `message_locale_chain`).
 
 ## 149. Updating each row of a query through its callbacks
 
@@ -724,8 +766,8 @@ graph.save().on(db).await?;
 `before_add` / `after_add` of a nested relation run for each **new** entry, entry by entry, and not for an update or a
 destroy entry. Rails runs them while the attributes are assigned; a graph runs nothing until `save`, so here they run
 inside the save, just before the entry is inserted, with `Member::New(values)`. An `Err` from either aborts the whole
-save and nothing is written (`tests/suite_b/grp_a1_au/ag_nested_callbacks.rs`). A hook is a plain `fn` with no database handle, so a hook
-that loads the target (Rails' `before_add` doing `birds.to_a`) is not expressible.
+save and nothing is written. A hook
+that loads the target (Rails' `before_add` doing `birds.to_a`) is a `before_add_in`.
 
 ## 160. Association callbacks on built records, and `after_initialize` with the key
 
@@ -833,8 +875,6 @@ match Rails' `errors.details` and `errors.full_messages` entry for entry. A `bel
 implicit (`owner_id`) is checked; its text is `must exist`, as Rails' `required`
 (`validates_presence_of`, `message: :required`).
 
-`loco-orm/tests/suite_k/grp_xf_z1/xf_validations.rs` runs this page on SQLite and Postgres.
-
 ## 533. Callback order, `prepend`, and halting
 
 Rails keeps `before_save`, `around_save` and `after_save` in one list. A callback runs where it stands in it:
@@ -921,12 +961,9 @@ and `after_build` are not inherited.
 association is declared first; a callback that halts takes them back. `chain.destroy_hooks_before_dependents()` puts the hooks
 first (Rails `before_destroy ..., prepend: true`).
 
-`loco-orm/tests/suite_k/grp_xf_z1/xi_callback_inherit.rs` and `xi_callback_order.rs` run this page on SQLite and Postgres; the corpus app
-`callbackscope` (21 steps) diffs it against ActiveRecord.
-
 ## 544. Rollback callbacks run once per row
 
-A row written several times in a transaction (created, updated, destroyed) that rolls back gets its `after_rollback` callbacks once, with the action of its whole life in the transaction: created and updated is a create, created and destroyed is a destroy (Rails `unique_records`). Rows run in the order they were first written, for commit and rollback alike. `loco-orm-corpus/apps/txcallbacksx2` matches ActiveRecord on SQLite and PostgreSQL.
+A row written several times in a transaction (created, updated, destroyed) that rolls back gets its `after_rollback` callbacks once, with the action of its whole life in the transaction: created and updated is a create, created and destroyed is a destroy (Rails `unique_records`). Rows run in the order they were first written, for commit and rollback alike.
 
 ## 546. Callback order that follows declaration order
 
@@ -956,13 +993,11 @@ impl Callbacks for Project {
 
 A destroy that does not delete its row (a callback halted it, or the `DELETE` failed) runs neither. A destroy queues its own `after_commit` / `after_rollback` before the ones of the records it destroys with it, as Rails does
 (the parent joins the transaction when its destroy starts), so `parent.commit` runs before `child.commit`.
-`tests/suite_f/grp_xc_xe/xe_callback_order.rs` runs it on SQLite and PostgreSQL; the corpus app `workflow` runs the same shapes against ActiveRecord.
 
 ## 551. Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names
 
 The typed `Messages` catalog reads like Rails' I18n tree, one `Messages` per locale (`Locales` holds them and the fallback
-chain). Corpus app `i18nerr2` diffs 18 steps of it against ActiveRecord on `activerecord.errors.*`, `errors.*` and
-`activerecord.attributes` / `activerecord.models` keys.
+chain).
 
 ```rust
 # use loco_orm::prelude::*;
@@ -999,12 +1034,11 @@ m.human_attribute::<Post>("author_name", Some("Fallback"));        // human_attr
 - `model_name.human(count:)` picks `one` for 1 and `other` otherwise; a plain `model_name` string serves every count.
 - `record_invalid("Not saved: %{errors}")` fills `%{errors}` with the full messages (`record_invalid_message_of::<M>` writes them under the
   catalog's names and formats).
-- `#[validate(inclusion = ["draft", "live"])]` takes a list of string literals on a `String` column (Rails `in: %w[draft live]`).
+- `#[validate(inclusion = ["draft", "live"])]` takes a list of string literals on a `String` column (Rails `in: %w[draft live]`), a list of
+  numbers on a number column, or any expression that is a list.
 
 A typed-API difference, intentional: Rails finds `lookup_ancestors` from the class tree, here a single-table-inheritance subtype lists
 its base once in the catalog (`inherits`).
-
-`loco-orm/tests/suite_k/grp_xf_z1/xi_i18n_messages.rs` runs this page on SQLite and Postgres.
 
 ## 552. Errors as objects
 
@@ -1033,11 +1067,11 @@ errors.to_json(); errors.to_json_full(); errors.details_json();                 
 
 `Named("odd")` without a message or a catalog entry reads `Translation missing: ..`, as in Rails. An error does not hold its
 record (`error.base`). `Messages::try_human_attribute` answers `Error::MissingTranslation` for a name the catalog does not
-have (Rails' `raise_on_missing_translations`).
+have (Rails' `raise_on_missing_translations`). The errors of a refused create do hold the record, as a draft: `errors.record::<Post>()`.
 
 ## 553. Commit callback order: `run_after_transaction_callbacks_in_order_defined`
 
-`after_commit` and `after_rollback` callbacks of one event run in the order they were written, as in a new Rails 8.1 app (`load_defaults 7.1` sets `run_after_transaction_callbacks_in_order_defined = true`); `after_commit_prepend` still puts one first. `ConnectOptions::new(url).run_after_transaction_callbacks_in_order_defined(false)` (or `db.set_run_after_transaction_callbacks_in_order_defined(false)`) gives ActiveRecord's own reverse order for every model of the pool; a chain's `commit_in_definition_order()` / `commit_in_reverse_order()` decides for one model and wins. `loco-orm-corpus/apps/txcallbacksx2` and `txcallbacks` match ActiveRecord with the setting true on both sides.
+`after_commit` and `after_rollback` callbacks of one event run in the order they were written, as in a new Rails 8.1 app (`load_defaults 7.1` sets `run_after_transaction_callbacks_in_order_defined = true`); `after_commit_prepend` still puts one first. `ConnectOptions::new(url).run_after_transaction_callbacks_in_order_defined(false)` (or `db.set_run_after_transaction_callbacks_in_order_defined(false)`) gives ActiveRecord's own reverse order for every model of the pool; a chain's `commit_in_definition_order()` / `commit_in_reverse_order()` decides for one model and wins.
 
 ## 559. An around callback that does not yield, and when a parent is touched
 
@@ -1065,6 +1099,10 @@ impl Callbacks for Note {
 }
 ```
 
+A relation with `counter_cache` and `touch` stamps the parent in the counter's own `UPDATE`. When the parent is in memory, as
+for `post.assoc(Post::comments).create(..)` and in a `Graph`, its `after_touch` runs and its own `touch` parents are touched; a
+child written by its foreign key alone (`Comment::new().set(Comment::post_id, id)`) leaves them, as in Rails.
+
 `belongs_to .. touch` is Rails' `after_create` / `after_update` / `after_destroy` / `after_touch` callback, declared before the
 model's own, with the parent's `touch_later` sent at the commit. So the model's own `after_*` and `after_touch` callbacks run
 first, then the parent's `after_touch` (and its parent's), and a parent the running delete is destroying (the `dependent` cascade
@@ -1075,7 +1113,7 @@ that reached this child) is not touched at all.
 Rails' `validates :nick, length: { minimum: 3 }, allow_blank: true, strict: true` is `#[validate(length(minimum = 3), allow_blank, strict)]`:
 
 - `allow_nil`: a NULL value is checked by no rule of the field (`""` and `" "` still are); `allow_blank`: NULL, `""` and whitespace are not. Either one
-  gates every rule of the field, `unique` included (a blank email is never a duplicate), and combines with `when` / `unless` and `on`.
+  gates every rule of the field, `uniqueness` included (a blank email is never a duplicate), and combines with `when` / `unless` and `on`.
 - `strict`: a rule of the field that fails is not collected but raised: a write answers `Error::StrictValidation { message, errors }` (label
   `strict_validation`, Rails `ActiveModel::StrictValidationFailed`), `message` the full message of the first strict failure (`Name can't be blank`)
   and nothing is written. `validate()` still answers the errors; `errors.strict_failure()` is `Some(message)` when a strict rule failed.
@@ -1126,8 +1164,6 @@ match Member::new().create().on(&db).await { Err(Error::StrictValidation { messa
 
 Not mirrored: Rails runs a model's validators in the order of the
 class body, here the field rules in field order, then the model-level `validate = f` in the order written, then the relation checks.
-`loco-orm/tests/suite_k/grp_xf_z1/xi_validate_options.rs` runs this on SQLite and Postgres; the corpus app `validatesx3` (11 steps) diffs it, `validates_with`
-(`validate = f`), custom contexts, `errors.add` forms, `validates_associated`, `errors.delete` / `merge` and revalidating against ActiveRecord.
 
 ## 594. Reference: the remaining public names
 
@@ -1139,18 +1175,18 @@ Public names the topics of this page use that no earlier section names. Each is 
 |---|---|
 | `AssignmentError` | An error assigning one multiparameter attribute (Rails `AttributeAssignmentError`). |
 | `BulkMethod` | Which bulk write a Deprecation is about (Rails' `insert_all`, `insert_all!`, `upsert_all`). |
-| `Deprecation` | What `ActiveRecord.deprecator` reports: a use that still works but that Rails is removing (not the deprecated-association channel, which is Error::DeprecatedAss |
+| `Deprecation` | What `ActiveRecord.deprecator` reports: a use that still works but that Rails is removing (not the deprecated-association channel, which is `Error::DeprecatedAssociation`). |
 | `MultiparameterErrors` | The errors of one assignment (Rails `MultiparameterAssignmentErrors`). |
 | `Warning` | One warning a statement raised. |
-| `added_message` | See its rustdoc. |
+| `added_message` | Rails `errors.added?(:title, "custom text")`: a failure on `column` with exactly that message. |
 | `connection_not_defined_text` | Rails' message of `ConnectionNotDefined` (`connection_handler.rb:216-229`): the selector names the shard unless it is `default`, the role unless it is `writing` |
 | `connection_pool` | The pool a database error's statement ran on (Rails `StatementInvalid#connection_pool`), comparable with Db::pool_id. |
-| `delete_kind` | See its rustdoc. |
-| `details_valued` | See its rustdoc. |
+| `delete_kind` | Rails `errors.delete(:title, :blank)`: remove the failures on `column` of `kind` (`kind` as `added?` compares it, count included); the messages that went. |
+| `details_valued` | `details` with the refused value, where the rule recorded one (`uniqueness` does): Rails' `errors.details` entries `{error: :taken, value: "ann@example.com"}`. |
 | `full_messages_for` | Rails `errors.full_messages_for(:title)`. |
 | `in_pool` | Record the pool a database error came from, unless one is already named. |
 | `into_error` | Wrap these errors as crate::Error::MultiparameterAssignment. |
-| `mark_last_explicit` | See its rustdoc. |
+| `mark_last_explicit` | The entry just filed carries a message the rule or caller wrote. |
 | `not_found_where` | A row that had to exist does not, under a relation's conditions (Rails `find_by!`, `first!`, `take!`, `sole`: `Couldn't find Book with WHERE ..`). |
-| `of_kind` | See its rustdoc. |
-| `with_last_value` | See its rustdoc. |
+| `of_kind` | On `ValidationErrors`, Rails `errors.of_kind?(:title, :too_long)`: a failure of that type on the column, whatever its options. On one error, the same failure under another kind, its message unchanged (Rails `errors.import(error, type: :invalid)`). |
+| `with_last_value` | Give the entry just added the value that was refused (Rails `errors.add(.., value: v)`; `errors.details` shows it). |

@@ -1,0 +1,17 @@
+error[E0080]: evaluation panicked: `notes`: `holder` is a `#[polymorphic(.., id_text)]` reference: its text column cannot be compared with this model's key, so no relation can read it from this side
+ --> tests/ui/as_over_a_text_reference.rs:5:1
+  |
+5 | #[model(table_name = "authors")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `author::__check_relations::_` failed here
+
+error[E0080]: evaluation panicked: `essays`: `writer` holds a column of this model (`primary_key = ..` of the `#[polymorphic]` field): name the same column here, `as = writer, primary_key = ..`
+ --> tests/ui/as_over_a_text_reference.rs:5:1
+  |
+5 | #[model(table_name = "authors")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `author::__check_relations::_` failed here
+
+error[E0080]: evaluation panicked: `others`: `writer` holds a column of this model (`primary_key = ..` of the `#[polymorphic]` field): name the same column here, `as = writer, primary_key = ..`
+ --> tests/ui/as_over_a_text_reference.rs:5:1
+  |
+5 | #[model(table_name = "authors")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `author::__check_relations::_` failed here

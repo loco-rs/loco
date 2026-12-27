@@ -7,19 +7,27 @@
 //! This is particularly useful for distributing single-binary applications
 //! with all assets included, eliminating the need for external asset files.
 
-use std::path::PathBuf;
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use axum::Router as AXRouter;
 use axum::{
     body::Body,
-    extract::{Path as AxumPath, Request},
-    http::StatusCode,
+    extract::Request,
+    http::{header::CACHE_CONTROL, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     routing::get,
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Result};
+use crate::{
+    app::AppContext,
+    controller::{middleware::MiddlewareLayer, routing::decode},
+    Result,
+};
 
 // Include the generated static assets at the module level
 include!(concat!(env!("OUT_DIR"), "/generated_code/static_assets.rs"));
@@ -42,6 +50,8 @@ pub struct StaticAssets {
     /// Enable `precompressed_gzip`
     #[serde(default = "default_precompressed")]
     pub precompressed: bool,
+    /// Cache control header value for static assets (e.g., "max-age=31536000")
+    pub cache_control: Option<String>,
 }
 
 impl Default for StaticAssets {
@@ -77,19 +87,23 @@ pub struct FolderConfig {
     pub path: PathBuf,
 }
 
+type Files = HashMap<String, &'static [u8]>;
+
 #[derive(Clone)]
 pub struct EmbeddedAssets {
+    /// The embedded files by their path in `assets/`, as `/static/image.png`.
+    files: Arc<Files>,
     fallback_content: &'static [u8],
+    cache_control: Option<HeaderValue>,
 }
 
 impl EmbeddedAssets {
-    fn new(fallback_path: &str) -> Self {
+    fn new(assets: Files, fallback_path: &str, cache_control: Option<&str>) -> Self {
         tracing::info!(
             "Initializing embedded static assets with fallback path: {}",
             fallback_path
         );
 
-        let assets = get_embedded_static_assets();
         tracing::info!("Loaded {} embedded static assets", assets.len());
 
         // Log what assets are available
@@ -114,14 +128,17 @@ impl EmbeddedAssets {
         });
 
         Self {
+            files: Arc::new(assets),
             fallback_content: fallback,
+            cache_control: cache_control.map(|value| {
+                HeaderValue::from_str(value)
+                    .unwrap_or_else(|_| HeaderValue::from_static("max-age=31536000"))
+            }),
         }
     }
 
     fn serve(&self, uri: &str) -> impl IntoResponse + use<> {
-        let assets = get_embedded_static_assets();
-
-        assets.get(uri).map_or_else(
+        self.files.get(uri).map_or_else(
             || {
                 tracing::warn!("Static asset not found: {}, serving fallback", uri);
                 Response::builder()
@@ -150,11 +167,17 @@ impl EmbeddedAssets {
                 };
 
                 tracing::debug!("Serving embedded static asset: {}", uri);
-                Response::builder()
+                let mut response = Response::builder()
                     .status(StatusCode::OK)
                     .header("content-type", content_type)
                     .body(Body::from(*content))
-                    .unwrap()
+                    .unwrap();
+                // Not on the fallback: the file may exist after the next deploy.
+                if let Some(cache_control) = &self.cache_control {
+                    let headers = response.headers_mut();
+                    headers.insert(CACHE_CONTROL, cache_control.clone());
+                }
+                response
             },
         )
     }
@@ -185,33 +208,117 @@ impl MiddlewareLayer for StaticAssets {
     /// This method wraps the provided [`AXRouter`] with a service to serve
     /// static files from embedded assets built into the binary.
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        let fallback_path = format!(
-            "/{}",
-            self.fallback
-                .strip_prefix("assets")
-                .unwrap_or(&self.fallback)
-                .display()
-                .to_string()
-                .replace('\\', "/")
-        );
-        let embedded_assets = EmbeddedAssets::new(&fallback_path);
-        let base_uri = self.folder.uri.clone();
+        Ok(self.mount(app, get_embedded_static_assets()))
+    }
+}
 
-        if &base_uri == "/" {
-            Ok(app.fallback(move |req: Request| {
-                let uri = req.uri().path().to_string();
-                let assets = embedded_assets.clone();
-                async move { assets.serve(&uri) }
-            }))
-        } else {
-            Ok(app.route(
-                &format!("{base_uri}/{{*path}}"),
-                get(move |AxumPath(path): AxumPath<String>| {
-                    let uri = format!("{base_uri}/{path}");
-                    let assets = embedded_assets.clone();
-                    async move { assets.serve(&uri) }
-                }),
-            ))
+impl StaticAssets {
+    fn mount(&self, app: AXRouter<AppContext>, files: Files) -> AXRouter<AppContext> {
+        let assets = EmbeddedAssets::new(
+            files,
+            &embedded_path(&self.fallback),
+            self.cache_control.as_deref(),
+        );
+        let folder = embedded_path(&self.folder.path);
+        let service = get(move |req: Request| {
+            let asked = decode(req.uri().path());
+            // As on disk, a folder answers with its index page.
+            let index = if asked.ends_with('/') {
+                "index.html"
+            } else {
+                ""
+            };
+            let file = format!("{}{asked}{index}", folder.trim_end_matches('/'));
+            let assets = assets.clone();
+            async move { assets.serve(&file) }
+        });
+        match self.folder.uri.trim_end_matches('/') {
+            "" => app.fallback_service(service),
+            uri => app.nest_service(uri, service),
+        }
+    }
+}
+
+/// The path of a file or folder as the build embeds it: `/static` for
+/// `assets/static`.
+fn embedded_path(path: &Path) -> String {
+    let path = path.strip_prefix(".").unwrap_or(path);
+    let path = path.strip_prefix("assets").unwrap_or(path);
+    let parts: Vec<_> = path.iter().map(|part| part.to_string_lossy()).collect();
+    format!("/{}", parts.join("/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::body::to_bytes;
+    use tower::ServiceExt as _;
+
+    use super::*;
+
+    /// What `GET {path}` answers with these files embedded.
+    async fn get(uri: &str, folder: &str, path: &str) -> (StatusCode, String) {
+        let config = StaticAssets {
+            enable: true,
+            folder: FolderConfig {
+                uri: uri.to_string(),
+                path: folder.into(),
+            },
+            ..StaticAssets::default()
+        };
+        let files: Files = [
+            ("/static/css/app.css", "css"),
+            ("/static/a b.txt", "blank"),
+            ("/static/index.html", "home"),
+            ("/static/404.html", "missing"),
+            ("/admin/app.css", "admin"),
+        ]
+        .into_iter()
+        .map(|(file, text)| (file.to_string(), text.as_bytes()))
+        .collect();
+        let ctx = crate::tests_cfg::app::get_app_context().await;
+        let app = config.mount(AXRouter::new(), files).with_state(ctx);
+        let request = Request::builder().uri(path).body(Body::empty()).unwrap();
+        let response = app.oneshot(request).await.unwrap();
+        let status = response.status();
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        (status, String::from_utf8(body.to_vec()).unwrap())
+    }
+
+    #[tokio::test]
+    async fn the_files_of_the_folder_are_served_under_its_uri() {
+        for (uri, folder, path, found) in [
+            ("/static", "assets/static", "/static/css/app.css", "css"),
+            ("/static", "assets/static", "/static/a%20b.txt", "blank"),
+            ("/public", "assets/static", "/public/css/app.css", "css"),
+            ("/public/", "./assets/static/", "/public/css/app.css", "css"),
+            ("/", "assets/static", "/css/app.css", "css"),
+            ("/", "assets/static", "/a%20b.txt", "blank"),
+            ("/", "assets/static", "/", "home"),
+            ("/", "assets", "/static/css/app.css", "css"),
+            (
+                "/admin/files",
+                "assets/admin",
+                "/admin/files/app.css",
+                "admin",
+            ),
+        ] {
+            let got = get(uri, folder, path).await;
+            let expected = (StatusCode::OK, found.to_string());
+            assert_eq!(got, expected, "{folder} under {uri}: {path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn what_is_not_in_the_folder_is_not_found() {
+        for (uri, folder, path) in [
+            ("/public", "assets/static", "/public/none.css"),
+            ("/", "assets/static", "/admin/app.css"),
+            ("/", "assets/static", "/static/css/app.css"),
+            ("/public", "frontend/dist", "/public/static/css/app.css"),
+        ] {
+            let got = get(uri, folder, path).await;
+            let expected = (StatusCode::NOT_FOUND, "missing".to_string());
+            assert_eq!(got, expected, "{folder} under {uri}: {path}");
         }
     }
 }

@@ -13,7 +13,7 @@ Goal: run an ad-hoc, CLI-invokable operation (data fix, report, one-time migrati
 cargo loco generate task user_report
 ```
 
-This creates `src/tasks/user_report.rs`, adds `pub mod user_report;` to `src/tasks/mod.rs`, and registers it in `src/app.rs`:
+This creates `src/tasks/user_report.rs`, adds `pub mod user_report;` to `src/tasks/mod.rs`, registers it in `src/app.rs`, and writes a test in `tests/tasks/user_report.rs`:
 
 ```rust
 use loco_rs::{cli::output::say_args, prelude::*};
@@ -26,9 +26,14 @@ impl Task for UserReport {
             detail: "Task generator".to_string(),
         }
     }
-    async fn run(&self, _app_context: &AppContext, _vars: &task::Vars) -> Result<()> {
+    // Write it as `async fn run(..) -> Result<()>` once the body awaits something.
+    fn run(
+        &self,
+        _ctx: &AppContext,
+        _vars: &task::Vars,
+    ) -> impl std::future::Future<Output = Result<()>> + Send {
         say_args(format_args!("Task UserReport generated"));
-        Ok(())
+        std::future::ready(Ok(()))
     }
 }
 ```
@@ -53,7 +58,7 @@ impl Task for UserCreate {
         }
     }
 
-    async fn run(&self, _app_context: &AppContext, vars: &task::Vars) -> Result<()> {
+    async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
         let email = vars.cli_arg("email").map_err(|_| Error::string("email is mandatory"))?;
         let password = vars.cli_arg("password").map_err(|_| Error::string("password is mandatory"))?;
 
@@ -71,7 +76,7 @@ impl Task for UserCreate {
 
 `vars.cli_arg("key")` reads a `key:value` pair passed on the command line; it returns a `Result<&str>`, so missing required arguments become a clear task error rather than a panic (and you own no allocation — call `.to_string()` when you need one).
 
-Arguments that are not `key:value` are fine too. `cargo loco task import a.csv b.csv --dry-run` hands the task every token, verbatim and in order, through `vars.args()` (a `&[String]`), which you can feed to `clap` or treat as a file list. A `key:value` token appears in both views, and a token like `C:\data.csv` counts as `key:value`, so a task that takes free-form arguments should read `args()` only.
+Arguments that are not `key:value` are fine too. `cargo loco task import a.csv b.csv --dry-run` hands the task every token but `--yes`, verbatim and in order, through `vars.args()` (a `&[String]`), which you can feed to `clap` or treat as a file list. A `key:value` token appears in both views, and a token like `C:\data.csv` counts as `key:value`, so a task that takes free-form arguments should read `args()` only.
 
 ### Ask before something that cannot be undone
 
@@ -110,6 +115,10 @@ General form:
 ```sh
 cargo loco task <TASK_NAME> [KEY:VALUE ...]
 ```
+
+Give `-e`/`--environment` before the first argument: what follows that goes to the task. In production a task needs `--write` and [`LOCO_ACTOR`](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production).
+
+Read a password or a token with `vars.secret_arg("password").await?` in place of `cli_arg`: then `password:-` takes it from standard input. An argument is in the shell's history, and any user of the machine can see it while the task runs.
 
 ## 5. List all registered tasks
 

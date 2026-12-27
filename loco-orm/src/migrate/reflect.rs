@@ -243,6 +243,8 @@ pub struct DbColumn {
     pub serial: bool,
     /// The catalog's own text of the default, before it is read into `default`.
     pub default_sql: Option<String>,
+    /// The base type of a domain (PostgreSQL); `sql_type` is then the domain's name. `None` for every other type.
+    pub domain_base: Option<String>,
 }
 
 impl DbColumn {
@@ -831,6 +833,7 @@ fn pg_declared_column(r: &Row, default: Option<&str>) -> Result<DbColumn> {
         let limit = b.limit.or_else(|| pg_limit(&base));
         (c.ty, c.limit, c.precision, c.scale) = (b.ty, limit, b.precision, b.scale);
         c.array = b.array;
+        c.domain_base = Some(base);
     }
     Ok(c)
 }
@@ -1685,18 +1688,47 @@ impl SchemaReader<'_> {
     #[boxed]
     pub async fn reset_pk_sequence(&self, table: &str) -> Result<()> {
         if let Some(seq) = self.pk_and_sequence_for(table).await? {
-            let sql = format!(
-                "SELECT setval($1::regclass, COALESCE((SELECT MAX({}) FROM {}) + \
-                 (SELECT seqincrement FROM pg_sequence WHERE seqrelid = $1::regclass), \
-                 (SELECT seqmin FROM pg_sequence WHERE seqrelid = $1::regclass)), false)",
-                crate::render::ddl::quote(&seq.column),
-                crate::render::ddl::quote_table(table),
-            );
-            crate::raw::query::<(Option<i64>,)>(&sql)
-                .bind(seq.qualified())
-                .__in_first(&self.exec)
+            self.reset_sequence(table, &seq.column, &seq.qualified())
                 .await?;
         }
+        Ok(())
+    }
+
+    /// Rails `reset_pk_sequence!(table, primary_key, sequence)` (PostgreSQL):
+    /// [`reset_pk_sequence`](Self::reset_pk_sequence) for a key whose sequence the database does not know to
+    /// be its own. `sequence` is its name, `schema.name` outside the search path. SQLite has no sequences
+    /// and does nothing.
+    #[boxed]
+    pub async fn reset_pk_sequence_named(
+        &self,
+        table: &str,
+        primary_key: &str,
+        sequence: &str,
+    ) -> Result<()> {
+        if !self.postgres() {
+            return Ok(());
+        }
+        self.reset_sequence(
+            table,
+            primary_key,
+            &crate::render::ddl::quote_table(sequence),
+        )
+        .await
+    }
+
+    /// `sequence` is a quoted name.
+    async fn reset_sequence(&self, table: &str, column: &str, sequence: &str) -> Result<()> {
+        let sql = format!(
+            "SELECT setval($1::regclass, COALESCE((SELECT MAX({}) FROM {}) + \
+                 (SELECT seqincrement FROM pg_sequence WHERE seqrelid = $1::regclass), \
+                 (SELECT seqmin FROM pg_sequence WHERE seqrelid = $1::regclass)), false)",
+            crate::render::ddl::quote(column),
+            crate::render::ddl::quote_table(table),
+        );
+        crate::raw::query::<(Option<i64>,)>(&sql)
+            .bind(sequence.to_owned())
+            .__in_first(&self.exec)
+            .await?;
         Ok(())
     }
 
@@ -2158,7 +2190,8 @@ impl SchemaReader<'_> {
         }
         for r in rows {
             let def = st(&r, 2)?;
-            let body = def.split(" NOT VALID").next().unwrap_or(&def);
+            let body = def.strip_suffix(" NOT VALID").unwrap_or(&def);
+            let body = body.strip_suffix(" NO INHERIT").unwrap_or(body);
             out.push(DbCheck {
                 name: Some(st(&r, 1)?),
                 table: st(&r, 0)?,
@@ -2240,7 +2273,7 @@ impl SchemaReader<'_> {
 
 /// The key group and the `WHERE` predicate of a SQLite `CREATE INDEX` text, as Rails' regexp
 /// `\bON\b\s*"?(\w+?)"?\s*\((expressions)\)(?:\s*WHERE\b\s*(where))?(?:\s*/\*.*\*/)?\s*\z` reads it.
-fn index_text_parts(sql: &str) -> (Option<String>, Option<String>) {
+pub(super) fn index_text_parts(sql: &str) -> (Option<String>, Option<String>) {
     let bytes = sql.as_bytes();
     let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
     let mut on = None;
@@ -2291,8 +2324,8 @@ pub(super) fn unquote(name: &str) -> String {
         .map_or_else(|| name.to_owned(), |n| n.replace("\"\"", "\""))
 }
 
-/// A CHECK definition as PostgreSQL prints it, without `CHECK`, the outer parentheses and
-/// the casts it adds to numbers.
+/// A CHECK definition as PostgreSQL prints it, without `CHECK` and the outer parentheses. Its
+/// casts stay, as in Rails: `price > 5::numeric / 2` is not `price > 5 / 2`.
 fn strip_check(def: &str) -> String {
     let mut text = def.trim();
     if let Some(rest) = text.strip_prefix("CHECK") {
@@ -2301,41 +2334,7 @@ fn strip_check(def: &str) -> String {
     while let Some(inner) = unwrap_parens(text) {
         text = inner;
     }
-    // `(0)::numeric` is how PostgreSQL spells a number it cast; it is `0` to the reader.
-    let mut out = String::new();
-    let mut rest = text.trim();
-    while let Some(at) = rest.find('(') {
-        let tail = &rest[at + 1..];
-        let number: String = tail
-            .chars()
-            .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-')
-            .collect();
-        let cast = tail[number.len()..].strip_prefix(")::").and_then(|after| {
-            [
-                "numeric",
-                "integer",
-                "bigint",
-                "smallint",
-                "double precision",
-            ]
-            .iter()
-            .find(|ty| after.starts_with(**ty))
-            .map(|ty| after.len() - ty.len())
-        });
-        match cast {
-            Some(left) if !number.is_empty() => {
-                out.push_str(&rest[..at]);
-                out.push_str(&number);
-                rest = &tail[tail.len() - left..];
-            }
-            _ => {
-                out.push_str(&rest[..=at]);
-                rest = tail;
-            }
-        }
-    }
-    out.push_str(rest);
-    out.trim().to_owned()
+    text.trim().to_owned()
 }
 
 /// `(a)` -> `a` when the first `(` closes at the end.
@@ -2532,6 +2531,11 @@ struct SqliteTableText {
     on_column: Vec<(usize, String)>,
     /// `(columns, name, deferrable, immediate)` per foreign key clause, by its column list.
     foreign: Vec<(Vec<String>, Option<String>, bool, bool)>,
+}
+
+/// The checks of a table's own SQL, without those that only spell a column's type.
+pub(super) fn sqlite_checks(sql: &str, table: &str) -> Vec<DbCheck> {
+    sqlite_table_text(sql, table).checks
 }
 
 fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {
@@ -2865,6 +2869,7 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         identity: false,
         serial: false,
         default_sql: None,
+        domain_base: None,
     }
 }
 

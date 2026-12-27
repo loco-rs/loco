@@ -586,8 +586,9 @@ async fn killed_runs_leave_nothing_for_long() {
         let shared = Shared::new(&test_db);
         let mut running = OtherRun::start(&shared, true);
         let mut killed = OtherRun::start(&shared, true);
-        killed.kill();
+        // Asked while it runs: from its end on, any test process that starts may remove it.
         assert!(killed.has_database().await);
+        killed.kill();
 
         let mut next = OtherRun::start(&shared, false);
         assert!(next.process.wait().unwrap().success());
@@ -683,6 +684,66 @@ async fn test_processes_started_together_prepare_the_database_once() {
         test_db.drop_db().await;
     })
     .await;
+}
+
+/// The configuration `loco new` writes recreates the schema: a process that begins must not take the
+/// tables of those that run (`cargo nextest`, two `cargo test` side by side).
+#[tokio::test]
+async fn a_process_that_starts_later_leaves_the_tables_of_the_others() {
+    on_each_dialect(|test_db| async move {
+        let shared = Shared::new(&test_db);
+        let child = (&shared.config.database.uri, &shared.fixtures);
+        let child = serde_json::to_string(&child).unwrap();
+        let one_process = || {
+            let out = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "--nocapture"])
+                .arg("isolation::one_process_of_tests")
+                .env(PROCESS, &child)
+                .output()
+                .unwrap();
+            let error = String::from_utf8_lossy(&out.stderr);
+            assert!(out.status.success(), "{error}");
+        };
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| (0..5).for_each(|_| one_process()));
+            }
+        });
+
+        // What somebody else wrote is gone for the next one.
+        let db = Db::connect(&shared.config.database.uri).await.unwrap();
+        db.scope(note("left over")).await.expect("a row");
+        db.close().await;
+        one_process();
+        shared.drop_with(test_db).await;
+    })
+    .await;
+}
+
+/// Set for a child process: the database URI and the fixture folder.
+const PROCESS: &str = "SEAM_PROCESS_OF_TESTS";
+
+/// Not a test of its own: `a_process_that_starts_later_leaves_the_tables_of_the_others` runs it.
+#[tokio::test]
+async fn one_process_of_tests() {
+    let Ok(child) = std::env::var(PROCESS) else {
+        return;
+    };
+    let (uri, fixtures): (String, PathBuf) = serde_json::from_str(&child).unwrap();
+    let test_db = TestDb {
+        uri,
+        cleanup: Cleanup::File(PathBuf::new()),
+    };
+    let mut config = test_db.config();
+    config.database.dangerously_recreate = true;
+    let shared = Shared { config, fixtures };
+    let started = std::time::Instant::now();
+    while started.elapsed() < Duration::from_millis(400) {
+        let app = shared.boot().await;
+        sees(&app, &[]).await;
+        app.scope(note("mine")).await.unwrap();
+        sees(&app, &["mine"]).await;
+    }
 }
 
 /// Whether an app's database was in scope when the value was dropped.

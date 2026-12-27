@@ -5,9 +5,7 @@
 use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_orm::raw;
 use loco_orm::{ConnectOptions, Db, Error};
-use loco_orm_conformance::oracle::{
-    check_held, check_match, known_gap, unchecked, Dialect as OracleDialect,
-};
+use loco_orm_conformance::oracle::{check_held, check_match, unchecked, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -538,9 +536,6 @@ async fn adapters__sqlite3__sqlite3_adapter__test_strict_strings_by_default() {
         return;
     }
     // The error of a statement a migration sends names no pool (L1071, L1083, L1093).
-    if known_gap(OracleDialect::Sqlite, "error-connection-pool") {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
     let db = strict_db(None).await;
     let added = migrate(&db, non_existent).await;
@@ -557,9 +552,6 @@ async fn adapters__sqlite3__sqlite3_adapter__test_strict_strings_by_default_and_
         return;
     }
     // The error of a statement a migration sends names no pool (L1071, L1083, L1093).
-    if known_gap(OracleDialect::Sqlite, "error-connection-pool") {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
     let db = strict_db(Some(true)).await;
     let keys = ["L1079", "L1082", "L1083"];

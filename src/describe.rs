@@ -47,6 +47,7 @@ struct ModelTable {
     created_at: &'static [&'static str],
     updated_at: &'static [&'static str],
     in_root: bool,
+    writable: bool,
     relations: fn() -> Vec<loco_orm::load::RelationInfo>,
     scopes: fn() -> &'static [&'static str],
 }
@@ -60,6 +61,10 @@ impl Models {
 
     /// Adds the model `M`. Registering the same model twice is a no-op.
     #[cfg(all(feature = "console", loco_db))]
+    #[allow(
+        clippy::inline_always,
+        reason = "what only passes a model on belongs in the model's own unit"
+    )]
     #[inline(always)]
     pub fn register<M>(&mut self) -> &mut Self
     where
@@ -79,6 +84,10 @@ impl Models {
     }
 
     #[cfg(loco_db)]
+    #[allow(
+        clippy::inline_always,
+        reason = "what only passes a model on belongs in the model's own unit"
+    )]
     #[inline(always)]
     fn add<M: loco_orm::Model>(&mut self) -> bool {
         self.add_model(&ModelTable {
@@ -89,6 +98,7 @@ impl Models {
             created_at: M::CREATED_AT,
             updated_at: M::UPDATED_AT,
             in_root: M::DATABASE == loco_orm::Base::ROOT,
+            writable: M::WRITABLE,
             relations: M::__relation_infos,
             scopes: M::__scope_names,
         })
@@ -167,6 +177,85 @@ impl Models {
         Ok(problems)
     }
 
+    /// What the user of the connection may not do with the tables of the models, on PostgreSQL:
+    /// one query. A right that comes from a role the user is a member of counts.
+    ///
+    /// Models with a database of their own are left out, and so are tables that do not exist:
+    /// [`schema_problems`](Self::schema_problems) names those.
+    ///
+    /// # Errors
+    ///
+    /// When the catalog cannot be read.
+    #[cfg(loco_db)]
+    pub(crate) async fn missing_rights(
+        &self,
+        db: &loco_orm::Db,
+    ) -> loco_orm::Result<Option<MissingRights>> {
+        use loco_orm::raw::quoting::quote_table_name;
+        type Row = (String, String, bool, bool, bool, bool, bool, Vec<String>);
+
+        let tables: std::collections::BTreeSet<_> = self
+            .schema
+            .iter()
+            .filter(|model| model.in_root)
+            .map(|model| quote_table_name(model.table))
+            .collect();
+        let written: std::collections::BTreeSet<_> = self
+            .schema
+            .iter()
+            .filter(|model| model.writable)
+            .map(|model| quote_table_name(model.table))
+            .collect();
+        if db.dialect() != loco_orm::Dialect::Postgres || tables.is_empty() {
+            return Ok(None);
+        }
+        // An insert calls `nextval` on the sequence a `serial` key has as its default. The sequence of
+        // an identity column needs no right of its own. The `CASE` keeps the server from asking for the right
+        // to a table, which is an error.
+        let rows: Vec<Row> = loco_orm::raw::query(
+            "SELECT current_user::text, t.name, c.relkind IN ('v', 'm'), \
+             has_table_privilege(c.oid, 'SELECT'), has_table_privilege(c.oid, 'INSERT'), \
+             has_table_privilege(c.oid, 'UPDATE'), has_table_privilege(c.oid, 'DELETE'), \
+             ARRAY(SELECT s.oid::regclass::text FROM pg_index i \
+                 JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = ANY (i.indkey) \
+                 JOIN pg_depend p ON p.classid = 'pg_attrdef'::regclass AND p.objid = d.oid \
+                     AND p.refclassid = 'pg_class'::regclass \
+                 JOIN pg_class s ON s.oid = p.refobjid \
+                 WHERE i.indrelid = c.oid AND i.indisprimary AND CASE s.relkind \
+                     WHEN 'S' THEN NOT has_sequence_privilege(s.oid, 'USAGE, UPDATE') \
+                     ELSE false END) \
+             FROM unnest($1::text[]) AS t(name) JOIN pg_class c ON c.oid = to_regclass(t.name) \
+             ORDER BY t.name",
+        )
+        .bind(tables.into_iter().collect::<Vec<String>>())
+        .all()
+        .on(db)
+        .await?;
+        let mut missing = MissingRights {
+            tables: rows.len(),
+            ..MissingRights::default()
+        };
+        for (role, table, view, select, insert, update, delete, sequences) in rows {
+            missing.role = role;
+            if !select {
+                missing.read.push(table.clone());
+            }
+            // Nothing writes to a view.
+            if view || !written.contains(&table) {
+                continue;
+            }
+            if insert {
+                missing.sequences.extend(sequences);
+            }
+            for (right, given) in [("INSERT", insert), ("UPDATE", update), ("DELETE", delete)] {
+                if !given {
+                    missing.write.entry(right).or_default().push(table.clone());
+                }
+            }
+        }
+        Ok(Some(missing))
+    }
+
     /// Registers every model on the console's `engine`.
     #[cfg(all(feature = "console", loco_db))]
     pub(crate) fn register_on(&self, engine: &mut loco_orm::console::rhai::Engine) {
@@ -176,11 +265,39 @@ impl Models {
     }
 }
 
+/// See [`Models::missing_rights`]. The names of tables are quoted.
+#[cfg(loco_db)]
+#[derive(Debug, Default)]
+pub(crate) struct MissingRights {
+    /// The user of the connection.
+    pub(crate) role: String,
+    /// How many tables were looked at.
+    pub(crate) tables: usize,
+    /// The tables that may not be read.
+    pub(crate) read: Vec<String>,
+    /// The tables that lack `INSERT`, `UPDATE` or `DELETE`.
+    pub(crate) write: std::collections::BTreeMap<&'static str, Vec<String>>,
+    /// The sequences that number the rows of a table that may be inserted into, and may not be used.
+    pub(crate) sequences: Vec<String>,
+}
+
+#[cfg(loco_db)]
+impl MissingRights {
+    /// The `GRANT` that gives `rights` on `objects`.
+    pub(crate) fn grant(&self, rights: &str, objects: &[String]) -> String {
+        format!(
+            "GRANT {rights} ON {} TO {};",
+            objects.join(", "),
+            loco_orm::raw::quoting::quote_column_name(&self.role)
+        )
+    }
+}
+
 #[cfg(loco_db)]
 impl ModelTable {
     /// The problems of this model for [`Models::schema_problems`].
     async fn schema_problems(&self, db: &loco_orm::Db) -> loco_orm::Result<Vec<String>> {
-        use loco_orm::migrate::DriftKind;
+        use loco_orm::{migrate::DriftKind, Dialect};
         if !self.in_root {
             return Ok(vec![]);
         }
@@ -188,6 +305,8 @@ impl ModelTable {
         let drifts = db
             .check_table(self.table, self.columns, self.created_at, self.updated_at)
             .await?;
+        // SQLite keeps a value of any type in any column.
+        let typed = db.dialect() == Dialect::Postgres;
         Ok(drifts
             .into_iter()
             .filter_map(|drift| {
@@ -209,6 +328,13 @@ impl ModelTable {
                         "`{model}.{column}`: the column accepts NULL, and reading one fails. \
                          Declare the field as an `Option`, or make the column NOT NULL in a \
                          migration"
+                    )),
+                    DriftKind::TypeMismatch if typed => Some(format!(
+                        "`{model}.{column}`: {}, and PostgreSQL does not turn the one into the \
+                         other: writing or reading a value fails. Give the field a type of \
+                         that column (`loco_rs::orm::pg` has those only PostgreSQL has), or \
+                         change the column in a migration",
+                        drift.detail
                     )),
                     _ => None,
                 }

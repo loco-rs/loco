@@ -22,12 +22,21 @@ where
     out
 }
 
+/// Whether SQLite refused a `ROLLBACK` because no transaction is open (PostgreSQL warns and answers `Ok`).
+/// That connection is clean, and an in-memory database would go with it. `SqliteLink` answers `Ok` for most of these itself.
+fn nothing_open(refused: &dyn sqlx::error::DatabaseError) -> bool {
+    refused.message().contains("no transaction is active")
+}
+
 macro_rules! open_tx {
     ($feature:literal, $name:ident, $lease:ty, $conn:ty, $place:ty) => {
         #[cfg(feature = $feature)]
         pub struct $name {
             conn: Option<$lease>,
             ended: bool,
+            /// The `BEGIN` is not answered: a caller dropped now leaves a connection the pool does not keep (Rails
+            /// removes it from the pool), rolled back or not.
+            beginning: bool,
             /// The client deadline and the pool's "a connection failed its deadline" flag: a
             /// rollback after a drop meets a dead path as the statements did, so it is bounded
             /// by the same deadline and closes the connection when it is missed.
@@ -39,18 +48,20 @@ macro_rules! open_tx {
         #[cfg(feature = $feature)]
         impl $name {
             /// Send `sql` (the `BEGIN`) on `conn`. If it fails the connection goes back to the
-            /// pool as it was.
+            /// pool as it was. `keep`: the connection is the database, so it stays whatever happens.
             pub(super) async fn begin(
                 conn: $lease,
                 sql: super::ControlText,
                 deadline: Option<super::Deadline>,
                 place: $place,
+                keep: bool,
             ) -> Result<Self, sqlx::Error> {
                 // Owned before the `BEGIN` goes out: a caller dropped while it is in flight
                 // still rolls back instead of handing the pool a connection that began.
                 let mut tx = Self {
                     conn: Some(conn),
                     ended: false,
+                    beginning: !keep,
                     deadline,
                     place,
                 };
@@ -61,6 +72,7 @@ macro_rules! open_tx {
                     tx.ended = true;
                     return Err(e);
                 }
+                tx.beginning = false;
                 Ok(tx)
             }
 
@@ -113,12 +125,17 @@ macro_rules! open_tx {
                         return;
                     }
                     let place = std::mem::take(&mut self.place);
-                    Self::undo(conn, self.deadline.take(), place).await;
+                    Self::undo(conn, self.deadline.take(), place, self.beginning).await;
                 }
             }
 
             /// `ROLLBACK` on `conn`, whatever it was doing; a connection that does not answer is closed.
-            async fn undo(mut conn: $lease, deadline: Option<super::Deadline>, _place: $place) {
+            async fn undo(
+                mut conn: $lease,
+                deadline: Option<super::Deadline>,
+                _place: $place,
+                leaves: bool,
+            ) {
                 // The database answering "no transaction is open" is fine (the
                 // `BEGIN` never went out); a lost or silent connection is not kept.
                 //
@@ -127,10 +144,11 @@ macro_rules! open_tx {
                 // error can come back as this call's own `Err(Database)` with the
                 // `ROLLBACK` not yet sent (the transaction is still aborted). Only an
                 // `Ok` proves the rollback ran, so a database error is answered with
-                // one more attempt, which then runs on a drained connection.
+                // one more attempt, which then runs on a drained connection. Refused again,
+                // the transaction may still be open, and the connection is closed.
                 // This future is dropped half-way when its runtime shuts down.
                 conn.set_unfinished(true);
-                let mut kept = false;
+                let (mut kept, mut silent) = (false, false);
                 for _ in 0..2 {
                     let run = super::Raw::raw_sql(&mut *conn, "ROLLBACK".into());
                     let answer = match &deadline {
@@ -144,18 +162,24 @@ macro_rules! open_tx {
                             kept = true;
                             break;
                         }
-                        Err(sqlx::Error::Database(_)) => kept = true,
+                        Err(sqlx::Error::Database(e)) if nothing_open(&*e) => {
+                            kept = true;
+                            break;
+                        }
+                        Err(sqlx::Error::Database(_)) => {}
                         Err(_) => {
-                            kept = false;
+                            silent = true;
                             break;
                         }
                     }
                 }
                 conn.set_unfinished(false);
-                if !kept {
+                if silent {
                     if let Some((_, lost)) = &deadline {
                         lost.store(true, std::sync::atomic::Ordering::Relaxed);
                     }
+                }
+                if leaves || !kept {
                     conn.discard();
                 }
             }
@@ -200,7 +224,7 @@ macro_rules! open_tx {
                         // A runtime that is shutting down drops the rollback before it begins.
                         conn.set_unfinished(true);
                         let place = std::mem::take(&mut self.place);
-                        runtime.spawn(Self::undo(conn, deadline, place));
+                        runtime.spawn(Self::undo(conn, deadline, place, self.beginning));
                     }
                     Err(_) => conn.discard(),
                 }
@@ -236,5 +260,24 @@ impl PgTx {
     /// The connection, for a statement of this transaction.
     pub(super) const fn lease(&mut self) -> Option<&mut super::PgLease> {
         self.conn.as_mut()
+    }
+}
+
+#[cfg(all(test, feature = "sqlite"))]
+mod tests {
+    use sqlx::Connection as _;
+
+    #[tokio::test]
+    #[allow(clippy::unwrap_used)]
+    async fn sqlite_says_that_nothing_is_open() {
+        let mut conn = sqlx::SqliteConnection::connect("sqlite::memory:")
+            .await
+            .unwrap();
+        let refused = async |conn: &mut sqlx::SqliteConnection, sql: &'static str| {
+            let sent = sqlx::raw_sql(sql).execute(conn).await;
+            super::nothing_open(sent.unwrap_err().as_database_error().unwrap())
+        };
+        assert!(refused(&mut conn, "ROLLBACK").await);
+        assert!(!refused(&mut conn, "ROLLBACX").await);
     }
 }

@@ -19,6 +19,8 @@ use crate::exec::DefaultTimezone;
 use crate::once_map::OnceMap;
 use crate::types::{stored_text, Bind, Date, Decimal, Held, LogicalType, SqlType, Timestamp};
 
+mod json;
+
 /// The PostgreSQL type of a [`Bind::Pg`] value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -150,11 +152,19 @@ impl PgKind {
 }
 
 /// [`type_name`] of a type named in a model, kept once per name.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pg` exports what is `pub` here"
+)]
 pub(crate) fn type_cast(name: &'static str) -> &'static str {
     interned(name, false)
 }
 
 /// The array type of [`type_cast`].
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pg` exports what is `pub` here"
+)]
 pub(crate) fn array_of(name: &'static str) -> &'static str {
     interned(name, true)
 }
@@ -171,6 +181,10 @@ fn interned(name: &'static str, array: bool) -> &'static str {
 /// `app.Mood` is `"app"."Mood"`. The parts PostgreSQL writes after a name stay outside the
 /// quotes (`zip[]`, `geometry(Point,4326)`), a part already in quotes is not quoted again, and
 /// the types SQL spells with keywords (`character varying(20)`) are written as they are.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pg` exports what is `pub` here"
+)]
 pub(crate) fn type_name(name: &str) -> String {
     let mut base = name.trim_end();
     while let Some((head, size)) = base.strip_suffix(']').and_then(|b| b.rsplit_once('[')) {
@@ -291,44 +305,10 @@ impl PgKind {
             Self::Array(inner) => inner.feature(),
         }
     }
-
-    /// Whether a reflected `information_schema` type name is this kind's column.
-    #[must_use]
-    pub fn reflects(self, ty: &str) -> bool {
-        let want = match self {
-            Self::Array(_) => "ARRAY",
-            Self::Date => "date",
-            Self::Timestamp => "timestamp without time zone",
-            Self::Timestamptz => "timestamp with time zone",
-            Self::Money => "money",
-            Self::Oid => "oid",
-            Self::Numeric => "numeric",
-            Self::Xml => "xml",
-            Self::Interval => "interval",
-            Self::Inet => "inet",
-            Self::Cidr => "cidr",
-            Self::MacAddr => "macaddr",
-            Self::Point => "point",
-            Self::Line => "line",
-            Self::LSeg => "lseg",
-            Self::Box => "box",
-            Self::Path => "path",
-            Self::Polygon => "polygon",
-            Self::Circle => "circle",
-            Self::Bits => return ty == "bit" || ty == "bit varying",
-            Self::HstoreArray | Self::IntervalArray => return ty == "array",
-            // Ranges and hstore are extension or non-base types.
-            Self::Composite(name) | Self::CustomMultirange(name) | Self::CustomRange(name) => {
-                return ty == "user-defined" || ty == name
-            }
-            _ => return ty == "user-defined" || ty == self.cast(),
-        };
-        ty == want
-    }
 }
 
-fn bind(kind: PgKind, text: String, value: impl Send + Sync + 'static) -> Bind {
-    Bind::Pg(kind, Held::by_text(text, value))
+fn bind(kind: PgKind, text: String, value: impl serde::Serialize + Send + Sync + 'static) -> Bind {
+    Bind::Pg(kind, Held::by_text_with_json(text, value))
 }
 
 fn typed<T: PgLiteral + Clone + 'static>(bind: &Bind, want: PgKind) -> Option<T> {
@@ -364,6 +344,10 @@ trait PgLiteral: Sized {
 
 /// The bind of a column of this kind whose literal default is `text`; `None` when the text is no value of the kind.
 /// A time without an offset is a wall time in `zone`.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pg` exports what is `pub` here"
+)]
 pub(crate) fn literal_bind(kind: PgKind, text: &str, zone: DefaultTimezone) -> Option<Bind> {
     /// The text a bind of the same value has, so that the two are equal.
     fn canonical<T: PgLiteral + SqlType>(text: &str) -> Option<String> {
@@ -442,7 +426,8 @@ pub(crate) fn literal_bind(kind: PgKind, text: &str, zone: DefaultTimezone) -> O
             text.to_owned()
         }
     };
-    Some(bind(kind, shown, LiteralText(text.to_owned())))
+    let literal = LiteralText(text.to_owned());
+    Some(Bind::Pg(kind, Held::by_text(shown, literal)))
 }
 
 /// The elements of an array's text, none of them `NULL`.
@@ -665,7 +650,7 @@ macro_rules! pg_array {
 // ----- geometric types -------------------------------------------------------------------
 
 /// A `point`.
-#[derive(Clone, Copy, Debug, PartialEq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Point {
     /// The x coordinate.
     pub x: f64,
@@ -878,22 +863,35 @@ pg_type!(
 
 /// A `money` amount. PostgreSQL stores whole cents; the fractional digits are the database's
 /// `lc_monetary` (two for the usual locales).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub struct Money(pub Decimal);
 
 impl Money {
     /// Rails' `OID::Money#cast` over a string: `$`, `,` or `.` thousands separators, either decimal
-    /// mark, a leading `-` or surrounding parentheses for a negative amount. Anything else casts
-    /// to zero, as `BigDecimal#to_d` does. Linear in the input (no regular expression).
+    /// mark, a leading `-` or surrounding parentheses for a negative amount. In any other text it is the
+    /// number the text starts with (`"12abc"` is 12), or zero, as in `String#to_d`. An amount past what a
+    /// [`Decimal`] holds is its limit, which no `money` column takes. Linear in the input (no regular
+    /// expression).
     #[must_use]
     pub fn cast(input: &str) -> Self {
-        let t = input.trim();
-        let (neg_paren, t) = match t.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
-            Some(inner) => (true, inner),
-            None => (false, t),
+        // Ruby's `$` matches before a final newline.
+        let line = input.strip_suffix('\n').unwrap_or(input);
+        let text = match line.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
+            Some(inner) if !inner.is_empty() => format!("-{inner}"),
+            _ => line.to_owned(),
         };
-        let (neg_sign, rest) = t.strip_prefix('-').map_or((false, t), |r| (true, r));
-        let neg = neg_paren || neg_sign;
+        let rest = text.strip_prefix('-').unwrap_or(&text);
         // `\D*[\d<group>]+<mark>\d{2}` with the group and mark characters swapped between forms.
         let shaped = |group: char, mark: char| -> bool {
             let b = rest.as_bytes();
@@ -909,31 +907,18 @@ impl Money {
             let body = head.trim_start_matches(|c: char| !c.is_ascii_digit() && c != group);
             !body.is_empty() && body.chars().all(|c| c.is_ascii_digit() || c == group)
         };
-        let digits = if shaped(',', '.') {
-            rest.chars()
-                .filter(|c| c.is_ascii_digit() || *c == '.')
-                .collect::<String>()
-        } else if shaped('.', ',') {
-            let mut seen = false;
-            rest.chars()
-                .filter(|c| c.is_ascii_digit() || *c == ',')
-                .map(|c| {
-                    if c == ',' && !seen {
-                        seen = true;
-                        '.'
-                    } else {
-                        c
-                    }
-                })
+        let kept = |mark: char| -> String {
+            text.chars()
+                .filter(|c| c.is_ascii_digit() || matches!(c, '-') || *c == mark)
                 .collect()
-        } else {
-            rest.to_owned()
         };
-        let mut amount = digits.parse::<Decimal>().unwrap_or(Decimal::ZERO);
-        if neg {
-            amount = -amount;
-        }
-        Self(amount)
+        Self(crate::validate::string_to_d(&if shaped(',', '.') {
+            kept('.')
+        } else if shaped('.', ',') {
+            kept(',').replacen(',', ".", 1)
+        } else {
+            text.clone()
+        }))
     }
 }
 
@@ -947,7 +932,9 @@ pg_type!(
 );
 
 /// An `oid`: PostgreSQL's unsigned 32-bit object identifier (Rails' `:oid`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct Oid(pub u32);
 
 pg_type!(
@@ -1190,52 +1177,28 @@ impl PgInterval {
             Some(_) => return None,
             None => (rest, ""),
         };
-        let (mut months, mut days, mut micros) = (0i64, 0i64, 0i64);
-        let mut num = String::new();
-        for c in date.chars() {
-            if c.is_ascii_digit() || (c == '-' && num.is_empty()) {
-                num.push(c);
-                continue;
-            }
-            let n: i64 = num.parse().ok()?;
-            num.clear();
-            match c {
-                'Y' => months += n * 12,
-                'M' => months += n,
-                'W' => days += n * 7,
-                'D' => days += n,
-                _ => return None,
-            }
-        }
-        if !num.is_empty() {
-            return None;
-        }
-        for c in time.chars() {
-            if c.is_ascii_digit() || c == '.' || (c == '-' && num.is_empty()) {
-                num.push(c);
-                continue;
-            }
-            let secs: f64 = num.parse().ok()?;
-            num.clear();
-            let unit = match c {
-                'H' => 3_600_000_000.0,
-                'M' => 60_000_000.0,
-                'S' => 1_000_000.0,
+        let (mut months, mut days, mut micros) = (0i32, 0i32, 0i64);
+        for (number, unit) in iso8601_parts(date)? {
+            let number: i32 = number.parse().ok()?;
+            let (total, size) = match unit {
+                'Y' => (&mut months, 12),
+                'M' => (&mut months, 1),
+                'W' => (&mut days, 7),
+                'D' => (&mut days, 1),
                 _ => return None,
             };
-            #[allow(clippy::cast_possible_truncation)]
-            {
-                micros += (secs * unit).round() as i64;
-            }
+            *total = total.checked_add(number.checked_mul(size)?)?;
         }
-        if !num.is_empty() {
-            return None;
+        for (number, unit) in iso8601_parts(time)? {
+            let unit = match unit {
+                'H' => 3_600_000_000,
+                'M' => 60_000_000,
+                'S' => 1_000_000,
+                _ => return None,
+            };
+            micros = micros.checked_add(scaled(number, unit)?)?;
         }
-        Some(Self::new(
-            i32::try_from(months).ok()?,
-            i32::try_from(days).ok()?,
-            micros,
-        ))
+        Some(Self::new(months, days, micros))
     }
 
     /// The microsecond part as a `chrono::Duration`.
@@ -1243,6 +1206,34 @@ impl PgInterval {
     pub const fn time(self) -> Duration {
         Duration::microseconds(self.micros)
     }
+}
+
+/// The parts of half an ISO 8601 duration (`1Y2M`), each a number and its unit.
+fn iso8601_parts(text: &str) -> Option<Vec<(&str, char)>> {
+    let mut rest = text;
+    let mut parts = Vec::new();
+    while !rest.is_empty() {
+        let at = rest.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))?;
+        let unit = rest[at..].chars().next()?;
+        parts.push((&rest[..at], unit));
+        rest = &rest[at + unit.len_utf8()..];
+    }
+    Some(parts)
+}
+
+/// `number * unit` for a decimal number, rounded half away from zero.
+fn scaled(number: &str, unit: i128) -> Option<i64> {
+    let (sign, digits) = number.strip_prefix('-').map_or((1, number), |n| (-1, n));
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+    // What is past the 18th digit is no part of a microsecond.
+    let fraction = fraction.get(..18).unwrap_or(fraction);
+    let number = format!("{whole}{fraction}");
+    if !number.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let divisor = 10_i128.pow(u32::try_from(fraction.len()).ok()?);
+    let value = number.parse::<i128>().ok()?.checked_mul(unit)?;
+    i64::try_from(sign * (value.checked_add(divisor / 2)? / divisor)).ok()
 }
 
 impl From<Duration> for PgInterval {
@@ -1269,7 +1260,7 @@ pg_type!(
 /// A write sends the text for PostgreSQL to parse (`"33 years"`, `"1 day 02:00"`, ISO 8601), and
 /// a read gives the interval back as ISO 8601 (`"P33Y"`), as Rails does with `intervalstyle`
 /// set to `iso_8601`. A string PostgreSQL cannot parse is a database error.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct IntervalText(pub String);
 
 impl IntervalText {
@@ -1290,7 +1281,7 @@ pg_type!(
 );
 
 /// An `interval[]` column: a one-dimensional array of intervals, each possibly `NULL`.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct IntervalArray(pub Vec<Option<PgInterval>>);
 
 impl IntervalArray {
@@ -1659,7 +1650,7 @@ pg_type!(
 );
 
 /// An `hstore[]` column: a one-dimensional array of stores, each possibly `NULL`.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct HstoreArray(pub Vec<Option<Hstore>>);
 
 impl HstoreArray {
@@ -1690,7 +1681,18 @@ pg_type!(
 
 /// A `citext` value: text that PostgreSQL compares case-insensitively. The `citext` extension
 /// must be enabled (`enable_extension`). It reads back with the case it was written in.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub struct Citext(pub String);
 
 impl Citext {
@@ -1734,7 +1736,18 @@ pg_type!(
 /// A `tsvector` value (full-text search document), held in PostgreSQL's text form:
 /// `'text' 'vector'`, with positions and weights as `'cat':3A,5`. A value written as text is
 /// normalised by the server (lexemes sorted and de-duplicated), so a read returns that form.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub struct Tsvector(pub String);
 
 impl Tsvector {
@@ -1800,7 +1813,18 @@ pg_type!(
 /// A `tsquery` (full-text search query), held in PostgreSQL's text form. It is the type of
 /// `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery` and `websearch_to_tsquery`, which build
 /// one in the database; a `tsquery` column reads back as the server's text form.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub struct TsQuery(pub String);
 
 impl TsQuery {
@@ -1989,7 +2013,7 @@ pg_type!(
 
 /// An `xml` value: the document text, as `xml_in` accepts and `xml_out` returns it. PostgreSQL
 /// checks that it is well formed on write.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Xml(pub String);
 
 impl Xml {
@@ -2100,7 +2124,8 @@ pub fn composite_text(fields: &[Option<String>]) -> String {
 impl<C: CompositeType> SqlType for Composite<C> {
     const LOGICAL: LogicalType = LogicalType::Pg(PgKind::Composite(C::NAME));
     fn to_bind(&self) -> Bind {
-        bind(PgKind::Composite(C::NAME), C::dump(&self.0), self.0.clone())
+        let held = Held::by_text(C::dump(&self.0), self.0.clone());
+        Bind::Pg(PgKind::Composite(C::NAME), held)
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
         let Some(bytes) = raw(row, index)? else {
@@ -2464,6 +2489,10 @@ pub trait RangeBound: Clone + Send + Sync + 'static {
     const MULTI: PgKind;
     /// The bound as PostgreSQL text.
     fn text(&self) -> String;
+    /// [`RangeSubtype::infinity`].
+    fn infinity(&self) -> Option<bool> {
+        None
+    }
     /// A bound from its binary form.
     fn read(bytes: &[u8], index: usize) -> Result<Self>;
     /// A bound from its text form, as [`PgRange`]'s `FromStr` reads it.
@@ -2630,6 +2659,11 @@ impl RangeBound for Infinitable<Decimal> {
 pub trait RangeSubtype: crate::types::SqlType {
     /// The bound as PostgreSQL text.
     fn bound_text(&self) -> String;
+    /// `Some(true)` for positive infinity, `Some(false)` for negative infinity. A range that ends at the one or starts
+    /// at the other is written without that bound, as Rails writes `Float::INFINITY`.
+    fn infinity(&self) -> Option<bool> {
+        None
+    }
     /// A bound from its binary form.
     fn read_bound(bytes: &[u8], index: usize) -> Result<Self>;
     /// A bound from its text (range `FromStr`); `None` when the text is not a value.
@@ -2645,6 +2679,9 @@ impl RangeSubtype for f64 {
     }
     fn bound_text(&self) -> String {
         self.to_string()
+    }
+    fn infinity(&self) -> Option<bool> {
+        self.is_infinite().then_some(*self > 0.0)
     }
     fn read_bound(bytes: &[u8], index: usize) -> Result<Self> {
         Ok(Self::from_be_bytes(fixed(bytes, index, "float8 range")?))
@@ -2709,6 +2746,9 @@ impl<R: CustomRangeType> RangeBound for CustomRange<R> {
     const MULTI: PgKind = PgKind::CustomMultirange(R::MULTI_NAME);
     fn text(&self) -> String {
         self.0.bound_text()
+    }
+    fn infinity(&self) -> Option<bool> {
+        self.0.infinity()
     }
     fn read(bytes: &[u8], index: usize) -> Result<Self> {
         R::Subtype::read_bound(bytes, index).map(Self)
@@ -2813,7 +2853,18 @@ fn range_text_with<T>(range: &PgRange<T>, mut bound: impl FnMut(&mut String, &T)
 }
 
 fn range_text<T: RangeBound>(range: &PgRange<T>) -> String {
-    range_text_with(range, |out, v| quoted(out, &v.text()))
+    let open = |bound: &Bound<T>, up: bool| match bound {
+        Bound::Included(v) | Bound::Excluded(v) if v.infinity() == Some(up) => Bound::Unbounded,
+        kept => kept.clone(),
+    };
+    let write = |range: &PgRange<T>| range_text_with(range, |out, v| quoted(out, &v.text()));
+    match range {
+        PgRange::Bounded { lower, upper } => write(&PgRange::Bounded {
+            lower: open(lower, false),
+            upper: open(upper, true),
+        }),
+        PgRange::Empty => write(range),
+    }
 }
 
 fn parse_naive(text: &str) -> Option<NaiveDateTime> {
@@ -2902,11 +2953,12 @@ fn split_ranges(body: &str) -> Option<Vec<&str>> {
 impl<T: RangeBound> std::str::FromStr for PgRange<T> {
     type Err = ParseError;
 
-    /// Reads PostgreSQL range text: `[1,10)`, `(,5]`, `empty`; an empty string is the empty range
-    /// (Rails `""` casts to no range). Quoted bounds follow PostgreSQL (`["a,b","c")`).
+    /// Reads PostgreSQL range text: `[1,10)`, `(,5]`, `empty`. Quoted bounds follow PostgreSQL
+    /// (`["a,b","c")`).
     ///
     /// # Errors
-    /// The text is not a range of `T`, or its lower bound is excluded (Rails refuses `(1, 10]`
+    /// The text is not a range of `T` (a blank string is none, as on the server; for a nullable
+    /// column [`parse_blank_as_none`] reads it as `None`, as Rails does), or its lower bound is excluded (Rails refuses `(1, 10]`
     /// for the same reason: a range starts at a value it contains).
     fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
         // The shape is refused before the bounds are read, as Rails does: `(` with a bound after it.
@@ -2925,7 +2977,7 @@ impl<T: RangeBound> PgRange<T> {
     /// The range PostgreSQL's text names.
     fn read_text(s: &str) -> std::result::Result<Self, ParseError> {
         let text = s.trim();
-        if text.is_empty() || text.eq_ignore_ascii_case("empty") {
+        if text.eq_ignore_ascii_case("empty") {
             return Ok(Self::Empty);
         }
         let bad = || refused("range", s);

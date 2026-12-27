@@ -101,7 +101,7 @@ You get the usual model, migration, and controller, plus:
 | --- | --- |
 | `src/views/posts.rs` | `PostView` and its enums, all `#[ts(export)]` |
 | `frontend/src/api/posts.ts` | typed TanStack Query hooks: `useListPosts`, `usePost`, `useCreatePost`, `useUpdatePost`, `useRemovePost` |
-| `frontend/src/pages/posts/` | `List`, `Show`, `New`, `Edit` |
+| `frontend/src/pages/posts/` | `List`, `Show`, `New`, `Edit`, and the `Form` the last two share |
 | `frontend/src/routes.tsx` | imports and routes, injected at the `// scaffold:imports` and `// scaffold:routes` anchors |
 
 Those two anchor comments must stay in `routes.tsx`. They are how the generator finds its place; if you delete them, the next scaffold fails with an explicit error rather than silently generating pages nothing routes to.
@@ -122,10 +122,11 @@ Run the two servers side by side:
 
 ```sh
 cargo loco start                 # :5150 — the API
+# in a second terminal
 cd frontend && pnpm install && pnpm dev   # :5173 — Vite, with HMR
 ```
 
-Develop against **`http://localhost:5173`**. Vite proxies `/api` to the backend, so the browser sees one origin and there is no CORS to configure:
+Develop against **`http://localhost:5173`**. Vite proxies `/api` to the backend, so the browser sees one origin and there is no CORS to configure. The generated config reads the backend's port from `PORT`, as the app does; with the default it comes down to:
 
 ```ts
 // frontend/vite.config.ts
@@ -137,8 +138,8 @@ server: { port: 5173, proxy: { '/api': 'http://localhost:5150' } }
 Build the frontend, then start the app:
 
 ```sh
-cd frontend && pnpm build        # writes frontend/dist/
-cargo loco start
+(cd frontend && pnpm build)      # writes frontend/dist/
+cargo loco start                 # in the app's folder, where config/ is
 ```
 
 Loco serves the bundle through the `spa` middleware, already configured for you:
@@ -160,10 +161,10 @@ A request for `/posts/42` matches no route and no file, so `index.html` is serve
 Vite puts a content hash in the name of every file it builds into `assets/`, so `spa` sends `Cache-Control: public, max-age=31536000, immutable` for those and `no-cache` for `index.html` and the files copied from `public/`: browsers keep the bundle until a new build changes its name, and always pick up the new `index.html` that points at it. See [Serve a single-page app](/docs/how-to/serve-assets#4-serve-a-single-page-app-spa) for every key, including mounting the app under a path such as `/app`.
 
 :::caution
-`must_exist: true` means the app **refuses to start until `frontend/dist/index.html` exists**. On a freshly generated clientside app, `cargo loco start` fails before your code runs — that is not a broken app, it is the missing frontend build. Run `pnpm build` once first. The same applies in your Dockerfile: build the frontend before starting the binary. `config/test.yaml` sets `must_exist: false`, because `cargo test` comes before the build: it writes the types the frontend imports. Anywhere else, you can set `must_exist: false` and accept 404s until you do.
+`must_exist: true` means the app **refuses to start until `frontend/dist/index.html` exists**. `loco new` writes a placeholder page there, so a new app starts and shows a note to build the frontend. `dist/` is not in git: in a fresh clone `cargo loco start` fails before your code runs — that is not a broken app, it is the missing frontend build. Run `pnpm build` once first. The same applies in your Dockerfile: build the frontend before starting the binary. `config/test.yaml` sets `must_exist: false`, because `cargo test` comes before the build: it writes the types the frontend imports. Anywhere else, you can set `must_exist: false` and accept 404s until you do.
 :::
 
-`spa` reads `frontend/dist` from disk at runtime, also with the [`embedded-assets`](/docs/how-to/serve-assets#6-embed-assets-into-the-binary-with-embedded-assets) feature, so ship the folder next to the binary; the generated Dockerfile (`cargo loco generate deployment`) copies it.
+`spa` reads `frontend/dist` from disk at runtime, also with the [`embedded-assets`](/docs/how-to/serve-assets#6-embed-assets-into-the-binary-with-embedded-assets) feature, so ship the folder next to the binary; the `Dockerfile` that `loco new` writes builds and copies it.
 
 ## 6. Authentication
 
@@ -175,7 +176,7 @@ if (token) {
   headers["Authorization"] = `Bearer ${token}`;
 }
 // ...
-if (res.status === 401) {
+if (res.status === 401 && !isSignIn) {
   clearToken();
   window.location.href = "/login";
 }
@@ -198,7 +199,7 @@ The generated token store uses `localStorage`. That is the simplest thing that w
 
 ## 7. A complete example
 
-[`examples/reference_spa`](https://github.com/loco-rs/loco/tree/master/examples/reference_spa) in the Loco repository is a full working app built exactly this way — views with enums and decimals, generated bindings, typed hooks, and the four scaffolded pages. It is the app `loco new` + `generate scaffold` reproduces, and it is exercised by the test suite, so it stays honest.
+[`examples/reference_spa`](https://github.com/loco-rs/loco/tree/master/examples/reference_spa) in the Loco repository is a full working app built exactly this way — views with enums and decimals, generated bindings, typed hooks, and the four pages of a resource. CI builds it and runs its tests.
 
 ## Related
 

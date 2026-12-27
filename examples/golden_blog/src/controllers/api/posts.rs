@@ -28,7 +28,7 @@ pub async fn create(
     Json(params): Json<PostParams>,
 ) -> Result<Response> {
     let post = Post::draft(&user, &params.title, &params.body).await?;
-    let location = path(show, &post)?; // new: takes the record, as Rails' `location: @post`
+    let location = path(show, &post)?;
     format::render()
         .status(StatusCode::CREATED)
         .header(header::LOCATION, location)
@@ -38,18 +38,17 @@ pub async fn create(
 pub async fn update(
     State(ctx): State<AppContext>,
     CurrentUser(user): CurrentUser<User>,
-    Record(post): Record<Post>, // new
+    Record(post): Record<Post>,
     Json(params): Json<PostParams>,
 ) -> Result<Response> {
     let post = post
         .owned_by(&user)?
         .revise(&params.title, &params.body)
         .await?;
-    NotifyCommentersJob::perform_later(&ctx, &post).await?; // new
+    NotifyCommentersJob::perform_later(&ctx, &post).await?;
     format::json(PostView::new(&post))
 }
 
-// new
 pub async fn destroy(
     CurrentUser(user): CurrentUser<User>,
     Record(post): Record<Post>,

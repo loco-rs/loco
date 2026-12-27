@@ -149,7 +149,7 @@ t.references("editor_id", "users").foreign_key(true).null().on_delete(OnDelete::
 s.add_reference("movies", "user_id", "users").foreign_key(true);
 ```
 
-Constraint and index names follow Rails (`index_<table>_on_<a>_and_<b>`, `fk_rails_<hash>`), so `remove_reference` finds what `add_reference` or `t.references` made, whichever created it.
+Constraint and index names follow Rails (`index_<table>_on_<a>_and_<b>`, `fk_rails_<hash>`), so `remove_reference(..).foreign_key(true)` finds the key `add_reference` or `t.references` made, whichever created it. The column takes every index on it along, whatever its name.
 
 ## Enums
 

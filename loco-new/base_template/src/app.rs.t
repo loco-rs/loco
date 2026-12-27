@@ -128,6 +128,11 @@ impl Hooks for App {
 
     {%- if settings.auth %}
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
+        // Sample users, whose password anyone can read in `db/seeds`.
+        if ctx.environment == Environment::Production {
+            tracing::warn!("the sample data of db/seeds is not loaded in production");
+            return Ok(());
+        }
         db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
         Ok(())
     }
@@ -137,7 +142,7 @@ impl Hooks for App {
 
 /// The program, which `src/bin/main.rs` runs. It is compiled here, with the app, so a change
 /// to the app leaves only the binary to link.
-#[must_use]
+#[must_use = "the program runs when it is awaited"]
 pub fn main() -> cli::Main {
     Box::pin(cli::main::<App>())
 }

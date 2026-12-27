@@ -33,6 +33,13 @@ impl Blank for String {
         self.trim().is_empty()
     }
 }
+/// The rules of an `#[encrypts]` field read its clear text, as in Rails.
+#[cfg(feature = "encryption")]
+impl<S: crate::encryption::Scheme> Blank for crate::encryption::Encrypted<S> {
+    fn is_blank(&self) -> bool {
+        self.0.is_blank()
+    }
+}
 impl<T> Blank for Vec<T> {
     fn is_blank(&self) -> bool {
         self.is_empty()
@@ -80,6 +87,13 @@ impl Measure for String {
         self.chars().count()
     }
 }
+#[cfg(feature = "encryption")]
+impl<S: crate::encryption::Scheme> Measure for crate::encryption::Encrypted<S> {
+    fn measure(&self) -> usize {
+        self.0.measure()
+    }
+}
+
 impl<T> Measure for Vec<T> {
     fn measure(&self) -> usize {
         self.len()
@@ -402,10 +416,13 @@ fn scan_exponent(bytes: &[u8], i: usize, out: &mut String) {
 }
 
 /// Ruby's `String#to_d`: leading whitespace, a sign, digits with single `_` between digits, an
-/// optional fraction and exponent; whatever follows is ignored, and no number at all is `0`.
-fn string_to_d(text: &str) -> rust_decimal::Decimal {
+/// optional fraction and exponent; whatever follows is ignored, and no number at all is `0`. A number
+/// past what a `Decimal` holds is its limit.
+pub(crate) fn string_to_d(text: &str) -> rust_decimal::Decimal {
     use std::str::FromStr;
-    let bytes = text.trim_start().as_bytes();
+    let bytes = text
+        .trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r'])
+        .as_bytes();
     let mut i = 0;
     let mut out = String::new();
     if let Some(sign @ (b'+' | b'-')) = bytes.first() {
@@ -429,7 +446,11 @@ fn string_to_d(text: &str) -> rust_decimal::Decimal {
     scan_exponent(bytes, i, &mut out);
     rust_decimal::Decimal::from_str(&out)
         .or_else(|_| rust_decimal::Decimal::from_scientific(&out))
-        .unwrap_or(rust_decimal::Decimal::ZERO)
+        .unwrap_or_else(|_| match out.parse::<f64>() {
+            Ok(n) if n >= 1.0 => rust_decimal::Decimal::MAX,
+            Ok(n) if n <= -1.0 => rust_decimal::Decimal::MIN,
+            _ => rust_decimal::Decimal::ZERO,
+        })
 }
 
 /// `value.to_d(digits)`: rounded half away from zero to `digits` significant digits.
@@ -813,7 +834,7 @@ pub const CONTEXT: &str = "\0context";
 /// The write drops it with the `#[transient]` values.
 pub(crate) const FLOATED: &str = "~\0float";
 
-/// Where a `unique` rule looks: the column, the scope columns and the options.
+/// Where a `uniqueness` rule looks: the column, the scope columns and the options.
 #[doc(hidden)]
 pub struct UniqueSpec<'a> {
     /// The checked column.
@@ -829,6 +850,34 @@ pub struct UniqueSpec<'a> {
     pub allow_null: bool,
     /// `conditions = f`: only rows matching this count.
     pub conditions: Option<crate::ast::Node>,
+    /// `within = Base`: the rows of that model. Without it the rule belongs to the first type above that has it too.
+    pub rows: Option<UniqueRows>,
+}
+
+/// The rows a `uniqueness` rule looks among.
+#[doc(hidden)]
+pub type UniqueRows = fn() -> crate::ast::SelectAst;
+
+/// A `uniqueness` rule of a model, for the types below it that repeat it.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct UniqueRule {
+    pub column: &'static str,
+    pub scope: &'static [&'static str],
+    pub case_insensitive: bool,
+    pub conditional: bool,
+    /// Where the rule looks.
+    pub rows: UniqueRows,
+}
+
+impl UniqueRule {
+    /// Whether `spec` is this rule, written again.
+    pub(crate) fn is(&self, spec: &UniqueSpec<'_>) -> bool {
+        self.column == spec.column
+            && self.scope == spec.scope
+            && self.case_insensitive == spec.case_insensitive
+            && self.conditional == spec.conditions.is_some()
+    }
 }
 
 /// A condition as the node a [`UniqueSpec`] carries.
@@ -918,6 +967,14 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
     #[must_use]
     pub const fn record(&self) -> Option<&M> {
         self.draft.record()
+    }
+
+    /// The record an association makes this one for (Rails' `inverse_of`: `car` in a bulb's validator while
+    /// `car.bulbs.create(..)` runs): `O` is its model. `None` for a record made or updated in another way,
+    /// among the children of a [`Graph`](crate::Graph) too, whose owner may not be stored yet.
+    #[must_use]
+    pub fn owner<O: crate::model::Model>(&self) -> Option<&O> {
+        self.draft.__core.owner()
     }
 
     /// `errors.add(:column, "message")`.

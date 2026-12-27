@@ -23,7 +23,7 @@ Three pieces ship together, in layers:
 cargo loco generate oauth github
 ```
 
-It writes `src/controllers/oauth.rs`, mounts its routes in `src/app.rs`, adds an `auth.session` secret and an `auth.oauth.providers.github` entry to `config/development.yaml`, `test.yaml` and `production.yaml`, and adds `oauth` to `loco-rs`'s features in `Cargo.toml`. Run it again with another name (`google`, or `okta` for a generic provider) to add a second provider to the same controller.
+It writes `src/controllers/oauth.rs`, mounts its routes in `src/routes.rs`, adds an `auth.session` secret and an `auth.oauth.providers.github` entry to `config/development.yaml`, `test.yaml` and `production.yaml`, adds `session` to an `auth.strategies` list without it, since the sign-in is kept in the session cookie, and adds `oauth` to `loco-rs`'s features in `Cargo.toml`. Run it again with another name (`google`, or `okta` for a generic provider) to add a second provider to the same controller.
 
 Then register an OAuth app with the provider:
 
@@ -233,6 +233,8 @@ async fn on_sign_in(_ctx: &AppContext, identity: &Identity) -> Result<SignIn> {
 }
 ```
 
+Signing out has to delete that row. The generated `DELETE /session` does. `/auth/sign_out` only clears the browser's session, so a copy of a cookie from the `cookie` store stays signed in: link to the generated sign-out instead.
+
 Two settings matter:
 
 - OAuth signs in with the session cookie, so `auth.strategies` must list `session`. An API app has `[jwt]`; use `[session, jwt]`.
@@ -323,7 +325,7 @@ The session is a JSON map in one signed cookie. The browser can read it but not 
 
 ## Server-side sessions and remember me
 
-A cookie session cannot be revoked: whoever holds the cookie is signed in until it expires. For apps that need "sign out everywhere", or a "remember me" box, keep the session on the server:
+The `cookie` store keeps nothing on the server, so a session in it cannot be revoked: whoever holds the cookie is signed in until it expires. The generated `User` is an exception: its cookie names a row in `sessions`, and deleting the row ends the session. For apps that need "sign out everywhere", or a "remember me" box, keep the session on the server:
 
 ```yaml
 auth:
@@ -336,12 +338,12 @@ auth:
 
 Nothing in your handlers changes. `Session`, `CurrentUser` and the OAuth routes work the same; the cookie now holds only a signed random id (256 bits), and the data, its expiry and the user id live in the store.
 
-- The session cookie has no `Max-Age`: it ends with the browser. The server ends the session `ttl` after its last use (it slides, so an active user stays signed in). That is why `max_age` applies to the cookie store only, and why remember me, which outlives the browser, has to last longer than `ttl`.
+- The session cookie has no `Max-Age`: it ends with the browser. The server ends the session when it is not used for `ttl`, or for half of that: a request moves the end to a full `ttl` ahead only when less than half of it is left. An active user stays signed in. That is why `max_age` applies to the cookie store only, and why remember me, which outlives the browser, has to last longer than `ttl`.
 - **`database`** creates `loco_sessions` and `loco_remember_tokens` the first time a session is used, if they are missing (Postgres and SQLite). The statements run in one transaction under an advisory lock on Postgres, so several processes starting together do not collide, and commands that never touch a session (migrations, tasks) never create them. Only the SHA-256 of the session id is stored, so a leaked table cannot be replayed. The `data` column is readable JSON and holds the `token` of the user's row in `sessions`. That token does not sign anyone in by itself: the app takes it only from the server-side session, which needs the id in the signed cookie, or from a JWT signed with `auth.jwt.secret`. Sent as a cookie or as a bearer token it is refused. Expired rows read as absent and are deleted in batches as sessions are saved; call `SessionStore::purge_expired` from a task to sweep on a schedule.
-- **`redis`** stores one key per session with a TTL, plus a sorted set per user (members scored by when they expire, dead ones swept on every write) so sign out everywhere finds every live session and series. Its scripts reach keys named by those sets, so it needs a single Redis node; Redis Cluster is not supported. It uses `auth.session.redis_uri`, or the `cache` Redis when that is unset.
+- **`redis`** stores one key per session with a TTL, plus two sorted sets per user, of sessions and of remember me series (members scored by when they expire, dead ones swept on every write) so sign out everywhere finds every live session and series. Its scripts reach keys named by those sets, so it needs a single Redis node; Redis Cluster is not supported. It uses `auth.session.redis_uri`, or the `cache` Redis when that is unset.
 - Signing in with `session.renew()` gives the user a new id, so an id planted before sign-in is dead. Setting a different user id with `set_user_id` rotates the id too, even if you forgot `renew()`. `session.clear()` deletes the record and the browser's remember me series, and stays cleared if you write to the session afterwards (a flash message, say).
 - Writes to an existing session are updates, never inserts: a request that was in flight when the session was signed out or revoked cannot bring it back. The writes of one response (delete the old id, add the new one, rotate the remember series) are one transaction on the `database` store.
-- Sign a user out of every device (sessions and remember-me tokens):
+- Sign out everything that holds the same user id (sessions and remember me series). When the id is the user's own, that is every device. With the generated [authentication](#with-generate-authentication) the id is the token of one sign-in, so this ends that sign-in only: call the generated `user.sign_out_everywhere()` there.
 
 ```rust
 use loco_rs::{auth::session_store, prelude::*};
@@ -366,9 +368,9 @@ let session = session.renew().set_user_id(pid).remember()?;
 
 A second cookie (`loco_remember`, `HttpOnly`, same `Secure` and `SameSite` as the session) carries a series id and a token. The store keeps the series, the user and a generation counter; the token of each generation is an HMAC of the series under the cookie signing key, so a database dump alone cannot mint one. When a request has no live session but a valid remember cookie, the session is re-created and the token rotates (a compare-and-swap, so requests arriving together agree on one rotation).
 
-A series has a fixed lifetime, `remember_for` from the sign-in that asked for it: using it never extends it. If a known series shows up with a token that is neither the current one nor the one just replaced, the cookie was copied, so everything that user has is revoked, every session and every series, because the sessions a thief already minted would otherwise live on. The replaced token stays good for ten seconds, and answering it hands back the current token rather than rotating again. Two tabs loading at once, or a rotation response that never reached the browser, therefore heal instead of looking like theft. The series ends with the sign-in it belongs to: signing out, or signing in as someone else, deletes it and the browser's remember cookie, and `remember()` is the only way to start a new one.
+A series has a fixed lifetime, `remember_for` from the sign-in that asked for it: using it never extends it. If a known series shows up with a token that is neither the current one nor the one just replaced, the cookie was copied, so everything with that user id is revoked, every session and every series, because the sessions a thief already minted would otherwise live on. The replaced token stays good for ten seconds, and answering it hands back the current token rather than rotating again. Two tabs loading at once, or a rotation response that never reached the browser, therefore heal instead of looking like theft. The series ends with the sign-in it belongs to: signing out, or signing in as someone else, deletes it and the browser's remember cookie, and `remember()` is the only way to start a new one.
 
-Remember me needs a server-side store. `.remember()` on the `cookie` store returns an error at the call. `?remember=1` on an OAuth link is ignored there, so the sign-in still succeeds. Setting `auth.session.remember_for` with `store: cookie`, or an explicit value that is not longer than `ttl`, or over 400 days (left unset it is 14 days, or `ttl` plus a day if that is longer), stops the app at boot with a message saying so. So do `ttl: 0` and a `remember_cookie_name` equal to `cookie_name`. A response that carries a rotated remember cookie keeps its `Set-Cookie` header, and is marked `Cache-Control: private`, even when the ETag middleware turns it into a `304`. A rotated token that never reached the browser because the request panicked or the write failed looks like a replayed one once the ten seconds pass, and signs that user out everywhere. That is by design.
+Remember me needs a server-side store. `.remember()` on the `cookie` store returns an error at the call. `?remember=1` on an OAuth link is ignored there, so the sign-in still succeeds. Setting `auth.session.remember_for` with `store: cookie`, or an explicit value that is not longer than `ttl`, or over 400 days (left unset it is 14 days, or `ttl` plus a day if that is longer), stops the app at boot with a message saying so. So do `ttl: 0` and, with a server-side store, a `remember_cookie_name` equal to `cookie_name`. When the ETag middleware turns a response that sets a cookie into a `304`, the `304` keeps the `Set-Cookie` header and is marked `Cache-Control: private`. A rotated token that never reached the browser because the request panicked or the write failed looks like a replayed one once the ten seconds pass, and signs that user out everywhere. That is by design.
 
 Server-side stores rely on the `auth_session` middleware to write the session before the response goes out. It is in the default stack; an app must not remove it in `Hooks::middleware`. If the store write fails, the client gets a `500` and no session cookie.
 
@@ -387,14 +389,40 @@ async fn read(cookies: SignedCookies) -> Result<Response> {
 }
 ```
 
-A tampered cookie, or one signed with a different secret, reads as absent. Every cookie Loco sets is `Path=/; HttpOnly; SameSite=Lax`, plus `Secure` in production and when `server.host` is `https://` (override with `auth.session.secure`) and a `Max-Age`. The OAuth callback is a top-level navigation from the provider's site, and `SameSite=Strict` would drop the state cookie on it, which is why the setting is `Lax`.
+A tampered cookie, or one signed with a different secret, reads as absent. The cookies above are `Path=/; HttpOnly; SameSite=Lax`, plus `Secure` in production and when `server.host` is `https://` (override with `auth.session.secure`). They have a `Max-Age`, except the cookie of a server-side session. The OAuth callback is a top-level navigation from the provider's site, and `SameSite=Strict` would drop the state cookie on it, which is why the setting is `Lax`.
 
 ## Production checklist
 
 - **Set `auth.session.secret`** from the environment, with a long random value (`openssl rand -hex 64`). Without it, development and test sign cookies with a public default and log a warning. Production does not start without it, nor with one shorter than 32 characters or taken from the development config, and `cargo loco doctor --environment production` reports it. Changing the secret signs everyone out.
 - **Set `auth.oauth.base_url`** to your public origin, so callback URLs match what you registered with each provider.
-- **Starting the flow with `POST`.** A `GET /auth/{provider}` lets any page sign a visitor in with whatever account their browser already has at the provider. For plain sign-in that does no harm. For *account linking*, where the identity is attached to the user who is already signed in, it does (OmniAuth's CVE-2015-9284). If you link accounts in `on_sign_in`, start the flow from a CSRF-protected `POST` form.
-- `/auth/sign_out` answers `GET` for simple links. A third-party page can sign users out with it, which is a nuisance, not a breach. Serve sign-out from a `POST` form if that matters to you.
+- **Starting the flow with `POST`.** A `GET /auth/{provider}` lets any page sign a visitor in with whatever account their browser already has at the provider. For plain sign-in that does no harm. For *account linking*, where the identity is attached to the user who is already signed in, it does (OmniAuth's CVE-2015-9284). If you link accounts in `on_sign_in`, start the flow from a `POST` form, and refuse the `GET`, which the route answers too. [Forgery protection](/docs/how-to/forgery-protection) checks the `POST`.
+- `/auth/sign_out` answers `GET` for simple links. A third-party page can sign users out with it, which is a nuisance, not a breach. If that matters to you, sign out with a `POST` form and refuse the `GET` as well.
+
+This layer lets only `POST` and the callback through:
+
+```rust
+// src/controllers/oauth.rs
+use axum::{extract::Request, http::Method, middleware::Next};
+use loco_rs::prelude::*;
+
+pub async fn post_only(req: Request, next: Next) -> Response {
+    if req.method() == Method::POST || req.uri().path().ends_with("/callback") {
+        next.run(req).await
+    } else {
+        Error::NotFound.into_response()
+    }
+}
+```
+
+```rust no-syntax-check="fragment of `draw`; `post_only` is the function above"
+// src/routes.rs, in `draw`
+routes.allow_unauthenticated(|routes| {
+    routes.scope("", |routes| {
+        routes.layer(axum::middleware::from_fn(controllers::oauth::post_only));
+        loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);
+    });
+});
+```
 
 ## Testing
 

@@ -134,7 +134,9 @@ impl Task {
         // Under the lock: the next to come starts a task.
         state.writing = count > 0;
         self.done = count == 0;
-        (count > 0).then(|| state.waiting.drain(..count).collect())
+        let next = (count > 0).then(|| state.waiting.drain(..count).collect());
+        drop(state);
+        next
     }
 }
 
@@ -240,6 +242,18 @@ mod tests {
         while !waits() {
             tokio::time::sleep(Duration::from_millis(1)).await;
         }
+    }
+
+    /// Waits until nobody writes: a caller has its answer a moment before the task looks for more.
+    async fn wait_for_end(writer: &Writer) {
+        let ends = async {
+            while writer.state().writing {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(10), ends)
+            .await
+            .expect("the task that writes ends");
     }
 
     async fn names(pool: &SqlitePool) -> Vec<String> {
@@ -447,7 +461,7 @@ mod tests {
         assert!(gone.await.unwrap_err().is_cancelled());
         assert!(!names(&pool).await.contains(&"B".to_string()));
         add(&writer, &pool, "D").await.unwrap().unwrap();
-        assert!(!writer.state().writing);
+        wait_for_end(&writer).await;
     }
 
     #[tokio::test]

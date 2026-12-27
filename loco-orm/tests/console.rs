@@ -80,7 +80,7 @@ pub enum State {
     Shut,
 }
 
-#[model]
+#[model(strict_loading_by_default)]
 pub struct Vault {
     id: Id<Vault>,
     email: Encrypted<Searchable>,
@@ -126,7 +126,7 @@ impl Vault {
 
     #[console]
     pub fn recent() -> Query<Vault> {
-        Vault::query().limit(1)
+        Vault::query().unscope_loads().limit(1)
     }
 }
 

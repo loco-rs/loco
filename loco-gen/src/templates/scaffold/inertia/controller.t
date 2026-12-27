@@ -70,7 +70,7 @@ pub async fn create(
     session: Session,
     form: Result<Valid<Json<{{ pascal_singular }}Params>>, Invalid>,
 ) -> Result<Response> {
-    let params = match form {
+    let {{ params }} = match form {
         Ok(Valid(Json(params))) => params,
         Err(invalid) => {
             let session = invalid.flash_errors(session)?;
@@ -113,7 +113,7 @@ pub async fn update(
 ) -> Result<Response> {
 {% if has_owner %}    let {{ item }} = {{ item }}.owned_by(&user)?;
 {% endif %}    let id = {{ item }}.id;
-    let params = match form {
+    let {{ params }} = match form {
         Ok(Valid(Json(params))) => params,
         Err(invalid) => {
             let session = invalid.flash_errors(session)?;

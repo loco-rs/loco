@@ -13,16 +13,19 @@
 #[path = "../support.rs"]
 mod support;
 
+mod arrays;
 mod builders;
 mod cached;
 mod calls;
 mod compat;
 mod conditional;
 mod data;
+mod dumps;
 mod imported;
 mod keys;
 mod ledger;
 mod names;
+mod nested;
 mod order;
 mod postgres;
 mod prepared;
@@ -30,6 +33,7 @@ mod rebuilt;
 mod references;
 mod removals;
 mod runs;
+mod small;
 mod spelling;
 mod stopped;
 mod tasks;

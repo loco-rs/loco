@@ -2185,7 +2185,7 @@ async fn s_ident_odd() {
     let keyed_sqlite =
         "CREATE TABLE \"Keyed-Table\" (\"Code Name\" TEXT PRIMARY KEY, label TEXT NOT NULL)";
     cell!(
-        "io",
+        "ident_odd",
         &[&sqlite, keyed_sqlite],
         &[&pg, keyed_sqlite],
         ident_odd

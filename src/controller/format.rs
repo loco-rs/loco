@@ -28,7 +28,6 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use axum_extra::extract::cookie::Cookie;
-use bytes::{BufMut, BytesMut};
 use serde::Serialize;
 use serde_json::json;
 
@@ -543,15 +542,16 @@ impl RenderBuilder {
     where
         T: JsonBody,
     {
-        let mut buf = BytesMut::with_capacity(128).writer();
-        match serde_json::to_writer(&mut buf, &item) {
-            Ok(()) => Ok(self
+        // A `Vec`: a timestamp is written in a dozen pieces, and it takes each with less work than
+        // `BytesMut` does.
+        match serde_json::to_vec(&item) {
+            Ok(body) => Ok(self
                 .response
                 .header(
                     header::CONTENT_TYPE,
                     HeaderValue::from_static("application/json"),
                 )
-                .body(Body::from(buf.into_inner().freeze()))?),
+                .body(Body::from(body))?),
             Err(err) => Err(not_serialized::<T>(&err)),
         }
     }

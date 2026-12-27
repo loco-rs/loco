@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use super::database::{db_connect_timeout, db_idle_timeout, db_max_conn, db_min_conn};
+#[cfg(feature = "sqlite")]
+use super::database::db_max_conn;
+use super::database::{db_connect_timeout, db_idle_timeout, db_min_conn};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(tag = "kind")]
@@ -43,7 +45,7 @@ impl QueueConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct RedisQueueConfig {
     pub uri: String,
@@ -51,7 +53,8 @@ pub struct RedisQueueConfig {
     pub dangerously_flush: bool,
 
     /// Custom queue names declaration. Useful to model priority queues.
-    /// First queue in list is more important.
+    /// The first in the list is the most important one. The default queues come
+    /// before all of them.
     pub queues: Option<Vec<String>>,
 
     #[serde(default = "num_workers")]
@@ -65,10 +68,22 @@ pub struct RedisQueueConfig {
     /// one are recovered, and how long a stopping worker waits for its jobs.
     #[serde(default)]
     pub process: WorkerProcessConfig,
+
+    /// How long finished jobs are kept. See [`RedisRetentionConfig`].
+    #[serde(default)]
+    pub retention: RedisRetentionConfig,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+/// The secrets do not show.
+impl std::fmt::Debug for RedisQueueConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "RedisQueueConfig", self)
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct PostgresQueueConfig {
     pub uri: String,
 
@@ -115,6 +130,18 @@ pub struct PostgresQueueConfig {
     /// `NOTIFY`, which costs each one a connection. They look every `poll_interval_sec` either way.
     #[serde(default = "enable_listen_notify")]
     pub enable_listen_notify: bool,
+
+    /// The queue's `uri` goes through `PgBouncer` with `pool_mode = session`. See
+    /// [`Database::session_pooler`](super::Database::session_pooler).
+    #[serde(default)]
+    pub session_pooler: bool,
+}
+
+/// The secrets do not show.
+impl std::fmt::Debug for PostgresQueueConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "PostgresQueueConfig", self)
+    }
 }
 
 const fn pg_queue_max_conn() -> u32 {
@@ -178,8 +205,10 @@ pub struct SqliteQueueConfig {
 /// When set on a queue config, the queue provider spawns a background task
 /// that periodically requeues jobs stuck in `Processing` for longer than
 /// `age_minutes` (for example, because the worker that dequeued them
-/// crashed before completing or failing them). It reuses the same requeue
-/// logic as `cargo loco jobs requeue`.
+/// crashed before completing or failing them). The age counts from when a
+/// worker took the job, or from the last heartbeat that a running job writes
+/// while this is set. It reuses the same requeue logic as `cargo loco jobs
+/// requeue`.
 ///
 /// This is entirely opt-in: leaving `reaper` unset (`None`, the default)
 /// keeps existing behavior unchanged and no background task is spawned.
@@ -187,7 +216,7 @@ pub struct SqliteQueueConfig {
 /// ```yaml
 /// queue:
 ///   kind: Postgres
-///   uri: "{{ get_env(name=\"LOCO_QUEUE_URL\", default=\"postgres://localhost:5432/loco_app\") }}"
+///   uri: "<%= get_env(name=\"LOCO_QUEUE_URL\", default=\"postgres://localhost:5432/loco_app\") %>"
 ///   # Optional: automatically requeue jobs stuck in `processing` (e.g. after a worker crash).
 ///   # reaper:
 ///   #   age_minutes: 10
@@ -207,7 +236,8 @@ pub struct ReaperConfig {
 
 /// Configuration for opt-in retention of finished jobs.
 ///
-/// The Postgres and `SQLite` queues keep every finished job. When
+/// The Postgres and `SQLite` queues keep every finished job. (The Redis queue does
+/// not: see [`RedisRetentionConfig`].) When
 /// `retention` is set, the queue provider spawns a background task that
 /// periodically deletes jobs whose status is finished and whose
 /// `updated_at` (the moment they finished) is older than the age set for
@@ -219,7 +249,7 @@ pub struct ReaperConfig {
 /// ```yaml
 /// queue:
 ///   kind: Postgres
-///   uri: "{{ get_env(name=\"LOCO_QUEUE_URL\", default=\"postgres://localhost:5432/loco_app\") }}"
+///   uri: "<%= get_env(name=\"LOCO_QUEUE_URL\", default=\"postgres://localhost:5432/loco_app\") %>"
 ///   # retention:
 ///   #   completed_days: 7
 ///   #   cancelled_days: 7
@@ -259,6 +289,67 @@ impl RetentionConfig {
         .into_iter()
         .filter_map(|(status, days)| days.map(|d| (status, d)))
         .collect()
+    }
+}
+
+/// How long the Redis queue keeps finished jobs.
+///
+/// Redis holds everything in memory, so unlike the SQL queues this one always has
+/// a limit unless it is taken off: a status set to `null` is kept forever, and `0`
+/// deletes its jobs as they finish. Each finished job has an expiry of its own, so a
+/// change applies to the jobs that finish after it. `queued` and `processing` jobs
+/// never expire.
+///
+/// ```yaml
+/// queue:
+///   kind: Redis
+///   uri: "{{ get_env(name=\"LOCO_QUEUE_URL\", default=\"redis://localhost:6379\") }}"
+///   # retention:
+///   #   completed_days: 1
+///   #   cancelled_days: 1
+///   #   failed_days: 180
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RedisRetentionConfig {
+    /// Delete `completed` jobs this many days after they completed, `1` by default,
+    /// as Solid Queue does.
+    pub completed_days: Option<u32>,
+
+    /// Delete `cancelled` jobs this many days after they were cancelled, `1` by
+    /// default.
+    pub cancelled_days: Option<u32>,
+
+    /// Delete `failed` jobs this many days after they failed, `180` by default, as
+    /// Sidekiq does. Until then `jobs retry` can run them again.
+    pub failed_days: Option<u32>,
+}
+
+impl RedisRetentionConfig {
+    /// What is kept when the config does not say.
+    pub const DEFAULT: Self = Self {
+        completed_days: Some(1),
+        cancelled_days: Some(1),
+        failed_days: Some(180),
+    };
+
+    /// How many seconds a job that got `status` is kept; `None` for good.
+    #[must_use]
+    pub fn seconds(&self, status: &crate::bgworker::JobStatus) -> Option<u64> {
+        use crate::bgworker::JobStatus;
+        let days = match status {
+            JobStatus::Completed => self.completed_days,
+            JobStatus::Cancelled => self.cancelled_days,
+            JobStatus::Failed => self.failed_days,
+            JobStatus::Queued | JobStatus::Processing => None,
+        };
+        days.map(|days| u64::from(days) * 24 * 60 * 60)
+    }
+}
+
+impl Default for RedisRetentionConfig {
+    fn default() -> Self {
+        Self::DEFAULT
     }
 }
 

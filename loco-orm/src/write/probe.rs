@@ -8,7 +8,7 @@
 //! A model with callbacks writes through a transaction because something after its statement
 //! may fail the write or need a commit point: an `after_*` callback, an `around_*`, a commit or
 //! rollback callback, or one of the executor-taking hooks of `Callbacks` (`before_save_in`,
-//! `after_write`, `after_write_in`, `before_commit_in`, `after_commit_in`). When a model has
+//! `validate_in`, `after_validation_in`, `after_write`, `after_write_in`, `before_commit_in`, `after_commit_in`). When a model has
 //! none of them (only sync `before_*` hooks and validations) the write is one statement and
 //! atomic already.
 //!
@@ -36,7 +36,7 @@ use super::row::Kind;
 
 /// A `Callbacks` method whose default body reports to [`ran`].
 #[derive(Clone, Copy)]
-#[repr(u8)]
+#[repr(u16)]
 pub enum Hook {
     BeforeWriteIn = 1,
     BeforeDeleteIn = 2,
@@ -46,30 +46,38 @@ pub enum Hook {
     AfterCommitIn = 32,
     /// Does not decide on the transaction, only on [`Bare::carried`].
     AfterCommit = 64,
+    ValidateIn = 128,
+    AfterValidationIn = 256,
+    /// No hook: a write called the two above. One that skips the validation does not.
+    Validated = 512,
 }
 
 /// The hooks a create or update calls: every one must be the default to skip.
-const WRITE: u8 = Hook::BeforeWriteIn as u8
-    | Hook::AfterWrite as u8
-    | Hook::AfterWriteIn as u8
-    | Hook::BeforeCommitIn as u8
-    | Hook::AfterCommitIn as u8;
+const WRITE: u16 = Hook::BeforeWriteIn as u16
+    | Hook::AfterWrite as u16
+    | Hook::AfterWriteIn as u16
+    | Hook::BeforeCommitIn as u16
+    | Hook::AfterCommitIn as u16
+    | VALIDATION;
+
+/// Those of them that only a write with its validation calls.
+const VALIDATION: u16 = Hook::ValidateIn as u16 | Hook::AfterValidationIn as u16;
 
 /// The defaults seen to run, per model, from any thread.
-static SEEN: Mutex<Vec<(TypeId, u8)>> = Mutex::new(Vec::new());
+static SEEN: Mutex<Vec<(TypeId, u16)>> = Mutex::new(Vec::new());
 
 thread_local! {
     /// This thread's copy of [`SEEN`] as last read: a default that ran before costs no lock.
-    static KNOWN: RefCell<Vec<(TypeId, u8)>> = const { RefCell::new(Vec::new()) };
+    static KNOWN: RefCell<Vec<(TypeId, u16)>> = const { RefCell::new(Vec::new()) };
     /// Decided models: `(model, update, skip, carried)`.
     static DECIDED: RefCell<Vec<(TypeId, bool, bool, bool)>> = const { RefCell::new(Vec::new()) };
 }
 
-fn bits(list: &[(TypeId, u8)], id: TypeId) -> u8 {
+fn bits(list: &[(TypeId, u16)], id: TypeId) -> u16 {
     list.iter().find(|(t, _)| *t == id).map_or(0, |(_, b)| *b)
 }
 
-fn learn(id: TypeId, all: u8) {
+fn learn(id: TypeId, all: u16) {
     KNOWN.with_borrow_mut(|known| match known.iter_mut().find(|(t, _)| *t == id) {
         Some((_, b)) => *b = all,
         None => known.push((id, all)),
@@ -84,7 +92,7 @@ pub fn ran<M: 'static>(hook: Hook) {
 
 /// [`ran`], compiled once.
 pub fn reported(id: TypeId, hook: Hook) {
-    let bit = hook as u8;
+    let bit = hook as u16;
     if KNOWN.with_borrow(|known| bits(known, id) & bit != 0) {
         return;
     }
@@ -103,7 +111,7 @@ pub fn reported(id: TypeId, hook: Hook) {
 
 /// The hooks of a model known to be the default, which does nothing: a write need not call them.
 #[derive(Clone, Copy)]
-pub(super) struct Idle(u8);
+pub(super) struct Idle(u16);
 
 impl Idle {
     pub(super) fn of(kind: &Kind) -> Self {
@@ -111,7 +119,7 @@ impl Idle {
     }
 
     pub(super) const fn has(self, hook: Hook) -> bool {
-        self.0 & hook as u8 != 0
+        self.0 & hook as u16 != 0
     }
 }
 
@@ -136,7 +144,7 @@ fn decided(id: TypeId, update: bool) -> Option<(bool, bool)> {
 fn decide(id: TypeId, update: bool, skip: bool) -> (bool, bool) {
     // `after_commit` is called before `after_commit_in`, whose default has run by now if `skip`: the
     // default of `after_commit` has reported too, or the model overrides it.
-    let carried = KNOWN.with_borrow(|known| bits(known, id) & Hook::AfterCommit as u8 == 0);
+    let carried = KNOWN.with_borrow(|known| bits(known, id) & Hook::AfterCommit as u16 == 0);
     DECIDED.with_borrow_mut(|list| list.push((id, update, skip, carried)));
     (skip, carried)
 }
@@ -193,11 +201,20 @@ pub(super) fn bare<'a>(kind: &Kind, db: &'a Erased<'_>, op: Op) -> Option<Bare<'
 }
 
 /// A create or update (`op`) of the model went through its transaction and succeeded: every
-/// executor-taking hook it calls ran. One that did not report its default is overridden.
+/// executor-taking hook it calls ran. One that did not report its default is overridden, but the
+/// validation hooks of a model whose writes all skipped the validation are not known yet.
 pub(super) fn probed(kind: &Kind, op: Op) {
     let id = kind.facts.type_id;
     let update = op == Op::Update;
     if kind.hooked && decided(id, update).is_none() && !defaults(id) {
-        decide(id, update, false);
+        let seen = KNOWN.with_borrow(|known| bits(known, id));
+        let unknown = if seen & Hook::Validated as u16 == 0 {
+            VALIDATION
+        } else {
+            0
+        };
+        if (seen | unknown) & WRITE != WRITE {
+            decide(id, update, false);
+        }
     }
 }

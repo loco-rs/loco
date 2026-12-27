@@ -8,7 +8,6 @@
 #[path = "w4_support/common.rs"]
 mod common;
 
-use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::OnceLock;
 
@@ -157,32 +156,32 @@ impl Target {
             .unwrap()
     }
 
-    /// The fewest allocations of the calls that waited equally often, by how often they waited:
-    /// on PostgreSQL, where a wait allocates nothing, of all of them.
-    fn count_by_waits<T, F: Future<Output = Result<T>>>(
-        &self,
-        call: impl Fn(Db) -> F,
-    ) -> BTreeMap<u32, u64> {
+    /// The allocations of a usual call, without those of its waits: the first wait for the thread of
+    /// SQLite allocates twice, each later one once; a wait for PostgreSQL nothing. The median of many
+    /// calls, as now and then one allocates more. How often a call waits depends on the load of the
+    /// machine, so calls are not compared by it: a number of waits may come up only once.
+    fn count_without_waits<T, F: Future<Output = Result<T>>>(&self, call: impl Fn(Db) -> F) -> u64 {
         self.count(&call);
-        let mut least = BTreeMap::new();
-        for _ in 0..200 {
-            let mut waits = 0;
-            let count = allocation_counter::measure(|| {
-                self.runtime.block_on(async {
-                    let mut call = std::pin::pin!(call(self.db.clone()));
-                    let done = std::future::poll_fn(|cx| {
-                        let polled = call.as_mut().poll(cx);
-                        waits += u32::from(self.name == "sqlite" && polled.is_pending());
-                        polled
+        let mut counts: Vec<u64> = (0..200)
+            .map(|_| {
+                let mut waits = 0;
+                let count = allocation_counter::measure(|| {
+                    self.runtime.block_on(async {
+                        let mut call = std::pin::pin!(call(self.db.clone()));
+                        let done = std::future::poll_fn(|cx| {
+                            let polled = call.as_mut().poll(cx);
+                            waits += u64::from(self.name == "sqlite" && polled.is_pending());
+                            polled
+                        });
+                        drop(done.await.unwrap());
                     });
-                    drop(done.await.unwrap());
-                });
+                })
+                .count_total;
+                count.saturating_sub(if waits == 0 { 0 } else { waits + 1 })
             })
-            .count_total;
-            let fewest = least.entry(waits).or_insert(count);
-            *fewest = count.min(*fewest);
-        }
-        least
+            .collect();
+        counts.sort_unstable();
+        counts[counts.len() / 2]
     }
 
     /// Allocations for each row more, in hundredths.
@@ -328,9 +327,9 @@ fn a_subscriber_that_needs_no_details_copies_nothing() {
         };
         let counts = || {
             [
-                t.count_by_waits(find),
-                t.count_by_waits(some),
-                t.count_by_waits(insert),
+                t.count_without_waits(find),
+                t.count_without_waits(some),
+                t.count_without_waits(insert),
             ]
         };
         let before = counts();
@@ -345,11 +344,7 @@ fn a_subscriber_that_needs_no_details_copies_nothing() {
         let after = counts();
         assert!(seen.load(std::sync::atomic::Ordering::Relaxed) >= 30);
         for (i, what) in ["find", "list of 50 ids", "insert"].iter().enumerate() {
-            let more = before[i]
-                .iter()
-                .filter_map(|(waits, before)| Some(after[i].get(waits)?.saturating_sub(*before)))
-                .max()
-                .expect("calls that waited equally often");
+            let more = after[i].saturating_sub(before[i]);
             t.at_most(&format!("{what}, counted"), more, 1, 1);
         }
     }

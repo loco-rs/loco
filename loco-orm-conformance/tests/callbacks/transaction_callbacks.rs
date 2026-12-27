@@ -47,7 +47,6 @@ mod plain_blocks {
     #[model(table_name = "topics", callbacks)]
     pub struct BlockTopic {
         pub id: Id<BlockTopic>,
-        #[column(max_len = 250)]
         #[validate(presence)]
         pub title: Option<String>,
         #[timestamp(updated)]
@@ -819,11 +818,6 @@ async fn transaction_callbacks__test_after_commit_callback_should_not_rollback_s
 /// its own copy of the row, so the record `create` returns keeps the title it had (L642).
 #[tokio::test]
 async fn transaction_callbacks__test_before_commit_update_in_same_transaction() {
-    if known_gap(OracleDialect::Sqlite, "before-commit-record-in-hand")
-        || known_gap(OracleDialect::Postgres, "before-commit-record-in-hand")
-    {
-        return;
-    }
     let cx = Cx::isolated(FIXTURES).await;
     let topic = BeBeforeCommitTopic::new()
         .create()

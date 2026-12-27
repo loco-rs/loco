@@ -331,6 +331,8 @@ async fn run_task_in(
     if let Some(task) = task {
         let task_span = tracing::span!(tracing::Level::DEBUG, "task", task,);
         let _guard = task_span.enter();
+        #[cfg(loco_db)]
+        db::refuse_old(hooks, &app_context.db).await?;
         let ran = app_context
             .db_scope(|| tasks.run(app_context, task, vars))
             .await;
@@ -454,6 +456,16 @@ async fn run_scheduler_in(
         say!("{scheduler}");
         Ok(())
     } else {
+        #[cfg(loco_db)]
+        {
+            db::refuse_old(hooks, &app_context.db).await?;
+            // A job may not need a table, and what one prints may be hidden.
+            if db::is_unprepared(hooks, &app_context.db).await {
+                tracing::warn!(
+                    "the database is not prepared: no migration has run. Run `cargo loco db prepare`"
+                );
+            }
+        }
         Ok(scheduler.run().await?)
     }
 }
@@ -754,6 +766,7 @@ async fn run_seeds(
             runs.finish(runs.migrator.reset()).await?;
             set_up_queue(app_context).await?;
         }
+        db::refuse_old(hooks, &app_context.db).await?;
         hooks.seed(app_context, from).await?;
         finish_database_work(app_context).await;
     }
@@ -866,7 +879,7 @@ async fn run_db_scoped(hooks: AnyApp, app_context: &AppContext, cmd: RunDbComman
             prepare_database(hooks, app_context).await?;
         }
         RunDbCommand::FixturesLoad(from) => {
-            db::check_imported_of(hooks, &app_context.db).await?;
+            db::refuse_old(hooks, &app_context.db).await?;
             must_be_folder(&from, "tests/fixtures")?;
             let loaded = db::load_fixtures(&app_context.db, &from).await?;
             say!("Loaded {loaded} fixture rows from '{}'", from.display());
@@ -2174,6 +2187,7 @@ mod tests {
                     .unwrap();
             let (log, _logging) = crate::server::tests::Log::collect();
             let request = axum::http::Request::get("/block?token=secret")
+                .header("host", "localhost")
                 .body(axum::body::Body::empty())
                 .unwrap();
             tower::ServiceExt::oneshot(router, request).await.unwrap();

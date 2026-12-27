@@ -242,7 +242,7 @@ pub enum Phase {
 }
 
 /// A constraint violation reported by the database.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, PartialEq, Eq, Default)]
 pub struct Violation {
     /// Constraint name, when the database reports one.
     pub constraint: Option<String>,
@@ -252,6 +252,31 @@ pub struct Violation {
     pub column: Option<String>,
     /// The database's own message.
     pub message: String,
+    /// The pool the statement ran on; see [`Error::connection_pool`].
+    pub connection_pool: Option<u64>,
+}
+
+/// Without the pool, whose number is an address and means nothing in a log.
+impl fmt::Debug for Violation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Violation")
+            .field("constraint", &self.constraint)
+            .field("table", &self.table)
+            .field("column", &self.column)
+            .field("message", &self.message)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The pool an error of the pool itself names ([`Error::connection_pool`]). `Debug` leaves the number out: it is an
+/// address and means nothing in a log.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub struct NamedPool(pub(crate) Option<u64>);
+
+impl fmt::Debug for NamedPool {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(if self.0.is_some() { "known" } else { "unknown" })
+    }
 }
 
 /// An error the database returned that has no dedicated variant.
@@ -314,6 +339,21 @@ impl DatabaseError {
     #[must_use]
     pub fn binds(&self) -> Option<&[crate::types::Value]> {
         self.binds.as_ref().map(|sent| sent.0.as_slice())
+    }
+
+    /// What to write instead, when PostgreSQL refused the type of a bound value. The driver sends each value with the
+    /// type it has in Rust; Rails sends it untyped, and a number compared with a text column finds nothing.
+    fn advice(&self) -> Option<&'static str> {
+        let typed = match self.code.as_deref()? {
+            "42883" => self.message.starts_with("operator does not exist"),
+            "42804" => self.message.contains("but expression is of type"),
+            _ => false,
+        };
+        let bound = self.binds().is_some_and(|binds| !binds.is_empty());
+        (typed && bound && self.dialect == Dialect::Postgres).then_some(
+            "A bound value has the type it has in Rust: bind one of the column's type, or cast it in the SQL, as in \
+             `CAST(? AS text)`",
+        )
     }
 
     /// With the values of the statement that failed.
@@ -573,6 +613,7 @@ impl ErrorKind {
 }
 
 mod scope;
+pub(crate) use scope::app_frames;
 pub use scope::{on_unseen_scope_error, ScopeError};
 mod entry;
 mod validation;
@@ -670,6 +711,9 @@ pub struct AssociationUse {
     pub association: &'static str,
     /// Why it was reached.
     pub context: UseContext,
+    /// The line of the program that ran the statement or called the method (Rails `payload[:location]`). `None`
+    /// when no line is known: the first time a `through` over a deprecated association is loaded or written.
+    pub location: Option<&'static std::panic::Location<'static>>,
 }
 
 /// The singular of an association name, for the `..._ids` method names: `tires` is `tire`,
@@ -690,7 +734,8 @@ fn singular(name: &str) -> String {
 }
 
 impl AssociationUse {
-    /// Rails' report message: `The association Car#deprecated_tires is deprecated, ...`.
+    /// Rails' report message: `The association Car#deprecated_tires is deprecated, the method deprecated_tires was
+    /// invoked (src/models/car.rs:12)`.
     #[must_use]
     pub fn message(&self) -> String {
         let why = match self.context {
@@ -719,8 +764,11 @@ impl AssociationUse {
             UseContext::Preload => "referenced in query to preload records".to_owned(),
             UseContext::Join => "referenced in query to join its table".to_owned(),
         };
+        let at = self
+            .location
+            .map_or_else(String::new, |at| format!(" ({}:{})", at.file(), at.line()));
         format!(
-            "The association {}#{} is deprecated, {why}",
+            "The association {}#{} is deprecated, {why}{at}",
             self.model, self.association
         )
     }
@@ -786,6 +834,28 @@ impl<'a> Iterator for Messages<'a> {
     }
 }
 
+/// The query an [`Error::MultipleRows`] is about, read with [`Error::relation`].
+#[derive(Clone, Default)]
+pub struct Asked(Option<Box<(std::any::TypeId, crate::ast::SelectAst)>>);
+
+impl Asked {
+    pub(crate) fn new<M: 'static>(ast: crate::ast::SelectAst) -> Self {
+        Self(Some(Box::new((std::any::TypeId::of::<M>(), ast))))
+    }
+
+    fn of<M: crate::model::Model>(&self) -> Option<crate::Query<M>> {
+        let (model, ast) = self.0.as_deref()?;
+        (*model == std::any::TypeId::of::<M>()).then(|| crate::Query::from_ast(ast.clone()))
+    }
+}
+
+/// Its values may be secrets.
+impl fmt::Debug for Asked {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("..")
+    }
+}
+
 /// Every failure loco-orm reports.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -839,6 +909,8 @@ pub enum Error {
     MultipleRows {
         /// The model whose query matched more than one row.
         model: &'static str,
+        /// The query: [`Error::relation`].
+        query: Asked,
     },
     /// A class with no table (Rails `TableNotSpecified`): `columns_hash` of an abstract class.
     TableNotSpecified {
@@ -927,15 +999,15 @@ pub enum Error {
         message: String,
     },
     /// Unique or primary-key violation.
-    UniqueViolation(Violation),
+    UniqueViolation(Box<Violation>),
     /// Foreign-key violation.
-    ForeignKeyViolation(Violation),
+    ForeignKeyViolation(Box<Violation>),
     /// NOT NULL violation.
-    NotNullViolation(Violation),
+    NotNullViolation(Box<Violation>),
     /// CHECK violation.
-    CheckViolation(Violation),
+    CheckViolation(Box<Violation>),
     /// Exclusion constraint violation (PostgreSQL).
-    ExclusionViolation(Violation),
+    ExclusionViolation(Box<Violation>),
     /// A numeric or date value is outside the column's range.
     ValueOutOfRange {
         /// The column the value was written to; `None` when the database does not name it.
@@ -1022,6 +1094,8 @@ pub enum Error {
         timeout: std::time::Duration,
         /// How long the caller waited.
         waited: std::time::Duration,
+        /// The pool that had none.
+        pool: NamedPool,
     },
     /// Too many callers wait to hash or check a password already. Nothing was written; the same
     /// call can succeed a moment later. An HTTP server answers it with 503.
@@ -1034,6 +1108,8 @@ pub enum Error {
     ExclusiveConnectionTimeout {
         /// The pool's checkout timeout.
         timeout: std::time::Duration,
+        /// The pool that waited.
+        pool: NamedPool,
     },
     /// The pool was closed.
     PoolClosed,
@@ -1226,6 +1302,8 @@ pub enum Error {
         ledger: String,
         /// How many migrations `seaql_migrations` lists.
         count: usize,
+        /// Those the ledger does not record: all of them, or what 1.x applied after the import.
+        missing: Vec<String>,
     },
     /// The database has tables but the ledger records no migration, so
     /// [`Migrator::prepare`](crate::migrate::Migrator::prepare) cannot tell what ran on it.
@@ -1294,22 +1372,44 @@ impl Error {
         }
     }
 
-    /// The pool a database error's statement ran on (Rails `StatementInvalid#connection_pool`),
-    /// comparable with [`Db::pool_id`](crate::Db::pool_id).
+    /// The pool the error came from (Rails `error.connection_pool`), comparable with
+    /// [`Db::pool_id`](crate::Db::pool_id): the pool the statement ran on, for an error of the database, a
+    /// constraint violation or a raised warning; the pool that gave no connection in time, for the two timeouts of a
+    /// pool. `None` for any other error.
     #[must_use]
-    pub const fn connection_pool(&self) -> Option<u64> {
+    pub fn connection_pool(&self) -> Option<u64> {
         match self {
             Self::Database(e) | Self::PreparedStatementCacheExpired(e) => e.connection_pool,
+            Self::UniqueViolation(v)
+            | Self::ForeignKeyViolation(v)
+            | Self::NotNullViolation(v)
+            | Self::CheckViolation(v)
+            | Self::ExclusionViolation(v) => v.connection_pool,
+            Self::PoolTimeout { pool, .. } | Self::ExclusiveConnectionTimeout { pool, .. } => {
+                pool.0
+            }
+            Self::Warning(w) => w.connection_pool,
             _ => None,
         }
     }
 
-    /// Record the pool a database error came from, unless one is already named.
+    /// Record the pool the error came from, unless one is already named.
     #[must_use]
     pub fn in_pool(mut self, pool: u64) -> Self {
-        if let Self::Database(e) | Self::PreparedStatementCacheExpired(e) = &mut self {
-            e.connection_pool.get_or_insert(pool);
-        }
+        let named = match &mut self {
+            Self::Database(e) | Self::PreparedStatementCacheExpired(e) => &mut e.connection_pool,
+            Self::UniqueViolation(v)
+            | Self::ForeignKeyViolation(v)
+            | Self::NotNullViolation(v)
+            | Self::CheckViolation(v)
+            | Self::ExclusionViolation(v) => &mut v.connection_pool,
+            Self::PoolTimeout { pool, .. } | Self::ExclusiveConnectionTimeout { pool, .. } => {
+                &mut pool.0
+            }
+            Self::Warning(w) => &mut w.connection_pool,
+            _ => return self,
+        };
+        named.get_or_insert(pool);
         self
     }
 
@@ -1360,6 +1460,29 @@ impl Error {
     #[must_use]
     pub fn other(error: impl std::error::Error + Send + Sync + 'static) -> Self {
         Self::Other(std::sync::Arc::new(error))
+    }
+
+    /// The query that `sole` found more than one row for (Rails `SoleRecordExceeded#record`): count it, or
+    /// read what it matched. It has the conditions, joins and order of the query, and not its
+    /// `includes`. `None` for another error, another model, and a query with no model (raw SQL).
+    ///
+    /// ```
+    /// # use loco_orm::{guide::bookstore::*, prelude::*};
+    /// # async fn run(db: &Db) -> Result<()> {
+    /// let found = Customer::filter(Customer::last_name.eq("Lewis")).sole().on(db).await;
+    /// if let Err(error) = &found
+    ///     && let Some(twins) = error.relation::<Customer>()
+    /// {
+    ///     println!("{} customers have that name", twins.count().on(db).await?);
+    /// }
+    /// # Ok(()) }
+    /// ```
+    #[must_use]
+    pub fn relation<M: crate::model::Model>(&self) -> Option<crate::Query<M>> {
+        match self {
+            Self::MultipleRows { query, .. } => query.of(),
+            _ => None,
+        }
     }
 
     /// The validation failures, when validation stopped the write.
@@ -1580,7 +1703,7 @@ impl fmt::Display for Error {
                     }
                 }
             }
-            Self::MultipleRows { model } => write!(f, "Wanted only one {model}"),
+            Self::MultipleRows { model, .. } => write!(f, "Wanted only one {model}"),
             // Rails: `Attempted to #{attempted_action} a stale object: #{record.class.name}.`
             Self::Stale { model, action, .. } => write!(f, "Attempted to {action} a stale object: {model}."),
             Self::TableNotSpecified { class } => write!(f, "{class} has no table configured. Set one with {class}.table_name="),
@@ -1697,7 +1820,9 @@ impl fmt::Display for Error {
                 f,
                 "Database not found: {name} at {server}. Available database configurations can be found in config/<env>.yaml.\n\nTo resolve this error:\n\n- Create the database by running:\n\n    cargo loco db create\n\n- Verify that the database URL in config/<env>.yaml names the right database.\n"
             ),
-            Self::PoolTimeout { timeout, waited } => write!(
+            Self::PoolTimeout {
+                timeout, waited, ..
+            } => write!(
                 f,
                 "could not obtain a connection from the pool within {:.3} seconds (waited {:.3} seconds); all pooled connections were in use",
                 timeout.as_secs_f64(),
@@ -1707,7 +1832,7 @@ impl fmt::Display for Error {
                 f,
                 "too many passwords are waiting to be hashed (at most {waiting} may wait); try again in a moment"
             ),
-            Self::ExclusiveConnectionTimeout { timeout } => write!(
+            Self::ExclusiveConnectionTimeout { timeout, .. } => write!(
                 f,
                 "could not obtain ownership of all database connections in {} seconds",
                 timeout.as_secs_f64()
@@ -1816,7 +1941,18 @@ impl fmt::Display for Error {
                 }
                 Ok(())
             }
-            Self::UnimportedMigrations { ledger, count } => write!(
+            Self::UnimportedMigrations {
+                ledger,
+                count,
+                missing,
+            } if missing.len() < *count => write!(
+                f,
+                "Loco 1.x migrated this database again after its records were carried over: \
+                 `{ledger}` does not record {}. Nothing was changed. \
+                 Run `cargo loco db migrations import` again to carry the rest over",
+                missing.join(", ")
+            ),
+            Self::UnimportedMigrations { ledger, count, .. } => write!(
                 f,
                 "this database was migrated by Loco 1.x: `seaql_migrations` lists {count} applied \
                  migration{} and `{ledger}` records none of them. Nothing was changed. \
@@ -1847,7 +1983,8 @@ impl fmt::Display for Error {
                 names.join(", ")
             ),
             Self::Database(e) | Self::PreparedStatementCacheExpired(e) => {
-                write!(f, "database error: {}", e.message)
+                write!(f, "database error: {}", e.message)?;
+                e.advice().map_or(Ok(()), |advice| write!(f, ". {advice}"))
             }
         }
     }
@@ -1861,7 +1998,7 @@ pub(crate) use text::{fx, pluralize};
 pub use text::{humanize, interpolate};
 
 /// One warning a statement raised.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Warning {
     /// `WARNING` (or `NOTICE` for the informational level, which no action sees).
     pub level: String,
@@ -1872,6 +2009,20 @@ pub struct Warning {
     pub sqlstate: String,
     /// The statement that raised it.
     pub sql: String,
+    /// The pool the statement ran on; see [`Error::connection_pool`].
+    pub connection_pool: Option<u64>,
+}
+
+/// Without the pool, whose number is an address and means nothing in a log.
+impl fmt::Debug for Warning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Warning")
+            .field("level", &self.level)
+            .field("message", &self.message)
+            .field("sqlstate", &self.sqlstate)
+            .field("sql", &self.sql)
+            .finish_non_exhaustive()
+    }
 }
 
 impl std::fmt::Display for Warning {

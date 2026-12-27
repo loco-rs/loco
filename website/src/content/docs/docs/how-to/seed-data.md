@@ -50,7 +50,7 @@ impl Hooks for App {
 }
 ```
 
-`db::seed` reads the YAML through the model's own `Deserialize` into a `Vec<Model>`, inserts the rows whole (keys and timestamps as written) with one `insert_many`, and on PostgreSQL moves the key sequence past the largest seeded ID afterward so subsequently-created rows don't collide.
+`db::seed` reads the YAML through the model's own `Deserialize` into a `Vec<Model>`, inserts the rows whole (keys and timestamps as written) with one bulk insert, which runs no callbacks, and on PostgreSQL moves the key sequence past the largest seeded ID afterward so subsequently-created rows don't collide.
 
 ## 3. Run the seed command
 
@@ -61,7 +61,7 @@ $ cargo loco db seed
 By default this reads from `db/seeds` and inserts into whatever environment you're targeting (`-e`/`--environment`, default `development`). Common flags:
 
 ```sh
-# clear all data before seeding — useful for a repeatable dev/test reset
+# drop everything and run every migration again before seeding — useful for a repeatable dev/test reset
 $ cargo loco db seed --reset
 
 # seed from a different folder (e.g. environment-specific seeds)
@@ -70,6 +70,10 @@ $ cargo loco db seed --from db/seeds/staging
 # target a specific environment
 $ cargo loco db seed -e test
 ```
+
+A second run without `--reset` fails, because the rows are already there. `cargo loco db prepare` loads `db/seeds` too, when the database had no tables before.
+
+The seeds of a new app are two users with a password anyone can read in the repository, so its `seed` hook logs a warning and loads nothing in production. To seed data production needs, load it before that check, from a file of its own.
 
 ## 4. Dump existing data back to seed files
 
@@ -80,7 +84,28 @@ The same command can go the other direction: export live table contents to YAML 
 $ cargo loco db seed --dump
 ```
 
-`--dump` dumps instead of seeding. There is no default dump: override `Hooks::dump` to write the models you want.
+`--dump` dumps instead of seeding. There is no default dump: override `Hooks::dump` to write the models you want, one line per file:
+
+```rust
+use std::path::Path;
+use loco_rs::{app::{AppContext, Hooks}, db, Result};
+
+use crate::models::user::User;
+
+impl Hooks for App {
+    // ...
+    async fn dump(ctx: &AppContext, base: &Path) -> Result<()> {
+        db::dump::<User>(&ctx.db, &base.join("users.yaml")).await?;
+        Ok(())
+    }
+}
+```
+
+`db::dump` writes every row in the order of its key, soft-deleted ones and those a default scope hides included, and `db::seed` loads the file back unchanged. The model needs `Deserialize`, as for `db::seed`, and no `Serialize`.
+
+The file holds what the table holds: password digests and API keys are in it, so treat it like a copy of the table. An encrypted column is written as its ciphertext, and loads only where the same encryption keys are configured.
+
+The dump stops with an error that names the column when the file would lack something: a column of the table that the model does not declare, or a field with `#[serde(skip)]`. A column in `ignored_columns` is left out. The old file stays until the new one is complete.
 
 ## 5. Tests use their own fixtures
 
@@ -88,4 +113,4 @@ Tests don't read `db/seeds`. `boot_test` loads `tests/fixtures/*.yml`, keyed by 
 
 ## Result
 
-`cargo loco db seed` (optionally with `--reset`) leaves your database populated with the exact rows in `db/seeds/*.yaml`, and `cargo loco db seed --dump` lets you regenerate those same files from a live database whenever your schema or sample data changes.
+`cargo loco db seed` (optionally with `--reset`) leaves your database populated with the exact rows in `db/seeds/*.yaml`, and, once your app overrides `Hooks::dump`, `cargo loco db seed --dump` writes those files again from a live database whenever your schema or sample data changes.

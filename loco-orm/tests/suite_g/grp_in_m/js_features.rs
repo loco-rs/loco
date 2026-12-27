@@ -372,7 +372,7 @@ fn scope_joins_follow_an_aliased_link() {
 /// A writer along a relation whose scope joins refuses and names the write, not `related`:
 /// `dependent` (`delete_all` and `nullify`), a through writer and a habtm writer.
 #[tokio::test]
-async fn a_write_along_a_scope_join_is_refused() -> Result<()> {
+async fn a_write_along_a_scope_join_keeps_the_join_or_is_refused() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     seed(&db, &SQLITE_DDL).await?;
     for statement in [
@@ -401,14 +401,13 @@ async fn a_write_along_a_scope_join_is_refused() -> Result<()> {
             "{what}: {got:?}"
         );
     };
-    refused(
-        "delete_all",
-        delete_dependents(Shop::hot_items, Dependent::DeleteAll, &shop, &db).await,
-    );
-    refused(
-        "nullify",
-        delete_dependents(Shop::hot_items, Dependent::Nullify, &shop, &db).await,
-    );
+    // A `has_many` keeps the join: its hot item goes, and no other (`shop_id` is NOT NULL, so a
+    // `nullify` that reached one would fail).
+    delete_dependents(Shop::hot_items, Dependent::DeleteAll, &shop, &db).await?;
+    delete_dependents(Shop::hot_items, Dependent::Nullify, &shop, &db).await?;
+    let mut left = Item::query().pluck(Item::name).on(&db).await?;
+    left.sort();
+    assert_eq!(left, ["Coffee", "Cup", "Mug"]);
     refused(
         "through writer",
         shop.assoc(Shop::hot_kinds)

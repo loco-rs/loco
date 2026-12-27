@@ -1,13 +1,13 @@
 use loco_rs::{
-    Result,
     app::{AppContext, Hooks, Initializer},
-    boot::{BootResult, StartMode, create_app},
+    boot::{create_app, BootResult, StartMode},
     config::Config,
     controller::RouteSet,
     db,
     environment::Environment,
     jobs::Jobs,
     task::Tasks,
+    Result,
 };
 use std::path::Path;
 
@@ -84,6 +84,11 @@ impl Hooks for App {
         Ok(())
     }
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
+        // Sample users, whose password anyone can read in `db/seeds`.
+        if ctx.environment == Environment::Production {
+            tracing::warn!("the sample data of db/seeds is not loaded in production");
+            return Ok(());
+        }
         db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
         Ok(())
     }

@@ -199,6 +199,9 @@ where
         db,
     )
     .await
+    .inspect(|_| {
+        super::watch::moved_named(Some(&super::watch::row_name(M::TABLE, key)), &[], false);
+    })
 }
 
 /// The count columns of `owner` after the records of a graph `moved` them, as `(column, value)`.
@@ -261,7 +264,7 @@ where
     write_unchecked::<M, E>(deltas, resets, touch, now, filter, db).await
 }
 
-async fn write_unchecked<M: Writable, E>(
+pub(super) async fn write_unchecked<M: Writable, E>(
     deltas: &[(&'static str, i64)],
     resets: &[(&'static str, i64)],
     touch: Option<&[&'static str]>,
@@ -364,7 +367,7 @@ where
     if rows.is_empty() {
         return Err(crate::model::record_gone(record));
     }
-    super::decode_returned::<M>(&rows)
+    super::decode_returned::<M>(rows)
 }
 
 /// Rails `increment(column, by)` in memory: the record's value of `column` plus `by`, NULL

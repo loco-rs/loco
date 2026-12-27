@@ -3113,5 +3113,27 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3855 | ActiveModel base (23 Dec) | one file per porting group for error mappings (`oracle/mappings.d/`), gaps (`state/gaps/`) and decisions (`state/DECISIONS.d/`); ratchet.py protects mappings.d as it does mappings.toml, ormlib.py reads both decision places | [D3855](decisions/D3855.md) |
 | D3856 | merge (23 Dec) | scope.py finds ormlib under `python3 -I`, as verify.sh runs it | [D3856](decisions/D3856.md) |
 | D3853 | ActiveModel base (23 Dec) | scope.py writes `loco-orm-conformance/SCOPE.md` from the manifest; verify.sh fails when the file is not current | [D3853](decisions/D3853.md) |
+| D4550 | association writers (26 Dec) | `clear`, `delete_all`, `replace`, `set_ids` and `dependent` take out the rows the association reads and no others; amends D146.2 and D146.8 | [D4550](decisions/D4550.md) |
+| D4551 | inspect (26 Dec) | a model's own `Inspect` also writes its `Debug` and the texts of new, changed and partly read records | [D4551](decisions/D4551.md) |
+| D4552 | array columns (26 Dec) | an array column keeps its element's length and precision, in migrations and in the dump | [D4552](decisions/D4552.md) |
+| D4553 | fixtures (26 Dec) | every fixture load and clear is one transaction, or a savepoint of the open one | [D4553](decisions/D4553.md) |
+| D4830 | ranges (26 Dec) | an infinite end is no bound, with Rails' SQL; a range that can hold nothing stays `1=0` | [D4830](decisions/D4830.md) |
+| D4831 | PostgreSQL ranges (26 Dec) | a blank string is an error to parse, and `None` for a nullable column | [D4831](decisions/D4831.md) |
+| D4832 | callbacks (26 Dec) | a write returns what its callbacks wrote to the row; association creates of a model with callbacks are one transaction | [D4832](decisions/D4832.md) |
+| D4833 | filters (26 Dec) | every model's `Debug` follows the filters; errors, events and keys show no secret; amends D254 | [D4833](decisions/D4833.md) |
+| D4834 | delete of a through (26 Dec) | `delete` runs the remove callbacks for the record given; `delete_all` differs from Rails in nothing | [D4834](decisions/D4834.md) |
+| D4835 | partial inserts (26 Dec) | not built: the stored row would be the same | [D4835](decisions/D4835.md) |
+| D4836 | wire formats (26 Dec) | MessagePack keeps loaded relations, YAML keeps changes and new records | [D4836](decisions/D4836.md) |
+| D4837 | built records (26 Dec) | `owner` of a built row and in its validations | [D4837](decisions/D4837.md) |
+| D4838 | migrations (26 Dec) | equal names are refused; `remove_constraint`; a sequence by name | [D4838](decisions/D4838.md) |
+| D4839 | untyped NULL (26 Dec) | written as text in raw conditions and fixture sets | [D4839](decisions/D4839.md) |
 | D4250 | dirty tracking (26 Dec) | in-place edits (4 rows of dirty_test, was na(R09) by D3607) and the row read with a column list (was compile-fail) are ports, over `Tracked` and `select_partial` | [D4250](decisions/D4250.md) |
 | D4251 | conformance rows (26 Dec) | corrects rows of D163, D262, D392, D395, D3611 and D3631: six exempt rows are ports, three ports check the real behaviour, two gaps are open again | [D4251](decisions/D4251.md) |
+| D4840 | `pluck` and `includes` (26 Dec) | `pluck` and `pick` join the includes as Rails does; `select` and `preload` do not | [D4840](decisions/D4840.md) |
+| D4841 | STI base class (26 Dec) | `sti(.., base = Self)`; a signed id names the base class | [D4841](decisions/D4841.md) |
+| D4842 | stored ciphertext (26 Dec) | `ciphertext_for` of an unchanged value is the stored text; `IgnoreCase::read` of a clear column | [D4842](decisions/D4842.md) |
+| D4843 | conformance rows (26 Dec) | four rows are `compile-fail` again, one is `na(R17)` | [D4843](decisions/D4843.md) |
+| D4844 | building from an unsaved owner (26 Dec) | `built-record-inverse` stays a gap: an unsaved record has no association to build from; `Graph` holds both | [D4844](decisions/D4844.md) |
+| D4845 | ambient state the ORM keeps (26 Dec) | six task-local or thread-local declarations are allowed by file; none holds a connection | [D4845](decisions/D4845.md) |
+| D4846 | the scope of the running task (27 Dec) | a thread-local slot swapped for each poll, in place of tokio's task-local | [D4846](decisions/D4846.md) |
+| D4847 | PostgreSQL value types in JSON, and what fits a column (27 Dec) | text forms, an interval as ISO 8601 and not Rails' whole seconds; `check_schema` accepts what is written and read back | [D4847](decisions/D4847.md) |

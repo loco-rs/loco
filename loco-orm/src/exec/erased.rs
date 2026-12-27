@@ -16,8 +16,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
-use tokio::task::futures::TaskLocalFuture;
-
 use super::TxRef;
 use super::{sealed, Db, Deferred, DeletingRows, Dialect, Executor, Hooks, Isolation, Savepoint};
 use crate::ast::{AssociationUse, Statement};
@@ -172,8 +170,8 @@ dyn_exec!(for [Erased<'_>, Current]; {
     sync __defer dyn_defer(deferred: Deferred) -> Result<()>;
     sync __deleting dyn_deleting() -> Option<&DeletingRows>;
     sync __destroyed dyn_destroyed() -> Option<&DeletingRows>;
-    sync __later dyn_later(key: String, columns: Vec<&'static str>, statement: Statement) -> bool;
-    sync __take_later dyn_take_later(key: &str) -> Option<Vec<&'static str>>;
+    sync __later dyn_later(key: String, columns: Vec<&'static str>, own: bool, statement: Statement) -> bool;
+    sync __take_later dyn_take_later(key: &str, for_good: bool) -> Option<Vec<&'static str>>;
     sync __in_transaction dyn_in_transaction() -> bool;
     sync __cache dyn_cache() -> Option<super::cache::CacheHandle>;
     sync transaction_uuid dyn_transaction_uuid() -> Option<String>;
@@ -202,7 +200,7 @@ thread_local! {
     static SOURCE: Cell<Option<&'static Location<'static>>> = const { Cell::new(None) };
 }
 
-/// Set once a statement hook is registered anywhere: until then no terminal tracks its call
+/// Set once a statement hook is registered anywhere, or a deprecated association used: until then no terminal tracks its call
 /// site, which keeps the cost of this to one load and one branch.
 static LISTENING: AtomicBool = AtomicBool::new(false);
 
@@ -213,8 +211,8 @@ pub fn __listening() -> bool {
     LISTENING.load(Ordering::Relaxed)
 }
 
-/// A statement hook was registered.
-pub(super) fn track_sources() {
+/// A statement hook was registered, or a deprecated association is about to be used.
+pub fn track_sources() {
     LISTENING.store(true, Ordering::Relaxed);
 }
 
@@ -257,12 +255,15 @@ impl<F: Future> Future for Sourced<F> {
 )]
 #[inline(always)]
 pub fn __source<F: Future>(at: &'static Location<'static>, fut: F) -> Sourced<F> {
-    let at = if LISTENING.load(Ordering::Relaxed) {
-        Some(reported_source(at))
-    } else {
-        None
-    };
-    Sourced { fut, at }
+    Sourced {
+        fut,
+        at: tracked(at),
+    }
+}
+
+/// The call site to track: none until something listens.
+fn tracked(at: &'static Location<'static>) -> Option<&'static Location<'static>> {
+    __listening().then(|| reported_source(at))
 }
 
 /// A terminal the ORM calls on the program's behalf (`find_or_create_by` reading first) reports
@@ -383,7 +384,25 @@ impl<C: FnOnce() -> T, T: Future, K: RunKind> Run<Lazy<C>, K> {
     #[doc(hidden)]
     #[track_caller]
     pub const fn __lazy(start: C) -> Self {
-        Self(Lazy(start), Unawaited::new(K::WRITES), PhantomData)
+        Self(
+            Lazy { start, at: None },
+            Unawaited::new(K::WRITES),
+            PhantomData,
+        )
+    }
+
+    /// [`__lazy`](Self::__lazy) for a terminal called at `at`, which its statements report.
+    #[doc(hidden)]
+    #[track_caller]
+    pub const fn __terminal(at: &'static Location<'static>, start: C) -> Self {
+        Self(
+            Lazy {
+                start,
+                at: Some(at),
+            },
+            Unawaited::new(K::WRITES),
+            PhantomData,
+        )
     }
 }
 
@@ -421,13 +440,19 @@ impl<F: IntoFuture, K> IntoFuture for Run<F, K> {
 
 /// A [`Run`] body built when awaited.
 #[doc(hidden)]
-pub struct Lazy<C>(C);
+pub struct Lazy<C> {
+    start: C,
+    at: Option<&'static Location<'static>>,
+}
 
 impl<C: FnOnce() -> T, T: Future> IntoFuture for Lazy<C> {
     type Output = T::Output;
-    type IntoFuture = T;
-    fn into_future(self) -> T {
-        (self.0)()
+    type IntoFuture = Sourced<T>;
+    fn into_future(self) -> Sourced<T> {
+        Sourced {
+            fut: (self.start)(),
+            at: self.at.and_then(tracked),
+        }
     }
 }
 
@@ -437,7 +462,7 @@ pub struct On<F>(F, Slotted);
 
 impl<F: IntoFuture> IntoFuture for On<F> {
     type Output = F::Output;
-    type IntoFuture = TaskLocalFuture<super::TaskScope, F::IntoFuture>;
+    type IntoFuture = super::scoped::Scoped<F::IntoFuture>;
     fn into_future(self) -> Self::IntoFuture {
         super::on_scope((self.1).0, self.0.into_future())
     }

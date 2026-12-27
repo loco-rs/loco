@@ -218,7 +218,7 @@ impl Generator<'_> {
             }
         };
         // Spanned at the name for the reason `structure` gives.
-        let item = quote_spanned!(changes.span()=> struct #changes<T>(#p::Changes<#model, T>););
+        let item = quote_spanned!(changes.span()=> struct #changes<__T>(#p::Changes<#model, __T>););
         quote! {
             /// The changeset of this model: one setter per column.
             #[allow(dead_code)]
@@ -362,7 +362,7 @@ impl Generator<'_> {
 
         // Rails `reload` on a strict row: only for a model with a key (a keyless one has no row to read again).
         // Only a relation that goes through another can be named there.
-        let related_through = self.relations.iter().any(|r| r.goes_through()).then(|| quote! {
+        let related_through = self.relations.iter().any(super::relation_parse::RelationDecl::goes_through).then(|| quote! {
                 /// [`Self::related`] of a `through` relation.
                 #[inline]
                 pub fn related_through<R>(
@@ -395,6 +395,31 @@ impl Generator<'_> {
                     #[track_caller]
                     pub fn reload(&self) -> #run {
                         #p::Strict(&self.model, <#kept>::__reloaded).reload()
+                    }
+                }
+            }
+        });
+        let wire = self.wire.then(|| {
+            quote! {
+                impl #p::WireRow for #model {
+                    type Model = Self;
+                    type Loads = ();
+                    fn __parts(&self) -> (&Self, ()) {
+                        (self, ())
+                    }
+                    fn __join(model: Self, _values: ()) -> Self {
+                        model
+                    }
+                }
+
+                impl<L: #p::LoadSet<#model>> #p::WireRow for #loaded<L> {
+                    type Model = #model;
+                    type Loads = L;
+                    fn __parts(&self) -> (&#model, <L as #p::LoadSet<#model>>::Values) {
+                        (&self.model, ::core::clone::Clone::clone(&self.values))
+                    }
+                    fn __join(model: #model, values: <L as #p::LoadSet<#model>>::Values) -> Self {
+                        Self { model, values }
                     }
                 }
             }
@@ -446,6 +471,8 @@ impl Generator<'_> {
                     &self.model
                 }
             }
+
+            #wire
 
             impl<L: #p::LoadSet<#model>> #p::LazyReads for #loaded<L> {
                 type Model = #model;
@@ -539,11 +566,11 @@ impl Generator<'_> {
                 /// a strict-loading record's query fails with `Error::StrictLoading` and sends
                 /// nothing.
                 #[inline]
-                pub fn related<R>(&self, relation: R) -> <<L as #p::LoadSet<#model>>::Mode as #p::StrictMode>::Rows<R>
+                pub fn related<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::RowsOf<R, <L as #p::LoadSet<#model>>::Mode>
                 where
                     R: #p::Relation<Source = #model>,
                 {
-                    #p::related_of::<<L as #p::LoadSet<#model>>::Mode, _, _>(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
+                    <R::Card as #p::Cardinality>::rows_of::<R, <L as #p::LoadSet<#model>>::Mode>(#p::related_of::<<L as #p::LoadSet<#model>>::Mode, _, _>(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values)))
                 }
 
                 /// The writer proxy of an association (`Record::assoc`). On a strict-loading record
@@ -561,11 +588,11 @@ impl Generator<'_> {
 
                 /// [`Self::related`] without the target's default scope.
                 #[inline]
-                pub fn related_unscoped<R>(&self, relation: R) -> <<L as #p::LoadSet<#model>>::Mode as #p::StrictMode>::Rows<R>
+                pub fn related_unscoped<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::RowsOf<R, <L as #p::LoadSet<#model>>::Mode>
                 where
                     R: #p::Relation<Source = #model>,
                 {
-                    #p::related_unscoped_of::<<L as #p::LoadSet<#model>>::Mode, _, _>(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
+                    <R::Card as #p::Cardinality>::rows_of::<R, <L as #p::LoadSet<#model>>::Mode>(#p::related_unscoped_of::<<L as #p::LoadSet<#model>>::Mode, _, _>(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values)))
                 }
 
                 #related_through

@@ -1049,6 +1049,11 @@ fn names_in_sql_text_are_quoted() {
             "table names the server quoted itself (`regclass`)",
         ),
         (
+            "fixtures/folder.rs",
+            1,
+            "a column's type, which the server quoted itself (`format_type`)",
+        ),
+        (
             "integrity.rs",
             1,
             "quoted in the named arguments below the text",

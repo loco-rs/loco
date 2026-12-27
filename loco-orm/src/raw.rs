@@ -9,14 +9,15 @@
 
 pub mod quoting;
 
-use std::fmt::Write as _;
+use std::fmt::{self, Write as _};
 use std::marker::PhantomData;
 
 use crate::ast::Statement;
 use crate::driver::Row;
-use crate::error::{Error, Result};
-use crate::exec::{Executor, Primary};
+use crate::error::{Asked, Error, Result};
+use crate::exec::{Executor, Primary, Unsent};
 use crate::model::Model;
+use crate::names::{last, Names, MISSING};
 use crate::types::{decode_nullable, decode_required, Bind, SqlType};
 
 fn raw_label(name: Option<&'static str>) -> Option<&'static crate::ast::Label> {
@@ -67,12 +68,20 @@ macro_rules! binders {
 }
 
 /// A raw statement that returns no rows; built by [`execute`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct RawExecute {
     sql: String,
     binds: Vec<Bind>,
     portable: bool,
     name: Option<&'static str>,
+}
+
+impl fmt::Debug for RawExecute {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("RawExecute")
+            .field(&Unsent(&self.sql, &self.binds))
+            .finish()
+    }
 }
 
 /// Start a raw statement that returns no rows: `raw::execute(text).bind(v).run().on(&db)`.
@@ -179,8 +188,8 @@ pub fn portable_sql(text: &str, dialect: crate::error::Dialect) -> String {
     out
 }
 
-/// What [`query`] can read a row into: a model (its columns, in declaration order)
-/// or a tuple of column values, by position.
+/// What [`query`] can read a row into: a model or a `#[derive(Row)]` struct, whose columns are found
+/// by name, or a tuple of column values, by position.
 #[doc(hidden)]
 pub trait FromRow: Sized + Send + 'static {
     /// Named in `Error::NotFound` and `Error::MultipleRows`.
@@ -188,49 +197,90 @@ pub trait FromRow: Sized + Send + 'static {
     /// Whether reading a row runs the application's callbacks.
     #[doc(hidden)]
     const HOOKED: bool = false;
+    /// Whether the columns are found by name ([`FromRow::__places`]) and not read as they come.
     #[doc(hidden)]
-    fn __from_raw(row: &Row) -> Result<Self>;
+    const NAMED: bool = false;
+    /// How many columns a type read by position takes.
+    #[doc(hidden)]
+    const WIDTH: usize = 0;
+    /// Where the columns of this type stand among `names`, in the order `__from_raw` reads them.
+    #[doc(hidden)]
+    fn __places(names: &[String]) -> Result<Vec<usize>> {
+        // By position: the last columns, after those of a model.
+        Ok((0..Self::WIDTH)
+            .map(|i| {
+                (names.len() + i)
+                    .checked_sub(Self::WIDTH)
+                    .unwrap_or(MISSING)
+            })
+            .collect())
+    }
+    /// Read the columns that stand from `start` on.
+    #[doc(hidden)]
+    fn __from_raw(row: &Row, start: usize) -> Result<Self>;
 }
 
 impl<M: Model> FromRow for M {
     const NAME: &'static str = M::NAME;
     const HOOKED: bool = <M as Model>::HOOKED;
-    fn __from_raw(row: &Row) -> Result<Self> {
-        M::__found(row, 0)
+    const NAMED: bool = true;
+    fn __places(names: &[String]) -> Result<Vec<usize>> {
+        Ok(M::COLUMNS.iter().map(|c| last(names, c.name)).collect())
+    }
+    fn __from_raw(row: &Row, start: usize) -> Result<Self> {
+        M::__found(row, start)
     }
 }
 
-/// A model followed by extra columns (Rails' virtual attributes): `SELECT firms.*,
-/// AVG(accounts.credit_limit) AS avg` read as the model's columns, then the extra values by
-/// position. `raw::query::<WithValues<Firm, (f64,)>>(text)`.
+/// A model and extra columns beside it (Rails' virtual attributes): `SELECT firms.*,
+/// AVG(accounts.credit_limit) AS avg`. The model's columns are found by name. The extra values are
+/// a tuple, which takes the last columns of the statement, or a `#[derive(Row)]` struct, whose
+/// columns are found by name too. `raw::query::<WithValues<Firm, (f64,)>>(text)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WithValues<M, V> {
-    /// The row's model columns, which must come first, in the model's declaration order.
+    /// The model.
     pub model: M,
-    /// The columns after them, as a tuple of 1 to 4 values (`T`, or `Option<T>` for NULL).
+    /// The extra values: a tuple of 1 to 8 (`T`, or `Option<T>` for NULL), or a `#[derive(Row)]`
+    /// struct.
     pub values: V,
 }
 
-macro_rules! with_values_from_row {
-    ($($t:ident $i:tt),+) => {
-        impl<M: Model, $($t: RawValue),+> FromRow for WithValues<M, ($($t,)+)> {
-            const NAME: &'static str = M::NAME;
-            const HOOKED: bool = <M as Model>::HOOKED;
-            fn __from_raw(row: &Row) -> Result<Self> {
-                let start = M::COLUMNS.len();
-                Ok(Self {
-                    model: M::__found(row, 0)?,
-                    values: ($($t::__read(row, start + $i)?,)+),
-                })
-            }
-        }
-    };
-}
+/// What can stand beside the model in [`WithValues`]: a tuple or a `#[derive(Row)]` struct.
+#[doc(hidden)]
+pub trait ExtraValues: FromRow {}
 
-with_values_from_row!(A 0);
-with_values_from_row!(A 0, B 1);
-with_values_from_row!(A 0, B 1, C 2);
-with_values_from_row!(A 0, B 1, C 2, D 3);
+impl<M: Model, V: ExtraValues> FromRow for WithValues<M, V> {
+    const NAME: &'static str = M::NAME;
+    const HOOKED: bool = <M as Model>::HOOKED;
+    const NAMED: bool = true;
+    fn __places(names: &[String]) -> Result<Vec<usize>> {
+        let mut places = <M as FromRow>::__places(names)?;
+        let extra = V::__places(names)?;
+        // `SELECT 1, firms.*`: the last column is one of the model's, not an extra value.
+        if !V::NAMED
+            && let Some(name) = extra
+                .iter()
+                .filter(|place| places.contains(place))
+                .find_map(|place| names.get(*place))
+        {
+            return Err(Error::Configuration(format!(
+                "`WithValues<{}, _>` reads the last {} column(s) of the statement as extra values, \
+                 and `{name}` among them is a column of the model: select the extra values after the \
+                 model's columns, or read them into a `#[derive(Row)]` struct",
+                M::NAME,
+                V::WIDTH,
+            )));
+        }
+        places.extend(extra);
+        Ok(places)
+    }
+    fn __from_raw(row: &Row, start: usize) -> Result<Self> {
+        Ok(Self {
+            model: M::__found(row, start)?,
+            values: V::__from_raw(row, start + M::COLUMNS.len())?,
+        })
+    }
+}
 
 /// One value of a raw row: `T` for a column that is never NULL, `Option<T>` otherwise.
 #[doc(hidden)]
@@ -261,19 +311,24 @@ impl<T: SqlType> RawValue for Option<T> {
     }
 }
 
-/// Read the column called `name` of a raw row (what `#[derive(Row)]` expands to): `T` for a
-/// column that is never NULL, `Option<T>` otherwise. A statement without that column is a
-/// `Decode` error naming it. The first column of that name wins.
+/// Read the column called `name`, which stands at `index`, of a raw row (what `#[derive(Row)]`
+/// expands to): `T` for a column that is never NULL, `Option<T>` otherwise. A statement without
+/// that column is a `Decode` error naming it.
 #[doc(hidden)]
-pub fn read_named<T: RawValue>(row: &Row, row_name: &'static str, name: &'static str) -> Result<T> {
-    match row.index_of(name) {
-        Some(index) => T::__read(row, index).map_err(|e| e.in_column(row_name, name)),
-        None => Err(Error::Decode {
-            model: row_name,
-            column: name.to_owned(),
-            message: "the statement returned no column of that name".to_owned(),
-        }),
-    }
+pub fn read_named<T: RawValue>(
+    row: &Row,
+    index: usize,
+    row_name: &'static str,
+    name: &'static str,
+) -> Result<T> {
+    T::__read(row, index).map_err(|e| e.in_column(row_name, name))
+}
+
+/// Where each of `columns` stands among `names` (what `#[derive(Row)]` expands to).
+#[doc(hidden)]
+#[must_use]
+pub fn places(names: &[String], columns: &[&str]) -> Vec<usize> {
+    columns.iter().map(|column| last(names, column)).collect()
 }
 
 /// How a decode error names a position of a raw row.
@@ -283,10 +338,13 @@ macro_rules! tuple_from_row {
     ($($t:ident $i:tt),+) => {
         impl<$($t: RawValue),+> FromRow for ($($t,)+) {
             const NAME: &'static str = "row";
-            fn __from_raw(row: &Row) -> Result<Self> {
-                Ok(($($t::__read(row, $i)?,)+))
+            const WIDTH: usize = [$($i),+].len();
+            fn __from_raw(row: &Row, start: usize) -> Result<Self> {
+                Ok(($($t::__read(row, start + $i)?,)+))
             }
         }
+
+        impl<$($t: RawValue),+> ExtraValues for ($($t,)+) {}
     };
 }
 
@@ -307,8 +365,15 @@ pub struct RawQuery<T> {
     _row: PhantomData<fn() -> T>,
 }
 
-/// Start a raw statement whose rows are read, by position, into `T`: a model or a
-/// tuple of column values (`(i64,)` for a single column).
+/// Start a raw statement whose rows are read into `T`: a model or a `#[derive(Row)]` struct, whose
+/// columns are found by name, or a tuple of column values by position (`(i64,)` for a single
+/// column).
+///
+/// By name as Rails' `find_by_sql` does it: the order of the columns and other columns beside them do
+/// not matter, a column of the struct the statement did not return is an [`Error::Decode`] that names
+/// it, and of two columns with one name (`SELECT * FROM posts JOIN comments ..`) the last is read:
+/// select `posts.*`, or `comments.*, posts.*`, for a `Post`.
+///
 /// `raw::query::<(String, i64)>(text).bind(v).all().on(&db)`.
 #[must_use]
 pub fn query<T: FromRow>(text: &str) -> RawQuery<T> {
@@ -330,12 +395,15 @@ impl<T: FromRow> RawQuery<T> {
             self.sql = portable_sql(&self.sql, db.dialect());
         }
         let statement = Statement::raw(self.sql, self.binds);
+        let names = Names::raw::<T>();
         if T::HOOKED {
             // A callback is the application's code: it runs once the statement is over.
             let rows = db.__fetch(statement).await?;
-            return rows.into_iter().map(|row| T::__from_raw(&row)).collect();
+            let rows = names.rows(rows)?;
+            return rows.iter().map(|row| T::__from_raw(row, 0)).collect();
         }
-        crate::exec::receive::records(statement, None, db, |row| T::__from_raw(&row)).await
+        crate::exec::receive::records(statement, None, names, db, |row| T::__from_raw(&row, 0))
+            .await
     }
 
     /// The first row the statement returns. The text is sent as written: no `LIMIT`
@@ -356,7 +424,10 @@ impl<T: FromRow> RawQuery<T> {
         match rows.len() {
             1 => rows.pop().ok_or(Error::not_found(T::NAME)),
             0 => Err(Error::not_found(T::NAME)),
-            _ => Err(Error::MultipleRows { model: T::NAME }),
+            _ => Err(Error::MultipleRows {
+                model: T::NAME,
+                query: Asked::default(),
+            }),
         }
     }
 }
@@ -391,6 +462,8 @@ pub enum CastType {
     DateTime,
     /// Read as a float (Rails `Type::Float`); `0.0` when it does not parse.
     Float,
+    /// A PostgreSQL enum type (Rails `OID::Enum`): the label, unchanged.
+    Enum,
     /// The value, unchanged.
     Identity,
 }
@@ -406,7 +479,7 @@ impl CastType {
             Cast::Text(t) => t.clone(),
         };
         match self {
-            Self::Identity | Self::Date | Self::DateTime => value.clone(),
+            Self::Identity | Self::Date | Self::DateTime | Self::Enum => value.clone(),
             // Ruby's `to_i`: an optional sign and the leading digits (`"1.1"` is 1, `"1-2"` is 1,
             // `"abc"` is 0).
             Self::Integer | Self::Sqlite3Integer => {
@@ -429,21 +502,49 @@ impl CastType {
 /// (`ActiveRecord::Result`): built by [`select_all`] or by hand with [`ResultSet::new`].
 ///
 /// A statement that returns no row has no columns here (the driver reads the names off a row).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct ResultSet {
     columns: Vec<String>,
     rows: Vec<Vec<Cast>>,
     types: Vec<Option<CastType>>,
     /// The driver's declared type of each column (`INTEGER`, `DATE`, ..), empty when the result was built by hand.
     declared: Vec<String>,
+    /// Whether the driver says each column is of an enum type; empty as `declared` is.
+    enums: Vec<bool>,
     affected_rows: Option<usize>,
+}
+
+impl fmt::Debug for ResultSet {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let row = |row: &Vec<Cast>| -> Vec<String> {
+            (self.columns.iter().zip(row))
+                .map(|(name, value)| format!("{:?}", crate::filter::Named(name, value)))
+                .collect()
+        };
+        f.debug_struct("ResultSet")
+            .field("columns", &self.columns)
+            .field("rows", &self.rows.iter().map(row).collect::<Vec<_>>())
+            .finish_non_exhaustive()
+    }
 }
 
 /// One row of a [`ResultSet`] as Rails' row hash: column name to value, in column order.
 /// When two columns share a name the later value wins and the key keeps its first place.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct ResultRow {
     cells: Vec<(String, Cast)>,
+}
+
+impl fmt::Debug for ResultRow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let shown = |(name, value): &(String, Cast)| {
+            (
+                name.clone(),
+                format!("{:?}", crate::filter::Named(name, value)),
+            )
+        };
+        f.debug_map().entries(self.cells.iter().map(shown)).finish()
+    }
 }
 
 impl ResultRow {
@@ -492,6 +593,7 @@ impl ResultSet {
             rows,
             types,
             declared: Vec::new(),
+            enums: Vec::new(),
             affected_rows: None,
         }
     }
@@ -562,6 +664,9 @@ impl ResultSet {
     /// [`declared_type`](Self::declared_type) by position (Rails `result.column_types[0]`).
     #[must_use]
     pub fn declared_type_at(&self, at: usize) -> Option<CastType> {
+        if self.enums.get(at) == Some(&true) {
+            return Some(CastType::Enum);
+        }
         let declared = self.declared.get(at)?.to_ascii_uppercase();
         // `datetime(6)` is a `DATETIME` with a precision.
         match declared.split('(').next().unwrap_or_default().trim() {
@@ -775,6 +880,10 @@ impl SelectAll {
             .first()
             .map(super::driver::Row::column_type_names)
             .unwrap_or_default();
+        let enums = rows
+            .first()
+            .map(super::driver::Row::enum_columns)
+            .unwrap_or_default();
         if db.dialect() == crate::error::Dialect::Postgres {
             reload_unrecognized_types(db, &declared).await?;
         }
@@ -792,6 +901,7 @@ impl SelectAll {
             rows,
             types: Vec::new(),
             declared,
+            enums,
             affected_rows: None,
         })
     }
@@ -834,7 +944,8 @@ fn cast_value(row: &Row, i: usize) -> Cast {
     }
 }
 
-/// The tail of [`cast_value`]: a date, time, timestamp or JSON value, else NULL.
+/// The tail of [`cast_value`]: a boolean, decimal, date, time, timestamp or JSON value as text,
+/// else NULL.
 fn cast_temporal(row: &Row, i: usize) -> Cast {
     if let Ok(Some(v)) = row.get_date(i) {
         // A date, time or timestamp column the server does not send as
@@ -844,6 +955,12 @@ fn cast_temporal(row: &Row, i: usize) -> Cast {
         Cast::Text(v.format("%Y-%m-%d %H:%M:%S%.f").to_string())
     } else if let Ok(Some(v)) = row.get_time(i) {
         Cast::Text(v.format("%H:%M:%S%.f").to_string())
+    } else if let Ok(Some(v)) = row.get_timestamp(i) {
+        Cast::Text(v.format("%Y-%m-%d %H:%M:%S%.f+00").to_string())
+    } else if let Ok(Some(v)) = row.get_bool(i) {
+        Cast::Text(v.to_string())
+    } else if let Ok(Some(v)) = row.get_decimal(i) {
+        Cast::Text(v.to_string())
     } else if let Ok(Some(v)) = row.get_json(i) {
         Cast::Text(v.to_string())
     } else {
@@ -892,10 +1009,18 @@ async fn probe_columns<E: Executor>(db: &E, text: &str, binds: &[Bind]) -> Resul
 /// keeps its columns even when it returns no row; a write has no columns and carries
 /// [`ResultSet::affected_rows`]; a write with `RETURNING` carries the returned rows too.
 /// Built by [`exec_query`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ExecQuery {
     sql: String,
     binds: Vec<Bind>,
+}
+
+impl fmt::Debug for ExecQuery {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ExecQuery")
+            .field(&Unsent(&self.sql, &self.binds))
+            .finish()
+    }
 }
 
 /// Start `exec_query`: `raw::exec_query("UPDATE t SET a = ?").bind(1_i64).run().on(&db)`.
@@ -947,7 +1072,7 @@ impl ExecQuery {
 
 /// An `INSERT` that answers with the new row's id (`exec_insert` / `insert` / `create`);
 /// built by [`insert`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct RawInsert {
     sql: String,
     binds: Vec<Bind>,
@@ -958,6 +1083,14 @@ pub struct RawInsert {
     id_bind: Option<Bind>,
     name: Option<&'static str>,
     discover_key: bool,
+}
+
+impl fmt::Debug for RawInsert {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("RawInsert")
+            .field(&Unsent(&self.sql, &self.binds))
+            .finish()
+    }
 }
 
 /// Start a raw `INSERT`:
@@ -1177,7 +1310,9 @@ pub enum InsertValue {
 }
 
 impl InsertValue {
-    /// A bound value.
+    /// A bound value, sent with the type it has in Rust: PostgreSQL refuses a text for an integer column. An untyped
+    /// `'1'`, which takes the type of the column, is a [`literal`](Self::literal);
+    /// [`quote_string`](quoting::quote_string) escapes one.
     #[must_use]
     pub fn bound<V: crate::types::IntoBind>(value: V) -> Self {
         Self::Bound(value.into_bind())
@@ -1199,12 +1334,28 @@ impl InsertValue {
 /// `INSERT INTO t (cols) VALUES (..), (..)` where a value may be SQL text written unescaped
 /// (Rails `create_values_list([[1, Arel.sql("DEFAULT")]])`); built by [`insert_values`].
 /// The typed `insert_all` binds every value of its column type; this is the escape hatch.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct RawInsertValues {
     table: String,
     columns: Vec<String>,
     rows: Vec<Vec<InsertValue>>,
     select: Option<String>,
+}
+
+impl fmt::Debug for RawInsertValues {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let row = |row: &Vec<InsertValue>| -> Vec<String> {
+            (self.columns.iter().zip(row))
+                .map(|(name, value)| format!("{:?}", crate::filter::Named(name, value)))
+                .collect()
+        };
+        f.debug_struct("RawInsertValues")
+            .field("table", &self.table)
+            .field("columns", &self.columns)
+            .field("rows", &self.rows.iter().map(row).collect::<Vec<_>>())
+            .field("select", &self.select)
+            .finish()
+    }
 }
 
 /// Start a raw `INSERT .. VALUES` into `table`:
@@ -1735,7 +1886,7 @@ impl RawCond {
 
 /// A raw SQL fragment usable as a condition (Rails `where("a = ?", v)`); built by [`condition`].
 /// Each `?` outside a quoted string takes the next bound value.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct RawCond {
     text: String,
     /// What each positional `?` takes, in order: one value, or a list (`IN (?)`).
@@ -1746,7 +1897,16 @@ pub struct RawCond {
     named: Vec<(String, Piece)>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+impl fmt::Debug for RawCond {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (text, binds) = self.clone().expand(", ");
+        f.debug_tuple("RawCond")
+            .field(&Unsent(&text, &binds))
+            .finish()
+    }
+}
+
+#[derive(Clone, PartialEq)]
 enum Piece {
     One(Bind),
     List(Vec<Bind>),
@@ -1912,8 +2072,16 @@ fn bound_named(
 }
 
 /// One item of [`RawCond::bind_items`]: a value, or a raw condition with its own binds.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ListItem(String, Vec<Bind>);
+
+impl fmt::Debug for ListItem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ListItem")
+            .field(&Unsent(&self.0, &self.1))
+            .finish()
+    }
+}
 
 impl<T: SqlType> From<T> for ListItem {
     fn from(value: T) -> Self {
@@ -1966,8 +2134,8 @@ impl RawCond {
     /// Bind the next `?` to NULL (Rails `where("a = ?", nil)`, written `NULL`).
     #[must_use]
     pub fn bind_null(mut self) -> Self {
-        self.pieces
-            .push(Piece::One(Bind::Null(crate::types::LogicalType::Text)));
+        // As text: a parameter needs a type, and nothing here says which.
+        self.pieces.push(Piece::Sql("NULL".to_owned()));
         self
     }
 
@@ -2027,10 +2195,8 @@ impl RawCond {
     /// Bind the marker `:name` to NULL.
     #[must_use]
     pub fn bind_named_null(mut self, name: &str) -> Self {
-        self.named.push((
-            name.to_owned(),
-            Piece::One(Bind::Null(crate::types::LogicalType::Text)),
-        ));
+        self.named
+            .push((name.to_owned(), Piece::Sql("NULL".to_owned())));
         self
     }
 

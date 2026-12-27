@@ -62,7 +62,11 @@ pub use webhooks::*;
 #[cfg(feature = "auth")]
 pub(crate) use production::session_secret_problem;
 pub(crate) use production::{problems, refuse_unsafe, DevelopmentSecrets};
+#[cfg(loco_db)]
+pub(crate) use sources::key_text;
 pub(crate) use sources::{redact, Sources};
+#[cfg(loco_db)]
+pub(crate) use strict::misspelled;
 
 use crate::{environment::Environment, scheduler, Error, Result};
 
@@ -183,7 +187,7 @@ impl Config {
     ///     page_size: u64,
     /// }
     ///
-    /// let settings: Settings = ctx.config.settings()?;
+    /// let settings: Settings = config.settings()?;
     /// ```
     ///
     /// # Errors
@@ -191,6 +195,11 @@ impl Config {
     /// When the block does not deserialize into `T`. The error does not quote
     /// a value that came from an environment variable or a credential.
     pub fn settings<T: serde::de::DeserializeOwned>(&self) -> Result<T> {
+        Ok(self.read_settings()?)
+    }
+
+    /// [`Self::settings`] with the error as it is, without a backtrace.
+    pub(crate) fn read_settings<T: serde::de::DeserializeOwned>(&self) -> serde_json::Result<T> {
         let empty = serde_json::Value::Object(serde_json::Map::new());
         let raw = self.settings.as_ref().unwrap_or(&empty);
         T::deserialize(raw).or_else(|err| self.settings_from_variables(raw, err))
@@ -203,14 +212,13 @@ impl Config {
         &self,
         raw: &serde_json::Value,
         err: serde_json::Error,
-    ) -> Result<T> {
+    ) -> serde_json::Result<T> {
         let base = ["settings".to_string()];
         if !self.sources.touches(&base) {
-            return Err(err.into());
+            return Err(err);
         }
         let raw = serde_yaml::to_value(raw).map_err(|_| err)?;
-        strict::decode(&raw, &base, &self.sources, false)
-            .map_err(|problem| Error::JSON(serde::de::Error::custom(problem)))
+        strict::decode(&raw, &base, &self.sources, false).map_err(serde::de::Error::custom)
     }
 
     /// Creates a new configuration instance based on the specified environment.
@@ -440,7 +448,7 @@ impl Config {
     /// it into a [`serde_yaml::Value`].
     ///
     /// Templating uses the YAML-safe `<%= ... %>` delimiters (see
-    /// [`template`]); Tera's native `{{ ... }}` still works but is deprecated.
+    /// [`template`]). Tera's native `{{ ... }}` is deprecated, and removed in 3.0.
     ///
     /// # Errors
     /// Returns an error naming `path` when the file cannot be read, rendered,

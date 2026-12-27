@@ -60,10 +60,17 @@ pub fn generate(
     };
     let protected = crate::has_authentication(rrgen);
     if auth && !protected {
+        // `generate authentication` refuses an app that has users of its own.
         return Err(crate::Error::Message(
-            "this app has no sign-in to put the scaffold behind: run `cargo loco generate \
-             authentication` first, or pass `--no-auth` for one anyone can open"
-                .to_string(),
+            if crate::has_model(rrgen, "user", "users") {
+                "this app signs users in its own way, and a scaffold is put behind the sessions of \
+                 a new app: pass `--no-auth`, and draw the new routes where your own sign-in \
+                 protects them"
+            } else {
+                "this app has no sign-in to put the scaffold behind: run `cargo loco generate \
+                 authentication` first, or pass `--no-auth` for one anyone can open"
+            }
+            .to_string(),
         ));
     }
     let exports = frontend || flavor == Flavor::Inertia;
@@ -76,6 +83,11 @@ pub fn generate(
                 .to_string(),
         ));
     }
+    let missing = if exports {
+        crate::frontend::missing(&appinfo.working_dir, flavor != Flavor::Inertia)?
+    } else {
+        Vec::new()
+    };
     let mut gen_result = model::generate(rrgen, name, with_tz, fields, appinfo)?;
 
     let api_columns = column::columns_from_fields(fields)?;
@@ -106,6 +118,12 @@ pub fn generate(
         let res = render_template(rrgen, Path::new(template), &api_vars)?;
         gen_result.rrgen.extend(res.rrgen);
         gen_result.local_templates.extend(res.local_templates);
+    }
+    for file in missing {
+        files::write(&file.path, file.content)?;
+        gen_result.rrgen.push(crate::GenResult::Generated {
+            message: Some(file.message),
+        });
     }
     Ok(gen_result)
 }
@@ -746,6 +764,8 @@ fn build_api_context(
         "model_module": model_module,
         "pkg_name": appinfo.app_name,
         "with_tz": with_tz,
+        // Only the owner is set: there is nothing to read from what the client sends.
+        "params": if fields.iter().all(|f| f["owner"] == true) { "_params" } else { "params" },
         "auth": auth,
         "prelude_use": prelude_use,
         "fields": fields,

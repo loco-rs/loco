@@ -14,12 +14,15 @@
 mod callback_context;
 mod convert_sqlite_values;
 mod cut_short;
+mod dump;
 mod isolation;
 mod key_rotation;
 mod loco_1;
 mod mistakes;
 mod own_database;
+mod pg_types;
 mod pretty_backtrace;
+mod rights;
 mod schema_dump;
 mod send_futures;
 
@@ -29,7 +32,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use async_trait::async_trait;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use loco_orm::error::{Op, Violation};
+use loco_orm::error::Op;
 use loco_orm::migrate::{Change, MigrationState, Migrations, Schema};
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
@@ -591,7 +594,7 @@ async fn every_orm_error_maps_to_a_status() {
             "not_found",
         ),
         (
-            E::UniqueViolation(Violation::default()),
+            E::UniqueViolation(Box::default()),
             StatusCode::CONFLICT,
             "conflict",
         ),
@@ -636,6 +639,7 @@ async fn every_orm_error_maps_to_a_status() {
             E::PoolTimeout {
                 timeout: std::time::Duration::from_secs(1),
                 waited: std::time::Duration::from_secs(1),
+                pool: loco_orm::error::NamedPool::default(),
             },
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal_server_error",
@@ -681,7 +685,7 @@ async fn model_error_files_orm_errors_under_its_own_variants() {
         ModelError::EntityNotFound
     ));
     assert!(matches!(
-        ModelError::from(E::UniqueViolation(Violation::default())),
+        ModelError::from(E::UniqueViolation(Box::default())),
         ModelError::EntityAlreadyExists
     ));
     let mut errors = loco_orm::error::ValidationErrors::new();
@@ -1612,15 +1616,32 @@ async fn boot_test_loads_the_fixture_folder_and_finds_rows_by_label() {
     .await;
 }
 
+/// A port of ours, and on Linux the socket that keeps it while the door is closed: it never listens, so a
+/// connection is refused, and the kernel gives the port to nobody else.
+struct Port(u16, #[allow(dead_code)] Option<tokio::net::TcpSocket>);
+
+impl Port {
+    fn held() -> Self {
+        let socket = tokio::net::TcpSocket::new_v4().expect("a socket");
+        socket.set_reuseaddr(true).expect("an option");
+        socket
+            .bind("127.0.0.1:0".parse().expect("an address"))
+            .expect("bind");
+        let port = socket.local_addr().expect("an address").port();
+        // Elsewhere a second socket cannot use the port.
+        Self(port, cfg!(target_os = "linux").then_some(socket))
+    }
+}
+
 /// A port that leads to the PostgreSQL server until it is closed: the database, going down.
 struct Door {
-    port: u16,
+    port: Port,
     task: tokio::task::JoinHandle<()>,
 }
 
 impl Door {
     /// The door of `uri`'s server, and the URI that goes through it.
-    async fn open(uri: &str, port: u16) -> (Self, String) {
+    async fn open(uri: &str, port: Port) -> (Self, String) {
         let (login, tail) = uri.rsplit_once('@').expect("a login in the URI");
         let (server, database) = tail.split_once('/').expect("a database in the URI");
         let server = if server.contains(':') {
@@ -1628,10 +1649,9 @@ impl Door {
         } else {
             format!("{server}:5432")
         };
-        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port.0))
             .await
             .expect("bind");
-        let port = listener.local_addr().expect("an address").port();
         let task = tokio::spawn(async move {
             // Dropped with the task, which ends every connection.
             let mut open = tokio::task::JoinSet::new();
@@ -1644,11 +1664,11 @@ impl Door {
                 });
             }
         });
-        let through = format!("{login}@127.0.0.1:{port}/{database}");
+        let through = format!("{login}@127.0.0.1:{}/{database}", port.0);
         (Self { port, task }, through)
     }
 
-    async fn close(self) -> u16 {
+    async fn close(self) -> Port {
         self.task.abort();
         let _ = self.task.await;
         self.port
@@ -1664,7 +1684,7 @@ async fn a_database_that_is_down_fails_requests_at_once() {
         return;
     };
     let direct = test_db.uri.clone();
-    let (door, through) = Door::open(&direct, 0).await;
+    let (door, through) = Door::open(&direct, Port::held()).await;
     test_db.uri = through;
     let (ctx, server) = boot(&test_db).await;
     assert_eq!(
@@ -1705,7 +1725,7 @@ async fn an_app_starts_before_its_database() {
         return;
     };
     let direct = test_db.uri.clone();
-    let (door, through) = Door::open(&direct, 0).await;
+    let (door, through) = Door::open(&direct, Port::held()).await;
     let port = door.close().await;
     test_db.uri = through;
     let ((ctx, server), (door, _)) = tokio::join!(boot(&test_db), async {

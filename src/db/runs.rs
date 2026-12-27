@@ -64,10 +64,9 @@ impl std::fmt::Display for MigrationFailed {
                 "migration {version} {name} failed, and nothing of it was kept: {source}"
             )
         };
-        match &self.hint {
-            Some(hint) => result.and_then(|()| write!(f, ". {hint}")),
-            None => result,
-        }
+        self.hint
+            .as_ref()
+            .map_or(result, |hint| result.and_then(|()| write!(f, ". {hint}")))
     }
 }
 
@@ -136,7 +135,7 @@ impl Failure {
 }
 
 /// A migrator whose failures come back as [`MigrationFailed`] and are remembered.
-pub(crate) struct Runs<'a> {
+pub struct Runs<'a> {
     db: &'a Db,
     pub migrator: Migrator<'a>,
     failed: Arc<Mutex<Option<(Failure, String)>>>,
@@ -246,7 +245,7 @@ impl<'a> Runs<'a> {
 ///
 /// Right after a migration failed and was undone, no number is refused: the last applied
 /// migration is then the one before it, which is hardly the one meant.
-pub(crate) async fn rollback(hooks: AnyApp, db: &Db, steps: Option<u32>) -> Result<()> {
+pub async fn rollback(hooks: AnyApp, db: &Db, steps: Option<u32>) -> Result<()> {
     rollback_with(super::cli_runs(hooks, db), steps, |line| {
         say_args(format_args!("{line}"));
     })
@@ -262,6 +261,10 @@ pub(super) async fn rollback_with(
         refuse_after_failure(&runs).await?;
     }
     let asked = steps.unwrap_or(1);
+    if asked == 0 {
+        report("Rolled back nothing: 0 migrations were asked for");
+        return Ok(());
+    }
     let reverted = runs.finish(runs.migrator.down(asked)).await?.len();
     if reverted == 0 {
         report("Nothing to roll back: no migration is applied");
@@ -307,7 +310,7 @@ async fn refuse_after_failure(runs: &Runs<'_>) -> Result<()> {
 /// # Errors
 ///
 /// When a migration stopped half way: nothing runs until it is repaired.
-pub(crate) async fn show_status(hooks: AnyApp, db: &Db) -> Result<()> {
+pub async fn show_status(hooks: AnyApp, db: &Db) -> Result<()> {
     let status = super::migrator_of(hooks, db).status().await?;
     say!("{}", Status::table(&status));
     for line in missing_lines(&status) {
@@ -337,7 +340,7 @@ fn missing_lines(status: &[Status]) -> Vec<String> {
 ///
 /// Without a `mark`, when something the migration did may be in the database: only a person can
 /// say whether to undo or to finish it.
-pub(crate) async fn repair(hooks: AnyApp, db: &Db, mark: Option<Mark>) -> Result<()> {
+pub async fn repair(hooks: AnyApp, db: &Db, mark: Option<Mark>) -> Result<()> {
     repair_with(super::cli_runs(hooks, db), mark, |line| {
         say_args(format_args!("{line}"));
     })

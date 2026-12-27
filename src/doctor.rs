@@ -114,6 +114,8 @@ pub enum Resource {
     Dotenv,
     /// Route conflicts (which stop the boot) and suspicious routes.
     Routes,
+    /// Scheduled jobs that keep the scheduler from starting.
+    Scheduler,
     /// A toolchain that links slowly on this platform.
     Linker,
     /// A bare `tokio::spawn` whose future reaches the ORM.
@@ -126,6 +128,9 @@ pub enum Resource {
     /// Models whose table lacks a column, or takes `NULL` where the field is
     /// not an `Option`.
     Schema,
+    /// Tables of the models that the database user may not read or write
+    /// (PostgreSQL).
+    Rights,
 }
 
 /// Fails when a migration file exists that is not listed. See
@@ -230,6 +235,83 @@ async fn check_schema_in(hooks: crate::app::object::AnyApp, db: &loco_orm::Db) -
             description: Some(err.to_string()),
         },
     }
+}
+
+/// Whether the database user may read the table of each model of `Hooks::models`, and write to it.
+/// `None` where a database has no users (SQLite), and without a model.
+///
+/// A table that is not readable fails the check. One that is not writable is a warning: an
+/// app may read a database with a user that has no more rights than that.
+#[cfg(loco_db)]
+async fn check_rights(hooks: crate::app::object::AnyApp, db: &loco_orm::Db) -> Option<Check> {
+    let missing = match crate::describe::models_of(hooks).missing_rights(db).await {
+        Ok(missing) => missing?,
+        Err(err) => {
+            return Some(Check {
+                status: CheckStatus::NotConfigure,
+                message: "rights: not read".to_string(),
+                description: Some(err.to_string()),
+            })
+        }
+    };
+    let role = &missing.role;
+    let mut lines = Vec::new();
+    if !missing.read.is_empty() {
+        lines.push(format!(
+            "`{role}` may not read {}. Run as their owner: {}",
+            missing.read.join(", "),
+            missing.grant("SELECT", &missing.read)
+        ));
+    }
+    // Rights that the same tables lack go on one line.
+    let mut writes: Vec<(Vec<&str>, &Vec<String>)> = Vec::new();
+    for (right, tables) in &missing.write {
+        match writes.iter_mut().find(|(_, same)| *same == tables) {
+            Some((rights, _)) => rights.push(right),
+            None => writes.push((vec![right], tables)),
+        }
+    }
+    for (rights, tables) in writes {
+        let rights = rights.join(", ");
+        lines.push(format!(
+            "`{role}` has no {rights} on {}. If the app writes to them: {}",
+            tables.join(", "),
+            missing.grant(&rights, tables)
+        ));
+    }
+    if !missing.sequences.is_empty() {
+        lines.push(format!(
+            "`{role}` may insert rows and not use the sequence of their key ({}), so the insert fails: {}",
+            missing.sequences.join(", "),
+            missing
+                .grant("USAGE", &missing.sequences)
+                .replacen(" ON ", " ON SEQUENCE ", 1)
+        ));
+    }
+    let (status, message) = if !missing.read.is_empty() {
+        (
+            CheckStatus::NotOk,
+            format!("rights: {} table(s) cannot be read", missing.read.len()),
+        )
+    } else if !(missing.write.is_empty() && missing.sequences.is_empty()) {
+        (
+            CheckStatus::NotConfigure,
+            format!("rights: `{role}` may read every table, and not write to all"),
+        )
+    } else {
+        (
+            CheckStatus::Ok,
+            format!(
+                "rights: `{role}` may read and write {} table(s)",
+                missing.tables
+            ),
+        )
+    };
+    Some(Check {
+        status,
+        message,
+        description: (!lines.is_empty()).then(|| lines.join("\n   ")),
+    })
 }
 
 /// The boot-time route check, without booting: every conflict the router
@@ -363,6 +445,11 @@ async fn run_all_in(
         check_schema_of(hooks, &app_context.db).await,
     );
 
+    #[cfg(loco_db)]
+    if let Some(check) = check_rights(hooks, &app_context.db).await {
+        checks.insert(Resource::Rights, check);
+    }
+
     if app_context.config.workers.mode == config::WorkerMode::BackgroundQueue {
         checks.insert(Resource::Queue, check_queue(&app_context.config).await);
     }
@@ -381,6 +468,10 @@ async fn run_all_in(
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     checks.insert(Resource::Dotenv, check_dotenv(&dir, production));
     checks.insert(Resource::Routes, check_routes_of(hooks));
+
+    if let Some(check) = check_scheduler(hooks, app_context) {
+        checks.insert(Resource::Scheduler, check);
+    }
 
     if production {
         checks.insert(
@@ -403,6 +494,28 @@ async fn run_all_in(
     }
 
     Ok(checks)
+}
+
+/// Whether the scheduler would start; `None` when no job is scheduled.
+fn check_scheduler(
+    hooks: crate::app::object::AnyApp,
+    app_context: &crate::app::AppContext,
+) -> Option<Check> {
+    let scheduler = crate::boot::scheduler(hooks, app_context, None, None, None);
+    let checked = scheduler.and_then(|scheduler| Ok(scheduler.check_schedules()?));
+    match checked {
+        Err(Error::Scheduler(crate::scheduler::Error::Empty)) => None,
+        Ok(()) => Some(Check {
+            status: CheckStatus::Ok,
+            message: "Scheduler: every schedule can be read".to_string(),
+            description: None,
+        }),
+        Err(err) => Some(Check {
+            status: CheckStatus::NotOk,
+            message: "Scheduler: would not start".to_string(),
+            description: Some(err.to_string()),
+        }),
+    }
 }
 
 /// Finds code that exists but is never reached.
@@ -627,9 +740,11 @@ fn lock_file(dir: &std::path::Path) -> std::path::PathBuf {
 
 /// Checks "blessed" / major dependencies in a Loco app Cargo.toml, and
 /// recommend to update.
+///
 /// Only if a dep exists, we check it against a min version. In a cargo
 /// workspace the `Cargo.lock` is in a folder above the app's. One that is
 /// missing or cannot be read is a failed check.
+///
 /// # Errors
 /// Returns error if fails
 pub fn check_deps() -> Result<Check> {
@@ -733,6 +848,14 @@ pub fn check_linker() -> Option<Check> {
 pub async fn check_db(config: &crate::config::Database) -> Check {
     let db_connection_failed = "DB connection: fails";
     let db_connection_success = "DB connection: success";
+    // Connecting would create a missing SQLite file.
+    if let Err(missing) = crate::db::refuse_missing_file(&config.uri).await {
+        return Check {
+            status: CheckStatus::NotOk,
+            message: db_connection_failed.to_string(),
+            description: Some(missing.to_string()),
+        };
+    }
     let outcome = match crate::db::connect(config, &crate::clock::Clock::system()).await {
         Ok(db) => match db.ping().await {
             Ok(()) => crate::db::unconverted_values(&db).await,

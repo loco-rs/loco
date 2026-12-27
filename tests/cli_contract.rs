@@ -198,6 +198,10 @@ fn commands_follow_the_output_contract() {
     assert!(help["commands"].as_array().unwrap().len() > 20);
     assert!(help["error"]["properties"]["error"].is_object());
 
+    // No command below creates the database it reads.
+    let (value, code) = json_run(&["db", "migrate"]);
+    assert_eq!(code, 0, "{value}");
+
     // Commands that read state and change nothing: run for real.
     for command in [
         vec!["version"],
@@ -319,6 +323,17 @@ fn failures_have_one_shape_and_documented_exit_codes() {
     assert!(String::from_utf8_lossy(&out.stderr).starts_with("error:"));
 }
 
+/// A free port, and on Linux the socket that keeps it for the server a test starts: it never listens, and
+/// the kernel gives the port to nobody else.
+fn held_port() -> (u16, Option<tokio::net::TcpSocket>) {
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_reuseaddr(true).unwrap();
+    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = socket.local_addr().unwrap().port();
+    // Elsewhere a second socket cannot use the port.
+    (port, cfg!(target_os = "linux").then_some(socket))
+}
+
 /// A stop is a success, and a client in the middle of a request does not keep
 /// the process alive.
 #[cfg(unix)]
@@ -326,15 +341,11 @@ fn failures_have_one_shape_and_documented_exit_codes() {
 fn sigterm_stops_the_server_with_status_0() {
     use std::{
         io::{Read, Write},
-        net::{TcpListener, TcpStream},
+        net::TcpStream,
         time::{Duration, Instant},
     };
 
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    let (port, _held) = held_port();
     let dir = scratch().join("sigterm");
     std::fs::create_dir_all(&dir).unwrap();
     let mut server = Command::new(binary())
@@ -2019,6 +2030,139 @@ fn migrations_run_to_a_version_and_one_at_a_time() {
             value["value"], 0,
             "`db:migrate:reset` does not seed: {value}"
         );
+    }
+}
+
+/// Before the first migration it is the database that is missing, not one table.
+#[test]
+fn a_database_without_tables_is_not_prepared() {
+    use std::io::{BufRead, BufReader};
+    let commands = [
+        &["db", "seed", "--from", "db/seeds"][..],
+        &["task", "reading_times"],
+        &["eval", "User::count()"],
+    ];
+    for app in AppCopy::each("not_prepared") {
+        assert_eq!(app.json(&["db", "create"]).1, 0);
+        for args in commands {
+            let (value, code) = app.json(args);
+            let error = &value["error"];
+            assert_eq!(code, 1, "{value}");
+            assert_eq!(error["code"], "database_not_prepared", "{value}");
+            assert!(
+                error["message"].as_str().unwrap().contains("not prepared"),
+                "{value}"
+            );
+            assert!(
+                error["hint"]
+                    .as_str()
+                    .unwrap()
+                    .contains("cargo loco db prepare"),
+                "{value}"
+            );
+        }
+        // What needs no table runs.
+        assert_eq!(app.json(&["eval", "1 + 1"]).1, 0);
+        assert_eq!(app.json(&["task"]).1, 0);
+
+        let jobs = "jobs:\n  drafts:\n    run: prune_drafts\n    schedule: 0 0 1 1 *\n";
+        std::fs::write(app.dir.join("jobs.yaml"), jobs).unwrap();
+        let config = app.dir.join("config/test.yaml");
+        let yaml = std::fs::read_to_string(&config).unwrap();
+        let logged = yaml.replacen("enable: false", "enable: true", 1);
+        std::fs::write(&config, logged).unwrap();
+        let mut scheduler = app
+            .command(&["scheduler", "--config", "jobs.yaml"])
+            .env("RUST_LOG", "warn")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let lines = BufReader::new(scheduler.stdout.take().unwrap()).lines();
+        let (sender, said) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for line in lines.map_while(Result::ok) {
+                let _ = sender.send(line);
+            }
+        });
+        let mut found = false;
+        while let Ok(line) = said.recv_timeout(std::time::Duration::from_secs(20)) {
+            if line.contains("cargo loco db prepare") {
+                found = true;
+                break;
+            }
+        }
+        scheduler.kill().unwrap();
+        scheduler.wait().unwrap();
+        assert!(found, "the scheduler said nothing");
+        std::fs::write(&config, yaml).unwrap();
+
+        // One table that is missing later is named as it is.
+        assert_eq!(app.json(&["db", "prepare"]).1, 0);
+        let drop = "sql(\"DROP TABLE comments\")";
+        assert_eq!(app.json(&["eval", "--write", drop]).1, 0);
+        let (value, code) = app.json(&["eval", "sql(\"SELECT * FROM comments\")"]);
+        assert_eq!(code, 1, "{value}");
+        assert_ne!(value["error"]["code"], "database_not_prepared", "{value}");
+        assert!(
+            value["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("comments"),
+            "{value}"
+        );
+    }
+}
+
+/// As in Rails, `db create` says what it did, and a database that is there is no error.
+#[test]
+fn a_database_is_created_once() {
+    for app in AppCopy::each("create") {
+        for says in ["Created database", "already exists"] {
+            let out = app.command(&["db", "create"]).output().unwrap();
+            let text = String::from_utf8_lossy(&out.stdout);
+            assert_eq!(out.status.code(), Some(0), "{text}");
+            assert!(text.contains(says), "{text}");
+        }
+        for (before, created) in [(None, false), (Some("drop"), true)] {
+            if let Some(command) = before {
+                assert_eq!(app.json(&["db", command]).1, 0);
+            }
+            let (value, code) = app.json(&["db", "create"]);
+            assert_eq!((value["created"].as_bool(), code), (Some(created), 0));
+        }
+    }
+}
+
+/// An agent often has a terminal nobody types at.
+#[test]
+#[cfg(target_os = "linux")]
+fn json_never_prompts_on_a_terminal() {
+    if Command::new("script").arg("--version").output().is_err() {
+        eprintln!("skipped: no `script` to make a terminal with");
+        return;
+    }
+    let app = AppCopy::new("terminal", None);
+    app.json(&["db", "prepare"]);
+    for (args, hint) in [("console", "eval"), ("credentials edit", "--from-file")] {
+        let command = format!("{} {args} --json", binary().display());
+        let out = Command::new("timeout")
+            .args(["60", "script", "-qec", &command, "/dev/null"])
+            .envs(
+                app.command(&[])
+                    .get_envs()
+                    .filter_map(|(k, v)| Some((k.to_owned(), v?.to_owned()))),
+            )
+            .current_dir(&app.dir)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(out.status.code(), Some(3), "{args}: {text}");
+        let object = text.lines().find(|l| l.starts_with('{'));
+        let value: Value = serde_json::from_str(object.expect("an object").trim()).unwrap();
+        assert_eq!(value["error"]["code"], "needs_confirmation", "{text}");
+        assert!(text.contains(hint), "{text}");
     }
 }
 

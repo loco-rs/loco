@@ -88,7 +88,7 @@ rules.finish()?;
 
 ## 4. What the client sees on failure
 
-`errors.validation_response` in `config/<env>.yaml` picks the response. The default, and what new apps are generated with, is `unprocessable_entity`:
+`errors.validation_response` in `config/<env>.yaml` picks the response. The default is `unprocessable_entity`:
 
 ```yaml
 errors:
@@ -152,9 +152,7 @@ Implement `ValidatorTrait` directly for full control — useful if a rule doesn'
 
 ```rust
 use loco_rs::prelude::*;
-// the prelude re-exports only `validation::{self, Validatable, ValidatorTrait}`,
-// so name the two error types explicitly
-use loco_rs::validation::{ModelValidationErrors, ValidationError};
+use loco_rs::validation::{ModelValidationErrors, ValidationError, ValidatorTrait};
 use std::collections::{BTreeMap, HashMap};
 
 #[derive(FilteredDebug, serde::Deserialize)]

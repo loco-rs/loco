@@ -5,7 +5,7 @@ include!("support/models.rs");
 async fn case(db: &Db) {
     let mut post = Post::find(1).on(db).await.unwrap();
     post.title = "x".to_owned();
-    let _ = post.save(db).await;
+    let _ = post.save().on(db).await;
 }
 
 fn main() {}

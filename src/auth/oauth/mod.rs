@@ -439,7 +439,7 @@ pub fn validate(config: &Config) -> Result<()> {
 }
 
 /// Query of `/auth/{provider}/callback`.
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct CallbackParams {
     /// Authorization code.
     pub code: Option<String>,
@@ -449,6 +449,16 @@ pub struct CallbackParams {
     pub error: Option<String>,
     /// Provider error description.
     pub error_description: Option<String>,
+}
+
+/// The code and the state do not show: with them somebody else could finish the sign-in.
+impl std::fmt::Debug for CallbackParams {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CallbackParams")
+            .field("error", &self.error)
+            .field("error_description", &self.error_description)
+            .finish_non_exhaustive()
+    }
 }
 
 async fn start(
@@ -541,9 +551,11 @@ async fn callback<H: OAuthHandler>(
                 detail = failure.detail.as_deref().unwrap_or(""),
                 "oauth sign-in failed"
             );
-            H::on_failure(&ctx, &parts, &failure).await?
+            H::on_failure(&ctx, &parts, &failure)
+                .await
+                .unwrap_or_else(IntoResponse::into_response)
         }
-        Err(Outcome::Error(err)) => return Err(err),
+        Err(Outcome::Error(err)) => err.into_response(),
     };
     Ok((jar, session, response).into_response())
 }

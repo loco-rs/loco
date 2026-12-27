@@ -374,7 +374,7 @@ impl<H: Hooks> BootTest<H> {
     /// Run without the wrapping transaction (Rails
     /// `self.use_transactional_tests = false`): the test's writes are
     /// committed, to a database of its own that is dropped when the test ends.
-    pub fn isolated(mut self) -> Self {
+    pub const fn isolated(mut self) -> Self {
         self.with.isolated = true;
         self
     }
@@ -640,8 +640,29 @@ async fn prepare(hooks: AnyApp, config: &Config, fixtures: &Path) -> Result<()> 
             config.clone(),
         ))
         .await?;
+        #[cfg(feature = "postgres")]
+        let source = (config.database.dangerously_recreate && SqliteFile::parse(uri).is_none())
+            .then(|| super::db::as_prepared::source(hooks, &ctx.db, fixtures))
+            .flatten();
+        #[cfg(feature = "postgres")]
+        if let Some(source) = &source
+            && super::db::as_prepared::is_current(&ctx.db, source).await
+        {
+            // The tests of another process may be running on it.
+            let mut kept = ctx.config.database.clone();
+            kept.dangerously_recreate = false;
+            kept.dangerously_truncate = false;
+            Box::pin(crate::db::converge_of(hooks, &ctx, &kept)).await?;
+            Box::pin(converge_loco(&ctx)).await?;
+            ctx.db.close().await;
+            return Ok(());
+        }
         Box::pin(converge(hooks, &ctx)).await?;
         crate::db::load_fixtures(&ctx.db, fixtures).await?;
+        #[cfg(feature = "postgres")]
+        if let Some(source) = &source {
+            super::db::as_prepared::note(&ctx.db, source).await;
+        }
         // Closed before any test copies the file or opens its own pool.
         ctx.db.close().await;
         Ok::<(), Error>(())
@@ -659,6 +680,11 @@ const FIXTURES: &str = "tests/fixtures";
 async fn converge(hooks: AnyApp, ctx: &AppContext) -> Result<()> {
     #[cfg(loco_db)]
     Box::pin(crate::db::converge_of(hooks, ctx, &ctx.config.database)).await?;
+    converge_loco(ctx).await
+}
+
+/// The tables Loco keeps for itself.
+async fn converge_loco(ctx: &AppContext) -> Result<()> {
     #[cfg(loco_db)]
     Box::pin(crate::cache::converge(ctx)).await?;
     if let (Some(queue), Some(config)) = (&ctx.queue_provider, &ctx.config.queue) {

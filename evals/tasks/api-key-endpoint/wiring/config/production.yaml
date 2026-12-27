@@ -7,14 +7,15 @@
 # secret or a localhost database is worse than one that refuses to boot.
 #
 # The variables this file requires:
-#   DATABASE_URL, JWT_SECRET, SESSION_SECRET, HOST, and the MAILER_* / REDIS_URL set below,
+#   DATABASE_URL, JWT_SECRET, SESSION_SECRET, HOST, SUPPORT_EMAIL, and the
+#   MAILER_* / QUEUE_URL / REDIS_URL set below,
 #   depending on which features you generated.
 
 # Application logging configuration
 logger:
   # Enable or disable logging.
   enable: true
-  # Enable pretty backtrace (sets RUST_BACKTRACE=1). Off in production: it
+  # Enable pretty backtrace (as RUST_BACKTRACE=1). Off in production: it
   # costs performance and puts source paths into your logs.
   pretty_backtrace: false
   # Log level, options: trace, debug, info, warn or error.
@@ -26,6 +27,11 @@ logger:
   # Uncomment the line below to override to see all third party libraries you can enable this config and override the logger filters.
   # override_filter: trace
 
+# How long requests and jobs in progress may take to finish after a shutdown
+# signal, in milliseconds. Keep it below the time your platform waits before it
+# kills the process, often 30 seconds.
+shutdown_timeout: 25000
+
 # Web server configuration
 server:
   # Port on which the server will listen. the server binding is 0.0.0.0:{PORT}
@@ -34,12 +40,29 @@ server:
   # `0.0.0.0`, not `localhost`: inside a container or a VM, a server bound to
   # loopback is unreachable from outside it.
   binding: <%= get_env(name="BINDING", default="0.0.0.0") %>
-  # The UI hostname or IP address that mailers will point to.
-  # Required: links in outgoing mail have to name the real host.
+  # The address people open the app at, with its scheme: https://example.com.
+  # Required: links in outgoing mail start with it.
   host: <%= get_env(name="HOST") %>
   # The hosts this app answers for; any other gets a 403. Without a list it is
-  # the one in `host`. `.example.com` includes the subdomains.
+  # the one in `host`. `.example.com` includes the subdomains, and `["*"]`
+  # turns the check off, for example behind a proxy that does it.
   # hosts: [example.com, .example.com]
+  # How long to wait for a client, in milliseconds; 0 turns one off.
+  timeouts:
+    # For all headers of a request.
+    headers: 30000
+    # For the next piece of a request body.
+    body: 30000
+    # For the next request on an open connection. Keep it above the idle time
+    # of a load balancer in front of the app.
+    idle: 65000
+    # For the client to take more of a response.
+    write: 60000
+  # The most connections open at once, websockets included; more wait. Without
+  # it, the limit on open files is the only one.
+  # max_connections: 10000
+  # The largest `page_size` a request can ask for.
+  max_page_size: 100
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
     static:
@@ -89,8 +112,8 @@ cache:
   kind: Database
 
 # Error responses. A failed validation answers `422` with
-# `{ error, description, errors: { field: [messages] } }`. Remove this block
-# for the 1.x shape (`400` with `{ errors: { field: [{ code, message }] } }`).
+# `{ error, description, errors: { field: [messages] } }`. Set it to
+# `bad_request` for the 1.x shape (`400` with `{ errors: { field: [{ code, message }] } }`).
 errors:
   validation_response: unprocessable_entity
 
@@ -109,9 +132,9 @@ database:
   # When enabled, the sql query will be logged.
   enable_logging: <%= get_env(name="DB_LOGGING", default="false") %>
   # Set the timeout duration when acquiring a connection.
-  connect_timeout: <%= get_env(name="DB_CONNECT_TIMEOUT", default="500") %>
+  connect_timeout: <%= get_env(name="DB_CONNECT_TIMEOUT", default="5000") %>
   # Set the idle duration before closing a connection.
-  idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT", default="500") %>
+  idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT", default="300000") %>
   # Minimum number of connections for a pool.
   min_connections: <%= get_env(name="DB_MIN_CONNECTIONS", default="1") %>
   # Maximum number of connections for a pool. Serving real traffic on the
@@ -133,8 +156,8 @@ auth:
   # `jwt` or `api_key` (`Authorization: Bearer`).
   strategies: [session, api_key]
   session:
-    # Signs the session cookie. Production reads it from SESSION_SECRET;
-    # generate one with `openssl rand -base64 64`.
+    # Signs the session cookie. Production reads SESSION_SECRET and needs at least
+    # 32 random characters: `openssl rand -hex 64`.
     secret: <%= get_env(name="SESSION_SECRET") %>
     # Where sessions live: `cookie` (the cookie holds the data), or `database` /
     # `redis` for server-side sessions you can revoke, with remember-me.
@@ -145,6 +168,8 @@ auth:
   jwt:
     # Secret key for token generation and verification. Required: a secret
     # committed to the repository is a secret your users can forge tokens with.
+    # The app does not start with a secret from development.yaml or test.yaml,
+    # nor with a short one. Generate it with `openssl rand -hex 64`.
     secret: <%= get_env(name="JWT_SECRET") %>
     # Token expiration time in seconds
     expiration: 604800 # 7 days

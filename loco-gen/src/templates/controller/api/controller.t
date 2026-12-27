@@ -11,12 +11,19 @@ injections:
   at: routes
   content: |2-
 {% if open %}        // Open to anyone: drop `allow_unauthenticated` to require a signed-in user.
-        routes.allow_unauthenticated(|open| open.scope({% else %}        routes.scope({% endif %}"/api/{{ file_name | plural }}", |api| {
+        routes.allow_unauthenticated(|open| {
+            open.scope("/api/{{ file_name | plural }}", |api| {
+                api.get("/", controllers::{{ file_name }}::index);
+                {%- for action in actions %}
+                api.{{ action.verb }}("{{ action.path }}", controllers::{{ file_name }}::{{ action.name }});
+                {%- endfor %}
+            });
+        });{% else %}        routes.scope("/api/{{ file_name | plural }}", |api| {
             api.get("/", controllers::{{ file_name }}::index);
             {%- for action in actions %}
             api.{{ action.verb }}("{{ action.path }}", controllers::{{ file_name }}::{{ action.name }});
             {%- endfor %}
-        }){% if open %}){% endif %};
+        });{% endif %}
 ---
 use loco_rs::prelude::*;
 

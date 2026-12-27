@@ -5,7 +5,7 @@ use std::{sync::Arc, time::Duration};
 
 use axum::{
     extract::Request,
-    http::{header, HeaderMap, HeaderValue, Method},
+    http::{header, HeaderMap, HeaderValue},
     middleware::{from_fn, Next},
     response::{IntoResponse, Response},
     Router,
@@ -46,7 +46,9 @@ impl SelectDatabase {
     pub fn new(delay: Duration) -> Self {
         Self {
             delay,
-            reads: Arc::new(|request| matches!(*request.method(), Method::GET | Method::HEAD)),
+            reads: Arc::new(|request| {
+                DatabaseSelector::is_reading_method(request.method().as_str())
+            }),
         }
     }
 
@@ -74,11 +76,11 @@ impl SelectDatabase {
                 if let Some(at) = last_write(request.headers()) {
                     session = session.after_write(at);
                 }
-                let routed = match registry.route(base, &session.scope(clock.now(), reading)) {
-                    Ok(routed) => routed,
+                let database = match registry.route(base, &session.scope(clock.now(), reading)) {
+                    Ok(database) => database,
                     Err(error) => return crate::Error::from(error).into_response(),
                 };
-                let mut response = routed.scope(next.run(request)).await;
+                let mut response = database.scope(next.run(request)).await;
                 if !reading {
                     remember(&mut response, clock.now(), this.delay);
                 }
@@ -109,7 +111,11 @@ fn remember(response: &mut Response, now: Timestamp, delay: Duration) {
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {
-    use axum::{body::Body, http::StatusCode, routing::any};
+    use axum::{
+        body::Body,
+        http::{Method, StatusCode},
+        routing::any,
+    };
     use loco_orm::{raw, ConnectOptions, Db};
     use tower::ServiceExt as _;
 

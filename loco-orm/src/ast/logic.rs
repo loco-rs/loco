@@ -19,11 +19,11 @@ const LONG: usize = 8;
 const NESTED: usize = 16;
 
 /// The deepest nesting of `AND`, `OR` and `NOT` that is written; also what SQLite reads.
-pub(crate) const DEEPEST: usize = 1000;
+pub const DEEPEST: usize = 1000;
 
 /// The deepest arithmetic (`a + b + ..`) that is written. Unlike a chain of conditions it is read
 /// with a call per level.
-pub(crate) const TALLEST: usize = 250;
+pub const TALLEST: usize = 250;
 
 /// `items[0] op items[1] op ..`, `op` being `And` or `Or`. A first item is written as a left operand
 /// is, the others as right ones. One item alone is that item.

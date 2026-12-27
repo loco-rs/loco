@@ -73,6 +73,84 @@ const MODEL_METHODS: [&str; 32] = [
     "query_constraints_list",
 ];
 
+/// The methods the ORM puts on every record: `#[model]` refuses a relation of such a name. The list
+/// is `RECORD_METHODS` of `loco-orm-macros`.
+#[cfg(feature = "with-db")]
+const RECORD_METHODS: &[&str] = &[
+    "after_commit",
+    "after_commit_in",
+    "after_rollback",
+    "after_write",
+    "after_write_in",
+    "attribute_for_inspect",
+    "attribute_inspect",
+    "becomes_as_changes",
+    "before_commit_in",
+    "before_destroy",
+    "before_destroy_in",
+    "cache_key",
+    "cache_key_with_version",
+    "cache_version",
+    "ciphertext_for",
+    "clone",
+    "decrement",
+    "decrement_now",
+    "decrypt",
+    "destroy",
+    "destroy_with",
+    "encrypt",
+    "eq",
+    "errors",
+    "force_destroy",
+    "full_inspect",
+    "generate_token_for",
+    "increment",
+    "increment_now",
+    "inspect",
+    "inspect_attribute",
+    "inspect_override",
+    "into_change",
+    "is_strict_loading",
+    "is_strict_loading_all",
+    "is_strict_loading_n_plus_one_only",
+    "lock",
+    "ne",
+    "predicate",
+    "present",
+    "pretty_print",
+    "readonly",
+    "regenerate",
+    "related_through",
+    "related_unscoped",
+    "restore",
+    "save",
+    "signed_id",
+    "signed_id_with",
+    "slice",
+    "strict_loading",
+    "strict_loading_n_plus_one",
+    "strict_loading_off",
+    "to_key",
+    "to_model",
+    "to_param",
+    "to_partial_path",
+    "toggle",
+    "toggle_now",
+    "touch_at",
+    "touch_columns_at",
+    "touch_columns_later",
+    "touch_later",
+    "touch_saved",
+    "try_destroy",
+    "valid",
+    "valid_in",
+    "valid_in_with",
+    "valid_with",
+    "valid_without_queries",
+    "values_at",
+    "with_lock",
+];
+
 /// Whether `word` cannot name a module or a variable in Rust.
 pub fn is_keyword(word: &str) -> bool {
     KEYWORDS.contains(&word)
@@ -88,23 +166,43 @@ pub fn check(rrgen: &RRgen, component: &Component, appinfo: &AppInfo) -> Result<
     let _ = (rrgen, appinfo);
     match component {
         #[cfg(feature = "with-db")]
-        Component::Model { name, fields, .. } | Component::Scaffold { name, fields, .. } => {
+        Component::Model { name, fields, .. } => {
             check_model(rrgen, name, &appinfo.working_dir)?;
             check_columns(fields, true)?;
-            check_arrays(fields, &appinfo.working_dir)
+            check_arrays(fields, &appinfo.working_dir)?;
+            check_migrated(&appinfo.working_dir, name, fields)
+        }
+        #[cfg(feature = "with-db")]
+        Component::Scaffold {
+            name,
+            fields,
+            frontend,
+            ..
+        } => {
+            check_model(rrgen, name, &appinfo.working_dir)?;
+            check_columns(fields, true)?;
+            check_arrays(fields, &appinfo.working_dir)?;
+            check_migrated(&appinfo.working_dir, name, fields)?;
+            check_scaffold(rrgen, name, fields, *frontend, &appinfo.working_dir)
         }
         #[cfg(feature = "with-db")]
         Component::Migration { name, fields, .. } => {
-            spelled("migration", name, "AddNameToUsers")?;
+            let snake = spelled("migration", name, "AddNameToUsers")?;
             check_columns(fields, false)?;
+            if snake.starts_with("create_") && fields.iter().any(|(field, _)| field == "id") {
+                return refuse(
+                    "`id` is there twice: every table has it as its primary key. Leave it out"
+                        .into(),
+                );
+            }
             check_arrays(fields, &appinfo.working_dir)
         }
         Component::Controller { name, actions, .. } => {
-            module("controller", name, "posts")?;
+            let file = module("controller", name, "posts")?;
             for action in actions {
                 function(action)?;
             }
-            Ok(())
+            check_controller(rrgen, &file)
         }
         Component::Task { name } => typed(
             "task",
@@ -145,6 +243,60 @@ pub fn check(rrgen: &RRgen, component: &Component, appinfo: &AppInfo) -> Result<
         ),
         _ => Ok(()),
     }
+}
+
+/// The file of a controller in the list it is declared in: `controllers::controllers` is a module in
+/// one of its own name.
+fn names_its_folder(file: &str) -> bool {
+    ["controllers", "views", "requests"].contains(&file)
+}
+
+/// A controller whose routes are not drawn yet. One that is there is skipped by the templates.
+fn check_controller(rrgen: &RRgen, file: &str) -> Result<()> {
+    if names_its_folder(file) {
+        return refuse(format!(
+            "`{file}` cannot be the name of a controller: its folder is called that. Pick another, \
+             like `posts`"
+        ));
+    }
+    let path = crate::inflect::Inflect::to_plural(file).to_snake_case();
+    if path.is_empty() {
+        return refuse(format!(
+            "`{file}` cannot be the name of a controller: it is too short to have a plural, which \
+             its path is made of. Pick another, like `posts`"
+        ));
+    }
+    if !rrgen.exists(&format!("src/controllers/{file}.rs"))
+        && let Some(line) = drawn(rrgen, &format!("/api/{path}"), &path)
+    {
+        return refuse(already_drawn(&format!("/api/{path}"), &line));
+    }
+    Ok(())
+}
+
+/// The line of `src/routes.rs` that draws `path`, or the resources of `controller`.
+fn drawn(rrgen: &RRgen, path: &str, controller: &str) -> Option<String> {
+    let routes = rrgen.read("src/routes.rs")?;
+    let scope = format!("\"{path}\"");
+    let resources = format!("resources!(controllers::{controller}");
+    routes
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.starts_with("//"))
+        .find(|line| {
+            line.contains(&scope)
+                || line
+                    .split_once(&resources)
+                    .is_some_and(|(_, rest)| rest.starts_with([')', ',']))
+        })
+        .map(ToString::to_string)
+}
+
+fn already_drawn(path: &str, line: &str) -> String {
+    format!(
+        "`src/routes.rs` already draws `{path}`, with `{line}`: the app would not start with two. \
+         Pick another name, or remove the old routes first (`cargo loco destroy`)"
+    )
 }
 
 /// `name` in snake case, when it is made of letters, digits and separators.
@@ -207,7 +359,7 @@ fn taken_type(what: &str, name: &str, type_name: &str, example: &str) -> String 
 }
 
 /// The types and traits Rust brings into every file.
-fn is_std_type(type_name: &str) -> bool {
+pub fn is_std_type(type_name: &str) -> bool {
     [
         "Box", "Clone", "Copy", "Default", "Drop", "Eq", "Err", "Fn", "FnMut", "FnOnce", "From",
         "Into", "Iterator", "None", "Ok", "Option", "Ord", "Result", "Self", "Send", "Sized",
@@ -237,12 +389,110 @@ fn function(action: &str) -> Result<()> {
     Ok(())
 }
 
+/// What the pages, views and routes of a scaffold need beside its model.
+#[cfg(feature = "with-db")]
+fn check_scaffold(
+    rrgen: &RRgen,
+    name: &str,
+    fields: &[(String, String)],
+    frontend: bool,
+    root: &Path,
+) -> Result<()> {
+    let plural = table_name(name);
+    if names_its_folder(&plural) {
+        return refuse(format!(
+            "`{name}` cannot be the name of a scaffold: its files would be called `{plural}`, as the \
+             folder they are in. Pick another, like `post`"
+        ));
+    }
+    let controller = format!("src/controllers/{plural}.rs");
+    if rrgen.exists(&controller) {
+        return refuse(format!(
+            "`{controller}` already exists, and the scaffold writes its own. Pick another name, or \
+             remove that controller first; for the model alone, run `generate model {name}`"
+        ));
+    }
+    if fields
+        .iter()
+        .any(|(field, spec)| field == "view" && spec.starts_with("enum:"))
+    {
+        return refuse(format!(
+            "`view` cannot be the name of an enum in a scaffold: its type would be called \
+             `{}View`, as the view of the model. Pick another, like `layout`",
+            name.to_singular().to_upper_camel_case()
+        ));
+    }
+    let pages =
+        crate::is_inertia(root) || (!frontend && rrgen.exists("src/initializers/view_engine.rs"));
+    let path = if pages {
+        format!("/{plural}")
+    } else {
+        format!("/api/{plural}")
+    };
+    if let Some(line) = drawn(rrgen, &path, &plural) {
+        return refuse(already_drawn(&path, &line));
+    }
+    // The static files are served under it, and the router takes one of the two.
+    if pages
+        && let Some(yaml) = rrgen.read("config/development.yaml")
+        && yaml
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("uri:"))
+            .any(|uri| uri.trim().trim_matches(['"', '\'']) == path)
+    {
+        return refuse(format!(
+            "`{name}` cannot be the name of a scaffold: the app serves its static files at \
+             `{path}` (`uri` in config/development.yaml). Pick another name"
+        ));
+    }
+    Ok(())
+}
+
+/// A migration that made the table already is taken for the model's: it has to have the columns.
+#[cfg(feature = "with-db")]
+fn check_migrated(root: &Path, name: &str, fields: &[(String, String)]) -> Result<()> {
+    let table = table_name(name);
+    let Some(migration) = migration_creating(root, &table) else {
+        return Ok(());
+    };
+    let sources: String = migrations(root).into_iter().map(|(_, s)| s).collect();
+    let mut missing = Vec::new();
+    for column in column::columns_from_fields(fields)? {
+        let named = match &column.kind {
+            ColumnKind::Reference { fk_field, .. } => fk_field
+                .clone()
+                .unwrap_or_else(|| format!("{}_id", column.name)),
+            _ => column.name.clone(),
+        };
+        if !sources.contains(&format!("\"{named}\"")) {
+            missing.push(format!("`{named}`"));
+        }
+    }
+    if missing.is_empty() {
+        return Ok(());
+    }
+    refuse(format!(
+        "`src/migrations/{migration}` already creates the table `{table}`, without {}. Add {} to \
+         that migration, or generate one that does (`generate migration Add<Column>To{} \
+         <column>:<type>`), and run this again",
+        missing.join(", "),
+        if missing.len() == 1 { "it" } else { "them" },
+        table.to_upper_camel_case()
+    ))
+}
+
 /// A model needs a type nothing else is called, a table name the database keeps
 /// whole, and an app that has neither yet.
 #[cfg(feature = "with-db")]
 fn check_model(rrgen: &RRgen, name: &str, root: &Path) -> Result<()> {
     started("model", name, "post")?;
     let type_name = name.to_singular().to_upper_camel_case();
+    if type_name.is_empty() {
+        return refuse(format!(
+            "`{name}` cannot be the name of a model: it is too short to have a singular. Pick a \
+             longer one, like `post`"
+        ));
+    }
     // `#[model]` writes a module of the singular name.
     module("model", &name.to_singular(), "post")?;
     // One letter is what generic code calls its parameters.
@@ -279,8 +529,9 @@ fn check_model(rrgen: &RRgen, name: &str, root: &Path) -> Result<()> {
                  another name"
             ));
         }
+        return Ok(());
     }
-    Ok(())
+    check_dropped_table(root, &table)
 }
 
 /// The fields as columns of one table: each spelled as a column, once. With
@@ -289,6 +540,7 @@ fn check_model(rrgen: &RRgen, name: &str, root: &Path) -> Result<()> {
 fn check_columns(fields: &[(String, String)], model: bool) -> Result<()> {
     // What each name was taken by.
     let mut seen: BTreeMap<String, String> = BTreeMap::new();
+    let mut enums: Vec<String> = Vec::new();
     if model {
         seen.insert("id".into(), "the primary key every table has".into());
     }
@@ -304,20 +556,52 @@ fn check_columns(fields: &[(String, String)], model: bool) -> Result<()> {
                 let key = fk_field.clone().unwrap_or_else(|| format!("{name}_id"));
                 check_column(&key, model)?;
                 if model {
-                    names.push(key.strip_suffix("_id").unwrap_or(&key).to_string());
+                    let relation = key.strip_suffix("_id").unwrap_or(&key);
+                    if RECORD_METHODS.contains(&relation) {
+                        return refuse(format!(
+                            "`{relation}` cannot be the name of a reference: every record has a \
+                             method `{relation}()`, which the reference would hide. Pick another, \
+                             like `{relation}_record:references{{to_table=<table>}}`"
+                        ));
+                    }
+                    names.push(relation.to_string());
                 }
                 if !names.contains(&key) {
                     names.push(key);
                 }
             }
-            ColumnKind::Morph { .. } => {
+            ColumnKind::Scalar(ScalarType::DecimalLen { precision, scale })
+                if *precision == 0 || scale > precision =>
+            {
+                return refuse(format!(
+                    "`{name}:{spec}` has no room for a digit: the precision counts every digit, and \
+                     the scale those after the point, like `{name}:decimal_len:10:2`"
+                ));
+            }
+            ColumnKind::Morph { targets } => {
+                for (at, target) in targets.iter().enumerate() {
+                    if targets[..at].contains(target) {
+                        return refuse(format!(
+                            "`{name}:{spec}` names `{target}` twice. Leave one out"
+                        ));
+                    }
+                }
                 names.extend([format!("{name}_type"), format!("{name}_id")]);
                 if model {
                     names.push(name.clone());
                 }
             }
-            ColumnKind::Scalar(ScalarType::Enum { values }) if model => {
-                check_enum(name, values)?;
+            ColumnKind::Scalar(ScalarType::Enum { values }) => {
+                check_enum(name, values, model)?;
+                if model && let Some((type_name, _)) = col.orm_enum() {
+                    if enums.contains(&type_name) {
+                        return refuse(format!(
+                            "`{name}` cannot be the name of an enum: another field already gives \
+                             the type `{type_name}`. Rename one"
+                        ));
+                    }
+                    enums.push(type_name);
+                }
                 names.push(name.clone());
             }
             _ => names.push(name.clone()),
@@ -393,8 +677,8 @@ fn another(word: &str) -> String {
 
 /// The values of an enum become its variants and its predicates.
 #[cfg(feature = "with-db")]
-fn check_enum(name: &str, values: &[String]) -> Result<()> {
-    if ["column", "columns", "logger", "attributes"].contains(&name) {
+fn check_enum(name: &str, values: &[String], model: bool) -> Result<()> {
+    if model && ["column", "columns", "logger", "attributes"].contains(&name) {
         return refuse(format!(
             "`{name}` cannot be the name of an enum: every model has one of its own. Pick \
              another, like `status`"
@@ -412,7 +696,7 @@ fn check_enum(name: &str, values: &[String]) -> Result<()> {
                  letters, digits and underscores, like `in_review`"
             ));
         }
-        if ENUM_VALUES.contains(&snake.as_str()) {
+        if model && ENUM_VALUES.contains(&snake.as_str()) {
             return refuse(format!(
                 "`{value}` cannot be a value of the enum `{name}`: every model has a `{snake}` of \
                  its own. Pick another, like `{}`",
@@ -530,6 +814,26 @@ fn migration_creating(root: &Path, table: &str) -> Option<String> {
     created
 }
 
+/// The table was dropped, and the migration that made it keeps the name the new one would have.
+#[cfg(feature = "with-db")]
+fn check_dropped_table(root: &Path, table: &str) -> Result<()> {
+    let end = format!("_create_{table}.rs");
+    // `m20250131_120000_create_posts.rs`
+    let old = migrations(root)
+        .into_iter()
+        .map(|(name, _)| name)
+        .find(|name| name.len() == 16 + end.len() && name.ends_with(&end));
+    old.map_or(Ok(()), |old| {
+        let version = &old[..16];
+        refuse(format!(
+            "the table `{table}` is gone, but `src/migrations/{old}` keeps the name \
+             `create_{table}`, and two migrations cannot share one. Rename that file and its line \
+             in `src/migrations/mod.rs`, to `{version}_create_first_{table}` for example (its \
+             version keeps it applied), and run this again"
+        ))
+    })
+}
+
 /// A migration that creates `table` is refused when the app has the table.
 #[cfg(feature = "with-db")]
 pub fn check_new_table(root: &Path, table: &str) -> Result<()> {
@@ -540,7 +844,38 @@ pub fn check_new_table(root: &Path, table: &str) -> Result<()> {
             table.to_upper_camel_case()
         ));
     }
-    Ok(())
+    check_dropped_table(root, table)
+}
+
+/// A join table is refused when the app has one between the same tables, in either order.
+#[cfg(feature = "with-db")]
+pub fn check_new_join_table(root: &Path, one: &str, other: &str) -> Result<()> {
+    let named = |a: &str, b: &str| {
+        let regex = format!(
+            r#"\b(create|drop)_join_table(?:_\w+)?\(\s*"{}",\s*"{}""#,
+            regex::escape(a),
+            regex::escape(b)
+        );
+        Regex::new(&regex).ok()
+    };
+    let (Some(straight), Some(turned)) = (named(one, other), named(other, one)) else {
+        return Ok(());
+    };
+    let mut made = None;
+    for (name, source) in migrations(root) {
+        for found in straight
+            .captures_iter(&source)
+            .chain(turned.captures_iter(&source))
+        {
+            made = (&found[1] == "create").then(|| name.clone());
+        }
+    }
+    made.map_or(Ok(()), |migration| {
+        refuse(format!(
+            "the join table of `{one}` and `{other}` is already created by \
+             `src/migrations/{migration}`"
+        ))
+    })
 }
 
 /// The references of a migration to tables the app does not have. `own` is the
@@ -574,7 +909,7 @@ pub fn check_reference_tables(
 
 /// Types and modules the generated files of a model use by name.
 #[cfg(feature = "with-db")]
-const MODEL_TYPES: [&str; 20] = [
+const MODEL_TYPES: [&str; 23] = [
     "App",
     "Decimal",
     "Deserialize",
@@ -590,9 +925,26 @@ const MODEL_TYPES: [&str; 20] = [
     "Query",
     "Record",
     "Response",
+    "Serde",
     "Serialize",
     "StatusCode",
+    "Tera",
     "TeraView",
     "Timestamp",
     "Uuid",
+    "With",
 ];
+
+#[cfg(all(test, feature = "with-db"))]
+mod tests {
+    #[test]
+    fn the_names_the_model_macro_refuses_are_refused_here() {
+        let source = include_str!("../../loco-orm-macros/src/lib.rs");
+        let (_, list) = source
+            .split_once("const RECORD_METHODS: &[&str] = &[")
+            .unwrap();
+        let (list, _) = list.split_once("];").unwrap();
+        let theirs: Vec<&str> = list.split('"').skip(1).step_by(2).collect();
+        assert_eq!(super::RECORD_METHODS, theirs);
+    }
+}
