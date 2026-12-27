@@ -450,6 +450,8 @@ pub struct User {
 - `length`, `range`, `numericality`, `inclusion` and `format` refuse a `NULL`, as
   in Rails; 1.x skipped it. A nullable column that may stay empty adds `allow_nil`:
   `#[validate(range(min = 1, max = 5), allow_nil)]`.
+- The name of a `belongs_to` is that of the key without `_id`: `#[belongs_to(assignee: User)]` for `assignee_id`,
+  `#[belongs_to(parent: Category)]` for a `parent_id` to the same table.
 - A table whose name is not the plural of the struct's needs
   `#[model(crate = loco_rs::orm, table_name = "..")]`.
 - The table of a many-to-many relation has a model too. It has no `id`, so name its key columns:
@@ -461,7 +463,8 @@ pub struct User {
 - `Column` types become: `DateTimeWithTimeZone` → `Timestamp`, `DateTime` →
   `chrono::NaiveDateTime`, `Date` → `chrono::NaiveDate`, `Time` →
   `chrono::NaiveTime`, `Json` → `serde_json::Value`, an `i64` key → `Id<User>`.
-  `Decimal` and `Uuid` stay, and are in the prelude.
+  `Decimal`, `Uuid` and `Vec<String>` stay; the first two are in the prelude. `Interval` →
+  `loco_rs::orm::pg::PgInterval`, on a model without `Deserialize`, which `db::seed` then cannot load.
 - A `Decimal` column with a scale says so: `#[column(decimal(10, 2))]`. Values are
   then rounded to it. On SQLite a value just written now prints with its scale, `168.00` where 1.x gave `168`.
 - An enum with `DeriveActiveEnum` becomes one of these, where `#[stored("..")]` is the old
@@ -610,7 +613,8 @@ let views: Vec<(Id<User>, Option<i64>)> = Post::query()
 
 Raw SQL read into a model matches the columns by name, as in 1.x, so `SELECT *` works whatever the
 order of the table. A column of the struct that the statement leaves out is an error. A tuple reads
-the columns in the order of the statement.
+the columns in the order of the statement. On PostgreSQL an interval cast to text is ISO 8601 now, `P2DT3H` for
+`2 days 03:00:00`.
 
 If the model signs users in, `Authenticable` becomes `SessionUser`, which names
 no database:
@@ -1090,7 +1094,8 @@ async fn can_find_by_email() {
   `name`.
 - On PostgreSQL, tests run in parallel on one database. Two that insert the
   same unique value wait for each other, so they pass but take longer; give each
-  its own email to avoid that.
+  its own email to avoid that. The ids of new rows go on counting from one run to the next: find a row
+  by another column, and filter ids out of snapshots.
 
 Test data moves from a list, `src/fixtures/users.yaml` (now
 `db/seeds/users.yaml`), to `tests/fixtures/users.yml`, where each row has a name.
@@ -1115,6 +1120,9 @@ a UUID or of a join table, by hand:
 mkdir -p tests/fixtures
 sed -E '/^---$/d; s/^- id: ([0-9]+)$/user\1:\n  id: \1/' db/seeds/users.yaml > tests/fixtures/users.yml
 ```
+
+A fixture holds the stored text of an enum (`draft`), also where `rename_all` keeps `Draft` in `db/seeds/`: change it in
+the copied file.
 
 The old test database has 1.x's tables and records. Delete it once, so that it
 is built from the new migrations: remove the `*_test.sqlite*` files, or run
