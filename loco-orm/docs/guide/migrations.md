@@ -164,7 +164,8 @@ or `.uuid()` for the id column's type (Rails `type:`), `.index(false)` and `.ind
 `change_table`, `t.remove_morph("imageable")` with the same options removes the
 three, and reverses.
 On an existing table: `s.add_reference(table, name, ref_table)` and
-`s.remove_reference(table, name, ref_table)`; for a polymorphic reference (Rails
+`s.remove_reference(table, name, ref_table)`, which takes every index on the column along, whatever its
+name, as in Rails, and whose way back makes the index it is given; for a polymorphic reference (Rails
 `add_reference .., polymorphic: true`), `s.add_morph(table, name, |m| ..)` and
 `s.remove_morph(..)`, each one operation that inverts to the other. Its builder takes
 `m.null()`, `m.uuid()`, `m.string()` or `m.key(|c| ..)` for the key type (default `bigint`, `integer` on SQLite),
@@ -366,7 +367,7 @@ s.change_table("books", |t| {
 `t.remove_foreign_key(ref_table).column(columns).primary_key(ref_columns)`,
 `t.remove_foreign_key(ref_table)`, `t.remove_foreign_key_named(name)`, `t.remove_index_named(name)`, `t.remove_columns(columns)`,
 `t.remove_columns_with(columns, |c| ..)` (reversible), `t.remove_morph(name)`, `t.remove_reference(name,
-table)` (Rails `t.remove_references` / `t.remove_belongs_to`: foreign key, index, then column),
+table)` (Rails `t.remove_references` / `t.remove_belongs_to`: the foreign key with `.foreign_key(true)`, and the column with every index on it),
 `t.remove_timestamps()` (`updated_at`, then `created_at`; give the options they were added
 with so the inverse can put them back) and the three column changes of [section 3.8](#38-changing-columns):
 `t.change(column, |c| …)` (with `.from(|c| …)` to make it reversible),
