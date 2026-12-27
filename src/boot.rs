@@ -135,6 +135,7 @@ async fn start_in(
         None
     };
 
+    crate::say::write_json_log(&boot.app_context.config.logger);
     if !no_banner {
         print_banner(&boot, &server_config);
     }

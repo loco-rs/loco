@@ -363,6 +363,8 @@ These work in 2.x and are removed in 3.0:
 
 ### Changed
 
+- With `logger.format: json`, all that `start`, the scheduler and the `db` commands that change a database print to standard output is JSON, one object per line: the line of each migration too, and `listening on ..` in place of the banner. `db status`, `db version`, `db schema dump` and `db migrations` still answer in plain text.
+- A migration the database's user has no right to run says who that user is, in which database, and the statement that grants the right.
 - The `Dockerfile` of `loco new` and of `generate deployment docker` sets `GLIBC_TUNABLES=glibc.malloc.tcache_count=100`: responses with many records are faster, for about 1 MB more memory. An existing `Dockerfile` needs the line added; see [the memory allocator](https://loco.rs/docs/how-to/deploy#the-memory-allocator)
 - The PostgreSQL queue's own pool has at most 10 connections by default (`queue.max_connections`), 20 before. They are on top of `database.max_connections`. Any number of workers shares them, as a job holds none while it runs.
 - A release build reads and parses the templates of a mail once, like the views, instead of for every mail: restart it after you edit one. A debug build still reads them for every mail. `mail_template` parses an embedded directory once in every build.
