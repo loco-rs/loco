@@ -7,41 +7,48 @@
 //! - a column takes the value as written (`$LABEL` is the row's label);
 //! - `author: ann`, where the table has `author_id`, is the row labelled `ann`
 //!   (`identify("ann")`); with an `author_type` column too, `author: ann (User)` fills both;
+//! - `tags: [rust, orm]`, where one table has a foreign key to this table and one to `tags`, is a
+//!   row of that table for each label;
 //! - a missing `id` is `identify(label)`, and missing `created_at` / `updated_at` (and the
 //!   `_on` forms) are the load time.
+//!
+//! Where the key is a uuid, a label is `identify_uuid("ann")`, and where it is a text, the digits of
+//! `identify("ann")`. A key the schema does not decide is an error.
 //!
 //! A reference to a label its file does not have is an error that names the row, the key and
 //! the label. Tables are written parents first, by their foreign keys, after every table of the folder
 //! is emptied.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use loco_orm_macros::boxed;
+use serde_yaml::Value as Yaml;
 
+use super::links::{label_type, no_key, Join, Links};
 use super::{
     bind_of, check_foreign_keys, collect_yml, disable_referential_integrity, identify,
-    identify_uuid, interpolate, parse, plain, restore_referential_integrity, scalar_text,
-    FixtureRecord, Row,
+    identify_uuid, insert_into, interpolate, key_part, label_bind, label_yaml, parse, plain,
+    restore_referential_integrity, scalar_text, FixtureRecord, Row,
 };
 use crate::ast::Statement;
 use crate::error::{Error, Result};
 use crate::exec::{atomically, Dialect, Erased, Executor, Primary};
 use crate::migrate::reflect::{DbColumn, DbColumnType, DbForeignKey, Reflect};
-use crate::model::{ColumnInfo, Keyed, Model};
-use crate::render::quote::{ident, ident_list};
-use crate::types::{Bind, Element, Id, LogicalType, Timestamp};
+use crate::model::{column_info, ColumnInfo, Keyed, Model};
+use crate::render::quote::ident;
+use crate::types::{Bind, Element, LogicalType, SqlType, Timestamp};
 
 /// Every fixture file of a folder, read without models (Rails' `fixtures :all`). Each `*.yml` is
 /// one table, named after the file.
 #[derive(Clone, Debug, Default)]
 pub struct FixtureFolder {
-    tables: Vec<FolderTable>,
+    pub(super) tables: Vec<FolderTable>,
 }
 
 #[derive(Clone, Debug)]
-struct FolderTable {
-    table: String,
+pub(super) struct FolderTable {
+    pub(super) table: String,
     rows: Vec<Row>,
 }
 
@@ -116,22 +123,42 @@ impl FixtureFolder {
             self.check_labels(set, &schema[set.table.as_str()])?;
         }
         let order = parents_first(&self.tables, &schema);
+        let mut links = Links::new(db, self);
+        let mut rows = Vec::new();
+        let mut joined = Vec::new();
+        for set in &order {
+            for row in &set.rows {
+                let written = write(&mut links, set, &schema[set.table.as_str()], row, now);
+                let (own, joins) = written.await.map_err(|e| match e {
+                    Error::Configuration(detail) => Error::Configuration(format!(
+                        "fixtures {} `{}`: {detail}",
+                        set.table, row.label
+                    )),
+                    e => e,
+                })?;
+                rows.push(own);
+                joined.extend(joins);
+            }
+        }
+        let joins: BTreeSet<String> = joined.iter().map(|(table, _)| table.clone()).collect();
+        rows.extend(joined.into_iter().map(|(_, row)| row));
         disable_referential_integrity(db).await?;
+        for join in &joins {
+            db.__execute(plain(&format!("DELETE FROM {}", ident(join))))
+                .await?;
+        }
         for set in order.iter().rev() {
             db.__execute(plain(&format!("DELETE FROM {}", ident(&set.table))))
                 .await?;
         }
-        let mut written = 0;
-        for set in &order {
-            let (columns, _) = &schema[set.table.as_str()];
-            for row in &set.rows {
-                db.__execute(insert(set, columns, row, now, db.dialect())?)
-                    .await?;
-                written += 1;
-            }
+        let written = rows.len();
+        for row in rows {
+            db.__execute(row).await?;
         }
         restore_referential_integrity(db).await?;
-        check_foreign_keys(db, &self.table_names()).await?;
+        let mut names = self.table_names();
+        names.extend(joins.iter().map(String::as_str));
+        check_foreign_keys(db, &names).await?;
         if db.dialect() == Dialect::Postgres {
             for set in &order {
                 reset_sequence(db, &set.table, &schema[set.table.as_str()].0).await?;
@@ -175,14 +202,14 @@ impl FixtureFolder {
     }
 
     /// The row labelled `label` (Rails' `posts(:hello)`): found by the `id` the row gives,
-    /// else by `identify(label)`.
+    /// else by the key its label stands for.
     ///
     /// # Errors
     /// No such label in the model's file, or no such row in the database.
     pub async fn get<R, E>(&self, label: &str, db: &E) -> Result<R>
     where
         R: FixtureRecord,
-        R::Model: Keyed<Key = Id<R::Model>>,
+        R::Model: Keyed,
         E: Executor,
     {
         let row = self
@@ -199,13 +226,8 @@ impl FixtureFolder {
                 )),
             ));
         };
-        let given = row
-            .values
-            .get(<R::Model>::KEY_COLUMN)
-            .and_then(scalar_text)
-            .and_then(|text| text.parse::<i64>().ok());
         <R::Model>::unscoped()
-            .__in_find(Id::new(given.unwrap_or_else(|| identify(label))), db)
+            .__in_find(key_of::<R::Model>(row)?, db)
             .await
             .map(R::of_fixture)
     }
@@ -214,7 +236,7 @@ impl FixtureFolder {
 impl FolderTable {
     /// Why the reference `label` finds no row here; `None` when it does. A reference is
     /// `identify(label)`, so a row that gives its own `id` is not found by its label.
-    fn missing(&self, label: &str) -> Option<String> {
+    pub(super) fn missing(&self, label: &str) -> Option<String> {
         let Self { table, rows } = self;
         let id = |row: &Row| row.values.get("id").and_then(scalar_text);
         let hashes = [
@@ -223,7 +245,7 @@ impl FolderTable {
         ];
         if rows.iter().any(|row| match id(row) {
             None => row.label == label,
-            Some(id) => hashes.contains(&id),
+            Some(id) => hashes.contains(&id.to_ascii_lowercase()),
         }) {
             return None;
         }
@@ -282,75 +304,168 @@ fn parents_first<'a>(tables: &'a [FolderTable], schema: &Schema<'_>) -> Vec<&'a 
     placed
 }
 
-fn insert(
+/// The key of the fixture `row` as `M` reads it: the one the row gives, else its label's.
+fn key_of<M: Keyed>(row: &Row) -> Result<M::Key> {
+    let no_key = |detail: &str| {
+        Error::Configuration(format!("fixtures {} `{}`: {detail}", M::TABLE, row.label))
+    };
+    let [column] = M::KEY_COLUMNS else {
+        return Err(no_key("a row of a composite key is not found by its label"));
+    };
+    let kind = column_info(M::COLUMNS, column).map_or(LogicalType::BigInt, |c| c.logical);
+    let given = row.values.get(column).and_then(scalar_text);
+    let text = given.or_else(|| scalar_text(&label_yaml(kind, &row.label)));
+    text.and_then(|text| key_part(kind, &text))
+        .and_then(|part| <M::Key as SqlType>::from_bind(&part))
+        .ok_or_else(|| no_key("its key is not one of the model"))
+}
+
+/// The labels of an inline list (Rails: a list, or a string split on commas).
+fn labels(value: &Yaml) -> Option<Vec<String>> {
+    match value {
+        Yaml::Sequence(labels) => labels.iter().map(scalar_text).collect(),
+        Yaml::String(text) => Some(text.split(',').map(|l| l.trim().to_owned()).collect()),
+        _ => None,
+    }
+}
+
+/// The `INSERT` of a row, and those its inline lists add, each with its join table.
+async fn write(
+    links: &mut Links<'_>,
     set: &FolderTable,
-    columns: &[DbColumn],
+    (columns, keys): &(Vec<DbColumn>, Vec<DbForeignKey>),
     row: &Row,
     now: Timestamp,
-    dialect: Dialect,
-) -> Result<Statement> {
-    let at = |detail: String| {
-        Error::Configuration(format!("fixtures {} `{}`: {detail}", set.table, row.label))
-    };
+) -> Result<(Statement, Vec<(String, Statement)>)> {
+    let dialect = links.dialect();
     let column = |name: &str| columns.iter().find(|c| c.name == name);
     let mut names: Vec<String> = Vec::new();
     let mut binds: Vec<Bind> = Vec::new();
+    let mut lists: Vec<(&str, Join, Vec<String>)> = Vec::new();
     for (key, value) in &row.values {
-        let value = interpolate(value, &row.label).map_err(|e| at(format!("`{key}`: {e}")))?;
+        let value = interpolate(value, &row.label)
+            .map_err(|e| Error::Configuration(format!("`{key}`: {e}")))?;
         if let Some(c) = column(key) {
-            binds.push(bind_of(&info(c), &value).map_err(|e| at(format!("`{key}`: {e}")))?);
+            let bind = bind_of(&info(c), &value)
+                .map_err(|e| Error::Configuration(format!("`{key}`: {e}")))?;
+            binds.push(as_stored(c, bind, dialect));
             names.push(key.clone());
             continue;
         }
         let Some(id) = column(&format!("{key}_id")) else {
-            return Err(at(format!(
-                "`{key}` is neither a column of `{}` nor a reference (no `{key}_id`); its columns \
-                 are {}",
-                set.table,
-                columns
-                    .iter()
-                    .map(|c| format!("`{}`", c.name))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            )));
+            if let Some(labels) = labels(&value)
+                && let Some(join) = links.join(&set.table, key).await?
+            {
+                lists.push((key, join, labels));
+                continue;
+            }
+            return Err(Error::Configuration(unknown_key(set, columns, key, &value)));
         };
-        let text = scalar_text(&value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
-        let label = match column(&format!("{key}_type")) {
-            Some(kind) => {
+        let text = scalar_text(&value)
+            .ok_or_else(|| Error::Configuration(format!("`{key}` must be a label")))?;
+        let (label, kind) = match column(&format!("{key}_type")) {
+            Some(column) => {
                 // `ann (User)`: the label and the type it points at.
-                let (label, ty) = text
+                let (label, kind) = text
                     .strip_suffix(')')
                     .and_then(|t| t.rsplit_once(" ("))
-                    .ok_or_else(|| at(format!("`{key}` must be `label (Type)`")))?;
-                names.push(kind.name.clone());
-                binds.push(Bind::Text(ty.to_string()));
-                label.to_string()
+                    .ok_or_else(|| {
+                        Error::Configuration(format!("`{key}` must be `label (Type)`"))
+                    })?;
+                names.push(column.name.clone());
+                binds.push(Bind::Text(kind.to_string()));
+                (label, Some(kind))
             }
-            None => text,
+            None => (text.as_str(), None),
         };
         names.push(id.name.clone());
-        binds.push(key_bind(id, &label));
+        binds.push(links.reference(key, id, keys, kind, label).await?);
     }
-    let keys: Vec<&DbColumn> = columns.iter().filter(|c| c.primary_key).collect();
-    if let [key] = keys.as_slice()
+    let primary: Vec<&DbColumn> = columns.iter().filter(|c| c.primary_key).collect();
+    if let [key] = primary.as_slice()
         && !names.contains(&key.name)
-        && is_generated_key(key)
     {
-        names.push(key.name.clone());
-        binds.push(key_bind(key, &row.label));
+        if let Some(kind) = label_type(key, dialect) {
+            names.push(key.name.clone());
+            binds.push(label_bind(kind, &row.label));
+        } else if !is_filled(key) {
+            return Err(Error::Configuration(no_key(set, key)));
+        }
     }
-    add_stamps(columns, now, &mut names, &mut binds);
-    let cols = ident_list(&names);
-    let (marks, bound) = marks(columns, &names, binds, dialect);
-    let sql = if names.is_empty() {
-        format!("INSERT INTO {} DEFAULT VALUES", ident(&set.table))
-    } else {
-        format!(
-            "INSERT INTO {} ({cols}) VALUES ({marks})",
-            ident(&set.table)
-        )
-    };
-    Ok(Statement::new(sql, bound))
+    let mut joined = Vec::new();
+    for (key, join, labels) in lists {
+        let at = names.iter().position(|n| *n == join.owner.1);
+        let Some(owner) = at.map(|at| binds[at].clone()) else {
+            return Err(Error::Configuration(format!(
+                "`{key}` needs the row's `{}`",
+                join.owner.1
+            )));
+        };
+        let of = links.columns(&join.table).await?.to_vec();
+        for label in &labels {
+            let (target, bind) = links.joined(&join, label).await.map_err(|e| match e {
+                Error::Configuration(detail) => Error::Configuration(format!("`{key}`: {detail}")),
+                e => e,
+            })?;
+            let names = vec![join.owner.0.clone(), target];
+            // SQLite stores a NULL in a key that is left out.
+            if let Some(id) = of
+                .iter()
+                .find(|c| c.primary_key && !names.contains(&c.name))
+                && !is_filled(id)
+            {
+                return Err(Error::Configuration(format!(
+                    "`{key}`: a row of `{}` needs its `{}`: write them in `{}.yml`",
+                    join.table, id.name, join.table
+                )));
+            }
+            let binds = vec![owner.clone(), bind];
+            let row = insert_into(&join.table, &of, names, binds, now, dialect);
+            joined.push((join.table.clone(), row));
+        }
+    }
+    if names.is_empty() && !columns.iter().any(|c| STAMPS.contains(&c.name.as_str())) {
+        let sql = format!("INSERT INTO {} DEFAULT VALUES", ident(&set.table));
+        return Ok((Statement::new(sql, Vec::new()), joined));
+    }
+    let own = insert_into(&set.table, columns, names, binds, now, dialect);
+    Ok((own, joined))
+}
+
+/// The error for a key that is no column, no reference and no list of labels.
+fn unknown_key(set: &FolderTable, columns: &[DbColumn], key: &str, value: &Yaml) -> String {
+    let table = &set.table;
+    if matches!(value, Yaml::Sequence(_)) {
+        return format!(
+            "`{key}` is not a column of `{table}`, and as a list of labels it needs one table with \
+             a foreign key to `{table}` and one to `{key}`: write the rows of the join table in a \
+             file of its own"
+        );
+    }
+    let columns: Vec<String> = columns.iter().map(|c| format!("`{}`", c.name)).collect();
+    format!(
+        "`{key}` is neither a column of `{table}` nor a reference (no `{key}_id`); its columns \
+         are {}",
+        columns.join(", ")
+    )
+}
+
+/// Whether the database gives the key `column` a value of its own.
+const fn is_filled(column: &DbColumn) -> bool {
+    column.default.is_some() || column.identity || column.serial || column.auto_increment
+}
+
+/// A uuid written in a SQLite `char(36)` in the form the ORM writes and looks for.
+fn as_stored(column: &DbColumn, bind: Bind, dialect: Dialect) -> Bind {
+    match bind {
+        Bind::Text(text)
+            if dialect == Dialect::Sqlite
+                && label_type(column, dialect) == Some(LogicalType::Uuid) =>
+        {
+            text.parse().map_or(Bind::Text(text), Bind::Uuid)
+        }
+        bind => bind,
+    }
 }
 
 /// Give `names` and `binds` the stamp columns the row leaves out, as Rails does.
@@ -429,22 +544,6 @@ fn cast_of(column: &DbColumn, bind: &Bind) -> Option<String> {
         // `bit` alone is `bit(1)`.
         "bit" => Some(format!("bit varying{array}")),
         _ => Some(format!("{ty}{array}")),
-    }
-}
-
-/// A key Rails fills from the label: an integer or a uuid.
-const fn is_generated_key(column: &DbColumn) -> bool {
-    matches!(
-        column.ty,
-        DbColumnType::SmallInt | DbColumnType::Integer | DbColumnType::BigInt | DbColumnType::Guid
-    )
-}
-
-/// The key of the row labelled `label`, as `column` stores it.
-fn key_bind(column: &DbColumn, label: &str) -> Bind {
-    match column.ty {
-        DbColumnType::Guid => Bind::Uuid(identify_uuid(label)),
-        _ => Bind::I64(identify(label)),
     }
 }
 

@@ -25,6 +25,7 @@ mod counted;
 mod events;
 mod family;
 mod fits;
+mod fixture_folder;
 mod fixture_types;
 mod functions;
 mod held;

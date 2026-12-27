@@ -50,6 +50,7 @@
 //! [`Transaction`](crate::Transaction) and dropping it rolls the fixtures back, which is how a
 //! test starts from a clean database each time.
 mod folder;
+mod links;
 #[doc(hidden)]
 pub mod rows;
 pub use folder::FixtureFolder;
