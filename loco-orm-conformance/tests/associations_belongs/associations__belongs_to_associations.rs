@@ -844,7 +844,7 @@ async fn associations__belongs_to_associations__test_belongs_to_with_primary_key
             .set(PkReply::parent_title, debate.title.clone())
     })
     .await;
-    check_held("L684", &["assert_no_queries"], sql.statements.is_empty());
+    check("L684", &sql.statements.len());
     check("L688", &replies_count(debate.id, &tx).await);
     check("L689", &replies_count(debate2.id, &tx).await);
     let reply = reply
@@ -895,7 +895,7 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_rea
     // `assert_no_queries { reply1.topic = topic2 }`: the change is not saved.
     let (_unsaved, sql) =
         capture(async { reply1.clone().change().set(Reply::parent_id, topic2.id) }).await;
-    check_held("L716", &["assert_no_queries"], sql.statements.is_empty());
+    check("L716", &sql.statements.len());
     let reply1 = reply1
         .assoc(Reply::topic)
         .set(&topic2)

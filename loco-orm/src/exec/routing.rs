@@ -523,8 +523,8 @@ impl Registry {
                 .is_some_and(|b| b.contains(&Base::ROOT))
             {
                 return Err(Error::Configuration(
-                    "`Scope::on` takes the bases that swap, and every base is under \
-                     `ActiveRecord::Base`: leave `on` out, as in \
+                    "connected_to_many can only be called on ActiveRecord::Base. `Scope::on` takes the bases that swap, \
+                     and every base is under `ActiveRecord::Base`: leave `on` out, as in \
                      `Scope::new().connected_to(role, shard)`"
                         .to_owned(),
                 ));

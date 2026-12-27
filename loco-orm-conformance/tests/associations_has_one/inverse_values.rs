@@ -74,11 +74,9 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_automat
         .await
         .unwrap();
     let held = car.related(Car::bulb).first().on(&tx).await.unwrap();
-    check_held(
-        "L167",
-        &["assert_equal"],
-        held.is_some_and(|b| b.id == bulb.id && b.car_id == Some(car.id)),
-    );
+    let held = held.filter(|b| b.id == bulb.id && b.car_id == Some(car.id));
+    let row = held.map(|b| loco_orm_conformance::ser::record::<Bulb>(&b));
+    loco_orm_conformance::oracle::check_row("L167", row.as_ref());
 }
 
 #[tokio::test]

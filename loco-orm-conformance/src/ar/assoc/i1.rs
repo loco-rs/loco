@@ -191,8 +191,13 @@ pub struct Car {
 }
 crate::ser_model!(Car);
 
+/// `default_scope { where(name: "defaulty") }` (`bulb.rb`).
+fn defaulty(q: Query<Bulb>) -> Query<Bulb> {
+    q.filter(Bulb::name.eq("defaulty"))
+}
+
 /// `bulbs` (`bulb.rb`): `belongs_to :car`.
-#[model(table_name = "bulbs")]
+#[model(table_name = "bulbs", default_scope = defaulty)]
 #[belongs_to(car: Car, inverse_of = bulb)]
 pub struct Bulb {
     #[column(name = "ID")]

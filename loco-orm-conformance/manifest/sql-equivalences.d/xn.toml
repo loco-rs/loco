@@ -141,6 +141,7 @@ test = "arel__visitors__postgres__test_nodes_infixoperation_should_handle_overla
 key = "L15"
 dialect = "postgres"
 reason = "array-cast+bind-vs-literal"
+runs_with = ["postgres: the arel schema has no array"]
 rails = "\"products\".\"tags\" && '{foo,bar,baz}'"
 loco = "SELECT \"products\".\"id\" FROM \"products\" WHERE CAST(\"products\".\"tags\" AS TEXT[]) && CAST(? AS TEXT[])"
 

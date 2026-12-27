@@ -3,8 +3,9 @@ use super::models::*;
 use loco_orm::types::{DbFloatEnum, DbIntEnum};
 use loco_orm::NewRow as _;
 use loco_orm_conformance::fixtures::books;
-use loco_orm_conformance::oracle::{check_held, known_gap, Dialect};
+use loco_orm_conformance::oracle::{check_held, check_row, known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::record;
 
 /// `fixtures :books, :authors, :author_addresses` (`enum_test.rb:9`).
 const FIXTURES: &[&str] = &["books", "authors", "author_addresses"];
@@ -17,30 +18,17 @@ async fn awdr(tx: &impl Executor) -> EBook {
         .unwrap()
 }
 
-/// The id of the row Rails reads with `.first`.
-async fn first_id(query: Query<EBook>, tx: &impl Executor) -> Option<i32> {
-    let first = query.first().on(tx).await.unwrap();
-    first.map(|b| b.id.into_inner())
-}
-
-/// `assert_equal books(..), <query>.first`: the row is that fixture, by its id.
+/// `assert_equal books(..), <query>.first`: the row is that fixture, and the one Rails read.
 pub(super) async fn is_first(key: &str, fixture: i64, query: Query<EBook>, tx: &impl Executor) {
-    let id = i32::try_from(fixture).unwrap();
-    check_held(
-        key,
-        &["assert_equal"],
-        first_id(query, tx).await == Some(id),
-    );
+    let first = query.first().on(tx).await.unwrap();
+    let first = first.filter(|b| i64::from(b.id.into_inner()) == fixture);
+    check_row(key, first.as_ref().map(record).as_ref());
 }
 
-/// `assert_not_equal @book, <query>.first`.
+/// `assert_not_equal @book, <query>.first`: the row Rails read instead, or none.
 pub(super) async fn is_not_first(key: &str, query: Query<EBook>, tx: &impl Executor) {
-    let id = i32::try_from(books::AWDR).unwrap();
-    check_held(
-        key,
-        &["refute_equal"],
-        first_id(query, tx).await != Some(id),
-    );
+    let first = query.first().on(tx).await.unwrap();
+    check_row(key, first.as_ref().map(record).as_ref());
 }
 
 #[tokio::test]

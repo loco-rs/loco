@@ -92,11 +92,7 @@ async fn associations__eager_load_nested_include__test_include_query() {
         })
     })
     .await;
-    check_held(
-        "L96",
-        &["assert_no_queries"],
-        seen && sql.statements.is_empty(),
-    );
+    check("L96", &seen.then_some(sql.statements.len()));
 }
 
 #[tokio::test]
