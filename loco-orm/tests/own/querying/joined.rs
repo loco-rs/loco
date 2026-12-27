@@ -4,6 +4,8 @@ use super::*;
 #[model(table_name = "jn_people")]
 #[has_many(posts: Post, foreign_key = person_id)]
 #[has_many(comments: Comment, through = posts, source = comments)]
+#[has_many(twos: Comment, through = posts, source = twos)]
+#[has_many(split_twos: Comment, through = posts, source = twos, disable_joins)]
 #[has_many(best: Post, foreign_key = person_id, scope = |q| q.order(Post::score.desc()))]
 #[has_many(split: Comment, through = best, source = comments, disable_joins)]
 pub struct Person {
@@ -16,6 +18,7 @@ pub struct Person {
 #[has_many(ranked: Comment, scope = |q| q.order(Comment::score.desc()))]
 #[has_many(taggings: Tagging)]
 #[has_many(tags: Tag, through = taggings, source = tag)]
+#[has_many(twos: Comment, scope = |q| q.filter(Comment::score.eq(2)))]
 #[has_many(flagged: Comment, scope = |q| q.filter(Comment::score.gt(2)))]
 pub struct Post {
     pub id: Id<Post>,
@@ -259,6 +262,27 @@ async fn a_distinct_pluck_of_an_ordered_chain() {
         assert_eq!(
             ids.iter().map(|id| *id.get()).collect::<Vec<_>>(),
             [1, 2, 3]
+        );
+    }
+}
+
+/// `merge` replaces a condition of the scope on the same column, through `disable_joins` as through a join.
+#[tokio::test]
+async fn a_merge_replaces_the_scope_of_a_chain() {
+    for db in worlds("own_jn_merge").await {
+        let ann = Person::find(1).on(&db).await.unwrap();
+        let low = || Comment::filter(Comment::score.eq(1));
+        let joined = ann.related(Person::twos).merge(low()).count();
+        assert_eq!(joined.on(&db).await.unwrap(), 1);
+        let split = ann.related(Person::split_twos).merge(low()).count();
+        assert_eq!(split.on(&db).await.unwrap(), 1);
+        assert_eq!(
+            ann.related(Person::split_twos)
+                .count()
+                .on(&db)
+                .await
+                .unwrap(),
+            1
         );
     }
 }

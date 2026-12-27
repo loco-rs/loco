@@ -3925,10 +3925,12 @@ fn disabled_related_select(
     key: Bind,
     hops: &[crate::load::Hop],
 ) -> SelectAst {
-    let disabled = crate::load::disabled_joins(hops, key);
+    let mut disabled = crate::load::disabled_joins(hops, key);
     let mut ast = SelectAst::new(target.table, model_columns(target));
     ast.model = Some(target.name);
-    if let Some(last) = disabled.links.last() {
+    if let Some(last) = disabled.links.last_mut() {
+        // The scope's condition is one of the query's own, which `merge`, `rewhere` and `unscope` replace.
+        ast.filter = last.filter.take();
         ast.order.clone_from(&last.order);
         ast.distinct = last.distinct;
     }
