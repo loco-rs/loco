@@ -2,8 +2,8 @@
 **/config/*.local.yaml
 
 # Local environment variables (see .env.example). Never commit secrets.
-.env
-.env.*.local
+.env*
+!.env.example
 
 # Credentials: config/credentials/<env>.yml.enc is committed, its key is not.
 # Put the production key in LOCO_MASTER_KEY.
@@ -25,6 +25,9 @@ target/
 
 *.sqlite
 *.sqlite-*
+
+# Uploaded files, when `storage:` keeps them on this disk.
+/storage/
 
 # The development log `cargo loco logs` reads.
 /log/

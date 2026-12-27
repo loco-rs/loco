@@ -9,5 +9,6 @@ pub fn draw(routes: &mut RouteSet) {
         api.get("/home", controllers::pages::home);
         api.get("/about", controllers::pages::about);
     });
+    routes.root(controllers::home::current);
     routes.get("/api", controllers::home::current);
 }

@@ -72,8 +72,8 @@ mailer:
     host: <%= get_env(name="MAILER_HOST", default="localhost") %>
     # SMTP server port
     port: 1025
-    # Use secure connection (SSL/TLS).
-    secure: false
+    # starttls (port 587), implicit (port 465) or none.
+    tls: none
     # auth:
     #   user:
     #   password:
@@ -131,7 +131,7 @@ auth:
   session:
     # Signs the session cookie. Production reads SESSION_SECRET and needs at least
     # 32 random characters: `openssl rand -hex 64`.
-    secret: development-only-dQGrlwqI1R30FctRNzw3Ac0gPGHx1m8q6pJlJkqLKhBQ6jo4
+    secret: development-only-nCPIfvxqaUe2Yj7f1golERXITm1C1jV5QnjFokK1VzQrzD8b
     # Where sessions live: `cookie` (the cookie holds the data), or `database` /
     # `redis` for server-side sessions you can revoke, with remember-me.
     store: cookie
@@ -141,7 +141,7 @@ auth:
   jwt:
     # Secret key for token generation and verification. Made for this app, and
     # for development only: production reads JWT_SECRET and refuses this one.
-    secret: DevelopmentOnly/z8F6vcwUB9REI1GMMM9npyJ7lm994PnrmMjfbAQXAemXaQAD
+    secret: DevelopmentOnly/HZseVhLvlcF8wZo4eGEov5n4lxAGz4xo6n5POpuJXrl9oFTU
     # Token expiration time in seconds
     expiration: 604800 # 7 days
     # Where to read the token from. Omitted => `Authorization: Bearer <token>`.

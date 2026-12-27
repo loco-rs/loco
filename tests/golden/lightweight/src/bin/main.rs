@@ -1,7 +1,6 @@
-use lightweight::app::App;
-use loco_rs::cli;
+use lightweight::app;
 
 #[tokio::main]
 async fn main() -> loco_rs::Result<()> {
-    cli::main::<App>().await
+    app::main().await
 }

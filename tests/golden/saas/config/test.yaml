@@ -61,8 +61,8 @@ mailer:
     host: <%= get_env(name="MAILER_HOST", default="localhost") %>
     # SMTP server port
     port: 1025
-    # Use secure connection (SSL/TLS).
-    secure: false
+    # starttls (port 587), implicit (port 465) or none.
+    tls: none
     # auth:
     #   user:
     #   password:
@@ -116,7 +116,7 @@ auth:
   session:
     # Signs the session cookie. Production reads SESSION_SECRET and needs at least
     # 32 random characters: `openssl rand -hex 64`.
-    secret: test-only-H6Cr0wO5Ic4pFREcVcBoBYWU4aRZqpAgMN8wbI3HUTBWosvj
+    secret: test-only-L99HPDQTmZmfYE5T9xEJwaKn2dqFbd20nqgQjW1K6YBjNK6W
     # Where sessions live: `cookie` (the cookie holds the data), or `database` /
     # `redis` for server-side sessions you can revoke, with remember-me.
     store: cookie
@@ -125,7 +125,7 @@ auth:
   # JWT authentication
   jwt:
     # Secret key for token generation and verification
-    secret: TestOnly8DXNQ1hNGU7ajoknGKJuQDk0m84TUDDFXkvEZxuy6hGATyWw
+    secret: TestOnlyUvc3XtGca0yXCP3IMGgoyWh5j4tFHRsh5c5h95ZCtjoOM9ps
     # Token expiration time in seconds
     expiration: 604800 # 7 days
 
