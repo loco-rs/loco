@@ -8,4 +8,3 @@ pub struct Thing {
 }
 
 fn main() {}
-// probe-expects: E0425

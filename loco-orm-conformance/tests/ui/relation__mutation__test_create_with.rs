@@ -6,4 +6,3 @@ use loco_orm_conformance::prelude::*;
 fn main() {
     let _ = Post::query().create_with(Post::foo);
 }
-// probe-expects: E0599

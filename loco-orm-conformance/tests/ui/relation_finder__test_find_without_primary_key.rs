@@ -1,20 +1,5 @@
-// finder_test.rb:1935 `Matey.find(1)` raises `UnknownPrimaryKey`. A `key = none` model is not `Keyed`: it has no `find`.
-
+// finder_test.rb:1935 `Matey.find(1)` raises `UnknownPrimaryKey`. A model without a key is not `Keyed`, and `find` asks for that.
 use loco_orm::prelude::*;
-
-#[model(table_name = "posts")]
-pub struct Post {
-    pub id: Id<Post>,
-    pub title: Option<String>,
-    pub body: Option<String>,
-    pub author_id: Option<i64>,
-}
-
-#[model(table_name = "topics")]
-pub struct Topic {
-    pub id: Id<Topic>,
-    pub title: Option<String>,
-}
 
 #[model(table_name = "mateys", primary_key = none)]
 pub struct Matey {
@@ -22,7 +7,7 @@ pub struct Matey {
 }
 
 async fn find(db: &Db) -> Result<Matey> {
-    Matey::find(1, db).await
+    Matey::query().find(1).on(db).await
 }
 
 fn main() {}

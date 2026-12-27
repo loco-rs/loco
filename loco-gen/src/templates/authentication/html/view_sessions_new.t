@@ -14,7 +14,7 @@ skip_exists: true
   <form action="/session" method="post">
     {% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
     <p><label>Email <input type="email" name="email" autocomplete="username" required autofocus></label></p>
-    <p><label>Password <input type="password" name="password" autocomplete="current-password" required maxlength="72"></label></p>
+    <p><label>Password <input type="password" name="password" autocomplete="current-password" required maxlength="1024"></label></p>
     <p><button type="submit">Sign in</button></p>
   </form>
   <p><a href="/passwords/new">Forgot password?</a></p>

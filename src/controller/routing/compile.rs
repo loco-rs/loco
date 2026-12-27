@@ -2,11 +2,11 @@
 //! group them by path, dispatch constrained paths, wrap layers and add each
 //! route's [`RouteInfo`].
 
-use std::{borrow::Cow, collections::HashMap, fmt, sync::Arc};
+use std::{borrow::Cow, cmp::Ordering, collections::HashMap, fmt, sync::Arc};
 
 use axum::{
     extract::{FromRequestParts, RawPathParams, Request},
-    http::{header, request::Parts, HeaderValue, Method, StatusCode},
+    http::{header, request::Parts, StatusCode},
     middleware::{from_fn, Next},
     response::{IntoResponse, Response},
     routing::MethodRouter,
@@ -16,8 +16,10 @@ use regex::Regex;
 use tower::ServiceExt;
 
 use super::{
-    args::{needs, Needs},
+    args::{ignores_the_path, needs, Needs},
+    fallthrough::{self, Alternative, Serves},
     host::subdomain,
+    overlap::Shape,
     pattern::{Pattern, Segment},
     route::{Constraint, Endpoint, RequestPredicate, Route},
     verbs::Verbs,
@@ -213,6 +215,77 @@ fn covers(general: &[Segment], specific: &[Segment]) -> bool {
     general.len() == specific.len()
 }
 
+/// The parameters of the route's path that its handler does not read, when that is sure and looks
+/// like a slip. One at the end of a scope (`/{locale}/about`) may be there for a layer, a glob is
+/// often a page for all that is left, and `{_id}` says that it is meant.
+pub(super) fn unread(route: &Route) -> Option<String> {
+    let Endpoint::Handler(handler) = route.endpoint() else {
+        return None;
+    };
+    let Some(Segment::Param(name)) = route.path().segments().last() else {
+        return None;
+    };
+    (!name.starts_with('_') && ignores_the_path(handler.args())).then(|| {
+        format!(
+            "{}: the handler does not read `{{{name}}}`. Take it (`Path({name}): Path<..>`), or \
+             name it `{{_{name}}}` if that is meant",
+            describe(route)
+        )
+    })
+}
+
+/// Rails takes the first route that matches; the router the most specific. A line for each pair of
+/// routes where the two differ.
+fn order_warnings(routes: &[Route], out: &mut Vec<String>) {
+    let shapes: Vec<Shape<'_>> = routes.iter().map(Shape::of).collect();
+    let constrained: Vec<&str> = routes
+        .iter()
+        .filter(|route| !route.constraints().is_empty())
+        .map(|route| route.path().as_str())
+        .collect();
+    let drawn = |i: usize| routes[i].path().problems().is_empty();
+    for (i, a) in routes.iter().enumerate().filter(|(i, _)| drawn(*i)) {
+        for (j, b) in routes.iter().enumerate().skip(i + 1) {
+            if !drawn(j) || !a.verbs().overlaps(b.verbs()) {
+                continue;
+            }
+            let mount = |route: &Route| matches!(route.endpoint(), Endpoint::Mount(_));
+            if a.path() == b.path() && !mount(a) && !mount(b) {
+                // Routes of a path that has a constraint are tried in order.
+                if a.verbs().is_any()
+                    && !b.verbs().is_any()
+                    && !constrained.contains(&a.path().as_str())
+                {
+                    out.push(format!(
+                        "{} is drawn after {}, which answers every verb: Rails would run the \
+                         first, Loco runs the one that names the verb",
+                        describe(b),
+                        describe(a)
+                    ));
+                }
+                continue;
+            }
+            if shapes[j].specificity(&shapes[i]) != Ordering::Less {
+                continue;
+            }
+            let Some(path) = shapes[i].meets(&shapes[j]) else {
+                continue;
+            };
+            let which = if covers(a.path().segments(), b.path().segments()) || mount(a) {
+                "which also matches it".to_string()
+            } else {
+                format!("and both match `{path}`")
+            };
+            out.push(format!(
+                "{} is drawn after {}, {which}: Rails would run the first, Loco runs the more \
+                 specific one",
+                describe(b),
+                describe(a)
+            ));
+        }
+    }
+}
+
 /// Two routes on one path that answer one verb, where the first does not
 /// leave the second anything: both unconstrained, and both `ANY` or both
 /// naming the verb (a named verb next to `ANY` wins, as axum serves it).
@@ -265,6 +338,7 @@ pub fn check(routes: &[Route]) -> RouteCheck {
                 .errors
                 .push(format!("{}: {problem}", describe(route)));
         }
+        report.warnings.extend(unread(route));
         for constraint in route.constraints() {
             if let Constraint::Param { name, regex } = constraint {
                 if let Err(err) = anchored(regex) {
@@ -377,32 +451,7 @@ pub fn check(routes: &[Route]) -> RouteCheck {
         }
     }
 
-    // Declaration order: Rails takes the first route that matches; axum the
-    // most specific. Warn where they differ.
-    for (i, a) in routes.iter().enumerate() {
-        if !matches!(a.endpoint(), Endpoint::Mount(_)) && a.path().problems().is_empty() {
-            for b in &routes[i + 1..] {
-                if matches!(b.endpoint(), Endpoint::Mount(_))
-                    || !b.path().problems().is_empty()
-                    || !a.verbs().overlaps(b.verbs())
-                    || a.path() == b.path()
-                {
-                    continue;
-                }
-                if covers(a.path().segments(), b.path().segments())
-                    && !covers(b.path().segments(), a.path().segments())
-                {
-                    report.warnings.push(format!(
-                        "{} is drawn after {}, which also matches it: Rails would run the \
-                         first, Loco runs the more specific one",
-                        describe(b),
-                        describe(a)
-                    ));
-                }
-            }
-        }
-    }
-
+    order_warnings(routes, &mut report.warnings);
     report
 }
 
@@ -439,27 +488,20 @@ pub fn compile(routes: &[Route], ctx: &AppContext) -> Result<Router<AppContext>>
         tracing::warn!("{}", block("route warnings", &warnings));
     }
 
+    let groups = group(routes);
+    let mut alternatives = Alternatives::new(&groups, ctx);
     let mut app = Router::new();
-    for (path, members) in group(routes) {
-        if let [route] = members.as_slice()
-            && let Endpoint::Mount(mount) = route.endpoint()
-        {
-            let mut mounted = mount.router().clone();
-            for layer in route.layers().iter().rev() {
-                mounted = layer.wrap_router(mounted);
-            }
-            app = if path == "/" {
+    for (at, (path, members)) in groups.iter().enumerate() {
+        if let Some(mounted) = mounted(members) {
+            app = if *path == "/" {
                 app.fallback_service(mounted)
             } else {
                 app.nest_service(path, mounted)
             };
             continue;
         }
-        let method = if members.iter().all(|r| r.constraints().is_empty()) {
-            unconstrained(&members, ctx)
-        } else {
-            dispatcher(&members, ctx)?
-        };
+        let next = alternatives.after(at)?;
+        let method = path_router(members, ctx, next.as_ref())?;
         if takes_slash(members[0]) {
             let slashed = if matches!(members[0].path().segments().last(), Some(Segment::Param(_)))
             {
@@ -474,30 +516,160 @@ pub fn compile(routes: &[Route], ctx: &AppContext) -> Result<Router<AppContext>>
     Ok(app)
 }
 
+/// The router of a group that is a mount, in its layers.
+fn mounted(members: &[&Route]) -> Option<Router> {
+    let [route] = members else {
+        return None;
+    };
+    let Endpoint::Mount(mount) = route.endpoint() else {
+        return None;
+    };
+    let layers = route.layers().iter().rev();
+    Some(layers.fold(mount.router().clone(), |mounted, layer| {
+        layer.wrap_router(mounted)
+    }))
+}
+
+/// The routes of one path; what none of them takes goes to `next`.
+fn path_router(
+    members: &[&Route],
+    ctx: &AppContext,
+    next: Option<&fallthrough::Next>,
+) -> Result<MethodRouter<AppContext>> {
+    if members.iter().all(|r| r.constraints().is_empty()) {
+        Ok(unconstrained(members, ctx, next))
+    } else {
+        dispatcher(members, ctx, next)
+    }
+}
+
+/// The paths of the app, as what a request may fall through to. Each is built once, when a path
+/// needs it.
+struct Alternatives<'a> {
+    groups: &'a [(&'a str, Vec<&'a Route>)],
+    shapes: Vec<Shape<'a>>,
+    built: Vec<Option<Arc<Alternative>>>,
+    ctx: &'a AppContext,
+}
+
+impl<'a> Alternatives<'a> {
+    fn new(groups: &'a [(&'a str, Vec<&'a Route>)], ctx: &'a AppContext) -> Self {
+        Self {
+            groups,
+            // Its constraints are looked at per request: they differ between a path's routes.
+            shapes: groups
+                .iter()
+                .map(|(_, members)| Shape::of_path(members[0]))
+                .collect(),
+            built: groups.iter().map(|_| None).collect(),
+            ctx,
+        }
+    }
+
+    /// Where a request goes that no route of the group `at` takes; `None` when nowhere.
+    fn after(&mut self, at: usize) -> Result<Option<fallthrough::Next>> {
+        let (_, members) = &self.groups[at];
+        let sure = |verbs: Verbs| {
+            members.iter().any(|r| {
+                r.constraints().is_empty() && (r.verbs().is_any() || r.verbs().contains(verbs))
+            })
+        };
+        let mut others: Vec<usize> = (0..self.groups.len())
+            .filter(|&other| {
+                self.shapes[at].specificity(&self.shapes[other]) == Ordering::Less
+                    && !self.groups[other].1.iter().all(|r| sure(r.verbs()))
+                    && self.shapes[at].meets(&self.shapes[other]).is_some()
+            })
+            .collect();
+        if others.is_empty() {
+            return Ok(None);
+        }
+        // As the router chooses, and of the paths it holds equal the one drawn first.
+        others.sort_by(|a, b| self.shapes[*a].specificity(&self.shapes[*b]));
+        let own: Vec<Verbs> = members.iter().map(|r| r.verbs()).collect();
+        let others = others
+            .into_iter()
+            .map(|other| self.build(other))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Some(fallthrough::Next {
+            own: own.into(),
+            others: others.into(),
+        }))
+    }
+
+    fn build(&mut self, at: usize) -> Result<Arc<Alternative>> {
+        if let Some(built) = &self.built[at] {
+            return Ok(built.clone());
+        }
+        let (path, members) = &self.groups[at];
+        let slashed = format!("{}/", path.trim_end_matches('/'));
+        let (paths, serves) = if let Some(router) = mounted(members) {
+            let router = if *path == "/" {
+                router
+            } else {
+                Router::new().nest_service(path, router)
+            };
+            let tail = format!("{slashed}{{*__mount_tail}}");
+            (
+                vec![(*path).to_string(), slashed, tail],
+                Serves::Mount(router),
+            )
+        } else {
+            let service = path_router(members, self.ctx, None)?.with_state(self.ctx.clone());
+            let slash = takes_slash(members[0]).then_some(slashed);
+            let paths = std::iter::once((*path).to_string()).chain(slash);
+            (paths.collect(), Serves::Routes(Box::new(service)))
+        };
+        let mut paths = paths;
+        paths.dedup();
+        let built = Arc::new(Alternative {
+            matcher: fallthrough::matcher(paths),
+            tests: members.iter().map(|r| Test::of(r)).collect::<Result<_>>()?,
+            serves,
+        });
+        self.built[at] = Some(built.clone());
+        Ok(built)
+    }
+}
+
 /// The routes of one path, by verb.
 ///
 /// A form's `POST` that names its method (`method_override`) is routed as a
 /// `POST`. What answers a `POST` here hands it on to the handler of the method
 /// it names.
-fn unconstrained(members: &[&Route], ctx: &AppContext) -> MethodRouter<AppContext> {
+fn unconstrained(
+    members: &[&Route],
+    ctx: &AppContext,
+    next: Option<&fallthrough::Next>,
+) -> MethodRouter<AppContext> {
     let merge = |routers: Vec<MethodRouter<AppContext>>| {
         routers
             .into_iter()
             .reduce(MethodRouter::merge)
             .unwrap_or_default()
     };
-    let routers: Vec<_> = members.iter().map(|r| method_router(r, None)).collect();
     let answers = |verbs| members.iter().any(|r| r.verbs().overlaps(verbs));
+    // A route for any verb leaves nothing to others.
+    let next = next.filter(|_| !members.iter().any(|r| r.verbs().is_any()));
+    // `any`, for the `Allow` of what answers to be its own.
+    let or_next = |router: MethodRouter<AppContext>| match next.cloned() {
+        Some(next) => router.merge(axum::routing::any(move |request: Request| {
+            let next = next.clone();
+            async move { next.run(request).await }
+        })),
+        None => router,
+    };
+    let routers: Vec<_> = members.iter().map(|r| method_router(r, None)).collect();
     if !answers(Verbs::POST | Verbs::PATCH | Verbs::PUT | Verbs::DELETE) {
-        return merge(routers);
+        return or_next(merge(routers));
     }
-    let siblings = merge(routers.clone()).with_state(ctx.clone());
+    let siblings = or_next(merge(routers.clone())).with_state(ctx.clone());
     if !answers(Verbs::POST) {
         // `any`, for the `Allow` of a `405` to be the siblings' own.
         return merge(routers).merge(axum::routing::any_service(siblings));
     }
     // The other routes are clones, which share what their layers keep.
-    merge(
+    or_next(merge(
         members
             .iter()
             .zip(routers)
@@ -509,7 +681,7 @@ fn unconstrained(members: &[&Route], ctx: &AppContext) -> MethodRouter<AppContex
                 }
             })
             .collect(),
-    )
+    ))
 }
 
 /// One route's method router: its endpoint, wrapped in its layers
@@ -569,30 +741,15 @@ fn redirect_router(to: Pattern, status: u16, verbs: Verbs) -> MethodRouter<AppCo
     }
 }
 
-/// One route of a constrained path, ready to be tried.
-struct Candidate {
-    verbs: Verbs,
+/// What a route asks of a request beside its path.
+pub(super) struct Test {
+    pub(super) verbs: Verbs,
     params: Vec<(Cow<'static, str>, Regex)>,
     requests: Vec<RequestPredicate>,
-    service: MethodRouter,
 }
 
-impl Candidate {
-    fn passes(&self, parts: &Parts, params: Option<&RawPathParams>) -> bool {
-        self.params.iter().all(|(name, regex)| {
-            params
-                .and_then(|params| params.iter().find(|(key, _)| key == name))
-                .is_some_and(|(_, value)| regex.is_match(value))
-        }) && self.requests.iter().all(|check| check(parts))
-    }
-}
-
-/// A path whose routes have constraints: one handler that runs the first
-/// route, in declaration order, whose verb and constraints pass. When a route
-/// answers the verb but none passes, the answer is 404, as in Rails.
-fn dispatcher(members: &[&Route], ctx: &AppContext) -> Result<MethodRouter<AppContext>> {
-    let mut candidates = Vec::with_capacity(members.len());
-    for route in members {
+impl Test {
+    fn of(route: &Route) -> Result<Self> {
         let mut params = Vec::new();
         let mut requests: Vec<RequestPredicate> = Vec::new();
         for constraint in route.constraints() {
@@ -610,32 +767,70 @@ fn dispatcher(members: &[&Route], ctx: &AppContext) -> Result<MethodRouter<AppCo
                 Constraint::Request(check) => requests.push(check.clone()),
             }
         }
-        candidates.push(Candidate {
+        Ok(Self {
             verbs: route.verbs(),
             params,
             requests,
-            service: method_router(route, None).with_state(ctx.clone()),
-        });
+        })
     }
+
+    pub(super) fn passes(&self, parts: &Parts, params: Option<&RawPathParams>) -> bool {
+        self.params.iter().all(|(name, regex)| {
+            params
+                .and_then(|params| params.iter().find(|(key, _)| key == name))
+                .is_some_and(|(_, value)| regex.is_match(value))
+        }) && self.requests.iter().all(|check| check(parts))
+    }
+}
+
+/// One route of a constrained path, ready to be tried.
+struct Candidate {
+    test: Test,
+    service: MethodRouter,
+}
+
+/// A path whose routes have constraints: one handler that runs the first
+/// route, in declaration order, whose verb and constraints pass. When none does, the request goes to
+/// `next`; without one, the answer is 404 when a route answers the verb, as in Rails.
+fn dispatcher(
+    members: &[&Route],
+    ctx: &AppContext,
+    next: Option<&fallthrough::Next>,
+) -> Result<MethodRouter<AppContext>> {
+    let candidates: Vec<Candidate> = members
+        .iter()
+        .map(|route| {
+            Ok(Candidate {
+                test: Test::of(route)?,
+                service: method_router(route, None).with_state(ctx.clone()),
+            })
+        })
+        .collect::<Result<_>>()?;
     let candidates: Arc<[Candidate]> = candidates.into();
+    let next = next.cloned().map(Arc::new);
     Ok(axum::routing::any(move |request: Request| {
         let candidates = candidates.clone();
-        async move { dispatch(&candidates, request).await }
+        let next = next.clone();
+        async move { dispatch(&candidates, next.as_deref(), request).await }
     }))
 }
 
-async fn dispatch(candidates: &[Candidate], request: Request) -> Response {
+async fn dispatch(
+    candidates: &[Candidate],
+    next: Option<&fallthrough::Next>,
+    request: Request,
+) -> Response {
     let (mut parts, body) = request.into_parts();
     let params = RawPathParams::from_request_parts(&mut parts, &())
         .await
         .ok();
     let mut answers_verb = false;
     for candidate in candidates {
-        if !candidate.verbs.allows(&parts.method) {
+        if !candidate.test.verbs.allows(&parts.method) {
             continue;
         }
         answers_verb = true;
-        if candidate.passes(&parts, params.as_ref()) {
+        if candidate.test.passes(&parts, params.as_ref()) {
             let request = Request::from_parts(parts, body);
             return match candidate.service.clone().oneshot(request).await {
                 Ok(response) => response,
@@ -643,31 +838,15 @@ async fn dispatch(candidates: &[Candidate], request: Request) -> Response {
             };
         }
     }
+    if let Some(next) = next {
+        // Boxed: a request that found its route does not carry this along.
+        return Box::pin(next.run(Request::from_parts(parts, body))).await;
+    }
     if answers_verb {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let mut allow: Vec<Method> = Vec::new();
-    for candidate in candidates {
-        for method in candidate.verbs.methods() {
-            // A GET route answers HEAD too, as axum's own `Allow` says.
-            let head = (method == Method::GET).then_some(Method::HEAD);
-            for method in std::iter::once(method).chain(head) {
-                if !allow.contains(&method) {
-                    allow.push(method);
-                }
-            }
-        }
-    }
-    let allow = allow
-        .iter()
-        .map(Method::as_str)
-        .collect::<Vec<_>>()
-        .join(",");
-    let mut response = StatusCode::METHOD_NOT_ALLOWED.into_response();
-    if let Ok(value) = HeaderValue::from_str(&allow) {
-        response.headers_mut().insert(header::ALLOW, value);
-    }
-    response
+    let verbs: Vec<Verbs> = candidates.iter().map(|c| c.test.verbs).collect();
+    fallthrough::not_allowed(&verbs)
 }
 
 #[cfg(test)]
@@ -675,7 +854,7 @@ mod tests {
     use axum::{
         body::Body,
         extract::Path,
-        http::{HeaderName, Request as HttpRequest},
+        http::{HeaderName, HeaderValue, Method, Request as HttpRequest},
         Router,
     };
     use tower_http::set_header::SetResponseHeaderLayer;
@@ -913,7 +1092,7 @@ mod tests {
         routes.get("/posts/new", posts::new);
         routes.get("/files/{*path}", posts::index);
         routes.get("/files/readme", posts::index);
-        routes.get("/y/{id}", posts::index);
+        routes.get("/y/{id}", posts::show);
         routes.get("/y/{id}", posts::show).constraint("id", r"\d+");
         routes.get("/posts", posts::index);
         routes.any("/posts", posts::index);
@@ -927,6 +1106,229 @@ mod tests {
         assert!(warnings.contains("GET /files/readme"), "{warnings}");
         assert!(warnings.contains("is never reached"), "{warnings}");
         assert_eq!(check.warnings().len(), 3, "{warnings}");
+    }
+
+    /// `path` as Rails would route it: the first route drawn that matches, and its parameters.
+    fn rails(routes: &[Route], method: &Method, path: &str) -> Option<String> {
+        let pieces: Vec<&str> = path[1..].split('/').collect();
+        routes.iter().enumerate().find_map(|(i, route)| {
+            let mut params = Vec::new();
+            let segments = route.path().segments();
+            for (n, segment) in segments.iter().enumerate() {
+                match segment {
+                    Segment::Static(text) if pieces.get(n) == Some(&text.as_str()) => {}
+                    Segment::Param(name) => params.push((name, (*pieces.get(n)?).to_string())),
+                    Segment::Glob(name) => {
+                        params.push((name, pieces.get(n..).filter(|p| !p.is_empty())?.join("/")));
+                    }
+                    Segment::Static(_) => return None,
+                }
+            }
+            let whole = matches!(segments.last(), Some(Segment::Glob(_)));
+            let digits = |value: &str| value.bytes().all(|b| b.is_ascii_digit());
+            let fits = route.verbs().allows(method)
+                && (whole || segments.len() == pieces.len())
+                && (route.constraints().is_empty() || digits(&params.last()?.1));
+            let params: Vec<String> = params.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            fits.then(|| format!("{i} {}", params.join(" ")))
+        })
+    }
+
+    /// Every pair and many triples of small routes, and every small request: something answers
+    /// exactly when it does in Rails, and where it is not the same route a warning said so.
+    #[tokio::test]
+    async fn a_request_is_routed_as_in_rails_or_a_warning_says_so() {
+        const PATHS: [&str; 11] = [
+            "/a",
+            "/{x}",
+            "/a/b",
+            "/a/{y}",
+            "/{x}/b",
+            "/{x}/{y}",
+            "/a/{*rest}",
+            "/{*all}",
+            "/a/b/c",
+            "/{x}/b/{z}",
+            "/a/{y}/c",
+        ];
+        let kinds: Vec<(&str, Verbs, bool)> = PATHS
+            .iter()
+            .flat_map(|path| {
+                [
+                    (Verbs::GET, false),
+                    (Verbs::POST, false),
+                    (Verbs::ANY, false),
+                    (Verbs::GET, true),
+                ]
+                .map(|(verbs, digits)| (*path, verbs, digits))
+            })
+            .filter(|(path, _, digits)| !digits || path.contains('{'))
+            .collect();
+        let requests: Vec<String> = ["a", "b", "c", "1"]
+            .iter()
+            .flat_map(|one| {
+                let two = ["a", "b", "1"].iter().flat_map(move |two| {
+                    let path = format!("/{one}/{two}");
+                    [path.clone(), format!("{path}/c"), format!("{path}/1")]
+                });
+                std::iter::once(format!("/{one}")).chain(two)
+            })
+            .collect();
+
+        let mut sets: Vec<Vec<usize>> = Vec::new();
+        for i in 0..kinds.len() {
+            for j in 0..kinds.len() {
+                sets.push(vec![i, j]);
+                if (i + j) % 4 == 0 {
+                    sets.push(vec![i, j, (i * 7 + j * 3 + 5) % kinds.len()]);
+                }
+            }
+        }
+        let ctx = crate::tests_cfg::app::get_app_context().await;
+        let (mut checked, mut differ) = (0, 0);
+        for set in sets {
+            let mut routes = RouteSet::new();
+            for (n, &kind) in set.iter().enumerate() {
+                let (path, verbs, digits) = kinds[kind];
+                let handler = move |params: RawPathParams| async move {
+                    let params: Vec<_> = params.iter().map(|(k, v)| format!("{k}={v}")).collect();
+                    format!("{n} {}", params.join(" "))
+                };
+                let route = routes.on(verbs, path, handler);
+                if digits {
+                    let last = Pattern::parse(path).params().last().unwrap().to_string();
+                    route.constraint(last, r"\d+");
+                }
+            }
+            let check = routes.check();
+            if !check.is_ok() {
+                continue;
+            }
+            let table = crate::controller::RouteTable::from_routes(&routes);
+            let app = routes
+                .clone()
+                .into_router(&ctx)
+                .unwrap()
+                .with_state(ctx.clone());
+            let drawn = routes.clone().into_routes();
+            let shown = || format!("{:?}", set.iter().map(|&k| kinds[k]).collect::<Vec<_>>());
+            let mut other = false;
+            for path in &requests {
+                for method in [Method::GET, Method::POST] {
+                    let expected = rails(&drawn, &method, path);
+                    let (status, body, response) = call(&app, method.as_str(), path).await;
+                    let answered = (status == StatusCode::OK).then_some(body);
+                    let at = || format!("{method} {path} in {}", shown());
+                    assert_eq!(answered.is_some(), expected.is_some(), "{status} {}", at());
+                    if answered.is_some() {
+                        assert!(!response.headers().contains_key(header::ALLOW), "{}", at());
+                    }
+                    other |= answered != expected;
+                    // `ctx.routes.recognize` says what ran.
+                    let recognized = table.recognize(&method, path).map(|found| {
+                        let same = |r: &Route| std::ptr::eq(r, found.route());
+                        let n = table.routes().iter().position(same).unwrap();
+                        let params: Vec<_> = found
+                            .params()
+                            .iter()
+                            .map(|(k, v)| format!("{k}={v}"))
+                            .collect();
+                        format!("{n} {}", params.join(" "))
+                    });
+                    assert_eq!(recognized, answered, "{}", at());
+                    checked += 1;
+                }
+            }
+            let warned = check
+                .warnings()
+                .iter()
+                .any(|w| w.contains("is drawn after"));
+            assert!(!other || warned, "{}", shown());
+            if set.len() == 2 {
+                differ += usize::from(other);
+                // Whether a regex on a glob leaves room for the other route is not worked out.
+                let unsure = set.iter().any(|&k| kinds[k].2 && kinds[k].0.contains('*'));
+                assert!(other || !warned || unsure, "{} {check}", shown());
+            }
+        }
+        assert!(checked > 50_000 && differ > 100, "{checked} {differ}");
+    }
+
+    /// The next route gets the request whole: its body, its layers, its parameters and no others.
+    #[tokio::test]
+    async fn a_request_falls_through_to_the_next_route() {
+        let info = |info: RouteInfo, Path((locale, page)): Path<(String, String)>| async move {
+            format!("{locale} {page} {}", info.name().unwrap_or("-"))
+        };
+        let mut routes = RouteSet::new();
+        routes.post("/v/search", posts::create);
+        routes.get("/v/{id}", |Path(id): Path<String>| async move { id });
+        routes
+            .get("/m/posts/{id}", posts::show)
+            .constraint("id", r"\d+");
+        routes
+            .get("/m/{locale}/{page}", info)
+            .name("page")
+            .layer(header("x-page", "yes"));
+        routes.put("/m/{locale}/{page}", |body: String| async move { body });
+        routes.get("/app/x", posts::new);
+        routes.mount(
+            "/app",
+            Router::new().route(
+                "/{id}",
+                axum::routing::any(|Path(id): Path<String>| async { id }),
+            ),
+        );
+        let app = serve(routes).await;
+
+        assert_eq!(call(&app, "GET", "/v/search").await.1, "search");
+        assert_eq!(call(&app, "GET", "/v/search/").await.1, "search");
+        assert_eq!(call(&app, "HEAD", "/v/search").await.0, StatusCode::OK);
+        assert_eq!(call(&app, "POST", "/v/search").await.1, "create");
+        assert!(call(&app, "GET", "/m/posts/7")
+            .await
+            .1
+            .starts_with("posts#show"));
+        let (_, body, response) = call(&app, "GET", "/m/posts/abc").await;
+        assert_eq!(body, "posts abc page");
+        assert_eq!(response.headers()["x-page"], "yes");
+        assert_eq!(
+            call(&app, "GET", "/m/posts//").await.0,
+            StatusCode::NOT_FOUND
+        );
+        let put = HttpRequest::put("/m/posts/7")
+            .body(Body::from("whole"))
+            .unwrap();
+        let response = app.clone().oneshot(put).await.unwrap();
+        let body = axum::body::to_bytes(response.into_body(), 99)
+            .await
+            .unwrap();
+        assert_eq!(body, "whole");
+        assert_eq!(call(&app, "POST", "/app/x").await.1, "x");
+
+        let (status, _, response) = call(&app, "DELETE", "/v/search").await;
+        assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+        assert_eq!(response.headers()[header::ALLOW], "POST,GET,HEAD");
+    }
+
+    #[test]
+    fn a_parameter_the_handler_does_not_read_is_a_warning() {
+        async fn none() {}
+        async fn reads(Path(_): Path<String>) {}
+
+        let mut routes = RouteSet::new();
+        routes.get("/a/{id}", none);
+        routes.get("/b/{id}", reads);
+        routes.get("/c/{_id}", none);
+        routes.get("/d/{*rest}", none);
+        routes.get("/{locale}/about", none);
+        let check = routes.check();
+        assert!(check.is_ok(), "{check}");
+        let warnings = check.warnings();
+        assert_eq!(warnings.len(), 1, "{check}");
+        assert!(warnings[0].contains("does not read `{id}`"), "{check}");
+        assert!(warnings[0].contains("compile.rs:"), "{check}");
+        assert_eq!(routes.unread_parameters(), warnings);
     }
 
     #[test]
@@ -1011,6 +1413,22 @@ mod tests {
             errors[3].contains("takes 2 path parameters, and the path has 1 (id)"),
             "{errors:#?}"
         );
+    }
+
+    /// Nothing tells Loco the fields of a struct, so the docs say what a request gets.
+    #[tokio::test]
+    async fn a_struct_with_a_field_the_path_lacks_answers_400() {
+        #[derive(serde::Deserialize)]
+        struct Fields {
+            #[allow(dead_code)]
+            slug: String,
+        }
+        async fn fields(Path(_): Path<Fields>) {}
+
+        let mut routes = RouteSet::new();
+        routes.get("/h/{id}", fields);
+        let app = serve(routes).await;
+        assert_eq!(call(&app, "GET", "/h/1").await.0, StatusCode::BAD_REQUEST);
     }
 
     #[cfg(loco_db)]

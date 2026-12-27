@@ -357,6 +357,21 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             "`has_many` and `has_one` need the source model's key; this model has none",
         ));
     }
+    for ((alias, target), span) in args.aliases.iter().zip(&args.alias_spans) {
+        if !fields.iter().any(|f| f.column == *target)
+            && !transients.iter().any(|t| t.ident.unraw() == target)
+        {
+            // Rails raises `ArgumentError` for it when the class is first used.
+            return Err(Error::new(
+                *span,
+                format!(
+                    "`{}` aliases `{target}`, but `{target}` is not an attribute: name a column, or write a \
+                     method `{alias}` of your own",
+                    item.ident
+                ),
+            ));
+        }
+    }
     for relation in &relations {
         let name = relation.name.unraw().to_string();
         if dangerous_name(&name) || fields.iter().any(|f| f.ident == relation.name) {

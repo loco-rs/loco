@@ -5,7 +5,7 @@ use loco_orm::exec::DefaultTimezone;
 use loco_orm::multiparameter::{self, Part, Parts};
 use loco_orm::types::{AttributeType, DateTimeAttr};
 use loco_orm::zone::{with_zone_sync, TimeZone};
-use loco_orm_conformance::oracle::unchecked;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 fn cast(text: &str) -> Option<NaiveDateTime> {
@@ -60,8 +60,12 @@ async fn am__type__date_time__test_hash_with_wrong_keys() {
         &["assert_raises"],
         refused.to_string().contains(message),
     );
-    let why = "the message shows the key, `{4=>1}` here and `{:a=>1}` in Rails";
-    unchecked("L37", &["assert_equal"], why);
+    // Rails' wrong key is `:a`; the rest of the sentence is compared.
+    // The error of the attributes shows this one in a list.
+    let refused = refused.to_string();
+    let sentence = refused.find("Provided hash").zip(refused.find("])"));
+    let sentence = sentence.map(|(from, to)| refused[from..=to].replace("{4=>1}", "{:a=>1}"));
+    check("L37", &sentence);
 }
 
 #[tokio::test]

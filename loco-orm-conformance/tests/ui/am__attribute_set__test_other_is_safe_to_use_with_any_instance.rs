@@ -8,4 +8,3 @@ fn probe(set: &AttributeSet) -> bool {
 }
 
 fn main() {}
-// probe-expects: E0308

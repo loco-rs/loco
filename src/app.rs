@@ -998,9 +998,9 @@ pub trait Hooks: Send + 'static {
     }
 
     /// Empties the database: at boot when `database.dangerously_truncate` is
-    /// set, and for `cargo loco db truncate`. The test config `loco new` writes
-    /// sets it, and the test helpers boot once per test binary, so it runs once
-    /// before the fixtures load; each test then rolls its own changes back.
+    /// set, and for `cargo loco db truncate`. A boot with
+    /// `database.dangerously_recreate`, as in the test config `loco new`
+    /// writes, makes the tables anew and does not call it.
     ///
     /// The default empties every table except `schema_migrations` and
     /// `ar_internal_metadata` (Rails' `truncate_all`). Override it to keep some tables, or to empty them in a
@@ -1010,10 +1010,10 @@ pub trait Hooks: Send + 'static {
         truncate_all(ctx)
     }
 
-    /// Seeds the database with initial data from the fixtures under `path`
+    /// Seeds the database with initial data from the files under `path`
     /// (`cargo loco db seed`).
     ///
-    /// The default seeds nothing. Override it to load fixtures model by model,
+    /// The default seeds nothing. Override it to load `db/seeds` model by model,
     /// with [`crate::db::seed`]:
     ///
     /// ```rust,ignore
@@ -1033,7 +1033,7 @@ pub trait Hooks: Send + 'static {
         }
     }
 
-    /// Dumps database tables to YAML fixtures under `base`, the counterpart to
+    /// Dumps database tables to YAML files under `base`, the counterpart to
     /// [`Hooks::seed`] used by `cargo loco db seed --dump`.
     ///
     /// There is no default: override it to write the models you want dumped, with

@@ -1,12 +1,11 @@
-// scoping/relation_scoping_test.rb:295: `Comment.none.scoping { SpecialComment.all.any? }` reads the scope a
-// block sets on a base class through its subclasses by an ambient current scope. A scope here is the
-// `Scoped<M>` value of one model: it names its model, so a scope on `Comment` is not one on `SpecialComment`.
-
+// relation_scoping_test.rb:295 `Comment.none.scoping { SpecialComment.all.any? }`: the scope of a class reaches its subclasses and
+// not its siblings. A scope is a `Scoped<M>` in hand and is applied to queries of `M` only, so one of `Comment` reaches no
+// other type.
 use loco_orm::prelude::*;
-use loco_orm::Scoped;
-use loco_orm_conformance::ar::assoc::t3::Comment;
-use loco_orm_conformance::ar::assoc::ah::AhSpecialComment;
+use loco_orm_conformance::ar::assoc::t3::{Comment, VerySpecialComment};
 
 fn main() {
-    let _: Scoped<AhSpecialComment> = Comment::query().scoping();
+    let scope = Comment::query().none().scoping();
+    let _ = scope.apply(Comment::query());
+    let _ = scope.apply(VerySpecialComment::query());
 }

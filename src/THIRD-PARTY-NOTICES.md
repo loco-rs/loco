@@ -4,7 +4,8 @@
 
 Parts of this crate are derived from Ruby on Rails
 (<https://github.com/rails/rails>): helpers and their wording
-(`controller/views/helpers.rs`), the request log (`instrumentation/record.rs`),
+(`controller/views/helpers.rs`), the validation messages
+(`validation.rs`), the request log (`instrumentation/record.rs`),
 the list of filtered parameters (`logger/filter.rs`, `auth/session.rs`), the
 console's greeting (`console/repl.rs`), the cleaning of request ids
 (`controller/middleware/request_id.rs`) and of filenames, and the types served

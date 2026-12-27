@@ -15,4 +15,3 @@ fn probe(user: &User) {
 }
 
 fn main() {}
-// probe-expects: E0599

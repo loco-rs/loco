@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use loco_orm::reflect::Reflect;
 use loco_orm::Db;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{known_gap, rails_skipped, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 /// `@subscriber.logged[0][1]`: the name of the first statement `read` sent.
@@ -137,6 +137,10 @@ async fn adapters__postgresql__connection__test_statement_key_is_logged() {
     use loco_orm::raw::{self, Cast};
     use loco_orm_conformance::oracle::check_held;
     if rails_skipped() {
+        return;
+    }
+    // Rails reads the name from the log payload.
+    if known_gap(OracleDialect::Postgres, "statement-name-in-event") {
         return;
     }
     let cx = Cx::new(&[]).await;

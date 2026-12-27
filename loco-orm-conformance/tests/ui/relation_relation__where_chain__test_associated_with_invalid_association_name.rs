@@ -22,4 +22,3 @@ async fn associated(db: &Db) -> Result<Vec<Post>> {
 }
 
 fn main() {}
-// probe-expects: E0599

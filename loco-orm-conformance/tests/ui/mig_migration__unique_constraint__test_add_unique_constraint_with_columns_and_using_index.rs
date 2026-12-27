@@ -12,5 +12,3 @@ fn main() {
     s.add_unique_constraint("sections", ["position"])
         .using_index("unique_index");
 }
-
-// probe-expects: E0599

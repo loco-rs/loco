@@ -8,6 +8,10 @@ use super::session::Session;
 /// `password` that is set but never stored; `authenticate` checks one against
 /// the digest. A bcrypt digest from another app still signs in, and is
 /// replaced by an argon2id one then.
+///
+/// A new password set with `change()` leaves the user signed in everywhere, as
+/// in Rails. `reset_password` ends the sessions; after a `change()` of your
+/// own, call `sign_out_everywhere`.
 #[model(crate = loco_rs::orm, timestamps)]
 #[derive(serde::Deserialize)]
 #[has_secure_password(algorithm = argon2id)]

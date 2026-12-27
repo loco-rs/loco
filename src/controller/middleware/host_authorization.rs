@@ -71,21 +71,8 @@ impl HostAuthorization {
     /// addresses, and other environments any.
     #[must_use]
     pub fn new(ctx: &AppContext) -> Self {
-        let server = &ctx.config.server;
         let production = ctx.environment == Environment::Production;
-        let hosts = match &server.hosts {
-            Some(hosts) => hosts.clone(),
-            None if production => own_host(&server.host).map_or_else(
-                // Production does not start like this: see `config::problems`.
-                Vec::new,
-                |host| vec![host],
-            ),
-            None if ctx.environment == Environment::Development => {
-                let local = DEVELOPMENT.map(ToString::to_string);
-                local.into_iter().chain(own_host(&server.host)).collect()
-            }
-            None => Vec::new(),
-        };
+        let hosts = hosts_in_force(&ctx.config, &ctx.environment);
         Self {
             hosts,
             help: (!production).then(|| format!("config/{}.yaml", ctx.environment)),
@@ -98,6 +85,23 @@ impl HostAuthorization {
             hosts: hosts.into_iter().map(Into::into).collect(),
             help: None,
         }
+    }
+}
+
+/// The hosts the app answers for; none when it does not look at the host.
+pub(crate) fn hosts_in_force(config: &Config, environment: &Environment) -> Vec<String> {
+    let server = &config.server;
+    match &server.hosts {
+        Some(hosts) => hosts.clone(),
+        // Production does not start without one: see `config::problems`.
+        None if *environment == Environment::Production => {
+            own_host(&server.host).into_iter().collect()
+        }
+        None if *environment == Environment::Development => {
+            let local = DEVELOPMENT.map(ToString::to_string);
+            local.into_iter().chain(own_host(&server.host)).collect()
+        }
+        None => Vec::new(),
     }
 }
 

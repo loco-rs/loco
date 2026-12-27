@@ -202,3 +202,38 @@ async fn associations__has_one_associations__test_polymorphic_has_one_with_touch
     let touched = chef.updated_at.and_utc().timestamp() > 1_000_000_000;
     check("L826", &touched.then(|| sql.statements.len() + 2));
 }
+
+/// `Firm`: `has_one :account`.
+#[model(table_name = "companies")]
+#[has_one(account: NewFirmAccount, foreign_key = firm_id)]
+pub struct NewFirm {
+    pub id: Id<NewFirm>,
+    pub name: Option<String>,
+}
+
+#[model(table_name = "accounts")]
+pub struct NewFirmAccount {
+    pub id: Id<NewFirmAccount>,
+    pub firm_id: Option<Id<NewFirm>>,
+}
+
+/// `Firm.new.create_account`: the owner has no key yet, so nothing is written.
+#[tokio::test]
+async fn associations__has_one_associations__test_create_when_parent_is_new_raises() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let created = NewFirm::new()
+        .related(NewFirm::account)
+        .create(NewFirmAccount::new())
+        .on(&tx)
+        .await;
+    check_err("L415", &created);
+    // Rails' sentence, and then the model and the association.
+    let message = created.unwrap_err().to_string();
+    loco_orm_conformance::oracle::check_held(
+        "L419",
+        &["assert_equal"],
+        message.starts_with("You cannot call create unless the parent is saved"),
+    );
+    loco_orm_conformance::oracle::unchecked("L420", &["assert_equal"], "an error holds no record");
+}

@@ -79,3 +79,20 @@ async fn an_enum_over_a_boolean_column() {
     assert_eq!(Power::from_bool(true), Some(Power::Enabled));
     assert_eq!(Power::LABELS, ["enabled", "disabled"]);
 }
+
+#[db_enum(int)]
+pub enum Size {
+    #[label("9223372036854775808")]
+    Large = 0,
+    Small = 1,
+}
+
+/// `#[label]` names the key of an integer enum too, and the key may be a text that is no Rust name.
+#[test]
+fn an_integer_enum_has_labels() {
+    use loco_orm::__private::{DbIntEnum, EnumLabels};
+    assert_eq!(Size::LABELS, ["9223372036854775808", "small"]);
+    assert_eq!(Size::from_label("9223372036854775808"), Some(Size::Large));
+    assert_eq!(Size::from_label("large"), None);
+    assert_eq!(Size::Large.as_int(), 0);
+}

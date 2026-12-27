@@ -72,6 +72,8 @@ server:
     secure_headers:
       enable: true
       preset: github           # rails (without this block) | github | owasp | empty
+    # HSTS is `overrides: { Strict-Transport-Security: .. }`, written by `loco new`
+    # in production.yaml. A CSP is `server.csp`, off until you write it.
     static:
       enable: true
       must_exist: true

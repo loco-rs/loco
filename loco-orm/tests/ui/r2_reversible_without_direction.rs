@@ -11,4 +11,3 @@ fn change(s: &mut Schema) {
 fn main() {
     let _ = change;
 }
-// probe-expects: E0599

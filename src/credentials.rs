@@ -360,7 +360,15 @@ fn walk(value: &mut serde_json::Value, secret_parent: bool, key: Option<&str>, k
                 *s = MASKED.to_string();
                 return;
             }
-            let mut out = mask_passwords(s);
+            let uri = key.is_some_and(|k| {
+                let k = k.to_ascii_lowercase();
+                k.ends_with("uri") || k.ends_with("url")
+            });
+            let mut out = if uri {
+                mask_uri_setting(s)
+            } else {
+                mask_passwords(s)
+            };
             for k in known.iter().filter(|k| k.len() >= SUBSTRING_MIN) {
                 out = out.replace(k.as_str(), MASKED);
             }
@@ -386,10 +394,84 @@ pub(crate) fn mask_passwords(s: &str) -> String {
             .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
     });
     if is_uri {
-        masked
-    } else {
-        mask_keyword(&masked)
+        return masked;
     }
+    // A sentence may hold a colon and an address.
+    let malformed = (!s.contains(char::is_whitespace))
+        .then(|| mask_malformed_uri(&masked))
+        .flatten();
+    malformed.unwrap_or_else(|| mask_keyword(&masked))
+}
+
+/// [`mask_passwords`] of a setting that holds a URI and nothing else.
+fn mask_uri_setting(s: &str) -> String {
+    let masked = mask_passwords(s);
+    mask_malformed_uri(&masked).unwrap_or(masked)
+}
+
+/// Schemes whose URI has a password in front of a server's name.
+const SERVERS: [&str; 10] = [
+    "postgres",
+    "postgresql",
+    "mysql",
+    "redis",
+    "rediss",
+    "valkey",
+    "valkeys",
+    "smtp",
+    "smtps",
+    "amqp",
+];
+
+/// `postgres:/user:pw@host` → `postgres:/[secret]@host`, for a URI that lacks its `://`: which part
+/// of it is the password is a guess, so all that is before the last `@` goes, but a known scheme.
+fn mask_malformed_uri(s: &str) -> Option<String> {
+    let schemed = |scheme: &&str| {
+        s.get(..scheme.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(scheme))
+            && s[scheme.len()..].starts_with([':', '/'])
+    };
+    if s.contains("://") || ["sqlite", "sqlite3", "mailto", "acct"].iter().any(&schemed) {
+        return None;
+    }
+    let (address, query) = s
+        .split_once('?')
+        .filter(|(_, query)| !query.contains('@'))
+        .map_or((s, None), |(address, query)| (address, Some(query)));
+    let scheme = SERVERS.iter().find(|scheme| schemed(scheme));
+    let mut out = match address.rsplit_once('@') {
+        Some((login, host)) if login.contains(':') => {
+            let shown = scheme.map_or("", |scheme| {
+                let rest = &login[scheme.len()..];
+                let slashes = rest.strip_prefix(':').unwrap_or(rest);
+                &login[..login.len() - slashes.trim_start_matches('/').len()]
+            });
+            format!("{shown}{MASKED}@{host}")
+        }
+        _ if scheme.is_some() && query.is_some() => address.to_string(),
+        _ => return None,
+    };
+    if let Some(query) = query {
+        out.push('?');
+        out.push_str(&mask_query(query).unwrap_or_else(|| query.to_string()));
+    }
+    Some(out)
+}
+
+/// The query of a URI with the values of its secret parameters masked, if it has any.
+fn mask_query(query: &str) -> Option<String> {
+    let mut changed = false;
+    let pairs: Vec<String> = query
+        .split('&')
+        .map(|pair| match pair.split_once('=') {
+            Some((key, _)) if secret_key(key) => {
+                changed = true;
+                format!("{key}={MASKED}")
+            }
+            _ => pair.to_string(),
+        })
+        .collect();
+    changed.then(|| pairs.join("&"))
 }
 
 /// `password=pw` as in a libpq connection string, and `PASSWORD 'pw'` as in
@@ -469,12 +551,22 @@ fn userinfo_end(scheme: &str, rest: &str) -> Option<usize> {
         // An `@` in a path or a query is common on the web, and nowhere else.
         return Some(if web { at } else { last });
     }
+    if SERVERS.contains(&scheme) && rest[..last].contains(':') && !rest.contains('?') {
+        return Some(last);
+    }
     // No `@` before the first `/`: a path that holds one (`h/@scope`), unless
     // what follows the `:` is no port and so the start of a password.
-    let head = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    let (_, after) = head.split_once(':').filter(|_| !head.starts_with('['))?;
-    let port = !after.is_empty() && after.bytes().all(|b| b.is_ascii_digit());
+    let (_, port) = host_and_port(rest)?;
     (!web || !port).then_some(last)
+}
+
+/// What is before the `:` of the first part of `rest`, a URI after its `scheme://`, and whether a port
+/// follows it.
+fn host_and_port(rest: &str) -> Option<(&str, bool)> {
+    let head = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let (host, after) = head.split_once(':').filter(|_| !head.starts_with('['))?;
+    let port = !after.is_empty() && after.bytes().all(|b| b.is_ascii_digit());
+    Some((host, port))
 }
 
 /// `scheme://user:pw@host/..` → `scheme://user:[secret]@host/..`,
@@ -483,6 +575,13 @@ fn userinfo_end(scheme: &str, rest: &str) -> Option<usize> {
 fn mask_uri(s: &str) -> Option<String> {
     let (scheme, rest) = s.split_once("://")?;
     let userinfo = userinfo_end(scheme, rest);
+    if userinfo.is_none()
+        && SERVERS.contains(&scheme)
+        && let Some((user, false)) = host_and_port(rest)
+    {
+        // `user:pw` and no `@`: where the password ends is not known.
+        return Some(format!("{scheme}://{user}:{MASKED}"));
+    }
     let mut changed = userinfo.is_some();
     let mut out = userinfo.map_or_else(
         || rest.to_string(),
@@ -492,18 +591,10 @@ fn mask_uri(s: &str) -> Option<String> {
             format!("{}{MASKED}@{host}", user.unwrap_or_default())
         },
     );
-    if let Some((base, query)) = out.clone().split_once('?') {
-        let query = query
-            .split('&')
-            .map(|pair| match pair.split_once('=') {
-                Some((k, _)) if secret_key(k) => {
-                    changed = true;
-                    format!("{k}={MASKED}")
-                }
-                _ => pair.to_string(),
-            })
-            .collect::<Vec<_>>()
-            .join("&");
+    if let Some((base, query)) = out.split_once('?')
+        && let Some(query) = mask_query(query)
+    {
+        changed = true;
         out = format!("{base}?{query}");
     }
     changed.then(|| format!("{scheme}://{out}"))
@@ -981,6 +1072,58 @@ mod tests {
             "https://example.com/a?mail=a@b.example",
         ] {
             assert_eq!(shown(plain), plain);
+        }
+    }
+
+    /// `scheme:/` for `scheme://`, and other slips: the server may still take such a URL, and what
+    /// is printed must not show its password.
+    #[test]
+    fn the_password_of_a_malformed_url_is_masked() {
+        for (uri, masked) in [
+            (
+                "postgres:/app:PW@localhost/b",
+                "postgres:/[secret]@localhost/b",
+            ),
+            (
+                "postgres:app:P@W@localhost/b",
+                "postgres:[secret]@localhost/b",
+            ),
+            ("postgres//u:PW@host/db", "postgres//[secret]@host/db"),
+            ("u:PW@host/db", "[secret]@host/db"),
+            (":PW@host/0", "[secret]@host/0"),
+            ("//u:PW@host/db", "[secret]@host/db"),
+            ("redis:/:PW@host/0", "redis:/[secret]@host/0"),
+            ("smtp:u:PW@host", "smtp:[secret]@host"),
+            ("postgres:///u:PW@host/db", "postgres:///u:[secret]@host/db"),
+            ("postgres://u:PW/host/db", "postgres://u:[secret]"),
+            ("redis://:PW", "redis://:[secret]"),
+            (
+                "postgres:/h/db?password=PW&a=b",
+                "postgres:/h/db?password=[secret]&a=b",
+            ),
+        ] {
+            assert_eq!(shown(uri), masked);
+        }
+        for plain in [
+            "sqlite::memory:",
+            "sqlite:db/a@b.sqlite",
+            "sqlite://c:/app.sqlite?mode=rwc",
+            "postgres://db:5432/app",
+            "postgres://db/app",
+            "redis://[::1]:6379/0",
+            "Ann: a line about ann@example.com",
+            "ann@example.com",
+            "mailto:ann@example.com",
+            "git@example.com:app/app.git",
+        ] {
+            assert_eq!(shown(plain), plain);
+        }
+        // Under the key of a URI nothing else is meant, whatever the password holds.
+        for key in ["uri", "replica_uri", "redis_uri", "url"] {
+            let mut v = serde_json::json!({ key: "postgres:/app:P W@localhost/b" });
+            let sources = crate::config::Sources::default();
+            mask(&mut v, &Credentials::default(), &sources);
+            assert_eq!(v[key], "postgres:/[secret]@localhost/b");
         }
     }
 

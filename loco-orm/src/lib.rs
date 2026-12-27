@@ -56,6 +56,7 @@ mod driver;
 #[doc(hidden)]
 pub mod __pooler {
     pub use crate::driver::pooler::{route, Route, DIRECT};
+    pub use crate::driver::refuse_misplaced_login;
 }
 mod hidden;
 mod json_document;

@@ -14,7 +14,7 @@ use loco_orm::migrate::{
     Migrations, Migrator, Schema, Status,
 };
 use loco_orm_conformance::mig::{self, Mig, Step};
-use loco_orm_conformance::oracle::{check_held, check_passes, Dialect};
+use loco_orm_conformance::oracle::{check_held, check_passes, check_sentence, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// `sensors(count)`: migrations that do nothing but run.
@@ -665,13 +665,11 @@ async fn migrator__test_migrator_with_duplicate_names() {
         &["assert_raises"],
         matches!(refused, Err(loco_orm::Error::Configuration(_))),
     );
-    // Rails: "Multiple migrations have the name Chunky.".
-    let message = refused.unwrap_err().to_string();
-    check_held(
-        "L55",
-        &["assert_match"],
-        message.contains("two migrations are named Chunky"),
-    );
+    let Err(loco_orm::Error::Configuration(message)) = refused else {
+        panic!("the names were not refused");
+    };
+    // Rails sets the message of a migration error off by blank lines.
+    check("L55", &format!("\n\n{message}\n\n"));
 }
 
 /// Two migrations of one version in a list made at run time (`migrations!` refuses them when it
@@ -686,11 +684,9 @@ async fn migrator__test_migrator_with_duplicate_versions() {
     let refused = Migrator::new(m.db(), list).up().await.map(|_| ());
     let ran = m.execute("SELECT 1 FROM foos").await.is_ok()
         || m.execute("SELECT 1 FROM bars").await.is_ok();
-    check_held(
-        "L59",
-        &["assert_raises"],
-        matches!(&refused, Err(loco_orm::Error::Configuration(message))
-            if message == "two migrations have version 1")
-            && !ran,
-    );
+    let message = match refused {
+        Err(loco_orm::Error::Configuration(message)) if !ran => message,
+        other => panic!("not refused before it ran: {other:?}"),
+    };
+    check_sentence("L59", &message);
 }

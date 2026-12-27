@@ -233,14 +233,19 @@ routes
 
 ### Checked at boot
 
-The app does not start when a constraint names a parameter the path does not have, or when a handler takes a `Path<i64>`, `Path<(i64, String)>` or `Record<Note>` that the path cannot fill. Not checked, because Loco cannot see them: the fields of a `Path<Struct>`, and arguments of your own extractors. With a wrong field name in a `Path<Struct>`, every request to the route answers `400`.
+The app does not start when a constraint names a parameter the path does not have, or when a handler takes a `Path<i64>`, `Path<(i64, String)>` or `Record<Note>` that the path cannot fill. Not checked, because Rust does not tell Loco what is in them: the fields of a `Path<Struct>`, and arguments of your own extractors. With a wrong field name in a `Path<Struct>`, every request to the route answers `400`.
+
+The routes are checked before `auto_migrate` changes the database.
+
+A route whose last segment is a parameter that its handler does not read, `routes.get("/notes/{id}", index)` say, works as in Rails, but the boot logs a warning, and so do `cargo loco routes` and `cargo loco doctor --wiring`. Name the parameter `{_id}` if that is meant.
 
 ### How a request finds its route
 
 - `/notes` and `/notes/` are the same route, as in Rails. `/notes//` is not.
-- The most specific route wins, whatever the order. In Rails the first one drawn does. `cargo loco routes` warns where the two differ.
+- The most specific route wins, whatever the order: at the first segment where two routes differ, text wins over a parameter, and a parameter over a glob. In Rails the first one drawn wins. So `/{locale}/posts` drawn before `/posts/{id}` gets `/posts/posts` in Rails, and `/posts/{id}` gets it here. The boot and `cargo loco routes` warn about every two routes where the order would matter.
+- When the most specific path has no route for the verb, or none whose constraints pass, the next route that matches gets the request, as in Rails. With `routes.post("/notes/search", ..)` and `routes.get("/notes/{id}", ..)`, `GET /notes/search` shows the note `search`. A request that no route takes answers `404`, or `405` when only its verb is wrong.
 - `/files/{*rest}` and `/files/{id}` cannot be drawn together: the boot refuses them. A glob keeps a slash at its end as part of its value.
-- `Record<Note>` with an integer key reads the number at the front of the parameter, so `/notes/1-shopping` (a `to_param` link) is note 1. A `Path<i64>` answers `400` for it. A text or UUID key is compared whole.
+- `Record<Note>` with an integer key reads the parameter as Ruby's `to_i` does, so `/notes/1-shopping` (a `to_param` link) is note 1. That is the number at the front, with a sign and with single underscores between its digits, up to the first other character: `1_0` is note 10, and `1e3` and `1.9` are note 1. A parameter that starts with no number, which is `0` in Ruby, answers `404`. A `Path<i64>` answers `400` for it. A text or UUID key is compared whole.
 - A parameter that is not UTF-8 (`/notes/%FF`) answers `400`.
 - An empty segment in the middle of a path (`/notes//edit`) fills a parameter with nothing; give the parameter a constraint, or read it as a number, to refuse it.
 - The `X-HTTP-Method-Override` header is ignored. The `_method` form field works, see [middleware](/docs/reference/middleware).

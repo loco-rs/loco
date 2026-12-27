@@ -1,10 +1,8 @@
-// base_test.rb:1329 `k = Class.new(Joke); k.inheritance_column = "my_type"; k.reset_column_information`: the
-// column set at run time must survive. A model's inheritance column is declared with the model, not set on
-// the type at run time, so there is no setter to call.
-
-use loco_orm_conformance::models::Topic;
+// base_test.rb:1329 `k.inheritance_column = "my_type"`, and the name stays when the columns are read again. The column is a
+// constant of the model, declared with it: it is not assigned.
+use loco_orm::Model;
+use loco_orm_conformance::models::FunnyJoke;
 
 fn main() {
-    Topic::set_inheritance_column("my_type");
+    <FunnyJoke as Model>::INHERITANCE_COLUMN = "my_type";
 }
-// probe-expects: E0599

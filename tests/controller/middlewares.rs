@@ -655,6 +655,8 @@ async fn fallback(
     // A file fallback answers with the configured code too, not the 200
     // that serving a found file would give.
     assert_eq!(res.status(), code.unwrap_or(StatusCode::NOT_FOUND));
+    assert_eq!(res.headers()["x-frame-options"], "SAMEORIGIN");
+    assert_eq!(res.headers()["x-content-type-options"], "nosniff");
     if maybe_file.is_some() {
         assert_eq!(res.headers()["content-type"], "text/html");
     }

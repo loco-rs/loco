@@ -189,11 +189,11 @@ pub fn collect_all_files(dir: &Path, assets_dir: &Path, all_files: &mut HashMap<
                 key = key.replace("//", "/");
 
                 // Special handling for templates in views directory
-                if key.starts_with("/views/") {
+                if let Some(name) = key.strip_prefix("/views/") {
                     // For templates, we want to:
                     // 1. Strip "/views/" prefix for proper Tera template inheritance
                     // 2. Keep the relative path structure for nested templates
-                    key = key.trim_start_matches("/views/").to_string();
+                    key = name.to_string();
                 }
 
                 // Log what we found
@@ -215,18 +215,17 @@ pub fn generate_asset_code(
     let mut static_assets = Vec::new();
     let mut template_files = Vec::new();
 
-    // Simple categorization: if file ends with .html or .htm, it's a template, otherwise static asset
+    // The folder decides, not the extension: a mail template is
+    // `reset.html.tera`, and `static/404.html` is a file to serve.
+    // `collect_all_files` gives only what is in `views/` a name without `/`.
     for (path, key) in all_files {
-        if std::path::Path::new(key)
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("html"))
-            || std::path::Path::new(key)
-                .extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("htm"))
-        {
-            template_files.push((path.clone(), key.clone()));
-        } else {
+        if key.starts_with('/') {
             static_assets.push((path.clone(), key.clone()));
+        } else if fs::read(path).is_ok_and(|bytes| std::str::from_utf8(&bytes).is_err()) {
+            // An image beside the templates: `include_str!` would not compile.
+            static_assets.push((path.clone(), format!("/views/{key}")));
+        } else {
+            template_files.push((path.clone(), key.clone()));
         }
     }
 
@@ -437,9 +436,9 @@ pub fn get_embedded_static_assets() -> std::collections::HashMap<String, &'stati
     // Generate empty templates file
     let templates_file = output_path.join("view_templates.rs");
     let templates_code = r"#[must_use]
-pub fn get_embedded_templates() -> std::collections::HashMap<String, &'static str> {
+pub fn get_embedded_templates() -> std::collections::BTreeMap<String, &'static str> {
     // No templates found
-    std::collections::HashMap::new()
+    std::collections::BTreeMap::new()
 }
 ";
     let mut file = File::create(templates_file)?;

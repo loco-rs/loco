@@ -1,18 +1,28 @@
-error[E0599]: `Matey` is not an iterator
-  --> tests/ui/relation_finder__test_find_without_primary_key.rs:25:12
+error[E0599]: the method `find` exists for struct `Query<Matey>`, but its trait bounds were not satisfied
+  --> tests/ui/relation_finder__test_find_without_primary_key.rs:10:20
    |
-20 | pub struct Matey {
-   | ---------------- associated function or constant `find` not found for this struct because it doesn't satisfy `Matey: Iterator`
+ 5 | pub struct Matey {
+   | ---------------- doesn't satisfy `Matey: Keyed`
 ...
-25 |     Matey::find(1, db).await
-   |            ^^^^ `Matey` is not an iterator
+10 |     Matey::query().find(1).on(db).await
+   |                    ^^^^ this is an associated function, not a method
    |
+   = note: found the following associated functions; to be used as methods, functions must have a `self` parameter
+note: the candidate is defined in the trait `Keyed`
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | #[loco_orm_macros::terminals]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: the following trait bounds were not satisfied:
-           `Matey: Iterator`
-           which is required by `&mut Matey: Iterator`
-note: the trait `Iterator` must be implemented
-  --> $RUST/core/src/iter/traits/iterator.rs
-   = help: items from traits can only be used if the trait is implemented and in scope
-   = note: the following traits define an item `find`, perhaps you need to implement one of them:
-           candidate #1: `Iterator`
-           candidate #2: `Keyed`
+           `Matey: Keyed`
+note: the trait `Keyed` must be implemented
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | pub trait Keyed: Ordered {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `loco_orm_macros::terminals` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: use associated function syntax instead
+   |
+10 -     Matey::query().find(1).on(db).await
+10 +     Query<Matey>::find(1).on(db).await
+   |

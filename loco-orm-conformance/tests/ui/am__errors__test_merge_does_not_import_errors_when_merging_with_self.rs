@@ -16,4 +16,3 @@ fn merge(errors: &mut ValidationErrors) {
 }
 
 fn main() {}
-// probe-expects: E0502

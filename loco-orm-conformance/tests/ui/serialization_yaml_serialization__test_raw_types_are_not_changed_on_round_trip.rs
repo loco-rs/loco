@@ -1,6 +1,5 @@
-// yaml_serialization_test.rb:52 `Topic.new(parent_id: "123").parent_id_before_type_cast`: the value the caller passed, before the column cast it.
-// A record holds the cast value in a typed field; the pre-cast input is not kept, so there is nothing to read.
-
+// yaml_serialization_test.rb:53 `Topic.new(parent_id: "123")` keeps "123" beside the number it is cast to, through a YAML round
+// trip. An integer column takes an integer, so the text never gets into the record.
 use loco_orm::prelude::*;
 
 #[model(table_name = "topics")]
@@ -9,9 +8,6 @@ pub struct Topic {
     pub parent_id: Option<i32>,
 }
 
-fn probe(topic: Topic) {
-    let _ = topic.parent_id_before_type_cast();
+fn main() {
+    let _ = Topic::new().set(Topic::parent_id, "123");
 }
-
-fn main() {}
-// probe-expects: E0599

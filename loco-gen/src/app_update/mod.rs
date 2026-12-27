@@ -30,7 +30,7 @@ const OWNED_FILES: &[&str] = &[
 /// The program an app's `src/bin/main.rs` runs in this version, which 1.x apps have not.
 const MAIN: &str = "src/bin/main.rs";
 
-/// Why [`plan`] leaves [`MAIN`] out: the new one calls `app::main`, and the app has no such
+/// Why [`plan`] leaves `MAIN` out: the new one calls `app::main`, and the app has no such
 /// function, so taking it would leave an app that does not compile. `None` when it has.
 #[must_use]
 pub fn main_left_out(root: &Path) -> Option<String> {

@@ -1,5 +1,5 @@
-// join_model_test.rb:619 `.delete("1")` removes the record whose id is that string. `delete` takes a `&` of the target model, so a string id does not type-check.
-
+// join_model_test.rb:619 `post.tags.delete("1")` removes the record whose id is that string. `delete_ids` takes keys of the
+// target, so the string has to be parsed into one first.
 use loco_orm::prelude::*;
 
 #[model(table_name = "tags")]
@@ -23,8 +23,13 @@ pub struct Post {
     pub id: Id<Post>,
 }
 
-async fn delete(post: Post, db: &Db) -> Result<u64> {
-    post.assoc(Post::tags).delete(&"1").on(db).await
+// The same call with a key compiles.
+fn delete_key(post: &Post) {
+    let _ = post.assoc(Post::tags).delete_ids([Id::<Tag>::new(1)]);
+}
+
+fn delete(post: &Post) {
+    let _ = post.assoc(Post::tags).delete_ids(["1"]);
 }
 
 fn main() {}

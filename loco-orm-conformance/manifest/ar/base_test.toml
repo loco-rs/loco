@@ -11,8 +11,9 @@ area = "misc"
 ruby = "test_generated_association_methods_module_name"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3609"
+status = "na(R09)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_generated_relation_methods_module_name"
@@ -21,8 +22,9 @@ area = "misc"
 ruby = "test_generated_relation_methods_module_name"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3609"
+status = "na(R09)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_no_anonymous_modules"
@@ -31,8 +33,9 @@ area = "misc"
 ruby = "test_no_anonymous_modules"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3609"
+status = "na(R09)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_arel_attribute_normalization"
@@ -274,8 +277,9 @@ area = "misc"
 ruby = "test_custom_mutator"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3609"
+status = "na(R09)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_initialize_with_attributes"
@@ -742,8 +746,9 @@ area = "misc"
 ruby = "test_respect_internal_encoding"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3609"
+status = "na(R09)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_non_valid_identifier_column_name"
@@ -1170,8 +1175,9 @@ area = "misc"
 ruby = "test_set_table_name_symbol_converted_to_string"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
+status = "port"
+decision = "D5102"
+tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name", "was:compile-fail"]
 
 [[test]]
 id = "base__test_quoted_table_name_after_set_table_name"
@@ -1621,8 +1627,9 @@ area = "misc"
 ruby = "test_new_threads_get_default_the_default_connection_handler"
 class = "BasicsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D4056"
+status = "na(R07)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_changing_a_connection_handler_in_a_main_thread_does_not_poison_the_other_threads"
@@ -1833,8 +1840,9 @@ area = "misc"
 ruby = "test_#present?_and_#blank?_on_ActiveRecord::Base_classes"
 class = "BasicsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D4056"
+status = "na(R09)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_cannot_call_connects_to_on_non_abstract_or_non_activerecord_base_classes"

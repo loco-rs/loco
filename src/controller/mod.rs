@@ -420,6 +420,83 @@ impl Explained {
     }
 }
 
+/// What the client is told of a request whose body was refused. Why is not in
+/// it: that can hold what was sent. The log has it, and the answer in
+/// development.
+fn refused_body_detail(status: StatusCode) -> ErrorDetail {
+    let description = match status {
+        StatusCode::PAYLOAD_TOO_LARGE => "The request body is too large",
+        StatusCode::UNSUPPORTED_MEDIA_TYPE => "The content type of the request is not supported",
+        StatusCode::UNPROCESSABLE_ENTITY => "The request body does not have the expected content",
+        _ => return ErrorDetail::with_reason("Bad Request"),
+    };
+    ErrorDetail::new(crate::errors::canonical_code(status), description)
+}
+
+/// How the plain text starts that axum's own extractors (`Query`, `Path`,
+/// `Form`, its `Json`, ..) answer a request with that they refuse, and what the
+/// client is told instead when that is not [`refused_body_detail`]. Nothing else marks such
+/// an answer.
+const REFUSALS: [(&str, Option<&str>); 10] = [
+    (
+        "Failed to deserialize query string",
+        Some("The query string is not valid"),
+    ),
+    ("Invalid URL: ", Some("The path is not valid")),
+    ("Failed to deserialize form", None),
+    ("Form requests must have ", None),
+    ("Failed to deserialize the JSON body", None),
+    ("Failed to parse the request body as JSON", None),
+    ("Expected request with `Content-Type: ", None),
+    ("Failed to buffer the request body", None),
+    ("Request body didn't contain valid UTF-8", None),
+    ("Invalid `boundary` for ", None),
+];
+
+/// A longer text is not looked at: it is no refusal.
+const LONGEST_REFUSAL: usize = 64 * 1024;
+
+/// Whether an extractor of axum may have given `response`.
+pub(crate) fn may_be_of_an_extractor(response: &Response) -> bool {
+    matches!(response.status().as_u16(), 400 | 413 | 415 | 422)
+        && response.extensions().get::<ErrorInfo>().is_none()
+        && response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .is_some_and(|kind| kind == "text/plain; charset=utf-8")
+        && axum::body::HttpBody::size_hint(response.body())
+            .exact()
+            .is_some_and(|size| size <= LONGEST_REFUSAL as u64)
+}
+
+/// `response`, in the usual shape of an error when an extractor of axum gave it.
+pub(crate) async fn answer_of_an_extractor(response: Response) -> Response {
+    let status = response.status();
+    let (parts, body) = response.into_parts();
+    let Ok(text) = axum::body::to_bytes(body, LONGEST_REFUSAL).await else {
+        return (status, Json(refused_body_detail(status))).into_response();
+    };
+    let said = REFUSALS
+        .iter()
+        .find(|(start, _)| text.starts_with(start.as_bytes()));
+    let Some((_, description)) = said else {
+        return Response::from_parts(parts, axum::body::Body::from(text));
+    };
+    if crate::instrumentation::readers_of_an_error(false).message {
+        let reason = scrub::text(&String::from_utf8_lossy(&text));
+        crate::instrumentation::error_answered(reason, None);
+    }
+    let mut detail = refused_body_detail(status);
+    if detail.description.is_none() {
+        detail.description = description.map(ToString::to_string);
+    }
+    let mut response = (status, Json(&detail)).into_response();
+    let extensions = response.extensions_mut();
+    extensions.insert(ErrorInfo::from_detail(status, detail));
+    extensions.insert(crate::instrumentation::RefusedBody);
+    response
+}
+
 impl IntoResponse for Error {
     /// Convert an `Error` into an HTTP response.
     #[allow(clippy::cognitive_complexity, clippy::too_many_lines)]
@@ -476,21 +553,16 @@ impl IntoResponse for Error {
             ),
             Self::JsonRejection(err) => {
                 tracing::debug!(err = scrub::text(&err.body_text()), "json rejection");
-                (err.status(), ErrorDetail::with_reason("Bad Request"))
+                (err.status(), refused_body_detail(err.status()))
             }
             Self::AxumFormRejection(err) => {
                 tracing::debug!(err = scrub::text(&err.body_text()), "form rejection");
-                (err.status(), ErrorDetail::with_reason("Bad Request"))
+                (err.status(), refused_body_detail(err.status()))
             }
 
             Self::Multipart(err) => {
                 tracing::debug!(err = scrub::text(&err.body_text()), "multipart error");
-                let reason = if err.status() == StatusCode::PAYLOAD_TOO_LARGE {
-                    "payload_too_large"
-                } else {
-                    "Bad Request"
-                };
-                (err.status(), ErrorDetail::with_reason(reason))
+                (err.status(), refused_body_detail(err.status()))
             }
 
             Self::Validation(errors) => validation_error_response(errors),
@@ -776,8 +848,14 @@ mod tests {
 
         let (status, json) = response_json(Error::AxumFormRejection(rejection)).await;
 
-        assert!(status.is_client_error(), "expected 4xx, got {status}");
-        assert_eq!(json, serde_json::json!({ "error": "Bad Request" }));
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "error": "unprocessable_entity",
+                "description": "The request body does not have the expected content"
+            })
+        );
     }
 
     #[tokio::test]

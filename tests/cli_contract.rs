@@ -1127,6 +1127,77 @@ fn a_start_that_migrates_production_is_recorded() {
     assert_eq!(start("start-audit").0.len(), 1);
 }
 
+/// What reads a log in JSON reads stdout: the banner and the progress of the
+/// migrations are lines of the log too. A person's question gets its answer.
+#[cfg(unix)]
+#[test]
+fn stdout_is_json_when_the_log_is() {
+    use std::time::{Duration, Instant};
+
+    for app in Production::each("json_log") {
+        let config = app.dir.join("config/production.yaml");
+        let yaml = std::fs::read_to_string(&config).unwrap();
+        // The logger's block is the first one.
+        let json = yaml
+            .replacen("enable: false", "enable: true", 1)
+            .replacen("format: compact", "format: json", 1)
+            // What `start` refuses in production.
+            .replace("http://localhost", "https://example.com")
+            .replace("dangerously_truncate: true", "dangerously_truncate: false")
+            .replace("dangerously_recreate: true", "dangerously_recreate: false")
+            .replace("b2NhbGxvYmxvZy1zZWNyZXQ=", SESSION_SECRET)
+            .replace(
+                "strategies: [jwt]",
+                &format!("session: {{ secret: {SESSION_SECRET} }}\n  strategies: [jwt]"),
+            );
+        assert_ne!(yaml, json);
+        std::fs::write(&config, json).unwrap();
+
+        let messages = |stdout: &str| -> Vec<String> {
+            let line = |line: &str| -> Value {
+                serde_json::from_str(line).unwrap_or_else(|_| panic!("not JSON: {line:?}"))
+            };
+            stdout
+                .lines()
+                .map(|text| line(text)["fields"]["message"].to_string())
+                .collect()
+        };
+        let said = |args: &[&str]| {
+            let out = app.command(args).output().unwrap();
+            assert!(out.status.success(), "{args:?}");
+            String::from_utf8(out.stdout).unwrap()
+        };
+        let reverted = messages(&said(&["db", "rollback", "1", "--write"]));
+        assert!(reverted.iter().any(|m| m.contains(": reverted (")));
+        let migrated = messages(&said(&["db", "migrate", "--write"]));
+        assert!(migrated.iter().any(|m| m.contains(": migrated (")));
+        assert!(said(&["db", "status"]).contains("Migration ID"));
+
+        let (port, _held) = held_port();
+        let log = app.dir.join("stdout.log");
+        let mut server = app
+            .command(&["start", "--binding", "127.0.0.1", "--port"])
+            .arg(port.to_string())
+            .stdout(std::fs::File::create(&log).unwrap())
+            .spawn()
+            .unwrap();
+        let started = Instant::now();
+        while std::net::TcpStream::connect(("127.0.0.1", port)).is_err()
+            && started.elapsed() < Duration::from_secs(30)
+        {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let stop = Command::new("kill")
+            .args(["-TERM", &server.id().to_string()])
+            .status();
+        assert!(stop.unwrap().success());
+        server.wait().unwrap();
+        let lines = messages(&std::fs::read_to_string(&log).unwrap());
+        let listening = format!("\"listening on http://127.0.0.1:{port}\"");
+        assert!(lines.contains(&listening), "{lines:?}");
+    }
+}
+
 /// A `credentials edit` whose editor saves nothing and waits to be stopped.
 /// It needs a terminal, which `script` gives it (Linux has it everywhere, and
 /// other systems take other arguments).

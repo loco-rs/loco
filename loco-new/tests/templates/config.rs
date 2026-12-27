@@ -209,6 +209,32 @@ fn production_does_not_ship_development_defaults() {
     );
 }
 
+/// `config.assume_ssl` and `config.force_ssl` of a new Rails app: the browser
+/// never comes back over http.
+#[rstest]
+fn production_sends_hsts(
+    #[values(AssetsOption::None, AssetsOption::Serverside, AssetsOption::Clientside)]
+    assets: AssetsOption,
+) {
+    let generator = run_generator(DBOption::Sqlite, BackgroundOption::Async, assets);
+    let production = assertion::yaml::load(generator.path("config/production.yaml"));
+    let headers = ["server", "middlewares", "secure_headers"];
+    assertion::yaml::assert_path_value_eq_string(
+        &production,
+        &[headers.as_slice(), &["preset"]].concat(),
+        "rails",
+    );
+    assertion::yaml::assert_path_value_eq_string(
+        &production,
+        &[
+            headers.as_slice(),
+            &["overrides", "Strict-Transport-Security"],
+        ]
+        .concat(),
+        "max-age=63072000; includeSubDomains",
+    );
+}
+
 /// A fresh app must not boot with the `Null` cache, whose writes error: dev and
 /// test use the in-memory cache, and production uses the shared database cache
 /// when there is a database.
