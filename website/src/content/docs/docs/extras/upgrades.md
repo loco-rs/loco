@@ -997,7 +997,9 @@ impl Hooks for App {
 - `Hooks::models` is new: name every model. `cargo loco doctor`, `describe` and the
   console know only those, and in development the log warns about one that is missing.
 - `truncate_table(&db, users::Entity)` is `db::truncate::<User>(&db)`, and
-  `db::seed` takes the model and a `&Path`. `db::migrate::<Migrator>(&db)`, `reset`,
+  `db::seed` takes the model and a `&Path`. A model with a composite key does not build there (E0080, only from
+  `cargo build`): read its file with `serde_yaml` and pass a `ProductTag::new().set(..)` for each row to
+  `ProductTag::insert_all(rows).run().on(&ctx.db)`. `db::migrate::<Migrator>(&db)`, `reset`,
   `down` and `status` take the app: `db::migrate::<App>(&db)`. `reset_autoincrement`,
   `dump_tables`, `get_tables`, `entities`, `run_app_seed` and `run_app_dump` are gone.
 - `db::dump::<users::ActiveModel>(&ctx.db, "path")` in `Hooks::dump` is
@@ -1085,9 +1087,9 @@ async fn can_find_by_email() {
 - A snapshot of a validation error changes from `Err(Custom("{..}"))` to
   `Err(Validation(ValidationErrors { .. }))`. Review it and accept it
   (`cargo insta review`, or `INSTA_UPDATE=always cargo test` without that tool).
-- The starter's `test_can_validate_model` leaves `password` unset, so 2.0 would
-  report only `password can't be blank`. Add `.set(User::password, "12341234")`
-  there before you accept its snapshot, which must still list `email` and
+- The starter's `test_can_validate_model` leaves `password` unset, so 2.0 also
+  reports `password can't be blank`. Add `.set(User::password, "12341234")`
+  there before you accept its snapshot, which must still list only `email` and
   `name`.
 - On PostgreSQL, tests run in parallel on one database. Two that insert the
   same unique value wait for each other, so they pass but take longer; give each
@@ -1109,12 +1111,17 @@ user1:
   email: user1@example.com
 ```
 
-For a list whose rows start with `- id:`, this writes the new file:
+For a list whose rows start with `- id:` and a number, this writes the new file. Name other rows, such as those with
+a UUID or of a join table, by hand:
 
 ```sh
 mkdir -p tests/fixtures
 sed -E '/^---$/d; s/^- id: ([0-9]+)$/user\1:\n  id: \1/' db/seeds/users.yaml > tests/fixtures/users.yml
 ```
+
+On PostgreSQL a fixture cannot fill a column of a native enum: `column .. is of type .. but expression is of type
+text`, in every test. Leave that table out of `tests/fixtures/`, and call `db::seed::<Ticket>(&app.ctx.db, ..)` with
+its file in `db/seeds/` in the tests that need it.
 
 The old test database has 1.x's tables and records. Delete it once, so that it
 is built from the new migrations: remove the `*_test.sqlite*` files, or run
