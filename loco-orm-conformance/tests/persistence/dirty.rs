@@ -98,7 +98,8 @@ async fn dirty__test_dup_objects_should_not_copy_dirty_flag_from_creator() {
         .on(&tx)
         .await
         .unwrap();
-    let pirate_dup = pirate.change().restore(Pirate::catchphrase);
+    // A new record's attribute goes back to nil, which is what the copy started from.
+    let pirate_dup = Pirate::new_from(&pirate).set(Pirate::catchphrase, None);
     let edited = pirate.change().set(Pirate::catchphrase, "I love Rum");
     check("L422", &edited.will_save_change_to(Pirate::catchphrase));
     check(
@@ -196,23 +197,6 @@ async fn dirty__test_reload_should_clear_changed_attributes() {
 
 // ---- saved changes (Person: lock_version, created_at, updated_at) -----------------------
 
-/// `from:` / `to:` of `saved_change_to_first_name?`: `None` leaves that side free.
-#[allow(
-    clippy::option_option,
-    reason = "`None` leaves a side free while `Some(None)` is the checked NULL: the three states are the point"
-)]
-fn saved_to(
-    saved: &loco_orm::Saved<Person>,
-    from: Option<Option<&str>>,
-    to: Option<Option<&str>>,
-) -> bool {
-    saved
-        .saved_change_to(Person::first_name)
-        .is_some_and(|(was, now)| {
-            from.is_none_or(|f| was.as_deref() == f) && to.is_none_or(|t| now.as_deref() == t)
-        })
-}
-
 #[tokio::test]
 async fn dirty__test_saved_change_to_attribute_returns_whether_a_change_occurred_in_the_last_save()
 {
@@ -229,15 +213,15 @@ async fn dirty__test_saved_change_to_attribute_returns_whether_a_change_occurred
         &person.saved_change_to_attribute(Person::first_name),
     );
     check("L843", &!person.saved_change_to_attribute(Person::gender));
-    check("L844", &saved_to(&person, Some(None), Some(Some("Sean"))));
-    check("L845", &saved_to(&person, Some(None), None));
-    check("L846", &saved_to(&person, None, Some(Some("Sean"))));
-    check(
-        "L847",
-        &saved_to(&person, Some(Some("Jim")), Some(Some("Sean"))),
-    );
-    check("L848", &saved_to(&person, Some(Some("Jim")), None));
-    check("L849", &saved_to(&person, None, Some(Some("Jim"))));
+    let from_nil = || person.saved_change_from(Person::first_name, None);
+    let from = |name: &str| person.saved_change_from(Person::first_name, name);
+    let to = |name: &str| person.saved_change_into(Person::first_name, name);
+    check("L844", &(from_nil() && to("Sean")));
+    check("L845", &from_nil());
+    check("L846", &to("Sean"));
+    check("L847", &(from("Jim") && to("Sean")));
+    check("L848", &from("Jim"));
+    check("L849", &to("Jim"));
 }
 
 #[tokio::test]
@@ -594,24 +578,34 @@ async fn dirty__test_attribute_will_change() {
         "L317",
         &!pirate.change().will_save_change_to(Pirate::catchphrase),
     );
-    let change = pirate.change().will_change(Pirate::catchphrase);
-    // L318 `assert pirate.catchphrase_will_change!` records the returned String, which the
-    // in-place `<<` below then edits; a changeset returns itself.
-    check("L319", &change.will_save_change_to(Pirate::catchphrase));
-    // `pirate.catchphrase << " matey!"` mutates the string in place, and the trace records L320's
-    // array after that edit; a value is replaced, so L320 is read after the assignment.
-    let change = change.set(Pirate::catchphrase, "arr matey!");
-    check("L320", &change.attribute_change(Pirate::catchphrase));
-    check("L323", &change.will_save_change_to(Pirate::catchphrase));
-    check("L324", &change.attribute_change(Pirate::catchphrase));
+    let mut pirate = Tracked::new(pirate);
+    // L318 records the String `catchphrase_will_change!` answers; here it answers nothing.
+    pirate.will_change(Pirate::catchphrase);
+    check("L319", &pirate.attribute_changed(Pirate::catchphrase));
+    // The trace has the array as the later `<<` left it, so the assertion itself is what is held.
+    let arr = || Some("arr".to_owned());
+    let marked = pirate.attribute_change(Pirate::catchphrase);
+    check_held("L320", &["assert_equal"], marked == Some((arr(), arr())));
+    pirate.catchphrase.as_mut().unwrap().push_str(" matey!");
+    check("L323", &pirate.attribute_changed(Pirate::catchphrase));
+    check("L324", &pirate.attribute_change(Pirate::catchphrase));
+}
+
+/// `Pirate`, with its `belongs_to :parrot`.
+#[model(table_name = "pirates")]
+#[belongs_to(parrot: Parrot)]
+pub struct ParrotPirate {
+    id: Id<ParrotPirate>,
+    catchphrase: Option<String>,
+    parrot_id: Option<Id<Parrot>>,
 }
 
 #[tokio::test]
 async fn dirty__test_association_assignment_changes_foreign_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::new()
-        .set(Pirate::catchphrase, "jarl")
+    let pirate = ParrotPirate::new()
+        .set(ParrotPirate::catchphrase, "jarl")
         .create()
         .on(&tx)
         .await
@@ -622,10 +616,7 @@ async fn dirty__test_association_assignment_changes_foreign_key() {
         .on(&tx)
         .await
         .unwrap();
-    // `pirate.parrot = parrot` assigns the foreign key.
-    let change = pirate
-        .change()
-        .set(Pirate::parrot_id, i32::try_from(*parrot.id.get()).unwrap());
+    let change = pirate.change().set(ParrotPirate::parrot, &parrot);
     check("L336", &change.has_changes_to_save());
     check(
         "L337",
@@ -732,7 +723,21 @@ async fn dirty__test_previous_changes() {
         "L546",
         &saved.saved_change_to_attribute(StampedPirate::parrot_id),
     );
-    unchecked("L550", &["assert_equal"], UNSAVED);
+    // `pirate.catchphrase = "Yar!!"; pirate.reload`: the record read again starts from the row.
+    let mut pirate = Tracked::new(saved.into_record());
+    pirate.set(StampedPirate::catchphrase, "Yar!!");
+    pirate.changes_applied();
+    let pirate = Tracked::new(pirate.reload().on(&tx).await.unwrap());
+    let previous: Vec<_> = pirate.previous_changes().iter().map(|c| c.0).collect();
+    check(
+        "L550",
+        &grouped::map(
+            previous
+                .into_iter()
+                .map(|name| (name.to_owned(), name.to_owned()))
+                .collect::<std::collections::BTreeMap<_, _>>(),
+        ),
+    );
 
     // One update after another, each read from a fresh find (`find_by_catchphrase`).
     let steps: [(&str, &str, [&str; 7]); 4] = [
@@ -913,29 +918,53 @@ fn content_key(topic: &CdTopic, key: &str) -> Option<String> {
     value[key].as_str().map(str::to_owned)
 }
 
-/// `topic.content["b"] = "b"` is a change of the whole `content` (a record is a value: no
-/// in-place mutation); saved, the change is stored and read back.
+/// `Topic`, whose `content` is `serialize`d as YAML.
+#[model(table_name = "topics")]
+struct HashTopic {
+    id: Id<HashTopic>,
+    author_name: Option<String>,
+    author_email_address: Option<String>,
+    content: Option<Coded<Yaml<std::collections::BTreeMap<String, String>>>>,
+    #[timestamp(created)]
+    created_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    updated_at: Option<NaiveDateTime>,
+}
+
+impl HashTopic {
+    /// `Topic.new(content: { "a" => "a" })`.
+    fn with(content: &[(&str, &str)]) -> loco_orm::Build<Self> {
+        let content = content.iter().map(|(k, v)| ((*k).into(), (*v).into()));
+        Self::new()
+            .set(Self::author_email_address, "test@test.com")
+            .set(Self::content, Coded(content.collect()))
+    }
+
+    /// `topic.content`, to change in place.
+    fn content_mut(&mut self) -> &mut std::collections::BTreeMap<String, String> {
+        &mut self.content.as_mut().unwrap().0
+    }
+}
+
 #[tokio::test]
 async fn dirty__test_save_should_store_serialized_attributes_even_with_partial_writes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = CdTopic::new()
-        .set(CdTopic::author_email_address, "test@test.com")
-        .set(CdTopic::content, doc(&[("a", "a")]))
+    let topic = HashTopic::with(&[("a", "a")])
         .create()
         .on(&tx)
         .await
         .unwrap();
-    check("L465", &!topic.clone().change().has_changes_to_save());
-    let change = topic
-        .change()
-        .set(CdTopic::content, doc(&[("a", "a"), ("b", "b")]));
-    check("L469", &change.has_changes_to_save());
-    let saved = change.update().on(&tx).await.unwrap();
-    check("L473", &!saved.clone().change().has_changes_to_save());
-    check("L474", &content_key(&saved, "b"));
-    let reloaded = CdTopic::find(saved.id).on(&tx).await.unwrap();
-    check("L478", &content_key(&reloaded, "b"));
+    let mut topic = Tracked::new(topic);
+    check("L465", &!topic.changed());
+    topic.content_mut().insert("b".into(), "b".into());
+    check("L469", &topic.changed());
+    let topic = Tracked::new(topic.change().update().on(&tx).await.unwrap());
+    check("L473", &!topic.changed());
+    let b = |topic: &HashTopic| topic.content.as_ref().unwrap().0.get("b").cloned();
+    check("L474", &b(&topic));
+    let topic = topic.reload().on(&tx).await.unwrap();
+    check("L478", &b(&topic));
 }
 
 /// The write stamps `updated_at` as well as `content`: the stamp after the save is not the one
@@ -944,9 +973,7 @@ async fn dirty__test_save_should_store_serialized_attributes_even_with_partial_w
 async fn dirty__test_save_always_should_update_timestamps_when_serialized_attributes_are_present() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = CdTopic::new()
-        .set(CdTopic::author_email_address, "test@test.com")
-        .set(CdTopic::content, doc(&[("a", "a")]))
+    let topic = HashTopic::with(&[("a", "a")])
         .create()
         .on(&tx)
         .await
@@ -956,28 +983,23 @@ async fn dirty__test_save_always_should_update_timestamps_when_serialized_attrib
     let updated_at = topic.updated_at.unwrap();
     // `travel(1.second)`: the stamp the first write left is backdated a second.
     let earlier = updated_at - chrono::Duration::seconds(1);
-    CdTopic::filter(CdTopic::id.eq(topic.id))
+    HashTopic::filter(HashTopic::id.eq(topic.id))
         .change()
-        .set(CdTopic::updated_at, Some(earlier))
+        .set(HashTopic::updated_at, Some(earlier))
         .update_all()
         .on(&tx)
         .await
         .unwrap();
-    let topic = CdTopic::find(topic.id).on(&tx).await.unwrap();
-    let saved = topic
-        .change()
-        .set(CdTopic::content, doc(&[("a", "a"), ("hello", "world")]))
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
+    let mut topic = Tracked::new(HashTopic::find(topic.id).on(&tx).await.unwrap());
+    topic.content_mut().insert("hello".into(), "world".into());
+    let topic = topic.change().update().on(&tx).await.unwrap();
     check_instants(
         "L493",
         Instants::NotEqual,
         earlier,
-        saved.updated_at.unwrap(),
+        topic.updated_at.unwrap(),
     );
-    check("L494", &content_key(&saved, "hello"));
+    check("L494", &topic.content.unwrap().0.get("hello"));
 }
 
 /// `Topic.select("id, author_name").find(id).update_columns(author_name: "John")`: the row read
@@ -987,36 +1009,30 @@ async fn dirty__test_save_should_not_save_serialized_attribute_with_partial_writ
 {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = CdTopic::new()
-        .set(CdTopic::author_name, "Bill")
-        .set(CdTopic::author_email_address, "test@test.com")
-        .set(CdTopic::content, doc(&[("a", "a")]))
+    let topic = HashTopic::with(&[("a", "a")])
+        .set(HashTopic::author_name, "Bill")
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let partial = CdTopic::filter(CdTopic::id.eq(topic.id))
-        .select_partial((CdTopic::id, CdTopic::author_name))
+    let partial = HashTopic::filter(HashTopic::id.eq(topic.id))
+        .select_partial((HashTopic::id, HashTopic::author_name))
         .one()
         .on(&tx)
         .await
         .unwrap();
-    let id = partial.get(CdTopic::id).unwrap();
-    let written = CdTopic::filter(CdTopic::id.eq(id))
+    // A partly read row has no write of its own: its key finds the row to write.
+    let written = HashTopic::filter(HashTopic::id.eq(partial.get(HashTopic::id).unwrap()))
         .change()
-        .set(CdTopic::author_name, Some("John".to_owned()))
+        .set(HashTopic::author_name, "John")
         .update_all()
         .on(&tx)
         .await
         .unwrap();
     let reloaded = topic.reload().on(&tx).await.unwrap();
     let wrote = written == 1 && reloaded.author_name.as_deref() == Some("John");
-    let content: Option<serde_json::Value> = reloaded
-        .content
-        .as_deref()
-        .filter(|_| wrote)
-        .map(|c| serde_json::from_str(c).unwrap());
-    check("L503", &content);
+    let content = reloaded.content.filter(|_| wrote);
+    check("L503", &content.map(|content| grouped::map(content.0)));
 }
 
 /// `topics` whose `content` is a serialized list of hashes.

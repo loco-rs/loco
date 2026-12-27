@@ -3,6 +3,7 @@
 //! `Option` (D88): a NULL counts as 0, the check is `IS NULL`, the bump is `COALESCE(.., 0) + 1`.
 //! A NULL lock is read as `None`; `lock_version_before_type_cast` of an unsaved record has no reader.
 
+use loco_orm::cast;
 use loco_orm::raw;
 use loco_orm::types::Attr;
 use loco_orm::zone::{with_zone, TimeZone, ZonedAttr};
@@ -229,8 +230,9 @@ use loco_orm_conformance::models::{NumericData, Pirate, Topic};
 #[tokio::test]
 async fn dirty__test_nullable_number_not_marked_as_changed_if_new_value_is_blank() {
     let _cx = Cx::new(&[]).await;
-    for _ in 0..2 {
-        let row = Pirate::new().set(Pirate::parrot_id, None);
+    for value in [cast::integer(""), None] {
+        let value = value.map(|id| i32::try_from(id).unwrap());
+        let row = Pirate::new().set(Pirate::parrot_id, value);
         check("L188", &!row.will_save_change_to(Pirate::parrot_id));
         check("L189", &row.attribute_change(Pirate::parrot_id));
     }
@@ -239,8 +241,8 @@ async fn dirty__test_nullable_number_not_marked_as_changed_if_new_value_is_blank
 #[tokio::test]
 async fn dirty__test_nullable_decimal_not_marked_as_changed_if_new_value_is_blank() {
     let _cx = Cx::new(&[]).await;
-    for _ in 0..2 {
-        let row = NumericData::new().set(NumericData::bank_balance, None);
+    for value in [cast::decimal(""), None] {
+        let row = NumericData::new().set(NumericData::bank_balance, value);
         check("L198", &!row.will_save_change_to(NumericData::bank_balance));
         check("L199", &row.attribute_change(NumericData::bank_balance));
     }
@@ -249,8 +251,8 @@ async fn dirty__test_nullable_decimal_not_marked_as_changed_if_new_value_is_blan
 #[tokio::test]
 async fn dirty__test_nullable_float_not_marked_as_changed_if_new_value_is_blank() {
     let _cx = Cx::new(&[]).await;
-    for _ in 0..2 {
-        let row = NumericData::new().set(NumericData::temperature, None);
+    for value in [cast::float(""), None] {
+        let row = NumericData::new().set(NumericData::temperature, value);
         check("L208", &!row.will_save_change_to(NumericData::temperature));
         check("L209", &row.attribute_change(NumericData::temperature));
     }

@@ -55,8 +55,8 @@ area = "persistence"
 ruby = "test_dup_not_previously_new_record"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "port"
-decision = "D575"
+status = "na(R17)"
+decision = "D6282"
 tags = ["was:na(R09)"]
 
 [[test]]

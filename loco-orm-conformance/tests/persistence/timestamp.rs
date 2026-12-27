@@ -59,6 +59,11 @@ async fn owner_of(pet: &LtPet, tx: &Transaction<'_>) -> LtOwner {
 #[model(table_name = "timestamp_attribute_posts")]
 pub struct TimestampAttributePost {
     pub id: Id<TimestampAttributePost>,
+    /// `attr_accessor :created_at, :updated_at`.
+    #[transient]
+    pub created_at: Option<Timestamp>,
+    #[transient]
+    pub updated_at: Option<Timestamp>,
 }
 
 #[tokio::test]
@@ -66,8 +71,7 @@ async fn timestamp__test_do_not_write_timestamps_on_save_if_they_are_not_attribu
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `with_example_table`: the table exists for the block only (the transaction). `post.save!`
-    // must not try to write `created_at` / `updated_at`: the insert names only the key, and the
-    // model declares no stamp column to read (`attr_accessor` stays nil).
+    // must not try to write `created_at` / `updated_at`: the insert names only the key.
     let (created, sql) = capture(async {
         raw::execute("create table timestamp_attribute_posts(id integer primary key)")
             .run()
@@ -80,10 +84,10 @@ async fn timestamp__test_do_not_write_timestamps_on_save_if_they_are_not_attribu
             .await
     })
     .await;
-    created.unwrap();
+    let post = created.unwrap();
     check_sql("L649", &sql);
-    check("L649", &TimestampAttributePost::CREATED_AT.first());
-    check("L650", &TimestampAttributePost::UPDATED_AT.first());
+    check("L649", &post.created_at);
+    check("L650", &post.updated_at);
 }
 
 #[tokio::test]
@@ -802,14 +806,12 @@ async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_u
         .await
         .unwrap();
     let previously_updated_at = stamp(stale.legacy_updated_at);
-    // `@developer.becomes(DeveloperCalledJamis)`: the same row read through the scoped model,
-    // which its default scope excludes (the row is not Jamis).
+    // `@developer.becomes(DeveloperCalledJamis)`: `becomes` is for the types of one `sti(..)` family, so the
+    // row is read as the other model, past its default scope, which excludes it.
     let developer = JamisDeveloper::unscoped()
-        .filter(JamisDeveloper::id.eq(Id::<JamisDeveloper>::new(stale.id.into_inner())))
-        .first()
+        .find(Id::<JamisDeveloper>::new(stale.id.into_inner()))
         .on(&tx)
         .await
-        .unwrap()
         .unwrap();
     let touched = developer.touch_saved().on(&tx).await.unwrap();
     check_instants(
@@ -826,18 +828,8 @@ async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_u
         .collect();
     keys.sort_unstable();
     check("L62", &keys);
-    loco_orm_conformance::oracle::unchecked(
-        "L60",
-        &["refute_predicate"],
-        "a saved record holds no unsaved changes: they live in the changeset, so there is nothing to ask",
-    );
-    let reloaded = JamisDeveloper::unscoped()
-        .filter(JamisDeveloper::id.eq(Id::<JamisDeveloper>::new(stale.id.into_inner())))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    check("L60", &!touched.clone().change().has_changes_to_save());
+    let reloaded = touched.reload().on(&tx).await.unwrap();
     check_instants(
         "L65",
         Instants::NotEqual,

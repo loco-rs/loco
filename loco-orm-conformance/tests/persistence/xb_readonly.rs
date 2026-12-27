@@ -218,7 +218,7 @@ async fn secure_token__test_generating_token_on_initialize_is_skipped_if_column_
     // token column out does not try to generate one.
     RrInitUser::new().create().on(&tx).await.unwrap();
     let last = RrInitUser::query()
-        .select(RrInitUser::id)
+        .select_partial(RrInitUser::id)
         .order(RrInitUser::id.desc())
         .first()
         .on(&tx)

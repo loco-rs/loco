@@ -124,7 +124,7 @@ async fn defaults__test_default_positive_integer() {
     check("L44", &new.get(DefaultNumber::positive_integer));
     check(
         "L45",
-        &default_of(&m, "default_numbers", "positive_integer").await,
+        &new.default_before_type_cast(DefaultNumber::positive_integer),
     );
 }
 
@@ -138,7 +138,7 @@ async fn defaults__test_default_negative_integer() {
     check("L50", &new.get(DefaultNumber::negative_integer));
     check(
         "L51",
-        &default_of(&m, "default_numbers", "negative_integer").await,
+        &new.default_before_type_cast(DefaultNumber::negative_integer),
     );
 }
 
@@ -152,7 +152,7 @@ async fn defaults__test_default_decimal_number() {
     check("L56", &new.get(DefaultNumber::decimal_number));
     check(
         "L57",
-        &default_of(&m, "default_numbers", "decimal_number").await,
+        &new.default_before_type_cast(DefaultNumber::decimal_number),
     );
 }
 

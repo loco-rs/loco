@@ -48,18 +48,10 @@ async fn normalized_attribute__test_minimizes_number_of_times_normalization_is_a
         &["assert_equal"],
         aircraft.name.as_deref() == Some("1"),
     );
-    // `aircraft.name.replace("0")`: the loaded value changed in place, as a plain field write.
-    let mut aircraft = aircraft;
-    aircraft.name = Some("0".to_owned());
+    let mut aircraft = loco_orm::write::tracked::Tracked::new(aircraft);
+    aircraft.name.as_mut().unwrap().replace_range(.., "0");
     check("L77", &aircraft.name);
-    // `aircraft.save` writes the in-place change, normalized.
-    let saved = aircraft
-        .change()
-        .set(CountApplied::name, "0")
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
+    let saved = aircraft.change().update().on(&tx).await.unwrap();
     check("L79", &saved.name);
 }
 

@@ -458,6 +458,8 @@ async fn signed_id__test_find_signed_record_with_bang_with_purpose_raises() {
 
 #[tokio::test]
 async fn signed_id__test_fail_to_work_when_signed_id_verifier_secret_lambda_is_nil() {
+    // An empty secret is refused where the verifier is built, so no record can be asked for a signed id
+    // with one.
     let _cx = Cx::new(&[]).await;
     // A secret that is not there: Rails' lambda answers `nil` and `signed_id` raises
     // `ArgumentError`; a verifier cannot be built from an empty one.

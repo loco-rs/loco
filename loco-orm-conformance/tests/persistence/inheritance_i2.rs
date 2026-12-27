@@ -3,7 +3,7 @@
 //! row (an unknown kind is not a variant); the rest are here.
 #![allow(non_snake_case)]
 
-use loco_orm_conformance::ar::assoc::en::EnSelectedMembership;
+use loco_orm_conformance::ar::assoc::en::MembershipKind;
 use loco_orm_conformance::ar::assoc::i2::{
     Account, ProductType, RedCabbage, ShopProduct, SpecialSubscriber,
 };
@@ -16,14 +16,16 @@ use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
 
-loco_orm::alias!(
-    /// Rails' `firms_accounts`: the second read of `companies` in `joins(account: :firm)`.
-    pub FirmsAccounts = Company as "firms_accounts"
-);
-
 /// `assert_equal Firm, firm.class`: the class of the row the model read or wrote.
 fn class<M: Model>(_row: &M) -> Value {
     json!({ "__class": M::NAME })
+}
+
+/// The class of an unsaved company: a value of the base type holds the kind, which says what a find will answer.
+fn class_of_new(company: &loco_orm::write::Built<Company>) -> Value {
+    use loco_orm::types::DbEnum as _;
+    let kind = company.get(Company::type_);
+    json!({ "__class": kind.map_or("Company", |kind| kind.as_db()) })
 }
 
 /// `fixtures :companies, :projects, :subscribers, :accounts, :vegetables, :memberships`
@@ -302,49 +304,97 @@ async fn inheritance__test_alt_complex_inheritance() {
     check("L466", &found);
 }
 
+/// `Company` with the scope the test is about.
+#[model(table_name = "companies", sti(column = type_))]
+pub struct ScopedCompany {
+    id: Id<ScopedCompany>,
+    #[column(name = "type")]
+    type_: Option<WhichCompany>,
+    name: Option<String>,
+}
+
+/// `Client < Company`.
+#[model(
+    table_name = "companies",
+    sti(
+        column = type_,
+        kinds = [WhichCompany::Client, WhichCompany::SpecialClient, WhichCompany::VerySpecialClient],
+        within = [ScopedCompany]
+    )
+)]
+struct ScopedClient {
+    id: Id<ScopedClient>,
+    #[column(name = "type")]
+    type_: WhichCompany,
+}
+
+/// `accounts`, whose `firm_id` is a company.
+#[model(table_name = "accounts")]
+struct FirmAccount {
+    id: Id<FirmAccount>,
+    firm_id: Option<Id<ScopedCompany>>,
+}
+
+loco_orm::alias!(
+    /// Rails' `firms_accounts`: the second read of `companies` in `joins(account: :firm)`.
+    pub FirmsAccounts = ScopedCompany as "firms_accounts"
+);
+
+#[scopes]
+impl ScopedCompany {
+    /// `scope :of_first_firm, -> { joins(account: :firm).where("companies.id": 1) }`.
+    #[scope]
+    pub fn of_first_firm(q: Query<ScopedCompany>) -> Query<ScopedCompany, impl Sized> {
+        q.join_on::<FirmAccount, _, _>(FirmAccount::firm_id.eq(ScopedCompany::id))
+            .join_as::<FirmsAccounts, _, _>(
+                FirmsAccounts::col(ScopedCompany::id).eq(FirmAccount::firm_id),
+            )
+            .filter(ScopedCompany::id.eq(Id::new(1)))
+    }
+}
+
+/// The record as `Company` answers it.
+async fn whole(tx: &Transaction<'_>, row: ScopedCompany) -> Value {
+    let company = Company::find(Id::new(row.id.into_inner())).on(tx).await;
+    any_company_record(AnyCompany::from_base(company.unwrap()).unwrap())
+}
+
 #[tokio::test]
 async fn inheritance__test_scope_inherited_properly() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `scope :of_first_firm, -> { joins(account: :firm).where("companies.id": 1) }` is declared
-    // on `Company` and inherited by `Client`: here one condition each model's query applies.
-    let companies: Vec<Value> = Company::query()
-        .join_on::<Account, _, _>(Account::firm_id.eq(Company::id))
-        .join_as::<FirmsAccounts, _, _>(FirmsAccounts::col(Company::id).eq(Account::firm_id))
-        .filter(Company::id.eq(Id::new(1)))
-        .all()
-        .on(&tx)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|c| any_company_record(AnyCompany::from_base(c).unwrap()))
-        .collect();
+    let mut companies = Vec::new();
+    for company in ScopedCompany::of_first_firm().all().on(&tx).await.unwrap() {
+        companies.push(whole(&tx, company).await);
+    }
     check("L496", &companies);
-    let clients: Vec<Value> = Client::query()
-        .join_on::<Account, _, _>(
-            Account::id
-                .raw()
-                .eq(loco_orm::sql::cast::<i64, _>(Client::account_id)),
-        )
-        .join_as::<FirmsAccounts, _, _>(FirmsAccounts::col(Company::id).eq(Account::firm_id))
-        .filter(Client::id.eq(Id::new(1)))
-        .all()
-        .on(&tx)
-        .await
-        .unwrap()
-        .iter()
-        .map(company_record)
-        .collect();
-    check("L497", &clients);
+    // A subtype runs the scope of its base on its own rows, read as the base's.
+    let clients = ScopedClient::query().widen::<ScopedCompany>();
+    let mut found = Vec::new();
+    for client in clients.of_first_firm().all().on(&tx).await.unwrap() {
+        found.push(whole(&tx, client).await);
+    }
+    check("L497", &found);
+}
+
+/// `SelectedMembership < Membership`, with `default_scope { select("'1' as foo") }`.
+#[model(
+    table_name = "memberships",
+    sti(column = type_, kinds = [MembershipKind::SelectedMembership]),
+    default_scope = |q| q.narrow_select(loco_orm::sql::raw_expr::<String>("'1' as foo"))
+)]
+struct SelectedMembership {
+    id: Id<SelectedMembership>,
+    #[column(name = "type")]
+    type_: MembershipKind,
 }
 
 #[tokio::test]
 async fn inheritance__test_inheritance_with_default_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `SelectedMembership`'s default scope is `select("'1' as foo")`: `count(:all)` ignores the
-    // select list, so what is counted is the integer-discriminated subtype's rows.
-    check("L501", &EnSelectedMembership::query().count().on(&tx).await);
+    // `count(:all)`, whatever is selected, is `size`.
+    check("L501", &SelectedMembership::query().size().on(&tx).await);
 }
 
 // `Company.new(type: "Firm")` is `Firm::new()`: the kind is the model, and the class of a draft is
@@ -362,72 +412,48 @@ async fn inheritance__test_inheritance_new_with_default_class() {
 
 #[tokio::test]
 async fn inheritance__test_inheritance_new_with_base_class() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `type: "Company"` is the base's own kind: no discriminator.
-    check(
-        "L287",
-        &class(&Company::new().create().on(&tx).await.unwrap()),
-    );
+    let _cx = Cx::new(FIXTURES).await;
+    // `type: "Company"`: the base's own kind is no kind.
+    let company = Company::new().set(Company::type_, None);
+    check("L287", &class_of_new(&Company::query().build(company)));
 }
 
 #[tokio::test]
 async fn inheritance__test_inheritance_new_with_subclass() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    check(
-        "L292",
-        &class(
-            &Firm::new()
-                .set(Firm::type_, WhichCompany::Firm)
-                .create()
-                .on(&tx)
-                .await
-                .unwrap(),
-        ),
-    );
+    let _cx = Cx::new(FIXTURES).await;
+    let firm = Company::new().set(Company::type_, WhichCompany::Firm);
+    check("L292", &class_of_new(&Company::query().build(firm)));
 }
 
 #[tokio::test]
 async fn inheritance__test_where_new_with_subclass() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `where(type: "Firm").new` is the subtype's own create: it writes its kind.
-    check("L297", &class(&Firm::new().create().on(&tx).await.unwrap()));
+    let _cx = Cx::new(FIXTURES).await;
+    let firm = Company::filter(Company::type_.eq(WhichCompany::Firm)).build(Company::new());
+    check("L297", &class_of_new(&firm));
 }
 
 #[tokio::test]
 async fn inheritance__test_where_create_with_subclass() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check(
-        "L302",
-        &class(
-            &Firm::new()
-                .set(Firm::name, "Basecamp")
-                .create()
-                .on(&tx)
-                .await
-                .unwrap(),
-        ),
-    );
+    let firm = Company::filter(Company::type_.eq(WhichCompany::Firm))
+        .create(Company::new().set(Company::name, "Basecamp"))
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L302", &AnyCompany::from_base(firm).unwrap());
 }
 
 #[tokio::test]
 async fn inheritance__test_where_create_bang_with_subclass() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check(
-        "L307",
-        &class(
-            &Firm::new()
-                .set(Firm::name, "Basecamp")
-                .create()
-                .on(&tx)
-                .await
-                .unwrap(),
-        ),
-    );
+    let firm = Company::filter(Company::type_.eq(WhichCompany::Firm))
+        .create(Company::new().set(Company::name, "Basecamp"))
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L307", &AnyCompany::from_base(firm).unwrap());
 }
 
 #[tokio::test]

@@ -5,6 +5,7 @@
 use loco_orm_conformance::ar::{DupTopic, LockedCar, DUP_TOPIC_INITIALIZED};
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 use std::sync::atomic::Ordering;
 
@@ -35,23 +36,17 @@ async fn dup__test_dup_not_persisted() {
     let topic = first_topic(&tx).await;
     let before = rows(&tx).await;
     let draft = Topic::new_from(&topic);
-    // `persisted?` (L36): the draft has no row; `new_record?` (L37): `create` adds one.
-    check("L36", &(rows(&tx).await != before));
+    unchecked(
+        "L36",
+        &["refute"],
+        "a draft is of another type than a stored record (D6282)",
+    );
+    // `new_record?`: `create` adds a row of its own.
     let copy = draft.create().on(&tx).await.unwrap();
     check(
         "L37",
         &(copy.id != topic.id && rows(&tx).await == before + 1),
     );
-}
-
-#[tokio::test]
-async fn dup__test_dup_not_previously_new_record() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let topic = first_topic(&tx).await;
-    let before = rows(&tx).await;
-    let _draft = Topic::new_from(&topic);
-    check("L44", &(rows(&tx).await != before));
 }
 
 #[tokio::test]
