@@ -440,11 +440,14 @@ pub struct User {
   [Validations and callbacks](/docs/how-to/model-validations-callbacks).
 - A key is an `Id<User>`, not an `i32` or `i64`: `Id::new(1)` makes one and
   `id.into_inner()` gives the number. `Id<User>` and `Id<Post>` do not mix.
+- A UUID key (`PkUuid`) stays a `Uuid`: `#[primary_key]` and `#[column(generate = Uuid::new_v4)]` on
+  `pub id: Uuid`.
 - The rules have Rails' names, listed below, and a message goes inside the rule's
   own parentheses, as above. Without one the text differs from 1.x (`is
   invalid`, `is too short (minimum is 2 characters)`).
-- A `NOT NULL` text column left unset now fails validation with `can't be
-  blank`, and the other rules do not run; in 1.x the database refused it.
+- A `NOT NULL` column left unset now fails validation with `can't be blank`. If the database has a
+  default for it (`..WithDefault` in 1.x), mark the field `#[column(default)]`, with a scale
+  `#[column(decimal(10, 2), default)]`; otherwise every create that relied on the default fails.
 - `length`, `range`, `numericality`, `inclusion` and `format` refuse a `NULL`, as
   in Rails; 1.x skipped it. A nullable column that may stay empty adds `allow_nil`:
   `#[validate(range(min = 1, max = 5), allow_nil)]`.
@@ -475,6 +478,9 @@ pub enum Status { Draft = 0, Published = 1 }
 #[db_enum(native = "status", crate = loco_rs::orm)] // db_type = "Enum"
 pub enum Status { Draft, Published }
 ```
+
+  With `#[derive(Serialize, Deserialize)]` its JSON, also in `db/seeds/`, is now the stored text (`"draft"`), where 1.x
+  wrote the variant's name (`"Draft"`). `#[serde(rename_all = "PascalCase")]` keeps the old one.
 
 | `validator` rule in 1.x | `#[validate(..)]` on the `#[model]` field |
 |---|---|
