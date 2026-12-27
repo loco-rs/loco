@@ -123,6 +123,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
   | `FormValidate<T>`, `FormValidateWithMessage<T>` | `Valid<Form<T>>` |
   | `QueryValidate<T>`, `QueryValidateWithMessage<T>` | `Valid<Query<T>>` |
   | `SharedStore<T>` as a handler argument | `Service<T>` |
+  | `extract_jwt_from_request_parts`, `extract_token` and the like | `MaybeCurrentUser<T>` |
 
   A failed validation always names the fields; the variants without `WithMessage` answered a bare `400`.
 - `Mailer::mail(ctx, &email)` is now `Mailer::deliver_email(ctx, &email)`; `mail(action, locals)` starts a message from a template. `AppContext::mailer` is an `EmailSender`, no longer an `Option`.
@@ -147,6 +148,16 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - PostgreSQL connections use `intervalstyle = iso_8601`, as in Rails: raw SQL that casts an interval to text answers `P2DT3H`, where 1.x answered `2 days 03:00:00`.
 - New apps, and the PostgreSQL and SQLite queues, wait 5 seconds for a database connection and close one that was idle for 5 minutes, as in Rails. Both were 500 ms. Set `connect_timeout` and `idle_timeout` to choose other values.
 - Production does not start with an `auth.jwt.secret` that is not valid base64. Before, the app started and every sign-in answered `500`.
+- A `NOT NULL` column left unset fails validation with `can't be blank`. If the database has a default for it, mark the field `#[column(default)]`, or every create that relied on the default fails.
+- An enum with `DeriveActiveEnum` becomes a `#[db_enum]`, and its JSON is now the stored text (`"draft"`), where 1.x wrote the variant's name (`"Draft"`). `#[serde(rename_all = "PascalCase")]` keeps the old one.
+- `contains`, `starts_with` and `ends_with` tell upper from lower case on SQLite too, so a search there may find fewer rows; `ilike("%a%")` ignores case. `%` in the value is no wildcard.
+- A `serde_json::Value` keeps the order of its keys, where 1.x sorted them: responses made with `json!` and snapshots change.
+- A write with a value the database cannot give back unchanged is refused with `orm::Error::UnstorableValue`, a `400` in a response.
+- PostgreSQL behind PgBouncer in session mode needs `session_pooler: true`, in `database` and in `queue`; without it Loco does not connect.
+- A mistake in the routes, such as a constraint on a parameter the path lacks, stops the boot.
+- The request line in production has the count and time of the SQL statements, not their text; `RUST_LOG=info,loco_rs::sql=debug` logs them.
+- The log event `controller_error` is gone where the log has a request line. An alert on it must look at `status` in the lines whose `event` is `request`.
+- The `Debug` output of a model shows `[FILTERED]` for the columns that `logger.filter_parameters` names.
 - The `cors` middleware has no default for `allow_origins`: enabled without it, the app does not start. Write `allow_origins: ["*"]` to allow any site.
 - `url_for`, mail links and OAuth callbacks use `server.host` as written, and add `server.port` only to a plain-http loopback host such as `http://localhost`. An app reached directly at another host, such as `http://10.0.0.5:5150`, must put the port in `server.host`.
 - Every log line is filtered, by default with Rails' list (`passw`, `email`, `secret`, `token`, `_key`, ...) and `card_number`. Set `logger.filter_parameters` to change it. The filtered params, `Authorization` and `Cookie` headers of a request and the credentials the app read are hidden wherever their value appears, in every log format, on the development error page and in error reports. That includes the error of a body that cannot be read; when a filtered value is too long to look for, the error's text is left out. Strings and numbers written into raw SQL are hidden as well. `sqlx`'s own statement log is off.

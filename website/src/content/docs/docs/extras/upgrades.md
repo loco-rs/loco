@@ -1503,7 +1503,7 @@ server:
 
 **`/posts/` answers as `/posts`.** If you merge your own axum route `/posts/` beside a drawn `/posts`, remove it: axum refuses the two together. `\d`, `\w` and `\s` in constraints match ASCII only.
 
-**A multipart form over the body limit is a `413`.** `?` on `next_field()` and `bytes()` now works and keeps the status; drop a `.map_err(|e| Error::BadRequest(..))`, which turns it into a `400`. A `match` on `loco_rs::Error` without a `_` arm needs one for `Error::Multipart`.
+**A multipart form over the body limit is a `413`.** `?` on `next_field()` and `bytes()` now works and keeps the status; drop a `.map_err(|e| Error::BadRequest(..))`, which turns it into a `400`.
 
 **A missing static file is a `404`.** The `static` middleware sent its `fallback` page with `200`. An `index.html` fallback still answers `200` for paths without a file extension.
 
