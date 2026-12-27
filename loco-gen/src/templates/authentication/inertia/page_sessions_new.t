@@ -45,7 +45,7 @@ export default function New({ return_to }: Props) {
               type="password"
               autoComplete="current-password"
               required
-              maxLength={72}
+              maxLength={1024}
               value={form.data.password}
               onChange={(event) => form.setData('password', event.target.value)}
             />
