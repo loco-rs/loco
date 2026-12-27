@@ -118,7 +118,7 @@ where
 {
     let conn = db.acquire().await?;
     disable_referential_integrity::<_, _, Er, _>(&conn, async || {
-        crate::exec::scoped(&conn, f(&conn)).await
+        crate::exec::scoped(&conn, async { f(&conn).await }).await
     })
     .await
 }

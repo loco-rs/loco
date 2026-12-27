@@ -3497,7 +3497,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         let mut batches = 0;
         while let Some(rows) = walk.next(db).await? {
             batches += 1;
-            crate::exec::in_caller(each(rows)).await?;
+            crate::exec::in_caller(|| each(rows)).await?;
         }
         Ok(batches)
     }
@@ -3521,7 +3521,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         let mut n = 0;
         while let Some(rows) = walk.next(db).await? {
             // One scope for the whole batch, not one per row.
-            crate::exec::in_caller(async {
+            crate::exec::in_caller(|| async {
                 for row in rows {
                     each(row).await?;
                     n += 1;

@@ -905,7 +905,7 @@ impl Routed {
             .await?;
         let outcome = {
             let guard = super::guard::PreventWrites::over_if(&tx, self.is_preventing_writes());
-            super::scoped(&guard, f(&guard)).await
+            super::scoped(&guard, async { f(&guard).await }).await
         };
         self.db.end_block(tx, outcome.is_ok(), false).await?;
         outcome

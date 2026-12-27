@@ -407,25 +407,25 @@ impl<C: FnOnce() -> T, T: Future, K: RunKind> Run<Lazy<C>, K> {
 }
 
 impl<F: IntoFuture> Run<F, AnyExec> {
-    /// Run on `on` instead of the executor in scope. A database whose transaction block is
-    /// open around this call runs in that transaction (Rails).
+    /// Run on `on` instead of the executor in scope. A database whose transaction block is open
+    /// where the statement is awaited runs in that transaction (Rails).
     pub fn on<E: Executor>(self, on: &E) -> Run<On<F>> {
-        self.scoped(on.__share())
+        self.scoped(on.__handle())
     }
 }
 
 impl<F: IntoFuture, W> Run<F, PrimaryOnly<W>> {
-    /// Run on `on` instead of the executor in scope. A database whose transaction block is
-    /// open around this call runs in that transaction (Rails).
+    /// Run on `on` instead of the executor in scope. A database whose transaction block is open
+    /// where the statement is awaited runs in that transaction (Rails).
     pub fn on<E: super::Suits<W>>(self, on: &E) -> Run<On<F>, PrimaryOnly<W>> {
-        self.scoped(on.__share())
+        self.scoped(on.__handle())
     }
 }
 
 impl<F: IntoFuture> Run<F, Locking> {
     /// Run on `on` instead of the executor in scope; `on` must be able to take row locks.
     pub fn on<E: Lockable>(self, on: &E) -> Run<On<F>, Locking> {
-        self.scoped(on.__share())
+        self.scoped(on.__handle())
     }
 }
 
