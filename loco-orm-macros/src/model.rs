@@ -171,6 +171,24 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             "a model has one `#[soft_delete]` field",
         ));
     }
+    if args.lock_off && !fields.iter().any(|f| f.lock_version) {
+        return Err(Error::new(
+            item.ident.span(),
+            "`lock_optimistically` is for a model with a `#[lock_version]` field",
+        ));
+    }
+    for relation in relations.iter().filter(|r| r.optional) {
+        let key = relation
+            .foreign_key
+            .clone()
+            .unwrap_or_else(|| format_ident!("{}_id", syn::ext::IdentExt::unraw(&relation.name)));
+        if fields.iter().any(|f| f.ident == key && !f.nullable) {
+            return Err(Error::new(
+                relation.name.span(),
+                format!("an `optional` parent needs a key that can be NULL: `{key}: Option<..>`"),
+            ));
+        }
+    }
     if fields.iter().filter(|f| f.lock_version).count() > 1 {
         return Err(Error::new(
             item.ident.span(),

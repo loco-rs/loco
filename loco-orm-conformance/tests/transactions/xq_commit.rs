@@ -275,11 +275,11 @@ impl WriteLock {
             .run()
             .on(&self.connection)
             .await;
-        assert!(
-            matches!(taken, Ok(_) | Err(Error::StatementTimeout { .. })),
-            "{taken:?}"
-        );
-        taken.is_ok()
+        match taken {
+            Ok(_) => true,
+            Err(Error::StatementTimeout { .. }) => false,
+            Err(other) => panic!("{other:?}"),
+        }
     }
 
     async fn give_back(&self) {
@@ -374,16 +374,17 @@ async fn transactions__test_connection_removed_from_pool_when_thread_killed_in_b
     }));
     // Until the database has begun the transaction and the block, not polled again, does not know.
     loop {
-        if let Some(lock) = &lock {
-            assert!(lock.take().await);
+        if let Some(lock) = &lock
+            && !lock.take().await
+        {
+            panic!("the file is locked before the `BEGIN`");
         }
         let polled =
             std::future::poll_fn(|context| std::task::Poll::Ready(block.as_mut().poll(context)))
                 .await;
-        assert!(
-            polled.is_pending() && !began.get(),
-            "the `BEGIN` was answered"
-        );
+        if polled.is_ready() || began.get() {
+            panic!("the `BEGIN` was answered");
+        }
         if let Some(lock) = &lock {
             lock.give_back().await;
         }

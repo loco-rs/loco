@@ -2,7 +2,7 @@
 
 | area | row id | missing capability | suggested API | SPEC |
 |---|---|---|---|---|
-| transactions | `keyless-callbacks`: transactions__test_transaction_rollback_with_primarykeyless_tables | commit callbacks on a model without a key (`Callbacks` needs a key) | callbacks that get the row and no key | §6.9 |
+| transactions | `keyless-callbacks`: transactions__test_transaction_rollback_with_primarykeyless_tables | commit callbacks on a model without a key (`Callbacks` needs a key). The port runs on a model without the `after_commit` of Rails' and checks the rollback | callbacks that get the row and no key | §6.9 |
 | associations | - | `polymorphic-undeclared-type`: a row whose type column names a model the field does not declare is `Error::Decode` for every read; Rails loads it and raises `NameError` when the association is read | the field is an enum with one variant per target, so it needs a variant that holds any other type and key, which every exhaustive `match` would have to name: a change of the field's design. Declare the type | - |
 
 `ported_rows_b.tsv` has the verdict of every row read again. A note says what was found before the fix, so a

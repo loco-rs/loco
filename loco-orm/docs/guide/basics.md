@@ -281,9 +281,9 @@ use loco_orm::prelude::*;
 #[model(table_name = "CUSTMAST")]
 pub struct LegacyCustomer {
     #[primary_key]
-    #[column(name = "CUSTNO", char(8))]
+    #[column(name = "CUSTNO")]
     pub number: String,
-    #[column(name = "CUST NAME", max_len = 40)]
+    #[column(name = "CUST NAME")]
     pub name: String,
     #[column(name = "order")]
     pub sort_order: i32,

@@ -749,7 +749,10 @@ pub async fn unconverted_values(db: &Db) -> Result<Option<String>> {
     Ok(Some(format!(
         "{} hold{} values written by Loco 1.x. Reading them fails, or they compare and sort \
          wrongly without an error: users whose `pid` is one of them cannot sign in. Convert them \
-         with the migration of step 3 of the upgrade guide, then run `cargo loco db migrate`: \
+         with the migration of step 3 of the upgrade guide, then run `cargo loco db migrate`. If \
+         that migration has run already, it does not run again: make a new one with `cargo loco \
+         generate migration ConvertOldValues`, give it the same code for these columns, and run \
+         `cargo loco db migrate`. \
          https://loco.rs/docs/extras/upgrades/#step-3-values-stored-by-1x-on-sqlite",
         columns.join(", "),
         if columns.len() == 1 { "s" } else { "" },

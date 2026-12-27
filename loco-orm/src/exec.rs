@@ -34,7 +34,7 @@ pub use explain::{
     exec_explain, exec_explain_with, explainable, inspect_binds, pretty_plan, ExplainBind,
     ExplainOptions, ExplainPayload, ExplainRegistry, IGNORED_NAMES,
 };
-mod instrument;
+pub(crate) mod instrument;
 pub(crate) use instrument::SchemaDump as SchemaCacheDump;
 mod log;
 #[doc(hidden)]
@@ -1949,6 +1949,7 @@ where
 /// `f` as one block of `db` (Rails `transaction(requires_new: true)`): in a transaction of its own,
 /// or in a savepoint of the open one. A held connection has no savepoint to give: `f` runs in the
 /// transaction open on it, and is refused without one.
+#[cfg(feature = "fixtures")]
 pub(crate) async fn atomically<F, T>(db: Erased<'_>, f: F) -> Result<T>
 where
     F: AsyncFnOnce(&Current) -> Result<T>,
@@ -2104,6 +2105,20 @@ impl GuardSet {
     fn covers(&self, table: &str) -> bool {
         self.all || self.tables.contains(&table)
     }
+
+    pub(crate) fn add(&mut self, tables: &[&'static str], all: bool) {
+        self.all |= all;
+        self.tables.extend(tables.iter().copied());
+    }
+}
+
+/// The guards of the executor a [`Savepoint`] was opened through: what the block writes goes past it.
+#[derive(Clone, Default)]
+pub(crate) struct Kept {
+    pub(crate) no_touch: GuardSet,
+    pub(crate) suppress: GuardSet,
+    /// Under [`PreventWrites`].
+    pub(crate) reads_only: bool,
 }
 
 /// What a [`Db`] handle carries of [`NoTouch`] and [`Suppressed`].
@@ -3268,8 +3283,7 @@ impl Db {
         } else {
             &mut guards.suppress
         };
-        set.all |= all;
-        set.tables.extend(tables.iter().copied());
+        set.add(tables, all);
         Self {
             guards: Some(Arc::new(guards)),
             scoped: None,
@@ -3892,7 +3906,16 @@ impl Executor for Db {
             self.inner
                 .hooks
                 .tag(&mut statement, self.query_context.as_deref());
-            self.inner.pool.stream(statement).await
+            let traced = self.inner.hooks.start(&statement, self.inner.dialect);
+            let pool = self.pool_id(Role::Writing);
+            instrument::streaming(
+                traced,
+                self.inner
+                    .pool
+                    .stream(statement)
+                    .await
+                    .map_err(|e| e.in_pool(pool)),
+            )
         }
     }
     // A pinned handle answers as a pool: its transactions are savepoints (`exec/pinned.rs`).
@@ -3983,12 +4006,9 @@ impl Executor for Replica {
             inner
                 .hooks
                 .tag(&mut statement, self.db.query_context.as_deref());
-            inner
-                .replica
-                .as_ref()
-                .unwrap_or(&inner.pool)
-                .stream(statement)
-                .await
+            let traced = inner.hooks.start(&statement, inner.dialect);
+            let pool = inner.replica.as_ref().unwrap_or(&inner.pool);
+            instrument::streaming(traced, pool.stream(statement).await)
         }
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
@@ -4392,13 +4412,20 @@ impl Connection {
             t.open && !t.materialized
         };
         if pending {
-            conn.execute(plain("BEGIN".to_owned())).await?;
+            self.control(conn, "BEGIN").await?;
             lock(&self.tx).materialized = true;
             if let Some(events) = lock(&self.events).clone() {
                 events.statement("MATERIALIZE");
             }
         }
         Ok(())
+    }
+
+    /// Send `sql`, which begins or ends this connection's transaction, and report it.
+    async fn control(&self, conn: &mut driver::Conn, sql: &str) -> Result<()> {
+        let traced = self.hooks.start_control(sql, self.dialect);
+        let sent = conn.execute(plain(sql.to_owned())).await.map(drop);
+        instrument::finished(traced, sent)
     }
 
     /// Rails `raw_transaction_open?`: whether the server has a transaction open on this connection, whatever the
@@ -4455,7 +4482,7 @@ impl Connection {
         let t = std::mem::take(&mut *lock(&self.tx));
         let events = lock(&self.events).take();
         let sent = if t.materialized {
-            Some(conn.execute(plain(verb.to_owned())).await)
+            Some(self.control(&mut conn, verb).await)
         } else {
             None
         };
@@ -5602,6 +5629,7 @@ impl TxCore {
             joinable,
             rollback_only: Arc::new(AtomicBool::new(false)),
             uuid: Arc::default(),
+            kept: None,
         };
         // A harness's fixture transaction is eager itself; the blocks it nests stay lazy (Rails
         // `begin_transaction(_lazy: false)` is the outer one only).
@@ -6246,9 +6274,6 @@ macro_rules! core_executor {
         fn transaction_isolation(&self) -> Option<Isolation> {
             self.isolation()
         }
-        fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
-            async { self.core.write_block(self.depth() + 1).await.map(Some) }
-        }
         fn __in_transaction(&self) -> bool {
             true
         }
@@ -6260,12 +6285,6 @@ macro_rules! core_executor {
         }
         fn __hooks(&self) -> Option<&Arc<Hooks>> {
             Some(&self.core.open.hooks)
-        }
-        fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
-            async move { self.core.fetch(statement).await }
-        }
-        fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
-            async move { self.core.execute(statement).await }
         }
         fn __defer(&self, deferred: Deferred) -> Result<()> {
             self.core.defer(deferred);
@@ -6296,6 +6315,15 @@ impl Executor for Transaction<'_> {
         erased::Slotted(self.shared())
     }
     core_executor!();
+    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+        async { self.core.write_block(self.depth() + 1).await.map(Some) }
+    }
+    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+        async move { self.core.fetch(statement).await }
+    }
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+        async move { self.core.execute(statement).await }
+    }
     fn __no_touch(&self, table: &str) -> bool {
         self.core.pool.__no_touch(table)
     }
@@ -6340,6 +6368,7 @@ pub struct Savepoint<'a> {
     joinable: bool,
     /// Shared with this savepoint's views, so `set_rollback_only` on one reaches the block.
     rollback_only: Arc<AtomicBool>,
+    kept: Option<Arc<Kept>>,
 }
 
 impl Transaction<'_> {
@@ -6372,7 +6401,23 @@ impl Savepoint<'_> {
             depth: self.depth,
             joinable: self.joinable,
             rollback_only: Arc::clone(&self.rollback_only),
+            kept: self.kept.clone(),
         }
+    }
+
+    /// This savepoint under one more guard of the executor it was opened through.
+    pub(crate) fn keep(mut self, add: impl FnOnce(&mut Kept)) -> Self {
+        add(Arc::make_mut(self.kept.get_or_insert_default()));
+        self
+    }
+
+    fn refuses(&self, statement: &Statement) -> Result<()> {
+        if self.__preventing_writes()
+            && (statement.locked || !guard::is_read_statement(statement.sql.as_str()))
+        {
+            return Err(Error::read_only(statement.sql.as_str()));
+        }
+        Ok(())
     }
 
     /// The savepoint's name as Rails reports it (`current_transaction.savepoint_name`): a
@@ -6386,11 +6431,6 @@ impl Savepoint<'_> {
         } else {
             self.name.clone()
         }
-    }
-
-    /// How many savepoints deep it is.
-    const fn depth(&self) -> u32 {
-        self.depth
     }
 
     /// Open a nested savepoint and return its guard.
@@ -6655,6 +6695,36 @@ impl Executor for Savepoint<'_> {
         erased::Slotted::of(self.view())
     }
     core_executor!();
+    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+        async {
+            let mut nested = self.core.write_block(self.depth + 1).await?;
+            nested.kept.clone_from(&self.kept);
+            Ok(Some(nested))
+        }
+    }
+    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+        async move {
+            self.refuses(&statement)?;
+            self.core.fetch(statement).await
+        }
+    }
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+        async move {
+            self.refuses(&statement)?;
+            self.core.execute(statement).await
+        }
+    }
+    fn __no_touch(&self, table: &str) -> bool {
+        self.core.pool.__no_touch(table)
+            || self.kept.as_ref().is_some_and(|k| k.no_touch.covers(table))
+    }
+    fn __suppressed(&self, table: &str) -> bool {
+        self.core.pool.__suppressed(table)
+            || self.kept.as_ref().is_some_and(|k| k.suppress.covers(table))
+    }
+    fn __preventing_writes(&self) -> bool {
+        self.kept.as_ref().is_some_and(|k| k.reads_only)
+    }
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         Some(TxRef::Savepoint(self))
     }

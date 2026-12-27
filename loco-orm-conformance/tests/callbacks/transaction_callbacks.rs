@@ -47,7 +47,6 @@ mod plain_blocks {
     #[model(table_name = "topics", callbacks)]
     pub struct BlockTopic {
         pub id: Id<BlockTopic>,
-        #[column(max_len = 250)]
         #[validate(presence)]
         pub title: Option<String>,
         #[timestamp(updated)]

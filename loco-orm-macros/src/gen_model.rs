@@ -795,7 +795,10 @@ impl Generator<'_> {
                 .iter()
                 .filter_map(|r| {
                     let path = r.default.as_ref()?;
-                    let column = r.foreign_key.as_ref()?;
+                    let column = r
+                        .foreign_key
+                        .clone()
+                        .unwrap_or_else(|| format_ident!("{}_id", r.name.unraw()));
                     Some(quote! {
                         if !::core::matches!(
                             __d.__core.effective(const { #krate::validate::column_name(Self::#column) }),

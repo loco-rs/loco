@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use super::database::{db_connect_timeout, db_idle_timeout, db_max_conn, db_min_conn};
+#[cfg(feature = "sqlite")]
+use super::database::db_max_conn;
+use super::database::{db_connect_timeout, db_idle_timeout, db_min_conn};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(tag = "kind")]
@@ -51,7 +53,8 @@ pub struct RedisQueueConfig {
     pub dangerously_flush: bool,
 
     /// Custom queue names declaration. Useful to model priority queues.
-    /// First queue in list is more important.
+    /// The first in the list is the most important one. The default queues come
+    /// before all of them.
     pub queues: Option<Vec<String>>,
 
     #[serde(default = "num_workers")]

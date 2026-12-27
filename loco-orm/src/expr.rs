@@ -2925,8 +2925,7 @@ pub fn trim<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Nu
 }
 
 /// `EXTRACT(part FROM expr)`: Arel's `Attribute#extract`. SQLite, which has no `EXTRACT`,
-/// reads the field with `strftime` (`date(..)` for [`DatePart::Date`]). NULL for a NULL
-/// argument.
+/// reads the field with `strftime`. NULL for a NULL argument. The calendar date is [`date`].
 pub fn extract<X: IntoExpr>(part: DatePart, expr: X) -> Expr<X::Scope, i64, Nullable> {
     func_expr(Func::Extract(part), vec![expr.into_node()])
 }

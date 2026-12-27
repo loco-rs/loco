@@ -1,5 +1,6 @@
 use super::utils::{
-    guess_file_by_time, HOME_TSX_FIXTURE, MIGRATION_SRC_LIB, ROUTES_RS, ROUTES_TSX_FIXTURE,
+    guess_file_by_time, CLIENT_TS_FIXTURE, HOME_TSX_FIXTURE, MIGRATION_SRC_LIB, PAGER_TS_FIXTURE,
+    ROUTES_RS, ROUTES_TSX_FIXTURE,
 };
 use insta::{assert_snapshot, with_settings};
 use loco_gen::RRgen;
@@ -53,6 +54,8 @@ fn can_generate() {
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
+        .add("frontend/src/api/client.ts", CLIENT_TS_FIXTURE)
+        .add("frontend/src/pager.ts", PAGER_TS_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
         .create()
         .unwrap();
@@ -234,6 +237,8 @@ fn scaffolding_a_second_resource_does_not_collide_on_import_names() {
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
+        .add("frontend/src/api/client.ts", CLIENT_TS_FIXTURE)
+        .add("frontend/src/pager.ts", PAGER_TS_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
         .create()
         .unwrap();
@@ -405,6 +410,8 @@ fn boolean_columns_render_as_text_rather_than_as_an_empty_cell() {
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
+        .add("frontend/src/api/client.ts", CLIENT_TS_FIXTURE)
+        .add("frontend/src/pager.ts", PAGER_TS_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
         .create()
         .unwrap();
@@ -467,6 +474,8 @@ fn a_scaffolded_resource_is_linked_from_the_home_page() {
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
+        .add("frontend/src/api/client.ts", CLIENT_TS_FIXTURE)
+        .add("frontend/src/pager.ts", PAGER_TS_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
         .create()
         .unwrap();
@@ -524,6 +533,8 @@ fn the_list_links_on_the_same_column_the_show_page_titles_with() {
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
+        .add("frontend/src/api/client.ts", CLIENT_TS_FIXTURE)
+        .add("frontend/src/pager.ts", PAGER_TS_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
         .create()
         .unwrap();
@@ -784,6 +795,8 @@ fn scaffold_tree(fields: &[(&str, &str)], auth: bool, frontend: bool) -> tree_fs
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
         .add("src/routes.rs", ROUTES_RS)
         .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
+        .add("frontend/src/api/client.ts", CLIENT_TS_FIXTURE)
+        .add("frontend/src/pager.ts", PAGER_TS_FIXTURE)
         .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
         .create()
         .unwrap();
@@ -1295,4 +1308,59 @@ fn an_app_with_its_own_users_is_not_sent_to_generate_authentication() {
     .to_string();
     assert!(err.contains("--no-auth"), "{err}");
     assert!(!err.contains("generate authentication"), "{err}");
+}
+
+/// The pages import `../pager` and read `ApiClientError.errors`, which an app of Loco 1.x lacks.
+#[test]
+fn an_app_of_1x_gets_what_the_pages_use() {
+    const CLIENT_1X: &str = include_str!("../fixtures/client_1x.ts");
+    let scaffold = |client: &str| {
+        let tree = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add_empty("src/controllers/mod.rs")
+            .add_empty("src/views/mod.rs")
+            .add_empty("tests/models/mod.rs")
+            .add_empty("src/models/mod.rs")
+            .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+            .add("src/routes.rs", ROUTES_RS)
+            .add("frontend/src/routes.tsx", ROUTES_TSX_FIXTURE)
+            .add("frontend/src/pages/Home.tsx", HOME_TSX_FIXTURE)
+            .add("frontend/src/api/client.ts", client)
+            .create()
+            .unwrap();
+        let result = generate(
+            &RRgen::with_working_dir(&tree.root),
+            Component::Scaffold {
+                name: "post".to_string(),
+                with_tz: true,
+                fields: vec![("title".to_string(), "string!".to_string())],
+                frontend: true,
+                auth: false,
+            },
+            &AppInfo {
+                app_name: "tester".to_string(),
+                working_dir: tree.root.clone(),
+            },
+        );
+        (tree, result)
+    };
+    // SAFETY: test-local env setup; no other thread reads the environment during this test.
+    unsafe { std::env::set_var("SKIP_MIGRATION", "") };
+
+    let (tree, result) = scaffold(CLIENT_1X);
+    let said = collect_messages(&result.unwrap());
+    let read = |path: &str| fs::read_to_string(tree.root.join(path)).unwrap();
+    assert_eq!(read("frontend/src/pager.ts"), PAGER_TS_FIXTURE);
+    assert!(read("frontend/src/api/client.ts").contains("readonly errors: FieldErrors"));
+    for file in ["frontend/src/pager.ts", "frontend/src/api/client.ts"] {
+        assert!(said.contains(file), "{said}");
+    }
+
+    // A client of the app's own is not touched, and nothing else is written.
+    let own = CLIENT_1X.replace("in data &&", "in data ||");
+    let (tree, result) = scaffold(&own);
+    let error = result.unwrap_err().to_string();
+    assert!(error.contains("nothing was generated"), "{error}");
+    assert!(!tree.root.join("frontend/src/pager.ts").exists());
+    assert!(!tree.root.join("src/models/post.rs").exists());
 }

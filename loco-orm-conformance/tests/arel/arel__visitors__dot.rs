@@ -46,11 +46,6 @@ async fn arel__visitors__dot__test_named_function() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_klass_name_gsub_2() {
-    if known_gap(Rails::Sqlite, "dot-node-classes")
-        || known_gap(Rails::Postgres, "dot-node-classes")
-    {
-        return;
-    }
     let _cx = Cx::arel().await;
     // Not, Group, On, Grouping, Offset, Ordering, UnqualifiedColumn, ValuesList, Limit.
     let dots = [
@@ -80,11 +75,6 @@ async fn arel__visitors__dot__test_klass_name_gsub_2() {
 
 #[tokio::test]
 async fn arel__visitors__dot__test_klass_name_gsub_3() {
-    if known_gap(Rails::Sqlite, "dot-node-classes")
-        || known_gap(Rails::Postgres, "dot-node-classes")
-    {
-        return;
-    }
     let _cx = Cx::arel().await;
     // Assignment, Between, DoesNotMatch, Equality, GreaterThan, GreaterThanOrEqual, In, LessThan,
     // LessThanOrEqual, Matches, NotEqual, NotIn, TableAlias, As, JoinSource, Casted.

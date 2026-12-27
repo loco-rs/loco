@@ -1495,20 +1495,7 @@ impl FixtureCache {
     }
 }
 
-/// What [`Fixtures::get`] answers: the model itself, or for a model declared `strict_loading_by_default` its loaded
-/// form with strict loading off. `#[model]` implements it.
-#[diagnostic::on_unimplemented(
-    message = "a fixture of `{Self}` is not read as `{Self}`",
-    note = "strict loading is off for a fixture's record: for a model declared `strict_loading_by_default` use `Model::fixture(&fixtures, label)`, or the type `<Model as loco_orm::Model>::OfFixture`"
-)]
-pub trait FixtureRecord: Send + Sized {
-    /// The model the row is read from.
-    type Model: Model;
-
-    /// The record of a fixture, from the row.
-    #[doc(hidden)]
-    fn of_fixture(row: Self::Model) -> Self;
-}
+pub use crate::model::FixtureRecord;
 
 /// Rails' fixture accessor `authors(:david)`: `Author::fixture(&fx, "david").on(&db)` is
 /// [`Fixtures::get`] with the model taken from the path, so the row's type needs no annotation.

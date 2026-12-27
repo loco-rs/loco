@@ -368,7 +368,6 @@ use loco_orm_conformance::ar::assoc::d2::StampedPirate;
 struct ZonedPirate {
     id: Id<ZonedPirate>,
     catchphrase: Option<String>,
-    #[timestamp(none)]
     created_on: Option<Attr<ZonedAttr>>,
 }
 
@@ -514,7 +513,6 @@ async fn dirty__test_setting_time_attributes_with_time_zone_field_to_itself_shou
 #[model(table_name = "topics")]
 struct ZonedTopic {
     id: Id<ZonedTopic>,
-    #[timestamp(none)]
     written_on: Option<Attr<ZonedAttr>>,
 }
 
@@ -1159,8 +1157,8 @@ async fn dirty__test_partial_update_with_optimistic_locking() {
     }))
     .await;
     let person = person.unwrap();
-    // The insert is one statement here, in no savepoint (`WRAP`); the update is in one.
-    check("L382", &(sql.statements.len() + control + WRAP));
+    // Each write is one statement in a savepoint.
+    check("L382", &(sql.statements.len() + control));
     // `Person.where(id: person.id).update_all(first_name: "baz")`
     CountedPerson::filter(CountedPerson::id.eq(person.id))
         .change()

@@ -601,9 +601,6 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy(
 }
 #[tokio::test]
 async fn associations__join_model__test_has_many_with_piggyback() {
-    if gap("partial-select") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `authors_with_select`: `select("authors.*, categorizations.post_id")`, a column of the join table.
@@ -1867,9 +1864,6 @@ mod sti {
 /// `authors_with_select` is `has_many :through` with `select("authors.*, categorizations.post_id")`: a record with a column of the join table (GAPS-PP `partial-select`).
 #[tokio::test]
 async fn associations__join_model__test_create_through_has_many_with_piggyback() {
-    if gap("partial-select") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let category = Category::find(3).on(&tx).await.unwrap();

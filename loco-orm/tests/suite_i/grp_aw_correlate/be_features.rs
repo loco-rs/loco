@@ -17,6 +17,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
 use loco_orm::Model;
+use loco_orm::TxOptions;
 
 #[model(table_prefix = "be_", table_suffix = "_x")]
 pub struct Widget {
@@ -219,20 +220,22 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(!fresh.will_save_change_to(Part::bolts));
     assert!(fresh.clone().will_save_change_to(Part::name));
 
-    // `before_save_in` gets a primary executor: a create keeps the hook's row; an update the
-    // hook aborts inside a transaction takes it back (savepoint).
+    // `before_save_in` gets a primary executor: a create keeps the hook's row; one of an update the
+    // hook aborts stays in the transaction the update joins, and goes back in one nothing joins.
     let note = Note::new().set(Note::body, "n").create().on(db).await?;
     assert_eq!(Log::query().count().on(db).await?, 1);
-    let tx = db.begin().await?;
-    let refused = note
-        .change()
-        .set(Note::body, "m".to_owned())
-        .update()
-        .on(&tx)
-        .await;
-    assert!(refused.is_err());
-    assert_eq!(Log::query().count().on(&tx).await?, 1);
-    tx.rollback().await?;
+    for (joinable, logged) in [(true, 2), (false, 1)] {
+        let tx = db.begin_with(TxOptions::new().joinable(joinable)).await?;
+        let refused = note
+            .change()
+            .set(Note::body, "m".to_owned())
+            .update()
+            .on(&tx)
+            .await;
+        assert!(refused.is_err());
+        assert_eq!(Log::query().count().on(&tx).await?, logged);
+        tx.rollback().await?;
+    }
 
     // `before_commit_in` writes inside the committing transaction: the row is stored with the
     // hook's value when the transaction commits.
