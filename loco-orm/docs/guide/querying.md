@@ -470,6 +470,11 @@ let counts = Book::query()
 # Ok(()) }
 ```
 
+A record stands for its key: `Book::author_id.eq(&author)` and `in_list([&a, &b])` are Rails' `where(author: author)`. A
+condition on a relation is written on the relation: `Book::author.is_any([&a, &b])?`, `Book::author.is_null()?` and
+`Book::author.in_query(Author::filter(..))?` (a query of the target, or a select from it) test the columns the relation
+links by, with the type of a polymorphic one.
+
 `in_query` and `not_in_query` come from the `InQuery` trait (in the prelude) and
 take a `Select` of exactly one column of the left side's type; `Option<T>` columns
 are accepted. Selecting two columns, or a column of another type, is a compile
@@ -803,8 +808,9 @@ Rails offers `unscope`, `only`, `reselect`, `reorder`, `reverse_order`, `rewhere
 and `regroup` to take a relation apart after it was built. Loco has all of them:
 `unscope(Clause::Where)` and `unscope(Book::out_of_print)` ([section 117](#117-default-scopes-create_with-rewhere-unscope-and-extending)),
 `only([Clause::Where, Clause::Order])` keeps the named clauses and drops the others (joins and loads, which are
-part of the query's type, stay),
-`rewhere(cond)` replaces the conditions on the columns of `cond` ([section 117](#117-default-scopes-create_with-rewhere-unscope-and-extending)) and
+part of the query's type, stay), `unscope(Clause::Select)` gives a query narrowed with `narrow_select` its whole records back,
+`rewhere(cond)` replaces the conditions on the columns of `cond` ([section 117](#117-default-scopes-create_with-rewhere-unscope-and-extending)),
+`rewhere(None)` removes every condition, as Rails' `rewhere(nil)` does, and
 `regroup(keys)` replaces the grouping. A query is also a value built by functions, so
 the other way is to build it without the part, passing a flag or an `Option` to the
 function that builds it.
@@ -2079,6 +2085,7 @@ and `or(other)` take another query over the model; they must differ only in thei
 conditions (no join, order or group on the right is fine), else the query returns
 `Error::Configuration("Relation passed to #or must be structurally compatible. Incompatible
 values: [:order]")` when it runs. The terms both sides share stay outside the `OR`.
+`a.structurally_compatible(&b)` asks that beforehand (Rails `structurally_compatible?`); an order or a join given twice on one side counts once.
 
 `merge_with(|q| ..)` is Rails' `merge(-> { .. })`. Annotations and raw-SQL order terms come along, and so does the
 `from` of the other query when this one has none. A join both queries have is one join; another join to a table this
@@ -2158,11 +2165,15 @@ let (rows, count) = tokio::join!(posts.get(), count.get());
 # Ok(()) }
 ```
 
+A handle that holds rows gives the values of a column with no statement: `posts.pluck(Post::title)`.
+
 A raw statement has it too: `raw::query::<Post>(sql).load_async()` is Rails' `async_find_by_sql`.
 
 On a pool that can run statements concurrently `load_async` spawns the query at once. A
-transaction holds its one connection, so there the query runs when the handle is first read;
-`load_now().on(db)` loads at the call, which is Rails' null executor. A calculation in the background
+transaction holds its one connection, so there the query runs at the call, and its event is not an asynchronous one; the
+handle is scheduled until it is read, as in Rails. `ConnectOptions::async_queries(false)` turns the background off for a
+pool: every `load_async`, `count_async` and so on runs at the call and its handle is not scheduled, which is Rails' null
+executor. `PoolSettings` with `max_threads` 0 says the same. `load_now().on(db)` does it for one query. A calculation in the background
 (`count_async`, `sum_async`, ..) inside a transaction of a pool that could run it concurrently is
 `Error::AsynchronousQueryInsideTransaction`, as in Rails.
 
@@ -2205,7 +2216,7 @@ most two rows. All of them count records: under the `eager_load` of a `has_many`
 record, `size` is `COUNT(DISTINCT "posts"."id")`. `take` is `LIMIT 1` without the primary-key order `first` adds.
 
 `load(db)` is Rails' `load`: it returns a `Loaded` handle holding the rows. Its predicates read
-them and send nothing; `reset()` forgets them.
+them and send nothing; `reset()` forgets them, and `reload().on(db)` reads the query again into the same handle.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -2878,7 +2889,7 @@ assert_eq!((rows.len(), ids.len(), n), (1, 1, 1));
 # Ok(()) }
 ```
 
-`select` adds to a narrowed list, `reselect` replaces it, and a merge or a join ignores it. **merge_select**
+`select` and `select_partial` add to a narrowed list, `reselect` replaces it, `unscope(Clause::Select)` takes it off, and a merge or a join ignores it. **merge_select**
 (`posts.merge(comments.select(:body))`) merges another projection's conditions and appends its columns:
 `Shop::query().joins(Shop::items).select(Shop::name).merge_select(Item::query().select(Item::name))` reads
 `(String, String)` rows.

@@ -13,6 +13,7 @@
 #[path = "../support.rs"]
 mod support;
 
+mod background;
 mod based;
 mod binds;
 mod blank;
@@ -40,8 +41,10 @@ mod listed;
 mod long;
 mod morphs;
 mod moved;
+mod narrowed;
 mod owned;
 mod pg_json;
+mod pointed;
 mod quoted;
 mod ranges;
 mod removed;

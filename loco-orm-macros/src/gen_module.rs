@@ -379,8 +379,10 @@ impl Generator<'_> {
         let target_impls = morph.targets.iter().map(|target| {
             let ty = &target.ty;
             let stored = &target.stored;
+            let held = MorphInfo::variant_ty(p, target);
             quote! {
                 impl #target_trait for #ty {
+                    type Held = #held;
                     const STORED: &'static str = #stored;
                 }
             }
@@ -1073,6 +1075,7 @@ impl Generator<'_> {
 
             #[doc(hidden)]
             pub trait #target_trait {
+                type Held;
                 const STORED: &'static str;
             }
             #(#target_impls)*
@@ -1130,12 +1133,12 @@ impl Generator<'_> {
                 }
 
                 /// Rows that refer to a row of model `M` picked by a one-column select of its
-                /// keys (Rails `where(field: Target.where(..))`).
+                /// keys, or of its `primary_key` column (Rails `where(field: Target.where(..))`).
                 #[inline]
                 pub fn in_query<M, __Q, __I>(self, __query: __Q) -> #p::Cond<#model>
                 where
-                    M: #target_trait + #p::Keyed,
-                    __Q: #p::ValuesOf<<M as #p::Keyed>::Key, __I>,
+                    M: #target_trait,
+                    __Q: #p::ValuesOf<<M as #target_trait>::Held, __I>,
                 {
                     #p::morph_in_query::<Self>(<M as #target_trait>::STORED, __query.into_values())
                 }

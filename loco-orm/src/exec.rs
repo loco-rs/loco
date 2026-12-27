@@ -227,6 +227,7 @@ pub struct ConnectOptions {
     client_timeout: Option<Duration>,
     replica_url: Option<String>,
     async_destroyer: Option<Arc<dyn AsyncDestroyer>>,
+    async_queries: bool,
     replica_max_connections: Option<u32>,
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
@@ -368,6 +369,7 @@ impl ConnectOptions {
             client_timeout: None,
             replica_url: None,
             async_destroyer: None,
+            async_queries: true,
             replica_max_connections: None,
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
@@ -901,6 +903,14 @@ impl ConnectOptions {
         self
     }
 
+    /// Whether `load_async` and the `*_async` calculations may run in the background (the default). With `false` they run
+    /// at the call, in the foreground: Rails' `async_query_executor = nil`, or a pool configured with `max_threads: 0`.
+    #[must_use]
+    pub const fn async_queries(mut self, enabled: bool) -> Self {
+        self.async_queries = enabled;
+        self
+    }
+
     /// Read `db.replica()` from this URL. Without it the replica reads the primary.
     #[must_use]
     pub fn replica_url(mut self, url: impl Into<String>) -> Self {
@@ -940,9 +950,21 @@ pub(crate) mod sealed {
 /// An owned handle to the pool behind `db` when statements can run on it in the background
 /// (`load_async`): a pool that can open more than one connection at a time.
 pub(crate) fn background_pool(db: &impl Executor) -> Option<impl Executor + Clone + 'static> {
+    db.__pool().filter(|pool| pool.async_enabled()).cloned()
+}
+
+/// Whether an asynchronous query on `db` runs at the call: `Some(true)` in a joinable transaction (its rows are taken before
+/// a later statement of the transaction changes them), `Some(false)` on a pool with asynchronous queries turned off.
+pub(crate) fn runs_at_call(db: &impl Executor) -> Option<bool> {
+    if let Some(tx) = db.__tx_ref() {
+        if !tx.core().pool.inner.async_queries {
+            return Some(false);
+        }
+        return tx.is_joinable().then_some(true);
+    }
     db.__pool()
-        .filter(|pool| pool.supports_concurrent_connections())
-        .cloned()
+        .is_some_and(|pool| !pool.inner.async_queries)
+        .then_some(false)
 }
 
 /// The executor scope the current task is in ([`Db::with_executor`]), for a query started in it.
@@ -956,7 +978,7 @@ pub(crate) fn check_async_allowed(db: &impl Executor) -> Result<()> {
     let Some(tx) = db.__tx_ref() else {
         return Ok(());
     };
-    if tx.is_joinable() && tx.core().pool.supports_concurrent_connections() {
+    if tx.is_joinable() && tx.core().pool.async_enabled() {
         return Err(Error::AsynchronousQueryInsideTransaction);
     }
     Ok(())
@@ -1579,6 +1601,8 @@ struct DbInner {
     replica: Option<driver::Pool>,
     /// Where `destroy_async` jobs go; `None` runs them in process after the commit.
     async_destroyer: Option<Arc<dyn AsyncDestroyer>>,
+    /// [`ConnectOptions::async_queries`].
+    async_queries: bool,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     hooks: Arc<Hooks>,
@@ -2743,6 +2767,7 @@ impl Db {
                 pool,
                 replica,
                 async_destroyer: options.async_destroyer,
+                async_queries: options.async_queries,
                 clock: options.clock,
                 dialect,
                 hooks,
@@ -2869,6 +2894,13 @@ impl Db {
     #[must_use]
     pub fn supports_concurrent_connections(&self) -> bool {
         self.inner.concurrent && self.pin.is_none()
+    }
+
+    /// Whether an asynchronous query runs in the background here (Rails `async_enabled?`): the pool can run statements
+    /// concurrently and [`ConnectOptions::async_queries`] is on.
+    #[must_use]
+    pub fn async_enabled(&self) -> bool {
+        self.inner.async_queries && self.supports_concurrent_connections()
     }
 
     /// Whether this pool opened SQLite in shared-cache mode ([`ConnectOptions::shared_cache`]).

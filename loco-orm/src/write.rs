@@ -5199,6 +5199,17 @@ impl<M: Writable> Changes<M, ManyRows> {
         self.put_node(column.name, expr.into_node())
     }
 
+    /// Move a counter column of every row the query names by `by`, a NULL counted as 0 (Rails
+    /// `relation.update_counters(replies_count: 1)`): `col = COALESCE(col, 0) + by`, written by
+    /// [`update_all`](Self::update_all). `Model::counters` does it for keys in hand.
+    ///
+    /// # Errors
+    /// `Error::Configuration` for a delta the column's type does not hold.
+    pub fn add<C: Column<Model = M>>(self, _column: C, by: i64) -> Result<Self> {
+        let moved = counters::shifted::<M>(C::NAME, by)?;
+        Ok(self.put_node(C::NAME, moved))
+    }
+
     /// Leave the `#[lock_version]` column alone in this `update_all`: Rails' string form
     /// (`update_all("hits = hits + 1")`) does not move the version, its hash form does.
     /// No-op on a model without a lock column.

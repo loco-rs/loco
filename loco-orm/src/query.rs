@@ -464,6 +464,11 @@ async fn fetch_models_in<M: Model, E: Executor>(ast: &SelectAst, db: &E) -> Resu
 
 /// Resolve a `disable_joins` chain into the filter the statement carries (cache keys).
 impl<S, T> Select<S, T> {
+    /// The select, taken out.
+    pub(crate) fn into_select_ast(self) -> SelectAst {
+        self.ast
+    }
+
     /// The select as built (cache keys rewrite a copy).
     pub(crate) const fn ast_ref(&self) -> &SelectAst {
         &self.ast
@@ -660,6 +665,16 @@ fn counts_values(ast: &SelectAst, what: Counting) -> bool {
         }
 }
 
+/// Whether the select list is text that starts with a `DISTINCT` of its own.
+fn distinct_text(ast: &SelectAst) -> bool {
+    matches!(ast.columns.as_slice(), [Node::Fragment { text, .. }]
+        if text
+            .trim_start()
+            .get(..8)
+            .is_some_and(|word| word.eq_ignore_ascii_case("distinct"))
+            && text.trim_start()[8..].starts_with([' ', '(', '\n', '\t']))
+}
+
 /// The select that counts `ast` (Rails `execute_simple_calculation`).
 fn counting(mut ast: SelectAst, what: Counting, dialect: Dialect) -> SelectAst {
     let windowed = ast.limit.is_some() || ast.offset.is_some();
@@ -697,7 +712,7 @@ fn counting(mut ast: SelectAst, what: Counting, dialect: Dialect) -> SelectAst {
         };
         ast.columns = vec![Node::Func(func, vec![column])];
         ast.distinct = false;
-    } else if windowed || ast.distinct {
+    } else if windowed || ast.distinct || distinct_text(&ast) {
         ast.order.clear();
         return ast.counted_as(Node::CountStar);
     } else {
@@ -1123,6 +1138,12 @@ impl Unscope for Clause {
             Self::With => ast.ctes.clear(),
             Self::OptimizerHints => ast.optimizer_hints.clear(),
             Self::From => (ast.from, ast.from_table, ast.from_raw) = (None, None, None),
+            Self::Select => {
+                if ast.narrowed && !ast.narrowed_from.is_empty() {
+                    ast.columns = std::mem::take(&mut ast.narrowed_from);
+                    ast.narrowed = false;
+                }
+            }
         }
     }
 }
@@ -2321,11 +2342,22 @@ impl<M: Model, S, L> Query<M, S, L> {
             return self;
         }
         if !self.ast.narrowed {
-            self.ast.columns.clear();
+            self.ast.narrowed_from = std::mem::take(&mut self.ast.columns);
         }
         self.ast.columns.extend(nodes);
         self.ast.narrowed = true;
         self
+    }
+
+    /// The select list as Rails' `select_values` reads it: empty for a query that reads whole records, else the list
+    /// [`narrow_select`](Self::narrow_select) set.
+    #[must_use]
+    pub fn select_values(&self) -> Vec<String> {
+        if self.ast.narrowed {
+            select_names(&self.ast)
+        } else {
+            Vec::new()
+        }
     }
 
     /// Replace the select list (Rails `reselect`), a scope's included.
@@ -2333,9 +2365,10 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         P: Projection<S, I>,
         M: Model,
+        L: LoadSet<M>,
     {
         self.ast.refined();
-        let mut ast = self.ast;
+        let mut ast = self.resolved().ast;
         stash_reverse_fallback(crate::facts::facts::<M>(), &mut ast);
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
@@ -2353,11 +2386,15 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Select expressions instead of whole rows. A select list a scope narrowed stays, and
     /// these follow it (Rails `PostWithDefaultSelect.select(:title)`: `author_id, title`).
+    ///
+    /// An `includes(..)` the query refers to by then (`references`) is joined, so a condition on its table
+    /// can be answered; nothing is loaded.
     pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
     where
         P: Projection<S, I>,
+        L: LoadSet<M>,
     {
-        let mut ast = self.ast;
+        let mut ast = self.resolved().ast;
         ast.refined();
         stash_reverse_fallback(crate::facts::facts::<M>(), &mut ast);
         let mut nodes = Vec::new();
@@ -2457,7 +2494,10 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Select the columns and expressions a `#[projection(M)]` struct declares, and read each row
     /// into it (Rails `select(:a, :b)`, as a type of its own):
     /// `Book::query().select_as::<BookLine>().all().on(&db)`.
-    pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
+    pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T>
+    where
+        L: LoadSet<M>,
+    {
         self.select::<AsProjection<M, T>, ByProjection>(AsProjection(PhantomData))
     }
     /// `GROUP BY` on a query that still reads whole records, with its loads (Rails
@@ -2678,11 +2718,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Read the rows of this query from another query of the same model instead of its table
     /// (Rails `Model.from(relation, Model.quoted_table_name)`): the derived table is
     /// aliased as the model's table, so the conditions, joins and projection of this query
-    /// still name `table.column`.
+    /// still name `table.column`. An `includes(..)` of `inner` that `inner` refers to is joined there.
     #[must_use]
-    pub fn from_query<S2, L2>(mut self, inner: Query<M, S2, L2>) -> Self {
+    pub fn from_query<S2, L2: LoadSet<M>>(mut self, inner: Query<M, S2, L2>) -> Self {
         self.ast.refined();
-        self.ast.from = Some(Box::new(inner.ast));
+        self.ast.from = Some(Box::new(inner.resolved().ast));
         self
     }
 
@@ -4810,17 +4850,22 @@ impl<S, T> Select<S, T> {
     /// The select list as Rails' `select_values` reads it: a column by its name, an alias by
     /// its alias, a SQL fragment by its text, anything else by `"?"`.
     pub fn select_values(&self) -> Vec<String> {
-        fn name(node: &crate::ast::Node) -> String {
-            match node {
-                crate::ast::Node::Column { column, .. } => (*column).to_string(),
-                crate::ast::Node::Aliased(_, alias) => (*alias).to_string(),
-                crate::ast::Node::Fragment { text, .. } => text.clone(),
-                crate::ast::Node::Keyed(inner, _) => name(inner),
-                _ => "?".to_string(),
-            }
-        }
-        self.ast.columns.iter().map(name).collect()
+        select_names(&self.ast)
     }
+}
+
+/// The select list of `ast` as text, one entry each.
+fn select_names(ast: &SelectAst) -> Vec<String> {
+    fn name(node: &Node) -> String {
+        match node {
+            Node::Column { column, .. } => (*column).to_string(),
+            Node::Aliased(_, alias) => (*alias).to_string(),
+            Node::Fragment { text, .. } => text.clone(),
+            Node::Keyed(inner, _) => name(inner),
+            _ => "?".to_string(),
+        }
+    }
+    ast.columns.iter().map(name).collect()
 }
 
 impl<S, T> Select<S, T> {

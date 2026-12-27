@@ -2592,8 +2592,9 @@ Rules: give it for every target or for none; it does not combine with `id_text` 
 reference); the column must be a `String` field of the target (anything else is a compile error). The column
 must be unique in the target table: on a duplicate a preload takes the first row. The other side names the same
 column, as in Rails: `#[has_many(essays: Essay, as = writer, primary_key = name)]` on `Author` (without it, or
-with another column, it does not compile). There is no `From` conversion of a target's key into the key
-enum.
+with another column, it does not compile). A record converts into the reference, taking the column the reference
+holds: `Essay::writer.eq(&author)`, `any_of([&author])`, `set(Essay::writer, &author)`. There is no `From` conversion of a
+target's key. `Essay::writer.in_query::<Author, _, _>(..)` takes a select of that column.
 
 ## 157. Preloading over rows that already carry the relation (`Row`)
 
@@ -3838,6 +3839,11 @@ association (`Graph::nested`) reports the use as `MethodKind::NestedAttributes` 
 - `references(Post::comments)` names it (Rails `references(:comments)`; `references(())` names none);
 - a typed condition, `having` or order term is on a column of another table (`Comment::body.eq("Bla")`);
 - a raw order text starts with `table.` (`order(sql::raw_expr::<String>("comments.label ASC"))`): Rails reads `/^\W?(\w+)\W?\./`, so `"a.x, b.y"` names `a` only and `"foo(a.x)"` none.
+
+A condition on a table the query only includes is not a typed one: the type of the query says which tables it reads for certain, and an include
+is not one of them. Write it as text and name the relation, `includes(Post::comments).references(Post::comments).filter(raw::condition("comments.id = ?").bind(1_i64))`,
+or ask for the join with `eager_load(Post::comments)`, which takes typed conditions. The include is joined also when such a query becomes a `select`, a
+subquery (`in_query`) or the source of another query (`from_query`).
 
 A query that `joins(..)` the relation it includes reads it from that join too, and answers each record once:
 `Post::query().joins(Post::comments).includes(Post::comments)`. A `left_joins(..)` does not turn the include into a join.

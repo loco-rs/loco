@@ -235,6 +235,7 @@ impl Generator<'_> {
                                     encryption: ::core::option::Option::None,
                                     changed: ::core::option::Option::None,
                                     inspect: ::core::option::Option::None,
+                                    read: #p::ReadColumn::__of(#logical),
                                 }
                             }
                         };

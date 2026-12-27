@@ -335,7 +335,8 @@ kind: `HasManyOf` for a `has_many`, `HasOneOf` for a `has_one` over one link, `B
 Counters on the rows themselves are one builder, `Model::counters(keys)`, from the `CounterCache` trait that
 every keyed model has. `.add(column, by)` is Rails' `update_counters`, `increment_counter` and (with a negative
 `by`) `decrement_counter`; `.reset(relation)` is `reset_counters`, for a has-many relation that names its column
-with `counter_cache = col`, or a tuple of them. `.update()` sends it.
+with `counter_cache = col`, or a tuple of them. `.update()` sends it. On the rows of a query it is a change:
+`Topic::filter(..).change().add(Topic::replies_count, 1)?.update_all()` (Rails `relation.update_counters(replies_count: 1)`).
 
 ```rust
 # use loco_orm::prelude::*;

@@ -7,9 +7,12 @@
 //!
 //! - on a [`Db`](crate::Db) pool that can run statements concurrently, the query is spawned
 //!   on the runtime at once (`scheduled?` is true until the rows are taken);
-//! - on a transaction, a savepoint, a connection or a pool of one (an in-memory SQLite
-//!   database), the connection cannot leave its borrow, so the query runs when the handle
-//!   is first read. Rails' null executor is this case.
+//! - in a transaction or a savepoint the query runs at the call, as in Rails: the handle holds the rows as they
+//!   were then, also after a rollback. `scheduled?` stays true until they are read;
+//! - on a pool whose asynchronous queries are off ([`ConnectOptions::async_queries`](crate::ConnectOptions::async_queries),
+//!   Rails' `async_query_executor = nil`) it is a plain load at the call, never scheduled;
+//! - on a connection, a pool of one (an in-memory SQLite database) or a test's fixture transaction the query runs when
+//!   the handle is first read.
 //!
 //! Reading is `.get().await` (the rows, kept in the handle: Rails `to_a`), or
 //! `.wait().await` (consume). Two handles read together are `tokio::join!(a.get(), b.get())`.
@@ -32,6 +35,8 @@ enum State<'a, T> {
     Running(JoinHandle<Result<T>>),
     /// Will run on first read, on the caller's connection.
     Lazy(Lazy<'a, T>),
+    /// Run at the call, in a transaction; not read yet.
+    Fetched(T),
     /// Loaded and kept.
     Ready(T),
     /// `reset`, or the error was handed out.
@@ -53,7 +58,10 @@ impl<T> Loading<'_, T> {
     /// Whether the rows have not been read yet (Rails `scheduled?`): true from the call to
     /// `load_async` until `get` or `wait` returns them.
     pub const fn is_scheduled(&self) -> bool {
-        matches!(self.state, State::Running(_) | State::Lazy(_))
+        matches!(
+            self.state,
+            State::Running(_) | State::Lazy(_) | State::Fetched(_)
+        )
     }
 
     /// Whether the rows are, or will be, there (Rails `loaded?`): true after `load_async`,
@@ -62,8 +70,8 @@ impl<T> Loading<'_, T> {
         !matches!(self.state, State::Reset)
     }
 
-    /// Whether the query was started with `load_async` rather than loaded in the foreground
-    /// with [`Query::load_now`] (Rails' event payload `async`).
+    /// Whether the query ran, or will run, as an asynchronous one (Rails' event payload `async`): not after
+    /// [`Query::load_now`], in a transaction, or on a pool with asynchronous queries off.
     pub const fn is_async(&self) -> bool {
         !self.foreground
     }
@@ -89,7 +97,7 @@ impl<T> Loading<'_, T> {
             .session
             .as_ref()
             .is_some_and(|open| !open.load(std::sync::atomic::Ordering::Relaxed))
-            && !matches!(self.state, State::Ready(_))
+            && !matches!(self.state, State::Ready(_) | State::Fetched(_))
         {
             if let State::Running(handle) = &self.state {
                 handle.abort();
@@ -112,7 +120,7 @@ impl<T> Loading<'_, T> {
                 self.state = State::Ready(result?);
             }
             State::Lazy(query) => self.state = State::Ready(query.await?),
-            ready @ State::Ready(_) => self.state = ready,
+            State::Ready(rows) | State::Fetched(rows) => self.state = State::Ready(rows),
             State::Reset => {
                 return Err(Error::Configuration(
                     "load_async: the handle was reset".to_owned(),
@@ -173,9 +181,24 @@ impl<T: Send + 'static> Loading<'_, Vec<T>> {
     }
 }
 
+impl<M: Model> Loading<'_, Vec<M>> {
+    /// The value of `column` in every row (Rails `pluck` on a relation that `load_async` loaded): waits for the query and
+    /// reads its records, no statement of its own.
+    ///
+    /// # Errors
+    /// The query's own, and `Decode` when a row holds NULL in a column typed NOT NULL.
+    pub async fn pluck<C: crate::model::Column<Model = M>>(
+        &mut self,
+        column: C,
+    ) -> Result<Vec<<C::Null as crate::types::Nullability>::Wrap<C::Type>>> {
+        super::loaded::pluck_rows(self.get().await?, column)
+    }
+}
+
 /// Start `$body` on the executor in scope ([`Current`](crate::exec::Current), or `.on(&e)`):
 /// spawned against an owned pool in the background when that pool can run statements
-/// concurrently and a Tokio runtime is running, otherwise run on first read. `$body` is written
+/// concurrently and a Tokio runtime is running, at the call in a transaction or on a pool with asynchronous queries off,
+/// otherwise run on first read. `$body` is written
 /// once, over the executor named `$ex`; `check` refuses a joinable transaction first.
 macro_rules! spawn_or_lazy {
     ($check:literal, |$ex:ident| $body:expr) => {
@@ -185,6 +208,19 @@ macro_rules! spawn_or_lazy {
                 crate::exec::check_async_allowed(&cur)?;
             }
             let session = crate::exec::session_of(&cur);
+            if let Some(scheduled) = crate::exec::runs_at_call(&cur) {
+                let $ex = &cur;
+                let rows = $body?;
+                return Ok(Loading {
+                    state: if scheduled {
+                        State::Fetched(rows)
+                    } else {
+                        State::Ready(rows)
+                    },
+                    foreground: true,
+                    session,
+                });
+            }
             let state = match crate::exec::background_pool(&cur)
                 .filter(|_| tokio::runtime::Handle::try_current().is_ok())
             {

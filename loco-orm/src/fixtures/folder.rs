@@ -603,6 +603,7 @@ pub(super) const fn info(column: &DbColumn) -> ColumnInfo {
         encryption: None,
         changed: None,
         inspect: None,
+        read: <String as crate::types::SqlType>::FACTS.read,
     }
 }
 

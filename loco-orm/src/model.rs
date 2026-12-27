@@ -51,6 +51,8 @@ pub struct ColumnInfo {
     pub changed: Option<crate::types::ChangedFn>,
     /// Set when the column is coded (`Coded<C>`): the stored bind as `inspect` shows it.
     pub inspect: Option<crate::types::InspectFn>,
+    /// Reads the column out of a row whose select list is known only at run time.
+    pub read: crate::types::ReadColumn,
 }
 
 impl ColumnInfo {
@@ -68,6 +70,7 @@ impl ColumnInfo {
         Self {
             name,
             field,
+            read: of.read,
             logical: of.logical,
             nullable,
             has_default,

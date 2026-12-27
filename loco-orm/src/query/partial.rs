@@ -14,7 +14,8 @@ use crate::driver::Row;
 use crate::error::{Error, Result};
 use crate::exec::Executor;
 use crate::inspect::StandIn;
-use crate::model::{Column, Keyed, Model};
+use crate::load::LoadSet;
+use crate::model::{Column, ColumnInfo, Keyed, Model};
 use crate::types::{Bind, Nullability, SqlType};
 
 /// A row read with a column list of its own (`select_partial`). Typed reads only.
@@ -44,7 +45,11 @@ impl<M: Model> Partial<M> {
     /// The selected columns, in select order (Rails `attributes.keys`).
     #[must_use]
     pub fn attribute_names(&self) -> Vec<&'static str> {
-        self.cells.iter().map(|(name, _)| *name).collect()
+        // A `#[transient]` attribute's column is `~name`; it is known as `name`.
+        self.cells
+            .iter()
+            .map(|(name, _)| name.strip_prefix('~').unwrap_or(name))
+            .collect()
     }
 
     /// How many columns the row carries (Rails `attributes.size`).
@@ -330,9 +335,23 @@ partial_columns!(
 fn decode_partial<M: Model, P: PartialColumns<M>>(
     row: &Row,
     index: &mut usize,
+    scoped: &[ColumnInfo],
 ) -> Result<Partial<M>> {
     let mut cells = Vec::new();
+    for column in scoped {
+        cells.push((column.name, (column.read.0)(row, *index, column.nullable)?));
+        *index += 1;
+    }
     P::decode(row, index, &mut cells)?;
+    // A column the scope and the query both name is one attribute.
+    let mut seen: Vec<&'static str> = Vec::with_capacity(cells.len());
+    cells.retain(|(name, _)| {
+        let new = !seen.contains(name);
+        if new {
+            seen.push(name);
+        }
+        new
+    });
     // Rails: a record read without its key still has the attribute, as nil (`select(:name).first.id`).
     if let Some(key) = M::SINGLE_KEY.filter(|key| !cells.iter().any(|(name, _)| name == key)) {
         cells.push((key, None));
@@ -343,25 +362,64 @@ fn decode_partial<M: Model, P: PartialColumns<M>>(
     })
 }
 
-impl<M: Model, S> Query<M, S, ()> {
+/// The columns of `M` in the select list `scope`, but for the ones `own` names again.
+fn scoped_columns<M: Model>(scope: &[Node], own: &[Node]) -> Vec<ColumnInfo> {
+    let named = |node: &Node| match node {
+        Node::Column { table, column } if *table == M::TABLE => Some(*column),
+        _ => None,
+    };
+    scope
+        .iter()
+        .filter_map(named)
+        .filter(|name| !own.iter().any(|node| named(node) == Some(*name)))
+        .filter_map(|name| {
+            M::COLUMNS
+                .iter()
+                .find(|column| column.name == name)
+                .copied()
+        })
+        .collect()
+}
+
+impl<M: Model, S, L> Query<M, S, L> {
     /// Rails `select(:id, :body)` read as records: a [`Partial`] per row, carrying only the
     /// named columns of `M`. A column of another model, an expression or a name does not
-    /// compile; use [`select`](Self::select) for a typed tuple.
+    /// compile; use [`select`](Self::select) for a typed tuple. The relations of an `includes`,
+    /// `preload` or `eager_load` are not loaded onto such a row, as with `select`.
+    ///
+    /// When the query reads an include through a join (`eager_load`, or `includes` with `references` or its own `joins`),
+    /// the row has its key first, as in Rails.
+    ///
+    /// The columns a scope narrowed the query to ([`narrow_select`](Self::narrow_select)) stay, before these; an
+    /// expression in that list has no attribute to be read under and is left out.
     pub fn select_partial<P>(self, columns: P) -> Select<S, Partial<M>>
     where
         P: PartialColumns<M>,
+        L: LoadSet<M>,
     {
-        let mut ast = self.ast;
+        let joined = self.eager_loading();
+        let mut ast = self.resolved().ast;
         ast.refined();
         let mut nodes = Vec::new();
         columns.nodes(&mut nodes);
-        ast.columns = nodes;
+        let mut scoped = Vec::new();
+        if joined {
+            scoped.extend(M::COLUMNS.iter().filter(|c| c.primary_key).copied());
+        }
+        if ast.narrowed {
+            scoped.extend(scoped_columns::<M>(&ast.columns, &nodes));
+        }
+        ast.columns = scoped
+            .iter()
+            .map(|column| Node::column(M::TABLE, column.name))
+            .chain(nodes)
+            .collect();
+        ast.narrowed = false;
         Select {
             ast,
-            decode: {
-                let f: fn(&Row, &mut usize) -> Result<Partial<M>> = decode_partial::<M, P>;
-                std::sync::Arc::new(f)
-            },
+            decode: std::sync::Arc::new(move |row: &Row, index: &mut usize| {
+                decode_partial::<M, P>(row, index, &scoped)
+            }),
             _marker: PhantomData,
         }
     }
