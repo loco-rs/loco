@@ -298,8 +298,7 @@ fn alias_join<R: Relation>(
     }
     // The scope's condition names the target table; under the alias it names the alias, and
     // the joins the scope adds follow the link.
-    let mut taken: Vec<&'static str> = vec![ast.table];
-    taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
+    let mut taken = ast.names_read();
     let (on, scope_joins) = match crate::load::aliased_link(hop, from, to, &mut taken) {
         Ok(link) => link,
         Err(why) => {

@@ -185,3 +185,38 @@ async fn ids_come_once_with_an_include() {
 }
 
 loco_orm::alias!(pub Others = Tagging as "others");
+
+/// A table that join text names already is read under Rails' alias by a relation that joins it too. A typed column names the
+/// table of the text.
+#[tokio::test]
+async fn a_relation_joins_a_table_beside_join_text() {
+    let text = "INNER JOIN jn_comments ON jn_comments.post_id = jn_posts.id";
+    for db in worlds("own_jn_text").await {
+        // Post.joins(text).left_joins(:comments): 3 * 3 + 1
+        let twice = Post::query().joins_sql(text).left_joins(Post::comments);
+        assert_eq!(twice.count().on(&db).await.unwrap(), 10);
+        // .where(comments: {score: 1}) is the text's comment; the three comments are the relation's.
+        let with = Post::query()
+            .joins_sql(text)
+            .filter(loco_orm::raw::condition("jn_comments.score = 1"));
+        let rows = with.eager_load(Post::comments).all().on(&db).await.unwrap();
+        let rows: Vec<_> = rows
+            .iter()
+            .map(|p| (*p.id.get(), p.comments().len()))
+            .collect();
+        assert_eq!(rows, [(1, 3)]);
+        // A link on the way: Person.joins(posts text).eager_load(:comments).sum(:rank)
+        let posts = "INNER JOIN \"jn_posts\" on \"jn_posts\".person_id = jn_people.id";
+        let people = Person::query()
+            .joins_sql(posts)
+            .eager_load(Person::comments);
+        assert_eq!(people.count().on(&db).await.unwrap(), 2);
+        // Inside a subselect the name is free.
+        let inner = "INNER JOIN (SELECT t.id FROM jn_tags t JOIN jn_comments ON jn_comments.id = t.id) x ON x.id = jn_posts.id";
+        let free = Post::query()
+            .joins_sql(inner)
+            .joins(Post::comments)
+            .filter(Comment::score.ge(1));
+        assert_eq!(free.count().on(&db).await.unwrap(), 3);
+    }
+}
