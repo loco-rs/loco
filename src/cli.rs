@@ -2106,9 +2106,9 @@ async fn without_connecting(
         }
         Commands::Doctor { config: true, .. } => {
             let shown = config
-                .masked_json()
+                .masked_in_force(environment)
                 .map_err(|e| CliError::new("config_error", e.to_string()))?;
-            say!("{config}");
+            say!("{}", serde_yaml::to_string(&shown).map_err(Error::from)?);
             say!("Environment: {environment}");
             return Ok(Reply {
                 json: serde_json::json!({
