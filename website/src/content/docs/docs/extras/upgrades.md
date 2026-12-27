@@ -115,8 +115,9 @@ Three of them mean something else now:
 - The default features include SQLite only. An app that relied on them for
   PostgreSQL must add `postgres`.
 - `with-db` alone no longer gives you a database.
-- `testing` no longer includes the HTML assertions (`assert_css_*`); add
-  `testing-html` if you use them.
+- `testing` no longer includes the HTML assertions of `loco_rs::testing::selector`
+  (`assert_css_*`, `assert_attribute_exists`, `assert_attribute_eq`,
+  `assert_count`, `assert_link`, `select`); add `testing-html` if you use them.
 
 Optional: an app that renders HTML can read its translations without the default
 `ignore` feature of `fluent-templates`, which starts a thread per core and reads the
@@ -1619,7 +1620,8 @@ Run `mkdir -p db && git mv src/fixtures db/seeds`. While YAML files are left in 
 Loco no longer depends on SeaORM, `sea-orm-migration` or sea-query. Its only
 ORM is **loco-orm**, re-exported as `loco_rs::orm` (`pub use loco_orm as orm`)
 and globbed into `loco_rs::prelude`. `AppContext::db` is a `loco_rs::orm::Db`
-instead of a `DatabaseConnection`. The `sqlite` and `postgres` features
+instead of a `DatabaseConnection`, and `MultiDb::get("<name>")` returns a `&Db`
+for the same reason. The `sqlite` and `postgres` features
 turn the database on; `with-db` and `orm` are kept for one release and do
 nothing by themselves.
 
