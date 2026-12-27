@@ -193,6 +193,9 @@ impl Texts {
     }
 }
 
+/// A condition, its name, and which titles it takes.
+type Case<'a> = (&'static str, Query<Entry>, Box<dyn Fn(&str) -> bool + 'a>);
+
 /// Any text, in any place of a statement that takes a value, beside any comment, is that value.
 #[tokio::test]
 async fn any_text_in_any_place_is_a_value() {
@@ -225,7 +228,7 @@ async fn any_text_in_any_place_is_a_value() {
             let raw_text = "/* ? it's */ title = ? -- isn't it?\n AND rank <> 5 -?";
             let raw_text = raw::condition(raw_text).bind(text.clone()).bind(-9_i64);
             let is = |row: &str| row == text;
-            let conditions: Vec<(&str, Query<Entry>, Box<dyn Fn(&str) -> bool + '_>)> = vec![
+            let conditions: Vec<Case<'_>> = vec![
                 ("eq", Entry::filter(Entry::title.eq(&text)), Box::new(is)),
                 (
                     "ne",
