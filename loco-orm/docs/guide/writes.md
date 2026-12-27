@@ -182,7 +182,8 @@ any relation with `autosave`).
 is filed on the record: `errors.on_assoc(Captain::ship, Ship::name)` with `autosave`
 (`on_assoc_at(rel, i, col)` after `.index_errors()`), `errors.on_relation(rel)` (`is invalid`), `errors.of_child(rel, i)` (what the record at place `i` itself failed on)
 without it. A record queued with `Destroy` is not validated. `.skip_validation()` is
-`save(validate: false)`.
+`save(validate: false)`: the owner and what it autosaves are written without their rules, and a new record of a
+relation without `autosave` keeps its own (it can skip them itself).
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};

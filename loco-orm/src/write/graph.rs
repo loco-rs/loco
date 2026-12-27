@@ -2878,6 +2878,12 @@ where
     !own.is_empty()
 }
 
+/// Whether an attached record is written without its rules: `skip_validation` on the owner is Rails' `save(validate: false)`,
+/// which leaves the records it autosaves unchecked and still checks a new record of any other relation.
+fn skips<R: Relation>(skip: bool) -> bool {
+    skip && mode::<R>() == Mode::On
+}
+
 /// Whether an invalid new child is left unsaved (Rails: `has_one`, or a relation with
 /// `validate: false`, and no `autosave`) instead of failing the save.
 fn leaves_invalid_unsaved<R: Relation>(error: &Error) -> bool {
@@ -3136,7 +3142,7 @@ where
         };
         // `autosave` with `validate: false` inserts the child without its rules (`association.insert_record(record,
         // false)`); without `autosave` a new invalid child is left unsaved instead.
-        let skip = skip || (mode::<R>() == Mode::On && !validates::<R>());
+        let skip = skips::<R>(skip || !validates::<R>());
         if doomed::<R, R::Target>(&child) {
             self.joined = -i64::from(linked && mode_ == MODE_ON);
             move_owner_counter::<R, E>(record, self.joined, db).await?;
@@ -3351,6 +3357,7 @@ where
     G: Pending<R::Target>,
     E: Executor,
 {
+    let skip = skips::<R>(skip);
     let stored = parent.__stored().cloned();
     // A stored join record is written when it is given a target, whatever `autosave` says (Rails
     // `through_record.update(attributes)`).
@@ -3870,7 +3877,7 @@ where
         &mut self,
         _: Option<&M>,
         values: &mut Vec<(&'static str, Bind)>,
-        skip: bool,
+        _: bool,
         db: &E,
     ) -> Result<()> {
         let Some(parent) = self.parent.take() else {
@@ -3880,7 +3887,7 @@ where
         // stored record's changes to `autosave`).
         let link = <F as crate::model::MorphTo<T>>::__link;
         let stored = parent.__stored().map(link);
-        let key = match parent.__persist(Vec::new(), MODE_NEW, skip, db).await? {
+        let key = match parent.__persist(Vec::new(), MODE_NEW, false, db).await? {
             Some(saved) => Some(link(&saved)),
             None => stored,
         };
@@ -4039,7 +4046,10 @@ where
         if !self.attached && !self.linked {
             before_add::<R>(record, member(before.as_ref(), &shape))?;
         }
-        let saved = match child.__persist(Vec::new(), mode_, skip, db).await {
+        let saved = match child
+            .__persist(Vec::new(), mode_, skips::<R>(skip), db)
+            .await
+        {
             Ok(saved) => saved,
             // An invalid new record is left unsaved and unlinked, as for `Has`.
             Err(error) if leaves_invalid_unsaved::<R>(&error) => return Ok(()),
@@ -4242,7 +4252,7 @@ where
             before_add::<R>(record, member(before.as_ref(), &shape))?;
         }
         let saved = match child
-            .__persist(Vec::new(), owned_mode::<R>(fresh), skip, db)
+            .__persist(Vec::new(), owned_mode::<R>(fresh), skips::<R>(skip), db)
             .await
         {
             Ok(saved) => saved,

@@ -38,6 +38,7 @@ pub struct Low {
 
 #[model(table_name = "pr_leaves")]
 #[has_many(notes: Note, foreign_key = leaf_id)]
+#[has_many(own_notes: Note, foreign_key = leaf_id, autosave)]
 pub struct Leaf {
     pub id: Id<Leaf>,
     pub top_id: Option<Id<Top>>,
@@ -245,5 +246,37 @@ async fn an_invalid_branch_writes_none_of_its_rows() {
             (count(&db, "pr_leaves").await, count(&db, "pr_mids").await),
             (0, 2)
         );
+    }
+}
+
+/// `save(validate: false)` leaves out the rules of the owner; a new record of a relation without `autosave` keeps its own.
+#[tokio::test]
+async fn skipping_validation_still_checks_a_new_child() {
+    for db in worlds("own_pr_skip").await {
+        let leaf = Graph::create(Leaf::new())
+            .has_many(Leaf::notes, Note::new())
+            .skip_validation();
+        let refused = leaf.save().on(&db).await;
+        assert!(matches!(refused, Err(loco_orm::Error::Validation(_))));
+        assert_eq!(
+            count(&db, "pr_leaves").await + count(&db, "pr_notes").await,
+            0
+        );
+        // The record itself can say so.
+        let note = Graph::create(Note::new()).skip_validation();
+        Graph::create(Leaf::new())
+            .has_many(Leaf::notes, note)
+            .skip_validation()
+            .save()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(count(&db, "pr_notes").await, 1);
+        // Under `autosave` the owner's word counts.
+        let loose = Graph::create(Leaf::new())
+            .has_many(Leaf::own_notes, Note::new())
+            .skip_validation();
+        loose.save().on(&db).await.unwrap();
+        assert_eq!(count(&db, "pr_notes").await, 2);
     }
 }
