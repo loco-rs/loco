@@ -186,6 +186,20 @@ fn refused(driver: &str, line: &str) -> String {
 #[case("data mod", "a word of Rust")]
 #[case("data 2fast", "starts with a letter")]
 #[case("oauth 2fast", "not a usable provider name")]
+#[case("model with", "a type called `With`")]
+#[case("model tera", "a type called `Tera`")]
+#[case("model serde", "a type called `Serde`")]
+#[case("model s", "too short")]
+#[case("scaffold s title:string", "too short")]
+#[case("controller controllers", "its folder is called that")]
+#[case("controller requests", "its folder is called that")]
+#[case("scaffold view title:string", "`views`, as the folder")]
+#[case("mailer user new", "pick another")]
+#[case("mailer user string", "pick another")]
+#[case("migration CreatePosts id:int", "every table has it")]
+#[case("migration CreatePosts state:enum:a,a", "the value `a` twice")]
+#[case("migration CreatePosts price:decimal_len:0:0", "no room for a digit")]
+#[case("model post price:decimal_len:2:10", "no room for a digit")]
 #[case("migration Add-Name!", "use letters, digits")]
 fn a_name_that_cannot_work_is_refused(#[case] line: &str, #[case] fix: &str) {
     let error = refused("postgres", line);
@@ -214,6 +228,9 @@ fn a_name_that_cannot_work_is_refused(#[case] line: &str, #[case] fix: &str) {
 #[case("status:enum:2nd,done", "start with a letter")]
 #[case("status:enum:done,Done", "the value `done` twice")]
 #[case("logger:enum:a,b", "cannot be the name of an enum")]
+#[case("state:enum:a,b states:enum:a,b", "already gives the type `State`")]
+#[case("lock:references{to_table=users}", "a method `lock()`")]
+#[case("owner:morph{User,User}", "names `User` twice")]
 fn a_field_that_cannot_work_is_refused(#[case] fields: &str, #[case] fix: &str) {
     let mut lines = vec![format!("model post {fields}")];
     if !fields.contains("morph") {
@@ -428,4 +445,220 @@ fn digits_stay_with_their_word(#[case] parent: &str, #[case] child: &str) {
     assert!(files["src/models/item00.rs"].contains("pub struct Item00 "));
     assert!(files["src/models/item01.rs"].contains("item00: Item00"));
     assert!(files["src/routes.rs"].contains("controllers::item01s"));
+}
+
+/// The routes a controller or scaffold draws, or its file, may be there already.
+#[rstest]
+#[case("controller post", "scaffold post title:string", "`/api/posts`")]
+#[case("controller posts", "scaffold post title:string", "already exists")]
+#[case("scaffold post title:string", "controller post", "`/api/posts`")]
+#[case("controller posts", "controller post", "`/api/posts`")]
+fn routes_are_not_drawn_twice(#[case] first: &str, #[case] second: &str, #[case] why: &str) {
+    let tree = app("postgres");
+    run(&tree.root, first).unwrap();
+    let before = files(&tree.root);
+    let error = run(&tree.root, second).unwrap_err();
+    assert!(error.contains(why), "{error}");
+    assert_eq!(files(&tree.root), before);
+}
+
+/// A controller whose file was deleted, with its routes left, is not wired a second time.
+#[test]
+fn the_routes_of_a_deleted_controller_are_not_drawn_twice() {
+    let tree = app("postgres");
+    run(&tree.root, "controller posts").unwrap();
+    // A run over what is there changes nothing.
+    let before = files(&tree.root);
+    run(&tree.root, "controller posts").unwrap();
+    assert_eq!(files(&tree.root), before);
+
+    fs::remove_file(tree.root.join("src/controllers/posts.rs")).unwrap();
+    let error = run(&tree.root, "controller posts").unwrap_err();
+    assert!(error.contains("already draws `/api/posts`"), "{error}");
+}
+
+/// Its pages would be where the app serves its files from.
+#[test]
+fn a_scaffold_does_not_take_the_path_of_the_static_files() {
+    let tree = app("postgres");
+    fs::create_dir_all(tree.root.join("src/initializers")).unwrap();
+    fs::write(tree.root.join("src/initializers/view_engine.rs"), "").unwrap();
+    let yaml = DATABASE
+        .replace("DRIVER", "postgres")
+        .replace("/static", "/assets");
+    fs::write(tree.root.join("config/development.yaml"), yaml).unwrap();
+    let error = run(&tree.root, "scaffold asset title:string").unwrap_err();
+    assert!(error.contains("static files at `/assets`"), "{error}");
+    run(&tree.root, "model asset title:string").unwrap();
+}
+
+/// `PageView` is the view of the page.
+#[test]
+fn a_scaffold_has_no_enum_called_as_its_view() {
+    let error = refused("postgres", "scaffold page view:enum:list,grid");
+    assert!(error.contains("`PageView`"), "{error}");
+    run(&app("postgres").root, "model page view:enum:list,grid").unwrap();
+}
+
+/// The model reads columns the migration never made.
+#[test]
+fn a_model_over_its_migration_has_no_other_columns() {
+    let tree = app("postgres");
+    run(&tree.root, "migration CreateMovies title:string").unwrap();
+    let before = files(&tree.root);
+    let line = "model movie title:string body:text user:references";
+    let error = run(&tree.root, line).unwrap_err();
+    assert!(error.contains("without `body`, `user_id`"), "{error}");
+    assert!(error.contains("Add<Column>ToMovies"), "{error}");
+    assert_eq!(files(&tree.root), before);
+
+    run(
+        &tree.root,
+        "migration AddBodyToMovies body:text user:references",
+    )
+    .unwrap();
+    run(&tree.root, line).unwrap();
+}
+
+/// A table that was dropped is made again.
+#[test]
+fn a_model_of_a_dropped_table_has_a_migration_of_its_own() {
+    let tree = app("postgres");
+    run(&tree.root, "migration CreateMovies title:string").unwrap();
+    fs::write(
+        tree.root.join("src/migrations/m20990101_000001_drop.rs"),
+        r#"fn change(s: &mut Schema) { s.drop_table("movies"); }"#,
+    )
+    .unwrap();
+    let list = tree.root.join("src/migrations/mod.rs");
+    let text = fs::read_to_string(&list).unwrap();
+    let marker = "    // inject-above";
+    let text = text.replace(marker, &format!("    m20990101_000001_drop,\n{marker}"));
+    fs::write(&list, text).unwrap();
+
+    run(&tree.root, "model movie title:string body:text").unwrap();
+    let made = files(&tree.root)
+        .into_iter()
+        .filter(|(file, _)| file.ends_with("_create_movies.rs"))
+        .count();
+    assert_eq!(made, 2);
+}
+
+#[rstest]
+#[case("migration CreateJoinTableUsersAndGroups")]
+#[case("migration CreateJoinTableGroupsAndUsers")]
+fn a_join_table_the_app_has_is_not_created_again(#[case] line: &str) {
+    let tree = app("postgres");
+    run(&tree.root, "migration CreateJoinTableUsersAndGroups").unwrap();
+    let before = files(&tree.root);
+    let result = run(&tree.root, line);
+    // The same command is a second run, which keeps what is there.
+    if line.ends_with("AndUsers") {
+        let error = result.unwrap_err();
+        assert!(error.contains("already created by"), "{error}");
+    }
+    assert_eq!(files(&tree.root), before);
+}
+
+/// `DoThing` is not `UndoThing`.
+#[test]
+fn a_migration_is_not_taken_for_one_whose_name_ends_the_same() {
+    let tree = app("postgres");
+    run(&tree.root, "migration UndoThing").unwrap();
+    run(&tree.root, "migration Thing").unwrap();
+    let files = files(&tree.root);
+    let made = files.keys().filter(|file| file.ends_with("_thing.rs"));
+    assert_eq!(made.count(), 2);
+}
+
+#[test]
+fn a_mailer_the_app_has_is_not_generated_again() {
+    let tree = app("postgres");
+    run(&tree.root, "mailer user welcome").unwrap();
+    let before = files(&tree.root);
+    let error = run(&tree.root, "mailer user reset").unwrap_err();
+    assert!(error.contains("already has `UserMailer`"), "{error}");
+    assert_eq!(files(&tree.root), before);
+}
+
+/// The key goes with its index and its column.
+#[test]
+fn a_migration_removes_a_reference() {
+    let tree = app("postgres");
+    run(
+        &tree.root,
+        "migration RemoveGuestFromUsers guest:references?{to_table=users}",
+    )
+    .unwrap();
+    let files = files(&tree.root);
+    let (_, source) = files
+        .iter()
+        .find(|(file, _)| file.ends_with("_remove_guest_from_users.rs"))
+        .unwrap();
+    assert!(
+        source.contains(r#"s.remove_reference("users", "guest_id", "users")"#),
+        "{source}"
+    );
+}
+
+/// A migration with nothing to change is a stub without a warning.
+#[rstest]
+#[case("migration AddNothingToUsers")]
+#[case("migration RemoveNothingFromUsers")]
+#[case("migration FixUsers")]
+fn a_migration_with_nothing_to_change_does_not_use_the_schema(#[case] line: &str) {
+    let tree = app("postgres");
+    run(&tree.root, line).unwrap();
+    let files = files(&tree.root);
+    let made = files
+        .iter()
+        .find(|(file, _)| file.starts_with("src/migrations/m2") && !file.contains("20220101"));
+    let (_, source) = made.unwrap();
+    assert!(source.contains("_s: &mut Schema"), "{source}");
+}
+
+/// The database, the JSON, the fixtures and the test spell a value the same way.
+#[test]
+fn the_values_of_an_enum_are_spelled_one_way() {
+    let tree = app("postgres");
+    run(
+        &tree.root,
+        "scaffold page state:enum:in-review,Done! null:string",
+    )
+    .unwrap();
+    let files = files(&tree.root);
+    for file in ["tests/fixtures/pages.yml", "tests/requests/pages.rs"] {
+        assert!(files[file].contains("in_review"), "{}", files[file]);
+        assert!(!files[file].contains("in-review"), "{}", files[file]);
+    }
+    let fixtures = &files["tests/fixtures/pages.yml"];
+    assert!(fixtures.contains("\"null\":"), "{fixtures}");
+}
+
+/// The routes are as `cargo fmt` leaves them, so `destroy` finds them again.
+#[test]
+fn public_routes_are_written_as_rustfmt_does() {
+    let tree = app("postgres");
+    fs::write(tree.root.join("src/models/session.rs"), "").unwrap();
+    run(&tree.root, "controller pages show").unwrap();
+    let routes = &files(&tree.root)["src/routes.rs"];
+    assert!(
+        routes.contains("routes.allow_unauthenticated(|open| {\n"),
+        "{routes}"
+    );
+}
+
+/// The test asks for the path the routes draw.
+#[test]
+fn the_test_of_a_controller_has_the_path_of_its_routes() {
+    let tree = app("postgres");
+    run(&tree.root, "controller API status").unwrap();
+    let files = files(&tree.root);
+    let path = files["src/routes.rs"]
+        .split('"')
+        .find(|word| word.starts_with("/api/"))
+        .unwrap()
+        .to_string();
+    let test = &files["tests/requests/api.rs"];
+    assert!(test.contains(&path), "{path}\n{test}");
 }

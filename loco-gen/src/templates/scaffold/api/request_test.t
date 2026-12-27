@@ -23,7 +23,8 @@ fn payload() -> serde_json::Value {
 /// The JSON of a row made from `payload()`: every key is there, and no other.
 fn assert_is_payload(body: &serde_json::Value) {
     let mut expected = payload();
-    for key in ["id"{% for f in fields %}{% if f.owner %}, "{{ f.field_name }}"{% endif %}{% endfor %}{% if with_tz %}, "created_at", "updated_at"{% endif %}] {
+    let made = ["id"{% for f in fields %}{% if f.owner %}, "{{ f.field_name }}"{% endif %}{% endfor %}{% if with_tz %}, "created_at", "updated_at"{% endif %}];
+    for key in made {
         assert!(!body[key].is_null(), "no `{key}` in {body}");
         expected[key] = body[key].clone();
     }

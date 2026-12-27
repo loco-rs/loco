@@ -2,7 +2,8 @@
 {% set plural_snake = name | plural | snake_case -%}
 {% set module_name = "m" ~ mig_ts ~ "_create_" ~ plural_snake -%}
 to: "src/migrations/{{module_name}}.rs"
-skip_glob: "src/migrations/m????????_??????_create_{{plural_snake}}.rs"
+{% if made %}skip_glob: "src/migrations/m????????_??????_create_{{plural_snake}}.rs"
+{% endif -%}
 message: "Migration for `{{name}}` added! Apply it with `$ cargo loco db migrate`."
 injections:
 - into: "src/migrations/mod.rs"
