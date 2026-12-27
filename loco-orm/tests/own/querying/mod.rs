@@ -24,6 +24,7 @@ mod copied;
 mod counted;
 mod events;
 mod family;
+mod fixture_types;
 mod functions;
 mod held;
 mod included;

@@ -9,8 +9,8 @@ use super::recorded::{
     ColumnSpec, IndexSpec, JoinTableSpec, MorphSpec, RecordedOp, TimestampsSpec,
 };
 use super::schema::{
-    modes_swapped, morph_defaults, morph_index_name, ColumnBuilder, Compat, DefaultValue,
-    IndexBuilder, Op, Schema, TableBuilder,
+    index_goes_with_column, modes_swapped, morph_defaults, morph_index_name, ColumnBuilder, Compat,
+    DefaultValue, IndexBuilder, Op, Schema, TableBuilder,
 };
 
 /// One `Op` from `ops`: their steps in order, and their inverse steps in reverse
@@ -348,12 +348,16 @@ impl MorphBuilder {
             id_column,
             index,
         };
-        fold(
+        let mut op = fold(
             RecordedOp::AddMorph(spec.clone()),
             RecordedOp::RemoveMorph(spec),
             &format!("{table}.{name}"),
             &ops,
-        )
+        );
+        if let Some((_, undo)) = &mut op.inverse {
+            index_goes_with_column(undo);
+        }
+        op
     }
 }
 
