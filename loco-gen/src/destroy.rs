@@ -303,47 +303,14 @@ pub fn destroy(
         }
     }
 
-    let mut keep = |file: &str, users: &[String], hand_over: &dyn Fn(&mut Record)| {
-        // Whichever run still needs it takes it along when it is undone.
-        let heir = others.iter_mut().find(|(_, other, _)| {
-            other.changed.contains_key(file)
-                || users.iter().any(|user| other.created.contains_key(user))
-        });
-        if let Some((_, other, touched)) = heir {
-            hand_over(other);
-            *touched = true;
-        }
-    };
     let files = if record.shared.is_empty() {
         BTreeMap::new()
     } else {
         Snapshot::take(root)?.files
     };
-    // What every run shares goes when nothing is left in it.
-    let settle = |file: &String,
-                  done: &mut Destroyed,
-                  writes: &mut BTreeMap<String, String>,
-                  keep: &mut dyn FnMut(&str, &[String], &dyn Fn(&mut Record))| {
-        let Some(skeleton) = record.shared.get(file) else {
-            return;
-        };
-        let Some(now) = writes.get(file).or_else(|| files.get(file)) else {
-            return;
-        };
-        let users = users_of(file, &files, &done.deleted);
-        if digest(now) == *skeleton && users.is_empty() {
-            writes.remove(file);
-            done.restored.retain(|restored| restored != file);
-            done.deleted.push(file.clone());
-        } else {
-            keep(file, &users, &|heir| {
-                heir.shared.insert(file.clone(), skeleton.clone());
-            });
-        }
-    };
     for file in record.shared.keys() {
         if !parents.iter().any(|(parent, _)| *parent == file) {
-            settle(file, &mut done, &mut writes, &mut keep);
+            settle(file, &record, &files, &mut others, &mut done, &mut writes);
         }
     }
     for (file, hunks) in parents {
@@ -356,7 +323,7 @@ pub fn destroy(
                 .filter(|list| root.join(list).exists() && !done.deleted.contains(list));
             // The module it declares is still there.
             if let Some(list) = list {
-                keep(&list, &[], &|heir| {
+                hand_over(&mut others, &list, &[], |heir| {
                     let hunks = heir.changed.entry(file.clone()).or_default();
                     hunks.insert(0, hunk.clone());
                 });
@@ -365,7 +332,7 @@ pub fn destroy(
             }
         }
         take_out(root, file, &own, name, &mut done, &mut edited, &mut writes);
-        settle(file, &mut done, &mut writes, &mut keep);
+        settle(file, &record, &files, &mut others, &mut done, &mut writes);
     }
     if !edited.is_empty() && !force {
         return Err(DestroyError::Edited(edited));
@@ -379,12 +346,50 @@ pub fn destroy(
     Ok(done)
 }
 
-/// The providers of `generate oauth` share the controller and the table the first one made.
-fn needed_by_another(
-    generator: &str,
+/// Every record but the one being undone, and whether it was changed.
+type Others = [(PathBuf, Record, bool)];
+
+/// Lets whichever run still needs `file` take it along when it is undone.
+fn hand_over(others: &mut Others, file: &str, users: &[String], give: impl Fn(&mut Record)) {
+    let heir = others.iter_mut().find(|(_, other, _)| {
+        other.changed.contains_key(file)
+            || users.iter().any(|user| other.created.contains_key(user))
+    });
+    if let Some((_, other, touched)) = heir {
+        give(other);
+        *touched = true;
+    }
+}
+
+/// Deletes a file that every run shares when nothing is left in it.
+fn settle(
+    file: &String,
     record: &Record,
-    others: &[(PathBuf, Record, bool)],
-) -> Option<DestroyError> {
+    files: &BTreeMap<String, String>,
+    others: &mut Others,
+    done: &mut Destroyed,
+    writes: &mut BTreeMap<String, String>,
+) {
+    let Some(skeleton) = record.shared.get(file) else {
+        return;
+    };
+    let Some(now) = writes.get(file).or_else(|| files.get(file)) else {
+        return;
+    };
+    let users = users_of(file, files, &done.deleted);
+    if digest(now) == *skeleton && users.is_empty() {
+        writes.remove(file);
+        done.restored.retain(|restored| restored != file);
+        done.deleted.push(file.clone());
+    } else {
+        hand_over(others, file, &users, |heir| {
+            heir.shared.insert(file.clone(), skeleton.clone());
+        });
+    }
+}
+
+/// The providers of `generate oauth` share the controller and the table the first one made.
+fn needed_by_another(generator: &str, record: &Record, others: &Others) -> Option<DestroyError> {
     const CONTROLLER: &str = "src/controllers/oauth.rs";
     if generator != "oauth" || !record.created.contains_key(CONTROLLER) {
         return None;
