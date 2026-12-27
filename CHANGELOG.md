@@ -348,6 +348,7 @@ These work in 2.x and are removed in 3.0:
 - A request's log line longer than 8 KB no longer stays in memory for each thread that wrote one.
 - A request that queues more than 200 jobs names the first 200 in its log line and counts the rest: `jobs_left_out` in JSON, `.. 800 more jobs` in the Rails format.
 - A job waiting in `BackgroundAsync` mode and a `loco_rs::spawn` task take less memory.
+- SQLite: a statement waits for the write lock one `lock_timeout` in all, its turn among the app's own writers included. Writers that wait no longer keep reads out when they have every connection of the pool.
 - SQLite no longer counts the memory it uses, so queries on several threads do not wait for the count's lock. `PRAGMA soft_heap_limit`, `PRAGMA hard_heap_limit` and `sqlite3_memory_used()` have no effect; limit memory with `cache_size`.
 - `start` lets go of the context it sets up the logger with before the server makes its own. It used to keep both, so a server held a second connection pool, with an open connection per database, for as long as it ran.
 - `loco-rs` is two crates: the framework is `loco-core`, which `loco-rs` re-exports whole, and `loco-rs` adds `loco_rs::testing`. `cargo test` after `cargo build` no longer compiles the framework a second time. Depend on `loco-rs` as before; every path, feature and log target keeps its name. An app that sets `[profile.dev.package.loco-rs]` needs the same lines for `loco-core`, as `loco new` writes them.

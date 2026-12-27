@@ -7,9 +7,13 @@
 //!
 //! A writer may hold a pooled connection while it waits here, so nobody may wait for a pooled
 //! connection while it is their turn.
+//!
+//! What a statement waited here, or for a connection that writers in the queue have, is taken off the
+//! time SQLite may wait for it: in all it waits one `lock_timeout`.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
@@ -42,6 +46,24 @@ impl Drop for Turn {
 pub struct WriteQueue {
     gate: Arc<Semaphore>,
     limit: Duration,
+    /// How many writers wait here with a connection of this pool.
+    seated: Arc<AtomicUsize>,
+}
+
+/// One writer that waits with a connection.
+struct Seat<'a>(&'a AtomicUsize);
+
+impl<'a> Seat<'a> {
+    fn take(seated: &'a AtomicUsize) -> Self {
+        seated.fetch_add(1, Ordering::Relaxed);
+        Self(seated)
+    }
+}
+
+impl Drop for Seat<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
 }
 
 impl WriteQueue {
@@ -61,31 +83,53 @@ impl WriteQueue {
             gate
         });
         drop(files);
-        Self { gate, limit }
+        Self {
+            gate,
+            limit,
+            seated: Arc::default(),
+        }
     }
 
-    /// Wait for a turn.
+    /// Whether writers wait here with a connection of this pool.
+    pub(super) fn is_seated(&self) -> bool {
+        self.seated.load(Ordering::Relaxed) > 0
+    }
+
+    pub(super) const fn limit(&self) -> Duration {
+        self.limit
+    }
+
+    /// How long SQLite may still wait for the lock, for a statement that `waited` before. `None`: as
+    /// long as ever, after a wait too short to matter.
+    pub(super) fn left(&self, waited: Duration) -> Option<Duration> {
+        (waited > self.limit / 10).then(|| self.limit.saturating_sub(waited))
+    }
+
+    /// Wait for a turn, and add the time to `waited`. `seated`: the caller has a connection of the
+    /// pool.
     ///
     /// # Errors
-    /// The database stayed locked for the whole `lock_timeout`.
-    pub(super) async fn turn(&self) -> Result<Turn> {
+    /// The database stayed locked for the whole `lock_timeout`, less what the statement `waited`
+    /// before.
+    pub(super) async fn turn(&self, waited: &mut Duration, seated: bool) -> Result<Turn> {
         // Free only when nobody waits: a permit let go is handed to the first in the queue.
         if let Ok(permit) = Arc::clone(&self.gate).try_acquire_owned() {
             return Ok(Turn::new(permit));
         }
         // On the heap: a statement that does not wait should not carry the room for it.
-        Box::pin(self.wait()).await
+        Box::pin(self.wait(waited, seated)).await
     }
 
-    async fn wait(&self) -> Result<Turn> {
+    async fn wait(&self, waited: &mut Duration, seated: bool) -> Result<Turn> {
+        let _seat = seated.then(|| Seat::take(&self.seated));
         let started = Instant::now();
-        let permit = tokio::time::timeout(self.limit, Arc::clone(&self.gate).acquire_owned()).await;
+        let left = self.limit.saturating_sub(*waited);
+        let permit = tokio::time::timeout(left, Arc::clone(&self.gate).acquire_owned()).await;
+        *waited += started.elapsed();
         match permit {
             Ok(Ok(permit)) => Ok(Turn::new(permit)),
             _ => Err(Error::StatementTimeout {
-                by: TimeoutSource::DatabaseLocked {
-                    waited: started.elapsed(),
-                },
+                by: TimeoutSource::DatabaseLocked { waited: *waited },
             }),
         }
     }
@@ -252,6 +296,8 @@ enum Place {
 pub struct Writer {
     queue: Option<WriteQueue>,
     place: Place,
+    /// What the `BEGIN` to come waited for this connection while writers in the queue had them all.
+    waited: Duration,
 }
 
 /// What [`Writer::join`] found out about a statement, for [`Writer::ran`].
@@ -263,14 +309,24 @@ pub(super) struct Joined {
     turn: Option<Turn>,
     begins: bool,
     ends: bool,
+    /// See [`WriteQueue::left`].
+    pub(super) left: Option<Duration>,
 }
 
 impl Writer {
-    pub(super) const fn new(queue: Option<WriteQueue>) -> Self {
+    pub(super) const fn new(queue: Option<WriteQueue>, waited: Duration) -> Self {
         Self {
             queue,
             place: Place::Outside,
+            waited,
         }
+    }
+
+    /// How long a statement waits for the lock in all.
+    pub(super) fn limit(&self) -> Duration {
+        self.queue
+            .as_ref()
+            .map_or(Duration::ZERO, WriteQueue::limit)
     }
 
     /// Before `sql` runs on the connection: wait for a turn if it needs one.
@@ -286,14 +342,20 @@ impl Writer {
             self.place = Place::Apart;
             return Ok(joined);
         }
+        let mut waited = Duration::ZERO;
         match (effect(sql), &self.place) {
-            (Effect::Writes, Place::Outside) => joined.turn = Some(queue.turn().await?),
-            (Effect::Writes, Place::Fresh) => self.place = Place::Turn(queue.turn().await?),
+            (Effect::Writes, Place::Outside) => {
+                joined.turn = Some(queue.turn(&mut waited, true).await?);
+            }
+            (Effect::Writes, Place::Fresh) => {
+                self.place = Place::Turn(queue.turn(&mut waited, true).await?);
+            }
             (Effect::Reads, Place::Fresh) | (Effect::Unknown, Place::Fresh | Place::Outside) => {
                 self.place = Place::Apart;
             }
             (Effect::BeginsWriting, Place::Outside) => {
-                self.place = Place::Turn(queue.turn().await?);
+                waited = std::mem::take(&mut self.waited);
+                self.place = Place::Turn(queue.turn(&mut waited, true).await?);
                 joined.begins = true;
             }
             (Effect::Begins, Place::Outside) => {
@@ -308,6 +370,7 @@ impl Writer {
             }
             _ => {}
         }
+        joined.left = queue.left(waited);
         Ok(joined)
     }
 
@@ -362,6 +425,7 @@ mod tests {
     async fn a_connection_keeps_its_turn_for_a_transaction_that_writes() {
         let queue = WriteQueue {
             gate: Arc::new(Semaphore::new(1)),
+            seated: Arc::default(),
             limit: Duration::from_millis(20),
         };
         let free = || queue.gate.available_permits() == 1;
@@ -390,7 +454,7 @@ mod tests {
             assert_eq!(run(&mut w, "INSERT INTO t", true).await, (false, false));
             run(&mut w, "COMMIT", true).await;
         }
-        let turn = queue.turn().await.unwrap();
+        let turn = queue.turn(&mut Duration::ZERO, false).await.unwrap();
         let started = Instant::now();
         run(&mut w, "PRAGMA busy_timeout = 90", true).await;
         assert!(w.join("INSERT INTO t").await.is_err());
