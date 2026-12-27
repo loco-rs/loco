@@ -209,7 +209,7 @@ impl<M: Model> Built<M> {
     }
 
     /// The value the unsaved row reads for the column, as Rails reads an attribute of a record
-    /// from `new`: the value the shape sets, else, for a `NOT NULL` column the database
+    /// from `new`: the value the shape sets, else the kind a single-table-inheritance model writes, else, for a `NOT NULL` column the database
     /// defaults (`#[column(default)]`), the zero of its type (`0`, `0.0`, `false`, `""`); else
     /// `None`. The schema's literal default is not carried, so a non-zero default reads `None`
     /// here until the row is inserted.
@@ -220,6 +220,11 @@ impl<M: Model> Built<M> {
         }
         if self.values.iter().any(|(name, _)| *name == C::NAME) {
             return None;
+        }
+        if let Some((column, kind)) = M::__sti_create_default().or_else(M::__sti_default)
+            && column == C::NAME
+        {
+            return <C::Type as SqlType>::from_bind(&kind);
         }
         let info = M::COLUMNS.iter().find(|c| c.name == C::NAME)?;
         if info.nullable || !info.has_default {
