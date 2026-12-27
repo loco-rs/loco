@@ -19,6 +19,7 @@ mod blank;
 mod bool_enum;
 mod cached;
 mod catalog;
+mod copied;
 mod counted;
 mod events;
 mod family;
@@ -46,6 +47,7 @@ mod sized;
 mod strict;
 mod taken_off;
 mod text;
+mod typed;
 mod unlinked;
 mod wire;
 

@@ -70,10 +70,14 @@ where
 
 impl<T> SqlType for SerializedBlob<T>
 where
-    T: Serialize + DeserializeOwned + Default + Clone + Send + Sync + 'static,
+    T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
 {
     const LOGICAL: LogicalType = LogicalType::Bytes;
+    /// The empty value is written as NULL, as for [`Serialized`].
     fn to_bind(&self) -> Bind {
+        if self.0 == T::default() {
+            return Bind::Null(LogicalType::Bytes);
+        }
         match crate::json_document::text_of(&self.0) {
             Ok(text) => Bind::Bytes(text.into_bytes()),
             Err(message) => Bind::Unencodable(message),
@@ -91,6 +95,7 @@ where
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
+            Bind::Null(_) => Some(Self(T::default())),
             Bind::Bytes(bytes) => serde_json::from_slice(bytes).ok().map(Self),
             _ => None,
         }

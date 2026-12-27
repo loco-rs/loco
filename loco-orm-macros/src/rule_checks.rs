@@ -119,6 +119,27 @@ pub fn length(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
             "`length` needs a bound: `within`, `minimum`, `maximum` or `is`",
         ));
     }
+    for (text, bounded, name) in [
+        (&too_short, min.is_some() || within.is_some(), "too_short"),
+        (&too_long, max.is_some() || within.is_some(), "too_long"),
+        (&wrong_length, is.is_some(), "wrong_length"),
+    ] {
+        if text.is_none() {
+            continue;
+        }
+        if given.message.is_some() {
+            return Err(Error::new(
+                list.span(),
+                format!("`{name}` is not used beside `message`, which speaks for every failure"),
+            ));
+        }
+        if !bounded {
+            return Err(Error::new(
+                list.span(),
+                format!("`{name}` is the text of a bound this rule does not have"),
+            ));
+        }
+    }
     let null_fits_maximum = cx.shared.allow_nil.is_none() && cx.shared.allow_blank.is_none();
     let is = is.unwrap_or_else(|| none.clone());
     let min = min.unwrap_or_else(|| none.clone());

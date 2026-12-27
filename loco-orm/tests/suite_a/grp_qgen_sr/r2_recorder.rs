@@ -193,7 +193,7 @@ fn timestamps_sql() {
         plan(add, Dialect::Postgres),
         // One statement, as Rails' bulk `add_timestamps`.
         [
-            r#"ALTER TABLE "comments" ADD COLUMN "created_at" timestamp(6) with time zone, ADD COLUMN "updated_at" timestamp(6) with time zone"#,
+            r#"ALTER TABLE "comments" ADD COLUMN "created_at" timestamp(6), ADD COLUMN "updated_at" timestamp(6)"#,
         ]
     );
     assert_eq!(
@@ -209,7 +209,7 @@ fn timestamps_record_one_operation() {
         panic!("{ops:?}");
     };
     assert_eq!(spec.table, "comments");
-    assert_eq!(spec.created_at.ty, ColumnType::Timestamp);
+    assert_eq!(spec.created_at.ty, ColumnType::DateTime);
     assert!(!spec.created_at.null && !spec.updated_at.null);
     let ops = reverted(|s| {
         s.remove_timestamps_with("comments", |c| {

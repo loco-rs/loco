@@ -263,7 +263,7 @@ pub async fn rating(vendor: &Vendor, db: &Db) -> Result<Option<i32>> {
 A relation over a join table that has no model of its own is built:
 `#[has_and_belongs_to_many(courses: Course, join_table = "courses_students")]` on both
 sides. `push`, `delete`, `replace` and `set_ids` on `student.assoc(Student::courses)` write the join
-rows, and destroying a record deletes its own ([associations-loading, section 43](associations-loading.md#43-association-scopes-many-to-many-dependent-through-nested-through), `tests/suite_a/grp_qgen_sr/s1_features.rs`).
+rows, and destroying a record deletes its own ([associations-loading, section 43](associations-loading.md#43-association-scopes-many-to-many-dependent-through-nested-through)).
 
 ```rust
 # fn main() {}
@@ -625,12 +625,12 @@ let named: Vec<(String, String)> = Employee::query()
 ## 5. Single table inheritance
 
 One table mapped to several models, chosen by the discriminator column, is built
-([models-and-types, section 53](models-and-types.md#53-single-table-inheritance), `tests/suite_d/grp_st_w4/t2_features.rs`). The class names Rails stores in `type` are a closed
+([models-and-types, section 53](models-and-types.md#53-single-table-inheritance)). The class names Rails stores in `type` are a closed
 `#[db_enum]`; each subtype is a model over the same table that names its kinds, so its every
 query adds `WHERE kind IN (..)` and its create writes its own kind. A `#[sti_enum]` says what a
 base row is.
 
-One table, a discriminator column, and a closed Rust family (corpus app `museum`). Rails'
+One table, a discriminator column, and a closed Rust family. Rails'
 `inheritance_column` is a `#[db_enum]` whose `#[stored("..")]` names are the class names. The base model
 declares `sti(column = kind)` and holds every column; each subtype is its own model over the same table with
 `sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
@@ -669,7 +669,7 @@ pub struct Painting {
 
 ## 6. Delegated types
 
-Built as a declaration of its own ([models-and-types, section 128](models-and-types.md#128-delegated-types-typed-events-and-what-rails-reads-from-strings), `tests/suite_f/grp_d1838_dy/dt_features.rs`):
+Built as a declaration of its own ([models-and-types, section 128](models-and-types.md#128-delegated-types-typed-events-and-what-rails-reads-from-strings)):
 `#[delegated_type(entryable(Message, Comment))]` on an `Entry` whose
 `#[polymorphic(Message, Comment)] pub entryable` field is the polymorphic reference of [section 4.1](#41-polymorphic-relations).
 It adds `entry.is_message()`, `Entry::messages()`, `entry.message_id()`,
@@ -767,7 +767,6 @@ the loaded row's type, and a macro cannot read the other model. Only an inverse 
 row is filled, and it is filled with the row's own owner: when the query returns rows of another one
 (`author.related(Author::books).unscope(Clause::Where)`), their owners are read with one more statement, and a row
 without an owner holds none. A polymorphic inverse (`as = subject`) is filled too: a note loaded through its author reads `note.subject()` from the author, with no statement.
-Corpus app `inverses`.
 
 ```rust
 # fn main() {}
@@ -905,8 +904,6 @@ Every option is checked by the compiler: it expands to a reference to the named
 field or relation, so a typo is a compile error at the attribute.
 
 ### 8.2 Counter caches, `touch`, `dependent` — and transactions
-
-`tests/suite_b/grp_a1_au/a1_features.rs` runs these options.
 
 ```rust
 use loco_orm::prelude::*;

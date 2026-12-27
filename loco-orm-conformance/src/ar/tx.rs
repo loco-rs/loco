@@ -85,7 +85,6 @@ fn run(list: &[(Option<i64>, Act)], id: i64, log: &mut Vec<i64>) -> Result<()> {
 #[has_many(replies: TxReply, foreign_key = parent_id)]
 pub struct TxTopic {
     pub id: Id<TxTopic>,
-    #[column(max_len = 250)]
     pub title: Option<String>,
     pub author_name: Option<String>,
     pub author_email_address: Option<String>,
@@ -188,7 +187,6 @@ pub fn take_events() -> Vec<&'static str> {
 #[model(table_name = "topics", callbacks)]
 pub struct TxReply {
     pub id: Id<TxReply>,
-    #[column(max_len = 250)]
     pub title: Option<String>,
     pub author_name: Option<String>,
     pub author_email_address: Option<String>,
@@ -262,7 +260,6 @@ pub fn take_history() -> Vec<String> {
 #[model(table_name = "topics", callbacks)]
 pub struct TopicWithTitleHistory {
     pub id: Id<TopicWithTitleHistory>,
-    #[column(max_len = 250)]
     pub title: Option<String>,
     pub author_name: Option<String>,
     pub author_email_address: Option<String>,

@@ -11,7 +11,6 @@ use loco_orm::LikePattern;
 #[model(table_name = "users")]
 pub struct User {
     pub id: Id<User>,
-    #[column(max_len = 255)]
     pub name: Option<String>,
     #[column(name = "bool")]
     pub bool_: Option<bool>,
@@ -20,12 +19,9 @@ pub struct User {
     pub karma: Option<i64>,
     #[column(decimal(10, 2))]
     pub income: Option<Decimal>,
-    #[column(max_len = 255)]
     pub first_name: Option<String>,
-    #[column(max_len = 255)]
     pub last_name: Option<String>,
     pub age: Option<i64>,
-    #[column(max_len = 255)]
     pub nickname: Option<String>,
     pub active: Option<bool>,
 }

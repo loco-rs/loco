@@ -281,9 +281,9 @@ use loco_orm::prelude::*;
 #[model(table_name = "CUSTMAST")]
 pub struct LegacyCustomer {
     #[primary_key]
-    #[column(name = "CUSTNO", char(8))]
+    #[column(name = "CUSTNO")]
     pub number: String,
-    #[column(name = "CUST NAME", max_len = 40)]
+    #[column(name = "CUST NAME")]
     pub name: String,
     #[column(name = "order")]
     pub sort_order: i32,
@@ -485,9 +485,7 @@ let n: u64 = Book::filter(Book::views.lt(10))
 # Ok(()) }
 ```
 
-`.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. On SQLite and PostgreSQL
-`tests/suite_c/grp_m2_q5/p1_features.rs` checks `.no_touch()` and `tests/suite_c/grp_m2_q5/no_touch_expr.rs`
-that `update_all` leaves the stamp.
+`.no_touch()` on a one-row `update` is Rails' `save(touch: false)`.
 
 `change()` borrows the record (the changeset keeps its own copy), so the old values stay
 readable in the same expression, `book.change().set(Book::year_published, book.year_published + 1)`, and
@@ -605,11 +603,11 @@ Read the row again and retry, or give up; nothing is retried for you. The field 
 setter on a changeset. `update_all` moves the version up by one, as Rails' hash form
 does, whatever the SET (`.set(Counter::hits, Counter::hits + 1)` is a column expression). Call
 `.keep_version()` on the changeset to leave it where it is, which is what Rails'
-string form (`update_all("hits = hits + 1")`) does (see `tests/suite_i/grp_aw_correlate/cm_update_all_expr.rs`).
+string form (`update_all("hits = hits + 1")`) does.
 
 The lock field can be an `Option<i32>` over a nullable column with no default; a NULL
 counts as 0 and the first update leaves 1. `create` writes 0, as Rails does. The field holds what
-the row holds, so a row stored with NULL reads `None` where Rails' `lock_version` answers 0 (see `tests/suite_d/grp_st_w4/w2c_locking.rs`):
+the row holds, so a row stored with NULL reads `None` where Rails' `lock_version` answers 0:
 
 ```rust
 # use loco_orm::prelude::*;
@@ -631,7 +629,7 @@ pub struct Gadget {
 `#[belongs_to(post: Post, touch)]` moves the parent's `updated_at` whenever a comment is
 created, changed or deleted (Rails `belongs_to :post, touch: true`). The comment's write
 becomes more than one statement, so it needs a transaction or the pool, which opens one for
-it; a `Connection` is refused at compile time (see `tests/suite_d/grp_st_w4/w2c_touch.rs`):
+it; a `Connection` is refused at compile time:
 
 ```rust
 # use loco_orm::prelude::*;
@@ -1535,11 +1533,6 @@ The Rails sections of the multiple-databases guide, in this order:
   reads over several, keep a `Vec<Db>` and pick one per request; a single `Db` does not
   balance, and does not retry a read on the primary when the replica fails.
 
-`loco-orm/tests/suite_h/grp_e3_filter/features_multiple_databases.rs` and `features_read_replicas.rs` run
-this page on SQLite and PostgreSQL: two databases hold the same model and neither sees
-the other's rows or transactions, and a replica reads its own database while writes go
-to the primary.
-
 ## 15. JSON columns
 
 A `Json<T>` field is a JSON document with a Rust type: a `json` or `jsonb` column on PostgreSQL
@@ -1592,8 +1585,7 @@ assert_eq!(account.preferences.0.theme, "light");
 A stored document that no longer fits `T` is `Error::Decode`, not a default.
 PostgreSQL can also filter by containment, `Account::preferences.contains(Json(doc))`
 ([pg-types, section 35](pg-types.md#35-json-containment-postgresql) of the querying guide); on SQLite that is `Error::Unsupported` before any statement
-is sent. `loco-orm/tests/suite_h/grp_e3_filter/features_json_columns.rs` runs this page on both databases,
-including a document with Unicode, a nested value and a `None` inside it.
+is sent.
 
 ## 16. UUID keys
 
@@ -1643,9 +1635,7 @@ assert_eq!((owner.id, pets.len(), found.id), (ann.id, 1, ann.id));
 
 On PostgreSQL the column is `uuid`; on SQLite it is the 36-character text form, and a
 stored value that is not a UUID is `Error::Decode`. A migration declares the key with
-`t.uuid_id()` ([migrations, section 3.2](migrations.md#32-primary-keys-and-composite-primary-keys)) and the reference with `t.references(..)` and `.uuid()`. `loco-orm/tests/suite_h/grp_e3_filter/features_uuid_keys.rs`
-runs this page on both databases, and on PostgreSQL also a table whose key comes from
-the column default.
+`t.uuid_id()` ([migrations, section 3.2](migrations.md#32-primary-keys-and-composite-primary-keys)) and the reference with `t.references(..)` and `.uuid()`.
 
 ## 17. Pagination
 
@@ -1686,8 +1676,7 @@ assert_eq!((page.page, page.total_items, page.items.len()), (2, 0, 0));    // pa
 Pages start at 1: page 0 is page 1 and a page size of 0 is 1 (kaminari's rule), so a
 query string from a client is never an error. A page past the end has no rows and still
 reports the total. Without an `order`, the page is ordered by the key, so the pages
-do not overlap. `loco-orm/tests/suite_h/grp_e3_filter/features_pagination.rs` runs this page on both
-databases.
+do not overlap.
 
 ## 18. Validations, section by section
 
@@ -1741,8 +1730,6 @@ impl Callbacks for Event {
     }
 }
 ```
-
-`loco-orm/tests/suite_h/grp_e3_filter/features_validations.rs` runs this model against both databases.
 
 ### 18.1 Overview: why, when, skipping, checking, inspecting
 
@@ -2187,8 +2174,7 @@ Rails' *composite key parameters* and *forms* belong to the controller and the v
 Loco handler deserializes the two numbers of its path (`/orders/{order_id}/lines/{line_no}`)
 into a tuple and calls `find`. *Fixtures* with composite keys are not a thing here: a test inserts its rows with the typed
 create shapes (`OrderLine::new().set(OrderLine::order_id, 7).set(OrderLine::line_no, 1).set(OrderLine::sku, ..).create().on(db)`), whose key
-components are plain required columns. `loco-orm/tests/suite_f/grp_d1838_dy/d187_features.rs` runs the key calls
-on both databases.
+components are plain required columns.
 
 ## 21. Database tasks, executor events and raw results
 

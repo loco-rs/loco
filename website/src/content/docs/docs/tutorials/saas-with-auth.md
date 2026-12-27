@@ -28,7 +28,7 @@ Choosing a database is what turns on authentication. `--assets none` gives a JSO
 | `POST` | `/api/passwords` | mail a reset link |
 | `PATCH`, `PUT` | `/api/passwords/{token}` | set the new password |
 
-`/up`, `/_ping`, `/_health` and `/_readiness` are Loco's monitoring endpoints.
+It also lists `/`, a small JSON answer in `src/controllers/home.rs`, and the routes Loco adds: the monitoring endpoints `/up`, `/_ping`, `/_health` and `/_readiness`, and the jobs page at `/_loco/jobs`.
 
 ## 2. Create a user and start the app
 
@@ -50,7 +50,7 @@ $ curl --location 'localhost:5150/api/session' \
 
 ```json
 {
-  "token": "eyJhbGciOiJIUzUxMiJ9...",
+  "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9...",
   "user": { "id": 1, "email": "user@loco.rs" }
 }
 ```
@@ -58,6 +58,8 @@ $ curl --location 'localhost:5150/api/session' \
 A wrong password is `401`, and after 10 tries in 3 minutes the answer is `429`. The token is a JWT that names a row in the `sessions` table.
 
 ## 4. Call a protected endpoint
+
+Put the token from the answer above in place of `TOKEN`:
 
 ```sh
 $ curl --location 'localhost:5150/api/session' \
@@ -85,7 +87,7 @@ $ cargo loco db migrate
 
 It is protected already: `src/routes.rs` has `routes.layer(RequireAuthentication)`, which closes every route that is not in `routes.allow_unauthenticated(..)`. The handlers in `src/controllers/notes.rs` need no auth code.
 
-Restart the app and try both cases:
+Restart the app and try both cases. If you signed out in step 4, sign in again for a new token:
 
 ```sh
 # no token: rejected before the handler runs

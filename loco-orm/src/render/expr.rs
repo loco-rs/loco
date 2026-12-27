@@ -1493,6 +1493,7 @@ const fn extract_field(part: DatePart) -> &'static str {
         DatePart::DayOfWeek => "DOW",
         DatePart::DayOfYear => "DOY",
         DatePart::Epoch => "EPOCH",
+        #[allow(deprecated, reason = "it still renders, as Arel's does")]
         DatePart::Date => "DATE",
     }
 }
@@ -1506,6 +1507,7 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
     if D::DIALECT == Dialect::Sqlite {
         // SQLite has no EXTRACT: read the field with `strftime`. The text is the integer
         // field, so cast it; `Date` is the calendar date itself.
+        #[allow(deprecated, reason = "it still renders, as Arel's does")]
         if part == DatePart::Date {
             out.push("date(");
             expr::<D, S>(arg, out)?;
