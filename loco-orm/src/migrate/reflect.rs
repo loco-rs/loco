@@ -2530,6 +2530,11 @@ struct SqliteTableText {
     foreign: Vec<(Vec<String>, Option<String>, bool, bool)>,
 }
 
+/// The checks of a table's own SQL, without those that only spell a column's type.
+pub(super) fn sqlite_checks(sql: &str, table: &str) -> Vec<DbCheck> {
+    sqlite_table_text(sql, table).checks
+}
+
 fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {
     let sql = &strip_comments(sql);
     let mut out = SqliteTableText {
