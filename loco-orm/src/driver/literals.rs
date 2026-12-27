@@ -109,7 +109,7 @@ pub fn without_literals(sql: &str, dialect: Option<Dialect>) -> Cow<'_, str> {
     let mut scan = Scan::of(sql, dialect);
     if let Some(at) = scan.torn_at {
         let mut shown = without_literals(&sql[..at], dialect).into_owned();
-        shown.push_str(&format!("'{MASK}'"));
+        shown.extend(["'", MASK, "'"]);
         return Cow::Owned(shown);
     }
     if scan.copied == 0 {
