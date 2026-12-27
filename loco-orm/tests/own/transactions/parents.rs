@@ -280,3 +280,52 @@ async fn skipping_validation_still_checks_a_new_child() {
         assert_eq!(count(&db, "pr_notes").await, 2);
     }
 }
+
+/// A touch waits for the end of the transaction. A savepoint that touches or deletes the same parent and is rolled back
+/// leaves it waiting.
+#[tokio::test]
+async fn a_rolled_back_savepoint_leaves_the_touch_of_the_transaction() {
+    for db in worlds("own_pr_savepoint").await {
+        for inner in ["touch", "delete", "nested"] {
+            run(&db, "UPDATE pr_tops SET lock_version = 0").await;
+            let tx = db.begin().await.unwrap();
+            let mid = || {
+                Mid::new()
+                    .set(Mid::top_id, Id::new(1))
+                    .set(Mid::lows_count, 0)
+            };
+            mid().create().on(&tx).await.unwrap();
+            let savepoint = tx.begin_savepoint().await.unwrap();
+            match inner {
+                "touch" => drop(mid().create().on(&savepoint).await.unwrap()),
+                "delete" => Top::find(1)
+                    .on(&savepoint)
+                    .await
+                    .unwrap()
+                    .destroy()
+                    .on(&savepoint)
+                    .await
+                    .unwrap(),
+                _ => {
+                    let deeper = savepoint.begin_savepoint().await.unwrap();
+                    mid().create().on(&deeper).await.unwrap();
+                    deeper.commit().await.unwrap();
+                }
+            }
+            savepoint.rollback().await.unwrap();
+            tx.commit().await.unwrap();
+            assert_eq!(state(&db).await.0, 1, "{inner}");
+        }
+        // Nothing waits after a savepoint that made the only touch.
+        run(&db, "UPDATE pr_tops SET lock_version = 0").await;
+        let tx = db.begin().await.unwrap();
+        let savepoint = tx.begin_savepoint().await.unwrap();
+        let mid = Mid::new()
+            .set(Mid::top_id, Id::new(1))
+            .set(Mid::lows_count, 0);
+        mid.create().on(&savepoint).await.unwrap();
+        savepoint.rollback().await.unwrap();
+        tx.commit().await.unwrap();
+        assert_eq!(state(&db).await.0, 0);
+    }
+}

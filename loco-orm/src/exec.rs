@@ -3345,6 +3345,7 @@ impl Db {
                 blocks: StdMutex::new(Blocks::default()),
                 pending: StdMutex::new(Vec::new()),
                 later: StdMutex::new(Vec::new()),
+                later_taken: StdMutex::new(Vec::new()),
                 later_seq: AtomicU64::new(0),
                 fixture: AtomicBool::new(false),
                 joinable: options.is_joinable(),
@@ -4945,6 +4946,9 @@ pub(crate) struct TxCore {
     pending: StdMutex<Vec<String>>,
     /// `touch_later`: the `UPDATE`s queued by record, sent once just before the commit.
     later: StdMutex<Vec<Later>>,
+    /// The updates taken back from the queue, each with the number of the taking: a savepoint that is rolled back
+    /// puts back what it took and did not queue itself.
+    later_taken: StdMutex<Vec<(u64, Later)>>,
     /// The sequence number the next queued touch takes; a savepoint remembers it when it opens.
     later_seq: AtomicU64,
     /// A test harness's transaction (Rails' non-joinable fixture transaction): a savepoint opened
@@ -5244,23 +5248,26 @@ impl TxCore {
     }
 
     fn take_later(&self, key: &str) -> Option<Vec<&'static str>> {
-        let mut later = lock(&self.later);
+        let taken: Vec<_> = {
+            let mut later = lock(&self.later);
+            let (taken, kept) = std::mem::take(&mut *later)
+                .into_iter()
+                .partition(|queued| queued.key == key);
+            *later = kept;
+            taken
+        };
+        if taken.is_empty() {
+            return None;
+        }
         let mut columns: Vec<&'static str> = Vec::new();
-        let mut found = false;
-        later.retain(|queued| {
-            if queued.key != key {
-                return true;
+        for c in taken.iter().flat_map(|queued| &queued.columns) {
+            if !columns.contains(c) {
+                columns.push(c);
             }
-            found = true;
-            for c in &queued.columns {
-                if !columns.contains(c) {
-                    columns.push(c);
-                }
-            }
-            false
-        });
-        drop(later);
-        found.then_some(columns)
+        }
+        let at = self.later_seq.fetch_add(1, Ordering::Relaxed);
+        lock(&self.later_taken).extend(taken.into_iter().map(|queued| (at, queued)));
+        Some(columns)
     }
 
     /// Send what a savepoint's block queued with `touch_later`, once the block ends well.
@@ -5279,9 +5286,16 @@ impl TxCore {
         Ok(())
     }
 
-    /// Drop what a rolled-back savepoint's block queued.
+    /// Drop what a rolled-back savepoint's block queued, and queue again what it took.
     fn drop_later(&self, from: u64) {
-        lock(&self.later).retain(|queued| queued.seq < from);
+        let (back, taken): (Vec<_>, Vec<_>) = std::mem::take(&mut *lock(&self.later_taken))
+            .into_iter()
+            .partition(|(at, _)| *at >= from);
+        *lock(&self.later_taken) = taken;
+        let mut later = lock(&self.later);
+        later.extend(back.into_iter().map(|(_, queued)| queued));
+        later.retain(|queued| queued.seq < from);
+        later.sort_by_key(|queued| queued.seq);
     }
 
     /// Run the SQL queued by abandoned savepoints. An entry leaves the queue only
