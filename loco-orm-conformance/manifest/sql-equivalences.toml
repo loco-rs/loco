@@ -26,6 +26,10 @@
 # Every entry is run on real rows by `tools/equiv_replay.py`, which must find the same result on both
 # sides (D3946). A text that cannot run, or gives another result, is not an equivalence: the port
 # writes Rails' statement (`bare_select()` for Arel's `SELECT FROM`) or is a `known_gap`.
+# `runs_with`: some of Arel's texts cannot run as they are, on either side: `SELECT FROM "users" LIMIT ..` has no list for
+# SQLite, `omg(*)` names no function. The two texts differ only as `reason` says; to compare what they answer the script
+# puts the same stand-in in both, or changes a column for both. The entry lists each one with its database, and the script
+# fails on one that is missing or not needed. An entry without `runs_with` runs word for word.
 # `rails` and `loco` are compared after normalisation; dialect is sqlite | postgres | all.
 
 [[equivalent]]
@@ -706,6 +710,7 @@ test = "arel__nodes__filter__test_filter_over_should_reference_the_window_defini
 key = "L29"
 dialect = "sqlite"
 reason = "bind-vs-literal"
+runs_with = ["sqlite: users has no column year"]
 rails = "COUNT ( \"users\" . \"id\" ) FILTER ( WHERE \"users\" . \"income\" >= 40000 ) OVER ( PARTITION BY \"users\" . \"year\" )"
 loco = "SELECT COUNT ( \"users\" . \"id\" ) FILTER ( WHERE \"users\" . \"income\" >= ? ) OVER ( PARTITION BY \"users\" . \"year\" ) FROM \"users\""
 
@@ -722,6 +727,7 @@ test = "arel__nodes__over__test_with_expression_should_use_definition_in_sub_exp
 key = "L46"
 dialect = "sqlite"
 reason = "explicit-asc"
+runs_with = ["sqlite: users has no column foo"]
 rails = "COUNT ( \"users\" . \"id\" ) OVER ( ORDER BY \"users\" . \"foo\" )"
 loco = "SELECT COUNT ( \"users\" . \"id\" ) OVER ( ORDER BY \"users\" . \"foo\" ASC ) FROM \"users\""
 
@@ -1138,6 +1144,7 @@ test = "arel__nodes__filter__test_filter_over_should_reference_the_window_defini
 key = "L29"
 dialect = "postgres"
 reason = "bind-vs-literal"
+runs_with = ["postgres: users has no column year"]
 rails = "COUNT ( \"users\" . \"id\" ) FILTER ( WHERE \"users\" . \"income\" >= 40000 ) OVER ( PARTITION BY \"users\" . \"year\" )"
 loco = "SELECT COUNT ( \"users\" . \"id\" ) FILTER ( WHERE \"users\" . \"income\" >= ? ) OVER ( PARTITION BY \"users\" . \"year\" ) FROM \"users\""
 
@@ -1154,6 +1161,7 @@ test = "arel__nodes__over__test_with_expression_should_use_definition_in_sub_exp
 key = "L46"
 dialect = "postgres"
 reason = "explicit-asc"
+runs_with = ["postgres: users has no column foo"]
 rails = "COUNT ( \"users\" . \"id\" ) OVER ( ORDER BY \"users\" . \"foo\" )"
 loco = "SELECT COUNT ( \"users\" . \"id\" ) OVER ( ORDER BY \"users\" . \"foo\" ASC ) FROM \"users\""
 
@@ -1789,6 +1797,7 @@ test = "arel__visitors__postgres__test_nodes_infixoperation_should_handle_contai
 key = "L15"
 dialect = "postgres"
 reason = "bind-vs-literal"
+runs_with = ["postgres: the arel schema has no array"]
 rails = "\"products\".\"metadata\" @> '{\"foo\":\"bar\"}'"
 loco = "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"metadata\" @> $1"
 
@@ -4418,6 +4427,7 @@ test = "associations__has_one_associations__test_association_enum_works_properly
 key = "L914"
 dialect = "sqlite"
 reason = "star-vs-columns"
+runs_with = ["sqlite: the join compares a string with a number"]
 rails = "SELECT \"authors\" . * FROM \"authors\" INNER JOIN \"books\" ON \"books\" . \"author_id\" = \"authors\" . \"id\" INNER JOIN \"subscriptions\" ON \"subscriptions\" . \"subscriber_id\" = \"books\" . \"id\" WHERE \"subscriptions\" . \"subscriber_id\" IS NOT NULL"
 loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" INNER JOIN \"books\" ON \"books\" . \"author_id\" = \"authors\" . \"id\" INNER JOIN \"subscriptions\" ON \"subscriptions\" . \"subscriber_id\" = \"books\" . \"id\" WHERE \"subscriptions\" . \"subscriber_id\" IS NOT NULL"
 
@@ -4426,6 +4436,7 @@ test = "associations__has_one_associations__test_association_enum_works_properly
 key = "L914"
 dialect = "postgres"
 reason = "star-vs-columns"
+runs_with = ["postgres: the join compares a string with a number"]
 rails = "SELECT \"authors\" . * FROM \"authors\" INNER JOIN \"books\" ON \"books\" . \"author_id\" = \"authors\" . \"id\" INNER JOIN \"subscriptions\" ON \"subscriptions\" . \"subscriber_id\" = \"books\" . \"id\" WHERE \"subscriptions\" . \"subscriber_id\" IS NOT NULL"
 loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" INNER JOIN \"books\" ON \"books\" . \"author_id\" = \"authors\" . \"id\" INNER JOIN \"subscriptions\" ON \"subscriptions\" . \"subscriber_id\" = \"books\" . \"id\" WHERE \"subscriptions\" . \"subscriber_id\" IS NOT NULL"
 
@@ -5524,6 +5535,7 @@ test = "arel__insert_manager__test_insert_inserts_time"
 key = "L106"
 dialect = "postgres"
 reason = "bind-vs-literal"
+runs_with = ["postgres: the arel schema has a DATE where the test compares times"]
 rails = "INSERT INTO \"users\" (\"created_at\") VALUES ('2026-12-02 17:01:52 +0000')"
 loco = 'INSERT INTO "users" ("created_at") VALUES (?)'
 
@@ -5532,6 +5544,10 @@ test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_datetime"
 key = "L18"
 dialect = "all"
 reason = "bind-vs-literal"
+runs_with = [
+  "sqlite: the arel schema has a DATE where the test compares times",
+  "postgres: the arel schema has a DATE where the test compares times",
+]
 rails = "\"users\".\"created_at\" = '2026-12-02 17:01:52'"
 loco = 'SELECT "users"."id" FROM "users" WHERE "users"."created_at" = ?'
 
@@ -6410,6 +6426,7 @@ test = "arel__select_manager__test_backwards_compatibility_from_should_support_a
 key = "L98"
 dialect = "sqlite"
 reason = "derived-alias-names+star-vs-columns+explicit-as"
+runs_with = ["sqlite: the derived table has no column lol"]
 rails = 'SELECT lol FROM (SELECT * FROM "users") AS omg'
 loco = 'SELECT "omg"."lol" FROM (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active" FROM "users") AS "omg"'
 
@@ -6418,6 +6435,7 @@ test = "arel__select_manager__test_backwards_compatibility_from_should_support_a
 key = "L98"
 dialect = "postgres"
 reason = "derived-alias-names+star-vs-columns+explicit-as"
+runs_with = ["postgres: the derived table has no column lol"]
 rails = 'SELECT lol FROM (SELECT * FROM "users") omg'
 loco = 'SELECT "omg"."lol" FROM (SELECT "users"."id", "users"."name", "users"."bool", "users"."created_at", "users"."karma", "users"."income", "users"."first_name", "users"."last_name", "users"."age", "users"."nickname", "users"."active" FROM "users") AS "omg"'
 
@@ -6826,6 +6844,7 @@ test = "arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation_
 key = "L663"
 dialect = "sqlite"
 reason = "bind-vs-literal"
+runs_with = ["sqlite: a select with no list is a syntax error on SQLite"]
 rails = 'SELECT FROM "users" INNER JOIN (SELECT "comments"."user_id" AS user_id, COUNT("comments"."user_id") AS count FROM "comments" GROUP BY "comments"."user_id") AS counts ON counts."user_id" = 10'
 loco = 'SELECT FROM "users" INNER JOIN (SELECT "comments"."user_id" AS "user_id", COUNT("comments"."user_id") AS "count" FROM "comments" GROUP BY "comments"."user_id") AS "counts" ON "counts"."user_id" = ?'
 
