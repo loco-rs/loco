@@ -2246,6 +2246,7 @@ async fn dispatch_common(
             if list {
                 let scheduler =
                     boot::scheduler(hooks, &app_context, config_path.as_ref(), name, tag)?;
+                scheduler.check_schedules().map_err(Error::from)?;
                 return Ok(Reply {
                     json: scheduler.to_json(),
                     text: scheduler.to_string(),

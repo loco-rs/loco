@@ -343,7 +343,6 @@ pub(crate) fn already_exists(db_uri: &str) -> String {
 }
 
 /// An error when the URI names a SQLite file that is not there: connecting would create it.
-#[cfg(any(test, feature = "cli"))]
 pub(crate) async fn refuse_missing_file(db_uri: &str) -> Result<()> {
     if db_uri.starts_with("sqlite:") && !Db::database_exists(db_uri).await? {
         return Err(Error::string(&format!(
