@@ -11,6 +11,7 @@ Reading:
 - When two relations read one table, a condition stays with the join it was written for. In Rails, a `where` on the table of a `left_joins` moves to the inner join of another relation added later.
 - Write `joins_sql` text before a `left_joins` of a table the text also names. The other way round, the database refuses the statement; Rails gives the relation an alias.
 - `limit` and `offset` on a `disable_joins` relation with an ordered link take a page of the ordered records. Rails applies `offset` before it orders them, and `limit` there answers an array.
+- `distinct` with `eager_load` on such a relation is an error on PostgreSQL. Rails orders the records after it has read them.
 - `merge` on a `disable_joins` relation cannot replace the condition that ties the records to their owner.
 - `find` on the base of a single-table family answers the base type, not the subtype.
 - A raw query through a subtype fails with `Error::Decode` when it returns a row of another type. Rails answers the record.
@@ -33,6 +34,7 @@ Counters, touches and lock versions:
 - A child does not carry its parent. `child.destroy()` moves the count of the parent and touches it, but not the parent's own `touch` parent; `post.assoc(Post::comments).destroy(&comment)`
   does all of it, with an `inverse_of`. Rails touches the grandparent when the parent happens to be loaded.
 - A parent with callbacks, or with a `touch` parent of its own, is touched by each write. Rails touches it once, at the commit, so its lock version moves less.
+- A child touches its parent also when the same transaction saved that parent through another record. Rails then forgets the touch.
 - Children taken out of a collection move every count they keep on its owner, also when the relation names no counter. Rails then leaves the count too high.
 - A child removed by `delete_all` counts down on its other parents too. Rails leaves those counts too high.
 - `counter_cache` with `active: false` on a column no `belongs_to` keeps is never moved. Rails lowers it when children leave.
