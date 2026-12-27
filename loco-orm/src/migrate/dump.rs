@@ -377,12 +377,12 @@ impl Db {
             ledger = affixed;
         }
         // A table Rails made has no `dirty`.
-        let finished = if schema
-            .columns(&ledger)
-            .await?
-            .iter()
-            .any(|c| c.name == "dirty")
-        {
+        let columns = schema.columns(&ledger).await?;
+        if !columns.iter().any(|c| c.name == "version") {
+            let columns: Vec<String> = columns.into_iter().map(|c| c.name).collect();
+            return Err(super::ledger::foreign(&ledger, &columns));
+        }
+        let finished = if columns.iter().any(|c| c.name == "dirty") {
             " WHERE NOT dirty"
         } else {
             ""
@@ -1639,14 +1639,21 @@ fn mentions(sql: &str, word: &str) -> bool {
         .any(|(i, _)| !sql[..i].ends_with(inside) && !sql[i + word.len()..].starts_with(inside))
 }
 
-/// Whether the DSL has no way to say what a SQLite `CREATE TABLE` (without comments) does: `STRICT`,
-/// `WITHOUT ROWID`, an `ON CONFLICT` clause.
-fn sqlite_only(sql: &str) -> bool {
-    let after = sql.rsplit(')').next().unwrap_or_default();
-    if !after.trim().is_empty() {
-        return true;
-    }
-    // Outside quotes.
+/// Key `index` by the text of its statement, which holds what the columns alone do not say: a
+/// collation, the operator class or the place of `NULL` of an expression.
+fn key_as_written(index: &mut DbIndex, sql: &str) {
+    let Some(key) = crate::reflect::index_text_parts(sql).0 else {
+        return;
+    };
+    index.columns.clear();
+    index.desc.clear();
+    index.order.clear();
+    index.opclass.clear();
+    index.expressions = vec![key];
+}
+
+/// `sql` without what is in quotes, and with a space for every kind of white space.
+fn bare(sql: &str) -> String {
     let mut bare = String::new();
     let mut quote: Option<char> = None;
     for c in sql.chars() {
@@ -1660,6 +1667,17 @@ fn sqlite_only(sql: &str) -> bool {
             },
         }
     }
+    bare
+}
+
+/// Whether the DSL has no way to say what a SQLite `CREATE TABLE` (without comments) does: `STRICT`,
+/// `WITHOUT ROWID`, an `ON CONFLICT` clause.
+fn sqlite_only(sql: &str) -> bool {
+    let after = sql.rsplit(')').next().unwrap_or_default();
+    if !after.trim().is_empty() {
+        return true;
+    }
+    let bare = bare(sql);
     let words: Vec<&str> = bare.split_whitespace().collect();
     words.windows(2).any(|w| {
         w[0].eq_ignore_ascii_case("on")
@@ -1728,14 +1746,21 @@ impl SchemaDump {
         self.dependencies = found.dependencies;
         self.unlogged = found.unlogged;
         for table in &mut self.tables {
-            let name = table.name.clone();
+            let of = |name: &String| (table.name.clone(), name.clone());
             table.foreign_keys.retain(|k| {
                 k.name.as_ref().is_none_or(|n| {
-                    !found
-                        .derived_foreign_keys
-                        .contains(&(name.clone(), n.clone()))
+                    !found.derived_foreign_keys.contains(&of(n))
+                        && !found.constraints.contains(&of(n))
                 })
             });
+            table
+                .checks
+                .retain(|c| (c.name.as_ref()).is_none_or(|n| !found.constraints.contains(&of(n))));
+            for index in &mut table.indexes {
+                if let Some(sql) = found.indexes.get(&of(&index.name)) {
+                    key_as_written(index, sql);
+                }
+            }
         }
         if part.is_none() && !options.partial {
             let (first, rest) = schemas.split_at(schemas.len().min(1));
@@ -1768,7 +1793,7 @@ impl SchemaDump {
             }
         }
         // A virtual table whose arguments the DSL cannot carry is written as it is.
-        for (kind, name, sql) in &statements {
+        for (kind, name, _, sql) in &statements {
             let start = strip_comments(sql).to_uppercase();
             if kind == "table"
                 && start.split_whitespace().nth(1) == Some("VIRTUAL")
@@ -1801,6 +1826,15 @@ impl SchemaDump {
             }
         }
         let checks = schema.sqlite_column_checks().await?;
+        for index in self.tables.iter_mut().flat_map(|t| &mut t.indexes) {
+            let sql = statements
+                .iter()
+                .find(|(kind, _, name, _)| kind == "index" && *name == index.name)
+                .map(|(.., sql)| sql);
+            if let Some(sql) = sql.filter(|sql| bare(sql).to_lowercase().contains("collate")) {
+                key_as_written(index, sql);
+            }
+        }
         for table in &self.tables {
             let mut read = SqliteTable {
                 column_checks: checks
@@ -1828,12 +1862,12 @@ impl SchemaDump {
                 read.uniques
                     .push(columns.iter().map(|(name, _)| name.clone()).collect());
             }
-            let own = statements.iter().filter(|(_, t, _)| *t == table.name);
+            let own = statements.iter().filter(|(_, t, ..)| *t == table.name);
             odd |= own
                 .clone()
-                .any(|(kind, _, sql)| kind == "table" && sqlite_only(&strip_comments(sql)));
+                .any(|(kind, _, _, sql)| kind == "table" && sqlite_only(&strip_comments(sql)));
             if odd && options.strip(&table.name) == table.name {
-                read.verbatim = own.map(|(_, _, sql)| sql.clone()).collect();
+                read.verbatim = own.map(|(.., sql)| sql.clone()).collect();
             }
             self.sqlite
                 .insert(options.strip(&table.name).to_owned(), read);

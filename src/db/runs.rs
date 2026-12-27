@@ -261,6 +261,10 @@ pub(super) async fn rollback_with(
         refuse_after_failure(&runs).await?;
     }
     let asked = steps.unwrap_or(1);
+    if asked == 0 {
+        report("Rolled back nothing: 0 migrations were asked for");
+        return Ok(());
+    }
     let reverted = runs.finish(runs.migrator.down(asked)).await?.len();
     if reverted == 0 {
         report("Nothing to roll back: no migration is applied");

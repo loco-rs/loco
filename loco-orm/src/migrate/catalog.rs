@@ -548,26 +548,77 @@ pub fn mentions(text: &str, word: &str) -> bool {
     false
 }
 
-/// Replace whole-identifier occurrences of `from` in `text`.
-fn replace_word(text: &str, from: &str, to: &str) -> String {
-    if from.is_empty() {
-        return text.to_owned();
-    }
+/// Where the SQL expression `text` names the column `name`: the byte range of each, quotes included. A string, a
+/// function (`name(`), a type (`AS name`, `::name`) and a collation of that name are not the column.
+fn column_uses(text: &str, name: &str) -> Vec<std::ops::Range<usize>> {
     let bytes = text.as_bytes();
+    let mut uses = Vec::new();
+    // Whether what comes next is the name of a type or a collation.
+    let mut typed = false;
+    let mut at = 0;
+    while at < bytes.len() {
+        let start = at;
+        match bytes[at] {
+            quote @ (b'\'' | b'"' | b'`') => {
+                at += 1;
+                while at < bytes.len() {
+                    if bytes[at] != quote {
+                        at += 1;
+                    } else if bytes.get(at + 1) == Some(&quote) {
+                        at += 2;
+                    } else {
+                        break;
+                    }
+                }
+                at = (at + 1).min(bytes.len());
+                let mark = char::from(quote).to_string();
+                let quoted = format!(
+                    "{mark}{}{mark}",
+                    name.replace(quote as char, &mark.repeat(2))
+                );
+                if quote != b'\'' && text[start..at] == quoted && !typed {
+                    uses.push(start..at);
+                }
+                typed = false;
+            }
+            b if is_word_byte(b) || !b.is_ascii() => {
+                while at < bytes.len() && (is_word_byte(bytes[at]) || !bytes[at].is_ascii()) {
+                    at += 1;
+                }
+                let word = &text[start..at];
+                let called = text[at..].trim_start().starts_with('(');
+                if word.eq_ignore_ascii_case(name) && !called && !typed {
+                    uses.push(start..at);
+                }
+                typed = word.eq_ignore_ascii_case("as") || word.eq_ignore_ascii_case("collate");
+            }
+            b => {
+                at += 1;
+                if b == b':' {
+                    typed = start > 0 && bytes[start - 1] == b':';
+                } else if !b.is_ascii_whitespace() {
+                    typed = false;
+                }
+            }
+        }
+    }
+    uses
+}
+
+/// Whether the SQL expression `text` reads the column `name`.
+fn reads_column(text: &str, name: &str) -> bool {
+    !column_uses(text, name).is_empty()
+}
+
+/// The SQL expression `text` after the column `from` became `to`, which is quoted, as `SQLite`'s own rename does.
+fn rename_column_text(text: &str, from: &str, to: &str) -> String {
+    let to = format!("\"{}\"", to.replace('"', "\"\""));
     let mut out = String::with_capacity(text.len());
     let mut last = 0;
-    let mut from_at = 0;
-    while let Some(at) = text[from_at..].find(from) {
-        let start = from_at + at;
-        let end = start + from.len();
-        let before = start == 0 || !is_word_byte(bytes[start - 1]);
-        let after = end >= bytes.len() || !is_word_byte(bytes[end]);
-        if before && after {
-            out.push_str(&text[last..start]);
-            out.push_str(to);
-            last = end;
-        }
-        from_at = end;
+    for used in column_uses(text, from) {
+        out.push_str(&text[last..used.start]);
+        out.push_str(&to);
+        last = used.end;
     }
     out.push_str(&text[last..]);
     out
@@ -1747,7 +1798,7 @@ impl Catalog {
             let reads_it = index
                 .where_
                 .as_deref()
-                .is_some_and(|w| mentions(w, removed));
+                .is_some_and(|w| reads_column(w, removed));
             if index.expression.is_some() || reads_it || !index.columns.iter().any(|c| c == removed)
             {
                 continue;
@@ -1884,14 +1935,17 @@ fn remove_column_from(t: &mut Table, name: &str) {
     t.def
         .foreign_keys
         .retain(|fk| !fk.columns.iter().any(|c| c == name));
-    t.def.checks.retain(|check| !mentions(&check.sql, name));
+    t.def.checks.retain(|check| !reads_column(&check.sql, name));
     t.indexes.retain(|index| {
         !index.columns.iter().any(|c| c == name)
             && !index
                 .expression
                 .as_deref()
-                .is_some_and(|e| mentions(e, name))
-            && !index.where_.as_deref().is_some_and(|w| mentions(w, name))
+                .is_some_and(|e| reads_column(e, name))
+            && !index
+                .where_
+                .as_deref()
+                .is_some_and(|w| reads_column(w, name))
     });
 }
 
@@ -1902,10 +1956,10 @@ fn rename_column_in(t: &mut Table, from: &str, to: &str) {
             to.clone_into(&mut column.name);
         }
         if let Some(check) = &mut column.check {
-            *check = replace_word(check, from, to);
+            *check = rename_column_text(check, from, to);
         }
         if let Some(generated) = &mut column.generated {
-            *generated = replace_word(generated, from, to);
+            *generated = rename_column_text(generated, from, to);
         }
     }
     rename_in(&mut t.def.primary_key, from, to);
@@ -1916,10 +1970,10 @@ fn rename_column_in(t: &mut Table, from: &str, to: &str) {
         rename_in(&mut unique.columns, from, to);
     }
     for exclusion in &mut t.exclusions {
-        exclusion.expression = replace_word(&exclusion.expression, from, to);
+        exclusion.expression = rename_column_text(&exclusion.expression, from, to);
     }
     for check in &mut t.def.checks {
-        check.sql = replace_word(&check.sql, from, to);
+        check.sql = rename_column_text(&check.sql, from, to);
     }
     for index in &mut t.indexes {
         rename_column_in_index(index, from, to);
@@ -1941,10 +1995,10 @@ fn rename_column_in_index(index: &mut IndexDef, from: &str, to: &str) {
         }
     }
     if let Some(e) = &mut index.expression {
-        *e = replace_word(e, from, to);
+        *e = rename_column_text(e, from, to);
     }
     if let Some(w) = &mut index.where_ {
-        *w = replace_word(w, from, to);
+        *w = rename_column_text(w, from, to);
     }
 }
 
@@ -1963,7 +2017,7 @@ const fn sqlite_can_add(column: &ColumnDef) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{index_name, mentions, replace_word, sha256};
+    use super::{column_uses, index_name, mentions, rename_column_text, sha256};
 
     #[test]
     fn sha256_known_answer() {
@@ -1995,6 +2049,26 @@ mod tests {
     fn words() {
         assert!(mentions("SELECT * FROM posts", "posts"));
         assert!(!mentions("SELECT * FROM posts_old", "posts"));
-        assert_eq!(replace_word("a + ab + a", "a", "b"), "b + ab + b");
+    }
+
+    #[test]
+    fn a_renamed_column_in_an_expression() {
+        for (text, renamed) in [
+            ("a + ab + A", r#""b" + ab + "b""#),
+            (
+                "x = 'a' OR \"a\" = 'it''s a'",
+                r#"x = 'a' OR "b" = 'it''s a'"#,
+            ),
+            ("a(a) > 1 AND a IN (1)", r#"a("b") > 1 AND "b" IN (1)"#),
+            (
+                "CAST(a AS a) = a::a COLLATE a",
+                r#"CAST("b" AS a) = "b"::a COLLATE a"#,
+            ),
+            ("t.a > 'é' AND éa > 1", r#"t."b" > 'é' AND éa > 1"#),
+            ("a = 'open", r#""b" = 'open"#),
+        ] {
+            assert_eq!(rename_column_text(text, "a", "b"), renamed);
+        }
+        assert_eq!(column_uses(r#""q""x" > 1"#, r#"q"x"#), [0..6]);
     }
 }

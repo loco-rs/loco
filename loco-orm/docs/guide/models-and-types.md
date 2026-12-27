@@ -2293,6 +2293,7 @@ assert_eq!(Offer::query().count().on(db).await?, 1);
 | JSON nested more than 127 deep, or a NaN or infinity in a `Json<T>` | `Error::UnstorableValue` | `Error::UnstorableValue` |
 | JSON number past the `i64` range | `Error::UnstorableValue` when the whole document is that number | stored |
 | U+0000 in text or JSON | stored | `Error::UnstorableValue` |
+| a date or timestamp of a year before 0 or after 9999 | `Error::UnstorableValue` | stored, from 4713 BC |
 | leap second (`23:59:60`) | stored | `Error::UnstorableValue` |
 | text longer than `limit(n)` | stored | `Error::ValueTooLong` |
 | time finer than a microsecond | cut to the microsecond | cut to the microsecond |

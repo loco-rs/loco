@@ -394,6 +394,7 @@ let found = Book::filter(Book::isbn.like("978-1-%")).all().on(db).await?;
 
 The Rails guide tells the reader to call `sanitize_sql_like`; `starts_with`,
 `ends_with` and `contains` do not need it: they compare the text itself, not a pattern.
+An empty text, such as an unfilled search field, matches every row whose column is not NULL.
 
 `like` and `not_like` are the database's own `LIKE`, as in Rails: case-sensitive on
 PostgreSQL, ASCII case-insensitive on SQLite. (`contains`, `starts_with` and `ends_with`

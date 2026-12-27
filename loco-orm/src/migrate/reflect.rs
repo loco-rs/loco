@@ -2188,6 +2188,7 @@ impl SchemaReader<'_> {
         for r in rows {
             let def = st(&r, 2)?;
             let body = def.strip_suffix(" NOT VALID").unwrap_or(&def);
+            let body = body.strip_suffix(" NO INHERIT").unwrap_or(body);
             out.push(DbCheck {
                 name: Some(st(&r, 1)?),
                 table: st(&r, 0)?,
@@ -2269,7 +2270,7 @@ impl SchemaReader<'_> {
 
 /// The key group and the `WHERE` predicate of a SQLite `CREATE INDEX` text, as Rails' regexp
 /// `\bON\b\s*"?(\w+?)"?\s*\((expressions)\)(?:\s*WHERE\b\s*(where))?(?:\s*/\*.*\*/)?\s*\z` reads it.
-fn index_text_parts(sql: &str) -> (Option<String>, Option<String>) {
+pub(super) fn index_text_parts(sql: &str) -> (Option<String>, Option<String>) {
     let bytes = sql.as_bytes();
     let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
     let mut on = None;

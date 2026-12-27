@@ -373,12 +373,8 @@ fn text_prec<D: SqlDialect>(node: &Node) -> Prec {
         } if !(*case_insensitive && D::DIALECT == Dialect::Postgres) => {
             Prec::Binary(if *negated { Op::NotLike } else { Op::Like })
         }
-        Node::Contains { literal, .. } if !literal.is_empty() => Prec::Binary(Op::Gt),
-        Node::StartsWith { literal, .. } | Node::EndsWith { literal, .. }
-            if !literal.is_empty() =>
-        {
-            Prec::Binary(Op::Eq)
-        }
+        Node::Contains { .. } => Prec::Binary(Op::Gt),
+        Node::StartsWith { .. } | Node::EndsWith { .. } => Prec::Binary(Op::Eq),
         Node::Distinct { negated, .. } if D::DIALECT == Dialect::Sqlite => {
             Prec::Binary(if *negated { Op::Is } else { Op::IsNot })
         }
@@ -1386,12 +1382,9 @@ fn distinct_node<D: SqlDialect, S: Sink>(
     }
 }
 
-/// `instr(expr, 'lit') > 0` (SQLite) or `strpos(expr, 'lit') > 0`; an empty literal is `TRUE`.
+/// `instr(expr, 'lit') > 0` (SQLite) or `strpos(expr, 'lit') > 0`. Every text contains an empty
+/// literal and NULL does not, as in `LIKE '%%'`.
 fn contains_node<D: SqlDialect, S: Sink>(inner: &Node, literal: &str, out: &mut S) -> R {
-    if literal.is_empty() {
-        out.push("TRUE");
-        return Ok(());
-    }
     let name = if D::DIALECT == Dialect::Sqlite {
         "instr"
     } else {
@@ -1411,6 +1404,13 @@ fn contains_node<D: SqlDialect, S: Sink>(inner: &Node, literal: &str, out: &mut 
     )
 }
 
+fn blob_of<D: SqlDialect, S: Sink>(inner: &Node, out: &mut S) -> R {
+    out.push("CAST(");
+    expr::<D, S>(inner, out)?;
+    out.push(" AS BLOB)");
+    Ok(())
+}
+
 /// Which end of a text a prefix/suffix match looks at.
 #[derive(Clone, Copy)]
 enum Affix {
@@ -1418,35 +1418,38 @@ enum Affix {
     Ends,
 }
 
-/// `left(expr, n) = 'lit'` (prefix) or `right(expr, n) = 'lit'` (suffix), `substr` on SQLite; an
-/// empty literal is `TRUE`.
+/// `left(expr, n) = 'lit'` (prefix) or `right(expr, n) = 'lit'` (suffix), `substr` on SQLite. An
+/// empty literal matches every text and not NULL.
 fn affix_node<D: SqlDialect, S: Sink>(inner: &Node, literal: &str, which: Affix, out: &mut S) -> R {
-    if literal.is_empty() {
-        out.push("TRUE");
-        return Ok(());
-    }
+    // The last 0 bytes: `substr(x, 0)` would be the whole text.
+    let which = if literal.is_empty() {
+        Affix::Starts
+    } else {
+        which
+    };
     binary(
         out,
         Op::Eq,
         (Prec::Atom, |o: &mut S| match (D::DIALECT, which) {
-            (Dialect::Sqlite, Affix::Starts) => call(o, "substr", |o| {
-                o.push("CAST(");
-                expr::<D, S>(inner, o)?;
-                o.push(" AS BLOB), ");
-                bind_owned_atom(o, Bind::I32(1))?;
+            // `substr` of an empty blob is NULL, and an empty text is no NULL.
+            (Dialect::Sqlite, which) => call(o, "ifnull", |o| {
+                call(o, "substr", |o| {
+                    blob_of::<D, S>(inner, o)?;
+                    o.push(", ");
+                    if matches!(which, Affix::Starts) {
+                        bind_owned_atom(o, Bind::I32(1))?;
+                        o.push(", ");
+                        return length_of::<D, S>(o, literal);
+                    }
+                    binary(
+                        o,
+                        Op::Sub,
+                        (Prec::Atom, |o: &mut S| bind_owned_atom(o, Bind::I32(0))),
+                        (Prec::Atom, |o: &mut S| length_of::<D, S>(o, literal)),
+                    )
+                })?;
                 o.push(", ");
-                length_of::<D, S>(o, literal)
-            }),
-            (Dialect::Sqlite, Affix::Ends) => call(o, "substr", |o| {
-                o.push("CAST(");
-                expr::<D, S>(inner, o)?;
-                o.push(" AS BLOB), ");
-                binary(
-                    o,
-                    Op::Sub,
-                    (Prec::Atom, |o: &mut S| bind_owned_atom(o, Bind::I32(0))),
-                    (Prec::Atom, |o: &mut S| length_of::<D, S>(o, literal)),
-                )
+                blob_of::<D, S>(inner, o)
             }),
             (Dialect::Postgres, which) => call(
                 o,
@@ -1539,7 +1542,7 @@ fn json_at<D: SqlDialect, S: Sink>(kind: Func, args: &[Node], out: &mut S) -> R 
     let mut names = Vec::with_capacity(keys.len());
     for key in keys {
         match key {
-            Node::Bind(Bind::Text(k)) if !k.contains('"') => names.push(k.as_str()),
+            Node::Bind(Bind::Text(k)) => names.push(k.as_str()),
             _ => return Err(bad()),
         }
     }
@@ -1562,7 +1565,8 @@ fn json_at_sqlite<D: SqlDialect, S: Sink>(
     let path = sql_literal(&format!(
         "${}",
         names.iter().fold(String::new(), |mut s, k| {
-            let _ = write!(s, ".\"{k}\"");
+            // SQLite reads a key in quotes as JSON text: `\` and `"` are escaped.
+            let _ = write!(s, ".{}", serde_json::Value::from(*k));
             s
         })
     ));

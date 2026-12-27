@@ -1252,7 +1252,7 @@ impl Conn {
 
 impl Tx {
     /// Whether the `BEGIN` has not been sent.
-    pub(crate) const fn is_pending(&self) -> bool {
+    pub(crate) fn is_pending(&self) -> bool {
         match self {
             Self::Pending(_) => true,
             Self::Nested(tx) => tx.is_pending(),

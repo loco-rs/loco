@@ -139,6 +139,18 @@ pub(super) fn unknown(table: &str, what: &str) -> Error {
     ))
 }
 
+/// The error for a table with the name of the ledger and other columns: one the app or another
+/// tool keeps.
+pub(super) fn foreign(table: &str, columns: &[String]) -> Error {
+    Error::Configuration(format!(
+        "`{table}` has the columns {}: it is not the table the migrator keeps its records in \
+         (version, name, applied_at, dirty, completed_operations). Nothing was changed. If this is \
+         the wrong database, correct the connection URL. If another tool keeps `{table}`, name \
+         another one for the migrator with `ConnectOptions::ledger_table`",
+        columns.join(", ")
+    ))
+}
+
 impl Db {
     /// The table that records the migrations: `ConnectOptions::ledger_table`, else
     /// `schema_migrations` (Rails `schema_migrations_table_name`, affixes included).
