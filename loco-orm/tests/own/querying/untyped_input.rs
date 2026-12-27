@@ -1,8 +1,8 @@
 //! Untyped values, keys of a document and changes in place, from the assignment to the stored row.
-use loco_orm::types::AttributeInput;
+use loco_orm::types::{Attr, AttributeInput};
 use loco_orm::write::dirty::Writes;
 use loco_orm::write::tracked::Tracked;
-use loco_orm::zone::{with_zone, TimeZone, Zoned};
+use loco_orm::zone::{with_zone, TimeZone, Zoned, ZonedTimeOfDayAttr};
 use loco_orm::{
     AggregateInfo, CastInput, Composed, ComposedParts, ComposedWrite, Cond, Error, Key, NewRow,
     Part,
@@ -38,9 +38,11 @@ pub struct Post {
     pub state: Option<State>,
     pub shown: Option<Shown>,
     pub settings: Option<Json<Settings>>,
+    pub options: Option<Coded<Yaml<Settings>>>,
     pub day: Option<Date>,
     pub at: Option<NaiveDateTime>,
     pub zoned_at: Option<Zoned>,
+    pub clock: Option<Attr<ZonedTimeOfDayAttr>>,
     pub street: Option<String>,
     pub city: Option<String>,
     #[transient]
@@ -111,7 +113,7 @@ async fn posts(name: &str) -> Vec<Db> {
             &db,
             &format!(
                 "CREATE TABLE own_ui_posts (id {key}, title text, views integer DEFAULT 3, state integer, \
-                 shown boolean, settings {json}, day date, at timestamp, zoned_at timestamptz, street text, city text)"
+                 shown boolean, settings {json}, options text, day date, at timestamp, zoned_at timestamptz, clock time, street text, city text)"
             ),
         )
         .await;
@@ -158,6 +160,29 @@ async fn an_assigned_value_is_cast_and_kept_as_given() {
             let change = post.change().assign(Post::state, blank).unwrap();
             assert_eq!(change.attribute(Post::state), None);
         }
+    }
+}
+
+#[tokio::test]
+async fn an_assigned_time_keeps_its_day_until_it_is_stored() {
+    let parts = [("clock(4i)", "16"), ("clock(5i)", "24")];
+    let utc = |clock: Option<Attr<ZonedTimeOfDayAttr>>| clock.unwrap().0.utc().to_rfc3339();
+    for db in posts("own_ui_clock").await {
+        with_zone(
+            TimeZone::named("Pacific Time (US & Canada)").unwrap(),
+            async {
+                let new = Post::new().assign_parts(Post::clock, parts).unwrap();
+                assert_eq!(utc(new.attribute(Post::clock)), "2000-01-02T00:24:00+00:00");
+                let post = new.create().on(&db).await.unwrap();
+                assert_eq!(utc(post.clock.clone()), "2000-01-01T00:24:00+00:00");
+                let change = post.change().assign(Post::clock, "16:25").unwrap();
+                assert_eq!(
+                    utc(change.attribute(Post::clock)),
+                    "2000-01-02T00:25:00+00:00"
+                );
+            },
+        )
+        .await;
     }
 }
 
@@ -306,6 +331,15 @@ async fn setting_a_key_keeps_the_others() {
             (stored.0.color.as_deref(), stored.0.size),
             (Some("blue"), Some(4))
         );
+
+        // A document with a codec, here YAML.
+        let size: Key<Post, Settings, Option<i64>, _> =
+            Key::coded(Post::options, |s: &Settings| s.size).writes(|s, v| s.size = v);
+        let post = post.change().set(size, 7).update().on(&db).await.unwrap();
+        let post = post.change().set(size, 8);
+        assert_eq!(post.attribute_change_key(size), Some((Some(7), Some(8))));
+        let post = post.update().on(&db).await.unwrap();
+        assert_eq!(post.options.as_ref().unwrap().0.size, Some(8));
 
         // A NULL document starts from the default one.
         let empty = Post::new().create().on(&db).await.unwrap();

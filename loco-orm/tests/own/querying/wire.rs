@@ -237,11 +237,51 @@ async fn yaml_holds_what_a_query_selected() {
 }
 
 #[test]
-fn yaml_keeps_a_line_break() {
-    let author = Author {
-        id: Id::new(1),
-        name: "one\ntwo: 'x'\t".to_owned(),
-    };
-    let read: Author = RailsYaml::load(&RailsYaml::dump(&author).unwrap()).unwrap();
-    assert_eq!(read.name, author.name);
+fn yaml_keeps_every_text() {
+    for text in [
+        "one\ntwo: 'x'\t\\ \"y\"",
+        "",
+        " a ",
+        "NULL",
+        "Null",
+        "~",
+        "True",
+        "FALSE",
+        "0x1F",
+        "0o17",
+        ".inf",
+        "1e3",
+        "12",
+        "- a",
+        "---",
+        "a\u{85}b",
+        "a\u{7f}b",
+        "a\u{2028}\u{feff}b\r\n",
+        "\u{1f1fa} caf\u{e9}",
+    ] {
+        let author = Author {
+            id: Id::new(1),
+            name: text.to_owned(),
+        };
+        let read: Author = RailsYaml::load(&RailsYaml::dump(&author).unwrap()).unwrap();
+        assert_eq!(read.name, text);
+    }
+}
+
+#[model(table_name = "own_wire_files", wire)]
+pub struct File {
+    pub id: Id<File>,
+    pub data: Vec<u8>,
+}
+
+#[test]
+fn yaml_keeps_bytes() {
+    for data in [&b"plain"[..], &[0xff, 0, 0x80, 10], &[]] {
+        let file = File {
+            id: Id::new(1),
+            data: data.to_vec(),
+        };
+        let read: File = RailsYaml::load(&RailsYaml::dump(&file).unwrap()).unwrap();
+        assert_eq!(read.data, data);
+    }
 }

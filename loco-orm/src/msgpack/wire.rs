@@ -11,6 +11,9 @@
 
 use std::fmt::Write as _;
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
+
 use crate::error::{Error, Result};
 use crate::load::{
     Cardinality, CollectionMark, CountName, Include, Inverse, JoinedNested, Load, LoadSet,
@@ -342,7 +345,10 @@ fn cell_scalar(cell: &Cell) -> Option<String> {
         Cell::Int(n) => Some(n.to_string()),
         Cell::Float(n) => Some(n.to_string()),
         Cell::Text(t) | Cell::TimeOfDay(t) => Some(yaml_scalar(t)),
-        Cell::Bytes(b) => Some(yaml_scalar(&String::from_utf8_lossy(b))),
+        Cell::Bytes(b) => Some(match std::str::from_utf8(b) {
+            Ok(text) => yaml_scalar(text),
+            Err(_) => format!("!binary '{}'", STANDARD.encode(b)),
+        }),
     }
 }
 
@@ -630,6 +636,13 @@ fn untag(v: &serde_yaml::Value) -> &serde_yaml::Value {
 }
 
 fn yaml_cell(v: &serde_yaml::Value) -> Cell {
+    if let serde_yaml::Value::Tagged(tagged) = v
+        && tagged.tag.to_string().ends_with("binary")
+        && let Some(text) = tagged.value.as_str()
+    {
+        let text: String = text.split_whitespace().collect();
+        return STANDARD.decode(text).map_or(Cell::Nil, Cell::Bytes);
+    }
     match untag(v) {
         serde_yaml::Value::Bool(b) => Cell::Bool(*b),
         serde_yaml::Value::Number(n) => n
@@ -641,26 +654,31 @@ fn yaml_cell(v: &serde_yaml::Value) -> Cell {
 }
 
 fn yaml_scalar(text: &str) -> String {
-    let plain = !text.is_empty()
-        && text
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '.' | '_' | '@' | '-'))
-        && !text.starts_with(' ')
-        && !text.ends_with(' ')
-        && !text.starts_with('-')
-        && text.parse::<f64>().is_err()
-        && !matches!(
-            text,
-            "true" | "false" | "null" | "yes" | "no" | "on" | "off"
-        );
-    if plain {
-        text.to_owned()
-    } else if text.chars().any(char::is_control) {
-        // Single quotes fold a line break into a space; a JSON string is a YAML one.
-        serde_json::Value::from(text).to_string()
-    } else {
-        format!("'{}'", text.replace('\'', "''"))
+    let shown = |c: char| c.is_ascii_alphanumeric() || matches!(c, ' ' | '.' | '_' | '@' | '-');
+    // Plain when it reads as this very text, and not as a number, a boolean or null.
+    if text.chars().all(shown)
+        && matches!(serde_yaml::from_str(text), Ok(serde_yaml::Value::String(read)) if read == text)
+        && !matches!(text, "yes" | "no" | "on" | "off")
+    {
+        return text.to_owned();
     }
+    let breaks = |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}' | '\u{feff}');
+    if !text.chars().any(breaks) {
+        return format!("'{}'", text.replace('\'', "''"));
+    }
+    // Single quotes fold a line break into a space, and what is not printable has to be escaped.
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' | '\\' => out.extend(['\\', c]),
+            c if breaks(c) => {
+                let _ = write!(out, "\\u{:04x}", u32::from(c));
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 // ---- MessagePack ------------------------------------------------------------------------------

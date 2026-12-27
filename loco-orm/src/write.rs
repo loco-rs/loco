@@ -4096,8 +4096,8 @@ impl<M: Model, T> Changes<M, T> {
         C: Column<Model = M, Type: CastInput> + crate::col::Settable,
     {
         let input = input.into();
-        let bind = input::cast_bind::<C>(input.clone())?;
-        Ok(self.put_input(C::NAME, Some(input), bind))
+        let value = input::cast::<C>(input.clone())?;
+        Ok(self.put_input(C::NAME, Some(input), value))
     }
 
     /// [`assign`](Self::assign) of an enum column that takes any value: one that names no variant is an
@@ -4107,9 +4107,9 @@ impl<M: Model, T> Changes<M, T> {
         C: Column<Model = M, Type: CastInput + EnumLabels> + crate::col::Settable,
     {
         let input = input.into();
-        match input::cast_bind::<C>(input.clone()) {
+        match input::cast::<C>(input.clone()) {
             Err(Error::UnstorableValue { .. }) => {
-                let null = Bind::Null(<C::Type as SqlType>::LOGICAL);
+                let null = input::Cast::<C::Type>::NIL;
                 let mut changes = self.put_input(C::NAME, Some(input), null);
                 changes.sets_mut().push((
                     crate::validate::UNKNOWN,
@@ -4135,8 +4135,8 @@ impl<M: Model, T> Changes<M, T> {
         K: AsRef<str>,
         V: AsRef<str>,
     {
-        Ok(match input::assembled_bind::<C, K, V>(pairs)? {
-            Some(bind) => self.put_input(C::NAME, None, bind),
+        Ok(match input::assembled::<C, K, V>(pairs)? {
+            Some(value) => self.put_input(C::NAME, None, value),
             None => self,
         })
     }
@@ -4160,13 +4160,14 @@ impl<M: Model, T> Changes<M, T> {
         })
     }
 
-    fn put_input(
+    fn put_input<C: SqlType>(
         mut self,
         column: &'static str,
         given: Option<AttributeInput>,
-        bind: Bind,
+        value: input::Cast<C>,
     ) -> Self {
-        self.inputs.note(column, given, bind.clone());
+        let bind = value.bind();
+        self.inputs.note(column, given, bind.clone(), value);
         self.put_node(column, Node::Bind(bind))
     }
 
@@ -4749,7 +4750,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             &self.sets
         };
         match sets.iter().find(|(name, _)| *name == C::NAME) {
-            Some((_, Node::Bind(bind))) => assigned::<M, C>(bind),
+            Some((_, Node::Bind(bind))) => {
+                let given = self.inputs.value(C::NAME, bind);
+                given.or_else(|| assigned::<M, C>(bind))
+            }
             Some(_) => None,
             None => match self.accepted.iter().find(|(name, _)| *name == C::NAME) {
                 Some((_, bind)) => assigned::<M, C>(bind),

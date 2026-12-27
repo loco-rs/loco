@@ -1987,6 +1987,8 @@ attribute_input_from!(
     Decimal => Decimal(|v| v),
     NaiveDateTime => Time(|v| v),
     Date => Date(|v| v),
+    // A time of day has no form of its own: it is the text a clock shows.
+    Time => Text(|v: Time| v.to_string()),
     serde_json::Value => Json(|v| v),
     Vec<u8> => Bytes(|v| v),
     i128 => BigInt(|v| v),

@@ -21,7 +21,7 @@ use crate::write::dirty::{
     new_record_change_to, new_record_changes, AttributeChange, Key, Saved, Writes,
 };
 use crate::write::input::{
-    assembled_bind, cast_bind, composed_parts, AssembledInput, CastInput, ComposedParts, Inputs,
+    assembled, cast, composed_parts, AssembledInput, Cast, CastInput, ComposedParts, Inputs,
 };
 use crate::write::row::New;
 use crate::write::{NewRow, PartialRow, SKIP_VALIDATION};
@@ -189,8 +189,8 @@ impl<M: Model> Build<M> {
         C: Column<Model = M, Type: CastInput>,
     {
         let input = input.into();
-        let bind = cast_bind::<C>(input.clone())?;
-        Ok(self.put_input(C::NAME, Some(input), bind))
+        let value = cast::<C>(input.clone())?;
+        Ok(self.put_input(C::NAME, Some(input), value))
     }
 
     /// [`assign`](Self::assign) of an enum column that takes any value (Rails `enum .., validate: true`): one that names
@@ -203,9 +203,9 @@ impl<M: Model> Build<M> {
         C: Column<Model = M, Type: CastInput + EnumLabels>,
     {
         let input = input.into();
-        match cast_bind::<C>(input.clone()) {
+        match cast::<C>(input.clone()) {
             Err(Error::UnstorableValue { .. }) => {
-                let null = Bind::Null(<C::Type as SqlType>::LOGICAL);
+                let null = Cast::<C::Type>::NIL;
                 let mut build = self.put_input(C::NAME, Some(input), null);
                 build
                     .values_mut()
@@ -219,7 +219,7 @@ impl<M: Model> Build<M> {
     /// Set a date or time by its parts, as an HTML form sends them (Rails' multiparameter attributes):
     /// `Post::new().assign_parts(Post::written_on, [("written_on(1i)", "2004"), ("written_on(2i)", "6"), ..])?`. The pairs
     /// of other attributes are left alone, so the whole form can be given; blank parts make NULL.
-    /// A [`Zoned`](crate::zone::Zoned) column reads them in the current zone, any other in UTC.
+    /// A [`Zoned`](crate::zone::Zoned) column reads them in the current zone, any other in UTC, whatever the default zone of the connection.
     ///
     /// # Errors
     /// [`Error::MultiparameterAssignment`] for parts that make no value.
@@ -233,8 +233,8 @@ impl<M: Model> Build<M> {
         K: AsRef<str>,
         V: AsRef<str>,
     {
-        Ok(match assembled_bind::<C, K, V>(pairs)? {
-            Some(bind) => self.put_input(C::NAME, None, bind),
+        Ok(match assembled::<C, K, V>(pairs)? {
+            Some(value) => self.put_input(C::NAME, None, value),
             None => self,
         })
     }
@@ -261,13 +261,14 @@ impl<M: Model> Build<M> {
         Ok(self)
     }
 
-    fn put_input(
+    fn put_input<C: SqlType>(
         mut self,
         column: &'static str,
         given: Option<AttributeInput>,
-        bind: Bind,
+        value: Cast<C>,
     ) -> Self {
-        self.inputs.note(column, given, bind.clone());
+        let bind = value.bind();
+        self.inputs.note(column, given, bind.clone(), value);
         let values = self.values_mut();
         values.push((column, bind));
         crate::password::cleared::<M, _>(values, column);
@@ -510,7 +511,7 @@ impl<M: Model> Build<M> {
         let bind = self.bind_of(C::NAME)?;
         // The value as the write will store it (`normalize`, `precision`).
         let bind = M::__normalize(C::NAME, bind.clone());
-        <C::Type as SqlType>::from_bind(&bind)
+        (self.inputs.value(C::NAME, &bind)).or_else(|| <C::Type as SqlType>::from_bind(&bind))
     }
 
     /// Every column the builder sets, with the value before (NULL: a new record's was) and the

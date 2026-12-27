@@ -2,6 +2,9 @@
 //! multiparameter attributes, `"written_on(1i)" => "2004"`), and what a record still knows of them
 //! (`before_type_cast`, `came_from_user`).
 
+use std::any::Any;
+use std::sync::Arc;
+
 use crate::error::{AssignmentError, Error, MultiparameterErrors, Result};
 use crate::exec::DefaultTimezone;
 use crate::model::{Column, Model};
@@ -234,16 +237,16 @@ fn parts_of<K: AsRef<str>, V: AsRef<str>>(
 }
 
 /// The value of the parts of `C` in `pairs`; `None` when it has none.
-pub(super) fn assembled_bind<C: Column<Type: AssembledInput>, K: AsRef<str>, V: AsRef<str>>(
+pub(super) fn assembled<C: Column<Type: AssembledInput>, K: AsRef<str>, V: AsRef<str>>(
     pairs: impl IntoIterator<Item = (K, V)>,
-) -> Result<Option<Bind>> {
+) -> Result<Option<Cast<C::Type>>> {
     let name = attribute(C::NAME);
     let parts = parts_of(name, pairs);
     if parts.is_empty() {
         return Ok(None);
     }
     let value = C::Type::assemble(name, &parts).map_err(MultiparameterErrors::into_error)?;
-    Ok(Some(bind_or_null::<C::Type>(value)))
+    Ok(Some(Cast(value)))
 }
 
 /// The columns of the value object `V` made of its parts in `pairs`; `None` when it has none.
@@ -273,26 +276,27 @@ where
     }
 }
 
-fn bind_or_null<T: SqlType>(value: Option<T>) -> Bind {
-    value.map_or(Bind::Null(T::LOGICAL), SqlType::into_bind)
+/// The value an assignment made; `None` is nil.
+pub(super) struct Cast<T>(Option<T>);
+
+impl<T: SqlType> Cast<T> {
+    pub(super) const NIL: Self = Self(None);
+
+    pub(super) fn bind(&self) -> Bind {
+        (self.0.as_ref()).map_or(Bind::Null(T::LOGICAL), SqlType::to_bind)
+    }
 }
 
 /// `input` cast for the column `C`.
-pub(super) fn cast_bind<C: Column<Type: CastInput>>(input: AttributeInput) -> Result<Bind> {
-    C::Type::cast_input(input)
-        .map(bind_or_null)
-        .map_err(|error| {
-            let column = Some(attribute(C::NAME).to_owned());
-            match error {
-                Error::UnstorableValue { message, .. } => {
-                    Error::UnstorableValue { column, message }
-                }
-                Error::ValueOutOfRange { message, .. } => {
-                    Error::ValueOutOfRange { column, message }
-                }
-                other => other,
-            }
-        })
+pub(super) fn cast<C: Column<Type: CastInput>>(input: AttributeInput) -> Result<Cast<C::Type>> {
+    C::Type::cast_input(input).map(Cast).map_err(|error| {
+        let column = Some(attribute(C::NAME).to_owned());
+        match error {
+            Error::UnstorableValue { message, .. } => Error::UnstorableValue { column, message },
+            Error::ValueOutOfRange { message, .. } => Error::ValueOutOfRange { column, message },
+            other => other,
+        }
+    })
 }
 
 /// What was assigned to the columns of a record that is being built or changed.
@@ -306,16 +310,27 @@ struct Assigned {
     given: Option<AttributeInput>,
     /// What it became: while the column holds this, `given` is what it was assigned.
     bind: Bind,
+    /// The value itself, which can say more than the column stores (a time of day in a zone knows its day).
+    value: Option<Arc<dyn Any + Send + Sync>>,
     earlier: Inputs,
 }
 
 impl Inputs {
-    pub(super) fn note(&mut self, column: &'static str, given: Option<AttributeInput>, bind: Bind) {
+    pub(super) fn note<T: SqlType>(
+        &mut self,
+        column: &'static str,
+        given: Option<AttributeInput>,
+        bind: Bind,
+        cast: Cast<T>,
+    ) {
         let earlier = std::mem::take(self);
         self.0 = Some(Box::new(Assigned {
             column,
             given,
             bind,
+            value: cast
+                .0
+                .map(|value| Arc::new(value) as Arc<dyn Any + Send + Sync>),
             earlier,
         }));
     }
@@ -336,6 +351,12 @@ impl Inputs {
         self.of(column, now)
             .and_then(|assigned| assigned.given.clone())
             .unwrap_or_else(|| stored_input(now))
+    }
+
+    /// The value that was assigned to a column that holds `now`.
+    pub(super) fn value<T: SqlType>(&self, column: &str, now: &Bind) -> Option<T> {
+        let value = self.of(column, now)?.value.as_deref()?;
+        value.downcast_ref::<T>().cloned()
     }
 
     /// Whether `now`, which something set, was assembled from parts.

@@ -293,6 +293,26 @@ impl<M: Model, T, V> Key<M, T, V> {
     }
 }
 
+impl<M: Model, T, V> Key<M, T, V> {
+    /// The key `read` of a store with a codec of its own (`Coded<Yaml<T>>`, Rails `store :settings` with its default
+    /// coder): `Key::coded(Account::settings, |s| s.color.clone())`.
+    pub const fn coded<C, K>(_column: C, read: fn(&T) -> V) -> Self
+    where
+        C: Column<Model = M, Type = crate::coded::Coded<K>>,
+        K: crate::coded::Codec<Value = T>,
+        T: Clone + Send + Sync + 'static,
+    {
+        Self {
+            column: C::NAME,
+            decode: |bind| <crate::coded::Coded<K> as SqlType>::from_bind(bind).map(|c| c.0),
+            encode: |document| crate::coded::Coded::<K>(document).into_bind(),
+            read,
+            write: None,
+            _model: PhantomData,
+        }
+    }
+}
+
 impl<M: Model, V> Key<M, crate::pg_value::Hstore, V> {
     /// The key `read` of the `hstore` column `column` (Rails `store_accessor :settings, :language` over
     /// an `hstore`): `Key::hstore(Store::settings, |h| h.get("language").map(str::to_owned))`. A NULL store
