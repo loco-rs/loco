@@ -4,7 +4,7 @@ use loco_orm::pg::{Cidr, Inet, MacAddr};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::types::cast::Casted;
-use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::mig::{is_binary, Mig, Sym};
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
@@ -60,13 +60,10 @@ async fn column_rows(m: &Mig, column: &str, keys: [&str; 4]) {
         .await
         .unwrap()
         .unwrap();
-    check(keys[0], &json!({"__sym": c.sql_type}));
+    check(keys[0], &Sym::new(&c.rails_type()));
     check(keys[1], &c.sql_type);
     check(keys[2], &!c.array);
-    check(
-        keys[3],
-        &!matches!(c.ty, loco_orm::reflect::DbColumnType::Blob),
-    );
+    check(keys[3], &!is_binary::<PostgresqlNetworkAddress>(column));
 }
 
 #[tokio::test]

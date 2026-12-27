@@ -114,7 +114,7 @@ async fn adapters__postgresql__uuid__test_add_column_with_default_array() {
             c.array(|e| {
                 e.uuid();
             })
-            .default(DefaultValue::sql("'{}'"));
+            .default(Vec::<Uuid>::new());
         });
     })
     .await

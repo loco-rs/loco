@@ -34,7 +34,7 @@ pub async fn nosuper_db(admin: &Db) -> Db {
         .unwrap()
 }
 
-/// The text of every `tracing` event emitted while `f` runs (Rails' `capture(:stderr)` of `warn`).
+/// The text of every `tracing` event at `WARN` or `ERROR` emitted while `f` runs (Rails' `capture(:stderr)` of `warn`).
 pub async fn captured_warnings<T>(f: impl std::future::Future<Output = T>) -> (T, String) {
     use std::sync::{Arc, Mutex};
     use tracing::field::{Field, Visit};
@@ -57,6 +57,9 @@ pub async fn captured_warnings<T>(f: impl std::future::Future<Output = T>) -> (T
         fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
         fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
         fn event(&self, event: &tracing::Event<'_>) {
+            if *event.metadata().level() > tracing::Level::WARN {
+                return;
+            }
             let mut out = self.0.lock().unwrap();
             event.record(&mut Text(&mut out));
         }

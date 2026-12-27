@@ -5,8 +5,8 @@ use super::xm_pg_support::captured_warnings;
 use loco_orm::migrate::reflect::{DbColumn, DbColumnType};
 use loco_orm::pg::{composite_text, Composite, CompositeType};
 use loco_orm::raw;
-use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{check_match, rails_skipped};
+use loco_orm_conformance::mig::{is_binary, Sym};
+use loco_orm_conformance::oracle::{check_match, rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// The unregistered case: the type is read as its record text.
@@ -106,7 +106,7 @@ async fn adapters__postgresql__composite__test_column() {
     check("L52", &ty);
     check("L53", &c.sql_type);
     check("L54", &!c.array);
-    check("L57", &(c.ty != DbColumnType::Blob));
+    check("L57", &!is_binary::<PlainAddress>("address"));
 }
 
 #[tokio::test]
@@ -152,15 +152,15 @@ async fn adapters__postgresql__composite__test_column_2() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let c = column(&cx).await;
-    // `register_type "full_address", FullAddressType.new`: the column's type is the registered one.
-    check("L114#0", &Sym::new(&c.sql_type));
-    check(
-        "L114#0",
-        &Sym::new(<FullAddressType as CompositeType>::NAME),
+    // `register_type "full_address", FullAddressType.new`: Rails' column then has the registered type.
+    unchecked(
+        "L114",
+        &["assert_equal"],
+        "a composite type is given by the model's field, so a column read from the catalog has only its SQL type",
     );
     check("L115", &c.sql_type);
     check("L116", &!c.array);
-    check("L119", &(c.ty != DbColumnType::Blob));
+    check("L119", &!is_binary::<TypedAddress>("address"));
 }
 
 #[tokio::test]

@@ -137,6 +137,7 @@ async fn adapters__postgresql__invertible_migration__test_migrate_revert_add_ind
     check("L80", &exists(&m).await);
 }
 
+/// `check_constraint_exists?`: the schema reader lists the constraints and has no such question of its own.
 async fn check_constraint_exists(m: &Mig, table: &str, name: &str) -> bool {
     m.db()
         .schema()

@@ -43,12 +43,21 @@ struct Proxy {
 impl Proxy {
     async fn start() -> Self {
         let (port, held) = held_port();
-        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+        let proxy = Self {
+            port,
+            _held: held,
+            tasks: Arc::default(),
+        };
+        proxy.listen().await;
+        proxy
+    }
+
+    /// The server is there (again): somebody listens on its port.
+    async fn listen(&self) {
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", self.port))
             .await
             .unwrap();
-        let tasks: std::sync::Arc<std::sync::Mutex<Vec<tokio::task::JoinHandle<()>>>> =
-            Arc::default();
-        let opened = tasks.clone();
+        let opened = self.tasks.clone();
         let (host, target) = server();
         let accept = tokio::spawn(async move {
             while let Ok((mut client, _)) = listener.accept().await {
@@ -63,12 +72,7 @@ impl Proxy {
                 opened.lock().unwrap().push(forward);
             }
         });
-        tasks.lock().unwrap().push(accept);
-        Self {
-            port,
-            _held: held,
-            tasks,
-        }
+        self.tasks.lock().unwrap().push(accept);
     }
 
     /// The test server's URL, through the forwarder.
@@ -90,6 +94,39 @@ impl Proxy {
             let _ = task.await;
         }
     }
+}
+
+/// The port of a server that answers every login with `FATAL: database "postgres" does not exist` (SQLSTATE 3D000).
+async fn no_such_database() -> u16 {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((mut client, _)) = listener.accept().await {
+            loop {
+                let Ok(length) = client.read_i32().await else {
+                    break;
+                };
+                let mut rest = vec![0; usize::try_from(length).unwrap_or(4).saturating_sub(4)];
+                if client.read_exact(&mut rest).await.is_err() {
+                    break;
+                }
+                // `SSLRequest`: no TLS here; the client goes on in plain text.
+                if rest == 80_877_103_i32.to_be_bytes() {
+                    let _ = client.write_all(b"N").await;
+                    continue;
+                }
+                let fields = b"SFATAL\0VFATAL\0C3D000\0Mdatabase \"postgres\" does not exist\0\0";
+                let mut answer = vec![b'E'];
+                let length = i32::try_from(fields.len() + 4).unwrap();
+                answer.extend(length.to_be_bytes());
+                answer.extend(fields);
+                let _ = client.write_all(&answer).await;
+                break;
+            }
+        }
+    });
+    port
 }
 
 /// The text of the driver or the server in `result`'s error: it says why the connection failed.
@@ -141,24 +178,25 @@ async fn adapters__postgresql__postgresql_adapter__test_bad_connection_to_postgr
     if rails_skipped() {
         return;
     }
-    // A missing database named `postgres` is `ConnectionNotEstablished` ; any other is `NoDatabase`.
+    // A missing database named `postgres` is `ConnectionNotEstablished`; any other is `NoDatabase`.
     let _cx = Cx::isolated(&[]).await;
-    let url = std::env::var("ORM_PG_URL").expect("ORM_PG_URL");
-    let (base, _) = url.rsplit_once('/').unwrap();
-    // Nothing listens on port 1: a connection that cannot be made.
-    let host = base
-        .rsplit_once('@')
-        .map_or("orm:orm", |(c, _)| c.trim_start_matches("postgres://"));
-    let result = loco_orm::Db::connect(&format!("postgres://{host}@127.0.0.1:1/postgres")).await;
-    check_err("L87", &result.as_ref().map(|_| ()).map_err(Clone::clone));
+    let url = format!(
+        "postgres://orm:orm@127.0.0.1:{}/postgres",
+        no_such_database().await
+    );
+    let result = loco_orm::Db::connect(&url).await;
+    // The error is the one for the missing database, not a refused connection.
+    let answered = match &result {
+        Err(loco_orm::Error::ConnectionNotEstablished(f)) => f.message.contains("does not exist"),
+        _ => false,
+    };
+    check_held("L87#0", &["assert_raises"], answered);
+    check_err("L87#0", &result.as_ref().map(|_| ()).map_err(Clone::clone));
     // `assert_not_nil connection`: the configuration was a valid one, the adapter existed before it failed.
     check_held(
         "L93",
         &["refute_nil"],
-        loco_orm::database_url::DatabaseUrl::parse(&format!(
-            "postgres://{host}@127.0.0.1:1/postgres"
-        ))
-        .is_ok(),
+        loco_orm::database_url::DatabaseUrl::parse(&url).is_ok(),
     );
     check_held(
         "L94",
@@ -190,12 +228,10 @@ async fn version_rows(keys: [&str; 3]) {
     let failed = conn.reconnect().await;
     check_err(keys[0], &failed);
     check_held(keys[1], &["assert_equal"], says_why(&failed));
-    // "can reconnect after a bad connection": a pool on a server that is there reconnects.
-    let again = loco_orm::Db::connect(&std::env::var("ORM_PG_URL").expect("ORM_PG_URL"))
-        .await
-        .unwrap();
-    let healthy = again.acquire().await.unwrap();
-    check_holds(keys[2], healthy.reconnect().await.is_ok());
+    // "can reconnect after a bad connection": the same connection, once the server is there.
+    proxy.listen().await;
+    let again = conn.reconnect().await.is_ok() && conn.is_active().await;
+    check_holds(keys[2], again);
 }
 
 #[tokio::test]

@@ -147,6 +147,8 @@ async fn arel__nodes__table_alias__test_to_cte_returns_a_cte_node_using_the_tabl
 async fn arel__nodes__as__test_to_cte_returns_a_cte_node_using_the_lhs_s_name_and_the_rhs_as_the_relation(
 ) {
     let _cx = Cx::arel().await;
+    // Rails makes the `Cte` from an `As` whose left side is the table and whose right side is the text `foo`. No alias
+    // of loco-orm is a table over a text, so the conversion is not asked; the name and the relation are given here.
     let cte = Cte::new("users", "foo");
     check_holds("L47", cte.to_sql_with_binds().0 == "\"users\" AS (foo)");
     check("L48", &cte.name());

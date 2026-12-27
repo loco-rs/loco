@@ -147,6 +147,8 @@ async fn adapters__postgresql__schema_authorization__test_auth_with_bind() {
     setup(&conn).await;
     let mut seen = Vec::new();
     for u in USERS {
+        // `@connection.clear_cache!`
+        cx.db().clear_statement_cache().await;
         conn.set_session_auth(Some(u)).await.unwrap();
         seen.push(
             name_of(

@@ -3,7 +3,7 @@ use loco_orm::migrate::prelude::*;
 use loco_orm::pg::Citext;
 use loco_orm::prelude::*;
 use loco_orm::reflect::PgKind;
-use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::mig::{is_binary, Mig};
 use loco_orm_conformance::oracle::{check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::capture;
@@ -134,10 +134,7 @@ async fn adapters__postgresql__citext__test_column() {
     check("L34", &c.sql_type);
     // `assert_not_predicate column, :array?` and `type.binary?`
     check("L35", &!c.array);
-    check(
-        "L38",
-        &!matches!(c.ty, loco_orm::reflect::DbColumnType::Blob),
-    );
+    check("L38", &!is_binary::<CitextRow>("cival"));
     m.restore().await;
 }
 

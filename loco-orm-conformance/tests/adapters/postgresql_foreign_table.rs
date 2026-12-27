@@ -178,8 +178,11 @@ async fn adapters__postgresql__foreign_table__test_attribute_names() {
         return;
     }
     let (m, _) = setup().await;
+    let columns = m.db().schema().columns("foreign_professors").await;
+    let names: Vec<String> = columns.unwrap().into_iter().map(|c| c.name).collect();
+    check("L76#0", &names);
     check(
-        "L76",
+        "L76#0",
         &ForeignProfessor::ATTRIBUTES
             .iter()
             .map(|a| (*a).to_owned())
@@ -211,13 +214,8 @@ async fn adapters__postgresql__foreign_table__test_does_not_have_a_primary_key()
         return;
     }
     let (m, _) = setup().await;
-    check(
-        "L85",
-        &ForeignProfessor::COLUMNS
-            .iter()
-            .find(|c| c.primary_key)
-            .map(|c| c.name.to_owned()),
-    );
+    let key = m.db().schema().primary_key("foreign_professors").await;
+    check("L85", &key.unwrap().first());
     teardown(&m).await;
 }
 

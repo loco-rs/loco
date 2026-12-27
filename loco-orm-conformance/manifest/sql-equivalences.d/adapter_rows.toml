@@ -1,0 +1,17 @@
+# The rows of D6150.
+
+[[equivalent]]
+test = "arel__select_manager__test_initialize_uses_alias_in_sql"
+key = "L172"
+dialect = "sqlite"
+reason = "unbounded-limit+explicit-as+bind-vs-literal"
+rails = 'SELECT FROM "users" "foo" LIMIT - 1 OFFSET 10'
+loco = 'SELECT FROM "users" AS "foo" LIMIT ? OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_initialize_uses_alias_in_sql"
+key = "L172"
+dialect = "postgres"
+reason = "bind-vs-literal"
+rails = 'SELECT FROM "users" "foo" OFFSET 10'
+loco = 'SELECT FROM "users" "foo" OFFSET ?'

@@ -208,7 +208,8 @@ async fn adapter__test_table_alias() {
 use loco_orm_conformance::ar::ij;
 use loco_orm_conformance::models::Post;
 
-/// `select_one` / `select_all` / `select_value` / `select_values` of a relation, each its own statement.
+/// `select_one` / `select_all` / `select_value` / `select_values` of a relation, each its own statement. The raw calls take
+/// text, so the first two get the relation's text; the last two are the relation's own `first` and `all`.
 async fn select_methods<S>(
     tx: &impl loco_orm::Executor,
     query: loco_orm::Select<S, String>,
@@ -582,7 +583,13 @@ pub struct PostWithoutRules {
 pub struct AuthorWithBooks {
     pub id: loco_orm::Id<AuthorWithBooks>,
     pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
 }
+loco_orm_conformance::ser_model!(AuthorWithBooks);
 
 #[loco_orm::model(table_name = "books")]
 pub struct AuthorBook {
@@ -606,11 +613,7 @@ async fn adapter__test_idempotent_select_queries_allow_retries() {
             log.lock().unwrap().push(e.allow_retry());
         }
     });
-    let a = loco_orm_conformance::models::Author::query()
-        .first()
-        .on(db)
-        .await
-        .unwrap();
+    let a = AuthorWithBooks::query().first().on(db).await.unwrap();
     check("L741", &a.clone().unwrap());
     let p = Post::filter(Post::id.in_list([loco_orm::Id::new(1), loco_orm::Id::new(2)]))
         .first()
@@ -633,14 +636,12 @@ async fn adapter__test_idempotent_select_queries_allow_retries() {
         .unwrap();
     check("L745", &p.unwrap());
     check("L746", &Post::query().exists().on(db).await.unwrap());
-    let author = a.unwrap();
-    AuthorBook::filter(
-        AuthorBook::author_id.eq(loco_orm::Id::<AuthorWithBooks>::new(*author.id.get())),
-    )
-    .all()
-    .on(db)
-    .await
-    .unwrap();
+    a.unwrap()
+        .related(AuthorWithBooks::books)
+        .all()
+        .on(db)
+        .await
+        .unwrap();
     AuthorWithBooks::query()
         .joins(AuthorWithBooks::books)
         .group(loco_orm::sql::unqualified_column::<String>("status"))
@@ -684,11 +685,7 @@ async fn adapter__test_query_cacheable_idempotent_select_queries_allow_retries()
             log.lock().unwrap().push(e.allow_retry());
         }
     });
-    let a = loco_orm_conformance::models::Author::query()
-        .first()
-        .on(db)
-        .await
-        .unwrap();
+    let a = AuthorWithBooks::query().first().on(db).await.unwrap();
     check("L763", &a.clone().unwrap());
     let p = Post::filter(Post::id.in_list([loco_orm::Id::new(1), loco_orm::Id::new(2)]))
         .first()
@@ -711,14 +708,12 @@ async fn adapter__test_query_cacheable_idempotent_select_queries_allow_retries()
         .unwrap();
     check("L767", &p.unwrap());
     check("L768", &Post::query().exists().on(db).await.unwrap());
-    let author = a.unwrap();
-    AuthorBook::filter(
-        AuthorBook::author_id.eq(loco_orm::Id::<AuthorWithBooks>::new(*author.id.get())),
-    )
-    .all()
-    .on(db)
-    .await
-    .unwrap();
+    a.unwrap()
+        .related(AuthorWithBooks::books)
+        .all()
+        .on(db)
+        .await
+        .unwrap();
     AuthorWithBooks::query()
         .joins(AuthorWithBooks::books)
         .group(loco_orm::sql::unqualified_column::<String>("status"))

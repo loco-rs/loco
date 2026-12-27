@@ -1,11 +1,11 @@
 //! `adapters/postgresql/bit_string_test.rb` and `quoting_test.rb#test_quote_bit_string` (D3205).
 //! `BitString` is a typed value: text that is not bits (or `0x` hex) does not parse, so it never
 //! reaches the database and there is nothing to quote.
-use loco_orm::migrate::reflect::{DbColumn, DbColumnType, PgKind};
+use loco_orm::migrate::reflect::{DbColumn, PgKind};
 use loco_orm::pg::BitString;
 use loco_orm::raw;
 use loco_orm::NewRow;
-use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::mig::{is_binary, Sym};
 use loco_orm_conformance::oracle::{check_held, rails_skipped, Dialect};
 use loco_orm_conformance::prelude::*;
 
@@ -65,8 +65,7 @@ async fn adapters__postgresql__bit_string__test_bit_string_column() {
     check("L30", &column_type(&c));
     check("L31", &c.sql_type);
     check("L32", &!c.array);
-    // `type.binary?`: a bit string is not a binary type.
-    check("L35", &(c.ty != DbColumnType::Blob));
+    check("L35", &!is_binary::<PostgresqlBitString>("a_bit"));
 }
 
 #[tokio::test]
@@ -80,7 +79,7 @@ async fn adapters__postgresql__bit_string__test_bit_string_varying_column() {
     check("L40", &column_type(&c));
     check("L41", &c.sql_type);
     check("L42", &!c.array);
-    check("L45", &(c.ty != DbColumnType::Blob));
+    check("L45", &!is_binary::<PostgresqlBitString>("a_bit_varying"));
 }
 
 #[tokio::test]
@@ -116,19 +115,22 @@ async fn adapters__postgresql__bit_string__test_assigning_invalid_hex_string_rai
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    // Text that is not bits does not parse as a `BitString`, so the typed API cannot send it;
-    // the escape hatch sends it as text, and the server refuses it.
+    // Text that is not bits is no `BitString`, so a record cannot be given it; sent as text past the model, the
+    // server refuses it.
+    let assigned = |text: &str| text.parse::<BitString>().is_ok();
+    check_held("L64#0", &["assert_raises"], !assigned("FF"));
+    check_held("L65#0", &["assert_raises"], !assigned("F"));
     let hex_bit = raw::execute("INSERT INTO postgresql_bit_strings (a_bit) VALUES ('FF')")
         .run()
         .on(cx.db())
         .await;
-    check_err("L64", &hex_bit);
+    check_err("L64#0", &hex_bit);
     let hex_varying =
         raw::execute("INSERT INTO postgresql_bit_strings (a_bit_varying) VALUES ('F')")
             .run()
             .on(cx.db())
             .await;
-    check_err("L65", &hex_varying);
+    check_err("L65#0", &hex_varying);
 }
 
 #[tokio::test]
@@ -173,7 +175,7 @@ async fn adapters__postgresql__quoting__test_quote_bit_string() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // A non-bit string serialises to nil, so nothing is quoted into SQL.
+    // Rails serialises the text to nil and quotes that. Here it is no `BitString`, so there is no value to quote.
     let value = "'); SELECT * FROM users; /*\n01\n*/--";
     check("L53", &BitString::parse(value).map(|b| b.to_string()));
 }

@@ -1,10 +1,11 @@
 //! `adapters/postgresql/enum_test.rb`, six `deferred(oracle-trace)` rows (D3015): a native enum
 //! column reflects as `mood`, defaults and maps its labels, casts typed values and keeps NULL.
+use super::xm_pg_support::captured_warnings;
 use loco_orm::migrate::reflect::DbDefault;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::types::DbEnum;
-use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::oracle::{check_held, check_passes, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
@@ -87,27 +88,33 @@ async fn adapters__postgresql__enum__test_enum_defaults() {
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
-    setup(&cx).await;
-    raw::execute("ALTER TABLE postgresql_enums ADD COLUMN good_mood mood DEFAULT 'happy'")
-        .run()
-        .on(cx.db())
-        .await
-        .unwrap();
-    let cols = cx.db().schema().columns("postgresql_enums").await.unwrap();
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_enum("mood", ["sad", "ok", "happy"]);
+        s.create_table("postgresql_enums", |t| {
+            t.id();
+            t.enum_native("current_mood", "mood").null();
+        });
+    })
+    .await
+    .unwrap();
+    m.apply(|s| {
+        s.add_column("postgresql_enums", "good_mood", |c| {
+            c.enum_native("mood").null().default("happy");
+        });
+    })
+    .await
+    .unwrap();
+    let cols = m.db().schema().columns("postgresql_enums").await.unwrap();
     let c = cols.iter().find(|c| c.name == "good_mood").unwrap();
     let default = match &c.default {
         Some(DbDefault::Literal(v)) => Some(v.clone()),
         _ => None,
     };
     check("L53", &default);
-    // `PostgresqlEnum.new.good_mood`: what a new row takes.
-    let row = PostgresqlGoodEnum::new()
-        .create()
-        .on(cx.db())
-        .await
-        .unwrap();
-    check("L54", &key(&row.good_mood));
+    // `PostgresqlEnum.new.good_mood`: the default of a record that is not saved.
+    let new = PostgresqlGoodEnum::new().new_record(m.db()).await.unwrap();
+    check("L54", &key(&new.get(PostgresqlGoodEnum::good_mood)));
 }
 
 #[tokio::test]
@@ -147,18 +154,22 @@ async fn adapters__postgresql__enum__test_no_oid_warning() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    // `INSERT INTO postgresql_enums VALUES (1, 'sad')`, then `PostgresqlEnum.first`: the column's
-    // type is known (no unknown-OID warning on stderr). Here the type is the model's own, so the
-    // row reads as the typed label.
     raw::execute("INSERT INTO postgresql_enums VALUES (1, 'sad')")
         .run()
         .on(cx.db())
         .await
         .unwrap();
-    let first = PostgresqlEnum::query().first().on(cx.db()).await.unwrap();
-    check(
+    // `capture(:stderr) { PostgresqlEnum.first }`: Rails reads the columns and the row. Neither read warns of an unknown type.
+    let (first, warned) = captured_warnings(async {
+        let columns = cx.db().columns_hash("postgresql_enums").await.unwrap();
+        let first = PostgresqlEnum::query().first().on(cx.db()).await.unwrap();
+        columns.len() == 2 && first.is_some_and(|row| row.current_mood == Some(Mood::Sad))
+    })
+    .await;
+    check_held(
         "L83",
-        &first.is_some_and(|row| row.current_mood == Some(Mood::Sad)),
+        &["assert_predicate"],
+        first && warned.trim().is_empty(),
     );
 }
 

@@ -876,6 +876,7 @@ async fn arel__select_manager__test_distinct_chains() {
         "L1189",
         &compiled(&cx, &loco_orm::raw::select_text().distinct()),
     );
+    // A raw select has no way back from `distinct`; a typed query has `unscope(Clause::Distinct)` (L1184).
     check_node_sql("L1190", &compiled(&cx, &loco_orm::raw::select_text()));
 }
 
@@ -946,9 +947,10 @@ async fn arel__select_manager__test_clone_makes_updates_to_the_correct_copy() {
 async fn arel__select_manager__test_initialize_uses_alias_in_sql() {
     let cx = Cx::arel().await;
     // `Table.new(:users, as: "foo").from; mgr.skip 10`
-    let q = loco_orm::raw::select_text()
-        .from_sql("\"users\" \"foo\"")
-        .offset(10);
+    let q = User::query()
+        .from_alias::<loco_orm_conformance::arel::UsersFoo>()
+        .offset(10)
+        .bare_select();
     check_sql("L172", &compiled(&cx, &q));
 }
 
@@ -1239,14 +1241,14 @@ async fn arel__select_manager__test_backwards_compatibility_as_converts_right_to
 #[tokio::test]
 async fn arel__select_manager__test_should_hand_back_froms() {
     let cx = Cx::arel().await;
-    // `manager.froms` of a fresh manager: an empty `SELECT`
+    // `manager.froms` of a fresh manager: an empty `SELECT`. The list itself, `[]`, has no reader here.
     check_subject_sql(0, &compiled(&cx, &loco_orm::raw::select_text()));
 }
 
 #[tokio::test]
 async fn arel__select_manager__test_source_returns_the_join_source_of_the_select_core() {
     let cx = Cx::arel().await;
-    // `manager.source` of a fresh manager: an empty `SELECT`
+    // `manager.source` of a fresh manager: an empty `SELECT`. `source` itself has no reader here.
     check_subject_sql(0, &compiled(&cx, &loco_orm::raw::select_text()));
 }
 

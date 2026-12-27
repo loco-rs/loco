@@ -37,7 +37,7 @@ async fn arel__visitors__postgres__test_locking_defaults_to_for_update() {
 #[tokio::test]
 async fn arel__visitors__postgres__test_locking_allows_a_custom_string_to_be_used_as_a_lock() {
     let cx = Cx::arel().await;
-    // Rails passes the string "FOR SHARE"; the typed builder spells it `for_share`.
+    // Rails passes the string "FOR SHARE"; the typed builder spells it `for_share` and takes no text.
     let (rows, sql) = capture(User::query().for_share().all().on(cx.db())).await;
     rows.expect("locked select");
     check_sql("L15", &sql);

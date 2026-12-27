@@ -296,7 +296,8 @@ async fn adapters__postgresql__postgresql_adapter__test_index_with_comment_on_ta
     check("L522", &index.and_then(|i| i.comment));
 }
 
-/// `index_exists?(:ex, :number, name: :invalid_index, valid: ..)`: the index by name and key, filtered on validity.
+/// `index_exists?(:ex, :number, name: :invalid_index, valid: ..)`: the index by name and key, filtered on validity. The ORM's
+/// `index_exists` takes a table and columns only.
 async fn index_exists_valid(db: &Db, valid: Option<bool>) -> bool {
     db.schema().indexes("ex").await.unwrap().iter().any(|i| {
         i.name == "invalid_index" && i.columns == ["number"] && valid.is_none_or(|v| i.valid == v)

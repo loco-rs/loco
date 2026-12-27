@@ -668,3 +668,14 @@ fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
         }
     }
 }
+
+/// `Model.type_for_attribute(name).binary?`: whether the model declares the attribute as bytes.
+///
+/// # Panics
+/// When the model has no such column.
+#[must_use]
+pub fn is_binary<M: loco_orm::Model>(name: &str) -> bool {
+    let column = M::COLUMNS.iter().find(|c| c.name == name);
+    let column = column.unwrap_or_else(|| panic!("no column {name}"));
+    column.logical == loco_orm::types::LogicalType::Bytes
+}

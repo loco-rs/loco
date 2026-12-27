@@ -2,8 +2,7 @@
 //! `verify!` after a server-side disconnect, and the advisory lock. PostgreSQL only: Rails runs
 //! the file on PostgreSQL alone, so the other dialect is a Rails skip.
 use loco_orm::prelude::*;
-use loco_orm::sql::{select, val};
-use loco_orm::{pg, raw, ConnectOptions, Db, SessionValue};
+use loco_orm::{raw, ConnectOptions, Db, SessionValue};
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
@@ -46,7 +45,7 @@ async fn adapters__postgresql__connection__test_reconnection_after_actual_discon
     let _cx = Cx::new(&[]).await;
     let db = Db::connect(&url()).await.unwrap();
     let conn = db.acquire().await.unwrap();
-    check("L153", &active(&conn).await);
+    check("L153", &conn.is_active().await);
     // `cause_server_side_disconnect`: begin, `idle_in_transaction_session_timeout = '10ms'`, wait.
     raw::execute("BEGIN").run().on(&conn).await.unwrap();
     raw::execute("SET idle_in_transaction_session_timeout = '10ms'")
@@ -56,7 +55,7 @@ async fn adapters__postgresql__connection__test_reconnection_after_actual_discon
         .unwrap();
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     conn.verify().await.unwrap();
-    check("L156", &active(&conn).await);
+    check("L156", &conn.is_active().await);
 }
 
 #[tokio::test]
@@ -148,22 +147,14 @@ async fn adapters__postgresql__connection__test_get_and_release_advisory_lock() 
     let _cx = Cx::new(&[]).await;
     let db = Db::connect(&url()).await.unwrap();
     let conn = db.acquire().await.unwrap();
-    let (got,) = select((pg::try_advisory_lock(val(LOCK_ID)),))
-        .one()
-        .on(&conn)
-        .await
-        .unwrap();
+    let got = conn.advisory_lock(LOCK_ID).await.unwrap();
     check("L213", &got);
     let held = advisory_locks(&conn)
         .await
         .into_iter()
         .find(|(_, id)| *id == LOCK_ID);
     check("L216", &held);
-    let (released,) = select((pg::advisory_unlock(val(LOCK_ID)),))
-        .one()
-        .on(&conn)
-        .await
-        .unwrap();
+    let released = conn.release_advisory_lock(LOCK_ID).await.unwrap();
     check("L220", &released);
     let left: Vec<(String, i64)> = advisory_locks(&conn)
         .await
@@ -181,10 +172,6 @@ async fn adapters__postgresql__connection__test_release_non_existent_advisory_lo
     let _cx = Cx::new(&[]).await;
     let db = Db::connect(&url()).await.unwrap();
     let conn = db.acquire().await.unwrap();
-    let (released,) = select((pg::advisory_unlock(val(FAKE_LOCK_ID)),))
-        .one()
-        .on(&conn)
-        .await
-        .unwrap();
+    let released = conn.release_advisory_lock(FAKE_LOCK_ID).await.unwrap();
     check("L231", &released);
 }

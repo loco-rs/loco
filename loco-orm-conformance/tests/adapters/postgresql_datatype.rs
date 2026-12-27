@@ -69,13 +69,12 @@ async fn adapters__postgresql__datatype__test_update_large_time_in_seconds() {
         .on(m.db())
         .await
         .unwrap();
-    // Rails builds a duration of parts from the seconds of `70.years.to_f` and sends `P70Y`; a
-    // `PgInterval` is made of its parts, so the years are given as such.
+    // `70.years.to_f`, a number of seconds: the interval has its parts, 70 years.
     let saved = first
         .change()
         .set(
             PostgresqlTimeRow::scaled_time_interval,
-            Some(PgInterval::years(70)),
+            PgInterval::from_seconds(2_208_986_640.0),
         )
         .update()
         .on(m.db())

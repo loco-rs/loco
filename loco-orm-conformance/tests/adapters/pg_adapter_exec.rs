@@ -95,6 +95,7 @@ async fn adapters__postgresql__postgresql_adapter__test_exec_typecasts_bind_vals
     check("L396", &result.rows().to_vec());
 }
 
+// `read_back` takes the table and its key, no sequence, so the row that names one is the same call as the row that does not.
 macro_rules! insert_row {
     ($name:ident, $line:literal, $sql:literal) => {
         #[tokio::test]

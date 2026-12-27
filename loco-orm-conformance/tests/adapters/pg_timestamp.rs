@@ -85,23 +85,14 @@ async fn adapters__postgresql__timestamp__test_load_infinity_and_beyond() {
         return;
     }
     let cx = Cx::isolated(&[]).await;
-    ts_devs(&cx).await;
-    raw::execute(
-        "INSERT INTO pg_ts_devs (name, updated_at) VALUES ('up', 'infinity'), ('down', '-infinity')",
-    )
-    .run().on(cx.db())
-    .await
-    .unwrap();
-    let up = TsDev::find_by(TsDev::name.eq("up"))
-        .on(cx.db())
-        .await
-        .unwrap()
-        .unwrap();
-    let down = TsDev::find_by(TsDev::name.eq("down"))
-        .on(cx.db())
-        .await
-        .unwrap()
-        .unwrap();
+    // `Developer.find_by_sql("select 'infinity'::timestamp as updated_at")`; a record needs its other columns too.
+    let load = async |text: &str| {
+        let sql =
+            format!("SELECT 1::bigint AS id, 'x' AS name, '{text}'::timestamptz AS updated_at");
+        raw::query::<TsDev>(&sql).one().on(cx.db()).await.unwrap()
+    };
+    let up = load("infinity").await;
+    let down = load("-infinity").await;
     check("L131", &float_of(&up.updated_at).is_infinite());
     check("L135", &float_of(&down.updated_at).is_infinite());
     check(

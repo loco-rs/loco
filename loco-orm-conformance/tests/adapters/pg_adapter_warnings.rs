@@ -37,11 +37,11 @@ async fn adapters__postgresql__postgresql_adapter__test_allowlist_of_warnings_to
     let db = cx.db();
     let policy = WarningPolicy::new(WarningAction::Raise).ignore_message("PostgreSQL SQL warning");
     let rows = with_policy(db, policy, async {
-        raw::execute(WARN)
+        raw::select_all(WARN)
             .run()
             .on(db)
             .await
-            .map(|_| Vec::<String>::new())
+            .map(|rows| rows.to_a())
     })
     .await;
     check("L830", &rows.unwrap());
@@ -56,11 +56,11 @@ async fn adapters__postgresql__postgresql_adapter__test_allowlist_of_warning_cod
     let db = cx.db();
     let policy = WarningPolicy::new(WarningAction::Raise).ignore_code("01000");
     let rows = with_policy(db, policy, async {
-        raw::execute(WARN)
+        raw::select_all(WARN)
             .run()
             .on(db)
             .await
-            .map(|_| Vec::<String>::new())
+            .map(|rows| rows.to_a())
     })
     .await;
     check("L838", &rows.unwrap());
@@ -75,11 +75,11 @@ async fn adapters__postgresql__postgresql_adapter__test_does_not_raise_notice_le
     let db = cx.db();
     let policy = WarningPolicy::new(WarningAction::Raise).ignore_message("PostgreSQL SQL warning");
     let rows = with_policy(db, policy, async {
-        raw::execute("DROP TABLE IF EXISTS non_existent_table")
+        raw::select_all("DROP TABLE IF EXISTS non_existent_table")
             .run()
             .on(db)
             .await
-            .map(|_| Vec::<String>::new())
+            .map(|rows| rows.to_a())
     })
     .await;
     check("L847", &rows.unwrap());
@@ -168,9 +168,18 @@ async fn adapters__postgresql__postgresql_adapter__test_handles_warnings_after_n
     check("L810", &warnings);
 }
 
-/// What `assert_nothing_raised { @connection.exec_query("SELECT 1") }` returns.
-fn select_one_result() -> Value {
-    json!({ "__result": { "columns": ["?column?"], "rows": [[1]] } })
+/// An `ActiveRecord::Result`, as `assert_nothing_raised { @connection.exec_query("SELECT 1") }` returns it.
+fn result(rows: &raw::ResultSet) -> Value {
+    let cells: Vec<Vec<Value>> = rows
+        .rows()
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(loco_orm_conformance::ser::Ser::ser)
+                .collect()
+        })
+        .collect();
+    json!({ "__result": { "columns": rows.columns(), "rows": cells } })
 }
 
 #[tokio::test]
@@ -204,13 +213,12 @@ async fn adapters__postgresql__postgresql_adapter__test_clears_warnings_after_no
     let db = cx.db();
     let (raised, after) = with_policy(db, WarningPolicy::new(WarningAction::Raise), async {
         let raised = raw::execute(WARN).run().on(db).await;
-        let after = raw::execute("SELECT 1").run().on(db).await;
+        let after = raw::select_all("SELECT 1").run().on(db).await;
         (raised, after)
     })
     .await;
     check_err("L787", &raised);
-    after.unwrap();
-    check("L791", &select_one_result());
+    check("L791", &result(&after.unwrap()));
 }
 
 #[tokio::test]
@@ -223,7 +231,7 @@ async fn adapters__postgresql__postgresql_adapter__test_warning_action_does_not_
     let db = cx.db();
     let (failed, after) = with_policy(db, WarningPolicy::new(WarningAction::Raise), async {
         let failed = raw::execute(WARN_THEN_ERROR).run().on(db).await;
-        let after = raw::execute("SELECT 1").run().on(db).await;
+        let after = raw::select_all("SELECT 1").run().on(db).await;
         (failed, after)
     })
     .await;
@@ -233,13 +241,12 @@ async fn adapters__postgresql__postgresql_adapter__test_warning_action_does_not_
         &failed.unwrap_err().to_string(),
         "PostgreSQL SQL error",
     );
-    after.unwrap();
-    check("L820", &select_one_result());
+    check("L820", &result(&after.unwrap()));
 }
 
 /// A subscriber that keeps the message of every event on target `loco_orm::warning` (what
 /// `Rails.error.subscribe` receives for `db_warnings_action = :report`).
-struct Reports(Arc<Mutex<Vec<String>>>);
+struct Reports(Arc<Mutex<Vec<String>>>, Arc<Mutex<Vec<tracing::Level>>>);
 
 struct Message(String);
 
@@ -268,6 +275,10 @@ impl tracing::Subscriber for Reports {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .push(message.0);
+            self.1
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(*event.metadata().level());
         }
     }
     fn enter(&self, _: &tracing::span::Id) {}
@@ -282,7 +293,7 @@ async fn adapters__postgresql__postgresql_adapter__test_reports_when_behavior_re
     let cx = Cx::new(&[]).await;
     let db = cx.db();
     let events: Arc<Mutex<Vec<String>>> = Arc::default();
-    let guard = tracing::subscriber::set_default(Reports(Arc::clone(&events)));
+    let guard = tracing::subscriber::set_default(Reports(Arc::clone(&events), Arc::default()));
     with_policy(db, WarningPolicy::new(WarningAction::Report), async {
         raw::execute(WARN).run().on(db).await.unwrap()
     })
@@ -376,19 +387,25 @@ async fn adapters__postgresql__postgresql_adapter__test_logs_warnings_when_behav
     let cx = Cx::new(&[]).await;
     let db = cx.db();
     let events: Arc<Mutex<Vec<String>>> = Arc::default();
-    let guard = tracing::subscriber::set_default(Reports(Arc::clone(&events)));
+    let levels: Arc<Mutex<Vec<tracing::Level>>> = Arc::default();
+    let guard = tracing::subscriber::set_default(Reports(Arc::clone(&events), Arc::clone(&levels)));
     with_policy(db, WarningPolicy::new(WarningAction::Log), async {
         raw::execute(WARN).run().on(db).await.unwrap()
     })
     .await;
     drop(guard);
     // `assert_called_with(logger, :warn, ["[ActiveRecord::SQLWarning] PostgreSQL SQL warning (01000)"])`: the message and
-    // the SQLSTATE of the warning, logged once.
+    // the SQLSTATE of the warning, logged once as a warning.
     let logged: Vec<String> = events
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .clone();
-    let called = logged == ["[loco_orm::Warning] PostgreSQL SQL warning (01000)"];
+    let called = logged == ["[loco_orm::Warning] PostgreSQL SQL warning (01000)"]
+        && levels
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_slice()
+            == [tracing::Level::WARN];
     loco_orm_conformance::oracle::check_held("L725", &["assert"], called);
 }
 
@@ -400,7 +417,7 @@ async fn adapters__postgresql__postgresql_adapter__test_ignores_warnings_when_be
     let cx = Cx::new(&[]).await;
     let db = cx.db();
     let events: Arc<Mutex<Vec<String>>> = Arc::default();
-    let guard = tracing::subscriber::set_default(Reports(Arc::clone(&events)));
+    let guard = tracing::subscriber::set_default(Reports(Arc::clone(&events), Arc::default()));
     let rows = with_policy(db, WarningPolicy::new(WarningAction::Ignore), async {
         raw::select_all("do $$ BEGIN RAISE WARNING 'foo'; END; $$")
             .run()

@@ -1,10 +1,10 @@
 //! `adapters/postgresql/interval_test.rb` (D2911): `interval` columns, with a precision, in an array and with a default.
 use loco_orm::migrate::prelude::*;
-use loco_orm::pg::PgInterval;
+use loco_orm::pg::{IntervalText, PgInterval};
 use loco_orm::prelude::*;
 use loco_orm::sql::avg_interval;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{rails_skipped, unchecked};
+use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -16,7 +16,8 @@ pub struct IntervalDataType {
     #[column(default)]
     pub default_term: Option<PgInterval>,
     pub all_terms: Option<Vec<PgInterval>>,
-    pub legacy_term: Option<PgInterval>,
+    /// `attribute :legacy_term, :string`
+    pub legacy_term: Option<IntervalText>,
 }
 
 /// `setup`.
@@ -121,8 +122,10 @@ async fn adapters__postgresql__interval__test_interval_type() {
                 PgInterval::hours(1),
             ]),
         )
-        // `legacy_term: "33 years"`, read back as the ISO text
-        .set(IntervalDataType::legacy_term, Some(PgInterval::years(33)))
+        .set(
+            IntervalDataType::legacy_term,
+            Some(IntervalText::new("33 years")),
+        )
         .create()
         .on(m.db())
         .await
@@ -142,7 +145,7 @@ async fn adapters__postgresql__interval__test_interval_type() {
             .as_ref()
             .map(|v| v.iter().map(|t| t.iso8601()).collect::<Vec<_>>()),
     );
-    check("L55", &iso(&i.legacy_term));
+    check("L55", &i.legacy_term.map(|t| t.0));
 }
 
 #[tokio::test]
@@ -175,7 +178,7 @@ async fn adapters__postgresql__interval__test_interval_type_cast_from_numeric() 
     let i = IntervalDataType::new()
         .set(
             IntervalDataType::minimum_term,
-            Some(PgInterval::seconds(36000)),
+            PgInterval::from_seconds(36000.0),
         )
         .create()
         .on(m.db())
@@ -191,20 +194,27 @@ async fn adapters__postgresql__interval__test_interval_type_cast_string_and_nume
         return;
     }
     let _m = with_table().await;
-    let max = PgInterval::parse_iso8601("P1YT2M");
-    let min = PgInterval::parse_iso8601("PT10H");
-    let legacy = PgInterval::parse_iso8601("P1DT1H");
+    let i = IntervalDataType::new()
+        .set(
+            IntervalDataType::maximum_term,
+            PgInterval::parse_iso8601("P1YT2M"),
+        )
+        .set(
+            IntervalDataType::minimum_term,
+            PgInterval::parse_iso8601("PT10H"),
+        )
+        .set(
+            IntervalDataType::legacy_term,
+            Some(IntervalText::new("P1DT1H")),
+        );
+    let max: Option<PgInterval> = i.attribute(IntervalDataType::maximum_term);
     check("L72", &max.is_some());
-    // `legacy_term` has no `attribute .., :interval` in Rails, which reads it as the text; the
-    // field here has the one interval type, whose text is the same (L76).
-    unchecked(
-        "L73",
-        &["assert"],
-        "an `interval` field is a `PgInterval`, never a `String`",
-    );
+    // The field's type holds text.
+    let legacy: Option<String> = i.attribute(IntervalDataType::legacy_term).map(|t| t.0);
+    check("L73", &legacy.is_some());
     check("L74", &iso(&max));
-    check("L75", &iso(&min));
-    check("L76", &iso(&legacy));
+    check("L75", &iso(&i.attribute(IntervalDataType::minimum_term)));
+    check("L76", &legacy);
 }
 
 #[tokio::test]

@@ -70,7 +70,7 @@ async fn adapters__sqlite3__copy_table__test_copy_table_with_column_with_default
     if rails_skipped() {
         return;
     }
-    let m = setup().await;
+    let mut m = setup().await;
     let done = copy(
         &m,
         "comments",
@@ -80,9 +80,13 @@ async fn adapters__sqlite3__copy_table__test_copy_table_with_column_with_default
     .await;
     check_holds("L13#0", done.is_ok());
     check("L14#0", &row_count(&m, "comments_with_default").await);
-    m.execute("ALTER TABLE comments_with_default ADD COLUMN options json DEFAULT '{}'")
-        .await
-        .unwrap();
+    m.apply(|s| {
+        s.add_column("comments_with_default", "options", |c| {
+            c.json().null().default(serde_json::json!({}));
+        });
+    })
+    .await
+    .unwrap();
     let done = copy(
         &m,
         "comments_with_default",

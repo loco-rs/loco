@@ -1560,10 +1560,10 @@ async fn arel__attributes__attribute__test_eq_should_return_an_equality_node() {
     // `attribute.eq 1`: the left side is the attribute, the right side is 1, the node is an equality
     let q = User::filter(User::id.eq(Id::new(1))).select(User::id);
     let sql = Sql::of(&q, cx.db().dialect());
-    check_node_sql(
-        "L394",
-        &Sql::of(&User::query().select(User::id), cx.db().dialect()),
-    );
+    let (_, condition) = sql.only().split_once(" WHERE ").expect("a condition");
+    let (left, _) = condition.split_once(" = ").expect("an equality");
+    let left = loco_orm_conformance::sql::SqlText(left.to_owned());
+    check_node_sql("L394", &Sql::of(&left, cx.db().dialect()));
     let right = match &sql.binds_of(0)[0] {
         loco_orm::Value::I64(n) => *n,
         other => panic!("oracle: the bound value is {other:?}"),

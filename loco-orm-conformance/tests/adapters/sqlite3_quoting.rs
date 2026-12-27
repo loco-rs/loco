@@ -1,5 +1,6 @@
 //! `adapters/sqlite3/quoting_test.rb`, the six rows whose value loco-orm can show: `type_cast`
 //! of a bool and a decimal, `quote` of a string and of a time of day (`dialects = ["sqlite"]`).
+use loco_orm::exec::DefaultTimezone;
 use loco_orm::raw::quoting;
 use loco_orm::types::Bind;
 use loco_orm::{Decimal, Dialect};
@@ -136,12 +137,10 @@ async fn adapters__sqlite3__quoting__test_quote_float_nan() {
     unchecked("L108", &["assert_equal"], "a `Decimal` is always a number");
 }
 
-/// `Time.new(2000, 7, 1, 0, 0, 0, "+04:30")`, as a `time` column takes it: the day is dropped and the
-/// offset is applied on `2000-01-01`, so the daylight saving time of July plays no part.
-fn offset_time() -> chrono::DateTime<chrono::Utc> {
-    loco_orm::types::cast::time_on_day_one("2000-07-01 00:00:00 +04:30")
-        .unwrap()
-        .and_utc()
+/// `Time.new(2000, 7, 1, 0, 0, 0, "+04:30")`. `quoted_time` moves it to 1 January before it asks the zone, and answers
+/// the time without Rails' `2000-01-01 `, which the checks put in front.
+fn offset_time() -> chrono::DateTime<chrono::FixedOffset> {
+    chrono::DateTime::parse_from_rfc3339("2000-07-01T00:00:00+04:30").unwrap()
 }
 
 #[tokio::test]
@@ -150,9 +149,8 @@ async fn adapters__sqlite3__quoting__test_quoted_time_dst_utc() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let time_of_day = offset_time().time();
-    let quoted = quoting::quote(&Bind::Time(time_of_day), Dialect::Sqlite).unwrap();
-    check("L81", &quoted.trim_matches('\''));
+    let quoted = quoting::quoted_time(&offset_time(), DefaultTimezone::Utc);
+    check("L81", &format!("2000-01-01 {quoted}"));
 }
 
 #[tokio::test]
@@ -160,11 +158,9 @@ async fn adapters__sqlite3__quoting__test_quoted_time_dst_local() {
     if rails_skipped() {
         return;
     }
-    let _cx = Cx::new(&[]).await;
-    let zone = loco_orm::rails_time::Zone::named("America/New_York").unwrap();
-    let time_of_day = zone.local(offset_time()).time();
-    let quoted = quoting::quote(&Bind::Time(time_of_day), Dialect::Sqlite).unwrap();
-    check("L94", &quoted.trim_matches('\''));
+    let _cx = Cx::in_zone(&[], "America/New_York").await;
+    let quoted = quoting::quoted_time(&offset_time(), DefaultTimezone::Local);
+    check("L94", &format!("2000-01-01 {quoted}"));
 }
 
 #[tokio::test]

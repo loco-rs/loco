@@ -3,12 +3,13 @@
 //! store column, store accessors by key, the extension and the schema dump.
 use std::collections::BTreeMap;
 
+use loco_orm::msgpack::wire::RailsYaml;
 use loco_orm::pg::{Hstore, HstoreArray};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::write::tracked::Tracked;
 use loco_orm::Key;
-use loco_orm_conformance::mig::{Mig, Sym};
+use loco_orm_conformance::mig::{is_binary, Mig, Sym};
 use loco_orm_conformance::oracle::{check_held, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
@@ -346,11 +347,11 @@ async fn adapters__postgresql__hstore__test_column() {
     check("L54", &Sym::new(&column.rails_type()));
     check("L55", &column.sql_type);
     check_held("L56", &["refute_predicate"], !column.array);
-    // `@type.binary?`: an hstore is text, not a binary type.
+    // `@type.binary?`: what the model declares for an hstore column.
     check_held(
         "L58",
         &["refute_predicate"],
-        column.rails_type() != "binary",
+        !is_binary::<HstoreRow>("settings"),
     );
 }
 
@@ -600,21 +601,23 @@ async fn adapters__postgresql__hstore__test_duplication_with_store_accessors() {
     check("L143", &key(&y.attribute(HstoreRow::settings), "timezone"));
 }
 
-/// `YAML.dump(x)` then load: the `settings` store of a record survives a YAML round trip.
+/// `YAML.dump(x)` then load: a new record keeps its `settings` store.
 #[tokio::test]
 async fn adapters__postgresql__hstore__test_yaml_round_trip_with_store_accessors() {
     if rails_skipped() {
         return;
     }
-    let _cx = setup().await;
+    let cx = setup().await;
     let x = HstoreRow::new().set(HstoreRow::settings, Some(lang_tz("fr", "GMT")));
-    let settings = x.attribute(HstoreRow::settings);
+    let x = x.new_record(cx.db()).await.unwrap();
+    let settings = x.get(HstoreRow::settings);
     check("L148", &key(&settings, "language"));
     check("L149", &key(&settings, "timezone"));
-    let payload = serde_yaml::to_string(&settings).expect("dump");
-    let y: Option<Hstore> = serde_yaml::from_str(&payload).expect("load");
-    check("L153", &key(&y, "language"));
-    check("L154", &key(&y, "timezone"));
+    let payload = RailsYaml::dump_unsaved(&x).unwrap();
+    let y = RailsYaml::load_unsaved::<HstoreRow>(&payload).unwrap();
+    let settings = y.get(HstoreRow::settings);
+    check("L153", &key(&settings, "language"));
+    check("L154", &key(&settings, "timezone"));
 }
 
 #[tokio::test]

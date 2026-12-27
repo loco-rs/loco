@@ -167,8 +167,7 @@ async fn adapters__postgresql__active_schema__test_remove_index() {
     let cx = Cx::new(&[]).await;
     let db = cx.db();
     idx!(plan_indexed, db, "L97", |s| s
-        .remove_index("people", "last_name")
-        .name("index_people_on_last_name")
+        .remove_index_named("people", "index_people_on_last_name")
         .concurrently());
     unchecked("L99", &["assert_raises"], NO_COPY);
 }
@@ -181,7 +180,6 @@ async fn adapters__postgresql__active_schema__test_remove_index_when_name_is_spe
     let cx = Cx::new(&[]).await;
     let db = cx.db();
     idx!(plan_indexed, db, "L108", |s| s
-        .remove_index("people", "last_name")
-        .name("index_people_on_last_name")
+        .remove_index_named("people", "index_people_on_last_name")
         .concurrently());
 }

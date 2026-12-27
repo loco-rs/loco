@@ -15,7 +15,7 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["authors", "author_addresses"];
 
 /// `Author.where(id: 1).includes(:posts).explain(*options)`: the statements the load sent, each
-/// `EXPLAIN`ed.
+/// `EXPLAIN`ed. `Query::explain` explains the query alone, so the test collects the statements itself.
 async fn eager_explain(cx: &Cx, tx: &Transaction<'_>, options: &ExplainOptions) -> String {
     let registry = Arc::new(ExplainRegistry::new());
     cx.db().collect_explainable(&registry);

@@ -108,6 +108,14 @@ macro_rules! uniq_rows {
 fn select_raw(text: &'static str) -> impl Renders {
     User::query().select(raw_expr::<i64>(text))
 }
+/// `UnaryOperation.new(:-, operand)`.
+fn minus(operand: i64) -> loco_orm::expr::Expr<(), i64, loco_orm::types::Nullable> {
+    loco_orm::sql::prefix::<i64, _>("-", val(operand))
+}
+/// `Grouping.new(expr)`: an operand that needs its parentheses.
+fn grouping(expr: &'static str) -> impl Renders {
+    User::query().select((raw_expr::<i64>(expr) + 1) * 2)
+}
 /// `Equality.new(left, right)`.
 fn equality(left: &'static str, right: &'static str) -> impl Renders {
     User::filter(raw_expr::<i64>(left).eq(raw_expr::<i64>(right))).select(User::id)
@@ -212,9 +220,9 @@ uniq_rows! {
     arel__nodes__named_function__test_inequality_with_different_ivars, "L27", 2,
         call("omg"), call("zomg");
     arel__nodes__grouping__test_equality_is_equal_with_equal_ivars, "L16", 1,
-        select_raw("(foo)"), select_raw("(foo)");
+        grouping("foo"), grouping("foo");
     arel__nodes__grouping__test_equality_is_not_equal_with_different_ivars, "L21", 2,
-        select_raw("(foo)"), select_raw("(bar)");
+        grouping("foo"), grouping("bar");
     arel__nodes__distinct__test_equality_is_equal_to_other_distinct_nodes, "L11", 1,
         User::query().select(User::id).distinct(), User::query().select(User::id).distinct();
     arel__nodes__distinct__test_equality_is_not_equal_with_other_nodes, "L16", 2,
@@ -224,9 +232,9 @@ uniq_rows! {
     arel__nodes__sum__test_equality_is_not_equal_with_different_ivars, "L23", 2,
         User::query().select(sum(raw_expr::<i64>("foo"))), User::query().select(sum(raw_expr::<i64>("foo!")));
     arel__nodes__unary_operation__test_equality_with_same_ivars, "L32", 1,
-        select_raw("- 1"), select_raw("- 1");
+        loco_orm::sql::select(minus(1)), loco_orm::sql::select(minus(1));
     arel__nodes__unary_operation__test_inequality_with_different_ivars, "L37", 2,
-        select_raw("- 1"), select_raw("- 2");
+        loco_orm::sql::select(minus(1)), loco_orm::sql::select(minus(2));
     arel__nodes__sql_literal__test_equality_is_equal_with_equal_contents, "L44", 1,
         select_raw("foo"), select_raw("foo");
     arel__nodes__sql_literal__test_equality_is_not_equal_with_different_contents, "L49", 2,
@@ -401,7 +409,7 @@ async fn arel__nodes__infix_operation__test_operation_ordering() {
 #[tokio::test]
 async fn arel__nodes__unary_operation__test_operation_alias() {
     let cx = Cx::arel().await;
-    let aliased = (raw_expr::<i64>(" - 1")).as_(Aliases::zomg);
+    let aliased = minus(1).as_(Aliases::zomg);
     let dot = aliased.to_dot();
     let q = User::query().select(aliased);
     let sql = written(&cx, async { q.all().on(cx.db()).await }).await;
@@ -415,9 +423,7 @@ async fn arel__nodes__unary_operation__test_operation_alias() {
 #[tokio::test]
 async fn arel__nodes__unary_operation__test_operation_ordering() {
     let cx = Cx::arel().await;
-    let q = User::query()
-        .select(User::id)
-        .order((raw_expr::<i64>(" - 1")).desc());
+    let q = User::query().select(User::id).order(minus(1).desc());
     let sql = written(&cx, async { q.all().on(cx.db()).await }).await;
     let (_, term) = sql.only().split_once(" ORDER BY ").expect("an order");
     let operation = term.strip_suffix(" DESC");
@@ -571,7 +577,8 @@ async fn arel__nodes__infix_operation__test_construct() {
 #[tokio::test]
 async fn arel__nodes__unary_operation__test_construct() {
     let _cx = Cx::arel().await;
-    let t = terms(&Sql::of(&select_raw("- 1"), pg()));
+    let text = loco_orm::sql::select(minus(1)).to_sql_inline(pg()).unwrap();
+    let t = terms(&Sql::of(&loco_orm_conformance::sql::SqlText(text), pg()));
     check("L10", &Sym::new(&t[0]));
     check("L11", &t[1].parse::<i64>().unwrap());
 }

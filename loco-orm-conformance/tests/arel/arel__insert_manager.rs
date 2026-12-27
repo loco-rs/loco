@@ -57,7 +57,7 @@ async fn arel__insert_manager__test_insert_defaults_the_table() {
 async fn arel__insert_manager__test_values_accepts_sql_literals() {
     let cx = Cx::arel().await;
     clear(&cx).await;
-    // `DEFAULT VALUES` is a row with no column set. `users.id` has no default in the
+    // Rails is given the text `DEFAULT VALUES` as the values. No insert here takes text for them: it is a row with no column set. `users.id` has no default in the
     // arel schema, so the database refuses the row; the statement is what Rails
     // recorded, so the result is not unwrapped.
     let (_n, sql) = capture(User::new().insert().on(cx.db())).await;

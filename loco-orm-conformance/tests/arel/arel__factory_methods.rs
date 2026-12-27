@@ -32,10 +32,10 @@ async fn arel__factory_methods__test_create_false() {
 async fn arel__factory_methods__test_lower() {
     let cx = Cx::arel().await;
     // `@factory.lower :one`: `LOWER('one')`
-    let q = loco_orm::sql::select(loco_orm::sql::lower(loco_orm::sql::raw_expr::<String>(
-        "'one'",
-    )));
-    check_node_sql("L64", &Sql::of(&q, cx.db().dialect()));
+    let q = loco_orm::sql::select(loco_orm::sql::lower(loco_orm::sql::val("one".to_owned())));
+    let text = q.to_sql_inline(cx.db().dialect()).unwrap();
+    let text = loco_orm_conformance::sql::SqlText(text);
+    check_node_sql("L64", &Sql::of(&text, cx.db().dialect()));
 }
 
 #[tokio::test]

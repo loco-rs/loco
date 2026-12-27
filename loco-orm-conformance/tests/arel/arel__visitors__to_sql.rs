@@ -2,11 +2,34 @@
 //! Rails records the node alone, so a port puts it in a query and the oracle
 //! matches the fragment inside the captured statement.
 
+use super::arel__attributes__attribute::FloatIdUser;
+use loco_orm::sql::{infix, prefix};
 use loco_orm_conformance::arel::{
     name_does_not_match, name_matches, Bar, Expr1, Foo, Product, Rate, User, UserStamp,
 };
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::SqlText;
+
+/// `products` with a float price.
+#[model(table_name = "products")]
+pub struct FloatProduct {
+    pub id: Id<Product>,
+    pub price: Option<f64>,
+}
+
+/// `baz`, the table of a common table expression.
+#[model(table_name = "baz")]
+pub struct Baz {
+    pub id: Id<Baz>,
+}
+
+/// The columns of `products` the operator rows name. Only compiled: the table has neither.
+#[model(table_name = "products")]
+pub struct NamedProduct {
+    pub id: Id<Product>,
+    pub name: Option<String>,
+    pub active: Option<bool>,
+}
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_escape_strings() {
@@ -73,7 +96,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_float() {
     let cx = Cx::arel().await;
-    let q = Product::filter(Product::price.eq(Decimal::new(214, 2))).select(Product::id);
+    let q = FloatProduct::filter(FloatProduct::price.eq(2.14)).select(FloatProduct::id);
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
@@ -139,16 +162,15 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_should_return_
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_ranges_bounded_by_infinity(
 ) {
     let cx = Cx::arel().await;
-    let id = Id::<User>::new;
-    // `1..Infinity`, `-Infinity..3`, `-Infinity...3`, `-Infinity..Infinity`: a key has no
-    // infinite value, so the range is open at that end.
+    const INFINITY: f64 = f64::INFINITY;
+    // A key has no infinite value; a float `id` has.
     for cond in [
-        User::id.in_range(id(1)..),
-        User::id.in_range(..=id(3)),
-        User::id.in_range(..id(3)),
-        User::id.in_range::<_, Id<User>>(..),
+        FloatIdUser::id.in_range(1.0..=INFINITY),
+        FloatIdUser::id.in_range(-INFINITY..=3.0),
+        FloatIdUser::id.in_range(-INFINITY..3.0),
+        FloatIdUser::id.in_range(-INFINITY..=INFINITY),
     ] {
-        let (rows, sql) = capture(User::query().select(cond).all().on(cx.db())).await;
+        let (rows, sql) = capture(FloatIdUser::query().select(cond).all().on(cx.db())).await;
         rows.expect("query");
         check_sql("L18", &sql);
     }
@@ -208,15 +230,14 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_ranges_bounded_by_infinity(
 ) {
     let cx = Cx::arel().await;
-    let id = Id::<User>::new;
-    // `not_between 1..Infinity`, `-Infinity..3`, `-Infinity...3`, `-Infinity..Infinity`.
+    const INFINITY: f64 = f64::INFINITY;
     for cond in [
-        User::id.not_in_range(id(1)..),
-        User::id.not_in_range(..=id(3)),
-        User::id.not_in_range(..id(3)),
-        User::id.not_in_range::<_, Id<User>>(..),
+        FloatIdUser::id.not_in_range(1.0..=INFINITY),
+        FloatIdUser::id.not_in_range(-INFINITY..=3.0),
+        FloatIdUser::id.not_in_range(-INFINITY..3.0),
+        FloatIdUser::id.not_in_range(-INFINITY..=INFINITY),
     ] {
-        let (rows, sql) = capture(User::query().select(cond).all().on(cx.db())).await;
+        let (rows, sql) = capture(FloatIdUser::query().select(cond).all().on(cx.db())).await;
         rows.expect("query");
         check_sql("L18", &sql);
     }
@@ -849,7 +870,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_li
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_with_handles_table_aliases() {
     let cx = Cx::arel().await;
     // `Table.new(:foo).project(Arel.star).from(Arel.sql("expr2"))` with `expr1` over bar and
-    // `expr2` over baz (no model for baz: its body is SQL text).
+    // `expr2` over baz.
     let q = Foo::query()
         .from_raw("expr2")
         .select(loco_orm::sql::raw_expr::<i64>("*"))
@@ -857,7 +878,10 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_with_handles_tabl
             "expr1",
             Bar::query().select(loco_orm::sql::raw_expr::<i64>("*")),
         )
-        .with_text_cte_sql("expr2", "SELECT * FROM \"baz\"");
+        .with_text_cte(
+            "expr2",
+            Baz::query().select(loco_orm::sql::raw_expr::<i64>("*")),
+        );
     check_sql(
         "L18",
         &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
@@ -1057,6 +1081,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_q
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_arel_nodes() {
     let cx = Cx::arel().await;
     // `NamedFunction.new("generate_series", [4, 2])`
+    // The arguments are text: a value would be a placeholder.
     let args = ["4", "2"].map(loco_orm::sql::raw_expr::<i64>);
     let q = User::query().select(loco_orm::sql::function::<i64>("generate_series", args));
     check_sql("L18", &Sql::of(&q, cx.db().dialect()));
@@ -1165,7 +1190,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_as() {
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_assignment() {
     let cx = Cx::arel().await;
     // `Assignment.new(UnqualifiedColumn.new(id), UnqualifiedColumn.new(id))`: a typed column on the right side is
-    // written with its table, so the assignment is a fragment.
+    // written with its table, so the assignment is text.
     let id = loco_orm::raw::quoting::quote_column_name("id");
     let q = loco_orm::raw::update("users").set_sql(&format!("{id} = {id}"));
     check_sql("L18", &Sql::of(&q, cx.db().dialect()));
@@ -1200,9 +1225,11 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 ) {
     let cx = Cx::arel().await;
     // `InfixOperation.new("&&", products[:name], products[:name])`
-    let name = quoted("products", "name");
-    let q =
-        Product::filter(loco_orm::raw::condition(&format!("{name} && {name}"))).select(Product::id);
+    let q = NamedProduct::query().select(infix::<bool, _, _, _>(
+        NamedProduct::name,
+        "&&",
+        NamedProduct::name,
+    ));
     check_sql("L18", &Sql::of(&q, cx.db().dialect()));
 }
 
@@ -1211,8 +1238,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_sh
 ) {
     let cx = Cx::arel().await;
     // `UnaryOperation.new("!", products[:active])`
-    let active = quoted("products", "active");
-    let q = Product::filter(loco_orm::raw::condition(&format!(" ! {active}"))).select(Product::id);
+    let q = NamedProduct::query().select(prefix::<bool, _>("!", NamedProduct::active));
     check_sql("L18", &Sql::of(&q, cx.db().dialect()));
 }
 

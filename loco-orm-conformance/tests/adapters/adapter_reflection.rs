@@ -76,6 +76,7 @@ async fn adapter__test_indexes() {
         .map(|i| i.name)
         .collect();
     check("L96", &before);
+    // `add_index :accounts, :firm_id, name: idx_name`, as the SQL it sends: the table is not of a migration here.
     raw::execute("CREATE INDEX accounts_idx ON accounts (firm_id)")
         .run()
         .on(db)
