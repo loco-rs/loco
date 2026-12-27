@@ -16,6 +16,8 @@ mod session;
 use loco_orm::console::{inspect_rows, json_rows, rhai::EvalAltResult, Printed};
 use tokio::sync::oneshot;
 
+#[cfg(feature = "mailer")]
+pub use held::Held;
 pub use held::{held, hold};
 pub use runner::{run_script, runner, runner_source};
 pub use session::Mode;

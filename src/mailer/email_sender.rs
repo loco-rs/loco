@@ -292,7 +292,7 @@ impl EmailSender {
         match &self.transport {
             EmailTransport::Smtp(xp) => {
                 #[cfg(all(feature = "console", loco_db))]
-                if let Some(refused) = crate::console::held().and_then(|held| held.mail()) {
+                if let Some(refused) = crate::console::held().and_then(crate::console::Held::mail) {
                     return Err(refused);
                 }
                 let raw = msg.formatted();

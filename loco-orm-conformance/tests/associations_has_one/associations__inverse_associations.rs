@@ -19,6 +19,8 @@ use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
+use super::not_shared;
+
 /// A reflection of a `Cpk::` model: the conformance models are `Cr*`, Rails' are `Cpk::*`.
 #[allow(
     clippy::large_types_passed_by_value,
@@ -303,6 +305,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     // The face carries the human it was loaded through: no statement for `face.human`. The
     // changes to `human.name` and `face.human.name` that follow assert that they are one object.
     check("L330", &face.human().unwrap().name);
+    not_shared(&["L332", "L334"]);
 }
 
 #[tokio::test]
@@ -336,6 +339,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         "L348",
         &humans[0].face().as_ref().unwrap().human().unwrap().name,
     );
+    not_shared(&["L342", "L344", "L350", "L352"]);
 }
 
 // ---- InverseHasManyTests ------------------------------------------------------------------
@@ -355,6 +359,9 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     // `#0` is the first interest; the rest of the loop reads a name changed through another
     // interest (one shared object), which a loaded row does not do.
     check("L433", &humans[0].interests()[0].human().unwrap().name);
+    not_shared(&[
+        "L435#0", "L437#0", "L433#1", "L435#1", "L437#1", "L433#2", "L435#2", "L437#2",
+    ]);
 }
 
 #[tokio::test]
@@ -383,6 +390,10 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .await
         .unwrap();
     check("L476", &humans[0].interests()[0].human().unwrap().name);
+    not_shared(&[
+        "L468#0", "L470#0", "L466#1", "L468#1", "L470#1", "L466#2", "L468#2", "L470#2", "L478#0",
+        "L480#0", "L476#1", "L478#1", "L480#1", "L476#2", "L478#2", "L480#2",
+    ]);
 }
 
 #[tokio::test]
@@ -454,6 +465,7 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
             .unwrap()
             .description,
     );
+    not_shared(&["L727", "L729"]);
 }
 
 #[tokio::test]
@@ -500,6 +512,7 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
             .unwrap()
             .description,
     );
+    not_shared(&["L737", "L739", "L745", "L747"]);
 }
 
 // ---- rows whose subject has no counterpart yet (GAPS-PP) ----
@@ -534,6 +547,7 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
         "L932",
         &human.polymorphic_face().as_ref().unwrap().description,
     );
+    not_shared(&["L934", "L936"]);
 }
 
 #[tokio::test]
@@ -588,6 +602,7 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
         .unwrap()
         .unwrap();
     check("L950", &face.description);
+    not_shared(&["L944", "L946", "L952", "L954"]);
 }
 
 #[tokio::test]

@@ -396,6 +396,9 @@ pub mod assoc {
     #[has_many(clients_of_firm: Client, foreign_key = client_of)]
     // `clients_sorted_desc`: `has_many :clients_sorted_desc, -> { order "id DESC" }, class_name: "Client"`.
     #[has_many(clients_sorted_desc: Client, foreign_key = firm_id, scope = |q| q.order(Client::id.desc()))]
+    // `->(firm) { where "rating > #{firm.rating}" }`
+    #[has_many(clients_with_interpolated_conditions: Client, foreign_key = firm_id,
+        scope_with = |q, firm| q.filter(Client::rating.gt(firm.rating.unwrap_or(0))))]
     pub struct Company {
         pub id: Id<Company>,
         #[column(name = "type")]

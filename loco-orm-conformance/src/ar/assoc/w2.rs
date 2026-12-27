@@ -62,25 +62,21 @@ pub struct WCar {
 crate::ser_model!(WCar);
 
 /// `Bulb` (`bulb.rb`): `def color=(color); self[:color] = color.upcase + "!"; end`. The writer
-/// override is a `before_create` hook over the value being stored. The table's key column is `ID`.
-#[model(table_name = "bulbs", callbacks)]
+/// override is the column's normalizer. The table's key column is `ID`.
+#[model(table_name = "bulbs")]
 #[belongs_to(car: WCar)]
 pub struct Bulb {
     #[column(name = "ID")]
     pub id: Id<Bulb>,
     pub car_id: Option<Id<WCar>>,
     pub name: Option<String>,
+    #[column(normalize = loud)]
     pub color: Option<String>,
 }
 crate::ser_model!(Bulb);
 
-impl Callbacks for Bulb {
-    fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
-        if let Some(color) = new.get(Self::color) {
-            new.set(Self::color, format!("{}!", color.to_uppercase()));
-        }
-        Ok(())
-    }
+fn loud(color: String) -> Option<String> {
+    Some(format!("{}!", color.to_uppercase()))
 }
 
 use std::sync::Mutex;

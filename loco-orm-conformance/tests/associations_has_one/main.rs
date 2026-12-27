@@ -43,3 +43,16 @@ mod inverse_values;
 mod inverse_xi;
 mod inverse_xl;
 mod xq_inverse_load;
+
+/// The assertions after a change of one Ruby object read through another (`human.name = "Bongo"`, then `face.human.name`).
+/// `tests/ui/associations__inverse_associations__*` shows that such a change does not compile (D110, D4312).
+#[track_caller]
+fn not_shared(keys: &[&str]) {
+    for key in keys {
+        loco_orm_conformance::oracle::unchecked(
+            key,
+            &["assert_equal"],
+            "two associations hold two values: a change of one is not a change of the other",
+        );
+    }
+}

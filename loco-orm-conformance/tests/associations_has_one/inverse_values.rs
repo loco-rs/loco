@@ -15,6 +15,8 @@ use loco_orm_conformance::fixtures::{faces, humans, interests};
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
+use super::not_shared;
+
 const FIXTURES: &[&str] = &["humans", "faces", "interests"];
 const TOPIC: &str = "Industrial Revolution Re-enactment";
 
@@ -79,6 +81,7 @@ async fn associations__inverse_associations__test_has_one_and_belongs_to_automat
         &["assert_equal"],
         held.is_some_and(|b| b.id == bulb.id && b.car_id == Some(car.id)),
     );
+    not_shared(&["L170", "L173"]);
 }
 
 #[tokio::test]
@@ -101,6 +104,7 @@ async fn associations__inverse_associations__test_has_many_and_belongs_to_automa
         &["assert_equal"],
         held.id == comment.id && held.body == comment.body,
     );
+    not_shared(&["L183", "L186"]);
 }
 
 #[tokio::test]
@@ -127,6 +131,7 @@ async fn associations__inverse_associations__test_has_many_and_belongs_to_automa
         &["assert_equal"],
         held.id == comment.id && held.body == comment.body,
     );
+    not_shared(&["L197", "L200"]);
 }
 
 // ---- InverseHasOneTests -------------------------------------------------------------------
@@ -143,6 +148,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .build(Face::new().set(Face::description, "haunted"));
     let held = Human::find(face.get(Face::human_id).unwrap()).on(&tx).await;
     check_parent("L358", "L359", &human, held.ok());
+    not_shared(&["L361", "L363"]);
 }
 
 #[tokio::test]
@@ -158,6 +164,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .await
         .unwrap();
     check_parent("L369", "L370", &human, human_of_face(&face, &tx).await);
+    not_shared(&["L372", "L374"]);
 }
 
 #[tokio::test]
@@ -174,6 +181,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .await
         .unwrap();
     check_parent("L380", "L381", &human, human_of_face(&face, &tx).await);
+    not_shared(&["L383", "L385"]);
 }
 
 #[tokio::test]
@@ -190,6 +198,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .await
         .unwrap();
     check_parent("L392", "L393", &human, human_of_face(&face, &tx).await);
+    not_shared(&["L395", "L397"]);
 }
 
 #[tokio::test]
@@ -219,6 +228,7 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
         parent == Some(human.id) && held.id == face.id,
     );
     check("L405", &held.description);
+    not_shared(&["L407", "L409"]);
 }
 
 // ---- InverseHasManyTests ------------------------------------------------------------------
@@ -238,6 +248,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .on(&tx)
         .await;
     check_parent("L488", "L489", &human, held.ok());
+    not_shared(&["L491", "L493"]);
 }
 
 #[tokio::test]
@@ -254,6 +265,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .unwrap();
     let held = human_of_interest(&interest, &tx).await;
     check_parent("L499", "L500", &human, held);
+    not_shared(&["L502", "L504"]);
 }
 
 #[tokio::test]
@@ -271,6 +283,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     check("L510", &interest.topic);
     let held = human_of_interest(&interest, &tx).await;
     check_parent("L511", "L512", &human, held);
+    not_shared(&["L514", "L516"]);
 }
 
 #[tokio::test]
@@ -297,6 +310,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .unwrap();
     let held = human_of_interest(&interest, &tx).await;
     check_parent("L539", "L540", &human, held);
+    not_shared(&["L542", "L544"]);
 }
 
 #[tokio::test]
@@ -322,6 +336,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     }
     let held = human_of_interest(&interest, &tx).await;
     check_parent("L551", "L552", &human, held);
+    not_shared(&["L554", "L556"]);
 }
 
 #[tokio::test]
@@ -349,6 +364,7 @@ async fn associations__inverse_associations__test_parent_instance_should_find_ch
         .unwrap();
     check_held("L594", &["assert"], *found.human().unwrap() == human);
     check("L596", &found.human().unwrap().name);
+    not_shared(&["L598", "L600"]);
 }
 
 #[tokio::test]
@@ -378,6 +394,7 @@ async fn associations__inverse_associations__test_child_instance_should_point_to
         &["refute_predicate"],
         stored.human_id.is_none() && after == before,
     );
+    not_shared(&["L673"]);
 }
 
 // ---- InverseBelongsToTests ----------------------------------------------------------------
@@ -405,6 +422,7 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
         parent != face.human_id && held.id == face.id,
     );
     check("L754", &held.description);
+    not_shared(&["L756", "L758"]);
 }
 
 #[tokio::test]
@@ -427,6 +445,7 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
         held.as_ref().is_some_and(|f| f.id == face.id),
     );
     check("L765", &held.unwrap().description);
+    not_shared(&["L767", "L769"]);
 }
 
 #[tokio::test]
@@ -444,6 +463,7 @@ async fn associations__inverse_associations__test_with_has_many_inversing_should
     let iz = held.iter().find(|i| i.id == interest.id);
     check_held("L791", &["refute_nil"], iz.is_some());
     check("L792", &iz.unwrap().topic);
+    not_shared(&["L794", "L796"]);
 }
 
 #[tokio::test]
@@ -466,6 +486,7 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
         parent != face.human_id && held.id == face.id,
     );
     check("L895", &held.description);
+    not_shared(&["L897", "L899"]);
 }
 
 // ---- InversePolymorphicBelongsToTests -----------------------------------------------------
@@ -498,6 +519,7 @@ async fn associations__inverse_associations__test_child_instance_should_be_share
         .unwrap();
     let held = human.related(Human::polymorphic_face).first().on(&tx).await;
     check("L964", &held.unwrap().unwrap().description);
+    not_shared(&["L966", "L968"]);
 }
 
 #[tokio::test]
@@ -520,4 +542,5 @@ async fn associations__inverse_associations__test_with_has_many_inversing_should
     let iz = held.iter().find(|i| i.id == interest.id);
     check_held("L1023", &["refute_nil"], iz.is_some());
     check("L1024", &iz.unwrap().topic);
+    not_shared(&["L1026", "L1028"]);
 }
