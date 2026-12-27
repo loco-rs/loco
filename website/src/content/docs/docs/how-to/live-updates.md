@@ -150,16 +150,35 @@ Broadcaster::from_store(&ctx.shared_store)?.broadcast("posts", stream);
 Model methods and workers have no `ViewEngine` extractor. To render there, put a copy of the view engine in the shared store where you build it, in your view-engine initializer:
 
 ```rust
-async fn after_routes(&self, router: AxumRouter, ctx: &AppContext) -> Result<AxumRouter> {
-    let tera_engine = engines::TeraView::build()?;
-    ctx.shared_store.insert(tera_engine.clone());
-    Ok(router.layer(Extension(ViewEngine::from(tera_engine))))
+use async_trait::async_trait;
+use axum::{Extension, Router as AxumRouter};
+use loco_rs::{
+    app::{AppContext, Initializer},
+    controller::views::{engines, ViewEngine},
+    Result,
+};
+
+pub struct ViewEngineInitializer;
+
+#[async_trait]
+impl Initializer for ViewEngineInitializer {
+    fn name(&self) -> String {
+        "view-engine".to_string()
+    }
+
+    async fn after_routes(&self, router: AxumRouter, ctx: &AppContext) -> Result<AxumRouter> {
+        let tera_engine = engines::TeraView::build()?;
+        ctx.shared_store.insert(tera_engine.clone());
+        Ok(router.layer(Extension(ViewEngine::from(tera_engine))))
+    }
 }
 ```
 
 Then read it back next to the broadcaster:
 
 ```rust
+use loco_rs::controller::views::engines;
+
 let v = ctx
     .shared_store
     .get::<engines::TeraView>()

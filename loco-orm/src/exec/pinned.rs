@@ -752,7 +752,20 @@ impl Db {
     /// Why nothing more runs on this protected handle: its transaction ended or changed.
     #[must_use]
     pub fn protection_lost(&self) -> Option<String> {
-        self.guard().and_then(StatementGuard::broken)
+        self.guard().and_then(StatementGuard::session_broken)
+    }
+
+    /// `other`, held as this protected handle is: a session that may not write one database of an
+    /// app may not write another. Its refusals are told with those of this handle, and a lost
+    /// transaction of it is a lost session. On a handle that is not protected, `other` as it is.
+    #[doc(hidden)]
+    pub async fn __protect(&self, other: Self) -> Result<Self> {
+        let Some(guard) = self.guard() else {
+            return Ok(other);
+        };
+        let held = other.pinned_protected(guard.protection()).await?;
+        guard.watch(held.clone());
+        Ok(held)
     }
 
     /// What protects this handle; `None` unless it came from [`Db::pinned_protected`].

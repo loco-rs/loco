@@ -803,6 +803,8 @@ pub struct StatementGuard {
     /// Names already found harmless on PostgreSQL.
     known: StdMutex<HashSet<String>>,
     refusals: StdMutex<Vec<String>>,
+    /// Other databases of the same session, protected on their own.
+    beside: StdMutex<Vec<super::Db>>,
     broken: StdMutex<Option<String>>,
 }
 
@@ -863,6 +865,7 @@ impl StatementGuard {
             effectful,
             known: StdMutex::new(HashSet::new()),
             refusals: StdMutex::new(Vec::new()),
+            beside: StdMutex::new(Vec::new()),
             broken: StdMutex::new(None),
         })
     }
@@ -888,11 +891,28 @@ impl StatementGuard {
     }
 
     pub(super) fn take_refusals(&self) -> Vec<String> {
-        std::mem::take(&mut *lock(&self.refusals))
+        let mut refusals = std::mem::take(&mut *lock(&self.refusals));
+        for db in lock(&self.beside).iter() {
+            refusals.extend(db.take_refusals());
+        }
+        refusals
+    }
+
+    pub(super) fn watch(&self, db: super::Db) {
+        lock(&self.beside).push(db);
     }
 
     pub(super) fn broken(&self) -> Option<String> {
         lock(&self.broken).clone()
+    }
+
+    /// Why the session cannot go on: this transaction broke, or that of a database beside it.
+    pub(super) fn session_broken(&self) -> Option<String> {
+        self.broken().or_else(|| {
+            lock(&self.beside)
+                .iter()
+                .find_map(super::Db::protection_lost)
+        })
     }
 
     /// Whether `statement` may be sent.

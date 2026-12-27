@@ -49,7 +49,7 @@ trait Driver {
 
 The `Job` model, the polling/registration loop (`JobRegistry`), panic-catching around `perform`, and the run-loop machinery all live once, generic over `Driver`. `PgDriver` and `SqliteDriver` only need to supply the database operations above plus a pool type — everything else (worker registration, tag filtering, graceful cancellation) is shared code, not two copies that can drift. This is why Postgres and SQLite have identical *behavior* (same admin operations, same priority semantics, same job lifecycle) even though the underlying SQL is necessarily different — one uses `FOR UPDATE SKIP LOCKED` for concurrent dequeue, the other claims a job with a single `UPDATE`, which SQLite runs one at a time. Redis, being architecturally different (no SQL, no row locking), keeps its own independent run loop rather than implementing `Driver` — but is still held to the same external contract (the same `Queue` API, the same job lifecycle, the same admin operations) from the outside.
 
-That shared contract is what lets `cargo loco jobs list|show|cancel|tidy|purge|dump|import|retry|requeue` work regardless of which backend is configured, Redis included. A few options need a SQL queue: unique jobs, automatic retries (`max_retries`) and `retention`.
+That shared contract is what lets `cargo loco jobs list|show|cancel|tidy|purge|dump|import|retry|requeue` work regardless of which backend is configured, Redis included. A few options need a SQL queue: unique jobs and automatic retries (`max_retries`).
 
 ## Priority: one semantic, three storage strategies
 

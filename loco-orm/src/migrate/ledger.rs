@@ -10,11 +10,11 @@ use crate::error::{Dialect, Error, Result};
 use crate::exec::{Db, Executor as _};
 use crate::render::ddl::quote;
 
-pub(crate) const LEDGER: &str = "schema_migrations";
+pub const LEDGER: &str = "schema_migrations";
 
 /// What `ConnectOptions` says, and what the migrators on this database use.
 #[derive(Debug, Default)]
-pub(crate) struct OwnTables {
+pub struct OwnTables {
     ledger: Option<String>,
     metadata: Option<InternalMetadata>,
     environment: Option<String>,
@@ -90,6 +90,7 @@ impl OwnTables {
                 all.push((ledger.clone(), metadata.clone()));
             }
         }
+        drop(used);
         all
     }
 

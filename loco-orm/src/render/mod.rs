@@ -74,7 +74,7 @@ pub fn limited_ids(
 }
 
 /// The select [`limited_ids`] renders. The key is its last column.
-pub(crate) fn limited_ids_select(
+pub fn limited_ids_select(
     mut inner: SelectAst,
     key: crate::ast::Node,
     dialect: Dialect,

@@ -170,9 +170,8 @@ On an existing table: `s.add_reference(table, name, ref_table)` and
 `m.null()`, `m.uuid()`, `m.string()` or `m.key(|c| ..)` for the key type (default `bigint`, `integer` on SQLite),
 `m.type_default(v)`, `m.index(false)` and `m.index_with(..)`. `s.add_timestamps(table)` and
 `s.remove_timestamps(table)` add or remove `created_at` and `updated_at` as one
-operation; `add_timestamps_with(table, |c| ..)` applies a modifier to both. On PostgreSQL these
-columns are `timestamp(6) with time zone`, while `t.timestamps()` makes `timestamp(6)`;
-`|c| { c.datetime(); }` makes them the same. [Section 3.4](#34-creating-a-join-table) has
+operation; `add_timestamps_with(table, |c| ..)` applies a modifier to both. The columns are
+those of `t.timestamps()`. [Section 3.4](#34-creating-a-join-table) has
 an example of both.
 
 ```rust
@@ -416,13 +415,11 @@ one definition and is reversible), `s.rename_column`,
 `s.column_exists(table, c)` / `s.index_exists(table, cols)` outside a block) answer from the
 database being migrated, so a migration can be re-run safely. Inside a block they also
 see the block's own earlier `column`, `remove`, `rename`, `index`, `remove_index`, `timestamps`, `references`, `morph`, `foreign_key` and `check` (and their removals);
-`index_exists` counts the indexes of `t.index`, `t.unique` and `t.references`, not the one that comes with a `t.morph` or a column's `.index()`.
 Every probe also sees what the migration did earlier (tables made, dropped or renamed;
 columns and indexes added, removed or renamed), as in Rails where each operation runs at
 once. Where there is no database (`Migrator::plan`, `recorded`, catalog replay) that is all they
 see, and a table the migration did not make answers `false`. Operations restricted with `s.on(..)` are
-not counted, and inside `s.on(..)`, `s.reversible(..)`, `s.up_only(..)` and `s.revert(..)` a probe does not see
-what the migration did before the block: ask outside it. The body is recorded twice (once to learn which tables it
+not counted outside that block. The body is recorded twice (once to learn which tables it
 asks about), so keep it free of side effects.
 
 ```rust
@@ -1128,7 +1125,8 @@ changes). Rows keep their `rowid`, and an `AUTOINCREMENT` table keeps its counte
 of a deleted row is not given again. (Rails renumbers and forgets; Loco does not.)
 
 The new definition comes from the migrations themselves, or from the database for a table
-that `execute()` made or changed. Reverting a migration records only its `down`: the table
+that `execute()` made or changed. What the database has on the table and no migration names (a
+column, index, foreign key or check made by hand) is kept, with its data. Reverting a migration records only its `down`: the table
 it rebuilds is described by the earlier migrations and the inverse of each `down`
 operation, so `up` is never called on the way down unless a hand-written `down`
 contains an operation with no inverse.
@@ -1256,7 +1254,7 @@ s.remove_index("s.things", "name").name("s.things_idx"); // DROP INDEX "s"."thin
 ```
 
 `serial` / `bigserial` / `smallserial` and `ltree` are PostgreSQL only. On SQLite `ltree` is
-`Error::Unsupported`; a serial column is made, but as an ordinary `NOT NULL` column that nothing fills. `dump_schema` writes a serial column as `t.serial(..)` when its default draws from the sequence
+`Error::Unsupported`, and so is a serial column, which nothing would fill, unless it is the primary key: that is an `integer` key, which SQLite fills. `dump_schema` writes a serial column as `t.serial(..)` when its default draws from the sequence
 Postgres would have named (`<table>_<column>_seq`, Rails' `serial?`), and keeps a default that draws from any
 other sequence as `default_sql("nextval(..)")`, so a dump loads back into the same column. `remove_index`
 accepts a schema-qualified index name on PostgreSQL (Rails `remove_index "things", name: "s.things_Index"`): the
@@ -1315,7 +1313,7 @@ impl Change for AddEvents {
 and older: a polymorphic reference's index is `index_<table>_on_<name>_type_and_<name>_id`. 6.1 and
 older: no default datetime precision. 7.0 and older: a long table name is not checked, `add_index` and `t.index` keep the
 `index_<table>_on_<cols>` name (one over the limit is an error, not shortened), and `deferrable()` is `INITIALLY IMMEDIATE`.
-8.0 and older: `t.remove_foreign_key(to_table)` without a column is an error (Rails removes the first key to that table): name the column.
+8.0 and older: `t.remove_foreign_key(to_table)` without a column removes the key to that table whatever its column; with several it is an error (Rails removes the first it finds): name the column.
 7.0 and older: `disable_extension` cascades. 5.2 and older: a reverted change of comment runs again as it is.
 
 ## Adapter tasks

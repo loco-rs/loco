@@ -53,8 +53,8 @@ mailer:
     host: <%= get_env(name="MAILER_HOST", default="localhost") %>
     # SMTP server port
     port: 1025
-    # Use secure connection (SSL/TLS).
-    secure: false
+    # starttls (port 587), implicit (port 465) or none.
+    tls: none
     # auth:
     #   user:
     #   password:

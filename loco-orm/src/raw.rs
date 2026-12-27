@@ -14,7 +14,7 @@ use std::marker::PhantomData;
 
 use crate::ast::Statement;
 use crate::driver::Row;
-use crate::error::{Error, Result};
+use crate::error::{Asked, Error, Result};
 use crate::exec::{Executor, Primary, Unsent};
 use crate::model::Model;
 use crate::names::{last, Names, MISSING};
@@ -424,7 +424,10 @@ impl<T: FromRow> RawQuery<T> {
         match rows.len() {
             1 => rows.pop().ok_or(Error::not_found(T::NAME)),
             0 => Err(Error::not_found(T::NAME)),
-            _ => Err(Error::MultipleRows { model: T::NAME }),
+            _ => Err(Error::MultipleRows {
+                model: T::NAME,
+                query: Asked::default(),
+            }),
         }
     }
 }
@@ -941,7 +944,8 @@ fn cast_value(row: &Row, i: usize) -> Cast {
     }
 }
 
-/// The tail of [`cast_value`]: a date, time, timestamp or JSON value, else NULL.
+/// The tail of [`cast_value`]: a boolean, decimal, date, time, timestamp or JSON value as text,
+/// else NULL.
 fn cast_temporal(row: &Row, i: usize) -> Cast {
     if let Ok(Some(v)) = row.get_date(i) {
         // A date, time or timestamp column the server does not send as
@@ -951,6 +955,12 @@ fn cast_temporal(row: &Row, i: usize) -> Cast {
         Cast::Text(v.format("%Y-%m-%d %H:%M:%S%.f").to_string())
     } else if let Ok(Some(v)) = row.get_time(i) {
         Cast::Text(v.format("%H:%M:%S%.f").to_string())
+    } else if let Ok(Some(v)) = row.get_timestamp(i) {
+        Cast::Text(v.format("%Y-%m-%d %H:%M:%S%.f+00").to_string())
+    } else if let Ok(Some(v)) = row.get_bool(i) {
+        Cast::Text(v.to_string())
+    } else if let Ok(Some(v)) = row.get_decimal(i) {
+        Cast::Text(v.to_string())
     } else if let Ok(Some(v)) = row.get_json(i) {
         Cast::Text(v.to_string())
     } else {
@@ -1300,7 +1310,9 @@ pub enum InsertValue {
 }
 
 impl InsertValue {
-    /// A bound value.
+    /// A bound value, sent with the type it has in Rust: PostgreSQL refuses a text for an integer column. An untyped
+    /// `'1'`, which takes the type of the column, is a [`literal`](Self::literal);
+    /// [`quote_string`](quoting::quote_string) escapes one.
     #[must_use]
     pub fn bound<V: crate::types::IntoBind>(value: V) -> Self {
         Self::Bound(value.into_bind())

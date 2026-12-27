@@ -70,7 +70,7 @@ pub fn quoted_time<Z: chrono::TimeZone>(
     };
     let text = crate::types::quoted_date(&wall);
     text.split_once(' ')
-        .map_or(text.clone(), |(_, time)| time.to_owned())
+        .map_or_else(|| text.clone(), |(_, time)| time.to_owned())
 }
 
 /// [`quote`] under `ActiveRecord.default_timezone`: with `DefaultTimezone::Local` a timestamp is

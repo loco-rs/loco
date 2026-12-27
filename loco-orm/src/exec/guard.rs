@@ -58,9 +58,6 @@ macro_rules! forward_core {
         fn __in_block(&self) -> bool {
             self.inner.__in_block()
         }
-        fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
-            self.inner.__savepoint()
-        }
         fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
             self.inner.__report(uses)
         }
@@ -93,6 +90,9 @@ macro_rules! forward {
 macro_rules! forward_all {
     () => {
         forward!();
+        fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+            self.inner.__savepoint()
+        }
         fn __target_verified(&self, key: &str) -> bool {
             self.inner.__target_verified(key)
         }
@@ -169,6 +169,12 @@ macro_rules! guard {
             }
             fn __preventing_writes(&self) -> bool {
                 self.inner.__preventing_writes()
+            }
+            fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+                async {
+                    let opened = self.inner.__savepoint().await?;
+                    Ok(opened.map(|s| s.keep(|kept| kept.$field.add(&self.tables, self.all))))
+                }
             }
         }
 
@@ -344,21 +350,29 @@ pub struct PreventWrites<'a, E> {
     /// `false` only for a role's transaction on the writing role (`Routed::transaction`): the guard
     /// then passes everything through.
     active: bool,
+    /// The pool behind `inner`, refusing writes when `active`: a write of several statements
+    /// opens its own transaction on it.
+    pool: Option<Db>,
 }
 
 impl<'a, E: Executor> PreventWrites<'a, E> {
-    pub(crate) const fn over(inner: &'a E) -> Self {
-        Self {
-            inner: By::Ref(inner),
-            active: true,
-        }
+    pub(crate) fn over(inner: &'a E) -> Self {
+        Self::over_if(inner, true)
     }
 
     /// A guard that refuses writes only when `active`.
-    pub(crate) const fn over_if(inner: &'a E, active: bool) -> Self {
+    pub(crate) fn over_if(inner: &'a E, active: bool) -> Self {
+        let pool = inner.__pool().map(|pool| {
+            if active {
+                pool.refusing_writes()
+            } else {
+                pool.clone()
+            }
+        });
         Self {
             inner: By::Ref(inner),
             active,
+            pool,
         }
     }
 
@@ -382,6 +396,7 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
         crate::exec::erased::Slotted::of(PreventWrites {
             inner: self.inner.shared(),
             active: self.active,
+            pool: self.pool.clone(),
         })
     }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
@@ -407,7 +422,25 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
     fn __preventing_writes(&self) -> bool {
         self.active
     }
-    forward!();
+    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+        async {
+            let opened = self.inner.__savepoint().await?;
+            Ok(opened.map(|s| s.keep(|kept| kept.reads_only |= self.active)))
+        }
+    }
+    forward_core!();
+    fn __pool(&self) -> Option<&Db> {
+        self.pool.as_ref()
+    }
+    fn __bulk_pool(&self) -> Option<&Db> {
+        self.inner.__bulk_pool().and(self.pool.as_ref())
+    }
+    fn __no_touch(&self, table: &str) -> bool {
+        self.inner.__no_touch(table)
+    }
+    fn __suppressed(&self, table: &str) -> bool {
+        self.inner.__suppressed(table)
+    }
     fn __hooks(&self) -> Option<&std::sync::Arc<crate::exec::instrument::Hooks>> {
         self.inner.__hooks()
     }

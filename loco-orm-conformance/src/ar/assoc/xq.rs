@@ -21,7 +21,6 @@ pub struct TitlePrimaryKeyTopic {
     #[column(name = "id")]
     pub topic_id: i64,
     #[primary_key]
-    #[column(max_len = 250)]
     pub title: String,
     pub author_name: Option<String>,
     pub author_email_address: Option<String>,
@@ -54,7 +53,6 @@ macro_rules! topic {
         #[model(table_name = "topics" $(, $($opt)*)?)]
         pub struct Topic {
             pub id: Id<Topic>,
-            #[column(max_len = 250)]
             pub title: Option<String>,
             pub author_name: Option<String>,
             pub author_email_address: Option<String>,
@@ -157,7 +155,6 @@ pub enum AnyPost {
 #[model(table_name = "topics", alias_attribute(heading = "title"))]
 pub struct YamlTopic {
     pub id: Id<YamlTopic>,
-    #[column(max_len = 250)]
     pub title: Option<String>,
     pub author_name: Option<String>,
     #[column(default, initial = default_email)]

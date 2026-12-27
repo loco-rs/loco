@@ -581,7 +581,7 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
     }
 
     /// Rails: `"Bulk " if inserts.many?`.
-    fn kind(&self) -> crate::ast::StatementKind {
+    const fn kind(&self) -> crate::ast::StatementKind {
         if self.rows.len() < 2 {
             crate::ast::StatementKind::Upsert
         } else {

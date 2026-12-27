@@ -107,6 +107,8 @@ app.perform_enqueued_jobs().await?;
 app.assert_performed_jobs(1);
 ```
 
+With `workers.mode: ForegroundBlocking`, which `loco new` writes in `config/test.yaml`, a job also runs before `perform_later` returns, and `perform_enqueued_jobs` finds nothing left to run. With `BackgroundQueue` it waits for that call.
+
 See [request tests](/docs/how-to/request-tests#4-jobs-mails-and-tasks).
 
 ## Inside a transaction
@@ -145,7 +147,7 @@ DownloadJob::set().unique(format!("download:{id}")).perform_later(&ctx, &args).a
 let job_ids = DownloadJob::perform_all_later(&ctx, &args_list).await?;
 ```
 
-`wait_until` takes a time. A job never starts before it, and starts at the next poll after it. A higher `priority` runs first. `unique` needs the Postgres or SQLite queue and does not combine with a delay.
+`wait_until` takes a time. A job never starts before it, and starts at the next poll after it. A higher `priority` runs first. With a delay, `perform_all_later` queues the jobs one by one, not all or nothing. `unique` needs the Postgres or SQLite queue and does not combine with a delay. The Redis queue refuses it; `BackgroundAsync` and `ForegroundBlocking` ignore the key and run every call.
 
 ## Retries
 
@@ -160,7 +162,7 @@ fn retry_backoff() -> std::time::Duration {
 }
 ```
 
-This needs the Postgres or SQLite queue. A job can also run a second time when its worker dies or is stopped in the middle of it, on every backend and without `max_retries`; write jobs so that this does no harm. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies) and [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker).
+This needs the Postgres or SQLite queue. A worker on Redis does not start while a registered job has `max_retries` above 0, and `BackgroundAsync` and `ForegroundBlocking` run a job once. On any backend a job can also run a second time when its worker dies or is stopped in the middle of it, also without `max_retries`; write jobs so that this does no harm. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies) and [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker).
 
 ## Tags
 

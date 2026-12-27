@@ -47,7 +47,7 @@ pub struct EncryptedBook {
     pub id: Id<EncryptedBook, i32>,
     pub author_id: Option<i64>,
     pub format: Option<String>,
-    #[column(max_len = 1024, default)]
+    #[column(default)]
     pub name: Option<String>,
     pub original_name: Option<String>,
     pub logo: Option<Vec<u8>>,
@@ -116,7 +116,6 @@ crate::ser_model!(Essay);
 #[model(table_name = "events")]
 pub struct Event {
     pub id: Id<Event>,
-    #[column(max_len = 5)]
     pub title: Option<String>,
 }
 crate::ser_model!(Event);

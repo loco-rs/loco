@@ -61,7 +61,7 @@ impl EmailSender {
     pub fn smtp(config: &config::SmtpMailer) -> Result<Self> {
         let host = &config.host;
         let mut email_builder = match config.tls_mode() {
-            // Opportunistic upgrade on a cleartext connection (STARTTLS, port 587).
+            // Cleartext, then STARTTLS (port 587); refused when the server has none.
             config::MailerTls::Starttls => {
                 lettre::AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host)
                     .map_err(|error| {
@@ -331,7 +331,7 @@ mod tests {
     fn smtp_builds_for_each_tls_mode() {
         use crate::config::{MailerTls, SmtpMailer};
 
-        let cfg = |tls: Option<MailerTls>, secure: bool| SmtpMailer {
+        let cfg = |tls: Option<MailerTls>, secure: Option<bool>| SmtpMailer {
             enable: true,
             host: "smtp.example.com".to_string(),
             port: 465,
@@ -341,20 +341,22 @@ mod tests {
             hello_name: None,
         };
 
-        // Every explicit TLS mode builds a transport (incl. implicit TLS for 465 — the case
-        // that was previously impossible: `secure: true` only ever did STARTTLS).
-        assert!(EmailSender::smtp(&cfg(Some(MailerTls::Starttls), false)).is_ok());
-        assert!(EmailSender::smtp(&cfg(Some(MailerTls::Implicit), false)).is_ok());
-        assert!(EmailSender::smtp(&cfg(Some(MailerTls::None), false)).is_ok());
+        // Every TLS mode builds a transport.
+        assert!(EmailSender::smtp(&cfg(Some(MailerTls::Starttls), None)).is_ok());
+        assert!(EmailSender::smtp(&cfg(Some(MailerTls::Implicit), None)).is_ok());
+        assert!(EmailSender::smtp(&cfg(Some(MailerTls::None), None)).is_ok());
 
-        // Legacy `secure` flag keeps mapping as before when `tls` is unset.
-        assert_eq!(cfg(None, true).tls_mode(), MailerTls::Starttls);
-        assert_eq!(cfg(None, false).tls_mode(), MailerTls::None);
-        assert!(EmailSender::smtp(&cfg(None, true)).is_ok());
+        // Nothing said: encrypted.
+        assert_eq!(cfg(None, None).tls_mode(), MailerTls::Starttls);
+
+        // The deprecated `secure` counts when `tls` is unset.
+        assert_eq!(cfg(None, Some(true)).tls_mode(), MailerTls::Starttls);
+        assert_eq!(cfg(None, Some(false)).tls_mode(), MailerTls::None);
+        assert!(EmailSender::smtp(&cfg(None, Some(true))).is_ok());
 
         // Explicit `tls` takes precedence over `secure`.
         assert_eq!(
-            cfg(Some(MailerTls::Implicit), true).tls_mode(),
+            cfg(Some(MailerTls::Implicit), Some(false)).tls_mode(),
             MailerTls::Implicit
         );
     }
@@ -368,8 +370,8 @@ mod tests {
             enable: true,
             host: "127.0.0.1".to_string(),
             port: server.local_addr().expect("its address").port(),
-            secure: false,
-            tls: None,
+            secure: None,
+            tls: Some(config::MailerTls::None),
             auth: None,
             hello_name: None,
         })

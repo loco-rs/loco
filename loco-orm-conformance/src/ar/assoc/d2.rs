@@ -45,7 +45,6 @@ pub fn count_of(rows: &[(i64, String)], id: i64, kind: &str) -> usize {
 #[model(table_name = "topics", callbacks)]
 pub struct D2Topic {
     pub id: Id<D2Topic>,
-    #[column(max_len = 250)]
     pub title: Option<String>,
     pub author_name: Option<String>,
     pub written_on: Option<NaiveDateTime>,
@@ -86,7 +85,6 @@ pub fn take_names() -> Vec<String> {
 #[model(table_name = "topics", callbacks)]
 pub struct D2Multi {
     pub id: Id<D2Multi>,
-    #[column(max_len = 250)]
     pub title: Option<String>,
     #[column(default)]
     pub approved: Option<bool>,
@@ -164,7 +162,6 @@ impl Callbacks for CountedPerson {}
 #[model(table_name = "topics", callbacks)]
 pub struct D2Named {
     pub id: Id<D2Named>,
-    #[column(max_len = 250)]
     pub title: Option<String>,
     pub author_name: Option<String>,
 }

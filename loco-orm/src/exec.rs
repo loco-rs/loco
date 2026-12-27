@@ -29,12 +29,13 @@ mod guard;
 pub(crate) mod pinned;
 pub(crate) mod receive;
 mod routing;
+mod scoped;
 mod statement_guard;
 pub use explain::{
     exec_explain, exec_explain_with, explainable, inspect_binds, pretty_plan, ExplainBind,
     ExplainOptions, ExplainPayload, ExplainRegistry, IGNORED_NAMES,
 };
-mod instrument;
+pub(crate) mod instrument;
 pub(crate) use instrument::SchemaDump as SchemaCacheDump;
 mod log;
 #[doc(hidden)]
@@ -54,8 +55,8 @@ pub(crate) use async_destroy::enqueue_after_commit;
 pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
-pub(crate) use erased::Erased;
 pub use erased::{__listening, __source, AnyExec, Current, Lockable, Locking, PrimaryOnly, Run};
+pub(crate) use erased::{track_sources, Erased};
 use erased::{DynExec, Slot};
 #[cfg(feature = "sqlite")]
 pub(crate) use guard::counts_changes;
@@ -1637,18 +1638,15 @@ struct Caller {
     begun: begun::Begun,
 }
 
-tokio::task_local! { static SCOPED: TaskScope; }
+static SCOPED: scoped::Scopes = scoped::Scopes;
 
 /// The scope now: the defaults outside every block.
 fn scope_now() -> TaskScope {
-    SCOPED.try_with(Clone::clone).unwrap_or_default()
+    SCOPED.with(Clone::clone).unwrap_or_default()
 }
 
 /// `fut` with `exec` as the executor in scope, the caller kept.
-pub(crate) fn enter_scope<F: Future>(
-    exec: Option<Arc<dyn DynExec>>,
-    fut: F,
-) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+pub(crate) fn enter_scope<F: Future>(exec: Option<Arc<dyn DynExec>>, fut: F) -> scoped::Scoped<F> {
     let TaskScope {
         caller,
         over,
@@ -1692,24 +1690,22 @@ fn enter_scope_sync<R>(exec: Arc<dyn DynExec>, f: impl FnOnce() -> R) -> R {
 
 /// `fut` with `on` as the executor in scope ([`Current`]): a block handed a handle runs its
 /// unnamed statements on that handle, guards and cache included.
-pub(crate) fn scoped<E: Executor, F: Future>(
-    on: &E,
-    fut: F,
-) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+pub(crate) fn scoped<E: Executor, F: Future>(on: &E, fut: F) -> scoped::Scoped<F> {
     enter_scope(Some(on.__share().0), fut)
 }
 
 /// The scope in effect now, to hand to a [`Run::on`] statement's callbacks.
 pub(crate) fn caller_scope() -> Option<Arc<dyn DynExec>> {
-    SCOPED.try_with(|s| s.exec.clone()).ok().flatten()
+    SCOPED.with(|s| s.exec.clone()).flatten()
 }
 
 /// `fut` run as `.on(&e)`'s statement: in `exec`'s scope, its callbacks ([`in_caller`]) in the
 /// scope the caller had.
-pub(crate) fn on_scope<F: Future>(
-    exec: Arc<dyn DynExec>,
-    fut: F,
-) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+pub(crate) fn on_scope<F: Future>(exec: Arc<dyn DynExec>, fut: F) -> scoped::Scoped<F> {
+    SCOPED.scope(statement_scope(exec), fut)
+}
+
+fn statement_scope(exec: Arc<dyn DynExec>) -> TaskScope {
     let TaskScope {
         exec: from,
         begun,
@@ -1717,16 +1713,13 @@ pub(crate) fn on_scope<F: Future>(
         caches,
         ..
     } = scope_now();
-    SCOPED.scope(
-        TaskScope {
-            exec: Some(exec),
-            begun: begun::Begun::default(),
-            caller: Some(Caller { exec: from, begun }),
-            caches,
-            over,
-        },
-        fut,
-    )
+    TaskScope {
+        exec: Some(exec),
+        begun: begun::Begun::default(),
+        caller: Some(Caller { exec: from, begun }),
+        caches,
+        over,
+    }
 }
 
 /// A user callback of a statement: run in its caller's scope, not in the executor `.on(&e)`
@@ -1757,14 +1750,14 @@ impl Current {
     /// this scope is open on the same database: a statement that does not name the guard would
     /// run on another connection, outside its transaction.
     pub fn get() -> Result<Self> {
-        let current = SCOPED.try_with(|s| {
+        let current = SCOPED.with(|s| {
             let current = Self(Slot::Shared(s.exec.clone()?));
             if s.begun.any() && s.begun.misses(&current) {
                 return Some(Err(begun::outside_the_guard()));
             }
             Some(Ok(current))
         });
-        current.ok().flatten().unwrap_or_else(|| {
+        current.flatten().unwrap_or_else(|| {
             Err(Error::Scope(ScopeError::new(
                 "no database in scope: run this inside db.scope(..) or name the database \
                  with .on(&db). A task started with `tokio::spawn` is outside the scope: \
@@ -2077,6 +2070,14 @@ where
     .await
 }
 
+/// `Error::ReadOnly` for a statement that writes or locks, when `prevented`.
+fn refuse_write(prevented: bool, statement: &Statement) -> Result<()> {
+    if prevented && (statement.locked || !guard::is_read_statement(statement.sql.as_str())) {
+        return Err(Error::read_only(statement.sql.as_str()));
+    }
+    Ok(())
+}
+
 /// A cloneable handle to a connection pool.
 #[derive(Clone)]
 pub struct Db {
@@ -2105,13 +2106,29 @@ impl GuardSet {
     fn covers(&self, table: &str) -> bool {
         self.all || self.tables.contains(&table)
     }
+
+    pub(crate) fn add(&mut self, tables: &[&'static str], all: bool) {
+        self.all |= all;
+        self.tables.extend(tables.iter().copied());
+    }
 }
 
-/// What a [`Db`] handle carries of [`NoTouch`] and [`Suppressed`].
+/// The guards of the executor a [`Savepoint`] was opened through: what the block writes goes past it.
+#[derive(Clone, Default)]
+pub(crate) struct Kept {
+    pub(crate) no_touch: GuardSet,
+    pub(crate) suppress: GuardSet,
+    /// Under [`PreventWrites`].
+    pub(crate) reads_only: bool,
+}
+
+/// What a [`Db`] handle carries of [`NoTouch`], [`Suppressed`] and [`PreventWrites`].
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Guards {
     no_touch: GuardSet,
     suppress: GuardSet,
+    /// Under [`PreventWrites`], or behind a [`Routed`] that refuses writes.
+    reads_only: bool,
     /// The databases of the application ([`Db::routed_by`]): a polymorphic preload reads each
     /// target model from the database the model declares.
     routes: Routes,
@@ -3179,7 +3196,7 @@ impl Db {
     /// honoured by [`Db::transaction_with`].
     pub async fn begin_with(&self, options: TxOptions) -> Result<Transaction<'_>> {
         let mut tx = self.begin_planned(&options, false).await?;
-        tx.note = SCOPED.try_with(|s| s.begun.note(self)).ok();
+        tx.note = SCOPED.with(|s| s.begun.note(self));
         Ok(tx)
     }
 
@@ -3269,13 +3286,31 @@ impl Db {
         } else {
             &mut guards.suppress
         };
-        set.all |= all;
-        set.tables.extend(tables.iter().copied());
+        set.add(tables, all);
         Self {
             guards: Some(Arc::new(guards)),
             scoped: None,
             ..self.clone()
         }
+    }
+
+    /// This pool, refusing writes: what a write under [`PreventWrites`] opens its own transaction on.
+    pub(crate) fn refusing_writes(&self) -> Self {
+        let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
+        guards.reads_only = true;
+        Self {
+            guards: Some(Arc::new(guards)),
+            scoped: None,
+            ..self.clone()
+        }
+    }
+
+    fn reads_only(&self) -> bool {
+        self.guards.as_ref().is_some_and(|g| g.reads_only)
+    }
+
+    fn refuses(&self, statement: &Statement) -> Result<()> {
+        refuse_write(self.reads_only(), statement)
     }
 
     pub(crate) async fn begin_planned(
@@ -3763,6 +3798,9 @@ impl Executor for Db {
             .as_ref()
             .is_some_and(|g| g.suppress.covers(table))
     }
+    fn __preventing_writes(&self) -> bool {
+        self.reads_only()
+    }
     fn now(&self) -> Timestamp {
         truncate_micros(self.inner.clock.now())
     }
@@ -3771,6 +3809,7 @@ impl Executor for Db {
     }
     fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
+            self.refuses(&statement)?;
             if let Some(pin) = &self.pin {
                 return pin.fetch(statement).await;
             }
@@ -3827,6 +3866,7 @@ impl Executor for Db {
         mut statement: Statement,
     ) -> impl Future<Output = Result<Option<Row>>> + Send {
         async move {
+            self.refuses(&statement)?;
             if let Some(pin) = &self.pin {
                 return Ok(pin.fetch(statement).await?.into_iter().next());
             }
@@ -3850,6 +3890,7 @@ impl Executor for Db {
     }
     fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
+            self.refuses(&statement)?;
             if let Some(pin) = &self.pin {
                 return pin.execute(statement).await;
             }
@@ -3883,6 +3924,7 @@ impl Executor for Db {
     }
     fn __stream(&self, mut statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
         async move {
+            self.refuses(&statement)?;
             if let Some(pin) = &self.pin {
                 return Ok(RowCursor::buffered(pin.fetch(statement).await?));
             }
@@ -3893,7 +3935,16 @@ impl Executor for Db {
             self.inner
                 .hooks
                 .tag(&mut statement, self.query_context.as_deref());
-            self.inner.pool.stream(statement).await
+            let traced = self.inner.hooks.start(&statement, self.inner.dialect);
+            let pool = self.pool_id(Role::Writing);
+            instrument::streaming(
+                traced,
+                self.inner
+                    .pool
+                    .stream(statement)
+                    .await
+                    .map_err(|e| e.in_pool(pool)),
+            )
         }
     }
     // A pinned handle answers as a pool: its transactions are savepoints (`exec/pinned.rs`).
@@ -3984,12 +4035,9 @@ impl Executor for Replica {
             inner
                 .hooks
                 .tag(&mut statement, self.db.query_context.as_deref());
-            inner
-                .replica
-                .as_ref()
-                .unwrap_or(&inner.pool)
-                .stream(statement)
-                .await
+            let traced = inner.hooks.start(&statement, inner.dialect);
+            let pool = inner.replica.as_ref().unwrap_or(&inner.pool);
+            instrument::streaming(traced, pool.stream(statement).await)
         }
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
@@ -4317,6 +4365,10 @@ impl Connection {
     /// statement or [`reconnect`](Self::reconnect) opens another one. An open transaction and what the
     /// session held (temporary tables, an in-memory SQLite database) go with it.
     #[boxed]
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "nobody else uses the connection until it is closed"
+    )]
     pub async fn disconnect(&self) {
         let mut conn = self.conn.lock().await;
         self.disconnected
@@ -4393,13 +4445,20 @@ impl Connection {
             t.open && !t.materialized
         };
         if pending {
-            conn.execute(plain("BEGIN".to_owned())).await?;
+            self.control(conn, "BEGIN").await?;
             lock(&self.tx).materialized = true;
             if let Some(events) = lock(&self.events).clone() {
                 events.statement("MATERIALIZE");
             }
         }
         Ok(())
+    }
+
+    /// Send `sql`, which begins or ends this connection's transaction, and report it.
+    async fn control(&self, conn: &mut driver::Conn, sql: &str) -> Result<()> {
+        let traced = self.hooks.start_control(sql, self.dialect);
+        let sent = conn.execute(plain(sql.to_owned())).await.map(drop);
+        instrument::finished(traced, sent)
     }
 
     /// Rails `raw_transaction_open?`: whether the server has a transaction open on this connection, whatever the
@@ -4456,7 +4515,7 @@ impl Connection {
         let t = std::mem::take(&mut *lock(&self.tx));
         let events = lock(&self.events).take();
         let sent = if t.materialized {
-            Some(conn.execute(plain(verb.to_owned())).await)
+            Some(self.control(&mut conn, verb).await)
         } else {
             None
         };
@@ -4467,8 +4526,8 @@ impl Connection {
                     0,
                     match (&sent, verb) {
                         (Err(_), _) => TransactionOutcome::Incomplete,
-                        (Ok(_), "COMMIT") => TransactionOutcome::Commit,
-                        (Ok(_), _) => TransactionOutcome::Rollback,
+                        (Ok(()), "COMMIT") => TransactionOutcome::Commit,
+                        (Ok(()), _) => TransactionOutcome::Rollback,
                     },
                 );
             }
@@ -5419,6 +5478,7 @@ impl TxCore {
     }
 
     async fn fetch(&self, mut statement: Statement) -> Result<Vec<Row>> {
+        self.pool.refuses(&statement)?;
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
@@ -5459,6 +5519,9 @@ impl TxCore {
 
     /// `ours` for the end of a savepoint: the guard judges what others send, and refuses that.
     async fn execute_from(&self, mut statement: Statement, ours: bool) -> Result<u64> {
+        if !ours {
+            self.pool.refuses(&statement)?;
+        }
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
@@ -5603,6 +5666,7 @@ impl TxCore {
             joinable,
             rollback_only: Arc::new(AtomicBool::new(false)),
             uuid: Arc::default(),
+            kept: None,
         };
         // A harness's fixture transaction is eager itself; the blocks it nests stay lazy (Rails
         // `begin_transaction(_lazy: false)` is the outer one only).
@@ -6247,9 +6311,6 @@ macro_rules! core_executor {
         fn transaction_isolation(&self) -> Option<Isolation> {
             self.isolation()
         }
-        fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
-            async { self.core.write_block(self.depth() + 1).await.map(Some) }
-        }
         fn __in_transaction(&self) -> bool {
             true
         }
@@ -6261,12 +6322,6 @@ macro_rules! core_executor {
         }
         fn __hooks(&self) -> Option<&Arc<Hooks>> {
             Some(&self.core.open.hooks)
-        }
-        fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
-            async move { self.core.fetch(statement).await }
-        }
-        fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
-            async move { self.core.execute(statement).await }
         }
         fn __defer(&self, deferred: Deferred) -> Result<()> {
             self.core.defer(deferred);
@@ -6297,6 +6352,18 @@ impl Executor for Transaction<'_> {
         erased::Slotted(self.shared())
     }
     core_executor!();
+    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+        async { self.core.write_block(self.depth() + 1).await.map(Some) }
+    }
+    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+        async move { self.core.fetch(statement).await }
+    }
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+        async move { self.core.execute(statement).await }
+    }
+    fn __preventing_writes(&self) -> bool {
+        self.core.pool.reads_only()
+    }
     fn __no_touch(&self, table: &str) -> bool {
         self.core.pool.__no_touch(table)
     }
@@ -6341,6 +6408,7 @@ pub struct Savepoint<'a> {
     joinable: bool,
     /// Shared with this savepoint's views, so `set_rollback_only` on one reaches the block.
     rollback_only: Arc<AtomicBool>,
+    kept: Option<Arc<Kept>>,
 }
 
 impl Transaction<'_> {
@@ -6373,7 +6441,18 @@ impl Savepoint<'_> {
             depth: self.depth,
             joinable: self.joinable,
             rollback_only: Arc::clone(&self.rollback_only),
+            kept: self.kept.clone(),
         }
+    }
+
+    /// This savepoint under one more guard of the executor it was opened through.
+    pub(crate) fn keep(mut self, add: impl FnOnce(&mut Kept)) -> Self {
+        add(Arc::make_mut(self.kept.get_or_insert_default()));
+        self
+    }
+
+    fn refuses(&self, statement: &Statement) -> Result<()> {
+        refuse_write(self.__preventing_writes(), statement)
     }
 
     /// The savepoint's name as Rails reports it (`current_transaction.savepoint_name`): a
@@ -6387,11 +6466,6 @@ impl Savepoint<'_> {
         } else {
             self.name.clone()
         }
-    }
-
-    /// How many savepoints deep it is.
-    const fn depth(&self) -> u32 {
-        self.depth
     }
 
     /// Open a nested savepoint and return its guard.
@@ -6656,6 +6730,36 @@ impl Executor for Savepoint<'_> {
         erased::Slotted::of(self.view())
     }
     core_executor!();
+    fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
+        async {
+            let mut nested = self.core.write_block(self.depth + 1).await?;
+            nested.kept.clone_from(&self.kept);
+            Ok(Some(nested))
+        }
+    }
+    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+        async move {
+            self.refuses(&statement)?;
+            self.core.fetch(statement).await
+        }
+    }
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+        async move {
+            self.refuses(&statement)?;
+            self.core.execute(statement).await
+        }
+    }
+    fn __no_touch(&self, table: &str) -> bool {
+        self.core.pool.__no_touch(table)
+            || self.kept.as_ref().is_some_and(|k| k.no_touch.covers(table))
+    }
+    fn __suppressed(&self, table: &str) -> bool {
+        self.core.pool.__suppressed(table)
+            || self.kept.as_ref().is_some_and(|k| k.suppress.covers(table))
+    }
+    fn __preventing_writes(&self) -> bool {
+        self.core.pool.reads_only() || self.kept.as_ref().is_some_and(|k| k.reads_only)
+    }
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         Some(TxRef::Savepoint(self))
     }

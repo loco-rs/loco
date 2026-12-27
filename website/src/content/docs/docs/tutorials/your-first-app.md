@@ -101,12 +101,13 @@ The generator writes files; it doesn't touch the database. Apply the new migrati
 cargo loco db migrate
 ```
 
-It prints one line per migration, with the migration's version, name and how long it took (yours will carry a different version for `posts`, and different timings):
+It prints one line per migration it runs, with the migration's version, name and how long it took (your version and timing will differ):
 
 ```
-== 20260101000000 create_users_and_sessions: migrated (0.0009s)
 == 20261219074813 create_posts: migrated (0.0007s)
 ```
+
+The migration for the sign-in tables, `create_users_and_sessions`, is not listed: it ran when you started the server in step 3. In development the server applies pending migrations when it starts (`auto_migrate` in `config/development.yaml`).
 
 Add `--verbose` to also see every SQL statement.
 

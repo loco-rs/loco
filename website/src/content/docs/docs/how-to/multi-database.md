@@ -110,7 +110,7 @@ A `Db` is one database, and a query names it with `.on(&db)` when it is not the 
 
 ## Migrating from `extra_db`
 
-`ExtraDbInitializer` has been removed in favor of `MultiDbInitializer`. To migrate:
+`ExtraDbInitializer` of early releases is not in 1.4 or 2.0; `MultiDbInitializer` takes its place. To migrate:
 
 - Config: former `initializers.extra_db: { ... }` becomes `initializers.multi_db: { <name>: { ... } }` — pick a name for your connection and nest the same keys under it.
 - Registration: swap `Box::new(loco_rs::initializers::extra_db::ExtraDbInitializer)` for `Box::new(loco_rs::initializers::multi_db::MultiDbInitializer)`.

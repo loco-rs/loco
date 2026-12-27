@@ -2,7 +2,7 @@ to: "Dockerfile"
 skip_exists: true
 message: "Dockerfile generated successfully."
 ---
-FROM rust:1.95.0-slim-trixie AS builder
+FROM rust:1.98-slim-trixie AS builder
 
 WORKDIR /usr/src/
 

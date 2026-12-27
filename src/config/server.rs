@@ -10,7 +10,7 @@ use crate::controller::middleware;
 /// ```yaml
 /// # config/development.yaml
 /// server:
-///   port: {{ get_env(name="NODE_PORT", default=5150) }}
+///   port: <%= get_env(name="NODE_PORT", default=5150) %>
 ///   host: http://localhost
 ///   middlewares:
 ///     limit_payload:

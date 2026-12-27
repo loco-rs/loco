@@ -568,11 +568,9 @@ pub struct XiShip {
     pub treasures_count: Option<i32>,
     #[timestamp(none)]
     pub created_at: Option<NaiveDateTime>,
-    #[timestamp(none)]
     pub created_on: Option<NaiveDateTime>,
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
-    #[timestamp(none)]
     pub updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(XiShip);

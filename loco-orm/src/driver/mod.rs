@@ -426,7 +426,11 @@ pub enum Pool {
 
 /// Rows handed over one at a time. Over a pool the statement runs on a connection the
 /// cursor holds until it is drained or dropped; anywhere else the rows were read already.
-pub struct RowCursor(Cursor);
+pub struct RowCursor {
+    rows: Cursor,
+    /// The statement's event, and the rows handed over so far: told once it ends.
+    told: Option<(Box<crate::exec::instrument::Pending>, u64)>,
+}
 
 enum Cursor {
     Buffered(std::vec::IntoIter<Row>),
@@ -441,17 +445,49 @@ enum Cursor {
 
 impl RowCursor {
     pub(crate) fn buffered(rows: Vec<Row>) -> Self {
-        Self(Cursor::Buffered(rows.into_iter()))
+        Self::of(Cursor::Buffered(rows.into_iter()))
+    }
+
+    const fn of(rows: Cursor) -> Self {
+        Self { rows, told: None }
+    }
+
+    /// Tell `pending` when the statement ends: at its last row, its error, or when this is dropped.
+    pub(crate) fn tell(mut self, pending: Option<crate::exec::instrument::Pending>) -> Self {
+        self.told = pending.map(|pending| (Box::new(pending), 0));
+        self
     }
 
     /// The next row; `None` once the statement has no more.
     pub(crate) async fn next(&mut self) -> Result<Option<Row>> {
-        match &mut self.0 {
+        let next = match &mut self.rows {
             Cursor::Buffered(rows) => Ok(rows.next()),
             #[cfg(feature = "sqlite")]
             Cursor::Direct(rows) => rows.next().await,
             Cursor::Live { rows, .. } => rows.recv().await.transpose(),
+        };
+        match &next {
+            Ok(Some(_)) => {
+                if let Some((_, read)) = &mut self.told {
+                    *read += 1;
+                }
+            }
+            Ok(None) => {
+                if let Some(error) = self.end(None) {
+                    return Err(error);
+                }
+            }
+            Err(error) => {
+                self.end(Some(error));
+            }
         }
+        next
+    }
+
+    /// Tell the event, once; the error a subscriber answered.
+    fn end(&mut self, error: Option<&Error>) -> Option<Error> {
+        let (pending, read) = self.told.take()?;
+        pending.streamed(read, error)
     }
 }
 
@@ -459,10 +495,11 @@ impl Drop for RowCursor {
     fn drop(&mut self) {
         if let Cursor::Live {
             task: Some(task), ..
-        } = &self.0
+        } = &self.rows
         {
             task.abort();
         }
+        self.end(None);
     }
 }
 
@@ -504,17 +541,20 @@ impl Pool {
     }
 
     /// Run a read on one acquired connection and stream its rows. The acquire happens
-    /// here, so a pool with no free connection fails now with `PoolTimeout`.
-    pub(crate) async fn stream(&self, statement: Statement) -> Result<RowCursor> {
+    /// here, so a pool with no free connection fails now with `PoolTimeout`. Also how long it waited.
+    pub(crate) async fn stream(&self, statement: Statement) -> Result<(RowCursor, Duration)> {
         stored::check(&statement, self.dialect())?;
+        let began = std::time::Instant::now();
+        let waited;
         let (tx, rows) = tokio::sync::mpsc::channel(CURSOR_AHEAD);
         let task = match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
                 let mut conn = sqlite_acquire(pool).await?;
+                waited = began.elapsed();
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
                 conn = match pool.stream_direct(&statement, conn) {
-                    Ok(rows) => return Ok(RowCursor(Cursor::Direct(Box::new(rows)))),
+                    Ok(rows) => return Ok((RowCursor::of(Cursor::Direct(Box::new(rows))), waited)),
                     Err(conn) => conn,
                 };
                 Some(tokio::spawn(async move {
@@ -524,6 +564,7 @@ impl Pool {
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
                 let mut conn = pg_acquire(pool, o).await?;
+                waited = began.elapsed();
                 let opts = o.clone();
                 tokio::spawn(async move {
                     let mut on = conn.flight();
@@ -535,7 +576,7 @@ impl Pool {
                 None
             }
         };
-        Ok(RowCursor(Cursor::Live { rows, task }))
+        Ok((RowCursor::of(Cursor::Live { rows, task }), waited))
     }
 }
 
@@ -1799,7 +1840,7 @@ impl Row {
 
     /// The row of a statement the caller wrote, read into named fields: an integer it returns for a text
     /// field is written out, as Rails casts it and as SQLite reads it.
-    pub(crate) fn written(mut self) -> Self {
+    pub(crate) const fn written(mut self) -> Self {
         self.3 = true;
         self
     }

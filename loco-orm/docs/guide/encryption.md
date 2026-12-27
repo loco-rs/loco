@@ -264,7 +264,7 @@ checks it: one query per key (the current ciphertext, each previous scheme's, th
 is supported), and one `taken` for each query that finds a row. A previous scheme that serializes to the current
 ciphertext (Rails ignores `key:` for a deterministic attribute) reports the same row twice, as Rails' `errors.details`
 does; on a `DOWNCASE` scheme the previous queries lowercase the ciphertext text, as Rails does under `without_encryption`,
-and find nothing (`tests/suite_k/grp_xf_z1/xf_encrypt_unique.rs`).
+and find nothing.
 
 ## 5. Fixtures
 
@@ -412,8 +412,7 @@ assert!(Reverse.encrypted("cba"));
 ## 7. Not covered
 
 Rails tests that pass a value of the wrong type (`TypeError`) cannot be written against typed columns, and
-Rust strings carry no encoding, so nothing keeps or forces one (section 522). The cases are listed in
-`tests/enc_rows_*.impossible.txt`.
+Rust strings carry no encoding, so nothing keeps or forces one (section 522).
 
 ## 225. Encrypted attributes: the model-level API
 
@@ -526,13 +525,13 @@ gives the `in_list` candidates over previous schemes and unencrypted data.
 
 ## 230. Encryption row tests: messages, properties, serializer, unencrypted data
 
-`tests/suite_e/grp_correlated_d176/crypto_messages.rs` pins the `crypto` wire format: `Message` headers are add-only, `Properties` behave like a
+In the `crypto` wire format `Message` headers are add-only, `Properties` behave like a
 typed map with reserved keys, and `JsonSerializer::load` refuses malformed JSON or a non-base64 payload with
 `ErrorKind::Encoding` and a second level of nesting with `ErrorKind::Decryption`; reading an attribute reports each of
-them as `ErrorKind::Decryption`. `tests/suite_f/grp_d1838_dy/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
+them as `ErrorKind::Decryption`. With `EncryptionConfig::support_unencrypted_data`
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
 
-## 231. Names added by other units, as the guide now states them
+## 231. The `crypto` and `encryption` modules, name by name
 
 **Encryption** (`loco_orm::crypto`, `loco_orm::encryption`). `Cipher` is AES-256-GCM, whose `iv_length()`
 is its nonce size. A `Compressor` turns a payload into bytes with `deflate` and back with `inflate`;
@@ -568,7 +567,7 @@ Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)`
 
 ## 311. Encryption rows, protected mode and custom codecs
 
-The ports of Rails' encryption tests are the `enc_rows_*.rs` files under `tests/`. Protected mode refuses to save a
+Protected mode refuses to save a
 record that changes an encrypted column (`update_all`, which runs no validation, is not stopped, as in Rails):
 
 ```rust
@@ -727,7 +726,7 @@ protecting_encrypted_data_sync(|| {
 
 ## 454. STI, encrypted columns, counters and callbacks together
 
-The `medrecords` corpus app (people as `Patient` and `Physician` over one table, visits, polymorphic notes, conditions through diagnoses) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `#[model(table_name = "people", sti(column = kind, kinds = [..]))]` with `#[sti_enum]` and `AnyPerson::all`; `Encrypted<Scheme>` with `DETERMINISTIC = true`, so `where(ssn: ..)` is a lookup and `#[validate(uniqueness)]` works on the plaintext; `counter_cache` on `belongs_to` and `morph_to(.., counter_cache = notes_count)`, with `counters(..).add` and `.reset`; `has_many(.., as = ..)`; a `through` with `scope_on` (on the join) and `scope` (on the target); `#[lock_version]` and the `stale` outcome; `Callbacks` with every hook in Rails' order, a halt from `before_save`; `find_in_batches` and `find_each`.
+What it uses, all from this guide: `#[model(table_name = "people", sti(column = kind, kinds = [..]))]` with `#[sti_enum]` and `AnyPerson::all`; `Encrypted<Scheme>` with `DETERMINISTIC = true`, so `where(ssn: ..)` is a lookup and `#[validate(uniqueness)]` works on the plaintext; `counter_cache` on `belongs_to` and `morph_to(.., counter_cache = notes_count)`, with `counters(..).add` and `.reset`; `has_many(.., as = ..)`; a `through` with `scope_on` (on the join) and `scope` (on the target); `#[lock_version]` and the `stale` outcome; `Callbacks` with every hook in Rails' order, a halt from `before_save`; `find_in_batches` and `find_each`.
 
 Three things to know when the column text must equal Rails':
 
