@@ -208,13 +208,6 @@ pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
     stack.unshift(content_security_policy::Middleware::new(
         ctx.config.server.csp.clone(),
     ));
-    // Secure Headers middleware, with the headers Rails sends if none
-    stack.unshift(middlewares.secure_headers.clone().unwrap_or_else(|| {
-        secure_headers::SecureHeader {
-            preset: "rails".to_string(),
-            ..Default::default()
-        }
-    }));
     // Forgery protection (CSRF). Without a block, on for an app that signs in
     // with a cookie: only a cookie is sent along by another site.
     let forgery = middlewares.forgery_protection.clone().unwrap_or_else(|| {
@@ -254,6 +247,14 @@ pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
                 ..Default::default()
             }),
     );
+    // Secure Headers middleware, with the headers Rails sends if none. Outside
+    // `fallback` and `forgery_protection`, so that their answers have them too.
+    stack.unshift(middlewares.secure_headers.clone().unwrap_or_else(|| {
+        secure_headers::SecureHeader {
+            preset: "rails".to_string(),
+            ..Default::default()
+        }
+    }));
     // Respond-to middleware: `.json` paths and a JSON prefix. It wraps the
     // finished app, so it must stay after `fallback` and `static`.
     stack.unshift(respond_to::new(
@@ -371,12 +372,12 @@ mod default_stack_tests {
         "static",
         "spa",
         "content_security_policy",
-        "secure_headers",
         "forgery_protection",
         "logger",
         "request_id",
         "error_pages",
         "fallback",
+        "secure_headers",
         "respond_to",
         "method_override",
         "host_authorization",
