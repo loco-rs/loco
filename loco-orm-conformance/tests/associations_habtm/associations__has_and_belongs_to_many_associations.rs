@@ -169,7 +169,7 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     let rows: Vec<_> = rows
         .iter()
         .filter(|developer| developer.id == david.id)
-        .map(|developer| loco_orm_conformance::ser::record::<Developer>(developer))
+        .map(loco_orm_conformance::ser::record::<Developer>)
         .collect();
     check_member("L180", &rows);
 }

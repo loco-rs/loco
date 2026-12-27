@@ -129,7 +129,7 @@ async fn associations__join_model__test_has_many() {
     let david = Author::find(DAVID).on(&tx).await.unwrap();
     let rows = david.related(Author::categories).all().on(&tx).await;
     let rows = rows.unwrap();
-    let rows: Vec<_> = rows.iter().map(|c| record::<Category>(c)).collect();
+    let rows: Vec<_> = rows.iter().map(record::<Category>).collect();
     check_member("L29#0", if found.unwrap() { &rows } else { &[] });
 }
 
