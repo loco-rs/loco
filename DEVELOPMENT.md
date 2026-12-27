@@ -51,7 +51,7 @@ triggers off, so the PostgreSQL role must be a **superuser**. PostgreSQL 16 is t
 uses:
 
 ```
-$ sudo -u postgres psql -c "CREATE ROLE orm SUPERUSER LOGIN PASSWORD 'orm'" -c "CREATE DATABASE orm_test OWNER orm"
+$ sudo -u postgres psql -c "CREATE ROLE orm SUPERUSER LOGIN PASSWORD 'orm'" -c "CREATE DATABASE orm_test OWNER orm TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C.UTF-8'"
 ```
 
 ### Docker / testcontainers
