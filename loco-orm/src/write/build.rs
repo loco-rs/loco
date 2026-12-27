@@ -100,6 +100,7 @@ impl<C: Column, V: BuildValue<C, C::Null, W>, W> SetKey<C::Model, V, (W,)> for C
     }
 }
 
+#[diagnostic::do_not_recommend]
 impl<M, D, V, X> SetKey<M, X, Writes> for Key<M, D, V, Writes>
 where
     M: Model,

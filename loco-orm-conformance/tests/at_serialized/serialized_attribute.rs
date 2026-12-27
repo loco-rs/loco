@@ -1224,10 +1224,7 @@ async fn serialized_attribute__test_serialize_does_not_eagerly_load_columns() {
     // `Topic.serialize(:content)` is the type of a field, declared when the program is compiled. What runs
     // here is the first use of the declaration: the columns with their types, and a value given to the attribute.
     let ((), sql) = capture(async {
-        let _ = <MyTopic as loco_orm::Model>::COLUMNS
-            .iter()
-            .map(|c| c.logical)
-            .count();
+        std::hint::black_box(<MyTopic as loco_orm::Model>::COLUMNS);
         let _ = MyTopic::new().set(MyTopic::content, Json(mine()));
     })
     .await;

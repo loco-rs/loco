@@ -4240,6 +4240,7 @@ pub trait ChangeKey<M: Model, V, W, T> {
     fn __change(self, value: V, changes: Changes<M, T>) -> Changes<M, T>;
 }
 
+#[diagnostic::do_not_recommend]
 impl<M, D, V, X> ChangeKey<M, X, dirty::Writes, OneRow> for dirty::Key<M, D, V, dirty::Writes>
 where
     M: Model,

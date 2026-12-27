@@ -6,7 +6,7 @@ error[E0277]: column `loco_orm::col::Col<Post, post::__names::updated_at, 0, 7>`
   |
   = help: the trait `loco_orm::upsert::SetValue<loco_orm::col::Col<Post, post::__names::updated_at, 0, 7>, chrono::datetime::DateTime<chrono::offset::utc::Utc>, NotNull, (loco_orm::expr::Plain, (Post, _))>` is not implemented for `{integer}`
   = note: a NOT NULL column takes a value or an expression that cannot be NULL; a nullable one also `Some(..)` and `None`
-  = note: required for `loco_orm::col::Col<Post, post::__names::updated_at, 0, 7>` to implement `loco_orm::write::ChangeKey<Post, {integer}, (loco_orm::expr::Plain, (Post, _), loco_orm::scope::Both<loco_orm::scope::Same, _>)>`
+  = note: required for `loco_orm::col::Col<Post, post::__names::updated_at, 0, 7>` to implement `loco_orm::write::ChangeKey<Post, {integer}, (loco_orm::expr::Plain, (Post, _), loco_orm::scope::Both<loco_orm::scope::Same, _>), OneRow>`
 note: required by a bound in `_::<impl PostChangeset<T>>::set`
  --> tests/ui/support/models.rs
   |

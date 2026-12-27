@@ -263,8 +263,12 @@ fn document<M: Model>(binds: &[Bind], base: &[Bind], new_record: bool) -> Result
     let mut out = document_head::<M>();
     for ((column, bind), was) in M::COLUMNS.iter().zip(binds).zip(base) {
         let same = crate::write::same_value(crate::facts::facts::<M>(), column.name, bind, was);
-        let was = if same { None } else { Some(scalar(was)?) };
-        attribute_lines(&mut out, column.name, scalar(bind)?, was);
+        let was = if same {
+            Loaded::Same
+        } else {
+            Loaded::With(scalar(was)?)
+        };
+        attribute_lines(&mut out, column.name, scalar(bind)?, &was);
     }
     document_end(&mut out, new_record);
     Ok(out)
@@ -282,12 +286,19 @@ fn document_end(out: &mut String, new_record: bool) {
     );
 }
 
-/// The attribute `name` that holds `now`; `was` is what it was loaded with, for an assigned one.
-fn attribute_lines(out: &mut String, name: &str, now: Option<String>, was: Option<Option<String>>) {
-    let kind = if was.is_none() {
-        "FromDatabase"
-    } else {
-        "FromUser"
+/// What an attribute was loaded with.
+enum Loaded {
+    /// The value it has.
+    Same,
+    /// Another one; it was assigned since.
+    With(Option<String>),
+}
+
+/// The attribute `name` that holds `now`.
+fn attribute_lines(out: &mut String, name: &str, now: Option<String>, was: &Loaded) {
+    let kind = match was {
+        Loaded::Same => "FromDatabase",
+        Loaded::With(_) => "FromUser",
     };
     let _ = writeln!(
         out,
@@ -296,7 +307,7 @@ fn attribute_lines(out: &mut String, name: &str, now: Option<String>, was: Optio
     if let Some(value) = now {
         let _ = writeln!(out, "  value_before_type_cast: {value}");
     }
-    if let Some(was) = was {
+    if let Loaded::With(was) = was {
         let _ = writeln!(
             out,
             "  original_attribute: !ruby/object:ActiveModel::Attribute::FromDatabase\n    name: {name}"
@@ -489,7 +500,7 @@ impl RailsYaml {
         let mut out = document_head::<M>();
         for (name, bind) in record.cells() {
             let value = bind.as_ref().map(scalar).transpose()?.flatten();
-            attribute_lines(&mut out, name, value, None);
+            attribute_lines(&mut out, name, value, &Loaded::Same);
         }
         document_end(&mut out, false);
         Ok(out)
@@ -527,7 +538,7 @@ impl RailsYaml {
     ) -> Result<String> {
         let mut out = document_head::<M>();
         for (column, bind) in M::COLUMNS.iter().zip(row.model.__binds()) {
-            attribute_lines(&mut out, column.name, scalar(&bind)?, None);
+            attribute_lines(&mut out, column.name, scalar(&bind)?, &Loaded::Same);
         }
         let values = serde_json::to_value(&row.values)
             .map_err(|error| Error::Configuration(error.to_string()))?;
@@ -535,7 +546,12 @@ impl RailsYaml {
             .as_object()
             .ok_or_else(|| unsupported("values without names: use a struct"))?;
         for (name, value) in values {
-            attribute_lines(&mut out, name, cell_scalar(&extra_cell(value)?), None);
+            attribute_lines(
+                &mut out,
+                name,
+                cell_scalar(&extra_cell(value)?),
+                &Loaded::Same,
+            );
         }
         document_end(&mut out, false);
         Ok(out)

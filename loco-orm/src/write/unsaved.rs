@@ -250,7 +250,6 @@ impl<M: Model> Unsaved<M> {
 
     /// The new record as a builder of what it holds beyond the table's defaults, to save it:
     /// `topic.into_build().create().on(&db)`.
-    #[must_use]
     pub fn into_build(self) -> super::Build<M> {
         let mut values: Vec<(&'static str, Bind)> = (M::COLUMNS.iter())
             .zip(self.binds.into_iter().zip(self.base))
