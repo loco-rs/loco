@@ -980,6 +980,186 @@ mod tests {
         }
     }
 
+    /// The literal of `bind` on SQLite and on PostgreSQL.
+    fn literals_of(bind: &Bind) -> [Option<String>; 2] {
+        [Dialect::Sqlite, Dialect::Postgres].map(|d| exact_literal(bind, d, false))
+    }
+
+    #[test]
+    fn a_float_literal_is_the_float() {
+        for (v, sqlite, pg) in [
+            (0.0, "0.0", "0.0"),
+            (-0.0, "-0.0", "-0.0"),
+            (3.0, "3.0", "3.0"),
+            (-2.25, "-2.25", "-2.25"),
+            (0.1 + 0.2, "0.30000000000000004", "0.30000000000000004"),
+            (1e300, "1e300", "1e300"),
+            (
+                9_007_199_254_740_993.0,
+                "9007199254740992.0",
+                "9007199254740992.0",
+            ),
+            (f64::from_bits(1), "5e-324", "5e-324"),
+            (f64::MAX, "1.7976931348623157e308", "1.7976931348623157e308"),
+            (f64::NAN, "NULL", "NaN"),
+            (f64::INFINITY, "9e999", "inf"),
+            (f64::NEG_INFINITY, "-9e999", "-inf"),
+        ] {
+            assert_eq!(
+                literals_of(&Bind::F64(v)),
+                [sqlite.to_owned(), format!("'{pg}'::double precision")].map(Some),
+            );
+        }
+        // SQLite stores a `real` as the double it is.
+        for (v, sqlite, pg) in [
+            (-0.0, "-0.0", "-0.0"),
+            (2.0, "2.0", "2.0"),
+            (0.1, "0.10000000149011612", "0.1"),
+            (f32::from_bits(1), "1.401298464324817e-45", "1e-45"),
+            (f32::NAN, "NULL", "NaN"),
+            (f32::INFINITY, "9e999", "inf"),
+        ] {
+            assert_eq!(
+                literals_of(&Bind::F32(v)),
+                [sqlite.to_owned(), format!("'{pg}'::real")].map(Some),
+            );
+        }
+    }
+
+    #[test]
+    fn a_decimal_literal_is_what_the_driver_stores() {
+        for (v, sqlite) in [
+            ("7.00", "7"),
+            ("-0.5", "-0.5"),
+            ("123.45", "123.45"),
+            ("9223372036854775807", "9223372036854775807"),
+            // Too long for a float: text.
+            ("1234567890.123456789", "'1234567890.123456789'"),
+        ] {
+            assert_eq!(
+                literals_of(&Bind::Decimal(v.parse().unwrap())),
+                [sqlite.to_owned(), format!("'{v}'::numeric")].map(Some),
+            );
+        }
+        let long = "123456789012345678901234567890.5";
+        assert_eq!(
+            literals_of(&Bind::Numeric(long.into())),
+            [format!("'{long}'"), format!("'{long}'::numeric")].map(Some),
+        );
+    }
+
+    #[test]
+    fn a_time_literal_keeps_its_microseconds() {
+        let day = |y| chrono::NaiveDate::from_ymd_opt(y, 3, 5).unwrap();
+        for (y, micros, sqlite, pg) in [
+            (2024, 0, "2024-03-05 06:07:08", "2024-03-05 06:07:08.000000"),
+            (
+                2024,
+                1,
+                "2024-03-05 06:07:08.000001",
+                "2024-03-05 06:07:08.000001",
+            ),
+            (
+                9999,
+                999_999,
+                "9999-03-05 06:07:08.999999",
+                "9999-03-05 06:07:08.999999",
+            ),
+            (
+                1,
+                500_000,
+                "0001-03-05 06:07:08.500000",
+                "0001-03-05 06:07:08.500000",
+            ),
+        ] {
+            let at = day(y).and_hms_micro_opt(6, 7, 8, micros).unwrap();
+            assert_eq!(
+                literals_of(&Bind::NaiveDateTime(at)),
+                [format!("'{sqlite}'"), format!("'{pg}'::timestamp")].map(Some),
+            );
+            assert_eq!(
+                literals_of(&Bind::Timestamp(at.and_utc())),
+                [format!("'{sqlite}'"), format!("'{pg}+00'::timestamptz")].map(Some),
+            );
+            assert_eq!(
+                literals_of(&Bind::Date(at.date())),
+                [
+                    format!("'{}'", &sqlite[..10]),
+                    format!("'{}'::date", &pg[..10])
+                ]
+                .map(Some),
+            );
+            // SQLite keeps a time on Rails' 2000-01-01.
+            assert_eq!(
+                literals_of(&Bind::Time(at.time())),
+                [
+                    format!("'2000-01-01{}'", &sqlite[10..]),
+                    format!("'{}'::time", &pg[11..])
+                ]
+                .map(Some),
+            );
+        }
+    }
+
+    #[test]
+    fn a_value_without_an_exact_literal_stays_a_bind() {
+        let mut binds = vec![Bind::Text("a\0b".into())];
+        for year in [0, -1, 10_000] {
+            let at = chrono::NaiveDate::from_ymd_opt(year, 1, 1)
+                .unwrap()
+                .and_time(chrono::NaiveTime::MIN);
+            binds.extend([
+                Bind::Date(at.date()),
+                Bind::NaiveDateTime(at),
+                Bind::Timestamp(at.and_utc()),
+            ]);
+        }
+        for bind in binds {
+            assert_eq!(literals_of(&bind), [None, None], "{bind:?}");
+            let mut out = SqlBuf::<Postgres>::all_literals();
+            out.bind(&bind).unwrap();
+            assert_eq!(out.as_sql(), "$1");
+            assert_eq!(out.finish().binds, [bind]);
+        }
+    }
+
+    #[test]
+    fn a_literal_carries_its_type_unless_a_cast_does() {
+        let json = serde_json::json!({"a": "it's"});
+        for (bind, text, ty) in [
+            (Bind::F64(1.5), "'1.5'", "double precision"),
+            (Bind::F32(1.5), "'1.5'", "real"),
+            (
+                Bind::Uuid(uuid::Uuid::nil()),
+                "'00000000-0000-0000-0000-000000000000'",
+                "uuid",
+            ),
+            (Bind::Json(json), r#"'{"a":"it''s"}'"#, "jsonb"),
+            (
+                Bind::Timestamp(dt()),
+                "'2023-11-14 22:13:20.000000+00'",
+                "timestamptz",
+            ),
+        ] {
+            assert_eq!(
+                exact_literal(&bind, Dialect::Postgres, false),
+                Some(format!("{text}::{ty}"))
+            );
+            assert_eq!(
+                exact_literal(&bind, Dialect::Postgres, true).as_deref(),
+                Some(text)
+            );
+        }
+        assert_eq!(
+            literals_of(&Bind::Bytes(vec![0, 255])),
+            ["X'00ff'", "'\\x00ff'::bytea"].map(|s| Some(s.to_owned()))
+        );
+        assert_eq!(
+            literals_of(&Bind::I64(i64::MIN)),
+            [(); 2].map(|()| Some(i64::MIN.to_string()))
+        );
+    }
+
     #[test]
     fn array_binds_go_out_as_text_under_a_cast() {
         let cases = [

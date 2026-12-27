@@ -1026,3 +1026,38 @@ fn raw_sql_is_a_function_argument_as_written() {
         assert_eq!(where_of(d, sum).unwrap(), "LOWER(a || b)");
     }
 }
+
+/// A list of composite keys is row by row up to `LONG_ROW_LIST`, and `VALUES` past it; a list of
+/// single values never is.
+#[test]
+fn a_long_list_of_rows_is_written_as_values() {
+    let list = |rows: usize, row: &dyn Fn(i64) -> Node, inner: Node, negated| Node::In {
+        expr: Box::new(inner),
+        list: (0..rows as i64).map(row).collect(),
+        negated,
+    };
+    let int = |n| Node::Bind(Bind::I64(n));
+    let pair = |n| Node::Row(vec![int(n), int(-n)]);
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        for negated in [false, true] {
+            let op = if negated { "NOT IN" } else { "IN" };
+            for (rows, values) in [
+                (1, ""),
+                (2, ""),
+                (LONG_ROW_LIST, ""),
+                (LONG_ROW_LIST + 1, "VALUES "),
+            ] {
+                let both = Node::Row(vec![col("a"), col("b")]);
+                let got = where_of(d, list(rows, &pair, both, negated)).unwrap();
+                let start = format!(r#"("t"."a", "t"."b") {op} ({values}(@, @)"#);
+                assert!(got.starts_with(&start), "{rows}: {}", &got[..60]);
+                assert_eq!(got.matches("VALUES").count(), values.len() / 7, "{rows}");
+                assert_eq!(got.matches("), (").count(), rows - 1);
+
+                let got = where_of(d, list(rows, &int, col("a"), negated)).unwrap();
+                assert!(got.starts_with(&format!(r#""t"."a" {op} ("#)), "{rows}");
+                assert!(!got.contains("VALUES"), "{rows}");
+            }
+        }
+    }
+}
