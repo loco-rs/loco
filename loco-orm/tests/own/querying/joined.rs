@@ -1,0 +1,187 @@
+//! Which joins of a query are one, as Rails' `JoinDependency` decides it: by the association, not by the table.
+use super::*;
+
+#[model(table_name = "jn_people")]
+#[has_many(posts: Post, foreign_key = person_id)]
+#[has_many(comments: Comment, through = posts, source = comments)]
+pub struct Person {
+    pub id: Id<Person>,
+    pub rank: i64,
+}
+
+#[model(table_name = "jn_posts")]
+#[has_many(comments: Comment)]
+#[has_many(ranked: Comment, scope = |q| q.order(Comment::score.desc()))]
+#[has_many(taggings: Tagging)]
+#[has_many(tags: Tag, through = taggings, source = tag)]
+#[has_many(flagged: Comment, scope = |q| q.filter(Comment::score.gt(2)))]
+pub struct Post {
+    pub id: Id<Post>,
+    pub person_id: Id<Person>,
+    pub score: i64,
+}
+
+#[model(table_name = "jn_comments")]
+pub struct Comment {
+    pub id: Id<Comment>,
+    pub post_id: Id<Post>,
+    pub score: i64,
+}
+
+#[model(table_name = "jn_tags")]
+#[has_many(taggings: Tagging)]
+#[has_many(posts: Post, through = taggings, source = post)]
+pub struct Tag {
+    pub id: Id<Tag>,
+}
+
+#[model(table_name = "jn_taggings")]
+#[belongs_to(post: Post)]
+#[belongs_to(tag: Tag)]
+pub struct Tagging {
+    pub id: Id<Tagging>,
+    pub post_id: Id<Post>,
+    pub tag_id: Id<Tag>,
+}
+
+/// Two people; posts 1 (score 5) and 2 (score 3) of the first, 3 (score 7) of the second; comments 1..3 (scores 1..3)
+/// on post 1 and 4 (score 4) on post 3; tag 1 on every post, tag 2 on post 1.
+async fn worlds(name: &str) -> Vec<Db> {
+    let mut out = Vec::new();
+    for options in targets(name).await {
+        let db = Db::connect_with(options).await.unwrap();
+        for sql in [
+            "CREATE TABLE jn_people (id bigint PRIMARY KEY, rank bigint NOT NULL)",
+            "CREATE TABLE jn_posts (id bigint PRIMARY KEY, person_id bigint NOT NULL, score bigint NOT NULL)",
+            "CREATE TABLE jn_comments (id bigint PRIMARY KEY, post_id bigint NOT NULL, score bigint NOT NULL)",
+            "CREATE TABLE jn_tags (id bigint PRIMARY KEY)",
+            "CREATE TABLE jn_taggings (id bigint PRIMARY KEY, post_id bigint NOT NULL, tag_id bigint NOT NULL)",
+            "INSERT INTO jn_people VALUES (1, 10), (2, 20)",
+            "INSERT INTO jn_posts VALUES (1, 1, 5), (2, 1, 3), (3, 2, 7)",
+            "INSERT INTO jn_comments VALUES (1, 1, 1), (2, 1, 2), (3, 1, 3), (4, 3, 4)",
+            "INSERT INTO jn_tags VALUES (1), (2)",
+            "INSERT INTO jn_taggings VALUES (1, 1, 1), (2, 2, 1), (3, 3, 1), (4, 1, 2)",
+        ] {
+            run(&db, sql).await;
+        }
+        out.push(db);
+    }
+    out
+}
+
+/// `joins` of two associations over one table reads it twice, whatever their conditions.
+#[tokio::test]
+async fn two_associations_over_one_table_are_two_joins() {
+    for db in worlds("own_jn_two").await {
+        // Post.joins(:comments).joins(:ranked).count
+        let both = Post::query().joins(Post::comments).joins(Post::ranked);
+        assert_eq!(both.count().on(&db).await.unwrap(), 10);
+        // Tag.joins(:posts).joins(:taggings).count, in either order
+        let posts = Tag::query().joins(Tag::posts).joins(Tag::taggings);
+        assert_eq!(posts.count().on(&db).await.unwrap(), 10);
+        let taggings = Tag::query().joins(Tag::taggings).joins(Tag::posts);
+        assert_eq!(taggings.count().on(&db).await.unwrap(), 10);
+        // The same association twice is one join.
+        let same = Tag::query().joins(Tag::posts).left_joins(Tag::posts);
+        assert_eq!(same.count().on(&db).await.unwrap(), 4);
+    }
+}
+
+/// An eager load reads its own rows, not those another association joined.
+#[tokio::test]
+async fn an_eager_load_does_not_read_the_join_of_another_association() {
+    for db in worlds("own_jn_eager").await {
+        // Post.joins(:flagged).eager_load(:ranked)
+        let posts = Post::query()
+            .joins(Post::flagged)
+            .eager_load(Post::ranked)
+            .order(Post::id)
+            .all()
+            .on(&db)
+            .await
+            .unwrap();
+        let read: Vec<_> = posts
+            .iter()
+            .map(|p| {
+                let mut of: Vec<_> = p.ranked().iter().map(|c| *c.id.get()).collect();
+                of.sort_unstable();
+                (*p.id.get(), of)
+            })
+            .collect();
+        assert_eq!(read, [(1, vec![1, 2, 3]), (3, vec![4])]);
+        // Post.joins(:comments).eager_load(:ranked).sum(:score): 5 * 9 + 7
+        let sum = Post::query()
+            .joins(Post::comments)
+            .eager_load(Post::ranked)
+            .sum(Post::score);
+        assert_eq!(sum.on(&db).await.unwrap(), Some(52));
+    }
+}
+
+/// Outer joins share the links of a `through` they both pass; inner ones do not.
+#[tokio::test]
+async fn outer_joins_share_the_links_they_both_pass() {
+    for db in worlds("own_jn_outer").await {
+        // Person.left_joins(:posts).eager_load(:comments).sum(:rank): posts 1 (3 comments), 2 and 3
+        let left = Person::query()
+            .left_joins(Person::posts)
+            .eager_load(Person::comments)
+            .sum(Person::rank);
+        assert_eq!(left.on(&db).await.unwrap(), Some(60));
+        // Person.left_joins(:comments).left_joins(:posts).count
+        let after = Person::query()
+            .left_joins(Person::comments)
+            .left_joins(Person::posts);
+        assert_eq!(after.count().on(&db).await.unwrap(), 5);
+        // Person.joins(:posts).joins(:comments).count: 2 * 3 + 1
+        let inner = Person::query().joins(Person::posts).joins(Person::comments);
+        assert_eq!(inner.count().on(&db).await.unwrap(), 7);
+    }
+}
+
+/// `includes` of an association the query joins is read from that join, so each record comes once
+/// (Rails `joined_includes_values`); after `left_joins` it stays a preload.
+#[tokio::test]
+async fn an_include_of_a_joined_association_is_read_from_the_join() {
+    for db in worlds("own_jn_includes").await {
+        let log = support::statements(&db);
+        let joined = Post::query().joins(Post::tags).includes(Post::tags);
+        assert!(joined.eager_loading());
+        let rows = joined.order(Post::id).all().on(&db).await.unwrap();
+        let rows: Vec<_> = rows.iter().map(|p| (*p.id.get(), p.tags().len())).collect();
+        assert_eq!(rows, [(1, 2), (2, 1), (3, 1)]);
+        assert_eq!(log.all().len(), 1);
+
+        let left = Post::query().left_joins(Post::tags).includes(Post::tags);
+        assert!(!left.eager_loading());
+        let rows = left.order(Post::id).all().on(&db).await.unwrap();
+        let rows: Vec<_> = rows.iter().map(|p| *p.id.get()).collect();
+        assert_eq!(rows, [1, 1, 2, 3]);
+        let preload = Post::query().joins(Post::tags).preload(Post::tags);
+        assert!(!preload.eager_loading());
+        let other = Post::query().joins(Post::taggings).includes(Post::tags);
+        assert!(!other.eager_loading());
+    }
+}
+
+/// `ids` groups by the key when the query has an include, one record or many; joins alone repeat it.
+#[tokio::test]
+async fn ids_come_once_with_an_include() {
+    for db in worlds("own_jn_ids").await {
+        let joined = || Post::query().left_joins(Post::tags).order(Post::id);
+        assert_eq!(joined().ids().on(&db).await.unwrap().len(), 4);
+        let with = joined().includes(Post::comments).ids().on(&db).await;
+        assert_eq!(with.unwrap().len(), 3);
+        // Tagging.joins(tag: :taggings).includes(:post).limit(3).ids
+        let one = Tagging::query()
+            .joins(Tagging::tag)
+            .join_as::<Others, _, _>(Others::col(Tagging::tag_id).eq(Tag::id))
+            .includes(Tagging::post)
+            .order(Tagging::id)
+            .limit(3);
+        let keys = one.ids().on(&db).await.unwrap();
+        assert_eq!(keys.iter().map(|k| *k.get()).collect::<Vec<_>>(), [1, 2, 3]);
+    }
+}
+
+loco_orm::alias!(pub Others = Tagging as "others");

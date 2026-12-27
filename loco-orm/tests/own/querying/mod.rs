@@ -29,6 +29,7 @@ mod included;
 mod infinite;
 mod inspected;
 mod inverse;
+mod joined;
 mod keyed;
 mod listed;
 mod long;

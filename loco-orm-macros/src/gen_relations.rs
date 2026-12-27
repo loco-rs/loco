@@ -240,6 +240,7 @@ impl Generator<'_> {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
                                     key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                     from_col: #first,
                                     to_table: <#target as #p::Model>::TABLE,
                                     model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
@@ -304,6 +305,7 @@ impl Generator<'_> {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
                                     key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                     from_col: #first,
                                     to_table: <#target as #p::Model>::TABLE,
                                     model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
@@ -391,6 +393,7 @@ impl Generator<'_> {
                             ::std::vec![#p::Hop {
                                 from_table: <#model as #p::Model>::TABLE,
                                 key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                 from_col: #from_first,
                                 to_table: <#target as #p::Model>::TABLE,
                                 model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
@@ -445,6 +448,7 @@ impl Generator<'_> {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
                                     key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                     from_col: #column,
                                     to_table: <#target as #p::Model>::TABLE,
                                     model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
@@ -506,6 +510,7 @@ impl Generator<'_> {
                                     #p::Hop {
                                         from_table: <#model as #p::Model>::TABLE,
                                         key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                         from_col: <#model as #p::Keyed>::KEY_COLUMN,
                                         to_table: #join,
                                         model: ::core::option::Option::None,
@@ -518,6 +523,7 @@ impl Generator<'_> {
                                     #p::Hop {
                                         from_table: #join,
                                         key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                         from_col: #other_col,
                                         to_table: <#target as #p::Model>::TABLE,
                                         model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
@@ -615,6 +621,7 @@ impl Generator<'_> {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
                                     key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                     from_col: #from_col,
                                     to_table: <#target as #p::Model>::TABLE,
                                     model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
@@ -1064,7 +1071,7 @@ impl Generator<'_> {
                     #(#callback_consts)*
                     #[inline]
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
-                        #p::keyed_hops({ #hops }, #p::decode_key::<Self::Key>)
+                        #p::keyed_hops::<Self>({ #hops }, #p::decode_key::<Self::Key>)
                     }
                     #[inline]
                     fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {
