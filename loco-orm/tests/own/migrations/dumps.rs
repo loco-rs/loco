@@ -17,7 +17,9 @@ async fn the_collation_of_an_index_is_dumped() {
             t.string("title");
             t.string("kind");
         });
-        s.execute("CREATE INDEX by_title ON notes (title COLLATE NOCASE DESC, kind) WHERE kind <> 'x'");
+        s.execute(
+            "CREATE INDEX by_title ON notes (title COLLATE NOCASE DESC, kind) WHERE kind <> 'x'",
+        );
         s.execute("CREATE INDEX by_kind ON notes (kind) WHERE title <> 'collate'");
     })
     .await
@@ -29,7 +31,10 @@ async fn the_collation_of_an_index_is_dumped() {
         ),
         "{text}"
     );
-    assert!(text.contains(r#"t.index("kind").name("by_kind")"#), "{text}");
+    assert!(
+        text.contains(r#"t.index("kind").name("by_kind")"#),
+        "{text}"
+    );
 
     let Some(db) = pg("mg_dump_collation").await else {
         return;
@@ -88,9 +93,15 @@ async fn a_constraint_the_dsl_cannot_say_is_dumped_as_its_statement() {
     .unwrap();
     let text = dump(&db).await;
     for sql in statements {
-        assert!(text.contains(&format!("s.execute(\"{sql}\");")), "{sql}\n{text}");
+        assert!(
+            text.contains(&format!("s.execute(\"{sql}\");")),
+            "{sql}\n{text}"
+        );
     }
-    assert!(text.contains(r#"t.check_constraint("small", "n < 10");"#), "{text}");
+    assert!(
+        text.contains(r#"t.check_constraint("small", "n < 10");"#),
+        "{text}"
+    );
     assert!(!text.contains("add_foreign_key"), "{text}");
     let checks = db.schema().check_constraints("parts").await.unwrap();
     assert!(checks.iter().any(|c| c.expression == "n > 0"), "{checks:?}");

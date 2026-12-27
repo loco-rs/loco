@@ -522,7 +522,11 @@ impl Session {
                 ),
                 Vec::new(),
             )
-            .await?;
+            .await;
+        let rows = match rows {
+            Ok(rows) => rows,
+            Err(error) => return Err(self.foreign_ledger().await.unwrap_or(error)),
+        };
         let mut out = BTreeMap::new();
         for row in rows {
             let Some(version) = row.get_i64(0)? else {
@@ -544,6 +548,36 @@ impl Session {
             );
         }
         Ok(out)
+    }
+
+    /// The error that names the columns of the ledger, when they are not those of a ledger.
+    async fn foreign_ledger(&self) -> Option<Error> {
+        let sql = match self.dialect {
+            Dialect::Postgres => format!(
+                "SELECT attname::text FROM pg_attribute WHERE attrelid = to_regclass({}) \
+                 AND attnum > 0 AND NOT attisdropped ORDER BY attnum",
+                text(&quote(&self.table))
+            ),
+            Dialect::Sqlite => format!(
+                "SELECT name FROM pragma_table_info({}) ORDER BY cid",
+                text(&self.table)
+            ),
+        };
+        let rows = self.fetch(sql, Vec::new()).await.ok()?;
+        let columns: Vec<String> = rows
+            .iter()
+            .filter_map(|r| r.get_string(0).ok().flatten())
+            .collect();
+        let whole = [
+            "version",
+            "name",
+            "applied_at",
+            "dirty",
+            "completed_operations",
+        ]
+        .iter()
+        .all(|c| columns.iter().any(|have| have == c));
+        (!whole && !columns.is_empty()).then(|| super::ledger::foreign(&self.table, &columns))
     }
 
     async fn recorded(&self, version: i64) -> Result<bool> {

@@ -377,12 +377,12 @@ impl Db {
             ledger = affixed;
         }
         // A table Rails made has no `dirty`.
-        let finished = if schema
-            .columns(&ledger)
-            .await?
-            .iter()
-            .any(|c| c.name == "dirty")
-        {
+        let columns = schema.columns(&ledger).await?;
+        if !columns.iter().any(|c| c.name == "version") {
+            let columns: Vec<String> = columns.into_iter().map(|c| c.name).collect();
+            return Err(super::ledger::foreign(&ledger, &columns));
+        }
+        let finished = if columns.iter().any(|c| c.name == "dirty") {
             " WHERE NOT dirty"
         } else {
             ""
@@ -1753,9 +1753,9 @@ impl SchemaDump {
                         && !found.constraints.contains(&of(n))
                 })
             });
-            table.checks.retain(|c| {
-                (c.name.as_ref()).is_none_or(|n| !found.constraints.contains(&of(n)))
-            });
+            table
+                .checks
+                .retain(|c| (c.name.as_ref()).is_none_or(|n| !found.constraints.contains(&of(n))));
             for index in &mut table.indexes {
                 if let Some(sql) = found.indexes.get(&of(&index.name)) {
                     key_as_written(index, sql);
