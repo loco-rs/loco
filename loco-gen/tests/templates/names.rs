@@ -193,6 +193,7 @@ fn refused(driver: &str, line: &str) -> String {
 #[case("scaffold s title:string", "too short")]
 #[case("controller controllers", "its folder is called that")]
 #[case("controller requests", "its folder is called that")]
+#[case("controller s", "too short")]
 #[case("scaffold view title:string", "`views`, as the folder")]
 #[case("mailer user new", "pick another")]
 #[case("mailer user string", "pick another")]

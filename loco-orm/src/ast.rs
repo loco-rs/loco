@@ -1490,11 +1490,29 @@ impl SelectAst {
         self.joins.len() + self.raw_joins.len()
     }
 
+    /// The names the select reads tables under so far: its own table, its joins, and the tables its join text names
+    /// (Rails' `AliasTracker` counts them), which a join to the same table has to step aside for.
+    pub(crate) fn names_read(&self) -> Vec<&'static str> {
+        let mut names = vec![self.table];
+        names.extend(self.alias);
+        names.extend(self.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
+        names.extend(self.raw_joins.iter().flat_map(|text| joined_names(text)));
+        names
+    }
+
     /// The model whose rows an eager-loading select repeats: one of its joins can match several
     /// rows of another table. `None` when each row is a record of its own.
     pub(crate) fn repeated(&self) -> Option<EagerParent> {
         self.eager_parent
             .filter(|parent| self.join_count() > parent.single)
+    }
+
+    /// [`repeated`](Self::repeated), or an eager load over a source of the query's own (`from_text`, `from_query`), which can
+    /// hold a row twice.
+    pub(crate) fn counted_once(&self) -> Option<EagerParent> {
+        let own_source = self.from.is_some() || self.from_raw.is_some();
+        self.repeated()
+            .or_else(|| self.eager_parent.filter(|_| own_source))
     }
 
     /// Put `COUNT(<last column>)` of this select's rows in place of the select (Rails
@@ -2090,4 +2108,29 @@ pub const fn plain_join(table: &'static str, on: Node) -> JoinAst {
         eager: false,
         link: None,
     }
+}
+
+/// The names a join text reads its tables under: what stands before each `ON`, outside parentheses.
+fn joined_names(text: &str) -> Vec<&'static str> {
+    let mut depth = 0_usize;
+    let flat: String = text
+        .chars()
+        .filter_map(|c| {
+            match c {
+                '(' => depth += 1,
+                ')' => {
+                    depth = depth.saturating_sub(1);
+                    return Some(' ');
+                }
+                _ => {}
+            }
+            (depth == 0).then_some(c)
+        })
+        .collect();
+    let words: Vec<&str> = flat.split_whitespace().collect();
+    words
+        .windows(2)
+        .filter(|pair| pair[1].eq_ignore_ascii_case("on"))
+        .map(|pair| crate::load::intern(pair[0].trim_matches('"').to_owned()))
+        .collect()
 }

@@ -260,6 +260,12 @@ fn check_controller(rrgen: &RRgen, file: &str) -> Result<()> {
         ));
     }
     let path = crate::inflect::Inflect::to_plural(file).to_snake_case();
+    if path.is_empty() {
+        return refuse(format!(
+            "`{file}` cannot be the name of a controller: it is too short to have a plural, which \
+             its path is made of. Pick another, like `posts`"
+        ));
+    }
     if !rrgen.exists(&format!("src/controllers/{file}.rs"))
         && let Some(line) = drawn(rrgen, &format!("/api/{path}"), &path)
     {

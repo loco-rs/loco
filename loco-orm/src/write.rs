@@ -965,6 +965,13 @@ fn check_batches(asts: &[InsertAst], dialect: Dialect) -> Result<()> {
     Ok(())
 }
 
+/// Whether `M` is a type of a shared table: a row an upsert meets can be another type's, which does not read as `M`.
+pub(crate) fn is_subtype<M: Model>() -> bool {
+    let mut own = Vec::new();
+    sti_type::<M>(&mut own);
+    !own.is_empty()
+}
+
 /// Fetch the rows of a bulk write, as [`run_asts`] does for counts.
 #[allow(clippy::future_not_send)] // reason: crate-internal and generic over the caller's decoder, which need not be `Send`
 pub(crate) async fn fetch_asts<E, T>(
@@ -972,6 +979,23 @@ pub(crate) async fn fetch_asts<E, T>(
     db: &E,
     label: (&'static str, crate::ast::StatementKind),
     names: fn() -> Names,
+    decode: impl Fn(&crate::driver::Row) -> Result<T> + Copy,
+) -> Result<Vec<T>>
+where
+    E: Executor,
+{
+    fetch_asts_in(asts, db, label, names, false, decode).await
+}
+
+/// [`fetch_asts`]; `whole`: in a transaction also when it is one statement, so that a row that does not decode leaves
+/// nothing written.
+#[allow(clippy::future_not_send)] // reason: as `fetch_asts`
+pub(crate) async fn fetch_asts_in<E, T>(
+    asts: Vec<InsertAst>,
+    db: &E,
+    label: (&'static str, crate::ast::StatementKind),
+    names: fn() -> Names,
+    whole: bool,
     decode: impl Fn(&crate::driver::Row) -> Result<T> + Copy,
 ) -> Result<Vec<T>>
 where
@@ -998,7 +1022,7 @@ where
     }
     check_batches(&asts, db.dialect())?;
     match db.__bulk_pool() {
-        Some(pool) if asts.len() > 1 => {
+        Some(pool) if asts.len() > 1 || whole => {
             pool.transaction(async |tx| go(asts.clone(), tx, label, names, decode).await)
                 .await
         }
@@ -2247,7 +2271,7 @@ where
     // stamped with the latest reading (Rails ORs the attributes of repeated `touch_later`s).
     let queued = !listens_for::<P>() && db.__in_block();
     let prior = match (&later, queued) {
-        (Some(key), true) => db.__take_later(key),
+        (Some(key), true) => db.__take_later(key, false),
         _ => None,
     };
     let merged = prior.is_some();
@@ -2301,7 +2325,7 @@ where
                 .map(|(name, _)| *name)
                 .filter(|name| P::LOCK_VERSION != Some(*name))
                 .collect();
-            if db.__later(key, columns, statement.clone()) {
+            if db.__later(key, columns, false, statement.clone()) {
                 if !merged {
                     watch::moved_named(name.as_deref(), &stamped, true);
                 }
@@ -5784,7 +5808,7 @@ async fn delete_body(
     let model = kind.facts;
     // A record deleted in the transaction is no longer persisted: its queued touch is dropped
     // (Rails skips `touch_later` of a record that is not `persisted?`).
-    db.__take_later(&format!("{}:{}", model.table, record.key_text()));
+    db.__take_later(&format!("{}:{}", model.table, record.key_text()), false);
     let soft = model.soft_delete.filter(|_| !force);
     // A `before_destroy` that throws `:abort` is Rails' `RecordNotDestroyed`, "Failed to destroy
     // Note with id=5" (`persistence.rb:984`); `Error::Aborted` stays for the save paths.
@@ -6065,7 +6089,7 @@ fn touch_sets<M: Model, E: Executor>(
     now: Timestamp,
     db: &E,
 ) -> Vec<(&'static str, Node)> {
-    if let Some(waiting) = db.__take_later(key) {
+    if let Some(waiting) = db.__take_later(key, true) {
         named.extend(waiting.into_iter().filter(|c| !M::UPDATED_AT.contains(c)));
     }
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
@@ -6243,7 +6267,7 @@ where
         returning: Vec::new(),
     };
     let statement = crate::render::update(&ast, db.dialect())?;
-    db.__later(key, columns, statement);
+    db.__later(key, columns, true, statement);
     // Rails touches the parents at once, as it does not run the save callbacks (`touch_later`
     // calls `belongs_to` touch with `:touch_later`): they are queued behind this record.
     if M::TOUCHES {

@@ -1104,7 +1104,7 @@ impl Fixtures {
         }
         let mut rows = inserts.len();
         // Rails' `insert_fixtures_set`: one multi-row `INSERT` per table.
-        let mut statements = group_inserts(inserts, self.chunking, db.dialect());
+        let mut statements = group_inserts(inserts, self.chunking, db.dialect())?;
         let stamps = self.join_stamps(db).await?;
         for set in &self.tables {
             for row in &set.rows {
@@ -2418,7 +2418,7 @@ pub async fn insert_fixtures_set<E: Primary>(
             });
         }
     }
-    let inserts = group_inserts(inserts, Chunking::default(), db.dialect());
+    let inserts = group_inserts(inserts, Chunking::default(), db.dialect())?;
     atomically(Erased::new(db), async |tx| {
         let db = Erased::new(tx);
         disable_referential_integrity(db).await?;
@@ -2505,7 +2505,7 @@ const fn bind_size(bind: &Bind) -> usize {
     }
 }
 
-fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
+fn render_insert(rows: &[Insert], dialect: Dialect) -> Result<Statement> {
     let first = &rows[0];
     let mut sql = format!(
         "INSERT INTO {} ({}) VALUES ",
@@ -2527,17 +2527,25 @@ fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
                 sql.push_str("NULL");
                 continue;
             }
-            match dialect {
+            // A native enum goes as text under a cast, as the ORM's own writes send it.
+            let native = matches!(bind, Bind::Enum(..) | Bind::Array(Element::Enum(..), _));
+            let (bind, cast) = if native {
+                crate::render::sql::normalise(bind, dialect)?
+            } else {
+                (bind.clone(), None)
+            };
+            let n = binds.len() + 1;
+            crate::render::sql::push_cast(&mut sql, cast, |sql| match dialect {
                 Dialect::Sqlite => sql.push('?'),
                 Dialect::Postgres => {
-                    let _ = write!(sql, "${}", binds.len() + 1);
+                    let _ = write!(sql, "${n}");
                 }
-            }
-            binds.push(bind.clone());
+            });
+            binds.push(bind);
         }
         sql.push(')');
     }
-    Statement::new(sql, binds)
+    Ok(Statement::new(sql, binds))
 }
 
 /// Group consecutive same-table, same-column rows into statements within `chunking`.
@@ -2691,7 +2699,11 @@ fn batch_for_postgres(mut statements: Vec<Statement>, dialect: Dialect) -> Vec<S
     statements
 }
 
-fn group_inserts(rows: Vec<Insert>, chunking: Chunking, dialect: Dialect) -> Vec<Statement> {
+fn group_inserts(
+    rows: Vec<Insert>,
+    chunking: Chunking,
+    dialect: Dialect,
+) -> Result<Vec<Statement>> {
     let mut out = Vec::new();
     let mut batch: Vec<Insert> = Vec::new();
     let mut size = 0usize;
@@ -2705,7 +2717,7 @@ fn group_inserts(rows: Vec<Insert>, chunking: Chunking, dialect: Dialect) -> Vec
                 && chunking.max_bytes.is_none_or(|m| size + cost <= m)
         });
         if !fits {
-            out.push(render_insert(&batch, dialect));
+            out.push(render_insert(&batch, dialect)?);
             batch.clear();
             size = 0;
         }
@@ -2713,9 +2725,9 @@ fn group_inserts(rows: Vec<Insert>, chunking: Chunking, dialect: Dialect) -> Vec
         batch.push(row);
     }
     if !batch.is_empty() {
-        out.push(render_insert(&batch, dialect));
+        out.push(render_insert(&batch, dialect)?);
     }
-    out
+    Ok(out)
 }
 
 /// Replace each `<%= expression %>` with `hook(expression)`. `<% .. %>` without `=` is

@@ -352,6 +352,7 @@ pub(super) fn find_index(
         _ if wanted.made && found.iter().any(|n| indexes[*n].name == wanted.name) => {
             Ok(indexes.iter().position(|i| i.name == wanted.name))
         }
+        [at, ..] if wanted.with_column => Ok(Some(at)),
         _ => Err(found.iter().map(|n| indexes[*n].name.clone()).collect()),
     }
 }
@@ -1320,7 +1321,7 @@ impl Catalog {
                         ..index.clone()
                     }))),
                     Ok(None) => missing(
-                        index.if_exists,
+                        index.if_exists || index.with_column,
                         format!(
                             "No indexes found on {} with the options provided.",
                             index.table
@@ -1699,7 +1700,10 @@ impl Catalog {
                 .collect::<String>()
                 .to_lowercase()
         };
-        let created = bare(&created);
+        let mut known: Vec<String> = super::reflect::sqlite_checks(&created, &live.def.name)
+            .iter()
+            .map(|check| bare(&check.expression))
+            .collect();
         let same = |a: &[String], b: &[String]| {
             a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.eq_ignore_ascii_case(b))
         };
@@ -1721,18 +1725,23 @@ impl Catalog {
             }
         }
         for check in live.def.checks {
-            if !created.contains(&bare(&check.sql)) {
+            let sql = bare(&check.sql);
+            if let Some(at) = known.iter().position(|known| *known == sql) {
+                known.remove(at);
+            } else {
                 table.def.checks.push(check);
             }
         }
         for index in live.indexes {
             if !table.indexes.iter().any(|i| {
                 i.name.eq_ignore_ascii_case(&index.name)
-                    || (same(&i.columns, &index.columns)
+                    // The same index under another name, as an older app made it.
+                    || (!live.index_names.contains(&i.name)
+                        && same(&i.columns, &index.columns)
                         && i.unique == index.unique
                         && i.expression.is_none()
                         && index.expression.is_none()
-                        && i.where_.is_some() == index.where_.is_some())
+                        && i.where_.as_deref().map(bare) == index.where_.as_deref().map(bare))
             }) {
                 table.indexes.push(index);
             }

@@ -104,7 +104,11 @@ assert_eq!(first.commentable, Commentable::Post(welcome.id));
 
 Integer enums: `enum_names(Ticket::status, &[("draft", Status::Draft), ("live",
 Status::Live)])` lets a row say `status: live`; an unknown name lists the valid ones. A
-string enum needs nothing, since its stored text is the YAML value.
+string enum needs nothing, since its stored text is the YAML value. That holds for a native
+PostgreSQL enum too: with `#[db_enum(native = "..")]` in the model, and with nothing at all in a
+`FixtureFolder`, the folder of files `boot_test` loads without models. A folder writes a text into a
+column of any PostgreSQL type (`inet`, a range, an `interval`, `money`, a domain, an array of an
+enum), in the form PostgreSQL reads.
 
 A `_fixture:` block is read like Rails': `ignore: [template]` drops those labels, and
 `model_class:` must name the model passed to `table` (the type, not the file, picks the

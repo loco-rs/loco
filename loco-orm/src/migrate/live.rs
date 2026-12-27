@@ -29,6 +29,8 @@ use super::reflect::{
 pub(super) struct Live {
     pub def: TableDef,
     pub indexes: Vec<IndexDef>,
+    /// The names of all its indexes, those a caller knows too.
+    pub index_names: Vec<String>,
     /// PostgreSQL's constraints of the two kinds.
     pub uniques: Vec<UniqueDef>,
     pub exclusions: Vec<ExclusionDef>,
@@ -201,6 +203,7 @@ pub(super) async fn read(
     Ok(Some(Live {
         def,
         indexes,
+        index_names: db.indexes.iter().map(|i| i.name.clone()).collect(),
         uniques: Vec::new(),
         exclusions: Vec::new(),
     }))
@@ -238,6 +241,7 @@ fn described(
             .iter()
             .map(|i| index_def(table, i, false))
             .collect(),
+        index_names: Vec::new(),
         uniques: uniques
             .into_iter()
             .map(|u| UniqueDef {
@@ -290,6 +294,7 @@ pub(super) fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> IndexDe
         undo: false,
         named: false,
         made: false,
+        with_column: false,
     }
 }
 

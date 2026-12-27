@@ -4,6 +4,10 @@ use super::*;
 #[model(table_name = "jn_people")]
 #[has_many(posts: Post, foreign_key = person_id)]
 #[has_many(comments: Comment, through = posts, source = comments)]
+#[has_many(twos: Comment, through = posts, source = twos)]
+#[has_many(split_twos: Comment, through = posts, source = twos, disable_joins)]
+#[has_many(best: Post, foreign_key = person_id, scope = |q| q.order(Post::score.desc()))]
+#[has_many(split: Comment, through = best, source = comments, disable_joins)]
 pub struct Person {
     pub id: Id<Person>,
     pub rank: i64,
@@ -14,6 +18,7 @@ pub struct Person {
 #[has_many(ranked: Comment, scope = |q| q.order(Comment::score.desc()))]
 #[has_many(taggings: Tagging)]
 #[has_many(tags: Tag, through = taggings, source = tag)]
+#[has_many(twos: Comment, scope = |q| q.filter(Comment::score.eq(2)))]
 #[has_many(flagged: Comment, scope = |q| q.filter(Comment::score.gt(2)))]
 pub struct Post {
     pub id: Id<Post>,
@@ -22,6 +27,7 @@ pub struct Post {
 }
 
 #[model(table_name = "jn_comments")]
+#[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,
@@ -185,3 +191,98 @@ async fn ids_come_once_with_an_include() {
 }
 
 loco_orm::alias!(pub Others = Tagging as "others");
+
+/// A table that join text names already is read under Rails' alias by a relation that joins it too. A typed column names the
+/// table of the text.
+#[tokio::test]
+async fn a_relation_joins_a_table_beside_join_text() {
+    let text = "INNER JOIN jn_comments ON jn_comments.post_id = jn_posts.id";
+    for db in worlds("own_jn_text").await {
+        // Post.joins(text).left_joins(:comments): 3 * 3 + 1
+        let twice = Post::query().joins_sql(text).left_joins(Post::comments);
+        assert_eq!(twice.count().on(&db).await.unwrap(), 10);
+        // .where(comments: {score: 1}) is the text's comment; the three comments are the relation's.
+        let with = Post::query()
+            .joins_sql(text)
+            .filter(loco_orm::raw::condition("jn_comments.score = 1"));
+        let rows = with.eager_load(Post::comments).all().on(&db).await.unwrap();
+        let rows: Vec<_> = rows
+            .iter()
+            .map(|p| (*p.id.get(), p.comments().len()))
+            .collect();
+        assert_eq!(rows, [(1, 3)]);
+        // A link on the way: Person.joins(posts text).eager_load(:comments).sum(:rank)
+        let posts = "INNER JOIN \"jn_posts\" on \"jn_posts\".person_id = jn_people.id";
+        let people = Person::query()
+            .joins_sql(posts)
+            .eager_load(Person::comments);
+        assert_eq!(people.count().on(&db).await.unwrap(), 2);
+        // Inside a subselect the name is free.
+        let inner = "INNER JOIN (SELECT t.id FROM jn_tags t JOIN jn_comments ON jn_comments.id = t.id) x ON x.id = jn_posts.id";
+        let free = Post::query()
+            .joins_sql(inner)
+            .joins(Post::comments)
+            .filter(Comment::score.ge(1));
+        assert_eq!(free.count().on(&db).await.unwrap(), 3);
+    }
+}
+
+/// An include reads each record once, also when the source of the query gives its row twice.
+#[tokio::test]
+async fn an_eager_load_counts_a_record_of_a_repeating_source_once() {
+    let twice =
+        "(SELECT * FROM jn_comments UNION ALL SELECT * FROM jn_comments WHERE id = 1) jn_comments";
+    for db in worlds("own_jn_source").await {
+        let all = || Comment::query().from_text(twice);
+        assert_eq!(all().count().on(&db).await.unwrap(), 5);
+        let with = || all().eager_load(Comment::post);
+        assert_eq!(with().count().on(&db).await.unwrap(), 4);
+        let ids = with()
+            .order(Comment::id)
+            .limit(2)
+            .ids()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(ids.iter().map(|id| *id.get()).collect::<Vec<_>>(), [1, 2]);
+    }
+}
+
+/// A `disable_joins` chain with an ordered link: a distinct `pluck` is no statement PostgreSQL refuses.
+#[tokio::test]
+async fn a_distinct_pluck_of_an_ordered_chain() {
+    for db in worlds("own_jn_chain").await {
+        let ann = Person::find(1).on(&db).await.unwrap();
+        let ids = ann
+            .related(Person::split)
+            .distinct()
+            .order(Comment::id)
+            .pluck(Comment::id);
+        let ids = ids.on(&db).await.unwrap();
+        assert_eq!(
+            ids.iter().map(|id| *id.get()).collect::<Vec<_>>(),
+            [1, 2, 3]
+        );
+    }
+}
+
+/// `merge` replaces a condition of the scope on the same column, through `disable_joins` as through a join.
+#[tokio::test]
+async fn a_merge_replaces_the_scope_of_a_chain() {
+    for db in worlds("own_jn_merge").await {
+        let ann = Person::find(1).on(&db).await.unwrap();
+        let low = || Comment::filter(Comment::score.eq(1));
+        let joined = ann.related(Person::twos).merge(low()).count();
+        assert_eq!(joined.on(&db).await.unwrap(), 1);
+        let split = ann.related(Person::split_twos).merge(low()).count();
+        assert_eq!(split.on(&db).await.unwrap(), 1);
+        assert_eq!(
+            ann.related(Person::split_twos)
+                .count()
+                .on(&db)
+                .await
+                .unwrap(),
+            1
+        );
+    }
+}

@@ -2191,9 +2191,9 @@ impl TableBuilder {
         &mut self.references[at]
     }
 
-    /// `change_table` only: Rails `t.remove_references` / `t.remove_belongs_to`. Removes
-    /// the foreign key, the index and the column (give the same definition; the inverse
-    /// adds the reference back). `if_exists(true)` skips what is not there.
+    /// `change_table` only: Rails `t.remove_references` / `t.remove_belongs_to`. Removes the
+    /// foreign key (with `foreign_key(true)`) and the column with every index on it. Give the same
+    /// definition: the inverse adds the reference back. `if_exists(true)` skips what is not there.
     pub fn remove_reference(&mut self, name: &str, table: &str) -> &mut ReferenceBuilder {
         let at = self.references.len();
         self.references
@@ -2705,6 +2705,8 @@ impl TableBuilder {
                     add_column_op(table, id, None, false),
                 ];
                 added.extend(index.map(|index| index_op(index, true)));
+                let undo = added.iter_mut().filter_map(|op| op.inverse.as_mut());
+                index_goes_with_column(undo.flat_map(|(_, steps)| steps));
                 if !add {
                     added = added.iter().rev().map(Op::invert).collect();
                 }
@@ -2800,6 +2802,7 @@ fn add_column_op(table: &str, column: ColumnDef, index: Option<IndexDef>, skip: 
             if_exists: false,
             undo: skip,
             made: true,
+            with_column: true,
             ..index
         }));
     }
@@ -2950,6 +2953,15 @@ pub(super) fn modes_swapped(mut op: Op) -> Op {
     op
 }
 
+/// The indexes `steps` remove are on columns that go too (Rails' `remove_reference` names none).
+pub(super) fn index_goes_with_column<'a>(steps: impl IntoIterator<Item = &'a mut DdlOp>) {
+    for step in steps {
+        if let DdlOp::RemoveIndex(index) = step {
+            index.with_column = true;
+        }
+    }
+}
+
 fn reference_op(
     table: &str,
     column: ColumnDef,
@@ -2995,6 +3007,7 @@ fn reference_op(
             if_exists: false,
             undo: skip,
             made: true,
+            with_column: true,
             ..index
         }));
     }
@@ -4743,7 +4756,8 @@ impl Schema {
         self.reference_item(table, name, ref_table, true)
     }
 
-    /// Foreign key + index + column (give the same definition); inverse `add_reference`.
+    /// The foreign key, if `foreign_key(true)` asks, and the column with every index on it, whatever
+    /// its name; inverse `add_reference`, with the index and the options given here.
     pub fn remove_reference(
         &mut self,
         table: &str,

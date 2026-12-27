@@ -14,7 +14,7 @@ use serde_yaml::Value;
 use crate::error::{Error, Result};
 use crate::exec::Db;
 use crate::facts::facts;
-use crate::model::{ColumnInfo, Keyed, Model};
+use crate::model::{ColumnInfo, Model};
 use crate::query::Query;
 use crate::types::Bind;
 
@@ -37,28 +37,34 @@ impl Rows {
     }
 
     /// Every row `M` reads in the order of its key, soft-deleted ones too and without a default scope:
-    /// `each` gets the text of a batch at a time, and ends the walk with an error by `false`.
+    /// `each` gets the text of some at a time, and ends the walk with an error by `false`. One statement
+    /// reads them all, so the text is of one moment, and holds a connection of the pool meanwhile.
     ///
     /// # Errors
     ///
-    /// When a query fails, and as [`write`](Self::write).
-    pub async fn each_batch<M: Keyed + DeserializeOwned>(
+    /// When the query fails, and as [`write`](Self::write).
+    pub async fn each_batch<M: Model + DeserializeOwned>(
         mut self,
         db: &Db,
         mut each: impl FnMut(&str) -> bool + Send,
     ) -> Result<()> {
-        Query::<M>::raw()
-            .lifted()
-            .__in_find_in_batches(db, |records| {
-                let written = self.write(&records).and_then(|text| {
-                    each(&text)
-                        .then_some(())
-                        .ok_or_else(|| Error::Configuration("the walk was ended".to_owned()))
-                });
-                std::future::ready(written)
-            })
-            .await?;
-        Ok(())
+        const AT_ONCE: usize = 1000;
+        let mut stream = Query::<M>::whole_table().__in_stream(db).await?;
+        let mut records = Vec::with_capacity(AT_ONCE);
+        loop {
+            let next = stream.next().await?;
+            let ended = next.is_none();
+            records.extend(next);
+            if !records.is_empty() && (ended || records.len() == AT_ONCE) {
+                if !each(&self.write(&records)?) {
+                    return Err(Error::Configuration("the walk was ended".to_owned()));
+                }
+                records.clear();
+            }
+            if ended {
+                return Ok(());
+            }
+        }
     }
 
     /// Whether a row that [`each_batch`](Self::each_batch) reads has a value in `column`, which `M` need not declare.
@@ -66,11 +72,10 @@ impl Rows {
     /// # Errors
     ///
     /// When the query fails.
-    pub async fn hold<M: Keyed>(db: &Db, column: &str) -> Result<bool> {
+    pub async fn hold<M: Model>(db: &Db, column: &str) -> Result<bool> {
         let table = crate::render::ddl::quote_table(M::TABLE);
         let column = crate::render::ddl::quote(column);
-        Query::<M>::raw()
-            .lifted()
+        Query::<M>::whole_table()
             .filter(crate::raw::condition(&format!(
                 "{table}.{column} IS NOT NULL"
             )))

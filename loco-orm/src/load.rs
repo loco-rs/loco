@@ -1598,10 +1598,7 @@ fn push_hops(
         }
         skip = at + 1;
     }
-    let mut used: Vec<&'static str> = vec![ast.table];
-    // The name the query reads its own table under (`from_alias`) is taken too.
-    used.extend(ast.alias);
-    used.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
+    let mut used = ast.names_read();
     // The target keeps its own name; going back from it, a link's table that is taken by the
     // source, an earlier join or a later link is read under an alias, as Rails aliases the
     // `through` tables (`member_details_members_join`).
@@ -1698,8 +1695,7 @@ fn push_hops(
         });
         if !hop.scope.joins.is_empty() {
             let from = ast.joins.len();
-            let mut taken: Vec<&'static str> = vec![ast.table];
-            taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
+            let mut taken = ast.names_read();
             if let Some(why) = scope_mixed_term(hop) {
                 ast.pending = Some(why);
             }
@@ -5155,8 +5151,7 @@ where
             // named the same way (`Person.eager_load(:primary_contact)`: `primary_contacts_people`),
             // as Rails' alias tracker does; `eager_load_as` names it by a typed alias instead.
             let target_alias = hops.last().zip(hops.first()).and_then(|(last, first)| {
-                let mut taken: Vec<&'static str> = vec![ast.table];
-                taken.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
+                let taken = ast.names_read();
                 taken.contains(&last.to_table).then(|| {
                     rails_alias(
                         &format!("{}_{}", plural_name::<R>(), first.from_table),

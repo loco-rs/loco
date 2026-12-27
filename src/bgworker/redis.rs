@@ -91,7 +91,17 @@ impl Job {
 
     // Parse from JSON format
     fn from_json(json: &str) -> Result<Self> {
-        Ok(serde_json::from_str(json)?)
+        // The error of serde quotes what it cannot read, which can be an argument of the job.
+        serde_json::from_str(json).map_err(|err| {
+            let why = match err.classify() {
+                serde_json::error::Category::Data => "it is not a job of this version",
+                _ => "it is not valid JSON",
+            };
+            let (line, column) = (err.line(), err.column());
+            Error::string(&format!(
+                "cannot read the stored job: {why} (line {line}, column {column})"
+            ))
+        })
     }
 }
 
@@ -3629,6 +3639,184 @@ pub(super) mod tests {
             "on redis",
         )
         .await;
+    }
+
+    /// What a [`GuardedJob`] does with its secret.
+    #[derive(serde::Serialize, serde::Deserialize)]
+    enum Guarded {
+        Succeeds,
+        /// With the secret in its error.
+        Fails,
+        /// And leaves this Redis unable to record that.
+        SpoilsItsRecord(String),
+    }
+
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct Guard {
+        token: String,
+        guarded: Guarded,
+    }
+
+    struct GuardedJob;
+
+    impl crate::jobs::Job for GuardedJob {
+        type Args = crate::jobs::Json<Guard>;
+
+        async fn perform(
+            _ctx: &crate::app::AppContext,
+            crate::jobs::Json(guard): Self::Args,
+        ) -> Result<()> {
+            match guard.guarded {
+                Guarded::Succeeds => Ok(()),
+                Guarded::Fails => Err(Error::string(&format!("refused {}", guard.token))),
+                Guarded::SpoilsItsRecord(url) => {
+                    let mut conn = get_connection(&connect(&url)?).await?;
+                    let _: () = conn.set(CLAIMS_KEY, "not a hash").await?;
+                    Ok(())
+                }
+            }
+        }
+    }
+
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct Number {
+        token: u32,
+    }
+
+    /// Cannot read what [`GuardedJob`] is queued with.
+    struct NumberJob;
+
+    impl crate::jobs::Job for NumberJob {
+        type Args = crate::jobs::Json<Number>;
+
+        async fn perform(_ctx: &crate::app::AppContext, _args: Self::Args) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn no_secret_of_a_job_is_logged_at_any_level() {
+        const SECRET: &str = "marked-4f1c9e";
+
+        #[derive(Clone, Default)]
+        struct Log(Arc<std::sync::Mutex<Vec<u8>>>);
+
+        impl std::io::Write for Log {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        impl Log {
+            fn text(&self) -> String {
+                String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+            }
+
+            async fn wait_for(&self, message: &str, times: usize) {
+                for _ in 0..2000 {
+                    if self.text().matches(message).count() >= times {
+                        return;
+                    }
+                    sleep(Duration::from_millis(10)).await;
+                }
+                panic!("`{message}` is not logged {times} times:\n{}", self.text());
+            }
+        }
+
+        let (url, _container) = setup_redis_container().await;
+        let config = serde_json::json!({ "uri": url, "num_workers": 1 });
+        let config: RedisQueueConfig = serde_json::from_value(config).unwrap();
+        let log = Log::default();
+        let writer = log.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_max_level(tracing::Level::TRACE)
+            .with_writer(move || writer.clone())
+            .finish();
+        let _guard = tracing::subscriber::set_default(subscriber);
+
+        let mut ctx = crate::tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = crate::config::WorkerMode::BackgroundQueue;
+        let queue = create_provider(&config, Duration::from_secs(5))
+            .await
+            .unwrap();
+        let queue = Arc::new(queue);
+        ctx.queue_provider = Some(queue.clone());
+        queue.register_job::<GuardedJob>(&ctx).await.unwrap();
+        queue.register_job::<NumberJob>(&ctx).await.unwrap();
+        let mut conn = get_test_connection(&connect(&url).unwrap()).await;
+
+        // What is stored is no job, or not all of one.
+        for (id, stored) in [
+            ("text", format!("\"{SECRET}\"")),
+            (
+                "cut",
+                format!("{{\"id\":\"cut\",\"data\":{{\"token\":\"{SECRET}\""),
+            ),
+            (
+                "status",
+                format!("{{\"id\":\"status\",\"name\":\"Job\",\"status\":\"{SECRET}\"}}"),
+            ),
+        ] {
+            let _: () = conn.set(format!("job:{id}"), stored).await.unwrap();
+            let _: () = conn.zadd("queue:default", id, 0).await.unwrap();
+        }
+        let guarded = |guarded| {
+            crate::jobs::Json(Guard {
+                token: SECRET.to_string(),
+                guarded,
+            })
+        };
+        for how in [Guarded::Succeeds, Guarded::Fails] {
+            use crate::jobs::Job as _;
+            GuardedJob::perform_later(&ctx, &guarded(how))
+                .await
+                .unwrap();
+        }
+        let other = serde_json::json!({
+            "job_class": "NumberJob",
+            "queue_name": "default",
+            "arguments": { "token": SECRET },
+        });
+        queue
+            .enqueue("NumberJob".to_string(), None, other, None, None)
+            .await
+            .unwrap();
+        let worker = tokio::spawn({
+            let queue = queue.clone();
+            async move { queue.run(Vec::new()).await }
+        });
+        log.wait_for("Job failed", 2).await;
+        log.wait_for("Failed to parse job JSON", 3).await;
+        // The result of the last one may not be recorded yet.
+        for _ in 0..1000 {
+            if queue.retry_failed(None).await.unwrap() > 0 {
+                break;
+            }
+            sleep(Duration::from_millis(10)).await;
+        }
+        log.wait_for("Retried failed jobs", 1).await;
+        log.wait_for("Job failed", 3).await;
+        {
+            use crate::jobs::Job as _;
+            GuardedJob::perform_later(&ctx, &guarded(Guarded::SpoilsItsRecord(url.clone())))
+                .await
+                .unwrap();
+        }
+        log.wait_for("cannot record the result of the job", 1).await;
+        let _: () = conn.del(CLAIMS_KEY).await.unwrap();
+        queue.shutdown().unwrap();
+        worker.await.unwrap().unwrap();
+
+        log.wait_for("working on job", 5).await;
+        let text = log.text();
+        let shown: Vec<_> = text.lines().filter(|line| line.contains(SECRET)).collect();
+        assert!(shown.is_empty(), "{shown:#?}");
     }
 
     // `Client::open` does not eagerly connect, so these wiring tests don't

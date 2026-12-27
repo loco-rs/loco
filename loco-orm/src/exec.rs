@@ -1010,14 +1010,21 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// `key` OR their columns, as Rails does: a touch naming only columns already queued is
     /// covered and adds nothing, any other queues its own `UPDATE` with the same stamps. Without a
     /// transaction nothing is queued and the answer is `false`.
+    /// `own`: a record's `touch_later`, not the touch a child sends its parent.
     #[doc(hidden)]
-    fn __later(&self, _key: String, _columns: Vec<&'static str>, _statement: Statement) -> bool {
+    fn __later(
+        &self,
+        _key: String,
+        _columns: Vec<&'static str>,
+        _own: bool,
+        _statement: Statement,
+    ) -> bool {
         false
     }
     /// Take back what `__later` queued for `key`: the columns it was to stamp. An immediate
     /// touch of the same record stamps them too and the queued statement is dropped.
     #[doc(hidden)]
-    fn __take_later(&self, _key: &str) -> Option<Vec<&'static str>> {
+    fn __take_later(&self, _key: &str, _for_good: bool) -> Option<Vec<&'static str>> {
         None
     }
     /// Whether statements run inside a transaction or savepoint.
@@ -4961,6 +4968,8 @@ struct Later {
     seq: u64,
     key: String,
     columns: Vec<&'static str>,
+    /// A record queued it for itself.
+    own: bool,
     statement: Statement,
 }
 
@@ -5262,7 +5271,13 @@ impl Drop for TxCore {
 }
 
 impl TxCore {
-    fn queue_later(&self, key: String, columns: Vec<&'static str>, statement: Statement) {
+    fn queue_later(
+        &self,
+        key: String,
+        columns: Vec<&'static str>,
+        own: bool,
+        statement: Statement,
+    ) {
         let mut later = lock(&self.later);
         // Rails ORs the attributes of repeated `touch_later`s: a touch that names nothing new is
         // already covered, any other adds its own `UPDATE` (the same stamps, one more column).
@@ -5275,12 +5290,15 @@ impl TxCore {
                 seq,
                 key,
                 columns,
+                own,
                 statement,
             });
         }
     }
 
-    fn take_later(&self, key: &str) -> Option<Vec<&'static str>> {
+    /// Take the waiting updates of `key`: a savepoint that is rolled back puts them back, unless they are taken
+    /// `for_good` (a record's `touch`) and the record had queued them itself.
+    fn take_later(&self, key: &str, for_good: bool) -> Option<Vec<&'static str>> {
         let taken: Vec<_> = {
             let mut later = lock(&self.later);
             let (taken, kept) = std::mem::take(&mut *later)
@@ -5299,7 +5317,8 @@ impl TxCore {
             }
         }
         let at = self.later_seq.fetch_add(1, Ordering::Relaxed);
-        lock(&self.later_taken).extend(taken.into_iter().map(|queued| (at, queued)));
+        let back = taken.into_iter().filter(|queued| !(for_good && queued.own));
+        lock(&self.later_taken).extend(back.map(|queued| (at, queued)));
         Some(columns)
     }
 
@@ -6347,12 +6366,18 @@ macro_rules! core_executor {
         fn __destroyed(&self) -> Option<&DeletingRows> {
             Some(&self.core.destroyed)
         }
-        fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
-            self.core.queue_later(key, columns, statement);
+        fn __later(
+            &self,
+            key: String,
+            columns: Vec<&'static str>,
+            own: bool,
+            statement: Statement,
+        ) -> bool {
+            self.core.queue_later(key, columns, own, statement);
             true
         }
-        fn __take_later(&self, key: &str) -> Option<Vec<&'static str>> {
-            self.core.take_later(key)
+        fn __take_later(&self, key: &str, for_good: bool) -> Option<Vec<&'static str>> {
+            self.core.take_later(key, for_good)
         }
     };
 }

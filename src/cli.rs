@@ -1793,8 +1793,54 @@ async fn context_for(
 }
 
 #[cfg(loco_db)]
+async fn main_with(hooks: AnyApp, cli: Cli) -> Result<Reply, CliError> {
+    let uses_tables = match &cli.command {
+        Commands::Task { .. }
+        | Commands::Db {
+            command: DbCommands::Seed { .. } | DbCommands::Fixtures { .. },
+            ..
+        } => true,
+        #[cfg(feature = "console")]
+        Commands::Eval { .. } => true,
+        _ => false,
+    };
+    let environment = cli.environment.clone().unwrap_or_else(resolve_from_env);
+    let reply = Box::pin(run_command(hooks, cli)).await;
+    match reply {
+        Err(error) if uses_tables && db::names_missing_table(&error.message) => {
+            Err(unprepared(hooks, &environment.into(), &error)
+                .await
+                .unwrap_or(error))
+        }
+        reply => reply,
+    }
+}
+
+/// What to say instead of `error`, about a missing table, when the database has none yet.
+#[cfg(loco_db)]
+async fn unprepared(
+    hooks: AnyApp,
+    environment: &Environment,
+    error: &CliError,
+) -> Option<CliError> {
+    let config = hooks.load_config(environment).await.ok()?;
+    let clock = crate::clock::Clock::default();
+    let db = db::open(&config.database, &clock).await.ok()?;
+    db::is_unprepared(hooks, &db).await.then(|| {
+        CliError::new(
+            "database_not_prepared",
+            format!(
+                "the database is not prepared, no migration has run: {}",
+                error.message
+            ),
+        )
+        .hint("run `cargo loco db prepare`: it creates the tables and seeds a new database")
+    })
+}
+
+#[cfg(loco_db)]
 #[allow(clippy::too_many_lines)]
-async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
+async fn run_command(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
     let environment: Environment = cli
         .environment
         .clone()
