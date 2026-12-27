@@ -586,8 +586,9 @@ async fn killed_runs_leave_nothing_for_long() {
         let shared = Shared::new(&test_db);
         let mut running = OtherRun::start(&shared, true);
         let mut killed = OtherRun::start(&shared, true);
-        killed.kill();
+        // Asked while it runs: from its end on, any test process that starts may remove it.
         assert!(killed.has_database().await);
+        killed.kill();
 
         let mut next = OtherRun::start(&shared, false);
         assert!(next.process.wait().unwrap().success());
