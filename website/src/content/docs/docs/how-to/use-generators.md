@@ -9,7 +9,7 @@ Goal: scaffold application code (models, migrations, controllers, jobs, mailers,
 
 ## 1. Know the constraint: debug builds only
 
-`cargo loco generate` (alias `g`) is compiled only in debug builds — `#[cfg(debug_assertions)]` gates the whole subcommand (`src/cli.rs`). It's available whenever you run your app the normal dev way (`cargo run`, `cargo loco start`, `cargo test`), but it is **not present in a `--release` binary**. `model`, `migration`, `scaffold`, `authentication` and `attachments` also need a database feature: `sqlite` (on by default) or `postgres`.
+`cargo loco generate` (alias `g`) is compiled only in debug builds. It's available whenever you run your app the normal dev way (`cargo run`, `cargo loco start`, `cargo test`), but it is **not present in a `--release` binary**. `model`, `migration`, `scaffold`, `authentication` and `attachments` also need a database feature: `sqlite` (on by default) or `postgres`.
 
 ## 2. Run a generator
 
@@ -60,7 +60,7 @@ Every generator writes files relative to your project root and prints what it cr
 
 `scaffold` has no kind flag: it writes what the app renders. In an app from `loco new --assets serverside` that is HTML pages with all seven actions; in an API app it is JSON.
 
-In an app with authentication, which every new app with a database has, the routes of a `scaffold` and a `controller` need a signed-in user, so `curl`-ing one without a token answers `401`. Pass `--no-auth` for public routes; an app without authentication needs the flag for a `scaffold`. See [Authentication on generated routes](/docs/reference/generators#authentication-on-generated-routes).
+In an app with authentication, which every new app with a database has, the routes of a `scaffold` and a `controller` need a signed-in user, so `curl`-ing one without a token answers `401` (a browser is sent to the sign-in page). Pass `--no-auth` for public routes; an app without authentication needs the flag for a `scaffold`. See [Authentication on generated routes](/docs/reference/generators#authentication-on-generated-routes).
 
 This is a summary for orientation only — the dictionary of every kind, every flag, and migration-name inference rules is the [Generators & field types reference](/docs/reference/generators); the raw CLI flag shapes are also in the [CLI reference](/docs/reference/cli#24-generate-subcommands).
 
@@ -71,10 +71,12 @@ This is a summary for orientation only — the dictionary of every kind, every f
 - No suffix = nullable (`Option<T>`); `!` = required; `^` = unique (implies required). Not every type has a `^` form (`bool`, `tstz`, `json` don't).
 - `:index` after the type adds an index, `:uniq` a unique one. `:uniq` leaves the column nullable; `^` does not.
 - **`int` is `i64`/`BIGINT`**, and `big_int` is an alias. Use `small_int`/`small_unsigned` if you need a 16-bit column.
-- `name:references` adds a required belongs-to foreign key (`name_id`); `name:references?` makes it nullable; `name:references:custom_id` (optionally with `?`) picks the FK column name explicitly.
-- `array` types take the element type as a second colon segment: `tags:array:string`, `scores:array!:int`.
+- `name:references` adds a required belongs-to foreign key (`name_id`); `name:references?` makes it nullable; `name:references:custom_id` (nullable: `name:references?:custom_id`) picks the FK column name explicitly. The model it points at must exist already.
+- `array` types take the element type as a second colon segment: `tags:array:string`, `scores:array!:int`. They need PostgreSQL; an app on SQLite uses `json`.
 
 ```sh
+cargo loco generate model director name:string
+cargo loco generate model award name:string
 cargo loco generate model movie long_title:string director:references award:references:prize_id
 ```
 

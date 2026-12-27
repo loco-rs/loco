@@ -136,7 +136,7 @@ server:
 
 ## 6. Embed assets into the binary with `embedded-assets`
 
-For single-binary deployment (no separate asset directory to ship or mount), enable the `embedded-assets` Cargo feature:
+To ship templates and static files inside the binary, enable the `embedded-assets` Cargo feature:
 
 ```toml
 [dependencies]
@@ -147,6 +147,8 @@ This is a **compile-time swap**, not a separate API — the `static` middleware 
 
 - the `static` middleware's implementation swaps from reading `assets/static/` off disk to serving files baked into the binary at build time
 - the Tera view engine (`TeraView`) likewise swaps to an embedded variant that serves compiled-in templates instead of reading `assets/views/` off disk
+
+`config/` is still read from disk, and so are the translations of a `loco new` app (`assets/i18n/` and `assets/shared.ftl`). Ship them next to the binary, as the generated `Dockerfile` does: an app whose pages call `t(..)` does not start without them.
 
 `folder.path` and `fallback` are looked up among the embedded files, so they must be in `assets/`. `must_exist` and `precompressed` do nothing.
 
@@ -167,7 +169,7 @@ warning: loco-core@x.y.z: Discovered directories for assets:
 warning: loco-core@x.y.z:   - /path/to/app/assets/static
 warning: loco-core@x.y.z:   - /path/to/app/assets/views
 warning: loco-core@x.y.z: Found asset: /path/to/app/assets/static/image.png -> /static/image.png
-warning: loco-core@x.y.z: Found 6 asset files
+warning: loco-core@x.y.z: Found 13 asset files
 warning: loco-core@x.y.z: Generated code for 6 static assets and 7 templates
 ```
 

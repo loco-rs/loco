@@ -662,8 +662,7 @@ names `::loco_rs`, so it only works where the dependency is called `loco-rs`;
 behind a renamed dependency or a re-export, implement `HttpError` by hand.
 
 Do not write `impl From<OrderError> for loco_rs::Error` by hand: it conflicts
-with the `HttpError` conversion, and `CustomError(status, ErrorDetail)` is the
-1.x spelling of the same thing.
+with the `HttpError` conversion.
 
 ### HTML error pages
 

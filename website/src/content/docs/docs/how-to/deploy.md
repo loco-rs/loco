@@ -64,7 +64,7 @@ This writes two files to your project root:
 - `Dockerfile` — multi-stage build: compiles with `cargo rustc --release` in a `rust:1.98-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. An `assets/` folder, which holds views and mail templates, and the folders `server.middlewares.static` and `spa` point to are copied into the final image too. When the first mailer comes later, add a `COPY` for `assets/`.
 - `.dockerignore` — excludes `target/`, `.git`, every `.env` file, local config files and credential keys from the Docker build context.
 
-This image runs `start --all`, which applies pending migrations when `database.auto_migrate` is on but does not create the database, so run `db prepare` as a step of your release: `docker run --env-file .env.production -e LOCO_ACTOR=release myapp db prepare --write`. The image does not set `LOCO_ENV`, so put `LOCO_ENV=production` in that file.
+This image runs `start --all`, which applies pending migrations when `database.auto_migrate` is on but does not create a PostgreSQL database, so run `db prepare` as a step of your release: `docker run --env-file .env.production -e LOCO_ACTOR=release myapp db prepare --write`. The image does not set `LOCO_ENV`, so put `LOCO_ENV=production` in that file.
 
 ## 3. Generate an nginx config (optional)
 
@@ -84,21 +84,21 @@ Loco builds a standard Axum `Router`, and both Axum and the AWS Lambda runtime a
 
 - `src/bin/lambda.rs` — a Lambda entrypoint that boots your app in `ServerOnly` mode and hands the router to the Lambda HTTP runtime (`lambda_http::run`). It's a separate binary target, so `cargo loco start` and your CLI are untouched.
 - adds `lambda_http` to your `Cargo.toml`.
-- writes a `[package.metadata.lambda]` block to your `Cargo.toml` so build/deploy need **no extra flags** — it declares which runtime files ship in the zip (`config/`, plus `assets/` etc. when detected) and sensible deploy defaults (`memory`, `timeout`, `LOCO_ENV=production`). Nothing environment-specific is baked in — region, account, IAM role and secrets are supplied at deploy time.
+- writes a `[package.metadata.lambda]` block to your `Cargo.toml` so build and deploy need few flags — it declares which runtime files ship in the zip (`config/`, plus `assets/` etc. when detected) and sensible deploy defaults (`memory`, `timeout`, `LOCO_ENV=production`). Nothing environment-specific is baked in — region, account, IAM role and secrets are supplied at deploy time.
 
-Then deploy with [cargo-lambda](https://www.cargo-lambda.info) — two commands, no flags:
+Then deploy with [cargo-lambda](https://www.cargo-lambda.info). `--binary-name` is needed because the app has two binaries, its CLI and `lambda`; `myapp` is the name the function gets:
 
 ```sh
 cargo install cargo-lambda
 cargo lambda build --release --arm64 --output-format zip
-cargo lambda deploy --enable-function-url
+cargo lambda deploy --enable-function-url --binary-name lambda myapp
 ```
 
-`deploy` creates the function, an execution role, and a public **Function URL**, then prints the HTTPS endpoint. Set secrets with `cargo lambda deploy --enable-function-url --env-var DATABASE_URL=... --env-var JWT_SECRET=... --env-var SESSION_SECRET=...` (or wire Secrets Manager).
+`deploy` creates the function, an execution role, and a public **Function URL**, then prints the HTTPS endpoint. Set secrets by adding `--env-var DATABASE_URL=... --env-var JWT_SECRET=... --env-var SESSION_SECRET=...` to that command (or wire Secrets Manager).
 
 ### The deliverable
 
-`cargo lambda build` produces a `.zip` under `target/lambda/lambda/` containing a single `bootstrap` executable (your compiled Rust binary) plus the runtime files declared in the metadata `include`. That zip is the *entire* artifact submitted to AWS — there's no managed runtime layer; it runs on the `provided.al2023` custom runtime. Lambda takes a direct upload of up to 50 MB zipped and 250 MB unzipped.
+`cargo lambda build` produces a `.zip` under `target/lambda/lambda/` with a `bootstrap` executable (your compiled Rust binary) plus the runtime files declared in the metadata `include`. That zip is the *entire* artifact submitted to AWS — there's no managed runtime layer; it runs on the `provided.al2023` custom runtime. Lambda takes a direct upload of up to 50 MB zipped and 250 MB unzipped.
 
 **What ships beyond the binary:** anything Loco reads from disk at runtime — always `config/`, plus `assets/` for views, static files, translations and mail templates. The generator lists `config/`, `assets/` when it exists, and the folders of the `static` and `spa` middleware in the metadata `include`; add any other file you read at runtime. (Alternatively, containerize — see below — which packages the whole app dir.)
 
@@ -155,7 +155,7 @@ In production a request for a host other than the one in `HOST` gets `403`. Set 
 
 At a `SIGTERM` the app stops taking connections and gives requests and jobs in progress 25 seconds to finish. Your platform must wait longer than that before it kills the process. Kubernetes waits 30 seconds, which is enough. Docker waits only 10, also under Kamal: the `config/deploy.yml` of `loco new --kamal` sets `stop-timeout: 30`, and elsewhere use `docker run --stop-timeout 30`, `docker stop --time 30` or `stop_grace_period: 30s` in Compose, or lower [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) to about 5 seconds. If a load balancer keeps idle connections open for longer than 65 seconds, raise `server.timeouts.idle` above that.
 
-If you run more than one instance, or migrate as a separate release step, set `DB_AUTO_MIGRATE=false` so instances don't race to migrate the same database.
+If you migrate as a separate release step, set `DB_AUTO_MIGRATE=false`. With it on, every instance migrates when it starts; of several that start together, one migrates and the others wait.
 
 See [Configure logging](/docs/how-to/configure-logging) for logging, and the [Configuration reference](/docs/reference/configuration) for every key in the file.
 
@@ -169,7 +169,7 @@ myapp-cli doctor --environment production
 
 Run this on the server, where the environment variables and the database it will actually use are. `doctor` opens the production config, connects to the DB and queue it names, and additionally reports settings that are safe in development and not in production — a loopback binding, a development or short secret, `dangerously_truncate`, backtraces left on. Any of these makes it exit with an error.
 
-Add `-c`/`--config` to print the fully-resolved config, after environment substitution, for inspection:
+Add `-c`/`--config` to print the config after environment substitution, for inspection. Secrets and passwords show as `[secret]`:
 
 ```sh
 myapp-cli doctor --config --environment production
@@ -186,7 +186,7 @@ ssh user@server 'cd /opt/myapp && LOCO_ENV=production ./myapp-cli start --all'
 
 ## 8. Migrate the database
 
-`LOCO_ACTOR=release myapp-cli db prepare --write` creates the database when it is missing, then runs the migrations. Several servers may run it at once: one migrates and the others wait. The database role needs `CREATEDB` only when there is a database to create.
+`LOCO_ACTOR=release myapp-cli db prepare --write` creates the database when it is missing, then runs the migrations. Several servers may run it at once: one migrates and the others wait. A database that had no tables yet also gets the seeds of `db/seeds`, when that folder is on the server. The seeds of a new app are two users with a password everyone can read in the repository, so do not copy that folder to production; the images above leave it out. The database role needs `CREATEDB` only when there is a database to create.
 
 An app that starts with `auto_migrate: false` logs a warning that names the migrations its database lacks, and `doctor` fails on them.
 

@@ -7,7 +7,7 @@ sidebar:
 
 **Goal:** add a database to an app you generated **without** one.
 
-Choosing no database at `loco new` is not a small switch — it leaves out the database features (`sqlite` and `postgres`), which removes `AppContext::db` (and loco-orm with it), the `src/migrations/` and `src/models/` modules, and the `Hooks::migrations` method. No generator reverses it, so this page is the procedure. Budget half an hour.
+Choosing no database at `loco new` is not a small switch — it leaves out the database features (`sqlite` and `postgres`), which removes `AppContext::db` (and loco-orm with it), the `src/migrations/` and `src/models/` modules, and the `Hooks::migrations` method. No generator reverses it, so this page is the procedure.
 
 :::note
 If you are *starting* a new app, pick a database at the prompt instead. It is much cheaper than this page.

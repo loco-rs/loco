@@ -92,7 +92,7 @@ auth:
 | `Query { name }` | `from: Query`<br>`name: <string>` | reads a query-string parameter |
 | `Cookie { name }` | `from: Cookie`<br>`name: <string>` | reads a cookie |
 
-Related, not YAML-configurable: default signing algorithm is **HS512** (`JWT_ALGORITHM`, `src/auth/jwt.rs`), overridable in code via `JWT::algorithm(..)`, not via config.
+Related, not YAML-configurable: default signing algorithm is **HS512** (`JWT_ALGORITHM`, `src/auth/jwt.rs`), not a config key. `JWT::algorithm(..)` changes it for a signer built in Rust; the `jwt` strategy accepts HS512 only.
 
 ### `auth.session` and `auth.oauth`
 
@@ -129,7 +129,7 @@ auth:
 | `auth.session.secret` | `Option<String>` | required in production | Keys every signed and encrypted cookie (SHA-512-derived). Unset in development/test means a public default and a warning. Production does not start when it is missing, shorter than 32 characters, a placeholder, made of a few repeated characters, or the secret of the development or test config; `doctor` reports the same. Generate one with `openssl rand -hex 64` |
 | `auth.session.cookie_name` | `Option<String>` | optional, default `loco_session` | |
 | `auth.session.max_age` | `Option<u64>` | optional, default 30 days | Cookie store only: the cookie `Max-Age` and the server-enforced expiry inside the signed value. Server-side stores use `ttl`, and their session cookie has no `Max-Age` |
-| `auth.session.ttl` | `Option<u64>` | optional, default 1 day | Server-side stores only: how long an idle session lives, in seconds, at least 1. It slides on use |
+| `auth.session.ttl` | `Option<u64>` | optional, default 1 day | Server-side stores only: how long an idle session lives, in seconds, at least 1. A request starts it anew when less than half of it is left |
 | `auth.session.secure` | `Option<bool>` | optional | Default: on in production, and wherever `server.host` starts with `https://`. `false` turns it off, for a production app served over plain HTTP |
 | `auth.session.sign_in_path` | `Option<String>` | optional | Where `CurrentUser` redirects signed-out navigational requests (`?return_to=` appended); without it they get `401` |
 | `auth.session.return_to_param` | `Option<String>` | optional, default `return_to` | The query parameter that redirect adds. Also the default of `auth.oauth.origin_param` |
@@ -349,7 +349,7 @@ mailer:
     enable: true       # required
     host: localhost    # required
     port: 1025         # required
-    secure: false      # required — legacy shorthand, see below
+    tls: none          # a local catcher has no TLS
 ```
 
 ```yaml
@@ -359,8 +359,7 @@ mailer:
     enable: true
     host: smtp.example.com
     port: 465
-    secure: true
-    tls: implicit       # overrides `secure`; see below
+    tls: implicit       # starttls (default), implicit or none
     auth:
       user: postmaster@mg.example.com
       password: "<%= get_env(name='SMTP_PASSWORD') %>"
@@ -377,15 +376,13 @@ mailer:
 | `mailer.smtp.enable` | `bool` | required | |
 | `mailer.smtp.host` | `String` | required | |
 | `mailer.smtp.port` | `u16` | required | |
-| `mailer.smtp.secure` | `bool` | required | Legacy shorthand: `true` selects `STARTTLS` (port 587), `false` selects cleartext |
-| `mailer.smtp.tls` | `Option<MailerTls>` | optional — `#[serde(default)]` | **When set, overrides `secure`.** Variants: `starttls` (opportunistic TLS, port 587 — what `secure: true` selects), `implicit` (TLS from the first byte, SMTPS, port 465 — required by providers that only accept implicit TLS), `none` (cleartext) |
+| `mailer.smtp.tls` | `Option<MailerTls>` | optional | Default `starttls`: connects in cleartext, then upgrades (port 587); a server that does not offer the upgrade is refused. `implicit`: TLS from the first byte (SMTPS, port 465). `none`: cleartext |
+| `mailer.smtp.secure` | `Option<bool>` | deprecated, removed in 3.0 | Write `tls`. `true` is `tls: starttls`, `false` is `tls: none`. `tls` wins when both are set |
 | `mailer.smtp.auth` | `Option<MailerAuth>` | optional | |
 | `mailer.smtp.auth.user` | `String` | required within block | |
 | `mailer.smtp.auth.password` | `String` | required within block | |
 | `mailer.smtp.hello_name` | `Option<String>` | optional | `EHLO` client identifier, sent instead of the hostname |
 | `mailer.defaults` | `MailerDefaults` | optional | What every mail starts from; a mailer's `defaults()` and the call are applied on top. Keys, all optional: `from`, `reply_to`, `cc` and `bcc` (lists), `headers` (a map), `layout` (a name, or `false` for none; default `mailer`) |
-
-Effective TLS mode is resolved by `SmtpMailer::tls_mode()`: if `tls` is set, it wins outright; otherwise `secure: true` → `Starttls`, `secure: false` → `None`.
 
 ## `queue`
 
@@ -450,7 +447,7 @@ queue:
 | `queue.kind` | tag: `Redis` \| `Postgres` \| `Sqlite` | required | `Postgres` and `Sqlite` need the feature of that name. `Redis` parses without the `redis` feature, and the app then does not start |
 | **Redis** (`RedisQueueConfig`) | | | |
 | `queue.uri` | `String` | required | |
-| `queue.dangerously_flush` | `bool` | optional — `#[serde(default)]` | |
+| `queue.dangerously_flush` | `bool` | optional — `#[serde(default)]` | `true` runs `FLUSHDB` at start: it empties the whole Redis database, not only the queue |
 | `queue.queues` | `Option<Vec<String>>` | optional | Declares named priority queues; first entry is most important |
 | `queue.num_workers` | `u32` | optional, default `2` (`num_workers()`) | |
 | `queue.process` | `WorkerProcessConfig` | optional | See below |

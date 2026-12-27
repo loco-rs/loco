@@ -10,22 +10,20 @@ use serde::{Deserialize, Serialize};
 ///     enable: true
 ///     host: localhost
 ///     port: 1025
-///     secure: false
+///     tls: none
 /// ```
 ///
-/// Example (production) with implicit TLS on port 465 (SMTPS) — note `tls: implicit`,
-/// since `secure: true` only does STARTTLS (port 587):
+/// Example (production) with implicit TLS on port 465 (SMTPS):
 /// ```yaml
 /// mailer:
 ///   smtp:
 ///     enable: true
 ///     host: smtp.example.com
 ///     port: 465
-///     secure: true
 ///     tls: implicit
 ///     auth:
 ///       user: postmaster@mg.example.com
-///       password: "{{ get_env(name='SMTP_PASSWORD') }}"
+///       password: "<%= get_env(name='SMTP_PASSWORD') %>"
 /// ```
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Mailer {
@@ -88,8 +86,9 @@ pub enum MailerLayout {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MailerTls {
-    /// Opportunistic TLS: connect in cleartext, then upgrade with `STARTTLS`
-    /// (the SMTP submission port, 587). This is what `secure: true` selects.
+    /// Connect in cleartext, then upgrade with `STARTTLS` (the SMTP submission
+    /// port, 587). A server that does not offer the upgrade gets no mail and no
+    /// password. The default.
     Starttls,
     /// Implicit TLS: the connection is encrypted from the first byte (SMTPS,
     /// port 465). Required by providers that listen for implicit TLS on 465 —
@@ -107,13 +106,11 @@ pub struct SmtpMailer {
     pub host: String,
     /// SMTP port/
     pub port: u16,
-    /// Enable TLS.
-    ///
-    /// Backwards-compatible shorthand: `true` selects `STARTTLS`, `false`
-    /// cleartext. Prefer [`SmtpMailer::tls`] for implicit TLS (port 465);
-    /// when `tls` is set it takes precedence over this flag.
-    pub secure: bool,
-    /// Explicit TLS mode. When set, overrides [`SmtpMailer::secure`]. Use
+    /// Deprecated, removed in 3.0: write [`SmtpMailer::tls`]. `true` is
+    /// `tls: starttls` and `false` is `tls: none`; `tls` wins when both are set.
+    #[serde(default)]
+    pub secure: Option<bool>,
+    /// How the connection is encrypted; [`MailerTls::Starttls`] when unset. Use
     /// [`MailerTls::Implicit`] for SMTPS on port 465.
     #[serde(default)]
     pub tls: Option<MailerTls>,
@@ -124,14 +121,13 @@ pub struct SmtpMailer {
 }
 
 impl SmtpMailer {
-    /// Resolve the effective TLS mode: explicit [`SmtpMailer::tls`] when set,
-    /// otherwise derived from the legacy [`SmtpMailer::secure`] flag.
+    /// The TLS mode in use: [`SmtpMailer::tls`], else what
+    /// [`SmtpMailer::secure`] says, else [`MailerTls::Starttls`].
     #[must_use]
     pub fn tls_mode(&self) -> MailerTls {
-        self.tls.unwrap_or(if self.secure {
-            MailerTls::Starttls
-        } else {
-            MailerTls::None
+        self.tls.unwrap_or(match self.secure {
+            Some(false) => MailerTls::None,
+            Some(true) | None => MailerTls::Starttls,
         })
     }
 }

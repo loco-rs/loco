@@ -941,7 +941,8 @@ fn cast_value(row: &Row, i: usize) -> Cast {
     }
 }
 
-/// The tail of [`cast_value`]: a date, time, timestamp or JSON value, else NULL.
+/// The tail of [`cast_value`]: a boolean, decimal, date, time, timestamp or JSON value as text,
+/// else NULL.
 fn cast_temporal(row: &Row, i: usize) -> Cast {
     if let Ok(Some(v)) = row.get_date(i) {
         // A date, time or timestamp column the server does not send as
@@ -951,6 +952,12 @@ fn cast_temporal(row: &Row, i: usize) -> Cast {
         Cast::Text(v.format("%Y-%m-%d %H:%M:%S%.f").to_string())
     } else if let Ok(Some(v)) = row.get_time(i) {
         Cast::Text(v.format("%H:%M:%S%.f").to_string())
+    } else if let Ok(Some(v)) = row.get_timestamp(i) {
+        Cast::Text(v.format("%Y-%m-%d %H:%M:%S%.f+00").to_string())
+    } else if let Ok(Some(v)) = row.get_bool(i) {
+        Cast::Text(v.to_string())
+    } else if let Ok(Some(v)) = row.get_decimal(i) {
+        Cast::Text(v.to_string())
     } else if let Ok(Some(v)) = row.get_json(i) {
         Cast::Text(v.to_string())
     } else {

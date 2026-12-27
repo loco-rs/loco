@@ -165,8 +165,8 @@ mailer:
     host: <%= get_env(name="MAILER_HOST") %>
     # SMTP server port
     port: <%= get_env(name="MAILER_PORT", default="587") %>
-    # Use secure connection (SSL/TLS).
-    secure: true
+    # starttls (port 587), implicit (port 465) or none.
+    tls: starttls
     auth:
       user: <%= get_env(name="MAILER_USER") %>
       password: <%= get_env(name="MAILER_PASSWORD") %>
@@ -230,9 +230,8 @@ database:
   # development default of 1 serializes every request behind one connection.
   max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="10") %>
   # Run migration up when application loaded.
-  # Convenient for single-instance deploys. Turn it off if you run more than
-  # one instance or migrate as a separate release step, so instances do not
-  # race to migrate the same database.
+  # Of several instances that start together one migrates and the others wait.
+  # Turn it off if you migrate as a separate release step.
   auto_migrate: <%= get_env(name="DB_AUTO_MIGRATE", default="true") %>
   # Truncate database when application loaded. This is a dangerous operation, make sure that you using this flag only on dev environments or test mode
   dangerously_truncate: false

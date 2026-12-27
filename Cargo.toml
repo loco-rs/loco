@@ -124,8 +124,7 @@ testing = [
 # sqlx and url also use, so `cargo test` would recompile ~60 crates.
 testing-html = ["testing", "dep:scraper"]
 
-# Former names, kept for one release so existing manifests keep building.
-# Remove them in the release after.
+# 1.x names, deprecated: they work in 2.x and are removed in 3.0.
 db-sqlite = ["sqlite"]
 db-postgres = ["postgres"]
 with-db = []

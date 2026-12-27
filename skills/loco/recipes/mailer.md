@@ -111,7 +111,7 @@ mailer:
     enable: true
     host: localhost
     port: 1025
-    secure: false
+    tls: none          # starttls (default) | implicit (port 465) | none
     # auth:
     #   user: '<%= get_env(name="SMTP_USER", default="") %>'
     #   password: '<%= get_env(name="SMTP_PASSWORD", default="") %>'

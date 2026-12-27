@@ -30,7 +30,7 @@ Loco doesn't just apply `level` globally to every crate — by default it whitel
 
 Three ways to control this, in strict precedence order:
 
-1. **`RUST_LOG` environment variable** — if set, it wins outright, ignoring both `level` and `override_filter`. Use this for one-off debugging on a running process without touching config:
+1. **`RUST_LOG` environment variable** — if set, it wins outright, ignoring both `level` and `override_filter`. It is read when the app starts. Use this for one-off debugging without touching config:
    ```sh
    RUST_LOG=debug cargo loco start
    ```
@@ -104,9 +104,9 @@ The same filter hides values in:
 
 - the arguments in `cargo loco jobs list` and `jobs show`, also with `--json`, nested and in lists. `cargo loco jobs dump` writes the raw arguments, because `jobs import` reads them back;
 - the text of any log line, of the development error page and of an error report, where the value has no name beside it: `tracing::info!("got {password}")`. Hidden this way are the filtered params of the request (path, query, JSON, form and multipart body), its `Authorization` and `Cookie` headers and other headers with a filtered name, the filtered arguments of a job, and every credential the app read with `ctx.credential(..)`;
-- the text of an SQL statement. A string or a number written into raw SQL is `[FILTERED]`, whatever its column is, in the log, in the error and on the error page. A bound value is shown unless its column or param is filtered, so bind values you want to see. `sqlx`'s own statement log is off, because it cannot be filtered;
+- the text of an SQL statement. A string or a number written into raw SQL is `[FILTERED]`, whatever its column is, in the log, in the error and on the error page. A bound value is shown unless its column or param is filtered, or the statement does not say which column it belongs to. So bind values you want to see. `sqlx`'s own statement log is off, because it cannot be filtered; only `queue.enable_logging: true` turns it on, for the statements of a queue in the database;
 - the text of a panic: on stderr, on the development error page, in the error reporter and in a job's last error. The values of the filtered params of the request, or of the filtered arguments of the job, are also removed where the text has no name beside them;
-- a database error that quotes a value. The value of a filtered column or param is written as `[FILTERED]`, other values stay. PostgreSQL's detail and hint are not part of the error at all.
+- a database error that quotes a value. The value of a filtered column or param is written as `[FILTERED]`, and so is one that is written into the SQL text or has no known column. Other values stay. PostgreSQL's detail and hint are not part of the error at all.
 
 Rails filters none of these texts; Loco does because `{params:?}` in a `panic!` is common in Rust.
 
@@ -129,7 +129,7 @@ pub struct SignInParams {
 - A filtered value shorter than 4 characters, unless the text has it between quotes; one of 4 to 7 characters inside a longer word. Removing those would garble the rest.
 - What your code prints itself with `println!` or `dbg!`.
 - The message of a panic hook you install after the app has booted: it gets the text as it was.
-- A value written into the SQL text, by `raw` with `format!` or with prepared statements off. Bind it instead.
+- A value after a name and a colon in running text, `tracing::info!("password: {password}")`, when it is not the value of a filtered param or job argument. `password=..`, `"password": ..` in JSON and the fields of a printed struct are filtered.
 - An unquoted value in a line your code writes, when the filtered value of the request is too long to look for (more than 2 MB of them in one body, 64 KB in one multipart field) or its body is too broken to read. The text of an error is then left out altogether, and your own line is cut at its first quote.
 - A path no route takes. `/passwords/<token>` is logged with the token filtered, because the route names that part; `/passwords/<token>/nope` is logged as it came, because nothing names it. Rails logs the path in clear in both cases, and filters only the query string.
 
@@ -148,7 +148,7 @@ If you enabled a file appender, tail the log directory:
 tail -f ./logs/*.log
 ```
 
-To confirm the filtering precedence, try overriding at runtime without touching the config file:
+To confirm the filtering precedence, override it without touching the config file:
 
 ```sh
 RUST_LOG=loco_rs=trace cargo loco start

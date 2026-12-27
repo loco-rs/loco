@@ -101,3 +101,60 @@ async fn a_write_in_its_own_savepoint_keeps_its_guards() {
         );
     }
 }
+
+/// A write of several statements opens its own transaction, and a reading role or a
+/// `preventing_writes` guard refuses it there too.
+#[tokio::test]
+async fn a_write_of_several_statements_is_refused_where_writes_are() {
+    use loco_orm::{Base, Registry, Role, Scope, ShardKey};
+    for db in dbs("own_refused").await {
+        tables(&db).await;
+        let club = Club::new().create().on(&db).await.unwrap();
+        let new = || {
+            Member::new()
+                .set(Member::club_id, club.id)
+                .set(Member::name, "Ann")
+        };
+        let member = new().create().on(&db).await.unwrap();
+        let notes = Note::query().count().on(&db).await.unwrap();
+
+        let refused = |what: &str, error: Option<Error>| match error {
+            Some(Error::ReadOnly { .. }) => {}
+            other => panic!("{what}: {other:?}"),
+        };
+        let base = Base::ROOT;
+        let registry = Registry::new().connect(base, ShardKey::DEFAULT, db.clone());
+        for scope in [
+            Scope::new().preventing_writes(true),
+            Scope::new().role_preventing(Role::Writing, true),
+        ] {
+            let routed = registry.route(base, &scope).unwrap();
+            routed
+                .scope(async {
+                    refused("create", new().create().await.err());
+                    let named = member.change().set(Member::name, "Bob");
+                    refused("update", named.update().await.err());
+                    refused("destroy", member.clone().destroy().await.err());
+                    refused("dependents", club.clone().destroy().await.err());
+                    refused("touch", club.touch().await.err());
+                    let block = loco_orm::transaction(async |_| new().create().await);
+                    refused("a block", block.await.err());
+                    // Reads go through, in a block too.
+                    let read = loco_orm::transaction(async |_| Member::query().count().await);
+                    assert_eq!(read.await.unwrap(), 1);
+                })
+                .await;
+        }
+
+        // Nothing was written, and the handle without the guard writes.
+        new().create().on(&db.begin().await.unwrap()).await.unwrap();
+        assert_eq!(Member::query().count().on(&db).await.unwrap(), 1);
+        assert_eq!(Note::query().count().on(&db).await.unwrap(), notes);
+        assert_eq!(member.clone().reload().on(&db).await.unwrap().name, "Ann");
+        raw::execute("DELETE FROM own_members")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+    }
+}

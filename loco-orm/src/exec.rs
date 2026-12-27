@@ -2077,6 +2077,14 @@ where
     .await
 }
 
+/// `Error::ReadOnly` for a statement that writes or locks, when `prevented`.
+fn refuse_write(prevented: bool, statement: &Statement) -> Result<()> {
+    if prevented && (statement.locked || !guard::is_read_statement(statement.sql.as_str())) {
+        return Err(Error::read_only(statement.sql.as_str()));
+    }
+    Ok(())
+}
+
 /// A cloneable handle to a connection pool.
 #[derive(Clone)]
 pub struct Db {
@@ -2121,11 +2129,13 @@ pub(crate) struct Kept {
     pub(crate) reads_only: bool,
 }
 
-/// What a [`Db`] handle carries of [`NoTouch`] and [`Suppressed`].
+/// What a [`Db`] handle carries of [`NoTouch`], [`Suppressed`] and [`PreventWrites`].
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Guards {
     no_touch: GuardSet,
     suppress: GuardSet,
+    /// Under [`PreventWrites`], or behind a [`Routed`] that refuses writes.
+    reads_only: bool,
     /// The databases of the application ([`Db::routed_by`]): a polymorphic preload reads each
     /// target model from the database the model declares.
     routes: Routes,
@@ -3291,6 +3301,25 @@ impl Db {
         }
     }
 
+    /// This pool, refusing writes: what a write under [`PreventWrites`] opens its own transaction on.
+    pub(crate) fn refusing_writes(&self) -> Self {
+        let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
+        guards.reads_only = true;
+        Self {
+            guards: Some(Arc::new(guards)),
+            scoped: None,
+            ..self.clone()
+        }
+    }
+
+    fn reads_only(&self) -> bool {
+        self.guards.as_ref().is_some_and(|g| g.reads_only)
+    }
+
+    fn refuses(&self, statement: &Statement) -> Result<()> {
+        refuse_write(self.reads_only(), statement)
+    }
+
     pub(crate) async fn begin_planned(
         &self,
         options: &TxOptions,
@@ -3776,6 +3805,9 @@ impl Executor for Db {
             .as_ref()
             .is_some_and(|g| g.suppress.covers(table))
     }
+    fn __preventing_writes(&self) -> bool {
+        self.reads_only()
+    }
     fn now(&self) -> Timestamp {
         truncate_micros(self.inner.clock.now())
     }
@@ -3784,6 +3816,7 @@ impl Executor for Db {
     }
     fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
+            self.refuses(&statement)?;
             if let Some(pin) = &self.pin {
                 return pin.fetch(statement).await;
             }
@@ -3840,6 +3873,7 @@ impl Executor for Db {
         mut statement: Statement,
     ) -> impl Future<Output = Result<Option<Row>>> + Send {
         async move {
+            self.refuses(&statement)?;
             if let Some(pin) = &self.pin {
                 return Ok(pin.fetch(statement).await?.into_iter().next());
             }
@@ -3863,6 +3897,7 @@ impl Executor for Db {
     }
     fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
+            self.refuses(&statement)?;
             if let Some(pin) = &self.pin {
                 return pin.execute(statement).await;
             }
@@ -3896,6 +3931,7 @@ impl Executor for Db {
     }
     fn __stream(&self, mut statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
         async move {
+            self.refuses(&statement)?;
             if let Some(pin) = &self.pin {
                 return Ok(RowCursor::buffered(pin.fetch(statement).await?));
             }
@@ -5449,6 +5485,7 @@ impl TxCore {
     }
 
     async fn fetch(&self, mut statement: Statement) -> Result<Vec<Row>> {
+        self.pool.refuses(&statement)?;
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
@@ -5489,6 +5526,9 @@ impl TxCore {
 
     /// `ours` for the end of a savepoint: the guard judges what others send, and refuses that.
     async fn execute_from(&self, mut statement: Statement, ours: bool) -> Result<u64> {
+        if !ours {
+            self.pool.refuses(&statement)?;
+        }
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
@@ -6328,6 +6368,9 @@ impl Executor for Transaction<'_> {
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move { self.core.execute(statement).await }
     }
+    fn __preventing_writes(&self) -> bool {
+        self.core.pool.reads_only()
+    }
     fn __no_touch(&self, table: &str) -> bool {
         self.core.pool.__no_touch(table)
     }
@@ -6416,12 +6459,7 @@ impl Savepoint<'_> {
     }
 
     fn refuses(&self, statement: &Statement) -> Result<()> {
-        if self.__preventing_writes()
-            && (statement.locked || !guard::is_read_statement(statement.sql.as_str()))
-        {
-            return Err(Error::read_only(statement.sql.as_str()));
-        }
-        Ok(())
+        refuse_write(self.__preventing_writes(), statement)
     }
 
     /// The savepoint's name as Rails reports it (`current_transaction.savepoint_name`): a
@@ -6727,7 +6765,7 @@ impl Executor for Savepoint<'_> {
             || self.kept.as_ref().is_some_and(|k| k.suppress.covers(table))
     }
     fn __preventing_writes(&self) -> bool {
-        self.kept.as_ref().is_some_and(|k| k.reads_only)
+        self.core.pool.reads_only() || self.kept.as_ref().is_some_and(|k| k.reads_only)
     }
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         Some(TxRef::Savepoint(self))

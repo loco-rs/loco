@@ -56,7 +56,8 @@ server:
 ```
 
 `exempt` takes path prefixes. `trusted_origins` takes origins that may post
-across sites, such as a second front end you own. Both apply in either mode.
+across sites, such as a second front end you own. Both apply in either mode. In
+token mode a post from a trusted origin still needs the token.
 
 ## 3. Optional: authenticity tokens
 

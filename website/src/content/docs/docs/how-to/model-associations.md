@@ -45,7 +45,7 @@ pub struct User {
 }
 ```
 
-The second line on `User` is `has_many .. through`: a user's comments are the comments of the user's posts. `has_one` is declared the same way (`#[has_one(profile: Profile)]`); see `loco-orm/docs/guide/associations.md` §2.3.
+The second line on `User` is `has_many .. through`: a user's comments are the comments of the user's posts. `has_one` is declared the same way (`#[has_one(profile: Profile)]`); see `loco-orm/docs/guide/associations.md` §2.2.
 
 ## 2. Read across a relation
 

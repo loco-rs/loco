@@ -393,7 +393,8 @@ async fn scopes_queries_and_marked_methods_are_callable() {
 #[tokio::test]
 async fn sql_gives_rows_or_a_count() {
     for ctx in databases("sql").await {
-        with_session(&ctx, Mode::ReadWrite, |s| {
+        let postgres = ctx.db.dialect() == loco_orm::Dialect::Postgres;
+        with_session(&ctx, Mode::ReadWrite, move |s| {
             assert_eq!(
                 eval(s, r#"sql("SELECT id, title FROM console_posts")"#).unwrap(),
                 json!([{"id": 1, "title": "first"}])
@@ -402,6 +403,14 @@ async fn sql_gives_rows_or_a_count() {
                 eval(s, r#"sql("UPDATE console_posts SET title = 'x'")"#).unwrap(),
                 json!(1)
             );
+            if postgres {
+                let text = "SELECT true AS b, 1.50::numeric AS n, \
+                     '2026-01-02 03:04:05+00'::timestamptz AS t, NULL::boolean AS z";
+                assert_eq!(
+                    eval(s, &format!(r#"sql("{text}")"#)).unwrap(),
+                    json!([{"b": "true", "n": "1.50", "t": "2026-01-02 03:04:05+00", "z": null}])
+                );
+            }
             // Not the count of the statement before it.
             assert_eq!(
                 eval(s, r#"sql("CREATE TABLE console_extra (id INTEGER)")"#).unwrap(),

@@ -94,8 +94,8 @@ Copy the `[profile.dev]` sections from the `Cargo.toml` of an app that 2.0's
 `loco new` wrote, all of them: they set how far each dependency is optimised, and
 they turn the debug checks off for every dependency but Loco's own crates.
 
-Several features were renamed. The old names still work in 2.0 and are removed
-in the release after it:
+Several features were renamed. The old names are deprecated: they work in 2.x and are
+removed in 3.0:
 
 | 1.x | 2.0 |
 |---|---|
@@ -1035,7 +1035,8 @@ async fn can_find_by_email() {
 |---|---|
 | `boot.app_context` | `app.ctx` |
 | `boot_test_with_create_db`, `boot_test_unique_port` | `boot_test` |
-| `request_with_create_db`, `request_config_with_create_db` | `request`, `request_with_config` |
+| `request`, `request_with_create_db` | `boot_test`, then `app.request` and `app.ctx`. `request` is deprecated and removed in 3.0 |
+| `request_with_config`, `request_config_with_create_db` | `boot_test::<App>().request_config(config)`. `request_with_config` is deprecated and removed in 3.0 |
 | `ctx.mailer.unwrap().deliveries()` | `ctx.mailer.deliveries()` |
 | `Worker::perform_later(..)` | `Report::perform_later(..)`, then `app.perform_enqueued_jobs()` |
 

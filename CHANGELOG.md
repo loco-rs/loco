@@ -66,6 +66,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
   | `controller::monitoring::routes()` | gone: every app has the health checks |
   | `testing::request::boot_test` | the same function in `testing::prelude` |
   | a `Config` built in code | new fields, such as `errors`, `server.hosts` and `logger.filter_parameters` |
+  | `config::SmtpMailer { secure: true, .. }` | `secure: None` and `tls: Some(MailerTls::Starttls)` |
   | `mailer::MultiEmail`, `middleware::static_assets::StaticAssets` and `bgworker::Job` built in code | new fields: `extra_headers`; `cache_control`; `attempts`, `error_message` and `backtrace` |
 - `Hooks` and `Task` are plain async traits: delete `#[async_trait]` from `impl Hooks for App` and from every `impl Task`. The other traits (`Initializer`, `Mailer`, `SessionUser`, ..) keep it.
 - `Hooks::register_tasks` is now `Hooks::tasks`. `Hooks::dump` no longer writes every table by default: it returns an error until the app overrides it. `cargo loco db seed --dump-tables` is gone (`--dump` calls `Hooks::dump`).
@@ -257,6 +258,15 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - Migrations: `t.timestamps().default(..)` and `default_sql(..)`, and `s.remove_constraint(table, name)` for a constraint of any kind. `db.schema().reset_pk_sequence_named(table, key, sequence)` resets a sequence the key does not own.
 - `is_null()` and `is_not_null()` on a polymorphic field, `raw::quoting::quoted_time` for an instant, and `Header::Float` and `Header::Null` for an encrypted message.
 
+### Deprecated
+
+These work in 2.x and are removed in 3.0:
+
+- The 1.x names of the cargo features, such as `db-sqlite`, `auth_session` and `cache_redis`. The [upgrade guide](https://loco.rs/docs/extras/upgrades) lists the new ones.
+- `mailer.smtp.secure`. Write `tls: starttls` for `secure: true` and `tls: none` for `secure: false`. With neither, the mailer now uses `starttls`; it was an error.
+- `{{ get_env(..) }}` in a config file. Write `<%= get_env(..) %>`.
+- `request::<App, _, _>(|request, ctx| ..)` and `request_with_config` in tests. Write `boot_test::<App>()`, which has `app.request`, `app.ctx`, `app.scope(..)` and `.request_config(..)`.
+
 ### Fixed
 
 - `{:?}` of a section of the configuration (`ctx.config.database`, `queue`, `cache`, `mailer`, `auth`) hides its passwords and secrets, as `{:?}` of the whole does. So does that of a task's `Vars`, and of what OAuth sign-in keeps between its two requests.
@@ -309,6 +319,11 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `cargo loco scheduler --list --json` returns the jobs as `{"jobs":[..]}` rather than a table as text, and `scheduler --tag` leaves out jobs that have no tags.
 - Mails sent with `deliver_later` or `mail_multi` are queued with the priority from the mailer's `opts()`, 100 unless set, as the guide says. They were queued with priority 0.
 - Jobs queued in one batch, or in the same millisecond on SQLite, run in the order they were queued. They ran in random order.
+- `cargo loco task cleanup days:30 --environment production` ran in development: what follows the parameters goes to the task. It is now an error that says where the option belongs. The same holds for `-e` before the name of an environment.
+- The `422` answer of a request with `#[validate(nested)]` fields lists their failures too, as `address.street` and `lines[0].quantity`. They were left out.
+- An OAuth sign-in that ends in an error of `on_sign_in` clears its state cookie, like every other one.
+- `ctx.cache.increment` on Redis returned a rounded number above 2^53. The stored value was right.
+- `cargo loco doctor` no longer creates the SQLite file it looks for: a missing one is a failed check.
 
 ### Changed
 

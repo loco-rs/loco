@@ -37,6 +37,8 @@ pub(super) struct App {
     /// Built by the first request: it runs `before_run` and the initializers.
     router: Rc<RefCell<Option<Router>>>,
     cookies: Rc<RefCell<BTreeMap<String, String>>>,
+    /// The `Host` of a request that names none.
+    host: Rc<str>,
     /// Set in a session that sends no request which may change something.
     refusals: Option<Refusals>,
 }
