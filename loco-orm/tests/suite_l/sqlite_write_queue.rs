@@ -289,3 +289,111 @@ async fn no_insert_is_starved_by_the_ones_after_it() {
         );
     }
 }
+
+/// Another program holds the write lock of the file at `url`.
+async fn locked_by_another(url: &str) -> sqlx::SqliteConnection {
+    let mut other = <sqlx::SqliteConnection as sqlx::Connection>::connect(url)
+        .await
+        .unwrap();
+    sqlx::raw_sql("BEGIN IMMEDIATE")
+        .execute(&mut other)
+        .await
+        .unwrap();
+    other
+}
+
+/// The time in the queue counts: a writer behind others does not wait for SQLite all over again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_writer_behind_others_waits_one_lock_timeout_in_all() {
+    const LIMIT: Duration = Duration::from_secs(1);
+    let (_guard, url) = file("total");
+    // More writers than connections: the last ones wait for a connection too.
+    let options = ConnectOptions::new(&url)
+        .max_connections(4)
+        .lock_timeout(Some(LIMIT));
+    let db = Db::connect_with(options).await.unwrap();
+    create(&db).await;
+    warm(&db, 4).await;
+    let mut other = locked_by_another(&url).await;
+    let mut writers = Vec::new();
+    for n in 0..12_i64 {
+        let db = db.clone();
+        writers.push(tokio::spawn(async move {
+            let insert = raw::execute(INSERT).bind(n).run();
+            let started = Instant::now();
+            let (what, result) = match n % 3 {
+                0 => ("transaction", db.begin().await.map(drop)),
+                1 => ("autocommit", insert.on(&db).await.map(drop)),
+                _ => {
+                    let tx = db.begin_with(TxOptions::new().deferred()).await.unwrap();
+                    // The wait for the connection of an open transaction is not a wait for the lock.
+                    let started = Instant::now();
+                    let result = insert.on(&tx).await.map(drop);
+                    return ("deferred", result, started.elapsed());
+                }
+            };
+            (what, result, started.elapsed())
+        }));
+    }
+    for writer in writers {
+        let (what, result, took) = writer.await.unwrap();
+        let error = result.expect_err(what);
+        assert!(
+            matches!(
+                error,
+                Error::StatementTimeout {
+                    by: TimeoutSource::DatabaseLocked { .. },
+                }
+            ),
+            "{what}: {error:?}"
+        );
+        assert!(took < LIMIT * 3 / 2, "{what} waited {took:?}");
+    }
+    // No connection keeps the shorter wait.
+    sqlx::raw_sql("ROLLBACK").execute(&mut other).await.unwrap();
+    let mut leases = Vec::new();
+    for _ in 0..4 {
+        let conn = db.acquire().await.unwrap();
+        let (wait,) = raw::query::<(i64,)>("PRAGMA busy_timeout")
+            .one()
+            .on(&conn)
+            .await
+            .unwrap();
+        assert_eq!(wait, 1000);
+        leases.push(conn);
+    }
+}
+
+/// A reader waits for no writer, also when writers in the queue have every connection of the pool.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn writers_in_the_queue_do_not_keep_readers_out() {
+    let (_guard, url) = file("readers");
+    let options = ConnectOptions::new(&url)
+        .max_connections(4)
+        .lock_timeout(Some(Duration::from_secs(3)));
+    let db = Db::connect_with(options).await.unwrap();
+    create(&db).await;
+    warm(&db, 4).await;
+    let mut other = locked_by_another(&url).await;
+    let writers: Vec<_> = (0..8)
+        .map(|_| {
+            let db = db.clone();
+            tokio::spawn(async move { db.begin().await.map(drop) })
+        })
+        .collect();
+    while db.pool_status().idle > 0 {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let started = Instant::now();
+    assert_eq!(numbers(&db).await, [0_i64; 0]);
+    let took = started.elapsed();
+    assert!(
+        took < Duration::from_millis(500),
+        "the read waited {took:?}"
+    );
+    sqlx::raw_sql("ROLLBACK").execute(&mut other).await.unwrap();
+    for writer in writers {
+        writer.await.unwrap().unwrap();
+    }
+}

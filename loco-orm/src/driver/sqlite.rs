@@ -1810,7 +1810,7 @@ impl Handle {
     ///
     /// # Errors
     /// The turn to write did not come within the `lock_timeout`.
-    async fn direct(&self, statement: &Statement) -> Result<Option<Rows>> {
+    async fn direct(&self, statement: &Statement, waited: &mut Duration) -> Result<Option<Rows>> {
         let sql = statement.sql.as_str();
         if super::is_read(sql) {
             return match self
@@ -1827,13 +1827,13 @@ impl Handle {
         let Some(pool) = self.writers.as_ref().filter(|_| is_plain_write(sql)) else {
             return Ok(None);
         };
-        if !self.takes_direct() {
+        if !self.takes_direct(false) {
             return Ok(None);
         }
         // No pooled connection is held while waiting here, and the turn is over before one is waited
         // for: whoever has one may be waiting for the turn.
         let _turn = match &self.queue {
-            Some(queue) => Some(queue.turn().await?),
+            Some(queue) => Some(queue.turn(waited, false).await?),
             None => None,
         };
         // A write is never paused: it ends here or is interrupted.
@@ -1843,15 +1843,29 @@ impl Handle {
         })
     }
 
-    /// Whether statements may leave the slots now.
-    fn takes_direct(&self) -> bool {
+    /// Whether statements may leave the slots now. A read may also when writers wait for their turn
+    /// with the connections of a pool that has none left: it does not have to wait for them.
+    fn takes_direct(&self, read: bool) -> bool {
         if !self.may_leave_slots() {
             return false;
         }
         // Statements ride on a warm, open, non-saturated pool. A closed pool must answer `PoolClosed`,
         // a saturated one `PoolTimeout`, and a cold one opens its first slot: the sqlx path does all three.
         let g = self.slots.gauge();
-        !(g.closed || g.waiting > 0 || g.connected == 0 || g.size.is_some_and(|max| g.busy >= max))
+        let full = g.waiting > 0 || g.size.is_some_and(|max| g.busy >= max);
+        !(g.closed || g.connected == 0 || (full && !(read && self.has_waiting_writers())))
+    }
+
+    /// Whether writers in the queue have connections of this pool.
+    pub(super) fn has_waiting_writers(&self) -> bool {
+        self.queue.as_ref().is_some_and(WriteQueue::is_seated)
+    }
+
+    /// See [`WriteQueue::seated_for`].
+    pub(super) fn writers_waited(&self) -> Duration {
+        self.queue
+            .as_ref()
+            .map_or(Duration::ZERO, WriteQueue::seated_for)
     }
 
     /// Whether nothing ties the statements to the pool's own connections.
@@ -1935,7 +1949,7 @@ impl Handle {
     }
 
     fn direct_on(&self, pool: &Arc<ReadPool>, statement: &Statement) -> Option<Direct> {
-        if !self.takes_direct() {
+        if !self.takes_direct(super::is_read(statement.sql.as_str())) {
             return None;
         }
         let limited = inline_limit_shared(&pool.limits, statement);
@@ -1958,30 +1972,57 @@ impl Handle {
         Some(Direct::Whole(result.ok()??))
     }
 
-    /// A turn to write, if `statement` writes; the caller holds the connection it runs on.
+    /// A turn to write on `conn`, if `statement` writes. It `waited` that long before.
     ///
     /// # Errors
     /// The turn did not come within the `lock_timeout`.
-    pub(crate) async fn turn_for(&self, statement: &Statement) -> Result<Option<Turn>> {
+    pub(super) async fn turn_for(
+        &self,
+        statement: &Statement,
+        conn: &mut super::SqliteLease,
+        mut waited: Duration,
+    ) -> Result<Option<Turn>> {
         match &self.queue {
             Some(queue) if write_queue::writes(statement.sql.as_str()) => {
-                queue.turn().await.map(Some)
+                let turn = queue.turn(&mut waited, true).await?;
+                conn.hurry(queue.left(waited), queue.limit()).await?;
+                Ok(Some(turn))
             }
             _ => Ok(None),
         }
     }
 
-    /// The place among the writers of a connection leased from this pool.
-    pub(crate) fn writer(&self) -> Writer {
-        Writer::new(self.queue.clone())
+    /// Lets SQLite wait on `conn` as long as it was told to when the connection was opened.
+    pub(super) async fn unhurried(&self, conn: &mut super::SqliteLease) -> Result<()> {
+        match &self.queue {
+            Some(queue) => conn.hurry(None, queue.limit()).await,
+            None => Ok(()),
+        }
     }
 
-    pub(crate) async fn try_execute(&self, statement: &Statement) -> Result<Option<u64>> {
-        Ok(self.direct(statement).await?.map(|rows| rows.changed))
+    /// The place among the writers of a connection leased from this pool, for which a `BEGIN` has
+    /// `waited`.
+    pub(super) fn writer(&self, waited: Duration) -> Writer {
+        Writer::new(self.queue.clone(), waited)
     }
 
-    pub(crate) async fn try_direct(&self, statement: &Statement) -> Result<Option<Vec<Row>>> {
-        let rows = self.direct(statement).await?;
+    pub(crate) async fn try_execute(
+        &self,
+        statement: &Statement,
+        waited: &mut Duration,
+    ) -> Result<Option<u64>> {
+        Ok(self
+            .direct(statement, waited)
+            .await?
+            .map(|rows| rows.changed))
+    }
+
+    pub(crate) async fn try_direct(
+        &self,
+        statement: &Statement,
+        waited: &mut Duration,
+    ) -> Result<Option<Vec<Row>>> {
+        let rows = self.direct(statement, waited).await?;
         Ok(rows.map(|rows| gather(rows, statement)))
     }
 }

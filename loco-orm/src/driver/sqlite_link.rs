@@ -42,6 +42,8 @@ pub struct SqliteLink {
     /// and those that come to one connection are often alike.
     apart: u8,
     left: u8,
+    /// SQLite waits less for a lock than it was told to when the connection was opened.
+    hurried: bool,
     pub(super) conn: crate::hidden::Hidden<sqlx::SqliteConnection>,
 }
 
@@ -54,6 +56,7 @@ impl SqliteLink {
             doubt: false,
             apart: 0,
             left: 0,
+            hurried: false,
             conn: crate::hidden::Hidden::new(conn),
         }
     }
@@ -80,6 +83,30 @@ impl SqliteLink {
         if !worker_only && self.settle().await {
             self.held = self.direct.as_mut().is_some_and(Attached::hold);
         }
+    }
+
+    /// From now on SQLite waits `left` for a lock, or `limit` again if that is `None`.
+    pub(super) async fn hurry(
+        &mut self,
+        left: Option<std::time::Duration>,
+        limit: std::time::Duration,
+    ) -> Result<()> {
+        if left.is_none() && !self.hurried {
+            return Ok(());
+        }
+        // On the heap: a statement that did not wait should not carry the room for it.
+        Box::pin(async {
+            // A caller that goes away here leaves it to be set again.
+            self.hurried = true;
+            let ms = i32::try_from(left.unwrap_or(limit).as_millis()).unwrap_or(i32::MAX);
+            let set = sqlx::raw_sql(sqlx::AssertSqlSafe(format!("PRAGMA busy_timeout = {ms}")));
+            set.execute(&mut **self)
+                .await
+                .map_err(|e| super::translate(e, crate::Dialect::Sqlite))?;
+            self.hurried = left.is_some();
+            Ok(())
+        })
+        .await
     }
 
     /// Wait until the worker has nothing to do: it resets a statement after its last answer.

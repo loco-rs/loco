@@ -249,6 +249,11 @@ impl SqliteTx {
         self.conn.as_ref().map(super::SqliteLease::marks)
     }
 
+    /// Its connection, for a word to it that is no statement of the transaction.
+    pub(super) fn link(&mut self) -> &mut super::SqliteLink {
+        self
+    }
+
     /// Its connection's place among the writers.
     pub(super) const fn place(&mut self) -> &mut super::write_queue::Writer {
         &mut self.place
