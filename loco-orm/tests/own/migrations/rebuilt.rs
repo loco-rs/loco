@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use loco_orm::migrate::reflect::Reflect;
 use loco_orm::migrate::Event;
-use loco_orm::{Dialect, Error};
+use loco_orm::{ConnectOptions, Dialect, Error};
 
 use super::common::{dbs, sqlite, NoTx, F};
 use super::*;
@@ -342,5 +342,44 @@ async fn a_check_that_only_quotes_the_name_of_a_removed_column_stays() {
             .on(&db)
             .await;
         assert!(matches!(made, Err(Error::CheckViolation(_))), "{made:?}");
+    }
+}
+
+/// With the values written into the SQL, as with prepared statements.
+#[tokio::test]
+async fn a_table_is_made_again_without_prepared_statements() {
+    let changes: [(&str, fn(&mut Schema)); 4] = [
+        ("check", |s| {
+            _ = s.add_check_constraint("books", "positive", "a > 0")
+        }),
+        ("type", |s| {
+            _ = s.change_column("books", "a", |c| _ = c.text())
+        }),
+        ("null", |s| _ = s.change_column_null("books", "a", false)),
+        ("key", |s| _ = s.add_foreign_key("books", "shelves")),
+    ];
+    for (name, change) in changes {
+        let mut left = Vec::new();
+        for prepared in [true, false] {
+            let options = ConnectOptions::new("sqlite::memory:").prepared_statements(prepared);
+            let db = Db::connect_with(options).await.unwrap();
+            run(
+                &db,
+                "CREATE TABLE shelves (id integer PRIMARY KEY NOT NULL)",
+            )
+            .await;
+            run(
+                &db,
+                "CREATE TABLE books (id integer PRIMARY KEY NOT NULL, a integer, shelf_id integer)",
+            )
+            .await;
+            run(&db, "INSERT INTO books VALUES (1, 5, NULL)").await;
+            let all = Migrations::new().add(1, name, F(change));
+            Migrator::new(&db, all).up().await.unwrap();
+            assert_eq!(number(&db, "SELECT count(*) FROM books").await, 1);
+            let made = "SELECT sql FROM sqlite_master WHERE name = 'books'";
+            left.push(text(&db, made).await);
+        }
+        assert_eq!(left[0], left[1], "{name}");
     }
 }

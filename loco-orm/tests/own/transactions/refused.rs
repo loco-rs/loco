@@ -3,7 +3,7 @@ use std::future::Future;
 use std::time::Duration;
 
 use loco_orm::prelude::*;
-use loco_orm::{raw, ConnectOptions, Db, Error, Role, TxOptions};
+use loco_orm::{raw, AsDbError, ConnectOptions, Db, Dialect, Error, Role, TxOptions};
 
 use super::connections::Line;
 use super::{count, dbs, run, statements, targets, File};
@@ -139,6 +139,24 @@ async fn a_dropped_begin_never_loses_a_database() {
         run_in(&tx).await;
         tx.commit().await.unwrap();
         assert_eq!(count(&db, "kept").await, 2, "{url}");
+        db.close().await;
+    }
+}
+
+/// PostgreSQL 18 answers a delete that `ON DELETE RESTRICT` stops with a code of its own.
+#[tokio::test]
+async fn a_restricted_delete_is_a_foreign_key_violation() {
+    for db in dbs("own_rf_restrict").await {
+        if db.dialect() != Dialect::Postgres {
+            continue;
+        }
+        for code in ["23001", "23503"] {
+            let sql =
+                format!("DO $$ BEGIN RAISE EXCEPTION 'stopped' USING ERRCODE = '{code}'; END $$");
+            let error = raw::execute(&sql).run().on(&db).await.unwrap_err();
+            let is = matches!(error.as_db_error(), Some(Error::ForeignKeyViolation(_)));
+            assert!(is, "{code}: {error:?}");
+        }
         db.close().await;
     }
 }
