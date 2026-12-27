@@ -14,7 +14,7 @@ use super::models::strict;
 fn build(plain_ok: bool, det: &str) -> Encryptor {
     let cfg: EncryptionConfig = serde_json::from_value(serde_json::json!({
         "primary_key": "test master key", "deterministic_key": det,
-        "key_derivation_salt": super::common::SALT, "support_unencrypted_data": plain_ok,
+        "key_derivation_salt": super::common::SALT, "support_unencrypted_data": plain_ok, "extend_queries": true,
     }))
     .unwrap();
     Encryptor::new(&cfg).unwrap()
@@ -277,7 +277,7 @@ async fn encryption__encryption_schemes__test_use_a_custom_encryptor() {
 }
 
 async fn find_by_2(tx: &Transaction<'_>, plain: &str) -> Option<Author2> {
-    Author2::find_by(Author2::name.in_list(Encrypted::<Custom2>::candidates(plain)))
+    Author2::find_by(Author2::name.eq(plain))
         .on(tx)
         .await
         .unwrap()
@@ -474,11 +474,10 @@ async fn encryption__encryption_schemes__test_use_global_previous_schemes_when_p
         .await
         .unwrap();
     for (line, q) in [("L162", "STEPHEN KING"), ("L163", "stephen king")] {
-        let found =
-            FixedAuthor::find_by(FixedAuthor::name.in_list(Encrypted::<Fixed>::candidates(q)))
-                .on(&tx)
-                .await
-                .unwrap();
+        let found = FixedAuthor::find_by(FixedAuthor::name.eq(q))
+            .on(&tx)
+            .await
+            .unwrap();
         let found = found.filter(|author| *author == made);
         // `attributes` holds the clear text there; the row here holds what is stored.
         let attributes = found.map(|author| {
@@ -504,7 +503,7 @@ async fn encryption__encryption_schemes__test_don_t_use_global_previous_schemes_
     let find = |q: &'static str| {
         let tx = &tx;
         async move {
-            MixedAuthor::find_by(MixedAuthor::name.in_list(Encrypted::<Mixed>::candidates(q)))
+            MixedAuthor::find_by(MixedAuthor::name.eq(q))
                 .on(tx)
                 .await
                 .unwrap()
