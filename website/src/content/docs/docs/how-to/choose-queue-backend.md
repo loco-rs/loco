@@ -131,6 +131,7 @@ cargo loco jobs requeue --from-age 60 # move jobs "processing" for over 60 minut
 ```
 
 - `requeue` also takes jobs that a live worker is running, which then run a second time. Without `--from-age` it takes every `processing` job. On Redis the minutes count from when the job was queued.
+- `dump` writes the arguments as they were given, in a file only its owner can read; see [secrets in arguments](/docs/how-to/add-worker#secrets-in-arguments).
 - `import` does not look at the status of a job: completed and cancelled ones run again, and a delayed one starts at once. Dump with `--status queued` to leave the finished ones out. On Redis all of them go to the `default` queue.
 
 In production the ones that change the queue [need `--write` and `LOCO_ACTOR`](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production). See the full flag list in the [CLI reference](/docs/reference/cli#23-jobs-subcommands).
