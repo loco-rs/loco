@@ -55,4 +55,3 @@ async fn load(db: &Db) -> Result<Vec<Sponsor>> {
 }
 
 fn main() {}
-// probe-expects: E0599

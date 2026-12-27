@@ -2,7 +2,8 @@
 //! `first_or_initialize` answers a row or a new record, and says which (`persisted()`);
 //! `previously_new_record?` is "the write changed the key" (`Saved::saved_change_to_attribute(id)`) and a
 //! destroyed record's `previously_persisted?` is "the delete took a row away". A record that no write
-//! returned has no such answer: those assertions are reported as left out.
+//! returned has no such answer, and nothing answers `previously_persisted?` by name: a delete takes the record.
+//! Those assertions are reported as left out.
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::oracle::unchecked;
@@ -11,7 +12,9 @@ use loco_orm_conformance::prelude::*;
 const FIXTURES: &[&str] = &["topics"];
 
 const NO_WRITE: &str =
-    "only the result of a write (`Saved`) answers this; a draft or a plain record has no such method";
+    "only `Saved`, the result of a create or an update, knows what the write changed; a draft and a plain record do not";
+const NOT_DELETED: &str =
+    "a delete takes the record, so a draft or a record in hand was never deleted: no type has a `previously_persisted?`";
 
 #[tokio::test]
 async fn base__test_new_record_returns_boolean() {
@@ -58,7 +61,7 @@ async fn base__test_previously_persisted_returns_boolean() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     for key in ["L961", "L962", "L963"] {
-        unchecked(key, &["assert_equal"], NO_WRITE);
+        unchecked(key, &["assert_equal"], NOT_DELETED);
     }
     // `Topic.first.destroy` and `Topic.first.delete`: a stored row is there before and not after.
     let first = Topic::query().first().on(&tx).await.unwrap().unwrap();

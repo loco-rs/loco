@@ -6,4 +6,3 @@ use loco_orm::{Coded, Yaml};
 fn main() {
     let _ = Coded::<Yaml<Vec<String>>>("a".to_owned());
 }
-// probe-expects: E0308

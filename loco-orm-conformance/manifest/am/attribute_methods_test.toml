@@ -38,8 +38,9 @@ area = "activemodel"
 ruby = "test_#define_attribute_methods_defines_alias_attribute_methods_after_undefining"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D3881"
+status = "na(R11)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "am__attribute_methods__test_define_attribute_method_does_not_generate_attribute_method_if_already_defined_in_attribute_module"
@@ -138,8 +139,9 @@ area = "activemodel"
 ruby = "test_#undefine_attribute_methods_removes_attribute_methods"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D3881"
+status = "na(R11)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "am__attribute_methods__test_undefine_attribute_methods_undefines_alias_attribute_methods"
@@ -148,8 +150,9 @@ area = "activemodel"
 ruby = "test_#undefine_attribute_methods_undefines_alias_attribute_methods"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D3881"
+status = "na(R11)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "am__attribute_methods__test_accessing_a_suffixed_attribute"

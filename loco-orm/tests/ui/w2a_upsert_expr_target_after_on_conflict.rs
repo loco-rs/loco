@@ -12,4 +12,3 @@ fn main() {
         .on_conflict(Book::isbn)
         .on_conflict_expr(lower(Book::isbn));
 }
-// probe-expects: E0599

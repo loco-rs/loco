@@ -16,7 +16,7 @@ pub mod prelude {
 #[cfg(feature = "testing")]
 pub mod testing;
 #[cfg(feature = "testing")]
-pub use axum_test::TestServer;
+pub use axum_test::{TestResponse, TestServer};
 
 /// A context without an app, for tests.
 #[cfg(feature = "testing")]

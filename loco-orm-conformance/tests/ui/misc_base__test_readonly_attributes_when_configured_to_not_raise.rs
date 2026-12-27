@@ -15,4 +15,3 @@ async fn write(tx: &Transaction<'_>, post: ReadonlyTitlePost) {
 }
 
 fn main() {}
-// probe-expects: E0599

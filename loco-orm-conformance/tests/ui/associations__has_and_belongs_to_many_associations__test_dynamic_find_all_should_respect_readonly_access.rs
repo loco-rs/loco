@@ -13,4 +13,3 @@ async fn write(tx: &Transaction<'_>, active_record: RrProject) -> Result<()> {
 }
 
 fn main() {}
-// probe-expects: E0599

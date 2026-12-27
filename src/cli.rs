@@ -1443,7 +1443,9 @@ fn print_reply(format: OutputFormat, reply: &Reply) {
     match format {
         OutputFormat::Json => output::print_line(&output::success_json(&reply.json).to_string()),
         OutputFormat::Text => {
-            if !reply.text.is_empty() {
+            if crate::say::writes_json_log() {
+                say!("{}", reply.text);
+            } else if !reply.text.is_empty() {
                 output::print_line(&reply.text);
             }
         }
@@ -1863,6 +1865,9 @@ async fn run_command(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
     }
 
     let config = hooks.load_config(&environment).await?;
+    if writes_log(&cli.command) {
+        crate::say::write_json_log(&config.logger);
+    }
     let code = code_to_run(&cli.command)?;
     record(audit.as_ref(), &config, code.as_deref())?;
 
@@ -1995,6 +2000,27 @@ fn run_program(
         json: serde_json::json!({ "output": printed.lines().collect::<Vec<_>>() }),
         text: String::new(),
     })
+}
+
+/// The commands whose output is a log: the server, and what a deployment runs
+/// before it. The others answer whoever typed them.
+const fn writes_log(command: &Commands) -> bool {
+    #[cfg(loco_db)]
+    if let Commands::Db { command, .. } = command {
+        return !matches!(
+            command,
+            DbCommands::Status
+                | DbCommands::Version
+                | DbCommands::Schema {
+                    command: None | Some(SchemaCommands::Dump)
+                }
+                | DbCommands::Migrations { .. }
+        );
+    }
+    matches!(
+        command,
+        Commands::Start { .. } | Commands::Scheduler { list: false, .. }
+    )
 }
 
 /// The commands that read the app and its files. They connect to nothing, so
@@ -2446,6 +2472,9 @@ async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
     }
 
     let config = hooks.load_config(&environment).await?;
+    if writes_log(&cli.command) {
+        crate::say::write_json_log(&config.logger);
+    }
     record(audit.as_ref(), &config, None)?;
     if reads_only_the_app(&cli.command) {
         logger::init_of(hooks, &config.logger)?;
@@ -2565,11 +2594,12 @@ impl From<Error> for CliError {
             }
             #[cfg(loco_db)]
             Error::Any(err) if err.is::<db::MigrationFailed>() => {
-                let stopped = err
-                    .downcast_ref::<db::MigrationFailed>()
-                    .is_some_and(|failed| failed.stopped);
-                if stopped {
+                let failed = err.downcast_ref::<db::MigrationFailed>();
+                if failed.is_some_and(|failed| failed.stopped) {
                     Self::new("migration_dirty", err.to_string()).hint(REPAIR_HINT)
+                } else if failed.is_some_and(db::MigrationFailed::is_denied) {
+                    Self::new("permission_denied", err.to_string())
+                        .hint("grant the user in `database.uri` that right and run it again")
                 } else {
                     Self::new("migration_failed", err.to_string())
                         .hint("correct the migration and run the command again")

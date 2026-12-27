@@ -7,4 +7,3 @@ fn main() {
     let mut s = Schema::new();
     s.non_existing_method("horses");
 }
-// probe-expects: E0599

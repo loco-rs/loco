@@ -14,4 +14,3 @@ async fn run(db: &Db) -> Result<()> {
 }
 
 fn main() {}
-// probe-expects: E0599

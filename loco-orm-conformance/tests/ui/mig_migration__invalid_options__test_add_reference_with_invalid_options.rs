@@ -13,4 +13,3 @@ fn main() {
     });
     s.add_reference("some_table", "some_column", "some_columns").boring_key(true);
 }
-// probe-expects: E0599

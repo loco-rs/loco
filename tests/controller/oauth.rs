@@ -599,7 +599,7 @@ async fn remember_on_the_cookie_store_is_ignored_not_a_500() {
 }
 
 /// The state cookie a `/auth/github` start set, decrypted.
-fn flow_state(res: &axum_test::TestResponse, name: &str) -> Option<FlowState> {
+fn flow_state(res: &loco_rs::TestResponse, name: &str) -> Option<FlowState> {
     let cookie = res.cookie(name);
     let mut headers = HeaderMap::new();
     headers.insert(

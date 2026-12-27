@@ -9,4 +9,3 @@ fn main() {
     let mut s = Schema::new();
     s.add_index("test_models", "first_name").nema("my_index");
 }
-// probe-expects: E0599

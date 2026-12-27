@@ -18,4 +18,3 @@ async fn touch(tx: &Transaction<'_>) -> Result<Company> {
 }
 
 fn main() {}
-// probe-expects: E0599

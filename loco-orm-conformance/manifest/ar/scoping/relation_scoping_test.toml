@@ -384,9 +384,9 @@ area = "querying"
 ruby = "test_scoping_is_correctly_restored"
 class = "RelationScopingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3539"
-tags = ["was:na(R06)", "d3539:was:na(R17)"]
+status = "port"
+decision = "D5102"
+tags = ["was:na(R06)", "d3539:was:na(R17)", "was:compile-fail"]
 
 [[test]]
 id = "scoping__relation_scoping__test_scoping_respects_current_class"
