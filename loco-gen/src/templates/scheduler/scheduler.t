@@ -1,6 +1,6 @@
 to: "config/scheduler.yaml"
 skip_exists: true
-message: "A Scheduler job configuration was added successfully. Run with `cargo loco scheduler --list`."
+message: "A Scheduler job configuration was added successfully. List its jobs with `cargo loco scheduler --config config/scheduler.yaml --list`."
 
 ---
 output: stdout

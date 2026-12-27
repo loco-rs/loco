@@ -39,7 +39,9 @@ macro_rules! create_link {
 #[tokio::test]
 #[serial]
 async fn short_url_is_built_from_configured_base_url() {
-    request::<App, _, _>(|request, ctx| async move {
+    let app = boot_test::<App>().await.unwrap();
+let (request, ctx) = (&app.request, &app.ctx);
+app.scope(async {
         let body = create_link!(request, ctx, "base-url", TARGET);
         let short = body["short_url"].as_str().expect("short_url present");
 
@@ -59,7 +61,9 @@ async fn short_url_is_built_from_configured_base_url() {
 #[tokio::test]
 #[serial]
 async fn public_redirect_sends_the_caller_to_the_target() {
-    request::<App, _, _>(|request, ctx| async move {
+    let app = boot_test::<App>().await.unwrap();
+let (request, ctx) = (&app.request, &app.ctx);
+app.scope(async {
         create_link!(request, ctx, "go-there", TARGET);
 
         let res = request.get("/go-there").await;
@@ -82,8 +86,10 @@ async fn public_redirect_sends_the_caller_to_the_target() {
 #[tokio::test]
 #[serial]
 async fn clicks_are_actually_counted() {
-    request::<App, _, _>(|request, ctx| async move {
-        let user = prepare_data::init_user_login(&request, &ctx).await;
+    let app = boot_test::<App>().await.unwrap();
+let (request, ctx) = (&app.request, &app.ctx);
+app.scope(async {
+        let user = prepare_data::init_user_login(request, ctx).await;
         let (k, v) = prepare_data::auth_header(&user.token);
 
         let res = request
@@ -121,8 +127,10 @@ async fn clicks_are_actually_counted() {
 #[tokio::test]
 #[serial]
 async fn listing_is_ordered_most_clicked_first() {
-    request::<App, _, _>(|request, ctx| async move {
-        let user = prepare_data::init_user_login(&request, &ctx).await;
+    let app = boot_test::<App>().await.unwrap();
+let (request, ctx) = (&app.request, &app.ctx);
+app.scope(async {
+        let user = prepare_data::init_user_login(request, ctx).await;
         let (k, v) = prepare_data::auth_header(&user.token);
 
         for slug in ["cold", "hot"] {
@@ -160,7 +168,9 @@ async fn listing_is_ordered_most_clicked_first() {
 #[tokio::test]
 #[serial]
 async fn a_listing_never_leaks_another_users_links() {
-    request::<App, _, _>(|request, ctx| async move {
+    let app = boot_test::<App>().await.unwrap();
+let (request, ctx) = (&app.request, &app.ctx);
+app.scope(async {
         create_link!(request, ctx, "not-yours", TARGET);
 
         // A second, genuinely distinct user. `prepare_data::init_user_login`
@@ -209,7 +219,9 @@ async fn a_listing_never_leaks_another_users_links() {
 #[tokio::test]
 #[serial]
 async fn unknown_slug_is_not_found() {
-    request::<App, _, _>(|request, _ctx| async move {
+    let app = boot_test::<App>().await.unwrap();
+let request = &app.request;
+app.scope(async {
         let res = request.get("/definitely-not-a-real-slug").await;
         assert_eq!(res.status_code(), 404);
     })
@@ -219,8 +231,10 @@ async fn unknown_slug_is_not_found() {
 #[tokio::test]
 #[serial]
 async fn a_duplicate_slug_is_rejected() {
-    request::<App, _, _>(|request, ctx| async move {
-        let user = prepare_data::init_user_login(&request, &ctx).await;
+    let app = boot_test::<App>().await.unwrap();
+let (request, ctx) = (&app.request, &app.ctx);
+app.scope(async {
+        let user = prepare_data::init_user_login(request, ctx).await;
         let (k, v) = prepare_data::auth_header(&user.token);
 
         let first = request
@@ -247,7 +261,9 @@ async fn a_duplicate_slug_is_rejected() {
 #[tokio::test]
 #[serial]
 async fn creating_a_link_requires_a_login() {
-    request::<App, _, _>(|request, _ctx| async move {
+    let app = boot_test::<App>().await.unwrap();
+let request = &app.request;
+app.scope(async {
         let res = request
             .post("/api/links")
             .json(&serde_json::json!({ "url": TARGET }))

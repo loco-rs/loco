@@ -735,6 +735,14 @@ pub fn check_linker() -> Option<Check> {
 pub async fn check_db(config: &crate::config::Database) -> Check {
     let db_connection_failed = "DB connection: fails";
     let db_connection_success = "DB connection: success";
+    // Connecting would create a missing SQLite file.
+    if let Err(missing) = crate::db::refuse_missing_file(&config.uri).await {
+        return Check {
+            status: CheckStatus::NotOk,
+            message: db_connection_failed.to_string(),
+            description: Some(missing.to_string()),
+        };
+    }
     let outcome = match crate::db::connect(config, &crate::clock::Clock::system()).await {
         Ok(db) => match db.ping().await {
             Ok(()) => crate::db::unconverted_values(&db).await,

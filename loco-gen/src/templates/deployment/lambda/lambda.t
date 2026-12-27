@@ -1,6 +1,6 @@
 to: "src/bin/lambda.rs"
 skip_exists: true
-message: "Lambda entrypoint + cargo-lambda config generated. Deploy in two commands: `cargo lambda build --release --arm64 --output-format zip` then `cargo lambda deploy --enable-function-url` (prints a live HTTPS URL)."
+message: "Lambda entrypoint + cargo-lambda config generated. Deploy in two commands: `cargo lambda build --release --arm64 --output-format zip` then `cargo lambda deploy --enable-function-url --binary-name lambda {{pkg_name}}` (prints a live HTTPS URL)."
 injections:
 - into: "Cargo.toml"
   after: "\\[dependencies\\]"
@@ -35,9 +35,10 @@ injections:
 // separate always-on target (ECS/EC2) or drive them from SQS/EventBridge.
 //
 // Deploy (see https://www.cargo-lambda.info) — config lives in Cargo.toml
-// [package.metadata.lambda], so these need no extra flags:
+// [package.metadata.lambda], except which of the two
+// binaries to deploy, and the function's name:
 //   cargo lambda build --release --arm64 --output-format zip
-//   cargo lambda deploy --enable-function-url
+//   cargo lambda deploy --enable-function-url --binary-name lambda {{pkg_name}}
 // `deploy` creates the function, an execution role, and a public Function URL,
 // then prints the HTTPS endpoint. Set secrets with `--env-var KEY=VALUE`.
 //

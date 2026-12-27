@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 /// ```yaml
 /// # config/development.yaml
 /// database:
-///   uri: {{ get_env(name="DATABASE_URL", default="...") }}
-///   # replica_uri: {{ get_env(name="DATABASE_REPLICA_URL", default="...") }}
+///   uri: <%= get_env(name="DATABASE_URL", default="...") %>
+///   # replica_uri: <%= get_env(name="DATABASE_REPLICA_URL", default="...") %>
 ///   enable_logging: true
 ///   connect_timeout: 5000
 ///   idle_timeout: 300000

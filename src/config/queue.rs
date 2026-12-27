@@ -204,7 +204,7 @@ pub struct SqliteQueueConfig {
 /// ```yaml
 /// queue:
 ///   kind: Postgres
-///   uri: "{{ get_env(name=\"LOCO_QUEUE_URL\", default=\"postgres://localhost:5432/loco_app\") }}"
+///   uri: "<%= get_env(name=\"LOCO_QUEUE_URL\", default=\"postgres://localhost:5432/loco_app\") %>"
 ///   # Optional: automatically requeue jobs stuck in `processing` (e.g. after a worker crash).
 ///   # reaper:
 ///   #   age_minutes: 10
@@ -236,7 +236,7 @@ pub struct ReaperConfig {
 /// ```yaml
 /// queue:
 ///   kind: Postgres
-///   uri: "{{ get_env(name=\"LOCO_QUEUE_URL\", default=\"postgres://localhost:5432/loco_app\") }}"
+///   uri: "<%= get_env(name=\"LOCO_QUEUE_URL\", default=\"postgres://localhost:5432/loco_app\") %>"
 ///   # retention:
 ///   #   completed_days: 7
 ///   #   cancelled_days: 7

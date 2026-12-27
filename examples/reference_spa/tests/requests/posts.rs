@@ -35,9 +35,11 @@ async fn seed_posts(request: &TestServer, token: &str, count: usize) {
 /// `pagination` -- pin all four of its names, not just the rows.
 #[tokio::test]
 async fn list_answers_with_the_page_envelope() {
-    request::<App, _, _>(|request, _ctx| async move {
-        let user = prepare_data::init_user_login(&request).await;
-        seed_posts(&request, &user.token, 3).await;
+    let app = boot_test::<App>().await.unwrap();
+    let request = &app.request;
+    app.scope(async {
+        let user = prepare_data::init_user_login(request).await;
+        seed_posts(request, &user.token, 3).await;
 
         let (auth_key, auth_value) = prepare_data::auth_header(&user.token);
         let response = request
@@ -72,9 +74,11 @@ async fn list_answers_with_the_page_envelope() {
 /// `total_pages` reports 2.
 #[tokio::test]
 async fn list_paginates() {
-    request::<App, _, _>(|request, _ctx| async move {
-        let user = prepare_data::init_user_login(&request).await;
-        seed_posts(&request, &user.token, 3).await;
+    let app = boot_test::<App>().await.unwrap();
+    let request = &app.request;
+    app.scope(async {
+        let user = prepare_data::init_user_login(request).await;
+        seed_posts(request, &user.token, 3).await;
 
         let (auth_key, auth_value) = prepare_data::auth_header(&user.token);
         let response = request
@@ -102,9 +106,11 @@ async fn list_paginates() {
 /// pagination to defaults, and vice versa.
 #[tokio::test]
 async fn list_filters_and_paginates_together() {
-    request::<App, _, _>(|request, _ctx| async move {
-        let user = prepare_data::init_user_login(&request).await;
-        seed_posts(&request, &user.token, 3).await;
+    let app = boot_test::<App>().await.unwrap();
+    let request = &app.request;
+    app.scope(async {
+        let user = prepare_data::init_user_login(request).await;
+        seed_posts(request, &user.token, 3).await;
 
         let (auth_key, auth_value) = prepare_data::auth_header(&user.token);
         let response = request
@@ -153,7 +159,9 @@ async fn list_filters_and_paginates_together() {
 /// they would all still pass if the extractor were dropped.
 #[tokio::test]
 async fn list_rejects_an_anonymous_caller() {
-    request::<App, _, _>(|request, _ctx| async move {
+    let app = boot_test::<App>().await.unwrap();
+    let request = &app.request;
+    app.scope(async {
         let response = request.get("/api/posts").await;
         assert_eq!(response.status_code(), 401);
     })
@@ -164,10 +172,12 @@ async fn list_rejects_an_anonymous_caller() {
 /// caller cannot tell which ids exist.
 #[tokio::test]
 async fn a_missing_post_answers_404() {
-    request::<App, _, _>(|request, _ctx| async move {
+    let app = boot_test::<App>().await.unwrap();
+    let request = &app.request;
+    app.scope(async {
         assert_eq!(request.get("/api/posts/9999").await.status_code(), 401);
 
-        let user = prepare_data::init_user_login(&request).await;
+        let user = prepare_data::init_user_login(request).await;
         let (auth_key, auth_value) = prepare_data::auth_header(&user.token);
         let response = request
             .get("/api/posts/9999")

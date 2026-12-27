@@ -191,8 +191,8 @@ In production, a command that writes needs `--write` and `LOCO_ACTOR`. [Run a wr
 | `tidy` | — | Delete jobs that are `completed` or `cancelled` |
 | `purge` | `--max-age <DAYS>` (default `90`), `--status <csv>`, `--dump <PATH>` | Delete old completed/failed/cancelled jobs, optionally dumping them first. Queued and processing jobs are deleted only if named in `--status` |
 | `dump` | `--status <csv>`, `-f/--folder <DIR>` (default `.`) | Save job details to files |
-| `import` | `-f/--file <PATH>` | Import jobs from a file |
-| `requeue` | `--from-age <MINS>` (default `0`) | Move `processing` jobs older than the given age back to `queued` |
+| `import` | `-f/--file <PATH>` | Queue every job in the file to run now, the finished and the delayed ones too |
+| `requeue` | `--from-age <MINS>` (default `0`) | Move `processing` jobs older than the given age back to `queued`. With `0` that is all of them, those a live worker is running too |
 | `retry` | `--id <ID>` (optional) | Move `failed` jobs back to `queued`. With `--id`, just that one; without, all of them |
 
 `retry` and `requeue` are not the same tool. `requeue` rescues jobs a crashed

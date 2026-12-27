@@ -236,7 +236,7 @@ fn can_generate_lambda(#[values(true, false)] db: bool) {
 
     assert_eq!(
         collect_messages(&gen_result),
-        "* Lambda entrypoint + cargo-lambda config generated. Deploy in two commands: `cargo lambda build --release --arm64 --output-format zip` then `cargo lambda deploy --enable-function-url` (prints a live HTTPS URL).\n"
+        "* Lambda entrypoint + cargo-lambda config generated. Deploy in two commands: `cargo lambda build --release --arm64 --output-format zip` then `cargo lambda deploy --enable-function-url --binary-name lambda tester` (prints a live HTTPS URL).\n"
     );
 
     let cargo = fs::read_to_string(tree_fs.root.join("Cargo.toml")).expect("Cargo.toml missing");
