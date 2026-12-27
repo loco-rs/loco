@@ -157,6 +157,43 @@ export HOST='https://myapp.example.com'
 export SUPPORT_EMAIL='support@example.com'
 ```
 
+### Security headers
+
+A proxy or load balancer in front of the app does the TLS. It should also redirect `http://` to `https://`: Loco has no redirect of its own.
+
+Every response has the default headers of a Rails app, listed under [`secure_headers`](/docs/reference/middleware#14-secure_headers). A new `config/production.yaml` adds HSTS, with the value of Rails' `force_ssl`: for two years a browser opens your host **and its subdomains** over https only.
+
+```yaml
+server:
+  middlewares:
+    secure_headers:
+      preset: rails
+      overrides:
+        Strict-Transport-Security: "max-age=63072000; includeSubDomains"
+```
+
+- The `config/production.yaml` of a 1.x app does not have this block. Add it.
+- Drop `; includeSubDomains` while a subdomain is still served over http. A browser remembers the header, so to take it back, send `max-age=0` for a while instead of removing the block.
+- Cookies are `Secure` in production without any setting.
+
+**There is no Content-Security-Policy until you write one**, as in Rails: it would break every page that loads a script, style or font you did not list. To turn it on, start with `report_only`, look at the browser's console, then remove that line:
+
+```yaml
+server:
+  csp:
+    default_src: [self, https]
+    font_src: [self, https, data]
+    img_src: [self, https, data]
+    object_src: [none]
+    script_src: [self, https]
+    style_src: [self, https]
+    report_only: true
+```
+
+Inline scripts then need the nonce: `<script nonce="{{ csp_nonce() }}">`. See [`content_security_policy`](/docs/reference/middleware#content_security_policy).
+
+### Hosts
+
 In production a request for a host other than the one in `HOST` gets `403`. Set it to the public URL: with `http://localhost` and no `server.hosts` the app does not start. If the app answers to more names (an apex and `www`, an internal name), list them all in `server.hosts`; see [`host_authorization`](/docs/reference/middleware#host_authorization). The health checks answer whatever the host is.
 
 At a `SIGTERM` the app stops taking connections and gives requests and jobs in progress 25 seconds to finish. Your platform must wait longer than that before it kills the process. Kubernetes waits 30 seconds, which is enough. Docker waits only 10, also under Kamal: the `config/deploy.yml` of `loco new --kamal` sets `stop-timeout: 30`, and elsewhere use `docker run --stop-timeout 30`, `docker stop --time 30` or `stop_grace_period: 30s` in Compose, or lower [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) to about 5 seconds. If a load balancer keeps idle connections open for longer than 65 seconds, raise `server.timeouts.idle` above that.

@@ -97,6 +97,7 @@ const RECORD_METHODS: &[&str] = &[
     "decrement_now",
     "decrypt",
     "destroy",
+    "destroy_saved",
     "destroy_with",
     "encrypt",
     "eq",

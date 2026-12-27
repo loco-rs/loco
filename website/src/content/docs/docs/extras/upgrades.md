@@ -1502,6 +1502,8 @@ server:
         X-Frame-Options: ALLOWALL
 ```
 
+HSTS and a Content-Security-Policy are not among them, as in Rails. The `config/production.yaml` of a new app sends HSTS; [Deploy](/docs/how-to/deploy#security-headers) has the lines to add to yours, and those for a policy.
+
 `secure_headers: { enable: false }` sends none. A block without `enable` used to be off and is now on, with the `github` preset unless it names another.
 
 **Cross-site posts are refused in an app with `auth.session`.** `forgery_protection` is on there without being configured, and a `forgery_protection` block is on unless it says `enable: false`. Webhooks and scripts are not affected, as they send no browser headers. If a front end on another origin posts to the app, list it in [`trusted_origins`](/docs/how-to/forgery-protection#2-exempt-what-is-not-a-browser-form).

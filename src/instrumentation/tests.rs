@@ -451,7 +451,7 @@ async fn development_says_why_a_body_was_refused() {
         let (status, body, _) = serve(&ctx, &Format::Json, request).await;
         assert!(status.is_client_error(), "{status}");
         let body: serde_json::Value = serde_json::from_str(&body).expect("json");
-        assert_eq!(body["error"], "Bad Request");
+        assert_eq!(body["error"], "unprocessable_entity");
         let reason = body["debug"]["exception"].as_str().unwrap_or_default();
         assert_eq!(reason.contains("missing field `title`"), shown, "{body}");
         // An answer the handler chose is not an exception.
@@ -461,6 +461,104 @@ async fn development_says_why_a_body_was_refused() {
         let (_, body, _) = serve(&ctx, &Format::Json, request).await;
         assert!(!body.contains("debug"), "{body}");
     }
+}
+
+/// Whichever extractor refuses a request, the answer has the shape and the name
+/// of its status, and nothing that was sent.
+#[tokio::test]
+async fn a_refused_request_is_answered_in_the_shape_of_an_error() {
+    use crate::controller::views::pagination::PaginationQuery;
+    use axum::{
+        extract::{Form, Multipart, Path, Query},
+        routing::post,
+    };
+
+    const SENT: &str = "zqxsent";
+    let ctx = context(Format::Json, Environment::Production).await;
+    let route = |method| super::instrument(method, Some(RouteInfo::new("some", "some")), None);
+    let router = Router::new()
+        .route(
+            "/loco",
+            route(post(|_: crate::controller::Json<Titled>| async {})),
+        )
+        .route("/axum", route(post(|_: Json<Titled>| async {})))
+        .route("/form", route(post(|_: Form<Titled>| async {})))
+        .route("/form", route(get(|_: Form<Titled>| async {})))
+        .route("/multipart", route(post(|_: Multipart| async {})))
+        .route("/text", route(post(|_: String| async {})))
+        .route("/page", route(get(|_: Query<PaginationQuery>| async {})))
+        .route("/id/{id}", route(get(|_: Path<i64>| async {})))
+        .route(
+            "/own",
+            route(get(|| async {
+                (StatusCode::BAD_REQUEST, "Failed, says the app")
+            })),
+        );
+    let router = crate::controller::scope_requests(router, &ctx).with_state(ctx.clone());
+    let answer = async |method: &str, path: &str, kind: &str, body: Vec<u8>| {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("content-type", kind)
+            .body(Body::from(body))
+            .expect("request");
+        let response = router.clone().oneshot(request).await.expect("response");
+        let status = response.status().as_u16();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        (status, String::from_utf8_lossy(&body).into_owned())
+    };
+
+    let json = "application/json";
+    let form = "application/x-www-form-urlencoded";
+    let deep = format!(
+        r#"{{"title":{}"{SENT}"{}}}"#,
+        "[".repeat(200),
+        "]".repeat(200)
+    );
+    let wrong = format!(r#"{{"title":{{"{SENT}":1}}}}"#);
+    let cases: Vec<(u16, &str, String, &str, Vec<u8>)> = vec![
+        (400, "GET", format!("/page?page_size={SENT}"), "", vec![]),
+        (400, "GET", format!("/id/{SENT}"), "", vec![]),
+        (400, "GET", format!("/form?other={SENT}"), "", vec![]),
+        (400, "POST", "/loco".into(), json, SENT.into()),
+        (400, "POST", "/axum".into(), json, SENT.into()),
+        (400, "POST", "/multipart".into(), json, SENT.into()),
+        (400, "POST", "/text".into(), "text/plain", vec![0xff]),
+        (413, "POST", "/loco".into(), json, vec![b' '; 3_000_000]),
+        (413, "POST", "/axum".into(), json, vec![b' '; 3_000_000]),
+        (413, "POST", "/form".into(), form, vec![b'a'; 3_000_000]),
+        (
+            413,
+            "POST",
+            "/text".into(),
+            "text/plain",
+            vec![b'a'; 3_000_000],
+        ),
+        (415, "POST", "/loco".into(), "text/zqxsent", vec![]),
+        (415, "POST", "/axum".into(), "text/zqxsent", vec![]),
+        (415, "POST", "/form".into(), "text/zqxsent", vec![]),
+        (422, "POST", "/loco".into(), json, wrong.clone().into()),
+        (422, "POST", "/axum".into(), json, wrong.into()),
+        (422, "POST", "/loco".into(), json, deep.into()),
+        (422, "POST", "/form".into(), form, SENT.into()),
+    ];
+    for (status, method, path, kind, body) in cases {
+        let (answered, text) = answer(method, &path, kind, body).await;
+        assert_eq!(answered, status, "{path} {text}");
+        let shown: serde_json::Value = serde_json::from_str(&text).expect(&text);
+        let name = match status {
+            400 => "Bad Request",
+            status => crate::errors::canonical_code(StatusCode::from_u16(status).unwrap()),
+        };
+        assert_eq!(shown["error"], name, "{path} {text}");
+        assert!(!text.contains(SENT), "{path} {text}");
+        let described = status != 400 || path.contains("page_size") || path.contains("/id/");
+        assert_eq!(shown["description"].is_string(), described, "{path} {text}");
+    }
+    let own = answer("GET", "/own", "", vec![]).await;
+    assert_eq!(own, (400, "Failed, says the app".to_string()));
 }
 
 fn get_request(path: &str) -> Request<Body> {
@@ -1097,6 +1195,7 @@ fn leaking_router(ctx: &AppContext) -> Router {
         .route("/leak/chosen", route(post(chosen)))
         .route("/leak/by_hand", route(post(read_by_hand)))
         .route("/leak/literal", route(post(literal)))
+        .route("/leak/written/{place}", route(post(written_in)))
         .route("/leak/upload", route(post(upload)))
         .route("/leak/headers_error", route(post(headers_error)))
         .route("/leak/headers_panic", route(post(headers_panic)))
@@ -1574,6 +1673,109 @@ async fn nothing_leaks_in_rails_development() {
 #[tokio::test]
 async fn nothing_leaks_in_pretty_development() {
     assert_nothing_leaks(Format::Pretty, Environment::Development).await;
+}
+
+/// Raw SQL and texts that hold a password as it was sent.
+async fn written_in(
+    axum::extract::Path(place): axum::extract::Path<String>,
+    State(ctx): State<AppContext>,
+    Json(body): Json<serde_json::Value>,
+) -> Result<String> {
+    let password = body["password"].as_str().expect("password");
+    let sql = match place.as_str() {
+        "like" => format!("SELECT nope FROM notes WHERE title LIKE '%{password}%' LIMIT 5"),
+        "debug" => format!("SELECT nope FROM notes WHERE title = {password:?}"),
+        "bare" => format!("SELECT nope FROM notes ORDER BY {password}"),
+        _ => format!("SELECT nope FROM notes WHERE title = 'first' AND secret_code = '{password}'"),
+    };
+    if place == "text" {
+        let encoded: String = url::form_urlencoded::byte_serialize(password.as_bytes()).collect();
+        tracing::warn!("password={password} and secret_code = '{password}'");
+        tracing::warn!(%sql, note = ?password, "{encoded} {}", encoded.replace("%D", "%d"));
+        return Err(crate::Error::Message(format!(
+            "cannot run {sql}: {encoded}"
+        )));
+    }
+    let error = loco_orm::raw::execute(&sql)
+        .run()
+        .on(&ctx.db)
+        .await
+        .expect_err("refused");
+    tracing::warn!(%error, ?error, "{error} {error:?}");
+    Err(error.into())
+}
+
+#[tokio::test]
+async fn no_part_of_a_filtered_value_is_left_whatever_it_holds() {
+    crate::logger::filter::install(None);
+    // Each piece has a letter that nothing else in a log has.
+    let values = [
+        "\u{436}HZQ\"\\'\u{e9}+ ..\u{449}TZQ",
+        "\u{436}HZQ' OR \u{449}TZQ = '\u{e9}",
+        "\u{436}HZQ', '\u{449}TZQ",
+        "\u{436}HZQ'; \u{449}TZQ -- ",
+        "\u{436}HZQ\\'\u{449}TZQ",
+        "\u{436}HZQ\"\u{449}TZQ",
+        "\u{436}HZQ''\u{449}TZQ",
+        "\u{436}HZQ\n'\r\n\t\u{449}TZQ",
+        "\u{436}HZQ%27'%20\u{449}TZQ%",
+        "\u{436}HZQ \u{449}TZQ",
+        "\u{436}HZQ`$a$'$\u{449}TZQ",
+        "\u{436}'\u{449}",
+        "'\u{436}",
+        "\u{436}'",
+        "\u{436}\"'\u{449}",
+        "\u{436}' \u{449}'",
+    ];
+    for (format, environment) in [
+        (Format::Rails, Environment::Development),
+        (Format::Compact, Environment::Production),
+        (Format::Json, Environment::Production),
+    ] {
+        let ctx = context(format.clone(), environment.clone()).await;
+        let mut left = Vec::new();
+        for place in ["equal", "like", "debug", "bare", "text"] {
+            for value in values {
+                let body = serde_json::json!({ "password": value }).to_string();
+                let buffer = Buffer::default();
+                let subscriber = tracing_subscriber::registry()
+                    .with(crate::logger::init_layer(buffer.clone(), &format, false))
+                    .with(tracing_subscriber::EnvFilter::new(
+                        "loco_rs=debug,loco_orm=debug,sqlx=debug",
+                    ));
+                let guard = tracing::subscriber::set_default(subscriber);
+                let request = Request::post(format!("/leak/written/{place}"))
+                    .header("content-type", "application/json")
+                    .header("content-length", body.len())
+                    .body(Body::from(body))
+                    .expect("request");
+                let response = leaking_router(&ctx)
+                    .oneshot(request)
+                    .await
+                    .expect("response");
+                assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+                let page = axum::body::to_bytes(response.into_body(), usize::MAX)
+                    .await
+                    .expect("body");
+                drop(guard);
+                let page = String::from_utf8_lossy(&page).into_owned();
+                let log = buffer.text();
+                assert!(log.contains("[FILTERED]"), "{place} {value:?}\n{log}");
+                for text in [log, page] {
+                    let low = text.to_lowercase();
+                    let pieces = [
+                        "hzq", "tzq", "\u{436}", "\u{449}", "\u{e9}", "%d0%", "%d1%", "\\u{4",
+                        "\\u04",
+                    ];
+                    if let Some(at) = pieces.iter().find_map(|piece| low.find(piece)) {
+                        let near: String = low[at..].chars().take(50).collect();
+                        left.push(format!("{place} {value:?}: {near:?}"));
+                    }
+                }
+            }
+        }
+        assert!(left.is_empty(), "{format:?}:\n{}", left.join("\n"));
+    }
 }
 
 #[tokio::test]
