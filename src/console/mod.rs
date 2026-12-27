@@ -6,6 +6,7 @@
 //! an example of the app and runs it with `ctx` and `db` in scope.
 
 mod contain;
+mod held;
 mod http;
 mod reload;
 mod repl;
@@ -15,6 +16,7 @@ mod session;
 use loco_orm::console::{inspect_rows, json_rows, rhai::EvalAltResult, Printed};
 use tokio::sync::oneshot;
 
+pub use held::{held, hold, Held};
 pub use runner::{run_script, runner, runner_source};
 pub use session::Mode;
 
@@ -24,7 +26,6 @@ use crate::{
         output::{CliError, ExitCode, OutputFormat},
         Audit, Reply,
     },
-    environment::Environment,
     Error, Result,
 };
 use session::Prepared;
@@ -202,17 +203,12 @@ fn eval_error(e: &EvalAltResult, mode: Mode) -> CliError {
 }
 
 /// The mode the flags select: read-only in production unless told otherwise.
-pub fn console_mode(
-    environment: &Environment,
-    sandbox: bool,
-    read_only: bool,
-    write: bool,
-) -> Mode {
+pub fn console_mode(production: bool, sandbox: bool, read_only: bool, write: bool) -> Mode {
     match (sandbox, read_only, write) {
         (true, ..) => Mode::Sandbox,
         (_, true, _) => Mode::ReadOnly,
         (.., true) => Mode::ReadWrite,
-        _ if *environment == Environment::Production => Mode::ReadOnly,
+        _ if production => Mode::ReadOnly,
         _ => Mode::ReadWrite,
     }
 }

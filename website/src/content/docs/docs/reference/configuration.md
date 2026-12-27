@@ -652,7 +652,7 @@ errors:
 | `LOCO_POSTGRES_DB_OPTIONS` | The options of the `CREATE DATABASE` statement of `cargo loco db create` and `db prepare` on Postgres; default `ENCODING='UTF8'` | `src/db/mod.rs` |
 | `SCHEDULER_CONFIG` | Path to the scheduler config file, used in place of the `scheduler` block | `src/boot.rs` |
 | `RUST_LOG` | A log filter that wins over `logger.level` and `logger.override_filter` | `src/logger.rs` |
-| `DISABLE_DATABASE_ENVIRONMENT_CHECK` | Set to anything, `db drop`, `reset`, `truncate`, `seed --reset`, `schema load` and the `dangerously_*` switches no longer check which environment the database belongs to | `src/env_vars.rs` |
+| `DISABLE_DATABASE_ENVIRONMENT_CHECK` | Set to anything, `db drop`, `reset`, `truncate`, `seed --reset`, `schema load` and the `dangerously_*` switches no longer check which environment the database belongs to, a command no longer asks for `--write` because the database is one of production, and `db migrate` marks the database anew | `src/env_vars.rs` |
 | `RUST_BACKTRACE` | `1` captures backtraces of errors and panics. `logger.pretty_backtrace: true` does the same for Loco's own, and does not set the variable | Rust's standard library |
 | any name passed to `get_env(name=.., default=..)` in a config YAML file | Injected into the rendered YAML at load time by Loco's own `get_env` Tera function | `src/tera.rs` |
 

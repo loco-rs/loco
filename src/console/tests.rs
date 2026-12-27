@@ -1095,7 +1095,9 @@ async fn the_prompt_reads_lines_until_exit() {
 
 #[test]
 fn production_is_read_only_unless_told_otherwise() {
-    let mode = |env, sandbox, read_only, write| console_mode(&env, sandbox, read_only, write);
+    let mode = |env, sandbox, read_only, write| {
+        console_mode(env == Environment::Production, sandbox, read_only, write)
+    };
     use Environment::{Development, Production};
     assert_eq!(mode(Development, false, false, false), Mode::ReadWrite);
     assert_eq!(mode(Production, false, false, false), Mode::ReadOnly);
@@ -1116,4 +1118,115 @@ fn a_registered_model_is_described_once() {
     assert_eq!(columns, [("id", "bigint"), ("title", "text")]);
     assert!(post.columns[0].primary_key);
     assert_eq!(post.scopes, ["titled"]);
+}
+
+/// What the app opens by itself in a command that may not write: outside the session's scope, as
+/// in `Hooks::after_context` or a spawned task. The hold is of the whole process, so the test runs
+/// in one of its own.
+#[cfg(feature = "sqlite")]
+#[tokio::test]
+async fn what_the_app_opens_is_held_like_the_session() {
+    const ALONE: &str = "LOCO_TEST_HELD";
+    if std::env::var_os(ALONE).is_none() {
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([std::thread::current().name().unwrap(), "--exact"])
+            .env(ALONE, "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success() && said.contains("1 passed"), "{said}");
+        return;
+    }
+    let dir = tree_fs::TreeBuilder::default().create().unwrap();
+    let file = |name: &str| format!("sqlite://{}?mode=rwc", dir.root.join(name).display());
+    let mut configs = vec![(
+        crate::config::QueueConfig::Sqlite(
+            serde_json::from_value(json!({ "uri": file("queue.sqlite") })).unwrap(),
+        ),
+        file("other.sqlite"),
+    )];
+    #[cfg(feature = "postgres")]
+    if let Ok(url) = std::env::var("ORM_PG_URL") {
+        let schema = "console_held";
+        let admin = Db::connect(&url).await.unwrap();
+        for sql in ["DROP SCHEMA IF EXISTS", "CREATE SCHEMA"] {
+            let end = if sql.starts_with("DROP") {
+                " CASCADE"
+            } else {
+                ""
+            };
+            let sql = format!("{sql} {schema}{end}");
+            raw::execute(&sql).run().on(&admin).await.unwrap();
+        }
+        let url = format!("{url}?options=-csearch_path%3D{schema}");
+        configs.push((
+            crate::config::QueueConfig::Postgres(
+                serde_json::from_value(json!({ "uri": url })).unwrap(),
+            ),
+            url,
+        ));
+    }
+    let app = get_app_context().await;
+    let mut opened = Vec::new();
+    for (queue, uri) in configs {
+        let mut config = app.config.clone();
+        config.workers.mode = crate::config::WorkerMode::BackgroundQueue;
+        config.queue = Some(queue);
+        config.database.uri = uri;
+        let provider = crate::bgworker::create_queue_provider(&config)
+            .await
+            .unwrap();
+        provider.unwrap().setup().await.unwrap();
+        let db = crate::db::connect(&config.database, &app.clock)
+            .await
+            .unwrap();
+        raw::execute("CREATE TABLE things (id integer)")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+        opened.push((config, db));
+    }
+
+    super::hold(Mode::ReadOnly, false);
+    let held = super::held().unwrap();
+    for (config, free) in opened {
+        let provider = crate::bgworker::create_queue_provider(&config)
+            .await
+            .unwrap();
+        let provider = provider.unwrap();
+        let enqueued = provider.enqueue("Job".to_string(), None, json!({}), None, None);
+        assert!(enqueued.await.is_err());
+        assert!(provider.clear().await.is_err());
+        assert!(provider.get_jobs(None, None).await.unwrap().is_empty());
+
+        let (database, clock) = (config.database.clone(), app.clock.clone());
+        // No database is in scope in a spawned task.
+        let written = tokio::spawn(async move {
+            let db = crate::db::connect(&database, &clock).await.unwrap();
+            raw::execute("INSERT INTO things VALUES (1)")
+                .run()
+                .on(&db)
+                .await
+        });
+        assert!(written.await.unwrap().is_err());
+        let refusals = held.refusals().unwrap().take();
+        assert_eq!(refusals.len(), 3, "{refusals:?}");
+        let count = raw::query::<(i64,)>("SELECT COUNT(*) FROM things");
+        assert_eq!(count.one().on(&free).await.unwrap().0, 0);
+    }
+
+    let storage = crate::storage::create_storage_provider(&crate::config::Config {
+        storage: serde_json::from_value(json!({ "kind": "Local", "path": dir.root })).unwrap(),
+        ..app.config.clone()
+    });
+    let storage = storage.unwrap();
+    let path = std::path::Path::new("a.txt");
+    assert!(storage
+        .upload(path, &bytes::Bytes::from("a"))
+        .await
+        .is_err());
+    assert!(!dir.root.join(path).exists());
+    #[cfg(feature = "mailer")]
+    assert!(held.mail().is_some());
 }

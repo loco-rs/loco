@@ -1416,6 +1416,8 @@ In production, these now exit with status 3 unless given `--write`: `cargo loco 
 RUN mkdir -p storage log && chown app:app storage log
 ```
 
+The rule goes by the database too: `cargo loco -e development db rollback` against a production database is refused in the same way. `db migrate` in production marks the database as one of production, in the table `ar_internal_metadata`. A database from 1.x has no mark until then, so do this step with `LOCO_ENV=production`, and before anybody points another environment at it. If you restore a copy of production for development, run `DISABLE_DATABASE_ENVIRONMENT_CHECK=1 cargo loco db migrate` on the copy once.
+
 Mount a volume on `log/` if the file is to outlive the container. See [Run a write command in production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production).
 
 `console` and `eval` without `--write` now also refuse requests other than `GET`, `HEAD` and `OPTIONS`, and SQL functions that act outside the transaction. See [Use the console](/docs/how-to/use-the-console#what-a-read-only-session-does).

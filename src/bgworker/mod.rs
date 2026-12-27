@@ -1614,8 +1614,19 @@ pub async fn converge(queue: &Queue, config: &QueueConfig) -> Result<()> {
 /// the app booted, and in a server-only process every `perform_later` then
 /// dropped its job while returning a fabricated id. Failing at boot surfaces
 /// the misconfiguration before any job is lost.
+///
+/// In a console session that may not write, the provider refuses what changes the queue.
 #[allow(clippy::missing_panics_doc)]
 pub async fn create_queue_provider(config: &Config) -> Result<Option<Arc<Queue>>> {
+    let queue = build_queue_provider(config).await?;
+    #[cfg(all(feature = "console", loco_db))]
+    if let Some(held) = crate::console::held() {
+        return Ok(queue.map(|queue| held.queue(queue)));
+    }
+    Ok(queue)
+}
+
+async fn build_queue_provider(config: &Config) -> Result<Option<Arc<Queue>>> {
     if config.workers.mode == config::WorkerMode::BackgroundQueue {
         if let Some(queue) = &config.queue {
             #[cfg(any(feature = "redis", feature = "postgres", feature = "sqlite"))]

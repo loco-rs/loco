@@ -33,8 +33,8 @@ mod write_gate;
 use futures_util::future::BoxFuture;
 #[cfg(loco_db)]
 pub(crate) use write_gate::record_start;
-use write_gate::Effect;
 pub use write_gate::{require_write, Audit};
+use write_gate::{Effect, Target};
 
 #[cfg(all(feature = "console", loco_db))]
 pub use crate::console::run_script;
@@ -100,7 +100,7 @@ struct Cli {
     #[arg(short, long, global = true, help = environment_help())]
     environment: Option<String>,
 
-    /// Allow a command that writes to run in production.
+    /// Allow a command that writes to run in production, or on a database of production.
     #[arg(long, global = true)]
     write: bool,
 }
@@ -978,6 +978,16 @@ fn gate(
     environment: &Environment,
     typed: Vec<String>,
 ) -> Result<Option<Audit>, CliError> {
+    gate_on(cli, environment, Target::of(environment).as_ref(), typed)
+}
+
+/// [`gate`] for a command that counts as one in production when there is a `target`.
+fn gate_on(
+    cli: &mut Cli,
+    environment: &Environment,
+    target: Option<&Target>,
+    typed: Vec<String>,
+) -> Result<Option<Audit>, CliError> {
     let mut write = cli.write;
     let passed = match &mut cli.command {
         Commands::Task { params, .. } => Some(params),
@@ -1005,7 +1015,7 @@ fn gate(
         }
         // A task's or a script's arguments are passed through, so `--write`
         // after its name arrives among them.
-        if *environment == Environment::Production {
+        if target.is_some() {
             let count = passed.len();
             passed.retain(|param| param != "--write");
             write |= passed.len() != count;
@@ -1019,16 +1029,40 @@ fn gate(
     ) {
         write = true;
     }
-    match cli.command.effect() {
-        Effect::Changes(name) => write_gate::check(
+    match (cli.command.effect(), target) {
+        (Effect::Changes(name), Some(target)) => write_gate::check_on(
+            target,
             &name,
             typed,
             write,
-            environment,
             crate::env_vars::var(crate::env_vars::ACTOR),
-        ),
-        Effect::Reads | Effect::WritesFiles | Effect::RunsApp => Ok(None),
+        )
+        .map(Some),
+        _ => Ok(None),
     }
+}
+
+/// The database of production that the command would change in an environment of another name.
+/// Asked once, before anything runs, and not for a command that only reads.
+#[cfg(loco_db)]
+async fn production_target(
+    cli: &Cli,
+    environment: &Environment,
+    config: &Config,
+) -> Result<Option<Target>, CliError> {
+    let writes = match &cli.command {
+        #[cfg(feature = "console")]
+        Commands::Console { read_only, .. } => !read_only,
+        command => matches!(command.effect(), Effect::Changes(_)),
+    };
+    if !writes || *environment == Environment::Production {
+        return Ok(None);
+    }
+    // `-e` is all that says otherwise.
+    let named = cli.environment.is_some()
+        && Environment::from(resolve_from_env()) == Environment::Production;
+    let found = db::production_database(config, named).await?;
+    Ok(found.map(|database| Target::Database(database, environment.clone())))
 }
 
 /// The `--environment` meant for Loco among the arguments of a task or script.
@@ -1723,16 +1757,16 @@ const fn code_to_run(_command: &Commands) -> Result<Option<String>, CliError> {
 
 /// What `command` may change through the console's models and SQL.
 #[cfg(all(loco_db, feature = "console"))]
-fn console_mode(command: &Commands, environment: &Environment) -> crate::console::Mode {
+fn console_mode(command: &Commands, production: bool) -> crate::console::Mode {
     match command {
         Commands::Console {
             sandbox,
             read_only,
             write,
             ..
-        } => crate::console::console_mode(environment, *sandbox, *read_only, *write),
+        } => crate::console::console_mode(production, *sandbox, *read_only, *write),
         Commands::Eval { write, .. } => {
-            crate::console::console_mode(environment, false, !write, *write)
+            crate::console::console_mode(production, false, !write, *write)
         }
         _ => crate::console::Mode::ReadWrite,
     }
@@ -1849,7 +1883,7 @@ async fn run_command(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
 
     show_logs(&cli.command, &environment, cli.output);
 
-    let audit = gate(&mut cli, &environment, typed())?;
+    let mut audit = gate(&mut cli, &environment, typed())?;
     if let Some(reply) = before_boot(
         hooks,
         &cli.command,
@@ -1863,6 +1897,10 @@ async fn run_command(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
     }
 
     let config = hooks.load_config(&environment).await?;
+    let target = Box::pin(production_target(&cli, &environment, &config)).await?;
+    if target.is_some() {
+        audit = gate_on(&mut cli, &environment, target.as_ref(), typed())?;
+    }
     let code = code_to_run(&cli.command)?;
     record(audit.as_ref(), &config, code.as_deref())?;
 
@@ -1894,7 +1932,21 @@ async fn run_command(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
     // A sandboxed or read-only console is one transaction from the start, so
     // what the app builds at boot is inside it too.
     #[cfg(feature = "console")]
-    let console_mode = console_mode(&cli.command, &environment);
+    let console_mode = console_mode(
+        &cli.command,
+        target.is_some() || environment == Environment::Production,
+    );
+    #[cfg(feature = "console")]
+    if let Some(target) = &target
+        && audit.is_none()
+    {
+        crate::say::say_err!("the console writes nothing to {}", target.describe());
+    }
+    #[cfg(feature = "console")]
+    crate::console::hold(
+        console_mode,
+        target.is_some() || environment == Environment::Production,
+    );
     #[cfg(feature = "console")]
     let pinned = console_mode
         .protection()

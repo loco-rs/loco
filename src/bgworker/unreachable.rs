@@ -28,7 +28,7 @@ impl std::error::Error for QueueUnreachable {
 
 impl QueueUnreachable {
     /// `source`, met while connecting to `uri`.
-    pub(super) fn wrap(uri: &str, source: impl Into<Error>) -> Error {
+    pub(crate) fn wrap(uri: &str, source: impl Into<Error>) -> Error {
         Error::Any(Box::new(Self {
             at: address(uri),
             source: source.into(),
