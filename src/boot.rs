@@ -629,7 +629,8 @@ async fn run_db_in(hooks: AnyApp, app_context: &AppContext, cmd: RunDbCommand) -
 #[cfg(loco_db)]
 async fn set_up_queue(app_context: &AppContext) -> Result<()> {
     if let Some(queue) = &app_context.queue_provider {
-        queue.setup().await?;
+        let set_up = queue.setup().await;
+        set_up.map_err(|err| db::explain_queue_refusal(err, &app_context.config))?;
     }
     Ok(())
 }

@@ -2594,11 +2594,12 @@ impl From<Error> for CliError {
             }
             #[cfg(loco_db)]
             Error::Any(err) if err.is::<db::MigrationFailed>() => {
-                let stopped = err
-                    .downcast_ref::<db::MigrationFailed>()
-                    .is_some_and(|failed| failed.stopped);
-                if stopped {
+                let failed = err.downcast_ref::<db::MigrationFailed>();
+                if failed.is_some_and(|failed| failed.stopped) {
                     Self::new("migration_dirty", err.to_string()).hint(REPAIR_HINT)
+                } else if failed.is_some_and(db::MigrationFailed::is_denied) {
+                    Self::new("permission_denied", err.to_string())
+                        .hint("grant the user in `database.uri` that right and run it again")
                 } else {
                     Self::new("migration_failed", err.to_string())
                         .hint("correct the migration and run the command again")
