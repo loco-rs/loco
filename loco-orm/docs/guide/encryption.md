@@ -459,6 +459,7 @@ person.decrypt().on(db).await?;                     // Rails `decrypt`: rewrite 
 `update_columns`), and can be repeated. `decrypt` leaves plaintext in the column, so reading the row
 back needs `support_unencrypted_data: true`, as in Rails. `ciphertext_for` is the
 ciphertext the row holds while the value is as it was read, and that of the value now once it changed.
+A record not yet stored has it too: `Person::new().set(Person::email, ..).ciphertext_for(Person::email)` is what `create()` will write.
 `EncryptedRecord` is in the prelude.
 
 **Binary columns.** `Option<EncryptedBytes<S>>` on a `bytea`/`blob` column encrypts raw bytes (the

@@ -99,15 +99,16 @@ async fn encrypt_and_decrypt_rewrite_the_row_postgres() {
 
 async fn rewrite_round_trip(db: &Db) {
     let db = db.clone();
-    let rec = Secret::new()
+    let draft = Secret::new()
         .set(Secret::email, Some(Encrypted::new("a@b.io")))
-        .set(Secret::note, None)
-        .create()
-        .on(&db)
-        .await
-        .unwrap();
+        .set(Secret::note, None);
+    let held = draft.ciphertext_for(Secret::email);
+    assert!(held.is_some());
+    assert_eq!(draft.ciphertext_for(Secret::note), None);
+    let rec = draft.create().on(&db).await.unwrap();
     let ct = rec.ciphertext_for("email").unwrap();
     assert!(Encrypted::<Det>::encrypted(&ct));
+    assert_eq!(held, Some(ct.clone()));
     assert_eq!(rec.ciphertext_for("note"), None);
     assert_eq!(rec.ciphertext_for("id"), None);
 

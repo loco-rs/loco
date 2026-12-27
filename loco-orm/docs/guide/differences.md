@@ -59,6 +59,7 @@ These parts of the Rails guides on Active Record have no counterpart:
 | Rails | Instead |
 |---|---|
 | `extract_associated` | load the records and take the relation from each one |
+| rules, callbacks and scopes of an abstract parent class | write them on each model; share the code as a function or a macro |
 | `delegate` | a method of your own on the model |
 | `new` and `create` with a block | set the values, then call `create()` |
 | `invalid?` | `valid()` returns the errors as an `Err` |

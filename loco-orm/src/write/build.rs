@@ -360,6 +360,17 @@ impl<M: Model> Build<M> {
             .collect()
     }
 
+    /// The ciphertext a write would store for an encrypted column (Rails `ciphertext_for` of a new record). `None`
+    /// for a column that is not encrypted, and for one that is unset or NULL.
+    #[must_use]
+    pub fn ciphertext_for<C: Column<Model = M>>(&self, _column: C) -> Option<String> {
+        crate::model::column_info(M::COLUMNS, C::NAME)?.encryption?;
+        match self.bind_of(C::NAME)? {
+            Bind::Text(text) => Some(text.clone()),
+            _ => None,
+        }
+    }
+
     /// The value the builder holds for a column, as a Rails reader on an unsaved record answers
     /// it; `None` when the column is unset or set to NULL.
     #[must_use]
