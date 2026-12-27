@@ -3665,7 +3665,7 @@ mod tests {
         let result = crate::bgworker::sql::run_with_heartbeat::<PgDriver>(
             &pool,
             &id,
-            Duration::from_millis(100),
+            Some(Duration::from_millis(100)),
             async {
                 sleep(Duration::from_millis(350)).await;
                 Ok(())

@@ -76,11 +76,11 @@ impl SelectDatabase {
                 if let Some(at) = last_write(request.headers()) {
                     session = session.after_write(at);
                 }
-                let routed = match registry.route(base, &session.scope(clock.now(), reading)) {
-                    Ok(routed) => routed,
+                let database = match registry.route(base, &session.scope(clock.now(), reading)) {
+                    Ok(database) => database,
                     Err(error) => return crate::Error::from(error).into_response(),
                 };
-                let mut response = routed.scope(next.run(request)).await;
+                let mut response = database.scope(next.run(request)).await;
                 if !reading {
                     remember(&mut response, clock.now(), this.delay);
                 }

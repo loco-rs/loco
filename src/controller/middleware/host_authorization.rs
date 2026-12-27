@@ -98,7 +98,7 @@ pub(crate) fn an_allowed_host(ctx: &AppContext) -> String {
     let own = ctx.config.server.host.parse::<Uri>().ok();
     let own = own
         .as_ref()
-        .and_then(|uri| uri.authority().map(|a| a.as_str()));
+        .and_then(|uri| uri.authority().map(axum::http::uri::Authority::as_str));
     if permissions.is_empty() {
         return LOCAL.to_string();
     }

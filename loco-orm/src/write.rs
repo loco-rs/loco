@@ -826,7 +826,7 @@ pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
                 terms.push(*left);
             }
             Node::Logic(long) if long.op == BinOp::And => {
-                terms.extend(long.items.into_iter().rev())
+                terms.extend(long.items.into_iter().rev());
             }
             other => flat.push(other),
         }
@@ -871,7 +871,7 @@ pub(crate) fn in_lists<M: Model>(filter: Node) -> Vec<(&'static str, Vec<Bind>)>
                 terms.push(*left);
             }
             Node::Logic(long) if long.op == BinOp::And => {
-                terms.extend(long.items.into_iter().rev())
+                terms.extend(long.items.into_iter().rev());
             }
             Node::In {
                 expr,

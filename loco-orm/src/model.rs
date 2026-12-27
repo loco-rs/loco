@@ -644,6 +644,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// The `#[transient]` attributes with `#[column(initial = f)]`, by name.
     #[doc(hidden)]
+    #[must_use]
     fn __transient_initial() -> Vec<(&'static str, Bind)> {
         Vec::new()
     }
@@ -3708,7 +3709,7 @@ where
 #[loco_orm_macros::terminals]
 impl<T, M> NPlusOneRecord<T>
 where
-    T: std::ops::Deref<Target = M>,
+    T: std::ops::Deref<Target = M> + Sync,
     M: Record,
 {
     /// Rails `reload`: the row read again, in the mode, with nothing loaded.
@@ -3754,12 +3755,11 @@ where
     R: Relation<Source = M>,
 {
     let mut refused = refuses_lazy::<R>(strict);
-    let query = match R::source_key(model) {
-        Some(key) => shape(crate::query::related_query_of::<R>(model, &key)),
-        None => {
-            refused = refused && !reads_nothing::<R>();
-            Query::<R::Target>::new().none()
-        }
+    let query = if let Some(key) = R::source_key(model) {
+        shape(crate::query::related_query_of::<R>(model, &key))
+    } else {
+        refused = refused && !reads_nothing::<R>();
+        Query::<R::Target>::new().none()
     };
     X::rows::<R>(
         if refused {

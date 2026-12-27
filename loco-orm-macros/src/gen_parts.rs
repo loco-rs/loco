@@ -405,7 +405,7 @@ impl Generator<'_> {
                 .map(|r| r.name.to_string())
                 .collect();
             let module = &self.module;
-            let sizes = (!sized.is_empty()).then(|| {
+            let counted_sizes = (!sized.is_empty()).then(|| {
                 quote! {
                     const SIZED_RELATIONS: &'static [#p::Size] = &[#(#p::Size::of::<#module::#sized>()),*];
                     #[inline]
@@ -424,7 +424,7 @@ impl Generator<'_> {
             });
             quote! {
                 const VALIDATED: bool = true;
-                #sizes
+                #counted_sizes
                 const PRESENT_RELATIONS: &'static [&'static str] = &[#(#present),*];
                 const REQUIRED_RELATIONS: &'static [&'static str] = &[#(#required_one),*];
                 const RULES: &'static [#krate::validate::RuleInfo] = &[#(#rule_infos),*];

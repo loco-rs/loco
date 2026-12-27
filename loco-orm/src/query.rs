@@ -4582,7 +4582,6 @@ impl<S, M, K> Grouped<S, M, K> {
     where
         M: Model,
         K: Eq + std::hash::Hash + Send + 'static,
-        M: Model,
     {
         let count = counted_per_group(&mut self.ast, crate::facts::facts::<M>(), db.dialect())?;
         let count = Expr::<crate::scope::Agg<()>, i64, crate::types::NotNull>::from_node(count);

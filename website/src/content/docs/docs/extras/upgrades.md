@@ -1359,6 +1359,8 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 
 **Jobs of a killed worker are run again.** Nothing has to be configured any more. A job may therefore run twice, so check that a second run does no harm. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies). Jobs that were already stuck in `processing` when you upgraded do not say which process had them, and are left alone: once every old worker has stopped, run `cargo loco jobs requeue` (with `--write` in production). If you had set `queue.reaper` for this alone, you can remove it.
 
+**Finished jobs on Redis expire**: completed and cancelled ones after a day, failed ones after 180 days. 1.x kept them until you ran `jobs tidy` or `purge`. The first worker of 2.0 also has the ones 1.x left expire, counted from when they finished, and deletes those that are older. To keep them, set `queue.retention` before you upgrade; `null` keeps a status forever. See [automatic cleanup](/docs/how-to/choose-queue-backend#automatic-cleanup-retention). The Redis queue needs Redis 5 or later.
+
 **A stopping worker waits 25 seconds for its jobs**, where it used to wait without limit. Jobs still running then go back to the queue. The limit is the top-level `shutdown_timeout`, which also holds for requests. `docker stop` waits only 10 seconds, so raise that time or lower the setting. See [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker).
 
 **`BackgroundAsync` runs a limited number of jobs at once**: five for each processor, where it used to start every job right away. The others wait for their turn. A job that never ends, such as a loop that listens to something, holds its place for good, and one that waits for another job can wait forever once the places are taken. Set `workers.max_concurrent_jobs` to raise the limit.
@@ -1736,7 +1738,7 @@ Other API changes that come with it:
   `CurrentUser<User>` ([Step 5](#step-5-queries)).
 - **Errors**: `Error::DB(DbErr)` becomes `Error::Orm(..)`. `NotFound` answers
   404, `UniqueViolation` / `Stale` 409, `Validation` / `Aborted` 422, a value that cannot be
-  stored 400, nearly all the rest 500. `ModelError` converts
+  stored 400, a full password queue 503, nearly all the rest 500. `ModelError` converts
   `NotFound` → `EntityNotFound`, `UniqueViolation` → `EntityAlreadyExists`,
   and validation errors → `Validation`.
 - **Tests**: use `boot_test::<App>()` instead of hand-written truncate/seed, and

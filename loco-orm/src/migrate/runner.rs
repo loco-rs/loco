@@ -261,6 +261,7 @@ pub struct Prepared {
 type Listener = Arc<dyn Fn(&Event) + Send + Sync>;
 
 /// Applies `Migrations` to one `Db`.
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct Migrator<'a> {
     db: &'a Db,
     migrations: Migrations,

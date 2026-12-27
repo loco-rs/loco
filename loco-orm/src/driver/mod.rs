@@ -1840,7 +1840,7 @@ impl Row {
 
     /// The row of a statement the caller wrote, read into named fields: an integer it returns for a text
     /// field is written out, as Rails casts it and as SQLite reads it.
-    pub(crate) fn written(mut self) -> Self {
+    pub(crate) const fn written(mut self) -> Self {
         self.3 = true;
         self
     }

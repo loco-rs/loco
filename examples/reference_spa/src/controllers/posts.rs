@@ -2,60 +2,72 @@ use loco_rs::prelude::*;
 use serde::Deserialize;
 
 use crate::{
-    models::{post::Post, user::User},
-    views::posts::{CreatePost, PostView, UpdatePost},
+    models::post::{self, Post},
+    views::posts::{PostStatus, PostView},
 };
 
-/// A resource with its own filters composes them with the framework's
-/// pagination rather than restating `page`/`page_size`: `#[serde(flatten)]`
-/// puts both on the same query string.
-#[derive(Debug, Deserialize)]
-pub struct ListParams {
-    pub status: Option<String>,
+/// What a client may send.
+#[derive(Deserialize)]
+pub struct PostParams {
+    pub title: String,
+    pub content: String,
+    pub status: PostStatus,
+    pub price: Decimal,
+    pub published_at: Option<Timestamp>,
+}
+
+/// Which posts to list.
+#[derive(Deserialize)]
+pub struct ListPosts {
+    pub status: Option<PostStatus>,
     #[serde(flatten)]
     pub pagination: PaginationQuery,
 }
 
-pub async fn index(
-    CurrentUser(_user): CurrentUser<User>,
-    Query(params): Query<ListParams>,
-) -> Result<Response> {
-    let page = Post::listed(params.status.as_deref())
-        .paginate(params.pagination.page, params.pagination.page_size)
+pub async fn index(Query(ListPosts { status, pagination }): Query<ListPosts>) -> Result<Response> {
+    let page = Post::listed(status.map(Into::into))
+        .paginate(pagination.page, pagination.page_size)
         .await?;
     format::json(Pager::from(page.map(|post| PostView::new(&post))))
 }
 
-pub async fn show(
-    CurrentUser(_user): CurrentUser<User>,
-    Record(post): Record<Post>,
-) -> Result<Response> {
+pub async fn show(Record(post): Record<Post>) -> Result<Response> {
     format::json(PostView::new(&post))
 }
 
-pub async fn create(
-    CurrentUser(_user): CurrentUser<User>,
-    Json(params): Json<CreatePost>,
-) -> Result<Response> {
-    let post = Post::create_from(params).await?;
+pub async fn create(Json(params): Json<PostParams>) -> Result<Response> {
+    let post = Post::new()
+        .set(Post::title, params.title)
+        .set(Post::content, params.content)
+        .set(Post::status, post::PostStatus::from(params.status))
+        .set(Post::price, params.price)
+        .set(Post::published_at, params.published_at)
+        .create()
+        .await?;
+    let location = path(show, &post)?;
     format::render()
         .status(StatusCode::CREATED)
+        .header(header::LOCATION, location)
         .json(PostView::new(&post))
 }
 
 pub async fn update(
-    CurrentUser(_user): CurrentUser<User>,
     Record(post): Record<Post>,
-    Json(params): Json<UpdatePost>,
+    Json(params): Json<PostParams>,
 ) -> Result<Response> {
-    let post = post.update_from(params).await?;
+    let post = post
+        .change()
+        .set(Post::title, params.title)
+        .set(Post::content, params.content)
+        .set(Post::status, post::PostStatus::from(params.status))
+        .set(Post::price, params.price)
+        .set(Post::published_at, params.published_at)
+        .update()
+        .await?;
     format::json(PostView::new(&post))
 }
 
-pub async fn destroy(
-    CurrentUser(_user): CurrentUser<User>,
-    Record(post): Record<Post>,
-) -> Result<Response> {
+pub async fn destroy(Record(post): Record<Post>) -> Result<Response> {
     post.destroy().await?;
     format::render().status(StatusCode::NO_CONTENT).empty()
 }

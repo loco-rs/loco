@@ -2973,6 +2973,7 @@ mod tests {
             num_workers: 1,
             reaper: None,
             process: crate::config::WorkerProcessConfig::default(),
+            retention: crate::config::RedisRetentionConfig::default(),
         };
         let wait = std::time::Duration::from_secs(1);
         let down = queue("redis://me:s3cret@127.0.0.1:9");

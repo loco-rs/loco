@@ -8,7 +8,7 @@ export function App() {
 
   async function handleLogout() {
     try {
-      await del('/api/auth/logout')
+      await del('/api/session')
     } catch {
       // Sign out here even if the server could not be reached.
     } finally {
@@ -20,7 +20,7 @@ export function App() {
   return (
     <div>
       <nav>
-        <Link to="/posts">Posts</Link>
+        <Link to="/">Home</Link>
         {isAuthenticated && (
           <button type="button" onClick={handleLogout}>
             Logout

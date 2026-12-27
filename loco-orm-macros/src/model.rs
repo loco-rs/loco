@@ -595,7 +595,7 @@ pub struct Parts<'a> {
 /// `struct Name<generics> { fields }`, spanned at `name`. The compiler puts the span of a type into
 /// the code that drops it, and a span the macro makes changes with the arguments of `#[model]`:
 /// every unit that drops the type, shared ones included, would compile again after an edit of those.
-pub(crate) fn structure(name: &Ident, generics: Option<&Tokens>, fields: &Tokens) -> Tokens {
+pub fn structure(name: &Ident, generics: Option<&Tokens>, fields: &Tokens) -> Tokens {
     let generics = generics.map(|inside| quote_spanned!(name.span()=> <#inside>));
     quote_spanned!(name.span()=> struct #name #generics { #fields })
 }

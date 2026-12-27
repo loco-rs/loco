@@ -28,16 +28,18 @@ export function Show() {
     <div>
       <h1>{data.title}</h1>
       <dl>
+        <dt>Content</dt>
+        <dd>{data.content}</dd>
         <dt>Status</dt>
         <dd>{data.status}</dd>
         <dt>Price</dt>
         <dd>{data.price}</dd>
-        <dt>Content</dt>
-        <dd>{data.content}</dd>
         <dt>Published at</dt>
         <dd>{data.published_at ?? "—"}</dd>
         <dt>Created at</dt>
         <dd>{data.created_at}</dd>
+        <dt>Updated at</dt>
+        <dd>{data.updated_at}</dd>
       </dl>
       <p>
         <Link to={`/posts/${data.id}/edit`}>Edit</Link>{" "}
