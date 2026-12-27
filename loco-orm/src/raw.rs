@@ -1303,7 +1303,9 @@ pub enum InsertValue {
 }
 
 impl InsertValue {
-    /// A bound value.
+    /// A bound value, sent with the type it has in Rust: PostgreSQL refuses a text for an integer column. An untyped
+    /// `'1'`, which takes the type of the column, is a [`literal`](Self::literal);
+    /// [`quote_string`](quoting::quote_string) escapes one.
     #[must_use]
     pub fn bound<V: crate::types::IntoBind>(value: V) -> Self {
         Self::Bound(value.into_bind())

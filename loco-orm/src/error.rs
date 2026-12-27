@@ -341,6 +341,21 @@ impl DatabaseError {
         self.binds.as_ref().map(|sent| sent.0.as_slice())
     }
 
+    /// What to write instead, when PostgreSQL refused the type of a bound value. The driver sends each value with the
+    /// type it has in Rust; Rails sends it untyped, and a number compared with a text column finds nothing.
+    fn advice(&self) -> Option<&'static str> {
+        let typed = match self.code.as_deref()? {
+            "42883" => self.message.starts_with("operator does not exist"),
+            "42804" => self.message.contains("but expression is of type"),
+            _ => false,
+        };
+        let bound = self.binds().is_some_and(|binds| !binds.is_empty());
+        (typed && bound && self.dialect == Dialect::Postgres).then_some(
+            "A bound value has the type it has in Rust: bind one of the column's type, or cast it in the SQL, as in \
+             `CAST(? AS text)`",
+        )
+    }
+
     /// With the values of the statement that failed.
     pub(crate) fn sent_with(&mut self, values: impl Iterator<Item = crate::types::Value>) {
         self.binds = Some(std::sync::Arc::new(SentBinds(values.collect())));
@@ -1947,7 +1962,8 @@ impl fmt::Display for Error {
                 names.join(", ")
             ),
             Self::Database(e) | Self::PreparedStatementCacheExpired(e) => {
-                write!(f, "database error: {}", e.message)
+                write!(f, "database error: {}", e.message)?;
+                e.advice().map_or(Ok(()), |advice| write!(f, ". {advice}"))
             }
         }
     }
