@@ -24,10 +24,12 @@ pub struct Spec {
     /// then only shapes its failure, and nothing is printed on success.
     pub streaming: bool,
     /// The command opens an editor or asks a question when it has a
-    /// terminal. Without one it exits 3 ([`ExitCode::NeedsConfirmation`])
-    /// and `non_interactive` names the way to run it anyway.
+    /// terminal. Without one, and under `--json`, it exits 3
+    /// ([`ExitCode::NeedsConfirmation`]) and `non_interactive` names the way
+    /// to run it anyway. `console` also takes its lines from a pipe.
     pub interactive: bool,
-    /// The flag that answers the question without a terminal.
+    /// The flag that answers the question without a terminal, or the command
+    /// that asks none.
     pub non_interactive: Option<&'static str>,
     /// The command changes the database, the files or the credentials.
     pub mutates: bool,
@@ -119,7 +121,11 @@ pub const SPECS: &[Spec] = &[
     ),
     mutating("skills", &[("written", "array")]),
     #[cfg(all(feature = "console", loco_db))]
-    streaming("console"),
+    Spec {
+        interactive: true,
+        non_interactive: Some("eval"),
+        ..streaming("console")
+    },
     #[cfg(all(feature = "console", loco_db))]
     spec(
         "eval",

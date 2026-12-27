@@ -2042,6 +2042,38 @@ fn a_database_is_created_once() {
     }
 }
 
+/// An agent often has a terminal nobody types at.
+#[test]
+#[cfg(target_os = "linux")]
+fn json_never_prompts_on_a_terminal() {
+    if Command::new("script").arg("--version").output().is_err() {
+        eprintln!("skipped: no `script` to make a terminal with");
+        return;
+    }
+    let app = AppCopy::new("terminal", None);
+    app.json(&["db", "prepare"]);
+    for (args, hint) in [("console", "eval"), ("credentials edit", "--from-file")] {
+        let command = format!("{} {args} --json", binary().display());
+        let out = Command::new("timeout")
+            .args(["60", "script", "-qec", &command, "/dev/null"])
+            .envs(
+                app.command(&[])
+                    .get_envs()
+                    .filter_map(|(k, v)| Some((k.to_owned(), v?.to_owned()))),
+            )
+            .current_dir(&app.dir)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(out.status.code(), Some(3), "{args}: {text}");
+        let object = text.lines().find(|l| l.starts_with('{'));
+        let value: Value = serde_json::from_str(object.expect("an object").trim()).unwrap();
+        assert_eq!(value["error"]["code"], "needs_confirmation", "{text}");
+        assert!(text.contains(hint), "{text}");
+    }
+}
+
 /// Before `db prepare`: `routes` needs no database, and `doctor` names the
 /// command that makes one, also in an app with no `Cargo.lock`.
 #[test]
