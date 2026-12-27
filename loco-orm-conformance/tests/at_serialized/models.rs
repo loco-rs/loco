@@ -11,6 +11,7 @@
 use std::collections::BTreeMap;
 
 use loco_orm::prelude::*;
+use loco_orm::zone::Zoned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -156,12 +157,62 @@ topic!(
     TimeTopic,
     Json<NaiveDateTime>
 );
-topic!(
-    /// `ImportantTopic < Topic`: `serialize :important, type: Hash` on top of `serialize :content, type: Hash`.
-    ImportantTopic,
-    Json<Hash>,
-    important = Json<Hash>
-);
+/// `Post`, whose record is given to the JSON coder.
+#[model(table_name = "posts")]
+#[derive(Serialize)]
+pub struct JsonPost {
+    pub id: Id<JsonPost>,
+    pub author_id: Option<i64>,
+    pub title: String,
+    pub body: String,
+}
+
+/// The classes a row of `topics` names in its `type`.
+#[db_enum(text)]
+pub enum TopicKind {
+    #[stored("Topic")]
+    Topic,
+    #[stored("SerializedAttributeTest::ImportantTopic")]
+    Important,
+}
+
+/// `Topic` as the parent of [`ImportantTopic`]: `serialize :content, type: Hash`.
+#[model(table_name = "topics", sti(column = type_))]
+pub struct ParentTopic {
+    pub id: Id<ParentTopic>,
+    #[column(name = "type")]
+    pub type_: Option<TopicKind>,
+    pub content: Option<Json<Hash>>,
+}
+
+/// `ImportantTopic < Topic`: `serialize :important, type: Hash` on top of its parent's `content`.
+#[model(
+    table_name = "topics",
+    sti(column = type_, kinds = [TopicKind::Important], within = [ParentTopic])
+)]
+pub struct ImportantTopic {
+    pub id: Id<ImportantTopic>,
+    #[column(name = "type")]
+    pub type_: Option<TopicKind>,
+    pub content: Option<Json<Hash>>,
+    pub important: Option<Json<Hash>>,
+}
+
+/// `Topic.serialize(:content, type: MyObject)` with a time-zone-aware `written_on`.
+#[model(table_name = "topics")]
+pub struct ZonedMyTopic {
+    pub id: Id<ZonedMyTopic>,
+    pub written_on: Option<Zoned>,
+    pub content: Option<Json<MyObject>>,
+}
+
+/// `Topic.serialize(:content, type: Hash)` with a time-zone-aware `written_on`.
+#[model(table_name = "topics")]
+pub struct ZonedHashTopic {
+    pub id: Id<ZonedHashTopic>,
+    pub written_on: Option<Zoned>,
+    pub content: Option<Serialized<Hash>>,
+}
 
 topic!(
     /// `Topic.serialize(:content, type: Array)`, compared over the `text` column (`where(content: [..])`).
@@ -255,19 +306,17 @@ macro_rules! ser_text_content {
 ser_text_content!(TextArrayTopic, TextHashTopic);
 
 /// `Class.new(ActiveRecord::Base) { alias_attribute :object, :content; serialize :object, type: MyObject }`.
-#[model(table_name = "topics")]
+#[model(table_name = "topics", alias_attribute(object = "content"))]
 pub struct AliasObjectTopic {
     pub id: Id<AliasObjectTopic>,
-    #[column(name = "content")]
-    pub object: Json<MyObject>,
+    pub content: Json<MyObject>,
 }
 
 /// `alias_attribute :object, :content; serialize :object, type: Hash`.
-#[model(table_name = "topics")]
+#[model(table_name = "topics", alias_attribute(object = "content"))]
 pub struct AliasHashTopic {
     pub id: Id<AliasHashTopic>,
-    #[column(name = "content")]
-    pub object: Json<Hash>,
+    pub content: Json<Hash>,
 }
 
 /// `TrafficLight`: `serialize :state, type: Array` and `serialize :long_state, type: Array`
@@ -449,11 +498,13 @@ impl loco_orm::types::AttributeType for Layered {
     }
 }
 
-topic!(
-    /// The model of `test_mutation_detection_does_not_double_serialize`, on `content`.
-    LayeredTopic,
-    loco_orm::types::Attr<Layered>
-);
+/// The model of `test_mutation_detection_does_not_double_serialize`: `foo` has no column.
+#[model(table_name = "topics")]
+pub struct LayeredTopic {
+    pub id: Id<LayeredTopic>,
+    #[transient]
+    pub foo: Option<loco_orm::types::Attr<Layered>>,
+}
 
 topic!(
     /// `Topic.serialize :content, type: Hash`, where a Hash keeps its insertion order: the

@@ -1,8 +1,13 @@
 //! `store_test.rb` (D254). A `store` is a typed JSON document (`Json<T>`): an accessor is a field of
 //! the document, `prefix:` / `suffix:` are the names of the methods on the model, and an overriding
 //! accessor is a plain method (`models.rs`). `@john.color = "red"` is a changeset of the store
-//! column written and reloaded; reads are the model's accessors.
+//! column, read before any save with `unsaved()`; `@john.settings[:color] = "red"` changes the document in place
+//! in a `Tracked` record.
+use std::collections::BTreeMap;
+
 use loco_orm::prelude::*;
+use loco_orm::write::tracked::Tracked;
+use loco_orm::{Coded, Yaml};
 use loco_orm_conformance::prelude::*;
 
 use super::models::*;
@@ -28,14 +33,12 @@ async fn store__test_writing_store_attributes_through_accessors() {
         .settings_doc()
         .with_color("red")
         .with_homepage(Some("37signals.com"));
+    // The assigned record, before any save.
     let john = john
         .change()
         .set(StoreUser::settings, Json(doc))
-        .update()
-        .on(&tx)
-        .await
+        .unsaved()
         .unwrap();
-    let john = john.reload().on(&tx).await.unwrap();
     check("L30", &john.color());
     check("L31", &john.homepage());
 }
@@ -75,14 +78,12 @@ async fn store__test_writing_store_attributes_through_accessors_with_prefix() {
         name: Some("River".into()),
         birthday: Some("1999-2-11".into()),
     };
+    // The assigned record, before any save.
     let john = john
         .change()
         .set(StoreUser::spouse, Json(doc))
-        .update()
-        .on(&tx)
-        .await
+        .unsaved()
         .unwrap();
-    let john = john.reload().on(&tx).await.unwrap();
     check("L59", &john.partner_name());
     check("L60", &john.partner_birthday());
 }
@@ -91,17 +92,12 @@ async fn store__test_writing_store_attributes_through_accessors_with_prefix() {
 async fn store__test_accessing_attributes_not_exposed_by_accessors() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await;
-    let mut doc = john.settings_doc();
-    doc.extra.insert("icecream".into(), "graeters".into());
-    let id = john.id;
-    john.change()
-        .set(StoreUser::settings, Json(doc))
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    let john = StoreUser::find(id).on(&tx).await.unwrap();
+    let mut john = Tracked::new(john(&tx).await);
+    let document = &mut john.settings.as_mut().unwrap().0;
+    document.extra.insert("icecream".into(), "graeters".into());
+    // `save` finds the key changed inside the loaded document.
+    let stored = john.change().update().on(&tx).await.unwrap();
+    let john = stored.reload().on(&tx).await.unwrap();
     check("L67", &john.settings_doc().extra.get("icecream").cloned());
 }
 
@@ -159,14 +155,12 @@ async fn store__test_writing_with_not_nullable_column() {
     let doc = Preferences {
         remember_login: Some(false),
     };
+    // The assigned record, before any save.
     let john = john
         .change()
         .set(StoreUser::preferences, Json(doc))
-        .update()
-        .on(&tx)
-        .await
+        .unsaved()
         .unwrap();
-    let john = john.reload().on(&tx).await.unwrap();
     check("L211", &john.remember_login());
 }
 
@@ -189,14 +183,12 @@ async fn store__test_writing_store_attributes_through_accessors_encoded_with_jso
         weight: Some("heavy".into()),
         ..john.json_data_doc()
     };
+    // The assigned record, before any save.
     let john = john
         .change()
         .set(StoreUser::json_data, Json(doc))
-        .update()
-        .on(&tx)
-        .await
+        .unsaved()
         .unwrap();
-    let john = john.reload().on(&tx).await.unwrap();
     check("L287", &john.height());
     check("L288", &john.weight());
 }
@@ -205,17 +197,14 @@ async fn store__test_writing_store_attributes_through_accessors_encoded_with_jso
 async fn store__test_accessing_attributes_not_exposed_by_accessors_encoded_with_json() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await;
-    let mut doc = john.json_data_doc();
-    doc.extra.insert("somestuff".into(), "somecoolstuff".into());
-    let id = john.id;
-    john.change()
-        .set(StoreUser::json_data, Json(doc))
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    let john = StoreUser::find(id).on(&tx).await.unwrap();
+    let mut john = Tracked::new(john(&tx).await);
+    let document = &mut john.json_data.as_mut().unwrap().0;
+    document
+        .extra
+        .insert("somestuff".into(), "somecoolstuff".into());
+    // `save` finds the key changed inside the loaded document.
+    let stored = john.change().update().on(&tx).await.unwrap();
+    let john = stored.reload().on(&tx).await.unwrap();
     check(
         "L295",
         &john.json_data_doc().extra.get("somestuff").cloned(),
@@ -251,14 +240,12 @@ async fn store__test_writing_with_not_nullable_column_encoded_with_json() {
     let doc = JsonDataEmpty {
         is_a_good_guy: Some(false),
     };
+    // The assigned record, before any save.
     let john = john
         .change()
         .set(StoreUser::json_data_empty, Json(doc))
-        .update()
-        .on(&tx)
-        .await
+        .unsaved()
         .unwrap();
-    let john = john.reload().on(&tx).await.unwrap();
     check("L309", &john.is_a_good_guy());
 }
 
@@ -266,27 +253,20 @@ async fn store__test_writing_with_not_nullable_column_encoded_with_json() {
 async fn store__test_yaml_coder_initializes_the_store_when_a_nil_value_is_given() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // `store :params, coder: YAML` over a column that is NULL.
     let john = john(&tx).await.reload().on(&tx).await.unwrap();
-    check("L346", &serde_json::to_value(john.params_doc()).unwrap());
+    check("L346", &serde_json::to_value(&john.params.0).unwrap());
 }
 
 #[tokio::test]
 async fn store__test_read_store_attributes_through_accessors_with_default_suffix() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await;
-    let doc = Configs {
-        two_factor_auth: Some(true),
-        ..john.configs_doc()
-    };
-    let john = john
-        .change()
-        .set(StoreUser::configs, Json(doc))
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    let john = john.reload().on(&tx).await.unwrap();
+    let mut john = Tracked::new(john(&tx).await);
+    john.configs
+        .get_or_insert_with(|| Json(Configs::default()))
+        .0
+        .two_factor_auth = Some(true);
     check("L361", &john.two_factor_auth_configs());
 }
 
@@ -299,34 +279,24 @@ async fn store__test_write_store_attributes_through_accessors_with_default_suffi
         two_factor_auth: Some(false),
         ..john.configs_doc()
     };
+    // The assigned record, before any save.
     let john = john
         .change()
         .set(StoreUser::configs, Json(doc))
-        .update()
-        .on(&tx)
-        .await
+        .unsaved()
         .unwrap();
-    let john = john.reload().on(&tx).await.unwrap();
-    check("L366", &john.configs_doc().two_factor_auth);
+    check("L366", &john.configs.as_ref().unwrap().0.two_factor_auth);
 }
 
 #[tokio::test]
 async fn store__test_read_store_attributes_through_accessors_with_custom_suffix() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await;
-    let doc = Configs {
-        login_retry: Some(3),
-        ..john.configs_doc()
-    };
-    let john = john
-        .change()
-        .set(StoreUser::configs, Json(doc))
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    let john = john.reload().on(&tx).await.unwrap();
+    let mut john = Tracked::new(john(&tx).await);
+    john.configs
+        .get_or_insert_with(|| Json(Configs::default()))
+        .0
+        .login_retry = Some(3);
     check("L371", &john.login_retry_config());
 }
 
@@ -339,15 +309,13 @@ async fn store__test_write_store_attributes_through_accessors_with_custom_suffix
         login_retry: Some(5),
         ..john.configs_doc()
     };
+    // The assigned record, before any save.
     let john = john
         .change()
         .set(StoreUser::configs, Json(doc))
-        .update()
-        .on(&tx)
-        .await
+        .unsaved()
         .unwrap();
-    let john = john.reload().on(&tx).await.unwrap();
-    check("L376", &john.configs_doc().login_retry);
+    check("L376", &john.configs.as_ref().unwrap().0.login_retry);
 }
 
 #[tokio::test]
@@ -355,19 +323,11 @@ async fn store__test_read_accessor_without_pre_suffix_in_the_same_store_as_other
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await;
-    let doc = Configs {
-        secret_question: Some("What is your high school?".into()),
-        ..john.configs_doc()
-    };
-    let john = john
-        .change()
-        .set(StoreUser::configs, Json(doc))
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    let john = john.reload().on(&tx).await.unwrap();
+    let mut john = Tracked::new(john(&tx).await);
+    john.configs
+        .get_or_insert_with(|| Json(Configs::default()))
+        .0
+        .secret_question = Some("What is your high school?".into());
     check("L381", &john.secret_question());
 }
 
@@ -381,15 +341,13 @@ async fn store__test_write_accessor_without_pre_suffix_in_the_same_store_as_othe
         secret_question: Some("What was the Rails version when you first worked on it?".into()),
         ..john.configs_doc()
     };
+    // The assigned record, before any save.
     let john = john
         .change()
         .set(StoreUser::configs, Json(doc))
-        .update()
-        .on(&tx)
-        .await
+        .unsaved()
         .unwrap();
-    let john = john.reload().on(&tx).await.unwrap();
-    check("L386", &john.configs_doc().secret_question);
+    check("L386", &john.configs.as_ref().unwrap().0.secret_question);
 }
 
 #[tokio::test]
@@ -529,74 +487,47 @@ async fn store__test_nullifying_the_store_mark_accessor_as_changed() {
 async fn store__test_dirty_methods_for_suffixed_accessors() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await;
-    // `@john.configs[:two_factor_auth] = true`
-    let doc = Configs {
-        two_factor_auth: Some(true),
-        ..john.configs_doc()
-    };
-    let change = john.change().set(StoreUser::configs, Json(doc));
-    check(
-        "L165",
-        &change.will_save_change_to_key(StoreUser::TWO_FACTOR_AUTH_CONFIGS),
-    );
-    check(
-        "L166",
-        &change.attribute_was_key(StoreUser::TWO_FACTOR_AUTH_CONFIGS),
-    );
-    check(
-        "L167",
-        &change.attribute_change_key(StoreUser::TWO_FACTOR_AUTH_CONFIGS),
-    );
+    let mut john = Tracked::new(john(&tx).await);
+    john.configs
+        .get_or_insert_with(|| Json(Configs::default()))
+        .0
+        .two_factor_auth = Some(true);
+    let change = john.change();
+    let key = StoreUser::TWO_FACTOR_AUTH_CONFIGS;
+    check("L165", &change.will_save_change_to_key(key));
+    check("L166", &change.attribute_was_key(key));
+    check("L167", &change.attribute_change_key(key));
 }
 
 #[tokio::test]
 async fn store__test_dirty_methods_for_prefixed_accessors() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await;
-    // `@john.spouse[:name] = "Lena"`
-    let doc = Spouse {
-        name: Some("Lena".into()),
-        ..john.spouse_doc()
-    };
-    let change = john.change().set(StoreUser::spouse, Json(doc));
-    check(
-        "L172",
-        &change.will_save_change_to_key(StoreUser::PARTNER_NAME),
-    );
-    check("L173", &change.attribute_was_key(StoreUser::PARTNER_NAME));
-    check(
-        "L174",
-        &change.attribute_change_key(StoreUser::PARTNER_NAME),
-    );
+    let mut john = Tracked::new(john(&tx).await);
+    john.spouse.as_mut().unwrap().0.name = Some("Lena".into());
+    let change = john.change();
+    let key = StoreUser::PARTNER_NAME;
+    check("L172", &change.will_save_change_to_key(key));
+    check("L173", &change.attribute_was_key(key));
+    check("L174", &change.attribute_change_key(key));
 }
 
 #[tokio::test]
 async fn store__test_saved_changes_tracking_for_accessors() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let john = john(&tx).await;
-    let doc = Spouse {
-        name: Some("Lena".into()),
-        ..john.spouse_doc()
-    };
-    let change = john.change().set(StoreUser::spouse, Json(doc));
-    check(
-        "L179",
-        &change.will_save_change_to_key(StoreUser::PARTNER_NAME),
-    );
+    let mut john = Tracked::new(john(&tx).await);
+    john.spouse.as_mut().unwrap().0.name = Some("Lena".into());
+    let change = john.change();
+    let key = StoreUser::PARTNER_NAME;
+    check("L179", &change.will_save_change_to_key(key));
 
     let saved = change.update_saved().on(&tx).await.unwrap();
-    // After the save the record is clean: a changeset over it has no change.
-    let john = saved.clone();
-    check(
-        "L182",
-        &john.change().attribute_change_key(StoreUser::PARTNER_NAME),
-    );
-    check("L183", &saved.saved_change_to_key(StoreUser::PARTNER_NAME));
-    check("L184", &saved.saved_key_change(StoreUser::PARTNER_NAME));
-    check("L185", &saved.key_before_last_save(StoreUser::PARTNER_NAME));
+    // The saved record has no change left.
+    check("L182", &saved.change().attribute_change_key(key));
+    check("L183", &saved.saved_change_to_key(key));
+    check("L184", &saved.saved_key_change(key));
+    check("L185", &saved.key_before_last_save(key));
 }
 
 #[tokio::test]
@@ -651,71 +582,59 @@ async fn store__test_saved_changes_tracking_for_accessors_with_json_column() {
 async fn store__test_serialize_stored_nested_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let jamis = NestedStoreUser::new()
-        .set(NestedStoreUser::name, "Jamis")
-        .create()
+    let jamis = NestedStoreUser::find_by(NestedStoreUser::name.eq("Jamis"))
         .on(&tx)
         .await
+        .unwrap()
         .unwrap();
-    let color = std::collections::BTreeMap::from([("jenny".to_owned(), "blue".to_owned())]);
+    let settings = NestedSettings {
+        color: Some([("jenny".to_owned(), "blue".to_owned())].into()),
+        homepage: Some("rails".to_owned()),
+    };
     let jamis = jamis
         .change()
         .set(
             NestedStoreUser::settings,
-            Json(NestedSettings {
-                color: Some(color.clone()),
-                homepage: Some("rails".to_owned()),
-            }),
+            Coded::<Yaml<NestedSettings>>(settings),
         )
         .update()
         .on(&tx)
         .await
         .unwrap();
-    let doc = jamis.settings.map(|j| j.0).unwrap_or_default();
-    let jenny = |d: &NestedSettings| d.color.as_ref().and_then(|c| c.get("jenny").cloned());
-    // L240: the document is a typed value, so the "indifferent hash" class check is that it
-    // reads back as the document that was written.
-    let row = NestedStoreUser::find(jamis.id).on(&tx).await.unwrap();
-    let stored = row.settings.map(|j| j.0).unwrap_or_default();
-    let written = |d: &NestedSettings| {
-        d.color.as_ref() == Some(&color) && d.homepage.as_deref() == Some("rails")
-    };
-    check("L240", &(written(&doc) && written(&stored)));
-    check("L241", &jenny(&doc));
-    check("L242", &jenny(&stored));
+    loco_orm_conformance::oracle::unchecked("L240", &["assert_equal"], ONE_KIND_OF_KEY);
+    let jenny =
+        |color: &Option<BTreeMap<String, String>>| color.as_ref().unwrap().get("jenny").cloned();
+    check("L241", &jenny(&jamis.settings.as_ref().unwrap().0.color));
+    check("L242", &jenny(&jamis.color()));
 }
 
 #[tokio::test]
 async fn store__test_store_takes_precedence_when_updating_store_and_accessor() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let jamis = NestedStoreUser::new()
-        .set(NestedStoreUser::name, "Jamis")
-        .create()
+    let jamis = NestedStoreUser::find_by(NestedStoreUser::name.eq("Jamis"))
         .on(&tx)
         .await
+        .unwrap()
         .unwrap();
-    // `update(settings: { homepage: "rails" }, homepage: "not rails")`: the accessor is a field
-    // of the document, so the one document write holds both, and the whole-store value wins.
-    let accessor = NestedSettings {
-        homepage: Some("not rails".to_owned()),
-        ..NestedSettings::default()
-    };
-    let store = NestedSettings {
-        homepage: Some("rails".to_owned()),
-        ..NestedSettings::default()
+    // Rails assigns a Hash after the plain values, so the store wins over the accessor whatever the order given.
+    // A changeset has one value for the document, the last one set: there is no accessor to assign beside it.
+    let homepage = |text: &str| {
+        Coded::<Yaml<NestedSettings>>(NestedSettings {
+            homepage: Some(text.to_owned()),
+            ..NestedSettings::default()
+        })
     };
     let jamis = jamis
         .change()
-        .set(NestedStoreUser::settings, Json(accessor))
-        .set(NestedStoreUser::settings, Json(store))
+        .set(NestedStoreUser::settings, homepage("not rails"))
+        .set(NestedStoreUser::settings, homepage("rails"))
         .update()
         .on(&tx)
         .await
         .unwrap();
-    let doc = jamis.settings.map(|j| j.0).unwrap_or_default();
-    check("L249", &doc.homepage);
-    check("L250", &doc.homepage);
+    check("L249", &jamis.settings.as_ref().unwrap().0.homepage);
+    check("L250", &jamis.homepage());
 }
 
 /// `Model.stored_attributes[column]`: the keys listed for one store column, as symbols.
