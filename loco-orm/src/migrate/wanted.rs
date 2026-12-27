@@ -13,6 +13,10 @@ fn is<T: PartialEq>(wanted: Option<&T>, held: &T) -> bool {
 /// A column to look for with [`SchemaReader::has_column`](super::reflect::SchemaReader::has_column)
 /// (Rails `column_exists?(table, :price, :decimal, precision: 8, null: false)`).
 #[derive(Clone, Debug)]
+#[allow(
+    clippy::option_option,
+    reason = "not asked, asked for none, asked for this value"
+)]
 pub struct ColumnMatch {
     name: String,
     ty: Option<DbColumnType>,
