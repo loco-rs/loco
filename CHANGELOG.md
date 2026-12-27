@@ -322,6 +322,7 @@ These work in 2.x and are removed in 3.0:
 - `auth.session.store: redis` without the `redis` feature stops the start, not the first sign-in.
 - Every combination `loco new` offers compiles and passes its tests. An app without a database whose queue is in PostgreSQL or SQLite did not. `Hooks::migrations` has a default for it, an empty list.
 - `embedded-assets` finds the app's `assets/` when the target directory is somewhere else: new apps set `LOCO_APP_DIR` in `.cargo/config.toml`.
+- `embedded-assets` takes every text file under `assets/views/` for a template and everything else for a static file. It went by the extension, so an `.html` file under `assets/static/`, `404.html` among them, was not served.
 - `/` answers in a new app without pages, with the JSON `/api` had.
 - The image from `generate deployment docker` starts the app: its `Dockerfile` had no command, so the container only printed the help. Both of its stages are Debian 13: the binary was built with a newer glibc than the image it ran in had, and did not start. It links with packed relocations, for less memory.
 - A new app ignores every `.env` file, in Git and in its image: `.env.production` was committed, and one in a subdirectory was copied into the image. `generate deployment docker` writes the same patterns.
