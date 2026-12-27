@@ -1738,7 +1738,7 @@ Other API changes that come with it:
   `CurrentUser<User>` ([Step 5](#step-5-queries)).
 - **Errors**: `Error::DB(DbErr)` becomes `Error::Orm(..)`. `NotFound` answers
   404, `UniqueViolation` / `Stale` 409, `Validation` / `Aborted` 422, a value that cannot be
-  stored 400, nearly all the rest 500. `ModelError` converts
+  stored 400, a full password queue 503, nearly all the rest 500. `ModelError` converts
   `NotFound` → `EntityNotFound`, `UniqueViolation` → `EntityAlreadyExists`,
   and validation errors → `Validation`.
 - **Tests**: use `boot_test::<App>()` instead of hand-written truncate/seed, and
