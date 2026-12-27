@@ -1271,6 +1271,22 @@ where
     Ok(())
 }
 
+/// The count columns a child keeps on the owner that move when children leave without their callbacks. Rails moves the
+/// association's own column alone (`reflection.counter_cache_column`): the one the relation names, else
+/// `<association>_count`. With neither, every column the child keeps moves here, where Rails leaves them too high.
+fn left_counters<R: Relation>() -> Vec<&'static str> {
+    if owner_counter::<R>().is_some() {
+        return Vec::new();
+    }
+    let mut kept = moved_counters::<R>();
+    let own =
+        R::COUNTER_CACHE.map_or_else(|| format!("{}_count", R::NAME), |c| c.name().to_owned());
+    if R::COUNTER_CACHE.is_some() || kept.iter().any(|column| *column == own) {
+        kept.retain(|column| *column == own);
+    }
+    kept
+}
+
 /// Whether the rows of `R`'s target count on nothing but `R`'s owner, so that one `UPDATE` moves every count when
 /// rows go by one statement.
 fn counts_on_owner_alone<R: Relation>() -> bool {
@@ -1313,18 +1329,11 @@ where
         let sets = nullify_sets::<R::Target>(&one_hop::<R>());
         clear_columns::<R::Target, E>(ast, sets, db).await?
     };
-    // One count follows the collection: the one the relation names, else the one its child's `belongs_to` keeps
-    // (Rails `reflection.counter_cache_column`).
-    let column = if owner_counter::<R>().is_some() {
-        None
-    } else {
-        let named = R::COUNTER_CACHE.map(|column| column.name());
-        let kept = moved_counters::<R>();
-        kept.into_iter().find(|c| named.is_none_or(|n| n == *c))
-    };
-    if let (Some(column), true) = (column, n > 0) {
+    if n > 0 {
         let by = -i64::try_from(n).unwrap_or(i64::MAX);
-        super::counters::bump::<R::Source, E>(column, by, &owner.key(), db).await?;
+        for column in left_counters::<R>() {
+            super::counters::bump::<R::Source, E>(column, by, &owner.key(), db).await?;
+        }
     }
     Ok(n)
 }
@@ -1382,6 +1391,9 @@ pub(super) fn moved_counters<R: Relation>() -> Vec<&'static str> {
         );
     }
     columns.extend(owner_counter::<R>());
+    // A `#[polymorphic]` reference to several models of one table names its column for each.
+    let mut seen = HashSet::new();
+    columns.retain(|column| seen.insert(*column));
     columns
 }
 
