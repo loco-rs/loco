@@ -47,6 +47,10 @@ Counters, touches and lock versions:
 - Emptying a collection that is empty writes nothing. Rails sends an update that moves the owner's lock version.
 - `dependent = restrict_with_error` and `restrict_with_exception` look at the rows. Rails looks at the counter column of the record in memory, so a wrong count can refuse the delete, or leave children without an owner.
 
+Connections:
+
+- A statement on a PostgreSQL connection that was closed tries to connect until the checkout times out. Rails tries `connection_retries` times more, once by default.
+
 ## 603. Not in loco-orm
 
 These parts of the Rails guides on Active Record have no counterpart:
@@ -61,4 +65,5 @@ These parts of the Rails guides on Active Record have no counterpart:
 | `create_table .. options: "ENGINE=.."` | MySQL is not supported; for others, `execute` in the migration |
 | the generator option `primary_key_type: :uuid` | declare the key in the migration and the model |
 | `migrations_paths` | one list of migrations for each database, in Rust |
+| `payload[:statement_name]` | sqlx keeps the name of a prepared statement to itself; PostgreSQL lists them in `pg_prepared_statements` |
 | `field_with_errors` | the errors of a field are in the form's data; the template marks them |
