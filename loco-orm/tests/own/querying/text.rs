@@ -124,3 +124,32 @@ async fn a_condition_inside_another_keeps_its_own_reading() {
         }
     }
 }
+
+/// Every text contains the empty text, and NULL contains nothing, as `LIKE '%%'` answers.
+#[tokio::test]
+async fn an_empty_text_is_in_every_text_and_not_in_null() {
+    for db in &shops("own_qt_empty").await {
+        run(db, "ALTER TABLE items ADD COLUMN label text").await;
+        run(db, "UPDATE items SET label = '' WHERE name = 'Tea'").await;
+        run(db, "UPDATE items SET label = 'x' WHERE name = 'Mug'").await;
+        let label = || loco_orm::sql::raw_expr::<String>("label");
+        let count = async |cond| Item::filter(cond).count().on(db).await.unwrap();
+        for empty in [
+            label().contains(""),
+            label().starts_with(""),
+            label().ends_with(""),
+        ] {
+            assert_eq!(count(empty).await, 2);
+        }
+        assert_eq!(count(!label().contains("")).await, 0);
+        assert_eq!(count(label().ends_with("x")).await, 1);
+        // The row with the empty text.
+        for x in [
+            label().contains("x"),
+            label().starts_with("x"),
+            label().ends_with("x"),
+        ] {
+            assert_eq!(count(!x).await, 1);
+        }
+    }
+}
