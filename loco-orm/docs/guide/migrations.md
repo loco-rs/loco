@@ -333,7 +333,8 @@ tell them apart. `remove_unique_constraint` compares the columns, the name and `
 is found by its name alone, and so is an exclusion constraint that is given one. A table the
 migrations did not make, or that `execute()` changed, is read from the database first.
 
-With a name alone: `s.remove_foreign_key_named(table, name)`, `s.remove_index_named(table, name)` and, for a constraint of
+With a column alone: `s.remove_foreign_key_on(table, "owner_id")` (Rails `remove_foreign_key :books, column: :owner_id`). With a name
+alone: `s.remove_foreign_key_named(table, name)`, `s.remove_index_named(table, name)` and, for a constraint of
 any kind, `s.remove_constraint(table, name)`. They have no inverse, as in Rails.
 
 ```rust
@@ -365,7 +366,7 @@ s.change_table("books", |t| {
 `s.change_table("books", |t| …)` gives the same `TableBuilder`, plus `t.remove(name)`,
 `t.rename(from, to)`, `t.remove_index(columns)`, `t.remove_check_constraint(name, sql)`,
 `t.remove_foreign_key(ref_table).column(columns).primary_key(ref_columns)`,
-`t.remove_foreign_key(ref_table)`, `t.remove_foreign_key_named(name)`, `t.remove_index_named(name)`, `t.remove_columns(columns)`,
+`t.remove_foreign_key(ref_table)`, `t.remove_foreign_key_on(columns)`, `t.remove_foreign_key_named(name)`, `t.remove_index_named(name)`, `t.remove_columns(columns)`,
 `t.remove_columns_with(columns, |c| ..)` (reversible), `t.remove_morph(name)`, `t.remove_reference(name,
 table)` (Rails `t.remove_references` / `t.remove_belongs_to`: the foreign key with `.foreign_key(true)`, and the column with every index on it),
 `t.remove_timestamps()` (`updated_at`, then `created_at`; give the options they were added

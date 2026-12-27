@@ -1930,6 +1930,17 @@ impl SchemaReader<'_> {
         Ok(self.column(table, name).await?.is_some())
     }
 
+    /// Rails' `column_exists?(table, column, :string, limit: 100, null: false)`: the column is there and
+    /// `with` says yes to it.
+    pub async fn column_exists_with(
+        &self,
+        table: &str,
+        name: &str,
+        with: impl Fn(&DbColumn) -> bool + Send,
+    ) -> Result<bool> {
+        Ok(self.column(table, name).await?.is_some_and(|c| with(&c)))
+    }
+
     /// The primary key's columns in key order; empty for a table or view without one.
     #[boxed]
     pub async fn primary_key(&self, table: &str) -> Result<Vec<String>> {
@@ -2235,6 +2246,16 @@ impl SchemaReader<'_> {
             .await?
             .iter()
             .any(|c| c.name.as_deref() == Some(name)))
+    }
+
+    /// Rails' `check_constraint_exists?(table, name: .., validate: true)`: a check of `table` that `with`
+    /// says yes to.
+    pub async fn check_constraint_exists_with(
+        &self,
+        table: &str,
+        with: impl Fn(&DbCheck) -> bool + Send,
+    ) -> Result<bool> {
+        Ok(self.check_constraints(table).await?.iter().any(with))
     }
 
     /// Rails' `unique_constraints(table)` (PostgreSQL).

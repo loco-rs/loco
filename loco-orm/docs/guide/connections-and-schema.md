@@ -142,7 +142,8 @@ primary_key, auto_increment, comment, .. }` in table order. A default is a
 `unique_constraints` (PostgreSQL) answer the `..exists?` questions. For Rails' options
 (`index_exists?(:books, :title, unique: true)`) the `_with` forms take a closure:
 `index_exists_with("books", &["title"], |i| i.unique)`, where no columns means any index of the table, and
-`foreign_key_exists_with("books", |k| k.to_table == "authors" && k.primary_keys == ["id"])`. SQLite has no catalog for
+`foreign_key_exists_with("books", |k| k.to_table == "authors" && k.primary_keys == ["id"])`, and so do
+`column_exists_with("books", "title", |c| c.limit == Some(100))` and `check_constraint_exists_with("books", |c| c.validated)`. SQLite has no catalog for
 unique constraints (they are indexes) and reports a foreign key's name only when the table was
 created with one. `unique_constraints` also reports `nulls_not_distinct` (PostgreSQL 15+) and a
 check's `validated`; a check added with `add_check_constraint_not_valid` is validated later by
@@ -538,7 +539,7 @@ indexes, a primary key's comment on `t.id()`), and writes a check added `NOT VAL
 
 **Validating a foreign key** added with `.validate(false)`: `s.validate_foreign_key("astronauts",
 "rockets")` (columns inferred; `.column(..)` / `.name(..)` pick another),
-`s.validate_foreign_key_named("astronauts", "fancy_fk")`, `s.validate_constraint("t", "name")`. A key
+`s.validate_foreign_key_on("astronauts", "rocket_id")`, `s.validate_foreign_key_named("astronauts", "fancy_fk")`, `s.validate_constraint("t", "name")`. A key
 the table does not have is `Error::Configuration`; SQLite has no unvalidated keys and sends nothing.
 
 **Bulk `change_table`.** `s.change_table_bulk("people", |t| { .. })` is Rails' `bulk: true`: on
