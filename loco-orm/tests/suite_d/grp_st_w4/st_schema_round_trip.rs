@@ -404,7 +404,10 @@ const PG_CATALOG: &[&str] = &[
        LEFT JOIN pg_attrdef d ON adrelid = attrelid AND adnum = attnum \
      WHERE relnamespace = current_schema()::regnamespace AND attnum > 0 AND NOT attisdropped \
        AND relkind IN ('r', 'p', 'v', 'm', 'c')",
-    "SELECT 'constraint ' || conname || ' ' || conrelid::regclass || ' ' || contypid::regtype \
+    // PostgreSQL 18 lists the NOT NULL of a column as a constraint and names it itself; the name
+    // keeps the old one of a renamed table or column, so it is left out.
+    "SELECT 'constraint ' || CASE WHEN contype = 'n' AND conrelid <> 0 THEN '' ELSE conname END \
+       || ' ' || conrelid::regclass || ' ' || contypid::regtype \
        || ' ' || pg_get_constraintdef(oid) \
      FROM pg_constraint WHERE connamespace = current_schema()::regnamespace",
     "SELECT 'index ' || pg_get_indexdef(oid) FROM pg_class \

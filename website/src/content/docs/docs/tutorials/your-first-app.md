@@ -63,7 +63,7 @@ $ curl localhost:5150/_ping
 {"ok":true}
 ```
 
-`/_ping` is one of four built-in monitoring endpoints (`/up`, `/_ping`, `/_health`, `/_readiness`) that every Loco app serves.
+`/_ping` is one of four built-in monitoring endpoints (`/up`, `/_ping`, `/_health`, `/_readiness`) that every Loco app serves. [Deploy to production](/docs/how-to/deploy#9-point-the-health-checks-at-the-app) says what each checks.
 
 <div class="infobox">
 Because you picked a database (<code>--db sqlite</code>), this app was also generated with ready-made sign-in (<code>/api/session</code>) and password reset (<code>/api/passwords</code>) — any Loco app with a database gets them, it isn't specific to a particular starter "template". This lesson doesn't use it; if you want to explore it, see <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.

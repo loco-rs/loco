@@ -19,7 +19,7 @@ impl Post {
     pub fn published(posts: ModelQuery<Self>) -> ModelQuery<Self> {
         posts
             .filter(Post::published_at.is_not_null())
-            .order(Post::published_at.desc())
+            .order((Post::published_at.desc(), Post::id.desc()))
     }
 }
 

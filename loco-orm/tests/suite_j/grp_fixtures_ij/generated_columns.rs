@@ -164,7 +164,7 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
     if virtuals {
         assert!(
             dump.contains(".virtual_as(\"LOWER(name)\")")
-                || dump.contains(".virtual_as(\"lower(name)\")"),
+                || dump.contains(".virtual_as(\"lower((name)::text)\")"),
             "{dump}"
         );
     }

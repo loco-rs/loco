@@ -1249,6 +1249,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **redirect**`(self: &mut Self, path: &str, to: &str, status: u16) -> &mut Route` — `GET path` redirects to `to`, with each `{param}` of `to` filled from
 - `fn` **remove**`(self: &mut Self, name: &str) -> Result<Route>` — Removes the route named `name` and returns it
 - `fn` **replace**`(self: &mut Self, name: &str, handler: H) -> Result<&mut Route> where H: RouteHandler<T>` — Makes the route named `name` run `handler`, keeping its path, verbs,
+- `fn` **resolve** (needs feature `postgres` or `sqlite`)`(self: &mut Self, handler: impl Trait) -> &mut Self` — Links records of type `M` to the route of `handler`, so `ctx.routes.path_for(&post)`
 - `fn` **resource**`(self: &mut Self, resource: impl Trait)` — Draws a singular resource (see `resource!`)
 - `fn` **resources**`(self: &mut Self, resources: impl Trait)` — Draws `resources` (see `resources!`): the
 - `fn` **root**`(self: &mut Self, handler: H) -> &mut Route where H: RouteHandler<T>` — `GET /` runs `handler`, named `root`: Rails' `root to:`. Inside a
@@ -1686,7 +1687,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **draw**`(routes: &mut RouteSet)` — Draws `/_readiness`, `/_ping`, `/_health` and `/up`. The boot draws them
 - `fn` **health**`() -> Result<Response>` — Check application ping endpoint
 - `fn` **ping**`() -> Result<Response>` — Check application ping endpoint
-- `fn` **readiness**`(__arg0: State<AppContext>) -> (StatusCode, Response)` — Check the readiness of the application by sending a ping request to
+- `fn` **readiness**`(__arg0: State<AppContext>) -> (StatusCode, Response)` — Whether the database, the queue and the cache answer, those the app has
 - `fn` **up**`(__arg0: State<AppContext>) -> (StatusCode, Response)` — Rails' `/up`: 200 once the application has booted, 503 until then
 ## `controller::rate_limit`
 

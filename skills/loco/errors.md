@@ -138,20 +138,21 @@ error[E0277]: `?` couldn't convert the error to `ModelError`
     the trait `From<loco_rs::Error>` is not implemented for `ModelError`
 ```
 
-Model methods return `ModelResult<T>` or `orm::Result<T>`. `orm::Error`
-converts into both `ModelError` and `loco_rs::Error`, so `?` on any ORM call
-works. `loco_rs::Error` converts one way only: `Error: From<ModelError>`,
-never the reverse. So the moment a model method calls a *framework* helper that
-returns `loco_rs::Result` — `hash::hash_password` is the usual case — `?` stops
-working. The starter maps it:
+A model method returns `orm::Result<T>`. `ModelResult<T>` is for one that has an
+error the ORM does not: a text of your own (`ModelError::msg(..)`) or that of a
+framework helper. `orm::Error` converts into both `ModelError` and
+`loco_rs::Error`, so `?` on any ORM call works in either. `loco_rs::Error`
+converts one way only: `Error: From<ModelError>`, never the reverse. So the
+moment a model method calls a *framework* helper that returns `loco_rs::Result`
+— `hash::hash_password` is the usual case — `?` stops working. The starter maps
+it:
 
 ```rust
 let hash = loco_rs::hash::hash_password(&params.api_secret).map_err(|e| ModelError::Any(e.into()))?;
 ```
 
 **Do not over-apply that.** A method that only calls the ORM — `find`,
-`filter(..).count`, `create` — keeps `ModelResult` or `orm::Result`;
-nothing forced your hand. And a model method takes **no database argument, and
+`filter(..).count`, `create` — keeps `orm::Result`; nothing forced your hand. And a model method takes **no database argument, and
 never `&AppContext`**: its queries run on the database in scope. Reaching for
 `&ctx` to dodge a signature problem drags the queue, mailer, storage, and cache
 into the model layer to run one query.

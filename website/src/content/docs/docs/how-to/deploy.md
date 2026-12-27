@@ -46,6 +46,8 @@ On Linux with glibc 2.36 or later (Debian 12, Ubuntu 24.04), `RUSTFLAGS="-C link
 
 An app from `loco new` already has a `Dockerfile` and a `.dockerignore`. The image compiles on `rust:1.98-slim-trixie`, builds a `frontend/` on `node:22-alpine` when the app has one, and runs on `debian:trixie-slim` as a user without privileges. Its entrypoint, `bin/docker-entrypoint`, runs `db prepare`, when the app has a database or a SQL queue, before the server starts. The image also has the mail templates of `assets/`. With `loco new --kamal` there is also a `config/deploy.yml` for [Kamal](https://kamal-deploy.org).
 
+The binary uses the glibc of the image, so it is not a static one, and templates and static files are files beside it. To have them inside the binary, choose [`embedded-assets`](/docs/how-to/serve-assets#6-embed-assets-into-the-binary-with-embedded-assets).
+
 ```sh
 docker build -t myapp .
 docker run -p 5150:5150 --stop-timeout 30 --env-file .env.production myapp
@@ -271,6 +273,36 @@ database:
   uri: <%= get_env(name="DATABASE_URL") %>
   session_pooler: true # only with pool_mode = session
 ```
+
+## 9. Point the health checks at the app
+
+Every app answers these, for any `Host` and without a sign-in:
+
+| Path | Answers `200` when | Use it to |
+|---|---|---|
+| `/up` | the app has booted, as in Rails; `503` before | decide whether to restart the process, or to send traffic to a new one |
+| `/_ping`, `/_health` | the server answers at all; the same check under two names | see that the port is served |
+| `/_readiness` | the database, the queue and the cache answer, those the app has; else `503` | decide whether this instance gets traffic |
+
+`/_readiness` says which part failed and how long each took. The error itself is only in the log:
+
+```json
+{"ok":false,"checks":{"database":{"ok":false,"latency_ms":5000.2},"queue":{"ok":true,"latency_ms":0.4}}}
+```
+
+A cache of `kind: Database` has no check of its own. Do not restart a process because of `/_readiness`: a restart does not bring a database back.
+
+Give the probe a timeout of its own, such as 2 seconds (`timeoutSeconds` in Kubernetes). When every connection is in use, or the server does not answer, the check waits as long as a request does, `database.connect_timeout`, which is 5 seconds in a new app.
+
+## 10. Run one scheduler
+
+If the app has [scheduled jobs](/docs/how-to/schedule-jobs), only one process of the whole deployment may run them, or each job runs once per process. `start --all`, which the images run, starts the scheduler with the server and the worker. With more than one instance, run `start --all` in one and `start --server-and-worker` in the others:
+
+```sh
+docker run --env-file .env.production myapp start --server-and-worker
+```
+
+That replaces the image's own start, so it does not run `db prepare`.
 
 ## Verify
 

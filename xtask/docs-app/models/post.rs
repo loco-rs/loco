@@ -54,20 +54,20 @@ impl Attributes for CreatePost {
 }
 
 impl Post {
-    pub async fn create_from(params: &impl Attributes) -> ModelResult<Self> {
-        Ok(Self::new()
+    pub async fn create_from(params: &impl Attributes) -> orm::Result<Self> {
+        Self::new()
             .set(Self::title, params.title())
             .create()
-            .await?)
+            .await
     }
 
-    pub async fn draft(author: &User, title: &str, content: &str) -> ModelResult<Self> {
-        Ok(Self::new()
+    pub async fn draft(author: &User, title: &str, content: &str) -> orm::Result<Self> {
+        Self::new()
             .set(Self::user_id, author.id)
             .set(Self::title, title)
             .set(Self::content, content)
             .create()
-            .await?)
+            .await
     }
 
     /// The post, if it belongs to `user`; else the request answers 404.

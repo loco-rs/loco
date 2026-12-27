@@ -100,7 +100,7 @@ let parsed: MyType = serde_json::from_str(&raw).map_err(Error::wrap)?;
 
 Reach for `Error::string("...")` when you have a plain `&str`/message and no source error to wrap.
 
-To add a message of your own, use `.or_err("...")` from the prelude. It works on any `Result` whose error is a `std::error::Error + Send + Sync + 'static`, and on `Option`, and it keeps the original error as the `source()` of the new one:
+To add a message of your own, use `.or_err("...")` from the prelude. It works on any `Result` whose error is a `std::error::Error + Send + Sync + 'static`, and on `Option`, and it keeps the original error as the `source()` of the new one. Here `AuthUrl` is that of the `oauth2` crate, `cfg` a struct with your settings and `users` a `Vec`:
 
 ```rust
 let url = AuthUrl::new(cfg.auth_url.clone()).or_err("invalid auth URL")?;

@@ -83,6 +83,8 @@ app.assert_emails(1);                        // app.deliveries() has the message
 app.run_task("user:create", &[("email", "new@example.com"), ("password", "securepassword")]).await?;
 ```
 
+These are methods of `app` itself. `app.assert_enqueued_with::<ReportJob>(&args)` also checks the job and its arguments, and `run_task` takes the name of the task, not its type.
+
 Under `workers.mode: ForegroundBlocking`, the generated test config, a job also runs before `perform_later` returns.
 
 A job queued inside a `transaction(..)` block shows up in these assertions once the block has committed, and never when it rolls back. The transaction a test itself runs in does not count: jobs queued directly in it are there at once.

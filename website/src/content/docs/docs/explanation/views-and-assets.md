@@ -21,6 +21,19 @@ A controller never talks to Tera, or to any specific templating engine, directly
 
 For pure JSON APIs, "the view" can be as simple as a `#[derive(Serialize)]` struct shaped by hand and returned via `format::json(..)` — no template engine in the loop at all. Most real apps mix both: JSON views for an API surface, Tera views for a handful of server-rendered pages (an admin panel, a marketing page, an email-verification landing page).
 
+## Which kind of page to choose
+
+`loco new` asks once, with `--assets`:
+
+| Kind | Choose it when | What it costs |
+|---|---|---|
+| Tera (`serverside`), the default | the pages are mostly text, lists and forms; Turbo can update parts of them | no Node and no build step; a page with much state in the browser needs JavaScript of your own |
+| Inertia (`inertia`) | you want React pages but the server's routes, sign-in and validation; there are no API endpoints to write for them | Node to build the pages; they work in this app only |
+| Client side (`clientside`) | the frontend is an app of its own over a JSON API that others use too, such as a phone app | routes, sign-in state and validation messages exist twice, in the frontend and in the API |
+| `none` | the app has no pages | |
+
+If nothing decides it, take Tera: it has the fewest parts. An app may mix them. The example [`golden_blog`](https://github.com/loco-rs/loco/tree/master/examples/golden_blog) has a JSON API and one Inertia page, to show that a page and an endpoint use the same model method and the same view struct; it is not advice to choose Inertia.
+
 ## Three deployment shapes, one set of controller code
 
 ### Server-side rendering (Tera)

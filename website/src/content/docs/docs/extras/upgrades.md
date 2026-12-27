@@ -404,6 +404,9 @@ impl ActiveModelBehavior for ActiveModel {
 
 ```rust
 // after: src/models/user.rs
+use loco_rs::prelude::*;
+use serde::Deserialize;
+
 fn new_api_key() -> String {
     format!("lo-{}", Uuid::new_v4())
 }
@@ -537,8 +540,8 @@ txn.commit().await?;
 ```rust
 // after
 impl User {
-    pub async fn find_by_email(email: &str) -> ModelResult<Self> {
-        Ok(Self::find_by(Self::email.eq(email)).await.required()?)
+    pub async fn find_by_email(email: &str) -> orm::Result<Self> {
+        Self::find_by(Self::email.eq(email)).await.required()
     }
 }
 
@@ -564,8 +567,8 @@ user.into_active_model().verified(&ctx.db).await?;
 ```rust
 // after
 impl User {
-    pub async fn verified(self) -> ModelResult<Self> {
-        Ok(self.change().set(Self::email_verified_at, Some(Utc::now())).update().await?)
+    pub async fn verified(self) -> orm::Result<Self> {
+        self.change().set(Self::email_verified_at, Some(Utc::now())).update().await
     }
 }
 user.verified().await?;
@@ -575,8 +578,8 @@ user.verified().await?;
 chrono::{offset::Local, Duration};` becomes `use chrono::{Duration, Utc};`.
 
 `transaction` is in the prelude and runs on the database in scope, so a model
-method can call it too. The block may return `ModelResult`, and an error rolls it
-back. `db.begin()`, `commit()` and `rollback()` are still there, but each statement
+method can call it too. An error the block returns rolls it
+back. `ModelResult` still works; a method needs it only for an error of `ModelError`, such as `ModelError::msg(..)`. `db.begin()`, `commit()` and `rollback()` are still there, but each statement
 must then name the guard, `.update().on(&tx).await?`, or it fails.
 
 A query with a join, a sort and a sum:
@@ -759,7 +762,7 @@ async fn list(
 ```
 
 ```rust
-// after
+// after; `Page` and `PostDto` are the starter's own, from `src/dtos/`
 #[debug_handler(state = AppContext)]
 pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Page<PostDto>>> {
     let page = Post::query()
@@ -976,6 +979,22 @@ impl Hooks for App {
 
 ```rust
 // after: src/app.rs
+use std::path::Path;
+
+use loco_rs::{
+    app::{AppContext, Hooks},
+    boot::{create_app, BootResult, StartMode},
+    config::Config,
+    db,
+    environment::Environment,
+    prelude::{Jobs, RouteSet},
+    task::Tasks,
+    Result,
+};
+
+use crate::{jobs::report::Report, models::user::User, routes, tasks};
+
+pub struct App;
 impl Hooks for App {
     async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
         create_app::<Self>(mode, environment, config).await
@@ -2218,11 +2237,20 @@ source-level changes affect callers:
 Pagination results moved the flat `total_pages` / `total_items` fields into a
 `meta: PagerMeta` (which also carries `page` and `page_size`):
 
-```rust
+```rust no-syntax-check="code for Loco 1.x"
 // before
 let total = page.total_pages;
 // after
 let total = page.meta.total_pages;   // also: page.meta.page, page.meta.page_size, page.meta.total_items
+```
+
+In 2.0 the page a query answers has them flat again, and `Pager`, the envelope of the JSON answer, has them in `info`:
+
+```rust
+let page = Post::query().paginate(1, 25).await?;
+let total = page.total_pages;        // also: page.page, page.page_size, page.total_items
+let pager = Pager::from(page);
+let same = pager.info.total_pages;
 ```
 
 ### Storage: `MirrorStrategy` / `BackupStrategy` → `ReplicatedStrategy`
@@ -2459,6 +2487,9 @@ let value = app_ctx.cache.get_or_insert_with_expiry("key", Duration::from_secs(3
 **After:**
 
 ```rust
+// `cache` is `&ctx.cache`, and `app_ctx` the `AppContext` of the handler, job or task.
+use std::time::Duration;
+
 // Get a string value from cache - specify the type
 let value = cache.get::<String>("key").await?;
 

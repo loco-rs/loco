@@ -105,7 +105,9 @@ impl RouteTable {
     /// constraints and defaults on every route.
     #[must_use]
     pub fn from_routes(routes: &RouteSet) -> Self {
-        Self::new(routes.clone().into_routes())
+        let mut inner = Self::new(routes.clone().into_routes()).into_inner();
+        inner.by_type.extend(routes.linked().iter().copied());
+        Self::of(inner)
     }
 
     /// The table of `routes`, in drawing order.
@@ -380,7 +382,7 @@ impl RouteTable {
             .get(&TypeId::of::<M>())
             .ok_or_else(|| {
                 Error::Message(format!(
-                    "no route is linked to `{}`; link it with `routes.resolve::<{}>(handler)`",
+                    "no route is linked to `{}`; link it with `routes.resolve::<{}, _>(handler)`",
                     std::any::type_name::<M>(),
                     std::any::type_name::<M>()
                         .rsplit("::")
@@ -744,6 +746,22 @@ mod tests {
         );
         // PUT and PATCH at one path are not ambiguous
         assert_eq!(table.path(posts::update, 1).unwrap(), "/posts/1");
+    }
+
+    #[test]
+    fn an_app_links_a_model_to_its_route() {
+        let unlinked = table().path_for(&Post(5)).unwrap_err().to_string();
+        assert!(
+            unlinked.contains("`routes.resolve::<Post, _>(handler)`"),
+            "{unlinked}"
+        );
+        let mut routes = RouteSet::new();
+        routes.namespace("api", |api| {
+            api.get("/posts/{id}", posts::show);
+            api.resolve::<Post, _>(posts::show);
+        });
+        let table = RouteTable::from_routes(&routes.with_framework_routes());
+        assert_eq!(table.path_for(&Post(5)).unwrap(), "/api/posts/5");
     }
 
     #[test]

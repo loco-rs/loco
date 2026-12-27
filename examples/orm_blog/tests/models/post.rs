@@ -1,4 +1,4 @@
-use loco_rs::{model::ModelError, prelude::*};
+use loco_rs::prelude::*;
 use orm_blog::models::{
     comment::Comment,
     post::{slugify, CreateParams, Listing, Post, PostStatus, UpdateParams},
@@ -67,7 +67,7 @@ async fn create_draft_rolls_back_as_a_whole() {
         assert!(
             matches!(
                 res,
-                Err(ModelError::EntityAlreadyExists | ModelError::Validation(_))
+                Err(orm::Error::UniqueViolation(_) | orm::Error::Validation(_))
             ),
             "{res:?}"
         );

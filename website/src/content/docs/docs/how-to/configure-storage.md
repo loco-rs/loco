@@ -204,7 +204,7 @@ async fn download_video(State(ctx): State<AppContext>) -> Result<impl IntoRespon
 }
 ```
 
-Streaming an upload from an incoming request body (axum's `Body` stream yields `axum::Error`, so map it to `std::io::Error` first — that's the error type `BytesStream` expects):
+Streaming an upload from an incoming request body (axum's `Body` stream yields `axum::Error`, so map it to `std::io::Error` first — that's the error type `BytesStream` expects). `StreamExt` is in the `futures-util` crate, which a new app does not name: `cargo add futures-util`.
 
 ```rust
 use loco_rs::storage::stream::BytesStream;

@@ -59,8 +59,8 @@ pub async fn create(
         Ok(post) => format::render()
             .session(session.flash("notice", "Post created")?)?
             .redirect(&path(show, &post)?),
-        Err(ModelError::Validation(errors)) => format::render()
-            .session(session.flash_errors(&errors)?.flash_input(&params)?)?
+        Err(orm::Error::Validation(errors)) => format::render()
+            .session(session.flash_errors(&errors.into())?.flash_input(&params)?)?
             .redirect(&path(new, ())?),
         Err(e) => Err(e.into()),
     }
@@ -442,10 +442,15 @@ async fn go(Path(slug): Path<String>) -> Result<Response> {
 same body helpers:
 
 ```rust
-format::render()
-    .status(StatusCode::CREATED)
-    .header("x-request-id", &id)
-    .json(LinkView::new(&link))
+use crate::{models::link::Link, views::links::LinkView};
+
+async fn show(Path(id): Path<i64>) -> Result<Response> {
+    let link = Link::find(id).await?;
+    format::render()
+        .status(StatusCode::ACCEPTED)
+        .header("x-link-id", id.to_string())
+        .json(LinkView::new(&link))
+}
 ```
 
 Available on the builder: `.status()`, `.header()`, `.etag()`, `.cookies()`,
@@ -465,6 +470,9 @@ not add a websocket crate just to push HTML.
 ```rust
 use loco_rs::controller::turbo::{Broadcaster, TurboStream, TurboStreamRequest};
 
+use crate::{controllers::posts::PostParams, models::post::Post, views::posts::PostView};
+
+// `Post::create_from` is your own method on `impl Post`.
 #[debug_handler]
 async fn create(
     State(ctx): State<AppContext>,
@@ -587,7 +595,7 @@ your API contract says a conflict must be 400, say so explicitly — `?` will no
 
 ```rust
 let item = match Item::create_from(&params).await {
-    Err(ModelError::EntityAlreadyExists) => return bad_request("that name is taken"),
+    Err(orm::Error::UniqueViolation(_)) => return bad_request("that name is taken"),
     other => other?,
 };
 ```
@@ -816,6 +824,9 @@ An HTML handler should redirect back with the errors, not answer JSON. Take
 the extractor as a `Result` and flash the rejection (`auth` feature):
 
 ```rust
+use crate::{controllers::posts::{new, show, PostParams}, models::post::Post};
+
+// `Post::create_from` is your own method on `impl Post`.
 async fn create(
     session: Session,
     form: Result<Valid<Form<PostParams>>, Invalid>,
