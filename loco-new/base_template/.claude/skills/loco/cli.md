@@ -43,7 +43,7 @@ Perform DB operations
 
 ## `cargo loco db create`
 
-Create the database
+Create the database, unless it is there
 
 With `--json`: `created` (boolean)
 
