@@ -25,7 +25,7 @@
 //! `/_health`, `/_readiness`) answer whatever the host is, since a load
 //! balancer calls them by address.
 
-use std::net::IpAddr;
+use std::{fmt::Write as _, net::IpAddr};
 
 use axum::{
     extract::Request,
@@ -409,16 +409,16 @@ impl CheckHost {
                 escape(&write)
             );
             if let Some((or, any)) = or {
-                page += &format!("<p>{}</p>\n<pre>{}</pre>\n", text(or), escape(any));
+                let _ = write!(page, "<p>{}</p>\n<pre>{}</pre>\n", text(or), escape(any));
             }
-            page += &format!("<p>{end}</p>\n</body>\n</html>\n");
+            let _ = write!(page, "<p>{end}</p>\n</body>\n</html>\n");
             return (StatusCode::FORBIDDEN, Html(page)).into_response();
         }
         let mut body = format!("{title}\n{from}\n\n{intro}\n\n{write}\n");
         if let Some((or, any)) = or {
-            body += &format!("\n{or}\n\n{any}\n");
+            let _ = write!(body, "\n{or}\n\n{any}\n");
         }
-        body += &format!("\n{end}\n");
+        let _ = write!(body, "\n{end}\n");
         (StatusCode::FORBIDDEN, body).into_response()
     }
 }

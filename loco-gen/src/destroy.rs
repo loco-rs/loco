@@ -277,10 +277,7 @@ pub fn destroy(
             .iter_mut()
             .find(|(other, ..)| is_settings(file) && is_of(other, generator));
         if let Some((_, heir, touched)) = heir {
-            let (own, common): (Vec<_>, Vec<_>) = hunks
-                .iter()
-                .cloned()
-                .partition(|hunk| hunk.added.iter().any(|line| mentions(line, name)));
+            let (own, common) = own_and_common(hunks, name);
             if !common.is_empty() {
                 heir.changed
                     .entry(file.clone())
@@ -349,18 +346,7 @@ pub fn destroy(
     let types = exported_types(root, &done.deleted)?;
     done.deleted.extend(types);
 
-    for (file, content) in writes {
-        fs::write(root.join(file), content)?;
-    }
-    for file in &done.deleted {
-        fs::remove_file(root.join(file))?;
-        remove_empty_dirs(root, file);
-    }
-    for (path, record, touched) in others {
-        if touched {
-            record.write(&path)?;
-        }
-    }
+    carry_out(root, &done, writes, others)?;
     fs::remove_file(&path)?;
     remove_empty_dirs(root, &format!("{RECORDS}/record"));
     Ok(done)
@@ -493,6 +479,36 @@ fn other_records(root: &Path, path: &Path) -> Result<Vec<(PathBuf, Record, bool)
     Ok(records)
 }
 
+/// Writes and deletes what [`destroy`] has decided on, and the records that take something over.
+fn carry_out(
+    root: &Path,
+    done: &Destroyed,
+    writes: BTreeMap<String, String>,
+    others: Vec<(PathBuf, Record, bool)>,
+) -> Result<()> {
+    for (file, content) in writes {
+        fs::write(root.join(file), content)?;
+    }
+    for file in &done.deleted {
+        fs::remove_file(root.join(file))?;
+        remove_empty_dirs(root, file);
+    }
+    for (path, record, touched) in others {
+        if touched {
+            record.write(&path)?;
+        }
+    }
+    Ok(())
+}
+
+/// The hunks that name what is destroyed, and those that are for every run.
+fn own_and_common(hunks: &[Hunk], name: Option<&str>) -> (Vec<Hunk>, Vec<Hunk>) {
+    hunks
+        .iter()
+        .cloned()
+        .partition(|hunk| hunk.added.iter().any(|line| mentions(line, name)))
+}
+
 /// The files that use the view `file`, by the name a view is extended by.
 fn users_of(file: &str, files: &BTreeMap<String, String>, deleted: &[String]) -> Vec<String> {
     let Some(view) = file.strip_prefix("assets/views/") else {
@@ -502,7 +518,8 @@ fn users_of(file: &str, files: &BTreeMap<String, String>, deleted: &[String]) ->
         .iter()
         .filter(|(user, content)| {
             // Notes and tools may name a view; they do not render it.
-            let renders = !user.starts_with('.') && !user.ends_with(".md");
+            let is_note = user.rsplit_once('.').is_some_and(|(_, kind)| kind == "md");
+            let renders = !user.starts_with('.') && !is_note;
             renders && *user != file && !deleted.contains(user) && content.contains(view)
         })
         .map(|(user, _)| user.clone())

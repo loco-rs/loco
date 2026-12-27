@@ -200,7 +200,7 @@ where
     )
     .await
     .inspect(|_| {
-        super::watch::moved_named(Some(&super::watch::row_name(M::TABLE, key)), &[], false)
+        super::watch::moved_named(Some(&super::watch::row_name(M::TABLE, key)), &[], false);
     })
 }
 
