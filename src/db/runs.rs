@@ -122,7 +122,7 @@ fn missing_right(message: &str, user: &str, database: &str) -> String {
 
 /// The queue's tables are not made by a migration, and may be in a database of their own: when
 /// its user may not create them, say who that is, where, and what to grant.
-pub(crate) fn explain_queue_refusal(err: Error, config: &crate::config::Config) -> Error {
+pub fn explain_queue_refusal(err: Error, config: &crate::config::Config) -> Error {
     const REFUSED: &str = "permission denied for schema ";
     let text = err.to_string();
     let Some(at) = text.find(REFUSED) else {
@@ -345,10 +345,9 @@ impl<'a> Runs<'a> {
                 (Err(Error::Any(Box::new(error))), noted)
             }
             (Err(source), None) => {
-                let error = match self.before_the_first(&source).await {
-                    Some(failed) => Error::Any(Box::new(failed)),
-                    None => source.into(),
-                };
+                let failed = self.before_the_first(&source).await;
+                let error =
+                    failed.map_or_else(|| source.into(), |failed| Error::Any(Box::new(failed)));
                 (Err(error), Ok(()))
             }
         };
