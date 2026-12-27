@@ -1096,7 +1096,8 @@ async fn the_prompt_reads_lines_until_exit() {
 #[test]
 fn production_is_read_only_unless_told_otherwise() {
     let mode = |env, sandbox, read_only, write| {
-        console_mode(env == Environment::Production, sandbox, read_only, write)
+        let default = Mode::by_default(env == Environment::Production);
+        console_mode(default, sandbox, read_only, write)
     };
     use Environment::{Development, Production};
     assert_eq!(mode(Development, false, false, false), Mode::ReadWrite);

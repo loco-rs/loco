@@ -15,7 +15,7 @@ use crate::{config::Config, environment::Environment, Result};
 /// Why a database is taken for one of production.
 #[cfg(any(feature = "cli", test))]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Belongs {
+pub enum Belongs {
     /// It is marked so. Holds its name.
     Marked(String),
     /// It has tables and no mark, as one of Loco 1.x, and `LOCO_ENV` says production. Holds its
@@ -35,8 +35,8 @@ pub(crate) enum Belongs {
 /// # Errors
 ///
 /// When a database cannot be connected to or read.
-#[cfg(any(feature = "cli", test))]
-pub(crate) async fn production_database(config: &Config, named: bool) -> Result<Option<Belongs>> {
+#[cfg(feature = "cli")]
+pub async fn production_database(config: &Config, named: bool) -> Result<Option<Belongs>> {
     if environment_check_disabled() {
         return Ok(None);
     }
@@ -56,7 +56,7 @@ pub(crate) async fn production_database(config: &Config, named: bool) -> Result<
 #[cfg(any(feature = "cli", test))]
 async fn belongs(db: Option<Db>, uri: &str, named: bool) -> Result<Option<Belongs>> {
     let Some(db) = db else { return Ok(None) };
-    let name = DbConfig::primary(uri).database().to_string();
+    let name = DbConfig::primary(uri).database().clone();
     let found =
         match stored(&db).await? {
             Some(environment) => (environment == Environment::Production.to_string())
@@ -87,7 +87,7 @@ async fn stored(db: &Db) -> Result<Option<String>> {
 }
 
 /// The app's database on one connection; `None` when it does not exist.
-#[cfg(any(feature = "cli", test))]
+#[cfg(feature = "cli")]
 async fn open_app(config: &Config) -> Result<Option<Db>> {
     open(config.database.clone()).await
 }
@@ -145,7 +145,7 @@ pub(super) async fn refuse_production_queue(config: &Config) -> Result<()> {
 
 /// Marks the queue's own database as one of production. The migrator marks the app's, and no
 /// migration runs in this one. A database that cannot be marked is a warning.
-pub(crate) async fn mark_queue_database(config: &Config, environment: &Environment) {
+pub async fn mark_queue_database(config: &Config, environment: &Environment) {
     if *environment != Environment::Production || environment_check_disabled() {
         return;
     }

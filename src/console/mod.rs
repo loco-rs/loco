@@ -202,14 +202,13 @@ fn eval_error(e: &EvalAltResult, mode: Mode) -> CliError {
     CliError::new("eval_failed", message)
 }
 
-/// The mode the flags select: read-only in production unless told otherwise.
-pub fn console_mode(production: bool, sandbox: bool, read_only: bool, write: bool) -> Mode {
+/// The mode the flags select; without one, `default`.
+pub const fn console_mode(default: Mode, sandbox: bool, read_only: bool, write: bool) -> Mode {
     match (sandbox, read_only, write) {
         (true, ..) => Mode::Sandbox,
         (_, true, _) => Mode::ReadOnly,
         (.., true) => Mode::ReadWrite,
-        _ if production => Mode::ReadOnly,
-        _ => Mode::ReadWrite,
+        _ => default,
     }
 }
 

@@ -1044,7 +1044,7 @@ pub(crate) fn is_unprepared(hooks: AnyApp, db: &Db) -> BoxFuture<'_, bool> {
 }
 
 /// Whether `message` is a database's error about a table it does not have.
-#[cfg(feature = "cli")]
+#[cfg(any(feature = "cli", test))]
 pub(crate) fn names_missing_table(message: &str) -> bool {
     message.contains("no such table")
         || (message.contains("relation \"") && message.contains("does not exist"))

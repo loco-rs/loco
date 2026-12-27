@@ -38,6 +38,17 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// The mode of a command without a flag: read-only on production.
+    pub const fn by_default(production: bool) -> Self {
+        if production {
+            Self::ReadOnly
+        } else {
+            Self::ReadWrite
+        }
+    }
+}
+
+impl Mode {
     /// How the database is protected; `None` when it is not.
     pub(crate) const fn protection(self) -> Option<Protection> {
         match self {

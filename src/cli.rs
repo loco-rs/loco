@@ -1758,15 +1758,16 @@ const fn code_to_run(_command: &Commands) -> Result<Option<String>, CliError> {
 /// What `command` may change through the console's models and SQL.
 #[cfg(all(loco_db, feature = "console"))]
 fn console_mode(command: &Commands, production: bool) -> crate::console::Mode {
+    let default = crate::console::Mode::by_default(production);
     match command {
         Commands::Console {
             sandbox,
             read_only,
             write,
             ..
-        } => crate::console::console_mode(production, *sandbox, *read_only, *write),
+        } => crate::console::console_mode(default, *sandbox, *read_only, *write),
         Commands::Eval { write, .. } => {
-            crate::console::console_mode(production, false, !write, *write)
+            crate::console::console_mode(default, false, !write, *write)
         }
         _ => crate::console::Mode::ReadWrite,
     }
