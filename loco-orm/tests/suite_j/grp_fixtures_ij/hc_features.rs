@@ -436,7 +436,7 @@ async fn guide_set_ids(db: &Db) -> Result<()> {
     assert!(statements[2].contains(r#"WHERE "hcf_posts"."author_id" = ?"#));
     assert_eq!(
         statements[3],
-        r#"UPDATE "hcf_posts" SET "author_id" = ? WHERE "hcf_posts"."id" = ?"#
+        r#"UPDATE "hcf_posts" SET "author_id" = ? WHERE "hcf_posts"."author_id" = ? AND "hcf_posts"."id" = ?"#
     );
     Ok(())
 }
