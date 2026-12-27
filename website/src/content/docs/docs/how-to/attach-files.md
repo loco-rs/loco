@@ -5,7 +5,7 @@ sidebar:
   order: 29
 ---
 
-Goal: give a record an avatar or photos, without path columns or upload code of your own. Files go to [`ctx.storage`](/docs/how-to/configure-storage).
+Goal: give a record an avatar or photos, without path columns or upload code of your own. Files go to [`ctx.storage`](/docs/how-to/configure-storage); without a `storage:` block in the config every upload fails.
 
 ## 1. Set up once
 
@@ -62,7 +62,7 @@ for photo in user.photos().blobs().await? {
 user.avatar().purge().await?;
 ```
 
-A URL is signed and does not expire: whoever has it can read the file. `destroy` purges a record's attachments; `delete` and `delete_all` run no callbacks, so they purge nothing.
+A URL is signed and does not expire: whoever has it and may reach the route can read the file. The generator draws the route outside `allow_unauthenticated`, so in a new app with sign-in a visitor who is not signed in gets `401`. For files anyone with the URL may read, move `loco_rs::attachments::routes(routes)` into an `allow_unauthenticated` block. `destroy` purges a record's attachments; `delete` and `delete_all` run no callbacks, so they purge nothing.
 
 ## 5. Upload from the browser
 

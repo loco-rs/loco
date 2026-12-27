@@ -52,7 +52,7 @@ The syntax is [Rhai](https://rhai.rs): close to Rust, but not compiled. There is
 | `Post::create(#{title: "Hello"})`, `post.update(#{title: "Bye"})`, `post.destroy()` | writes, with validations and callbacks |
 | `post.delete()` | deletes the row without callbacks |
 | `sql("SELECT 1 AS one")` | rows as maps, or the number of rows a write changed |
-| `app.get(path)`, `app.post(path, #{title: "x"})` | a request to the app in this process: `.status`, `.headers`, `.body`, `.json()`. Cookies are kept between requests |
+| `app.get(path)`, `app.post(path, #{title: "x"})` | a request to the app in this process: `.status`, `.headers`, `.body`, `.json()`. Cookies are kept between requests. The `Host` header is the first of `server.hosts`; name another with `app.get(path, #{host: "app.example.com"})` |
 | `reload()` | rebuild the app and start again. History is kept, variables are not |
 | `exit` | leave |
 

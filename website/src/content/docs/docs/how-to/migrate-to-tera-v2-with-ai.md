@@ -5,10 +5,8 @@ description: Where an AI converting Tera 1 templates to Tera 2 goes wrong — nu
 
 This document highlights the key considerations when migrating from Tera v1 to Tera v2 using AI tools.
 
-A strong AI should get you at least 90% of the way there without any fuss, especially if you do not use Tera v1 macros.
-
-However, the devil is in the details.  Subtle issues exist such that a converted template may
-compile and run successfully, but still contain errors that may or may not surface during runtime.
+Subtle issues exist such that a converted template may load successfully, but still contain errors
+that only surface when it is rendered.
 
 
 ## Null Handling
@@ -19,7 +17,7 @@ If `text` is not in the context at all, or is a field its parent does not have, 
 
 The solution is to convert access to anything that may be missing to `expr or ""` which renders fine.
 
-AI is good in doing this modification and is usually quite thorough.
+This covers the last step of a path only. `post.author.name or ""` is still an error when `post` has no `author`: write `post.author?.name or ""`, see [below](#coalescing-operators).
 
 
 ## Detecting Types
@@ -27,8 +25,6 @@ AI is good in doing this modification and is usually quite thorough.
 In Tera v2, there are now `is array`, `is string` etc.
 
 You no longer have to use `is iterable` and not knowing whether a value is a string or an array etc.
-
-AI should be good in doing this modification.
 
 
 ## Patterns Need `pat=`
@@ -39,16 +35,12 @@ Tera v1: `is containing("hello")`
 
 Tera v2: `is containing(pat="hello")`
 
-AI is very good in catching these.
-
 
 ## Filters and Maps
 
 In Tera v2, you can do `[item.key for item in collection if item.value != ""]`.
 
-So Tera v1's `map` and `filter` filters are no longer needed.
-
-AI can rewrite these expressions.
+Tera v1's `map` and `filter` filters are gone: rewrite them as such an expression.
 
 
 ## Default Filter
@@ -56,8 +48,6 @@ AI can rewrite these expressions.
 In Tera v2, `result | default(value=42)` is no longer necessary.
 
 Replace with `result or 42` which is much cleaner and detects if `result` is truthy or falsy.
-
-AI is good in doing this modification.
 
 There is one catch: if `result` is falsy, it will be replaced with the default after the `or`.
 
@@ -70,7 +60,7 @@ Many built-in filters from Tera v1 no longer load by default.
 
 The `json_encode` filter is one of them. A map renders as something close to JSON, but not always valid JSON (a `null` in it renders as nothing), so in a Loco app use Loco's `to_json` filter: `{{ settings | to_json }}`.
 
-Other old filters are in the `tera-contrib` crate.  This crate must be added to `Cargo.toml` to use them.
+Other old filters, such as `date` and `slugify`, are in the `tera-contrib` crate, each behind a Cargo feature. Add the crate to `Cargo.toml` and register the filter in `TeraView::build_with_post_process`.
 
 
 ## Coalescing Operators
@@ -81,7 +71,7 @@ Use them with `or`: `foo?.bar?.baz or "N/A"`.
 
 You no longer need: `{% if not foo or not foo.bar or not foo.bar.baz %}N/A{% else %}{{ foo.bar.baz }}{% endif %}`
 
-AI is quite good in replace these expressions to use the coalescing operators if given clear instructions.
+Tell the AI to replace such conditions with the coalescing operators.
 
 
 ## String Comparisons
@@ -90,16 +80,12 @@ Tera v2 now has built-in string comparisons, such as `>=`, `<` etc.
 
 Your own custom filters in Tera v1 are no longer necessary.
 
-If you have them, ask AI to convert them into the standard operators, which it'll do just fine.
+If you have them, ask AI to convert them into the standard operators.
 
 
 ## Macros -> Components
 
-It is surprisingly easy to use AI to convert Tera v1 macros to Tera v2 components.
-
-Simply ask AI to do that, and it'd successfully convert most of them automatically.
-
-Ask the AI to eliminate all `import` statements which are also no longer needed.
+Tera v2 has no macros: `{% macro .. %}` and `{% import .. %}` are errors. Ask the AI to convert the macros to components, and to remove all `import` statements.
 
 
 ## Use Components as Values
@@ -117,12 +103,12 @@ Previously, macros are scoped to the individual template file.
 
 In Tera v2, components are globally-scoped.
 
-Therefore, you can now use one text name to rendre a component, instead of the file:macro
-pair you needed in Tera v1.  The template file name no longe needs to be kept.
+Therefore, you can now use one name to render a component, instead of the file:macro
+pair you needed in Tera v1.  The template file name no longer needs to be kept.
 
 Suggested naming is to namespace the components, such as `foo.bar.baz`.
 
-AI can easily do the renaming, or it can be done via a global search-and-replace.
+The AI can do the renaming, or it can be done via a global search-and-replace.
 
 
 ### Varargs
@@ -134,7 +120,7 @@ Extra, unrecognized arguments will cause an error.
 The solution is to put `...rest` at the end of the arguments list, and Tera v2 will put
 all unrecognized arguments into that variable (commonly named `rest`) which is a map.
 
-AI is good at doing this.  You can also ask AI to only put `...rest` in components
+You can ask AI to only put `...rest` in components
 where it detects additional arguments.
 
 
@@ -151,8 +137,6 @@ There is no _union_ typing, so it is either `any` (type omitted) or a fixed type
 
 Notice that an argument without a default is _mandatory_, typed or not.
 
-AI is mostly OK in putting in these types.
-
 
 ### Default arguments
 
@@ -166,13 +150,13 @@ will no longer accept anything other than a `bool`.
 The only default that does not bind a type is `none`: `option = none` leaves the argument open to any value.
 
 
-### Rending components
+### Rendering components
 
-You render a Tera v2 component this way: `<component arg1=... arg2=... />`.
+You render a Tera v2 component this way: `{{ <component arg1=... arg2=... /> }}`. Without the `{{ }}` around it, the tag is plain text and goes to the browser as it is, with no error.
 
 However, a gotcha is that all argument values, other than strings, _MUST BE WRAPPED_ in `{...}`.
 
-For example: `<component arg1="hello" arg2={42} arg3={ {"a":1, "b":2} } arg4={"hello" | caps} />`
+For example: `{{ <component arg1="hello" arg2={42} arg3={ {"a":1, "b":2} } arg4={"hello" | upper} /> }}`
 
 Notice that `arg1`'s value does not need to be wrapped in `{...}` because it is a string.
 
@@ -183,8 +167,7 @@ be `{{ ... }}` interpolations.  So `{ { map } }` for maps.
 
 `arg4` looks like a string, but it is actually an expression with a filter, so it must also be wrapped.
 
-AI is good at doing the right thing, if you specify these rules clearly.  It might be best to start off
-by wrapping everything, including strings, e.g. `arg={"hello"}`.  Then as the AI to do a second pass
-to simplify wrapped literal strings.
+Give the AI these rules. It may be best to start off by wrapping everything, including strings, e.g. `arg={"hello"}`,
+and then to ask for a second pass that simplifies wrapped literal strings.
 
-Also, my AI occaionally screws up the `/>` parts, so beware.
+Check that every component call ends in `/>`.
