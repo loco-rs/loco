@@ -1358,7 +1358,7 @@ This is the state of crates.io in December 2026:
 | `rhai-loco` | loco-rs 1.1 | none built in for Tera scripts |
 | `dynamic-config-loco`, `memdet-loco` | loco-rs 1.x | none built in |
 | `fhir-loco`, `openehr-loco` | loco-rs 1.x | none built in |
-| `opensearch-client`, `rustbasic-passport` | loco-rs 0.16, only for their optional Loco support | use them without it |
+| `opensearch-client`, `rustbasic-passport` | loco-rs 1.4 or older, only for their optional Loco support | use them without it |
 | `loco_ransack`, `reefadmin`, `rust_llm_loco` | SeaORM entities | none built in |
 
 A crate that depends on neither `loco-rs` nor SeaORM (`loco_rqrcode`,
