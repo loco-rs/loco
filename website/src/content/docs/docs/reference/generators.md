@@ -115,7 +115,9 @@ A generator checks every name before it writes anything, and says what to write 
 - a field given twice, `id`, or a field called like a method of every model, such as `count`;
 - a model or a table the app already has: change it with `generate migration Add<Column>To<Table>`;
 - `references` to a table no model or migration has;
-- an `array` column in an app whose development database is SQLite.
+- an `array` column in an app whose development database is SQLite;
+- a controller or scaffold whose routes `src/routes.rs` already draws, a mailer the app already has, and a join table that exists, in either order;
+- a model whose `Create<Table>` migration is there but lacks one of the columns you named.
 
 An action is written in snake case: `aboutUs` becomes `about_us`.
 
@@ -128,7 +130,9 @@ cargo loco destroy scaffold post
 
 `destroy` deletes the files `generate` wrote and takes out the lines it added to other files: `mod` lines, routes, the migration's entry, the `#[has_many]` on another model. It reads what to undo from `.loco/generated/`, where `generate` records it; commit that directory.
 
-A file several runs share, such as `src/jobs/mod.rs` or the mailer layouts in `assets/views/layouts/`, stays until the last run that needs it is undone.
+A file several runs share, such as `src/jobs/mod.rs` or the mailer layouts in `assets/views/layouts/`, stays until the last run that needs it is undone. So do the feature in `Cargo.toml` and the settings in `config/` that the first mailer or notifier turned on. The first `oauth` provider can only be undone after the others, because they use its controller.
+
+With the views of a scaffold go the TypeScript files `cargo test` exported from them to `frontend/src/bindings/`.
 
 It stops, and changes nothing, when one of the files was edited since. `--force` deletes it anyway. It also stops, with `--force` too, when the database has applied the migration: roll it back first (`cargo loco db rollback`), because once its file is gone the migrator cannot.
 
