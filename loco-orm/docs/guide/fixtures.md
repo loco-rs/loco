@@ -113,6 +113,13 @@ PostgreSQL enum too: with `#[db_enum(native = "..")]` in the model, and with not
 column of any PostgreSQL type (`inet`, a range, an `interval`, `money`, a domain, an array of an
 enum), in the form PostgreSQL reads.
 
+A folder takes the type of a key from the schema: a `uuid` column, which a migration makes `char(36)` on
+SQLite, gets `identify_uuid(label)`, a text the digits of `identify(label)`. `author: ann` follows the foreign key of
+`author_id`; a text column without one takes the type of the table `authors`, or of the table of the type in
+`ann (User)`. A list of labels (`tags: [rust, orm]`) goes into the one table that has a foreign key to this
+table and one to `tags`. What the schema does not decide is an error that says which column to write: a
+`varchar(36)` key on SQLite, a key of another type, two such join tables.
+
 A `_fixture:` block is read like Rails': `ignore: [template]` drops those labels, and
 `model_class:` must name the model passed to `table` (the type, not the file, picks the
 model). `table_file::<Ticket>("fixtures/blog/tickets.yml")` reads a file from any
