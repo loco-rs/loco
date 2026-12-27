@@ -1511,7 +1511,8 @@ impl SelectAst {
     /// hold a row twice.
     pub(crate) fn counted_once(&self) -> Option<EagerParent> {
         let own_source = self.from.is_some() || self.from_raw.is_some();
-        self.repeated().or(self.eager_parent.filter(|_| own_source))
+        self.repeated()
+            .or_else(|| self.eager_parent.filter(|_| own_source))
     }
 
     /// Put `COUNT(<last column>)` of this select's rows in place of the select (Rails
