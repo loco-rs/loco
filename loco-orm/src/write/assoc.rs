@@ -4538,6 +4538,8 @@ pub struct Collection<R: Relation> {
     owned: Option<Query<R::Target>>,
     /// Shapes built through `build` and not saved yet: Rails' new records in the target.
     built: Vec<Built<R::Target>>,
+    /// The owner of what is built, a [`Bind::Held`]; `None` over more than one link.
+    owner: Option<Bind>,
     /// Whether the owner is strict-loading.
     strict: bool,
 }
@@ -4566,6 +4568,7 @@ where
             followed: 0,
             owned: query,
             built: Vec::new(),
+            owner: (R::hops().len() == 1).then(|| super::owner_bind(owner)),
             strict,
         }
     }
@@ -4884,7 +4887,9 @@ where
         }
         let values = with_scope_defaults::<R>(values);
         run_after_build::<R::Target>(&values);
-        self.built.push(Built::new(values));
+        let mut built = Built::new(values);
+        built.owner.clone_from(&self.owner);
+        self.built.push(built);
         self.built.last().expect("just pushed") // reason: the line above pushed one
     }
 
