@@ -189,7 +189,7 @@ async fn open_file(
 }
 
 /// Creates the folder of the database file `path`, as Rails does.
-pub(crate) fn create_folder_of(path: &std::path::Path) -> Result<()> {
+fn create_folder_of(path: &std::path::Path) -> Result<()> {
     let Some(folder) = path.parent().filter(|p| !p.as_os_str().is_empty()) else {
         return Ok(());
     };

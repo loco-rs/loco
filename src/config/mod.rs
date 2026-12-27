@@ -536,13 +536,16 @@ impl Config {
 #[cfg(feature = "cli")]
 fn top_level_block(yaml: &str, key: &str) -> String {
     let starts = |line: &str| line.starts_with(|c: char| !c.is_whitespace() && c != '#');
-    let mut lines = yaml.lines().skip_while(|line| {
-        line.strip_prefix(key)
-            .is_none_or(|rest| !rest.trim_start().starts_with(':'))
-    });
-    let first: Vec<&str> = lines.next().into_iter().collect();
-    let rest = lines.take_while(|line| !starts(line));
-    let block: Vec<&str> = first.into_iter().chain(rest).collect();
+    let block: Vec<&str> = yaml
+        .lines()
+        .skip_while(|line| {
+            line.strip_prefix(key)
+                .is_none_or(|rest| !rest.trim_start().starts_with(':'))
+        })
+        .enumerate()
+        .take_while(|(at, line)| *at == 0 || !starts(line))
+        .map(|(_, line)| line)
+        .collect();
     block.join("\n")
 }
 
