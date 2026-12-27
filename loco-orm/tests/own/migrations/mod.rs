@@ -20,6 +20,7 @@ mod calls;
 mod compat;
 mod conditional;
 mod data;
+mod dumps;
 mod imported;
 mod keys;
 mod ledger;
