@@ -233,6 +233,8 @@ pub struct IndexDef {
     pub named: bool,
     /// Removing what an add made: of several indexes on the columns, the one of this name.
     pub made: bool,
+    /// Removing with its column, which takes every index on it: none, or several of other names, is no error.
+    pub with_column: bool,
 }
 
 /// What a foreign key to remove or validate was given beside its tables and columns: the key

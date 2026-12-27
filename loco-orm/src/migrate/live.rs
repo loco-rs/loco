@@ -290,6 +290,7 @@ pub(super) fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> IndexDe
         undo: false,
         named: false,
         made: false,
+        with_column: false,
     }
 }
 

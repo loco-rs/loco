@@ -352,6 +352,7 @@ pub(super) fn find_index(
         _ if wanted.made && found.iter().any(|n| indexes[*n].name == wanted.name) => {
             Ok(indexes.iter().position(|i| i.name == wanted.name))
         }
+        [at, ..] if wanted.with_column => Ok(Some(at)),
         _ => Err(found.iter().map(|n| indexes[*n].name.clone()).collect()),
     }
 }
@@ -1320,7 +1321,7 @@ impl Catalog {
                         ..index.clone()
                     }))),
                     Ok(None) => missing(
-                        index.if_exists,
+                        index.if_exists || index.with_column,
                         format!(
                             "No indexes found on {} with the options provided.",
                             index.table

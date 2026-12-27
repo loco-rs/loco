@@ -259,3 +259,93 @@ async fn a_reference_takes_the_options_of_its_index_and_key() {
         assert_eq!(index_names(&db, "notes").await, ["by_author", "by_subject"]);
     }
 }
+
+/// As in Rails, the column takes its indexes along: one that is missing, has another name or stands
+/// beside a second one stops no removal. The way back makes the reference as it is given.
+#[tokio::test]
+async fn a_reference_is_removed_whatever_its_index() {
+    let removals: [(&str, fn(&mut Schema)); 8] = [
+        ("remove_reference", |s| {
+            s.remove_reference("tickets", "order_id", "orders");
+        }),
+        ("if_exists", |s| {
+            s.remove_reference("tickets", "order_id", "orders")
+                .if_exists();
+        }),
+        ("with a key", |s| {
+            s.remove_reference("tickets", "order_id", "orders")
+                .foreign_key(true);
+        }),
+        ("index_with", |s| {
+            s.remove_reference("tickets", "order_id", "orders")
+                .index_with(|i| {
+                    i.name("by_order");
+                });
+        }),
+        ("change_table", |s| {
+            s.change_table("tickets", |t| {
+                t.remove_reference("order_id", "orders");
+            });
+        }),
+        ("after a statement", |s| {
+            s.execute_with_down("DROP INDEX IF EXISTS one", "SELECT 1");
+            s.remove_reference("tickets", "order_id", "orders");
+        }),
+        ("remove_morph", |s| {
+            s.remove_morph("tickets", "order", |_| {})
+        }),
+        ("remove_column_with", |s| {
+            s.remove_column_with("tickets", "order_id", |c| {
+                c.bigint().index();
+            });
+        }),
+    ];
+    let indexes: [&[&str]; 4] = [
+        &[],
+        &["CREATE INDEX idx_tickets_order ON tickets (order_id)"],
+        &[
+            "CREATE INDEX one ON tickets (order_id)",
+            "CREATE INDEX two ON tickets (order_id)",
+        ],
+        &["CREATE INDEX wide ON tickets (order_type, order_id, title)"],
+    ];
+    for db in dbs("own_ref_any_index").await {
+        for (what, remove) in removals {
+            for made in indexes {
+                let at = format!("{:?} {what} {made:?}", db.dialect());
+                run(&db, "DROP TABLE IF EXISTS tickets").await;
+                run(&db, "DROP TABLE IF EXISTS orders").await;
+                run(&db, "CREATE TABLE orders (id bigint PRIMARY KEY)").await;
+                run(
+                    &db,
+                    "CREATE TABLE tickets (id bigint PRIMARY KEY, title text, order_type varchar, \
+                     order_id bigint REFERENCES orders (id))",
+                )
+                .await;
+                for sql in made {
+                    run(&db, sql).await;
+                }
+                if let Err(error) = up(&db, 1, remove).await {
+                    panic!("{at}: {error}");
+                }
+                let has = db.schema().column_exists("tickets", "order_id").await;
+                assert!(!has.unwrap(), "{at}");
+                for index in db.schema().indexes("tickets").await.unwrap() {
+                    assert!(!index.columns.contains(&"order_id".to_owned()), "{at}");
+                }
+                if let Err(error) = down(&db, 1, remove).await {
+                    panic!("{at}, back: {error}");
+                }
+                let has = db.schema().column_exists("tickets", "order_id").await;
+                assert!(has.unwrap(), "{at}");
+                let back = db.schema().indexes("tickets").await.unwrap();
+                let whole = back
+                    .iter()
+                    .any(|i| i.columns.contains(&"order_id".to_owned()));
+                // `if_exists` gives back what it took.
+                assert!(whole || what == "if_exists", "{at}: {back:?}");
+                run(&db, "DELETE FROM schema_migrations").await;
+            }
+        }
+    }
+}
