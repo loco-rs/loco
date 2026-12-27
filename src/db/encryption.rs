@@ -82,6 +82,7 @@ fn config(primary: OneOrMany, deterministic: OneOrMany, salt: String) -> Encrypt
         deterministic_key: deterministic,
         key_derivation_salt: salt,
         support_unencrypted_data: false,
+        extend_queries: false,
         compress: true,
         hash_digest_class: loco_orm::crypto::Digest::Sha256,
     }

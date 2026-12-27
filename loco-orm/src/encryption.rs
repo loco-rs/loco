@@ -93,6 +93,10 @@ pub struct EncryptionConfig {
     /// Read a column that holds plain text (a column encrypted after the fact).
     #[serde(default)]
     pub support_unencrypted_data: bool,
+    /// `eq` and `in_list` on a deterministic column match every form the value may be stored as: the current
+    /// ciphertext, that of each previous scheme, and the clear text when supported (`config.extend_queries`).
+    #[serde(default)]
+    pub extend_queries: bool,
     /// Compress payloads over 140 bytes (`config.compress`).
     #[serde(default = "default_true")]
     pub compress: bool,
@@ -110,6 +114,7 @@ impl std::fmt::Debug for EncryptionConfig {
             .field("primary_key", &self.primary_key)
             .field("deterministic_key", &self.deterministic_key)
             .field("support_unencrypted_data", &self.support_unencrypted_data)
+            .field("extend_queries", &self.extend_queries)
             .field("compress", &self.compress)
             .field("hash_digest_class", &self.hash_digest_class)
             .finish_non_exhaustive()
@@ -125,6 +130,7 @@ pub struct Encryptor {
     primary: Arc<dyn KeyProvider>,
     deterministic: Arc<dyn KeyProvider>,
     support_unencrypted: bool,
+    extend_queries: bool,
     content: ContentEncryptor<Zlib>,
     /// A content encryptor with another compressor ([`Encryptor::with_compressor`]).
     custom: Option<Arc<dyn ContentCodec + Send + Sync>>,
@@ -160,7 +166,16 @@ impl Encryptor {
             DeterministicKeyProvider::with_digest(&deterministic, salt, config.hash_digest_class)?,
             config.support_unencrypted_data,
             config.compress,
-        ))
+        )
+        .extend_queries(config.extend_queries))
+    }
+
+    /// Whether a query matches every stored form of a deterministic value
+    /// ([`EncryptionConfig::extend_queries`]).
+    #[must_use]
+    pub const fn extend_queries(mut self, extend: bool) -> Self {
+        self.extend_queries = extend;
+        self
     }
 
     /// Build from key providers (envelope encryption, a KMS-backed provider, ...).
@@ -174,6 +189,7 @@ impl Encryptor {
             primary: Arc::new(primary),
             deterministic: Arc::new(deterministic),
             support_unencrypted,
+            extend_queries: false,
             content: ContentEncryptor::new(compress),
             custom: None,
         }
@@ -904,15 +920,21 @@ impl<S: Scheme> SqlType for Encrypted<S> {
         open: |stored| Self::decrypt_text(stored).ok(),
         stored_forms: |plain| Self::stored_forms(plain),
         unique_forms: |plain| Self::unique_forms(plain),
+        extends_queries: || S::encryptor().extend_queries,
+        sealed: |stored| Encrypted::<S>::encrypted(stored),
     });
     fn to_bind(&self) -> Bind {
         if let Some(text) = &self.2 {
             return Bind::Text(text.clone());
         }
-        if AS_PERSISTED.get()
-            && let Some(text) = self.persisted()
-        {
-            return Bind::Text(text.to_owned());
+        match READING.get() {
+            Reading::Persisted => {
+                if let Some(text) = self.persisted() {
+                    return Bind::Text(text.to_owned());
+                }
+            }
+            Reading::Raw => return Bind::Text(self.3.as_deref().unwrap_or(&self.0).to_owned()),
+            Reading::ForWrite => {}
         }
         match Self::ciphertext_for(&self.0) {
             Ok(text) => Bind::Text(text),
@@ -973,9 +995,40 @@ impl<S: Scheme> crate::expr::Given<Encrypted<S>> for String {
     }
 }
 
+/// What an [`Encrypted`] value answers as its bind.
+#[derive(Clone, Copy)]
+enum Reading {
+    /// The text a write stores.
+    ForWrite,
+    /// [`EncryptedRecord::ciphertext_for`]: an unchanged value answers the ciphertext it was read from.
+    Persisted,
+    /// [`EncryptedRecord::encrypted_attribute`]: the text the value was read from, clear or not; its own when it was assigned.
+    Raw,
+}
+
 thread_local! {
-    /// [`EncryptedRecord::ciphertext_for`] is reading a column: an unchanged value answers the text it was read from.
-    static AS_PERSISTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static READING: std::cell::Cell<Reading> = const { std::cell::Cell::new(Reading::ForWrite) };
+}
+
+/// The text of the encrypted column `name` of `record`, read as `reading` says.
+fn text_of_column<M: crate::model::Keyed>(
+    record: &M,
+    name: &str,
+    reading: Reading,
+) -> Option<String> {
+    struct Reset(Reading);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            READING.set(self.0);
+        }
+    }
+    let encrypted = |c: &&crate::model::ColumnInfo| c.name == name && c.encryption.is_some();
+    let column = M::COLUMNS.iter().find(encrypted)?;
+    let _reset = Reset(READING.replace(reading));
+    match crate::model::bind_of(record, column.name)? {
+        Bind::Text(text) => Some(text),
+        _ => None,
+    }
 }
 
 // ---- record-level API (Rails `encrypt` / `decrypt` / `ciphertext_for` on a record) --------------
@@ -987,20 +1040,21 @@ pub trait EncryptedRecord: crate::model::Keyed + crate::model::Writable {
     /// else that of the value now. `None` when the column is not encrypted or holds NULL.
     #[must_use]
     fn ciphertext_for(&self, attribute: &str) -> Option<String> {
-        struct Reset(bool);
-        impl Drop for Reset {
-            fn drop(&mut self) {
-                AS_PERSISTED.set(self.0);
-            }
-        }
-        let column = Self::COLUMNS
-            .iter()
-            .find(|c| c.name == attribute && c.encryption.is_some())?;
-        let _reset = Reset(AS_PERSISTED.replace(true));
-        match crate::model::bind_of(self, column.name)? {
-            Bind::Text(text) => Some(text),
-            _ => None,
-        }
+        text_of_column(self, attribute, Reading::Persisted)
+    }
+
+    /// Whether `attribute`, a column or an alias, is encrypted and the row holds it as ciphertext (Rails
+    /// `encrypted_attribute?`): `false` for clear text read under `support_unencrypted_data` and for a value
+    /// assigned since. An `EncryptedSerialized` value does not keep the text it was read from and answers `true`.
+    #[must_use]
+    fn encrypted_attribute(&self, attribute: &str) -> bool {
+        let alias = Self::ALIASES.iter().find(|(alias, _)| *alias == attribute);
+        let name = alias.map_or(attribute, |(_, name)| *name);
+        let column = Self::COLUMNS.iter().find(|c| c.name == name);
+        column.and_then(|c| c.encryption).is_some_and(|encryption| {
+            let stored = text_of_column(self, name, Reading::Raw);
+            stored.is_some_and(|text| (encryption.sealed)(&text))
+        })
     }
 
     /// Rewrite every encrypted column of this row as ciphertext, without callbacks or validation
@@ -1294,10 +1348,18 @@ where
         open: |stored| Encrypted::<S>::decrypt_text(stored).ok(),
         stored_forms: |plain| Encrypted::<S>::stored_forms(plain),
         unique_forms: |plain| Encrypted::<S>::unique_forms(plain),
+        extends_queries: || S::encryptor().extend_queries,
+        sealed: |stored| Encrypted::<S>::encrypted(stored),
     });
     fn to_bind(&self) -> Bind {
         match crate::json_document::text_of(&self.0) {
-            Ok(json) => Encrypted::<S>::new(json).to_bind(),
+            Ok(json) => {
+                let mut value = Encrypted::<S>::new(json);
+                if matches!(READING.get(), Reading::Raw) {
+                    value.2 = Encrypted::<S>::ciphertext_for(&value.0).ok();
+                }
+                value.to_bind()
+            }
             Err(message) => Bind::Unencodable(message),
         }
     }

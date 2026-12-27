@@ -1079,3 +1079,60 @@ both!(
     string_attribute_name_errors_and_plain_columns,
     string_attribute_name_errors
 );
+
+// ---- extend_queries ------------------------------------------------------------------------
+
+static EXTENDING: OnceLock<Encryptor> = OnceLock::new();
+pub struct Extending;
+impl Scheme for Extending {
+    const DETERMINISTIC: bool = true;
+    fn previous() -> &'static [Previous] {
+        &[Previous {
+            encryptor: strict_12345,
+            deterministic: true,
+            downcase: false,
+        }]
+    }
+    fn encryptor() -> &'static Encryptor {
+        EXTENDING.get_or_init(|| build(true, "d").extend_queries(true))
+    }
+}
+#[model(table_name = "er_queries_books")]
+pub struct ExtendingBook {
+    pub id: Id<ExtendingBook>,
+    pub name: Option<Encrypted<Extending>>,
+}
+
+/// `eq` and `in_list` find every stored form, `ne` does not, and a created row takes the value of the condition.
+async fn extending(db: &Db) {
+    let old = strict_12345().encrypt("Dune", true).unwrap();
+    for stored in ["Dune", &old, "Emma"] {
+        unencrypted_book(db, stored).await;
+    }
+    let found = async |cond| ExtendingBook::filter(cond).count().on(db).await.unwrap();
+    assert_eq!(found(ExtendingBook::name.eq("Dune")).await, 2);
+    assert_eq!(found(ExtendingBook::name.in_list(["Dune"])).await, 2);
+    assert_eq!(
+        found(ExtendingBook::name.in_list(["Dune", "Emma"])).await,
+        3
+    );
+    assert_eq!(found(ExtendingBook::name.ne("Dune")).await, 3);
+
+    let two = ExtendingBook::filter(ExtendingBook::name.in_list(["Dune", "Emma"]));
+    assert!(two.scope_for_create().is_empty());
+    for _ in 0..2 {
+        let query = ExtendingBook::filter(ExtendingBook::name.eq("Solaris"));
+        let (book, _) = query
+            .first_or_create(ExtendingBook::new())
+            .on(db)
+            .await
+            .unwrap();
+        assert_eq!(book.name.as_ref().unwrap().0, "Solaris");
+        assert!(book.encrypted_attribute("name"));
+        assert!(!book.encrypted_attribute("id"));
+    }
+    assert_eq!(found(ExtendingBook::name.eq("Solaris")).await, 1);
+    let clear = ExtendingBook::first().on(db).await.unwrap().unwrap();
+    assert!(!clear.encrypted_attribute("name"));
+}
+both!(extended_queries_match_every_stored_form, extending);

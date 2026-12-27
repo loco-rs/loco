@@ -450,6 +450,7 @@ An `Option<Encrypted<S>>` field is an encrypted column (Rails `encrypts`). The m
 Person::encrypted_attributes();                 // ["email", "note"]
 Person::deterministic_encrypted_attributes();   // ["email"]
 person.ciphertext_for("email");                 // Some(stored text) for the current value
+person.encrypted_attribute("email");            // whether the row holds it as ciphertext, not clear text
 person.encrypt().on(db).await?;                     // Rails `encrypt`: rewrite the row's encrypted columns as ciphertext
 person.decrypt().on(db).await?;                     // Rails `decrypt`: rewrite them as plaintext
 # Ok(()) }
@@ -668,6 +669,11 @@ a legacy row stored as `dune` is found by `"DUNE"`, a legacy row stored as `Arra
 let rows = Member::filter(Member::email.in_list(Encrypted::<EmailFolded>::candidates("DUNE"))).all().on(&db).await?;
 # Ok(()) }
 ```
+
+With `extend_queries: true` in the `EncryptionConfig` (or `Encryptor::extend_queries(true)`) a plain `eq` and
+`in_list` on a deterministic column look for those forms by themselves, as Rails' `config.active_record.encryption.extend_queries`
+does: `Member::email.eq("DUNE")` is `email IN (..)`. `find_or_create_by` and `first_or_create` still take the value from the
+condition. `ne` and `not_in_list` compare with the current ciphertext only, as `where.not` does. It is off by default.
 
 ## 314. The encryption plumbing: byte codecs, scopes in sync code, key providers
 
