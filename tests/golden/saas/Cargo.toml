@@ -155,14 +155,9 @@ opt-level = 1
 [profile.dev.package.chrono]
 opt-level = 1
 
-# Dependencies as one unit each: a smaller binary in the same build time. As one
-# unit, the framework itself would build for longer.
+# Dependencies as one unit each: a smaller binary, and a longer first build.
 [profile.release.package."*"]
 codegen-units = 1
-[profile.release.package.loco-core]
-codegen-units = 16
-[profile.release.package.loco-orm]
-codegen-units = 16
 
 # Full debug info for stepping through code in a debugger.
 [profile.debugging]

@@ -118,15 +118,14 @@ fn test_the_framework_keeps_its_checks_in_development() {
     }
 }
 
-/// The two framework crates take twice as long as one unit, and the app waits
-/// for them.
+/// The framework too: in parts, each part has its own copy of the same functions.
 #[test]
 fn test_release_dependencies_build_as_one_unit() {
     let generator = with_database();
     let content = assertion::toml::load(generator.path("Cargo.toml"));
     let packages = &content["profile"]["release"]["package"];
-    let units = |name: &str| packages[name]["codegen-units"].as_integer();
-    assert_eq!(units("*"), Some(1));
-    assert_eq!(units("loco-orm"), Some(16));
-    assert_eq!(units("loco-core"), Some(16));
+    assert_eq!(packages["*"]["codegen-units"].as_integer(), Some(1));
+    for name in ["loco-rs", "loco-core", "loco-orm"] {
+        assert!(packages.get(name).is_none(), "{name}");
+    }
 }
