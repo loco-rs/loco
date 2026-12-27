@@ -44,6 +44,7 @@ mod owned;
 mod pg_json;
 mod quoted;
 mod ranges;
+mod refused_values;
 mod removed;
 mod repeated;
 mod retry;

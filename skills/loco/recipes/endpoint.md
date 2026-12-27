@@ -563,9 +563,9 @@ any*. Know what you get before you add a `match`:
 
 An `orm::Error` (or `ModelError::Orm` wrapping one) maps the same way: `NotFound`
 is 404, a validation failure is the validation response, `UniqueViolation` and
-`Stale` are 409, a callback's `Aborted` is 422, a value the database cannot store
-(`InvalidText`, `UnstorableValue`) is 400, `PasswordQueueFull` is 503, anything
-else 500.
+`Stale` are 409, a callback's `Aborted` is 422, `PasswordQueueFull` is 503, anything
+else 500. That includes a value the database refuses (`ValueTooLong`, `ValueOutOfRange`,
+`UnstorableValue`, `InvalidText`): validate it (`length(maximum = 5)`) to answer 422.
 
 ```rust
 // The 404 is already correct — there is nothing to add.

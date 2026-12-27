@@ -619,16 +619,24 @@ async fn every_orm_error_maps_to_a_status() {
             E::InvalidText {
                 message: "x".into(),
             },
-            StatusCode::BAD_REQUEST,
-            "bad_request",
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_server_error",
         ),
         (
             E::UnstorableValue {
                 column: Some("title".into()),
                 message: "x".into(),
             },
-            StatusCode::BAD_REQUEST,
-            "bad_request",
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_server_error",
+        ),
+        (
+            E::ValueTooLong {
+                column: Some("title".into()),
+                message: "x".into(),
+            },
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal_server_error",
         ),
         (
             E::Deadlock,
