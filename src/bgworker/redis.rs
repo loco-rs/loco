@@ -1936,7 +1936,7 @@ pub async fn cancel_jobs_by_name(
 ///
 /// This function will return an error if it fails
 pub async fn expire_finished(client: &RedisPool, keep: &RedisRetentionConfig) -> Result<()> {
-    let expires = Script::new(
+    let set_expiry = Script::new(
         r"
         if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
         return redis.call('EXPIRE', KEYS[1], ARGV[2])
@@ -1957,12 +1957,16 @@ pub async fn expire_finished(client: &RedisPool, keep: &RedisRetentionConfig) ->
         for key in &keys {
             pipe.ttl(key);
         }
-        let expiries: Vec<i64> = if keys.is_empty() {
+        let seconds_left: Vec<i64> = if keys.is_empty() {
             Vec::new()
         } else {
             pipe.query_async(&mut conn).await?
         };
-        for (key, _) in keys.iter().zip(expiries).filter(|(_, left)| *left == -1) {
+        for (key, _) in keys
+            .iter()
+            .zip(seconds_left)
+            .filter(|(_, left)| *left == -1)
+        {
             // An app may have keys of its own here, and not every one is a text.
             let Ok(Some(json)) = conn.get::<_, Option<String>>(key).await else {
                 continue;
@@ -1980,7 +1984,7 @@ pub async fn expire_finished(client: &RedisPool, keep: &RedisRetentionConfig) ->
                 .unwrap_or(i64::MAX)
                 .saturating_sub((Utc::now() - finished).num_seconds())
                 .max(0);
-            expires
+            set_expiry
                 .key(key)
                 .arg(json)
                 .arg(left)

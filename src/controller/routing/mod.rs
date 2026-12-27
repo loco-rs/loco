@@ -11,7 +11,7 @@ mod report;
 mod resources;
 mod route;
 mod set;
-pub(crate) mod table;
+mod table;
 mod verbs;
 
 pub use compile::RouteCheck;
@@ -24,6 +24,8 @@ pub use route::{
     Constraint, Endpoint, HandlerTarget, LayerFn, MountTarget, RedirectTarget, Route, RouteHandler,
 };
 pub use set::RouteSet;
+#[cfg(feature = "embedded-assets")]
+pub(crate) use table::decode;
 pub use table::{Recognized, RouteTable};
 pub use verbs::Verbs;
 

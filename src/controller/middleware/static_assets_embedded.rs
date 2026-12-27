@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     app::AppContext,
-    controller::{middleware::MiddlewareLayer, routing::table::decode},
+    controller::{middleware::MiddlewareLayer, routing::decode},
     Result,
 };
 

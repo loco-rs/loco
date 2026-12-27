@@ -495,7 +495,7 @@ fn match_keys(route: &Route) -> Vec<String> {
 }
 
 /// Percent-decodes a path value; bytes that are not UTF-8 are replaced.
-pub(crate) fn decode(value: &str) -> String {
+pub fn decode(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
