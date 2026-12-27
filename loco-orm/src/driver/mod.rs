@@ -122,7 +122,9 @@ pub type PgLease = slots::Lease<PgLink>;
 #[cfg(feature = "postgres")]
 pub struct PgLink {
     conn: crate::hidden::Hidden<sqlx::PgConnection>,
-    pid: i64,
+    /// The server process, `None` behind a pooler, which may use another one for each
+    /// transaction: cancelling by the number would stop someone else's statement.
+    pid: Option<i64>,
 }
 
 #[cfg(feature = "postgres")]
@@ -251,11 +253,19 @@ slot_conn!(
     PgLink, conn;
     Dialect::Postgres,
     fn cancel_key(&self) -> Option<i64> {
-        Some(self.pid)
+        self.pid
     },
     fn backend_pid(&mut self) -> slots::Fut<'_, Option<i64>> {
-        let pid = self.pid;
-        Box::pin(async move { Some(pid) })
+        Box::pin(async move {
+            if self.pid.is_some() {
+                return self.pid;
+            }
+            let row = sqlx::raw_sql("SELECT pg_backend_pid()::int8")
+                .fetch_one(&mut *self.conn)
+                .await
+                .ok()?;
+            sqlx::Row::try_get(&row, 0).ok()
+        })
     }
 );
 
@@ -592,6 +602,8 @@ pub struct PgOpts {
     /// Set when a returned connection failed its deadline ping, cleared by the next acquire
     /// that gets a connection: the next connect is then bounded by the deadline.
     pub(crate) lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Set when the connections go through a pooler ([`PgLink::pid`]).
+    pub(crate) pooled: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Column types read for `COPY`, per table; cleared with the schema cache.
     pub(crate) types: std::sync::Arc<postgres::TypeCache>,
     /// What to do with a server warning; shared by every handle on the pool.
@@ -727,9 +739,11 @@ impl Pool {
             #[cfg(feature = "postgres")]
             Dialect::Postgres => {
                 let lost = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
+                let pooled = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
                 Ok(Self::Postgres(
-                    postgres::connect(config, lost.clone()).await?,
+                    postgres::connect(config, lost.clone(), pooled.clone()).await?,
                     PgOpts {
+                        pooled,
                         copy_at: config.copy_threshold,
                         timeout: config.client_timeout,
                         lost,

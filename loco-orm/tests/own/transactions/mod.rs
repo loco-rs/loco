@@ -27,6 +27,7 @@ mod in_hand;
 mod options;
 mod parents;
 mod pins;
+mod pooler;
 mod refused;
 mod reported;
 mod routed;
