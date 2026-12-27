@@ -188,13 +188,14 @@ impl Change for Migration {
 }
 ```
 
-There is no `down` to write: `change` is reversed for you. `create_table`
-added `created_at` and `updated_at` by itself in 1.x; the two `t.timestamp`
+There is no `down` to write: `change` is reversed for you, all but `s.execute(..)`,
+which needs the SQL that undoes it. `create_table` added `created_at` and `updated_at` by itself in 1.x; the two `t.timestamp`
 lines are those columns. New tables use `t.timestamps()`, which has no default
 and, on PostgreSQL, no time zone. A 1.x reference also deleted the children
 with their parent (`ON DELETE CASCADE`; `SET NULL` for `"user?"`) and had no
 index, which is what the options on `t.references` say. Leave any of these out
-and your tests run against rules that production does not have.
+and your tests run against rules that production does not have. A later migration that
+removes such a column says so too: `s.remove_reference("posts", "user_id", "users").index(false)`.
 
 | 1.x `ColType` | 2.0 |
 |---|---|
@@ -225,8 +226,8 @@ and your tests run against rules that production does not have.
 | `create_join_table(m, "tags_posts", ..)` | `s.create_table(..)` with both references and `t.primary_key(["tag_id", "post_id"])` |
 | `create_table_without_timestamps` | `s.create_table(..)` without the two timestamp columns |
 | `add_enum_values`, `drop_enum_type` | `s.add_enum_value("status", "archived")`, `s.drop_enum("status", ["draft", "archived"])` |
-| `m.create_index(..)` | `s.add_index("posts", ["slug"]).unique()` |
-| `m.get_connection().execute_unprepared("..")` | `s.execute("..")` |
+| `m.create_index(..)` | `s.add_index("posts", ["slug"]).unique().name("..")`, with the name it had |
+| `m.get_connection().execute_unprepared("..")` | `s.execute_with_down("..", "..")`, or `s.execute("..")`, which cannot be rolled back |
 
 The column helpers of `sea_orm_migration::schema` and `loco_rs::schema` are named after the
 types above: `string_null` is `String` with `..Null`. `big_integer` and `timestamptz` are
