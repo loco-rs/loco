@@ -56,7 +56,7 @@ impl Refusal {
     fn of_column(self, column: &str, table: &str) -> Error {
         // These messages quote the value.
         let shown = |message: String, hidden: &str| {
-            if hides_values_of(column) {
+            if hides_values_of(column) && !message.contains(crate::encryption::NO_KEYS) {
                 format!("{MASK} {hidden}")
             } else {
                 message

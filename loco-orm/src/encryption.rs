@@ -421,15 +421,15 @@ pub trait Scheme: Send + Sync + 'static {
 static APP: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
 static MISSING: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
 
+/// What a value of an encrypted column is refused with before keys are set.
+pub(crate) const NO_KEYS: &str = "no encryption keys are set for `#[encrypts]` columns";
+
 /// The key provider of an application that set no keys: every use is a configuration error.
 struct NoKeys;
 
 impl NoKeys {
     fn error() -> EncryptionError {
-        EncryptionError::of(
-            ErrorKind::Configuration,
-            "no encryption keys are set for `#[encrypts]` columns",
-        )
+        EncryptionError::of(ErrorKind::Configuration, NO_KEYS)
     }
 }
 
