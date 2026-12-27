@@ -7,6 +7,7 @@ pub mod dialect;
 mod dml;
 pub mod dot;
 mod expr;
+pub mod lex;
 pub use expr::LONG_ROW_LIST;
 #[cfg(feature = "sqlite")]
 pub use expr::NARROW_FAILS;
@@ -163,59 +164,43 @@ pub fn insert_select_ignore(
     dml::insert_select_with(table, columns, select, true, dialect)
 }
 
-/// The digits after a `$` placeholder as a number; the iterator stops after them.
-fn dollar_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> usize {
-    let mut n = 0usize;
-    while let Some(d) = chars.peek().and_then(|d| d.to_digit(10)) {
-        n = n * 10 + d as usize;
-        chars.next();
-    }
-    n
-}
-
-/// Write each bind into `sql` as a literal where its placeholder stands (`?` on SQLite, `$n` on
-/// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.
+/// Write each bind into `sql` as a literal where its placeholder stands (`?` and `?1` on SQLite, `$1` on
+/// PostgreSQL): what Rails sends with `prepared_statements: false`.
 ///
 /// # Errors
-/// A value with no literal form; the caller then sends the statement as it was.
+/// A value with no literal form, or a placeholder without a value; the caller then sends the statement as it was.
 pub fn inline_binds(
     sql: &str,
     binds: &[crate::types::Bind],
     dialect: crate::error::Dialect,
 ) -> Result<String> {
     let mut out = String::with_capacity(sql.len() + 16);
-    let mut quote: Option<char> = None;
-    let mut chars = sql.chars().peekable();
-    let mut next = 0;
-    while let Some(c) = chars.next() {
-        match (quote, c) {
-            (Some(q), c) if c == q => {
-                quote = None;
-                out.push(c);
-            }
-            (None, '\'' | '"') => {
-                quote = Some(c);
-                out.push(c);
-            }
-            (None, '?') if dialect == crate::error::Dialect::Sqlite => {
-                let bind = binds
-                    .get(next)
-                    .ok_or_else(|| ddl::unsupported("a bind past the end", dialect))?;
-                next += 1;
-                out.push_str(&ddl::literal(bind, dialect)?);
-            }
-            (None, '$')
-                if dialect != crate::error::Dialect::Sqlite
-                    && chars.peek().is_some_and(char::is_ascii_digit) =>
-            {
-                let n = dollar_number(&mut chars);
+    let mut after_value = false;
+    let mut pieces = lex::Lexer::new(sql, dialect).peekable();
+    while let Some((kind, piece)) = pieces.next() {
+        match kind {
+            lex::Kind::Bind(n) => {
                 let bind = binds
                     .get(n.wrapping_sub(1))
                     .ok_or_else(|| ddl::unsupported("a bind past the end", dialect))?;
-                out.push_str(&ddl::literal(bind, dialect)?);
+                let literal = ddl::literal(bind, dialect)?;
+                // SQL text ends at a NUL.
+                if literal.contains('\0') {
+                    return Err(ddl::unsupported("a NUL in a literal", dialect));
+                }
+                // `-1::smallint` is `-(1::smallint)`.
+                let cast = matches!(pieces.peek(), Some((lex::Kind::Other, ":")));
+                if cast && literal.starts_with('-') {
+                    lex::push_value(&mut out, &format!("({literal})"));
+                } else {
+                    lex::push_value(&mut out, &literal);
+                }
             }
-            (Some(_) | None, c) => out.push(c),
+            lex::Kind::Named => return Err(ddl::unsupported("a named bind", dialect)),
+            _ if after_value => lex::push_after_value(&mut out, piece),
+            _ => out.push_str(piece),
         }
+        after_value = matches!(kind, lex::Kind::Bind(_));
     }
     Ok(out)
 }

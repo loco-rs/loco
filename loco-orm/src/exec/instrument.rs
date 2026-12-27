@@ -685,19 +685,6 @@ impl Hooks {
         statement: &mut Statement,
         context: Option<&crate::query_logs::ContextSlot>,
     ) {
-        // Borrowed, not cloned: the common case is no query-log configuration at all, and then
-        // the flag alone answers.
-        if self
-            .query_logs_on
-            .load(std::sync::atomic::Ordering::Acquire)
-            && let Some(active) = self
-                .query_logs
-                .read()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .as_ref()
-        {
-            active.tag(statement, context);
-        }
         // `default_timezone :local`: the statement says so, and a timestamp is local wall time in
         // the text SQLite stores and in a literal written into the SQL.
         let local = self.local();
@@ -724,6 +711,20 @@ impl Hooks {
         {
             statement.sql = inline.into();
             statement.binds.clear();
+        }
+        // After the values, so that what the comment holds is never read for a place of one.
+        // Borrowed, not cloned: the common case is no query-log configuration at all, and then
+        // the flag alone answers.
+        if self
+            .query_logs_on
+            .load(std::sync::atomic::Ordering::Acquire)
+            && let Some(active) = self
+                .query_logs
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .as_ref()
+        {
+            active.tag(statement, context);
         }
         if crate::driver::is_cached_read(statement.sql.as_str())
             && (statement.binds.len() < 2 || !has_in_list_of_binds(statement.sql.as_str()))

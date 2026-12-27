@@ -288,7 +288,7 @@ fn insert_select_checks_the_width() {
     }
 }
 
-// ---- `inline_binds`, `distinct_column`, `strip_direction`, `dollar_number` ----
+// ---- `inline_binds`, `distinct_column`, `strip_direction` ----
 
 fn text_bind(s: &str) -> Bind {
     Bind::Text(s.to_owned())
@@ -328,14 +328,14 @@ fn inline_binds_skips_placeholders_inside_quotes() {
 
 #[test]
 fn inline_binds_dialect_branches() {
-    // `?` is only a placeholder on SQLite, `$n` only off SQLite.
+    // `?` is only a placeholder on SQLite; the driver takes the number of a `$n` there too.
     assert_eq!(
         inline_binds("a ? $1", &[Bind::I64(5)], Dialect::Postgres).unwrap(),
         "a ? 5"
     );
     assert_eq!(
         inline_binds("a ? $1", &[Bind::I64(5)], Dialect::Sqlite).unwrap(),
-        "a 5 $1"
+        "a 5 5"
     );
     // A `$` with no digit after it is plain text.
     assert_eq!(
@@ -349,7 +349,7 @@ fn inline_binds_reads_multi_digit_and_out_of_order_numbers() {
     let binds: Vec<Bind> = (1..=12).map(Bind::I64).collect();
     assert_eq!(
         inline_binds("$12 $10 $2 $1$3", &binds, Dialect::Postgres).unwrap(),
-        "12 10 2 13"
+        "12 10 2 1 3"
     );
     assert_eq!(
         inline_binds("$11,$1", &binds, Dialect::Postgres).unwrap(),
@@ -364,18 +364,6 @@ fn inline_binds_past_the_end_is_an_error() {
     assert!(inline_binds("$1", &[], Dialect::Postgres).is_err());
     assert!(inline_binds("$0", &[Bind::I64(1)], Dialect::Postgres).is_err());
     assert!(inline_binds("$2", &[Bind::I64(1)], Dialect::Postgres).is_err());
-}
-
-#[test]
-fn dollar_number_reads_exactly_the_digits() {
-    let mut chars = "123abc".chars().peekable();
-    assert_eq!(dollar_number(&mut chars), 123);
-    assert_eq!(chars.collect::<String>(), "abc");
-    let mut chars = "07".chars().peekable();
-    assert_eq!(dollar_number(&mut chars), 7);
-    let mut chars = "x".chars().peekable();
-    assert_eq!(dollar_number(&mut chars), 0);
-    assert_eq!(chars.next(), Some('x'));
 }
 
 fn fragment(text: &str, bare: bool) -> OrderAst {
