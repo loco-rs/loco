@@ -11,7 +11,7 @@ mod report;
 mod resources;
 mod route;
 mod set;
-mod table;
+pub(crate) mod table;
 mod verbs;
 
 pub use compile::RouteCheck;
