@@ -48,9 +48,11 @@ let same = User::find_by_password_reset_token(&token).await?;
 | cost | 19 MiB, 2 passes, 1 lane (the OWASP minimum) | `cost = 12` |
 | longest password | 1024 bytes | 72 bytes |
 
-Both kinds of digest are accepted whatever the setting, so users moved from Rails (bcrypt) or from Loco 1.x (Argon2id) keep their passwords. With `algorithm = argon2id`, a sign-in through `authenticate_by` replaces a bcrypt digest, or an Argon2id one made with less work, by one with the settings above. With bcrypt nothing is replaced. The replacement also ends that user's open reset links.
+Both kinds of digest are accepted whatever the setting, so users moved from Rails (bcrypt) or from Loco 1.x (Argon2id) keep their passwords. A stored digest that asks for much more work never matches: bcrypt above cost 16, or Argon2id above 64 MiB of memory, 256 MiB of memory times passes, or 16 lanes. With `algorithm = argon2id`, a sign-in through `authenticate_by` replaces a bcrypt digest, or an Argon2id one made with less work, by one with the settings above. With bcrypt nothing is replaced. The replacement also ends that user's open reset links.
 
-`authenticate_by` does the same hashing whether or not the record exists, and whatever the password's length or the stored digest, so its time does not tell who has an account. It hashes on the blocking pool, at most one per CPU core at a time.
+When `authenticate_by` refuses a sign-in, it does the same hashing whether or not the record exists, and whatever the password's length, so the time of the hashing does not tell who has an account. If a stored digest costs more than the column's setting, refusals cost as much as that digest from the first time the app checks it. An empty password is refused at once, without a query.
+
+It hashes on the blocking pool, on half of the CPU cores (at least one, at most 8). Others wait their turn, up to 16 for each digest that runs, and at least 64. Beyond that `authenticate_by` returns an error, which a handler answers with `503`.
 
 Passwords are compared byte for byte, as in Rails: `é` typed as one character and as `e` plus an accent are different passwords. To accept both, normalise the text to one form (NFKC) wherever a password is set and wherever it is checked.
 

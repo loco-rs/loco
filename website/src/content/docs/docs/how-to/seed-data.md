@@ -50,7 +50,7 @@ impl Hooks for App {
 }
 ```
 
-`db::seed` reads the YAML through the model's own `Deserialize` into a `Vec<Model>`, inserts the rows whole (keys and timestamps as written) with one `insert_many`, and on PostgreSQL moves the key sequence past the largest seeded ID afterward so subsequently-created rows don't collide.
+`db::seed` reads the YAML through the model's own `Deserialize` into a `Vec<Model>`, inserts the rows whole (keys and timestamps as written) with one bulk insert, which runs no callbacks, and on PostgreSQL moves the key sequence past the largest seeded ID afterward so subsequently-created rows don't collide.
 
 ## 3. Run the seed command
 
@@ -71,6 +71,10 @@ $ cargo loco db seed --from db/seeds/staging
 $ cargo loco db seed -e test
 ```
 
+A second run without `--reset` fails, because the rows are already there. `cargo loco db prepare` loads `db/seeds` too, when the database had no tables before.
+
+The seeds of a new app are two users with a password anyone can read in the repository. Keep `db/seeds` off your production servers, or replace them.
+
 ## 4. Dump existing data back to seed files
 
 The same command can go the other direction: export live table contents to YAML files, e.g. to capture a snapshot of production-like data for local use.
@@ -88,4 +92,4 @@ Tests don't read `db/seeds`. `boot_test` loads `tests/fixtures/*.yml`, keyed by 
 
 ## Result
 
-`cargo loco db seed` (optionally with `--reset`) leaves your database populated with the exact rows in `db/seeds/*.yaml`, and `cargo loco db seed --dump` lets you regenerate those same files from a live database whenever your schema or sample data changes.
+`cargo loco db seed` (optionally with `--reset`) leaves your database populated with the exact rows in `db/seeds/*.yaml`, and, once your app overrides `Hooks::dump`, `cargo loco db seed --dump` writes those files again from a live database whenever your schema or sample data changes.

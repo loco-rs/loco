@@ -28,8 +28,10 @@ impl Drop for Subscription {
 /// (Rails `ActiveSupport.error_reporter.subscribe`).
 pub fn subscribe(f: impl Fn(&Error, &str) + Send + Sync + 'static) -> Subscription {
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    let mut all = SUBSCRIBERS.write().unwrap_or_else(PoisonError::into_inner);
-    all.push((id, Arc::new(f)));
+    SUBSCRIBERS
+        .write()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push((id, Arc::new(f)));
     Subscription(id)
 }
 

@@ -15,7 +15,7 @@
 use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin as Pinned;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 
@@ -240,7 +240,7 @@ impl Pin {
         Ok(Some(Entry {
             pin: Arc::clone(self),
             id,
-            sent: false,
+            sent: Arc::default(),
             left: false,
         }))
     }
@@ -263,6 +263,22 @@ impl Pin {
         tokio::time::timeout(WAIT, waiting)
             .await
             .map_err(|_| blocked())?
+    }
+
+    /// The connection, for the next statement of savepoint `id`.
+    async fn connection(&self, id: u64) -> Result<tokio::sync::MutexGuard<'_, driver::Tx>> {
+        let core = self.core();
+        let mut tx = core.tx.lock().await;
+        if !self.live() {
+            drop(std::mem::replace(&mut *tx, driver::Tx::Gone));
+            return Err(self.ended());
+        }
+        let gone = lock(&self.open).iter().any(|o| o.id == id && o.undone);
+        if gone {
+            return Err(undone());
+        }
+        core.run_pending(&mut tx).await?;
+        Ok(tx)
     }
 
     /// Run one statement. A write of the ORM gets a savepoint, as `save` and `destroy` do in Rails,
@@ -346,12 +362,29 @@ pub fn control(sql: &'static str, under: Option<u64>) -> ControlText {
     }
 }
 
+/// A statement that, once it has gone out, runs to its end also when its caller is dropped.
+struct Whole {
+    out: Arc<AtomicBool>,
+    work: Option<Boxed<'static, ()>>,
+}
+
+impl Drop for Whole {
+    fn drop(&mut self) {
+        if let Some(work) = self.work.take()
+            && self.out.load(Ordering::Relaxed)
+            && let Ok(runtime) = tokio::runtime::Handle::try_current()
+        {
+            runtime.spawn(work);
+        }
+    }
+}
+
 /// A place on the pin's stack. Dropped before it ended, it takes its savepoint back.
 struct Entry {
     pin: Arc<Pin>,
     id: u64,
     /// The `SAVEPOINT` went out and nothing ended it.
-    sent: bool,
+    sent: Arc<AtomicBool>,
     left: bool,
 }
 
@@ -362,47 +395,68 @@ impl Entry {
 
     /// The connection, for the next statement of this savepoint.
     async fn connection(&self) -> Result<tokio::sync::MutexGuard<'_, driver::Tx>> {
-        let core = self.pin.core();
-        let mut tx = core.tx.lock().await;
-        if !self.pin.live() {
-            drop(std::mem::replace(&mut *tx, driver::Tx::Gone));
-            return Err(self.pin.ended());
-        }
-        let gone = lock(&self.pin.open)
-            .iter()
-            .any(|o| o.id == self.id && o.undone);
-        if gone {
-            return Err(undone());
-        }
-        core.run_pending(&mut tx).await?;
-        Ok(tx)
+        self.pin.connection(self.id).await
     }
 
-    /// Send `sql`, one of the statements that control this savepoint.
-    async fn control(&self, sql: &str) -> Result<()> {
-        let core = self.pin.core();
-        let mut tx = self.connection().await?;
-        core.traced_execute(&mut tx, core.control(sql.to_owned()))
-            .await
-            .map(drop)
+    /// Send `sql`, one of the statements that control this savepoint, reported to the hooks when
+    /// `traced`. `sent` is what [`Entry::sent`] becomes when the statement goes out, and not
+    /// before: a call given up while it waited for the connection has sent nothing. One given up
+    /// later runs to its end, or nobody would know which savepoints there are.
+    async fn control(&self, sql: ControlText, traced: bool, sent: bool) -> Result<()> {
+        let (pin, id, flag) = (Arc::clone(&self.pin), self.id, Arc::clone(&self.sent));
+        let out = Arc::new(AtomicBool::new(false));
+        let gone_out = Arc::clone(&out);
+        let mut whole = Whole {
+            out,
+            work: Some(Box::pin(async move {
+                let core = pin.core();
+                let mut tx = pin.connection(id).await?;
+                flag.store(sent, Ordering::Relaxed);
+                gone_out.store(true, Ordering::Relaxed);
+                if traced {
+                    let statement = core.control(sql.into_owned());
+                    core.traced_execute(&mut tx, statement).await
+                } else {
+                    tx.execute(plain(sql.into_owned())).await
+                }
+                .map(drop)
+            })),
+        };
+        let result = match &mut whole.work {
+            Some(work) => work.await,
+            None => Ok(()),
+        };
+        whole.work = None;
+        result
+    }
+
+    fn sent(&self) -> bool {
+        self.sent.load(Ordering::Relaxed)
+    }
+
+    fn set_sent(&self, sent: bool) {
+        self.sent.store(sent, Ordering::Relaxed);
     }
 
     async fn savepoint(&mut self) -> Result<()> {
-        // Set first: a cancelled call may still have reached the server.
-        self.sent = true;
-        let out = self.control(&format!("SAVEPOINT {}", self.name())).await;
-        self.sent = out.is_ok();
+        let out = self
+            .control(format!("SAVEPOINT {}", self.name()).into(), true, true)
+            .await;
+        self.set_sent(out.is_ok());
         out
     }
 
     async fn release(&mut self) -> Result<()> {
         if self.is_innermost() {
-            self.sent = false;
             if let Err(error) = self
-                .control(&format!("RELEASE SAVEPOINT {}", self.name()))
+                .control(
+                    format!("RELEASE SAVEPOINT {}", self.name()).into(),
+                    true,
+                    false,
+                )
                 .await
             {
-                self.sent = true;
+                self.set_sent(true);
                 self.undo().await.ok();
                 return Err(error);
             }
@@ -412,11 +466,15 @@ impl Entry {
     }
 
     async fn undo(&mut self) -> Result<()> {
-        if self.sent {
-            self.control(&format!("ROLLBACK TO SAVEPOINT {}", self.name()))
-                .await?;
+        if self.sent() {
+            self.control(
+                format!("ROLLBACK TO SAVEPOINT {}", self.name()).into(),
+                true,
+                true,
+            )
+            .await?;
         }
-        self.sent = false;
+        self.set_sent(false);
         self.leave(true);
         Ok(())
     }
@@ -456,10 +514,10 @@ impl Drop for Entry {
         let undone = lock(&self.pin.open)
             .iter()
             .any(|o| o.id == self.id && o.undone);
-        if self.sent && !undone {
+        if self.sent() && !undone {
             lock(&self.pin.core().pending).push(format!("ROLLBACK TO SAVEPOINT {}", self.name()));
         }
-        self.leave(self.sent);
+        self.leave(self.sent());
     }
 }
 
@@ -468,8 +526,8 @@ impl Drop for Entry {
 pub struct Nested(Entry);
 
 impl Nested {
-    pub(crate) const fn is_pending(&self) -> bool {
-        !self.0.sent
+    pub(crate) fn is_pending(&self) -> bool {
+        !self.0.sent()
     }
 
     pub(crate) fn slot_id(&self) -> u64 {
@@ -479,16 +537,14 @@ impl Nested {
     /// Send the `SAVEPOINT`, as `sql` (with its query-log comment).
     pub(crate) fn open(&mut self, sql: ControlText) -> Boxed<'_, ()> {
         Box::pin(async move {
-            self.0.sent = true;
-            let out = self.send(sql).await;
-            self.0.sent = out.is_ok();
+            let out = self.send(sql, true).await;
+            self.0.set_sent(out.is_ok());
             out
         })
     }
 
-    async fn send(&self, sql: ControlText) -> Result<()> {
-        let mut tx = self.0.connection().await?;
-        tx.execute(plain(sql.into_owned())).await.map(drop)
+    async fn send(&self, sql: ControlText, sent: bool) -> Result<()> {
+        self.0.control(sql, false, sent).await
     }
 
     pub(crate) fn fetch(&mut self, statement: Statement) -> Boxed<'_, Vec<Row>> {
@@ -501,10 +557,9 @@ impl Nested {
 
     pub(crate) fn commit(mut self, sql: ControlText) -> Boxed<'static, ()> {
         Box::pin(async move {
-            if self.0.sent && self.0.is_innermost() {
-                self.0.sent = false;
-                if let Err(error) = self.send(sql).await {
-                    self.0.sent = true;
+            if self.0.sent() && self.0.is_innermost() {
+                if let Err(error) = self.send(sql, false).await {
+                    self.0.set_sent(true);
                     self.0.undo().await.ok();
                     return Err(error);
                 }
@@ -519,19 +574,19 @@ impl Nested {
 
     pub(crate) fn rollback(mut self, sql: ControlText) -> Boxed<'static, ()> {
         Box::pin(async move {
-            if self.0.sent {
+            if self.0.sent() {
                 let sql = if sql == "ROLLBACK" {
                     control("ROLLBACK", Some(self.0.id))
                 } else {
                     sql
                 };
-                match self.send(sql).await {
+                match self.send(sql, true).await {
                     // Rolled back already, by the outer one or the end of the test.
                     Err(Error::Configuration(_)) => {}
                     out => out?,
                 }
             }
-            self.0.sent = false;
+            self.0.set_sent(false);
             self.0.leave(true);
             Ok(())
         })
@@ -698,7 +753,20 @@ impl Db {
     /// Why nothing more runs on this protected handle: its transaction ended or changed.
     #[must_use]
     pub fn protection_lost(&self) -> Option<String> {
-        self.guard().and_then(StatementGuard::broken)
+        self.guard().and_then(StatementGuard::session_broken)
+    }
+
+    /// `other`, held as this protected handle is: a session that may not write one database of an
+    /// app may not write another. Its refusals are told with those of this handle, and a lost
+    /// transaction of it is a lost session. On a handle that is not protected, `other` as it is.
+    #[doc(hidden)]
+    pub async fn __protect(&self, other: Self) -> Result<Self> {
+        let Some(guard) = self.guard() else {
+            return Ok(other);
+        };
+        let held = other.pinned_protected(guard.protection()).await?;
+        guard.watch(held.clone());
+        Ok(held)
     }
 
     /// What protects this handle; `None` unless it came from [`Db::pinned_protected`].

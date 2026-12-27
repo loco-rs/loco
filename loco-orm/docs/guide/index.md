@@ -1,11 +1,7 @@
 # The loco-orm guide
 
-Start with [basics](basics.md), then [querying](querying.md). Every page but this one is a doctest (`cargo test -p loco-orm --features guide --doc`).
+Start with [basics](basics.md), then [querying](querying.md).
 Sections of the topic pages keep the numbers they were first written under; the table below finds the page.
-
-## Where a new section goes
-
-Pick the page by topic (the table below), never `querying.md` by default: reading and expressions go to `querying.md`; association declarations and loading to `associations-loading.md`; creating, updating and deleting to `writes.md`; callbacks and validations to `callbacks-and-validations.md`; STI, keys, enums, numeric and serialized types to `models-and-types.md`; PostgreSQL-only types and operators to `pg-types.md`; connections, pools, schema, dump, tasks and the SQL log to `connections-and-schema.md`; encryption to `encryption.md`; cross-context workloads to `differential-tests.md`. Number the section with the next free number: the highest `§N` in the table below, plus one (check `index.md` right before you push; if two units pick the same number the later merge renumbers its own). Append it at the end of the page, as `## N. Title`, and add its row to that table.
 
 ## Pages
 
@@ -23,7 +19,6 @@ Pick the page by topic (the table below), never `querying.md` by default: readin
 | [migrations](migrations.md) | Migrations and the schema DSL. |
 | [fixtures](fixtures.md) | Fixtures for tests. |
 | [encryption](encryption.md) | Encrypted attributes, key providers, contexts. |
-| [differential-tests](differential-tests.md) | Workloads run through several contexts and compared; what is tested. |
 
 ## Numbered sections
 
@@ -257,21 +252,16 @@ Pick the page by topic (the table below), never `querying.md` by default: readin
 | 228 | [Full-text documents and advisory locks](pg-types.md#228-full-text-documents-and-advisory-locks) | pg-types |
 | 229 | [Encrypted attributes that ignore case](encryption.md#229-encrypted-attributes-that-ignore-case) | encryption |
 | 230 | [Encryption row tests: messages, properties, serializer, unencrypted data](encryption.md#230-encryption-row-tests-messages-properties-serializer-unencrypted-data) | encryption |
-| 231 | [Names added by other units, as the guide now states them](encryption.md#231-names-added-by-other-units-as-the-guide-now-states-them) | encryption |
+| 231 | [The `crypto` and `encryption` modules, name by name](encryption.md#231-the-crypto-and-encryption-modules-name-by-name) | encryption |
 | 232 | [Ordering groups, and the model-level shortcuts](querying.md#232-ordering-groups-and-the-model-level-shortcuts) | querying |
 | 233 | [Date arithmetic](querying.md#233-date-arithmetic) | querying |
 | 234 | [Rounding a `Decimal`](querying.md#234-rounding-a-decimal) | querying |
 | 235 | [Joining back to the table you started from](querying.md#235-joining-back-to-the-table-you-started-from) | querying |
 | 236 | [A JSON array column, `Vec<Json<T>>`](pg-types.md#236-a-json-array-column-vecjsont) | pg-types |
 | 237 | [Portable date parts, SQLite extract](connections-and-schema.md#237-portable-date-parts-sqlite-extract) | connections-and-schema |
-| 300 | [Relation-chain differential generator](differential-tests.md#300-relation-chain-differential-generator) | differential-tests |
-| 301 | [Bulk-write differential generator](differential-tests.md#301-bulk-write-differential-generator) | differential-tests |
-| 302 | [Schema-migration differential generator](differential-tests.md#302-schema-migration-differential-generator) | differential-tests |
 | 303 | [Data steps in migrations: `run` and `run_with_down`](connections-and-schema.md#303-data-steps-in-migrations-run-and-run_with_down) | connections-and-schema |
 | 304 | [Database tasks: typed `CREATE DATABASE`, task messages, SQLite root, forced purge](connections-and-schema.md#304-database-tasks-typed-create-database-task-messages-sqlite-root-forced-purge) | connections-and-schema |
 | 305 | [Schema-qualified models with quoted parts](connections-and-schema.md#305-schema-qualified-models-with-quoted-parts) | connections-and-schema |
-| 306 | [Corpus app `newsdesk`: multi-schema, collation, generated columns, error classes](differential-tests.md#306-corpus-app-newsdesk-multi-schema-collation-generated-columns-error-classes) | differential-tests |
-| 307 | [Concurrency stress on PostgreSQL](differential-tests.md#307-concurrency-stress-on-postgresql) | differential-tests |
 | 308 | [Roles and shards](connections-and-schema.md#308-roles-and-shards) | connections-and-schema |
 | 309 | [Structure dump: schema selection and per-driver flags](connections-and-schema.md#309-structure-dump-schema-selection-and-per-driver-flags) | connections-and-schema |
 | 311 | [Encryption rows, protected mode and custom codecs](encryption.md#311-encryption-rows-protected-mode-and-custom-codecs) | encryption |
@@ -289,15 +279,6 @@ Pick the page by topic (the table below), never `querying.md` by default: readin
 | 328 | [Multiranges](pg-types.md#328-multiranges) | pg-types |
 | 329 | [Range arrays and range value fidelity](pg-types.md#329-range-arrays-and-range-value-fidelity) | pg-types |
 | 330 | [A row stream over a driver cursor, `stream(db)`](querying.md#330-a-row-stream-over-a-driver-cursor-streamdb) | querying |
-| 331 | [Row locks and optimistic locking across contexts](differential-tests.md#331-row-locks-and-optimistic-locking-across-contexts) | differential-tests |
-| 332 | [Nested, filtered and counted preloads across contexts](differential-tests.md#332-nested-filtered-and-counted-preloads-across-contexts) | differential-tests |
-| 333 | [Migrations and the runner across contexts](differential-tests.md#333-migrations-and-the-runner-across-contexts) | differential-tests |
-| 334 | [Filters, ordering and paging across contexts](differential-tests.md#334-filters-ordering-and-paging-across-contexts) | differential-tests |
-| 335 | [Column types across contexts](differential-tests.md#335-column-types-across-contexts) | differential-tests |
-| 336 | [Joins across contexts](differential-tests.md#336-joins-across-contexts) | differential-tests |
-| 337 | [Validations and write helpers across contexts](differential-tests.md#337-validations-and-write-helpers-across-contexts) | differential-tests |
-| 338 | [CTEs, set operations, windows and bulk writes across contexts](differential-tests.md#338-ctes-set-operations-windows-and-bulk-writes-across-contexts) | differential-tests |
-| 339 | [Soft delete and write hooks across contexts](differential-tests.md#339-soft-delete-and-write-hooks-across-contexts) | differential-tests |
 | 350 | [Composite `through`: `dependent = nullify` and a singular `set`](associations-loading.md#350-composite-through-dependent--nullify-and-a-singular-set) | associations-loading |
 | 352 | [`limit_per_parent`: the first `n` rows of each parent in one preload](associations-loading.md#352-limit_per_parent-the-first-n-rows-of-each-parent-in-one-preload) | associations-loading |
 | 353 | [`strict_loading`: rows that refuse a lazy association query](associations-loading.md#353-strict_loading-rows-that-refuse-a-lazy-association-query) | associations-loading |
@@ -312,7 +293,7 @@ Pick the page by topic (the table below), never `querying.md` by default: readin
 | 402 | [Money: Decimal columns, rounding modes, FX tables](pg-types.md#402-money-decimal-columns-rounding-modes-fx-tables) | pg-types |
 | 410 | [Row-value ordering, the keyset predicate](querying.md#410-row-value-ordering-the-keyset-predicate) | querying |
 | 411 | [Numeric promotion: decimal × integer, and integers of different widths](querying.md#411-numeric-promotion-decimal--integer-and-integers-of-different-widths) | querying |
-| 412 | [The three limits closed: integer × decimal, `eq`/`ne` across widths, decimal against `f64`](querying.md#412-the-three-limits-closed-integer--decimal-eqne-across-widths-decimal-against-f64) | querying |
+| 412 | [Mixed number types: integer × decimal, `eq`/`ne` across widths, decimal against `f64`](querying.md#412-mixed-number-types-integer--decimal-eqne-across-widths-decimal-against-f64) | querying |
 | 413 | [Mixed integer widths in arithmetic, decimal and `f64` literals](querying.md#413-mixed-integer-widths-in-arithmetic-decimal-and-f64-literals) | querying |
 | 414 | [Typed operator traits in the prelude](pg-types.md#414-typed-operator-traits-in-the-prelude) | pg-types |
 | 420 | [`unscope(:group)` on a grouped query, and a relation scope that groups](associations-loading.md#420-unscopegroup-on-a-grouped-query-and-a-relation-scope-that-groups) | associations-loading |
@@ -337,7 +318,6 @@ Pick the page by topic (the table below), never `querying.md` by default: readin
 | 450 | [A record that is not stored yet](writes.md#450-a-record-that-is-not-stored-yet) | writes |
 | 451 | [Connection URL corners](connections-and-schema.md#451-connection-url-corners) | connections-and-schema |
 | 452 | [Structure dump and load](connections-and-schema.md#452-structure-dump-and-load) | connections-and-schema |
-| 453 | [A JSON, CTE, window and bulk-write workout](differential-tests.md#453-a-json-cte-window-and-bulk-write-workout) | differential-tests |
 | 454 | [STI, encrypted columns, counters and callbacks together](encryption.md#454-sti-encrypted-columns-counters-and-callbacks-together) | encryption |
 | 455 | [Named types you meet in signatures](models-and-types.md#455-named-types-you-meet-in-signatures) | models-and-types |
 | 456 | [The other PostgreSQL operator traits](pg-types.md#456-the-other-postgresql-operator-traits) | pg-types |
@@ -363,7 +343,7 @@ Pick the page by topic (the table below), never `querying.md` by default: readin
 | 521 | [Another stored text for a variant: `#[also("..")]`](models-and-types.md#521-another-stored-text-for-a-variant-also) | models-and-types |
 | 522 | [Lossy plaintext, SQLite pragma values](encryption.md#522-lossy-plaintext-sqlite-pragma-values) | encryption |
 | 523 | [A ledger of text versions](connections-and-schema.md#523-a-ledger-of-text-versions) | connections-and-schema |
-| 524 | [Association corpus findings: guild, estate, archive](associations-loading.md#524-association-corpus-findings-guild-estate-archive) | associations-loading |
+| 524 | [Association edge cases](associations-loading.md#524-association-edge-cases) | associations-loading |
 | 525 | [Time-zone-aware attributes](models-and-types.md#525-time-zone-aware-attributes) | models-and-types |
 | 526 | [The column cache: `columns_hash`, `reset_column_information`, dump](connections-and-schema.md#526-the-column-cache-columns_hash-reset_column_information-dump) | connections-and-schema |
 | 527 | [Association extensions through the proxy, `size` of any collection](associations-loading.md#527-association-extensions-through-the-proxy-size-of-any-collection) | associations-loading |

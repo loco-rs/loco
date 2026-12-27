@@ -32,15 +32,24 @@ pub struct ModelValidationErrors {
 
 impl From<ValidationErrors> for ModelValidationErrors {
     fn from(value: ValidationErrors) -> Self {
-        // Moved: `params` holds the whole refused input.
-        let errors = value
-            .into_errors()
-            .into_iter()
-            .filter_map(|(field, kind)| match kind {
-                ValidationErrorsKind::Field(errors) => Some((field, errors)),
-                ValidationErrorsKind::Struct(_) | ValidationErrorsKind::List(_) => None,
-            })
-            .map(|(field, errors)| {
+        let mut errors = BTreeMap::new();
+        collect("", value, &mut errors);
+        Self { errors }
+    }
+}
+
+/// The failures of `value` by field; those of a `#[validate(nested)]` field
+/// under `address.street` or `lines[0].quantity`.
+fn collect(
+    parent: &str,
+    value: ValidationErrors,
+    into: &mut BTreeMap<String, Vec<ValidationError>>,
+) {
+    // Moved: `params` holds the whole refused input.
+    for (field, kind) in value.into_errors() {
+        let name = format!("{parent}{field}");
+        match kind {
+            ValidationErrorsKind::Field(errors) => {
                 let errors = errors.into_iter().map(|err| ValidationError {
                     code: err.code.into_owned(),
                     message: err.message.map(Cow::into_owned),
@@ -50,10 +59,15 @@ impl From<ValidationErrors> for ModelValidationErrors {
                         .map(|(name, value)| (name.into_owned(), value))
                         .collect(),
                 });
-                (field.into_owned(), errors.collect())
-            })
-            .collect();
-        Self { errors }
+                into.entry(name).or_default().extend(errors);
+            }
+            ValidationErrorsKind::Struct(nested) => collect(&format!("{name}."), *nested, into),
+            ValidationErrorsKind::List(items) => {
+                for (index, nested) in items {
+                    collect(&format!("{name}[{index}]."), *nested, into);
+                }
+            }
+        }
     }
 }
 
@@ -521,5 +535,45 @@ mod tests {
         } else {
             assert!(res.is_ok());
         }
+    }
+}
+
+#[cfg(test)]
+mod nested_tests {
+    // The derive calls `.validate()`, so `ValidatorTrait` stays out of scope.
+    use super::ModelValidationErrors;
+    use validator::Validate;
+
+    #[test]
+    fn the_failures_of_nested_fields_are_listed() {
+        #[derive(Validate)]
+        struct Line {
+            #[validate(range(min = 1))]
+            quantity: i32,
+        }
+        #[derive(Validate)]
+        struct Address {
+            #[validate(length(min = 1))]
+            street: String,
+        }
+        #[derive(Validate)]
+        struct Order {
+            #[validate(nested)]
+            address: Address,
+            #[validate(nested)]
+            lines: Vec<Line>,
+        }
+        let order = Order {
+            address: Address {
+                street: String::new(),
+            },
+            lines: vec![Line { quantity: 1 }, Line { quantity: 0 }],
+        };
+        let errors = ModelValidationErrors::from(order.validate().unwrap_err()).errors;
+        assert_eq!(
+            errors.keys().collect::<Vec<_>>(),
+            ["address.street", "lines[1].quantity"]
+        );
+        assert_eq!(errors["address.street"][0].code, "length");
     }
 }

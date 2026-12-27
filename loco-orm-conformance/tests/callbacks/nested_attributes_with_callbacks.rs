@@ -118,14 +118,18 @@ fn assignment_affects_records(pirate: &AuPirate, birds: &[AuBird]) {
     check("L143", &destroyed.marked_for_destruction());
 }
 
-/// `assert_assignment_affects_records_in_target` (L141, L143) after the update / new / destroy assignment.
-fn assignment_affects_records_load(pirate: &AuPirate, birds: &[AuBird]) {
-    let params: Vec<AuBirdParams> = serde_json::from_str(&format!(
+fn load_params(birds: &[AuBird]) -> Vec<AuBirdParams> {
+    serde_json::from_str(&format!(
         r#"[{{"id": "{}", "name": "New Name"}}, {{"name": "New Bird"}}, {{"id": "{}", "_destroy": true}}]"#,
         birds[0].id.get(),
         birds[1].id.get()
     ))
-    .unwrap();
+    .unwrap()
+}
+
+/// `assert_assignment_affects_records_in_target` (L141, L143) after the update / new / destroy assignment.
+fn assignment_affects_records_load(pirate: &AuPirate, birds: &[AuBird]) {
+    let params = load_params(birds);
     let graph = Graph::of(pirate).nested(AuPirate::birds_with_add_load, params);
     let targets = graph.targets(AuPirate::birds_with_add_load);
     let updated = targets
@@ -238,18 +242,33 @@ async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_ta
 #[tokio::test]
 async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_not_loaded_and_callback_loads_target(
 ) {
-    // `before_add` loads the target: a hook is a plain `fn` without an executor, and runs at `save`.
-    if known_gap(OracleDialect::Sqlite, "association-target-memory")
-        || known_gap(OracleDialect::Postgres, "association-target-memory")
-    {
-        return;
-    }
+    // `before_add_in` gets the database and loads the target. It runs when the graph is saved, where Rails
+    // runs it at the assignment.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
     let proxy = pirate.assoc(AuPirate::birds_with_add_load);
     check("L127", &!proxy.collection().loaded());
-    let ((), sql) = capture(async { assignment_affects_records_load(&pirate, &birds) }).await;
+    assignment_affects_records_load(&pirate, &birds);
+    let ((), mut sql) = capture(async {
+        Graph::of(&pirate)
+            .nested(AuPirate::birds_with_add_load, load_params(&birds))
+            .save()
+            .on(&tx)
+            .await
+            .unwrap();
+    })
+    .await;
+    // The load is the one read of the save that names no key.
+    let load = sql
+        .statements
+        .iter()
+        .position(|s| s.starts_with("SELECT") && !s.contains(r#""id" IN"#))
+        .expect("the callback read the birds");
+    let sql = Sql {
+        statements: vec![sql.statements.swap_remove(load)],
+        binds: vec![sql.binds.swap_remove(load)],
+    };
     check_sql_tail("L141#0", &sql);
 }
 

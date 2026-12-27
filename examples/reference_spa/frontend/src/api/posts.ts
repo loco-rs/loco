@@ -5,16 +5,17 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import type { CreatePost } from "../bindings/CreatePost";
-import type { PostView } from "../bindings/PostView";
-import type { UpdatePost } from "../bindings/UpdatePost";
 import type { Pager } from "../pager";
+import type { PostView } from "../bindings/PostView";
 import { ApiClientError, del, get, post, put } from "./client";
+
+/** What a client sends: the view without the columns the server owns. */
+export type CreatePost = Omit<PostView, "id" | "created_at" | "updated_at">;
+export type UpdatePost = CreatePost;
 
 export interface ListPostsParams {
   page?: number;
   page_size?: number;
-  status?: string;
 }
 
 export const postKeys = {
@@ -34,9 +35,6 @@ function buildQueryString(params?: ListPostsParams): string {
   }
   if (params.page_size !== undefined) {
     search.set("page_size", String(params.page_size));
-  }
-  if (params.status !== undefined) {
-    search.set("status", params.status);
   }
   const qs = search.toString();
   return qs ? `?${qs}` : "";

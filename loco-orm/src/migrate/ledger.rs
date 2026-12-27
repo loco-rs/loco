@@ -10,11 +10,11 @@ use crate::error::{Dialect, Error, Result};
 use crate::exec::{Db, Executor as _};
 use crate::render::ddl::quote;
 
-pub(crate) const LEDGER: &str = "schema_migrations";
+pub const LEDGER: &str = "schema_migrations";
 
 /// What `ConnectOptions` says, and what the migrators on this database use.
 #[derive(Debug, Default)]
-pub(crate) struct OwnTables {
+pub struct OwnTables {
     ledger: Option<String>,
     metadata: Option<InternalMetadata>,
     environment: Option<String>,
@@ -90,6 +90,7 @@ impl OwnTables {
                 all.push((ledger.clone(), metadata.clone()));
             }
         }
+        drop(used);
         all
     }
 
@@ -135,6 +136,18 @@ pub(super) fn unknown(table: &str, what: &str) -> Error {
         "`{table}` looks like a table the migrator keeps, but this database was not told its name, \
          so {what}. Name it with `ConnectOptions::ledger_table` or \
          `ConnectOptions::internal_metadata`"
+    ))
+}
+
+/// The error for a table with the name of the ledger and other columns: one the app or another
+/// tool keeps.
+pub(super) fn foreign(table: &str, columns: &[String]) -> Error {
+    Error::Configuration(format!(
+        "`{table}` has the columns {}: it is not the table the migrator keeps its records in \
+         (version, name, applied_at, dirty, completed_operations). Nothing was changed. If this is \
+         the wrong database, correct the connection URL. If another tool keeps `{table}`, name \
+         another one for the migrator with `ConnectOptions::ledger_table`",
+        columns.join(", ")
     ))
 }
 

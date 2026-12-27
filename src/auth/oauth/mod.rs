@@ -551,9 +551,11 @@ async fn callback<H: OAuthHandler>(
                 detail = failure.detail.as_deref().unwrap_or(""),
                 "oauth sign-in failed"
             );
-            H::on_failure(&ctx, &parts, &failure).await?
+            H::on_failure(&ctx, &parts, &failure)
+                .await
+                .unwrap_or_else(IntoResponse::into_response)
         }
-        Err(Outcome::Error(err)) => return Err(err),
+        Err(Outcome::Error(err)) => err.into_response(),
     };
     Ok((jar, session, response).into_response())
 }

@@ -123,50 +123,29 @@ pub async fn get_available_port() -> i32 {
 /// changes are rolled back when it ends.
 ///
 /// # Panics
-/// When could not initialize the test request.this errors can be when could not
-/// initialize the test app
-///
-/// # Example
-///
-/// The provided example demonstrates how to create a test that check
-/// application HTTP endpoints
-///
-/// ```rust,ignore
-/// use myapp::app::App;
-/// use loco_rs::testing::prelude::*;
-///
-/// #[tokio::test]
-/// async fn can_register() {
-///     request::<App, _, _>(|request, ctx| async move {
-///         let response = request.post("/auth/register").json(&serde_json::json!({})).await;
-///     })
-///     .await;
-/// }
-/// ```
+/// When the app does not boot.
+#[deprecated(
+    since = "2.0.0",
+    note = "use `boot_test::<App>()` and its `request`; removed in 3.0"
+)]
 #[allow(clippy::future_not_send)]
 pub async fn request<H: Hooks, F, Fut>(callback: F)
 where
     F: FnOnce(TestServer, AppContext) -> Fut,
     Fut: std::future::Future<Output = ()>,
 {
-    request_with_config::<H, F, Fut>(RequestConfig::default(), callback).await;
+    let app = super::app::boot_test::<H>().await.unwrap();
+    app.serve(callback).await;
 }
 
-/// [`request`] with a custom [`RequestConfig`].
-///
-/// It takes a `config` parameter to customize request settings and a `callback`
-/// function that is called with the test server and application context.
+/// `request` with a custom [`RequestConfig`].
 ///
 /// # Panics
-/// When the test request cannot be initialized, such as when the test app fails to start.
-///
-/// # Example
-/// ```rust,ignore
-/// let config = RequestConfigBuilder::new().save_cookies(true).build();
-/// request_with_config::<App, _, _>(config, |request, ctx| async move {
-///     let response = request.get("/endpoint").await;
-/// });
-/// ```
+/// When the app does not boot.
+#[deprecated(
+    since = "2.0.0",
+    note = "use `boot_test::<App>().request_config(config)`; removed in 3.0"
+)]
 #[allow(clippy::future_not_send)]
 pub async fn request_with_config<H: Hooks, F, Fut>(config: RequestConfig, callback: F)
 where

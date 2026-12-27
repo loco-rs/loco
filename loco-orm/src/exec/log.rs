@@ -182,7 +182,7 @@ fn binds_text(
 
 /// A statement as the `Debug` of a type that holds one shows it: as the log does, without the values
 /// of hidden columns.
-pub(crate) struct Sent<'a>(pub &'a str, pub &'a [Value], pub Dialect);
+pub struct Sent<'a>(pub &'a str, pub &'a [Value], pub Dialect);
 
 impl fmt::Debug for Sent<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -200,7 +200,7 @@ impl fmt::Debug for Sent<'_> {
 }
 
 /// [`Sent`] of a statement whose database is not known yet.
-pub(crate) struct Unsent<'a>(pub &'a str, pub &'a [crate::types::Bind]);
+pub struct Unsent<'a>(pub &'a str, pub &'a [crate::types::Bind]);
 
 impl fmt::Debug for Unsent<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

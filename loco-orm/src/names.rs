@@ -17,7 +17,7 @@ use crate::raw::FromRow;
 
 /// The position of a wanted column the answer does not have; decoding it is an error that names it
 /// ([`Row::lacks`]).
-pub(crate) const MISSING: usize = usize::MAX;
+pub const MISSING: usize = usize::MAX;
 
 /// Where the wanted columns stand among `names`.
 type Find = fn(names: &[String]) -> Result<Vec<usize>>;
@@ -40,7 +40,7 @@ enum Places {
 }
 
 /// The columns one result is read by.
-pub(crate) struct Names {
+pub struct Names {
     /// `None`: by position.
     wanted: Option<Wanted>,
     places: Places,
@@ -73,7 +73,7 @@ impl Names {
     }
 
     /// The rows of a select list: by name when it is the `"table".*` of a `select_star` model.
-    pub(crate) fn of_list(columns: &[Node]) -> Self {
+    pub(crate) const fn of_list(columns: &[Node]) -> Self {
         Self::new(match columns {
             [Node::TableStar(_, Some(columns))] => Some(Wanted::Star(columns)),
             _ => None,
@@ -133,7 +133,7 @@ fn places(wanted: Wanted, names: &[String]) -> Result<Places> {
 }
 
 /// The position of the last column called `name`, or [`MISSING`].
-pub(crate) fn last(names: &[String], name: &str) -> usize {
+pub fn last(names: &[String], name: &str) -> usize {
     names
         .iter()
         .rposition(|known| known == name)

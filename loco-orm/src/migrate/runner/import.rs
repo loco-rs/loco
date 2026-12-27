@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use loco_orm_macros::boxed;
 
+use super::super::InternalMetadata;
 use super::{ledger_ddl, Entry, Migrator, Recorded, Session};
 use crate::error::{Dialect, Error, Result};
 use crate::render::ddl::quote;
@@ -13,6 +14,9 @@ use crate::types::{Bind, NaiveDateTime, Timestamp};
 
 /// The table `SeaORM` records applied migrations in.
 const SEAORM_LEDGER: &str = "seaql_migrations";
+
+/// The internal metadata key for the names `seaql_migrations` had at the last import, one to a line.
+const IMPORTED: &str = "imported_migrations";
 
 /// What a `SQLite` column declared as `ty` holds, when Loco 1.x wrote it in another form.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -317,37 +321,53 @@ impl Session {
     }
 
     /// `Error::UnimportedMigrations` when `SeaORM` migrated this database and the ledger records
-    /// none of what it applied. Only reads.
+    /// none of what it applied, or not what it applied since the import (the app went back to Loco
+    /// 1.x for a while). One that was imported and rolled back is no reason. Only reads.
     #[boxed]
-    pub(super) async fn refuse_unimported(&self) -> Result<()> {
+    pub(super) async fn refuse_unimported(&self, metadata: &InternalMetadata) -> Result<()> {
         let sources = self.seaorm_rows().await?;
         if sources.is_empty() {
             return Ok(());
         }
         let rows = self.rows_if_any().await?;
-        let known = sources.iter().any(|source| match parse_name(&source.name) {
-            Some((version, _)) if rows.contains_key(&version) => true,
-            Some((_, name)) => rows.values().any(|r| r.name == name),
-            None => rows.values().any(|r| r.name == source.name),
-        });
-        if known {
-            Ok(())
-        } else {
-            Err(Error::UnimportedMigrations {
-                ledger: self.table.clone(),
-                count: sources.len(),
+        let count = sources.len();
+        let mut missing: Vec<String> = sources
+            .into_iter()
+            .map(|source| source.name)
+            .filter(|source| match parse_name(source) {
+                Some((version, _)) if rows.contains_key(&version) => false,
+                Some((_, name)) => rows.values().all(|r| r.name != name),
+                None => rows.values().all(|r| r.name != *source),
             })
+            .collect();
+        if missing.len() < count {
+            let Some(imported) = metadata.get(&self.conn, IMPORTED).await? else {
+                return Ok(());
+            };
+            missing.retain(|name| !imported.lines().any(|line| line == name));
         }
+        if missing.is_empty() {
+            return Ok(());
+        }
+        Err(Error::UnimportedMigrations {
+            ledger: self.table.clone(),
+            count,
+            missing,
+        })
     }
 }
 
 impl Migrator<'_> {
     /// Fail with `Error::UnimportedMigrations` when `SeaORM` migrated this database (Loco 1.x) and
-    /// `schema_migrations` records none of what it applied. Every other method that opens the
+    /// `schema_migrations` records none of what it applied, or not what it applied since the last
+    /// [`import`](Self::import). Every other method that opens the
     /// database checks this first, before it changes anything; this one changes nothing at all.
     #[boxed]
     pub async fn check_imported(&self) -> Result<()> {
-        Self::finish(self.reader().await?, async |s| s.refuse_unimported().await).await
+        Self::finish(self.reader().await?, async |s| {
+            s.refuse_unimported(&self.metadata).await
+        })
+        .await
     }
 
     /// The `SQLite` columns, as `table.column`, that still hold dates, times or UUIDs in the form
@@ -408,6 +428,19 @@ impl Migrator<'_> {
             return Err(Error::UnmatchedMigrations {
                 names: import.unmatched,
             });
+        }
+        let names: Vec<&str> = import
+            .imported
+            .iter()
+            .chain(&import.recorded)
+            .map(|m| m.source.as_str())
+            .collect();
+        if !names.is_empty() {
+            let names = names.join("\n");
+            if self.metadata.get(&s.conn, IMPORTED).await?.as_ref() != Some(&names) {
+                self.metadata.create_table(&s.conn).await?;
+                self.metadata.set(&s.conn, IMPORTED, &names).await?;
+            }
         }
         if import.imported.is_empty() {
             return Ok(import);

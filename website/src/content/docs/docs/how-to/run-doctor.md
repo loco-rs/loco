@@ -26,9 +26,9 @@ Each check prints one line with a status icon, and a description on the line(s) 
 - ❌ = `NotOk`
 - ⚠️ = `NotConfigure` (the resource isn't configured — not necessarily an error)
 
-If **any** check comes back `NotOk`, the process exits with a non-zero status — wire `cargo loco doctor` into CI to fail the build on a broken DB/queue connection or an outdated dependency.
+If **any** check comes back `NotOk`, the process exits with a non-zero status — wire `cargo loco doctor` into CI to fail the build on a broken DB/queue connection or an outdated dependency. Outside production a newer Loco on crates.io fails it too, and so does no answer from crates.io.
 
-Before the first `cargo loco db prepare`, the database, its tables or the queue's tables are missing. `doctor` then says to run `cargo loco db prepare`, in the check and in the `hint` of `--json`.
+Before the first `cargo loco db prepare`, the database, its tables or the queue's tables are missing. The failed checks then name the command to run: `cargo loco db prepare`, or `cargo loco db migrate` for a migration that is not applied. With `--json`, `hint` names `db prepare` when a check does.
 
 ## 2. What gets checked
 
@@ -39,7 +39,7 @@ Before the first `cargo loco db prepare`, the database, its tables or the queue'
 | Database | `sqlite` or `postgres` enabled | Connects and pings, using `config.database`, and reports column values that Loco 1.x wrote and 2.0 does not read. |
 | Migrations | `sqlite` or `postgres` enabled | Names the migrations of the code that the database does not have. |
 | Schema | `sqlite` or `postgres` enabled | Compares every model of `Hooks::models` with its table: a missing table or column, and a nullable column behind a field that is not an `Option`. `cargo loco db migrate` and a boot in development log the same. |
-| Queue | `workers.mode` is `BackgroundQueue` | Creates the queue provider and pings it; reports `NotConfigure` if no queue is set up. |
+| Queue | `workers.mode` is `BackgroundQueue` | Creates the queue provider and pings it; fails if the config has no `queue:` block. |
 | Initializer checks | any registered `Initializer` implements `check()` | Runs each one, prefixing its message with `Initializer {name}: `. |
 | Dotenv | always | Reports which `.env*` files fed config rendering, and whether they are safe. |
 | Routes | always | Lists route conflicts (which would stop the boot) and suspicious routes. |
@@ -49,7 +49,7 @@ Before the first `cargo loco db prepare`, the database, its tables or the queue'
 | Check | What it does |
 |---|---|
 | Deps | Reads the nearest `Cargo.lock`, in the app's folder or above it, and flags any "blessed" dependency below its minimum version. A missing file is a failed check. |
-| PublishedLocoVersion | Compares your `loco-rs` version against what's published on crates.io. |
+| PublishedLocoVersion | Compares your `loco-rs` version against what's published on crates.io, with `cargo search`. A newer version is a failed check, and so is a search that does not work. |
 | Spawn | With a database: scans `src/` for a bare `tokio::spawn` whose future reaches the ORM (it names `ctx`, `db`, `Current`, a transaction or a model). The spawned task loses the request's database scope, so it warns (⚠️) with each `file:line` and suggests `loco_rs::spawn`. A future that reaches the ORM only through a helper function is not found. |
 | Unscoped | With a database: scans `src/`, `tests/` and `examples/` for ORM statements that have no database in scope: in a `std::thread::spawn`, or bare in a `#[tokio::main]` or `#[tokio::test]` function. |
 | Linker | On x86-64 Linux with a Rust older than 1.90: warns that the default linker is slow. |

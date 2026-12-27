@@ -96,6 +96,7 @@ pub(super) fn run(command: &AppCommands, flags: OutputArgs) -> Result<Reply, Cli
         let left_out = app_update::main_left_out(&root);
         let mut reply =
             run_files(&root, &plan, mode, &mut prompt).map_err(|e| unanswered(e, *all))?;
+        drop(prompt);
         if let Some(why) = left_out {
             reply.text = format!("{}\n\n{why}", reply.text);
             reply.json["left_out"] = json!([{ "path": "src/bin/main.rs", "reason": why }]);
@@ -239,12 +240,12 @@ fn has_conflict_markers(file: &FileUpdate) -> bool {
     file.current.as_deref().is_some_and(marked) && !marked(&file.updated)
 }
 
-/// Those of `paths` whose content git does not have: edited, untracked or
-/// ignored. `None` when the app is not in a git repository.
-fn uncommitted<'a>(root: &Path, paths: &[&'a str]) -> Option<Vec<&'a str>> {
-    let git = |args: &[&str]| {
+/// Those of `paths` whose content git does not have: edited, untracked or ignored, or reached through
+/// a link that leaves the repository. All of them when the app is not in a git repository.
+fn uncommitted<'a>(root: &Path, paths: &[&'a str]) -> Vec<&'a str> {
+    let git = |dir: &Path, args: &[&str]| {
         let out = Command::new("git")
-            .current_dir(root)
+            .current_dir(dir)
             .arg("--literal-pathspecs")
             .args(args)
             .output()
@@ -253,8 +254,23 @@ fn uncommitted<'a>(root: &Path, paths: &[&'a str]) -> Option<Vec<&'a str>> {
             .success()
             .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
     };
-    let prefix = git(&["rev-parse", "--show-prefix"])?;
-    let prefix = prefix.trim_end_matches('\n');
+    let Some(top) = git(root, &["rev-parse", "--show-toplevel"])
+        .and_then(|top| Path::new(top.trim_end_matches('\n')).canonicalize().ok())
+    else {
+        return paths.to_vec();
+    };
+    // Where each file really is, from the repository's root.
+    let inside: Vec<(&str, Option<String>)> = paths
+        .iter()
+        .map(|path| {
+            let real = root.join(path).canonicalize().ok();
+            let real = real.and_then(|real| Some(real.strip_prefix(&top).ok()?.to_owned()));
+            (
+                *path,
+                real.map(|real| real.to_string_lossy().replace('\\', "/")),
+            )
+        })
+        .collect();
     let mut args = vec![
         "status",
         "--porcelain",
@@ -264,25 +280,47 @@ fn uncommitted<'a>(root: &Path, paths: &[&'a str]) -> Option<Vec<&'a str>> {
         "--ignored=matching",
         "--",
     ];
-    args.extend(paths);
-    let status = git(&args)?;
-    // `XY path`, from the repository's root; an ignored folder ends in `/`.
+    args.extend(inside.iter().filter_map(|(_, real)| real.as_deref()));
+    // `XY path`; a folder is one git ignores, or a submodule.
+    let Some(status) = git(&top, &args) else {
+        return paths.to_vec();
+    };
     let dirty: Vec<&str> = status
         .split('\0')
-        .filter_map(|entry| entry.get(3..))
+        .filter_map(|entry| Some(entry.get(3..)?.trim_end_matches('/')))
         .collect();
-    Some(
-        paths
-            .iter()
-            .copied()
-            .filter(|path| {
-                let path = format!("{prefix}{path}");
-                dirty
-                    .iter()
-                    .any(|d| *d == path || (d.ends_with('/') && path.starts_with(d)))
+    inside
+        .iter()
+        .filter(|(_, real)| {
+            real.as_ref().is_none_or(|real| {
+                dirty.iter().any(|dirty| {
+                    real.strip_prefix(dirty)
+                        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+                })
             })
-            .collect(),
+        })
+        .map(|(path, _)| *path)
+        .collect()
+}
+
+/// Stops when `--yes` would overwrite what nobody could get back.
+fn check_committed(root: &Path, paths: &[&str]) -> Result<(), CliError> {
+    let lost = uncommitted(root, paths);
+    if lost.is_empty() {
+        return Ok(());
+    }
+    Err(CliError::new(
+        "uncommitted_changes",
+        format!(
+            "--yes would overwrite changes git does not have, in: {}",
+            lost.join(", ")
+        ),
     )
+    .exit(output::ExitCode::NeedsConfirmation)
+    .hint(
+        "nothing was changed; commit these files first, or run without --yes in a terminal to be \
+         asked about each",
+    ))
 }
 
 /// Stops before the first write when a file must not be replaced.
@@ -302,29 +340,58 @@ fn check_replaced(root: &Path, plan: &[FileUpdate], mode: Mode) -> Result<(), Cl
         )
         .hint("nothing was changed; resolve them, then run `cargo loco app update` again"));
     }
+    let in_the_way: Vec<&str> = plan
+        .iter()
+        .filter(|f| !f.identical() && !can_hold_a_file(root, &f.path))
+        .map(|f| f.path.as_str())
+        .collect();
+    if !in_the_way.is_empty() {
+        return Err(failed(format!(
+            "something that is not a file is in the place of: {}",
+            in_the_way.join(", ")
+        ))
+        .hint("nothing was changed; move it away, then run `cargo loco app update` again"));
+    }
     if mode == Mode::Yes {
         let paths: Vec<&str> = replaced().map(|f| f.path.as_str()).collect();
-        let lost = if paths.is_empty() {
-            Vec::new()
-        } else {
-            uncommitted(root, &paths).unwrap_or_default()
-        };
-        if !lost.is_empty() {
-            return Err(CliError::new(
-                "uncommitted_changes",
-                format!(
-                    "--yes would overwrite changes git does not have, in: {}",
-                    lost.join(", ")
-                ),
-            )
-            .exit(output::ExitCode::NeedsConfirmation)
-            .hint(
-                "nothing was changed; commit these files first, or run without --yes in a \
-                 terminal to be asked about each",
-            ));
-        }
+        check_committed(root, &paths)?;
     }
     Ok(())
+}
+
+/// Whether `path` of the app is a file or can become one.
+fn can_hold_a_file(root: &Path, path: &str) -> bool {
+    let target = root.join(path);
+    if target.exists() {
+        return target.is_file();
+    }
+    target
+        .ancestors()
+        .skip(1)
+        .find(|dir| dir.exists())
+        .is_some_and(Path::is_dir)
+}
+
+/// Writes one file of the plan. An error names it, and the files that were written before it.
+fn write_one(root: &Path, file: &FileUpdate, done: &[Value]) -> Result<&'static str, CliError> {
+    file.write(root).map_err(|error| {
+        let before: Vec<&str> = done
+            .iter()
+            .filter(|f| matches!(f["status"].as_str(), Some("created" | "updated")))
+            .filter_map(|f| f["path"].as_str())
+            .collect();
+        let error = failed(format!("cannot write {}: {error}", file.path));
+        if before.is_empty() {
+            error.hint("nothing was changed")
+        } else {
+            error.hint(format!("already written: {}", before.join(", ")))
+        }
+    })?;
+    Ok(if file.current.is_none() {
+        "created"
+    } else {
+        "updated"
+    })
 }
 
 fn run_files<R: BufRead, W: Write>(
@@ -357,14 +424,7 @@ fn run_files<R: BufRead, W: Write>(
             match mode {
                 Mode::Pretend if new => "would_create",
                 Mode::Pretend => "would_update",
-                Mode::Yes => {
-                    file.write(root).map_err(failed)?;
-                    if new {
-                        "created"
-                    } else {
-                        "updated"
-                    }
-                }
+                Mode::Yes => write_one(root, file, &files)?,
                 Mode::Ask | Mode::CannotAsk => {
                     let question = if new {
                         format!("Create {}?", file.path)
@@ -376,14 +436,7 @@ fn run_files<R: BufRead, W: Write>(
                         .ask(&question, || file.diff(), mergeable, !new)
                         .map_err(failed)?
                     {
-                        Answer::Yes => {
-                            file.write(root).map_err(failed)?;
-                            if new {
-                                "created"
-                            } else {
-                                "updated"
-                            }
-                        }
+                        Answer::Yes => write_one(root, file, &files)?,
                         Answer::No => "skipped",
                         Answer::Merge => merge(root, file)?,
                         Answer::Quit => {
@@ -439,6 +492,16 @@ fn run_fixes<R: BufRead, W: Write>(
         );
     }
 
+    if mode == Mode::Yes {
+        let paths: Vec<&str> = found
+            .iter()
+            .filter(|fix| fix.blocked.is_none())
+            .flat_map(|fix| &fix.edits)
+            .filter_map(|edit| edit.path.to_str())
+            .collect();
+        check_committed(root, &paths)?;
+    }
+
     let mut fixes = Vec::new();
     let mut text = Vec::new();
     for change in &found {
@@ -463,7 +526,7 @@ fn run_fixes<R: BufRead, W: Write>(
             Mode::Ask | Mode::CannotAsk => {
                 let question = format!("{}?", change.description);
                 match prompt
-                    .ask(&question, || fix_diff(change), false, false)
+                    .ask(&question, || fix_diff(change), false, true)
                     .map_err(failed)?
                 {
                     Answer::Yes => {
@@ -490,7 +553,8 @@ fn run_fixes<R: BufRead, W: Write>(
             "status": status,
             "files": paths,
         });
-        if mode == Mode::Pretend {
+        // As for the files: what `--yes` changed was not shown before.
+        if matches!(mode, Mode::Pretend | Mode::Yes) {
             text.push(fix_diff(change).trim_end().to_string());
             entry["diff"] = json!(fix_diff(change));
         }
@@ -644,6 +708,94 @@ mod tests {
         assert!(done.status.success(), "{done:?}");
     }
 
+    fn commit(root: &Path) {
+        git(root, &["init", "-q"]);
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "-qm", "a"]);
+    }
+
+    fn refused(root: &Path, plan: &[FileUpdate]) -> CliError {
+        run_files(root, plan, Mode::Yes, &mut prompt(""))
+            .err()
+            .expect("refused")
+    }
+
+    /// The temporary directory is in no repository.
+    #[test]
+    fn yes_refuses_without_git() {
+        let tree = app();
+        let error = refused(&tree.root, &plan());
+        assert_eq!(error.code, "uncommitted_changes");
+        assert!(error.message.ends_with(": a, b"), "{error}");
+        assert!(!tree.root.join("d/e").exists());
+        // New files replace nothing.
+        run_files(&tree.root, &plan()[3..], Mode::Yes, &mut prompt("")).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn yes_refuses_a_link_out_of_the_repository() {
+        use std::os::unix::fs::symlink;
+        let tree = app();
+        let root = tree.root.join("app");
+        fs::create_dir_all(root.join("kept")).unwrap();
+        fs::write(root.join("kept/b"), "old\n").unwrap();
+        // `a` leaves the app, `b` does not.
+        symlink("../a", root.join("a")).unwrap();
+        symlink("kept/b", root.join("b")).unwrap();
+        commit(&root);
+        let error = refused(&root, &plan()[..2]);
+        assert!(error.message.ends_with(": a"), "{error}");
+        assert_eq!(fs::read_to_string(tree.root.join("a")).unwrap(), "old\n");
+
+        fs::write(root.join("kept/b"), "edited\n").unwrap();
+        let error = refused(&root, &plan()[1..2]);
+        assert!(error.message.ends_with(": b"), "{error}");
+    }
+
+    #[test]
+    fn nothing_is_written_when_a_folder_is_in_the_way() {
+        let tree = app();
+        commit(&tree.root);
+        // `d/e` needs a folder where a file is, `c` a file where a folder is.
+        fs::write(tree.root.join("d"), "").unwrap();
+        fs::remove_file(tree.root.join("c")).unwrap();
+        fs::create_dir(tree.root.join("c")).unwrap();
+        let mut plan = plan();
+        plan[2].current = None;
+        let error = refused(&tree.root, &plan);
+        assert!(error.message.ends_with(": c, d/e"), "{error}");
+        assert_eq!(fs::read_to_string(tree.root.join("a")).unwrap(), "old\n");
+    }
+
+    #[test]
+    fn a_fix_is_shown_and_does_not_lose_edits() {
+        let tree = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add("Cargo.toml", "[package]\nname = \"demo\"\n")
+            .add("src/lib.rs", "pub mod workers;\n")
+            .add("src/workers/a.rs", "pub struct A;\n")
+            .create()
+            .unwrap();
+        commit(&tree.root);
+        let mut asked = prompt("n\n");
+        run_fixes(&tree.root, Mode::Ask, &mut asked).unwrap();
+        let shown = String::from_utf8(asked.out).unwrap();
+        assert!(shown.contains("+pub mod jobs;"), "{shown}");
+
+        fs::write(tree.root.join("src/lib.rs"), "pub mod workers;\n// mine\n").unwrap();
+        let error = run_fixes(&tree.root, Mode::Yes, &mut prompt(""))
+            .err()
+            .expect("refused");
+        assert!(error.message.ends_with(": src/lib.rs"), "{error}");
+        assert!(tree.root.join("src/workers/a.rs").exists());
+
+        commit(&tree.root);
+        let report = run_fixes(&tree.root, Mode::Yes, &mut prompt("")).unwrap();
+        assert!(report.text.contains("+pub mod jobs;"), "{}", report.text);
+        assert!(tree.root.join("src/jobs/a.rs").exists());
+    }
+
     #[test]
     fn yes_refuses_files_with_changes_git_does_not_have() {
         // The app is a folder of the repository, as in a monorepo.
@@ -691,6 +843,7 @@ mod tests {
     #[test]
     fn yes_reports_what_it_replaced() {
         let tree = app();
+        commit(&tree.root);
         let report = run_files(&tree.root, &plan(), Mode::Yes, &mut prompt("")).unwrap();
         assert!(report.text.contains("-old\n+new\n"), "{}", report.text);
         assert!(report.json["files"][0]["diff"].is_string());

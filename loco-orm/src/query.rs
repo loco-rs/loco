@@ -48,7 +48,7 @@ use std::marker::PhantomData;
 
 use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::driver::Row;
-use crate::error::{Dialect, Error, Result};
+use crate::error::{Asked, Dialect, Error, Result};
 use crate::exec::receive::records;
 use crate::exec::{Executor, Suits};
 use crate::expr::{
@@ -552,9 +552,17 @@ pub(crate) enum Counting {
     Values,
 }
 
-/// Turn the `includes(..)` of a query that refers to a table it does not read into joins (Rails `eager_loading?`).
+/// Whether the `includes(..)` of a query are read through joins: it joins one of them itself, or it refers to a table
+/// it does not read (Rails `eager_loading?`).
+fn joins_includes<M: Model, L: LoadSet<M>>(ast: &SelectAst, loads: &L) -> bool {
+    loads.may_join()
+        && ((!ast.joins.is_empty() && loads.joined_too(ast))
+            || references::names_unjoined_table(ast))
+}
+
+/// Turn the `includes(..)` of a query into joins where Rails does ([`joins_includes`]).
 pub(crate) fn promote_loads<M: Model, L: LoadSet<M>>(ast: &mut SelectAst, loads: &mut L) {
-    if !loads.may_join() || !references::names_unjoined_table(ast) {
+    if !joins_includes::<M, L>(ast, loads) {
         return;
     }
     let before = ast.join_count();
@@ -1663,16 +1671,15 @@ impl<M: Model, S, L> Query<M, S, L> {
         references::values(&self.ast)
     }
 
-    /// Rails `eager_loading?`: an `eager_load`, or `includes(..)` includes while the query refers to a table it does not
-    /// read (`references`, a raw order or a condition on that table). Such includes are read through a join when the
+    /// Rails `eager_loading?`: an `eager_load`, or `includes(..)` includes while the query `joins` one of them itself or
+    /// refers to a table it does not read (`references`, a raw order or a condition on that table). Such includes are read through a join when the
     /// query runs.
     #[must_use]
     pub fn eager_loading(&self) -> bool
     where
         L: LoadSet<M>,
     {
-        !self.loads.eager_columns().is_empty()
-            || (self.loads.may_join() && references::names_unjoined_table(&self.ast))
+        !self.loads.eager_columns().is_empty() || joins_includes::<M, L>(&self.ast, &self.loads)
     }
 
     /// The query with its `includes(..)` includes turned into joins when it refers to a table it does not read.
@@ -3107,13 +3114,19 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        let conditions = self.conditions_text(db);
+        let asked = self.ast.clone();
         self.ast.cap(2);
         let mut rows = self.__in_all(db).await?;
         match rows.len() {
-            0 => Err(Error::not_found_where(M::NAME, conditions)),
+            0 => Err(Error::not_found_where(
+                M::NAME,
+                conditions_text_of(&asked, db),
+            )),
             1 => rows.pop().ok_or(Error::not_found(M::NAME)),
-            _ => Err(Error::MultipleRows { model: M::NAME }),
+            _ => Err(Error::MultipleRows {
+                model: M::NAME,
+                query: Asked::new::<M>(asked),
+            }),
         }
     }
 
@@ -3680,13 +3693,15 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         exists_rows::<E>(self.resolved().ast, false, db).await
     }
 
-    /// The keys of the matching rows. A query that eager-loads a `has_many` (its join
-    /// repeats each parent) returns each key once.
-    pub async fn ids<E: Executor>(self, db: &E) -> Result<Vec<M::Key>>
+    /// The keys of the matching rows. A query with `includes` or `eager_load` returns each key once, as Rails
+    /// groups by it; joins alone repeat it.
+    pub async fn ids<E: Executor>(mut self, db: &E) -> Result<Vec<M::Key>>
     where
         L: LoadSet<M>,
     {
-        let mut ast = self.resolved().ast;
+        let once = self.loads.may_join() || !self.loads.eager_columns().is_empty();
+        join_loads::<M, L>(&mut self.ast, &mut self.loads);
+        let mut ast = self.ast;
         if ast.disabled.is_some() {
             // A `disable_joins` chain keeps the order of its ids: read the rows, in memory order.
             let rows = fetch_models::<M, E>(ast, db).await?;
@@ -3704,9 +3719,14 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         }
         // The join repeats each parent: a key is listed once, at its first row, so an order on
         // a joined column still holds (a `DISTINCT` key list cannot order by one on Postgres).
-        let dedupe = ast.repeated().is_some();
-        if dedupe
-            && (ast.limit.is_some() || ast.offset.is_some())
+        let dedupe = once || ast.repeated().is_some();
+        let cut = ast.limit.is_some() || ast.offset.is_some();
+        if once && cut && ast.repeated().is_none() && ast.joins.iter().any(|join| join.asked) {
+            // The query's own joins repeat a record, and a limit counts records.
+            ast.group_by = crate::model::key_select_columns::<M>();
+        }
+        if ast.repeated().is_some()
+            && cut
             && !window_ids(
                 &mut ast,
                 TargetMeta::of::<M>(),
@@ -4582,7 +4602,6 @@ impl<S, M, K> Grouped<S, M, K> {
     where
         M: Model,
         K: Eq + std::hash::Hash + Send + 'static,
-        M: Model,
     {
         let count = counted_per_group(&mut self.ast, crate::facts::facts::<M>(), db.dialect())?;
         let count = Expr::<crate::scope::Agg<()>, i64, crate::types::NotNull>::from_node(count);
@@ -5107,7 +5126,10 @@ impl<S, T: Send + 'static> Select<S, T> {
         match rows.len() {
             0 => Err(Error::not_found("row")),
             1 => rows.pop().ok_or(Error::not_found("row")),
-            _ => Err(Error::MultipleRows { model: "row" }),
+            _ => Err(Error::MultipleRows {
+                model: "row",
+                query: Asked::default(),
+            }),
         }
     }
 }

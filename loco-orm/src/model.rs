@@ -644,6 +644,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// The `#[transient]` attributes with `#[column(initial = f)]`, by name.
     #[doc(hidden)]
+    #[must_use]
     fn __transient_initial() -> Vec<(&'static str, Bind)> {
         Vec::new()
     }
@@ -732,6 +733,21 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     fn __before_write_in<E: Primary>(
         _draft: &mut Draft<'_, Self>,
         _op: Op,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        std::future::ready(Ok(()))
+    }
+    #[doc(hidden)]
+    fn __validate_in<E: Primary>(
+        _draft: &Draft<'_, Self>,
+        _errors: &mut crate::error::ValidationErrors,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        std::future::ready(Ok(()))
+    }
+    #[doc(hidden)]
+    fn __after_validation_in<E: Primary>(
+        _draft: &mut Draft<'_, Self>,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
         std::future::ready(Ok(()))
@@ -1552,6 +1568,35 @@ pub trait Callbacks: Record {
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::BeforeWriteIn);
+        std::future::ready(Ok(()))
+    }
+
+    /// A rule that reads the database (Rails `validate :author_is_active`, with a query in it): it receives the
+    /// executor the write runs on, and adds what is wrong to `errors`. Runs after the declared rules and
+    /// the chain's `validate` callbacks, whether or not they passed. An `Err` stops the write and is
+    /// returned unchanged.
+    ///
+    /// A check without a database (`valid()`) does not run it, as it does not run `uniqueness`.
+    fn validate_in<E: Primary>(
+        _draft: &Draft<'_, Self>,
+        _errors: &mut crate::error::ValidationErrors,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        crate::write::probe::ran::<Self>(crate::write::probe::Hook::ValidateIn);
+        std::future::ready(Ok(()))
+    }
+
+    /// The chain's `after_validation` that may read and write: it receives the executor the write runs
+    /// on. Runs after those callbacks, whether or not the rules passed; a failed rule is what the write
+    /// returns. For `before_validation`, use [`before_save_in`](Self::before_save_in), which runs
+    /// before the rules.
+    ///
+    /// A check without a database (`valid()`) does not run it.
+    fn after_validation_in<E: Primary>(
+        _draft: &mut Draft<'_, Self>,
+        _db: &E,
+    ) -> impl Future<Output = Result<()>> + Send {
+        crate::write::probe::ran::<Self>(crate::write::probe::Hook::AfterValidationIn);
         std::future::ready(Ok(()))
     }
 
@@ -3082,6 +3127,10 @@ pub trait Record: Keyed {
     where
         Self: Sized,
     {
+        if R::DEPRECATED {
+            // A use is reported while the call runs, with the line that made it.
+            crate::exec::track_sources();
+        }
         crate::write::Strictly::strictly(
             R::__proxy(self),
             crate::load::strict_by_default::<Self>()
@@ -3754,7 +3803,7 @@ where
 #[loco_orm_macros::terminals]
 impl<T, M> NPlusOneRecord<T>
 where
-    T: std::ops::Deref<Target = M>,
+    T: std::ops::Deref<Target = M> + Sync,
     M: Record,
 {
     /// Rails `reload`: the row read again, in the mode, with nothing loaded.
@@ -3800,12 +3849,11 @@ where
     R: Relation<Source = M>,
 {
     let mut refused = refuses_lazy::<R>(strict);
-    let query = match R::source_key(model) {
-        Some(key) => shape(crate::query::related_query_of::<R>(model, &key)),
-        None => {
-            refused = refused && !reads_nothing::<R>();
-            Query::<R::Target>::new().none()
-        }
+    let query = if let Some(key) = R::source_key(model) {
+        shape(crate::query::related_query_of::<R>(model, &key))
+    } else {
+        refused = refused && !reads_nothing::<R>();
+        Query::<R::Target>::new().none()
     };
     X::rows::<R>(
         if refused {
