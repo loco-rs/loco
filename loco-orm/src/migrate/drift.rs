@@ -5,9 +5,10 @@ use loco_orm_macros::boxed;
 use crate::error::{Dialect, Error, Result};
 use crate::exec::Db;
 use crate::model::{ColumnInfo, Model};
-use crate::types::LogicalType;
+use crate::pg_value::PgKind;
+use crate::types::{Element, LogicalType};
 
-use super::reflect::{DbColumn, DbColumnType, Reflect};
+use super::reflect::{DbColumn, Reflect};
 
 /// One difference between a model and its table.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,46 +118,16 @@ fn live_columns(columns: &[DbColumn], dialect: Dialect) -> Vec<Live> {
         .collect()
 }
 
-/// The type as `information_schema.columns.data_type` words it on PostgreSQL, the lowercased declared type on SQLite.
+/// The type of the column: the lowercased declared type on SQLite, the name PostgreSQL gives it without a length and
+/// with `[]` for an array. A domain is its base type, as the server reads and writes it.
 fn data_type(c: &DbColumn, dialect: Dialect) -> String {
     if dialect == Dialect::Sqlite {
         return c.sql_type.to_ascii_lowercase();
     }
-    if c.array {
-        return "array".to_owned();
-    }
-    let named = match c.ty {
-        DbColumnType::SmallInt => "smallint",
-        DbColumnType::Integer => "integer",
-        DbColumnType::BigInt => "bigint",
-        DbColumnType::Real => "real",
-        DbColumnType::Double => "double precision",
-        DbColumnType::Numeric => "numeric",
-        DbColumnType::Varchar => "character varying",
-        DbColumnType::LongText => "text",
-        DbColumnType::Boolean => "boolean",
-        DbColumnType::Day => "date",
-        DbColumnType::TimeOfDay => "time without time zone",
-        DbColumnType::Moment => "timestamp without time zone",
-        DbColumnType::MomentTz => "timestamp with time zone",
-        DbColumnType::Blob => "bytea",
-        DbColumnType::Guid => "uuid",
-        DbColumnType::JsonPlain => "json",
-        DbColumnType::JsonBinary => "jsonb",
-        DbColumnType::Other => return other_data_type(&c.sql_type),
-    };
-    named.to_owned()
-}
-
-/// `data_type` of a type the reflected model has no family for: a built-in is named, an enum, range, domain or
-/// extension type is `user-defined`.
-fn other_data_type(sql_type: &str) -> String {
-    let base = sql_type.split('(').next().unwrap_or(sql_type).trim();
-    match base {
-        "money" | "oid" | "xml" | "interval" | "inet" | "cidr" | "macaddr" | "point" | "line"
-        | "lseg" | "box" | "path" | "polygon" | "circle" | "bit" | "bit varying" | "character"
-        | "date" | "numeric" => base.to_owned(),
-        _ => "user-defined".to_owned(),
+    let ty = c.domain_base.as_deref().unwrap_or(&c.sql_type);
+    match (ty.split_once('('), ty.split_once(')')) {
+        (Some((head, _)), Some((_, tail))) => format!("{head}{tail}"),
+        _ => ty.to_owned(),
     }
 }
 
@@ -211,13 +182,17 @@ fn compare_column(
     dialect: Dialect,
 ) {
     if !type_fits(column.logical, &found.ty, dialect) {
+        let field = match column.logical {
+            LogicalType::Pg(kind) => kind.cast().into(),
+            other => other.name(),
+        };
         out.push(drift(
             table,
             column.name,
             DriftKind::TypeMismatch,
             format!(
-                "the model has {:?}, the column is `{}`",
-                column.logical, found.ty
+                "the model's field is of the type `{field}`, the column of the type `{}`",
+                found.ty
             ),
         ));
     }
@@ -280,58 +255,112 @@ fn extra_columns(out: &mut Vec<Drift>, table: &str, columns: &[ColumnInfo], live
 }
 
 fn type_fits(logical: LogicalType, ty: &str, dialect: Dialect) -> bool {
-    let ty = ty.to_ascii_lowercase();
     if dialect == Dialect::Postgres {
-        return pg_type_fits(logical, &ty);
+        return pg_type_fits(logical, ty);
     }
-    sqlite_type_fits(logical, &ty)
+    sqlite_type_fits(logical, ty)
 }
 
-/// Whether a lowercased Postgres `data_type` holds the logical type.
+/// Whether a value of the logical type is written to a PostgreSQL column of the type and read back.
 fn pg_type_fits(logical: LogicalType, ty: &str) -> bool {
-    if let Some(fits) = pg_scalar_fits(logical, ty) {
-        return fits;
-    }
     match logical {
-        LogicalType::Text => {
-            matches!(
-                ty,
-                "text" | "character varying" | "character" | "user-defined"
-            )
-        }
+        LogicalType::Array(element) => ty
+            .strip_suffix("[]")
+            .is_some_and(|ty| pg_element_fits(element, ty)),
+        LogicalType::Pg(kind) => pg_kind_fits(kind, ty),
+        LogicalType::Bool => ty == "boolean",
+        LogicalType::SmallInt => ty == "smallint",
+        // The driver widens a smaller integer.
+        LogicalType::Integer => matches!(ty, "integer" | "smallint"),
+        LogicalType::BigInt => matches!(ty, "bigint" | "integer" | "smallint"),
+        LogicalType::Real => matches!(ty, "real" | "double precision"),
+        LogicalType::Double => ty == "double precision",
+        LogicalType::Decimal => ty == "numeric",
+        LogicalType::Text => is_text(ty),
         LogicalType::Bytes => ty == "bytea",
         // A `DateTime<Utc>` field reads both (a plain `timestamp` as UTC).
-        LogicalType::Timestamp => {
-            matches!(
-                ty,
-                "timestamp with time zone" | "timestamp without time zone"
-            )
-        }
+        LogicalType::Timestamp => is_timestamp(ty),
         LogicalType::NaiveDateTime => ty == "timestamp without time zone",
         LogicalType::Date => ty == "date",
         LogicalType::Time => ty == "time without time zone",
         LogicalType::Uuid => ty == "uuid",
-        LogicalType::Json => matches!(ty, "json" | "jsonb"),
-        LogicalType::Enum(_) => ty == "user-defined",
-        LogicalType::Array(_) => ty == "array",
-        LogicalType::Pg(kind) => kind.reflects(ty),
-        _ => false,
+        LogicalType::Json => matches!(ty, "json" | "jsonb") || is_text(ty),
+        // The blanks of a `character` column are not in the names of the variants.
+        LogicalType::Enum(name) => (is_text(ty) && ty != "character") || same_type(ty, name),
     }
 }
 
-/// The Postgres fit of the boolean and numeric types; `None` for every other type.
-fn pg_scalar_fits(logical: LogicalType, ty: &str) -> Option<bool> {
-    Some(match logical {
-        LogicalType::Bool => ty == "boolean",
-        LogicalType::SmallInt => ty == "smallint",
-        LogicalType::Integer => ty == "integer",
-        // The driver widens smaller integers into i64.
-        LogicalType::BigInt => matches!(ty, "bigint" | "integer" | "smallint"),
-        LogicalType::Real => ty == "real",
-        LogicalType::Double => ty == "double precision",
-        LogicalType::Decimal => ty == "numeric",
-        _ => return None,
-    })
+/// [`pg_type_fits`] of the elements of an array.
+fn pg_element_fits(element: Element, ty: &str) -> bool {
+    let logical = match element {
+        Element::Bool => LogicalType::Bool,
+        Element::SmallInt => LogicalType::SmallInt,
+        Element::Integer => LogicalType::Integer,
+        Element::BigInt => LogicalType::BigInt,
+        Element::Real => LogicalType::Real,
+        Element::Double => LogicalType::Double,
+        Element::Date => LogicalType::Date,
+        Element::Time => LogicalType::Time,
+        Element::Bytes => LogicalType::Bytes,
+        Element::Text => LogicalType::Text,
+        Element::Uuid => LogicalType::Uuid,
+        Element::NaiveDateTime => LogicalType::NaiveDateTime,
+        Element::Timestamp => LogicalType::Timestamp,
+        Element::Decimal => LogicalType::Decimal,
+        Element::Json => return matches!(ty, "json" | "jsonb"),
+        Element::Enum(name, _) => LogicalType::Enum(name),
+    };
+    pg_type_fits(logical, ty)
+}
+
+/// [`pg_type_fits`] of the types only PostgreSQL has.
+fn pg_kind_fits(kind: PgKind, ty: &str) -> bool {
+    match kind {
+        PgKind::Array(kind) => ty
+            .strip_suffix("[]")
+            .is_some_and(|ty| pg_kind_fits(*kind, ty)),
+        PgKind::HstoreArray => pg_kind_fits(PgKind::Array(&PgKind::Hstore), ty),
+        PgKind::Date => ty == "date",
+        PgKind::Timestamp | PgKind::Timestamptz => is_timestamp(ty),
+        PgKind::Bits => matches!(ty, "bit" | "bit varying"),
+        PgKind::Oid => matches!(ty, "oid" | "integer"),
+        PgKind::Inet | PgKind::Cidr => matches!(ty, "inet" | "cidr"),
+        PgKind::Citext | PgKind::Xml => ty == kind.cast() || is_text(ty),
+        PgKind::Hstore | PgKind::Ltree => is_extension_type(ty, kind.cast()),
+        PgKind::Composite(name) | PgKind::CustomMultirange(name) | PgKind::CustomRange(name) => {
+            same_type(ty, name)
+        }
+        _ => ty == kind.cast(),
+    }
+}
+
+fn is_timestamp(ty: &str) -> bool {
+    matches!(
+        ty,
+        "timestamp with time zone" | "timestamp without time zone"
+    )
+}
+
+fn is_text(ty: &str) -> bool {
+    matches!(ty, "text" | "character varying" | "character" | "name")
+        || is_extension_type(ty, "citext")
+}
+
+/// Whether `ty` is the type `name`, whatever schema its extension is in.
+fn is_extension_type(ty: &str, name: &str) -> bool {
+    ty.rsplit('.').next() == Some(name)
+}
+
+/// Whether PostgreSQL's `ty` is the user's type `name`. One of them may have a schema that the other leaves out.
+fn same_type(ty: &str, name: &str) -> bool {
+    let ty = match ty.strip_suffix('"') {
+        Some(quoted) => {
+            let start = quoted.rfind(".\"").map_or(1, |at| at + 2);
+            quoted[start..].replace("\"\"", "\"")
+        }
+        None => ty.rsplit('.').next().unwrap_or(ty).to_owned(),
+    };
+    name.rsplit('.').next() == Some(ty.as_str())
 }
 
 /// Whether a lowercased SQLite declared type is of the logical type's affinity family.

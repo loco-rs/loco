@@ -208,7 +208,7 @@ and your tests run against rules that production does not have.
 | `Boolean`, `Uuid` | `t.boolean(..)`, `t.uuid(..)` |
 | `Blob`, `Binary`, `BinaryLen(n)`, `VarBinary(n)` | `t.binary(..)` |
 | `VarBitLen(n)` | `t.bit_varying(.., n)` (PostgreSQL) |
-| `Interval(..)` | `t.interval(..)` (PostgreSQL) |
+| `Interval(..)` | `t.interval(..)` (PostgreSQL); the field is a `loco_rs::orm::pg::PgInterval` |
 | `Date`, `Time` | `t.date(..)`, `t.time(..)` |
 | `TimestampWithTimeZone`, `DateTime` | `t.timestamp(..)`, `t.datetime(..)` |
 | `Json`, `JsonBinary` | `t.json(..)`, `t.jsonb(..)` |

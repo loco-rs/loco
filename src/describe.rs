@@ -297,7 +297,7 @@ impl MissingRights {
 impl ModelTable {
     /// The problems of this model for [`Models::schema_problems`].
     async fn schema_problems(&self, db: &loco_orm::Db) -> loco_orm::Result<Vec<String>> {
-        use loco_orm::migrate::DriftKind;
+        use loco_orm::{migrate::DriftKind, Dialect};
         if !self.in_root {
             return Ok(vec![]);
         }
@@ -305,6 +305,8 @@ impl ModelTable {
         let drifts = db
             .check_table(self.table, self.columns, self.created_at, self.updated_at)
             .await?;
+        // SQLite keeps a value of any type in any column.
+        let typed = db.dialect() == Dialect::Postgres;
         Ok(drifts
             .into_iter()
             .filter_map(|drift| {
@@ -326,6 +328,13 @@ impl ModelTable {
                         "`{model}.{column}`: the column accepts NULL, and reading one fails. \
                          Declare the field as an `Option`, or make the column NOT NULL in a \
                          migration"
+                    )),
+                    DriftKind::TypeMismatch if typed => Some(format!(
+                        "`{model}.{column}`: {}, and PostgreSQL does not turn the one into the \
+                         other: writing or reading a value fails. Give the field a type of \
+                         that column (`loco_rs::orm::pg` has those only PostgreSQL has), or \
+                         change the column in a migration",
+                        drift.detail
                     )),
                     _ => None,
                 }
