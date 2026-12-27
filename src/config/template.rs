@@ -60,7 +60,81 @@ pub fn render(content: &str) -> Result<String> {
 /// `render`, naming `file` in a missing-variables error. Also returns the
 /// variables the file read.
 pub fn render_file(content: &str, file: &Path) -> Result<(String, Reads)> {
-    crate::tera::render_config_string(&to_tera_syntax(content)?, file)
+    let template = to_tera_syntax(content).map_err(|err| match err {
+        Error::Message(message) => Error::Message(format!("{}:{message}", file.display())),
+        err => err,
+    })?;
+    crate::tera::render_config_string(&template, file).map_err(|err| as_written(err, content, file))
+}
+
+/// `err` of the template engine, about the file and not about the text the engine got: its name, and
+/// the line with the tags that are in it.
+fn as_written(err: Error, content: &str, file: &Path) -> Error {
+    let message = match err {
+        Error::MissingEnvVars { file, names, cause } => {
+            let cause = cause.map(|cause| Box::new(as_written(*cause, content, &file)));
+            return Error::MissingEnvVars { file, names, cause };
+        }
+        Error::Tera(_) | Error::Message(_) => err.to_string(),
+        err => return err,
+    };
+    let message = message.strip_prefix("error: ").unwrap_or(&message);
+    let mut lines = message.lines();
+    let mut out = Vec::new();
+    while let Some(line) = lines.next() {
+        let place = line
+            .split_once(crate::tera::INLINE_TEMPLATE)
+            .and_then(|(before, place)| {
+                let (line, column) = place.strip_prefix(':')?.split_once(':')?;
+                let (line, column) = (line.parse::<usize>().ok()?, column.parse::<usize>().ok()?);
+                Some((before, line, column))
+            });
+        let Some((before, number, column)) = place else {
+            out.push(line.replace(crate::tera::INLINE_TEMPLATE, &file.display().to_string()));
+            continue;
+        };
+        // ` |`, the line, and what is wrong in it.
+        let bar = lines.next().unwrap_or_default();
+        let _ = lines.next();
+        let width = lines.next().unwrap_or_default().matches('^').count();
+        let written = content.lines().nth(number - 1).unwrap_or_default();
+        let column = written_column(written, column);
+        out.push(format!("{before}{}:{number}:{column}", file.display()));
+        out.push(bar.to_string());
+        let marked: String = written.chars().skip(column - 1).take(width).collect();
+        let shown = crate::credentials::mask_passwords(written);
+        out.push(format!("{number} | {shown}"));
+        if let Some(at) = marked_at(&shown, &marked, (shown == written).then_some(column - 1)) {
+            out.push(format!(
+                "{bar} {}{}",
+                " ".repeat(at),
+                "^".repeat(width.max(1))
+            ));
+        }
+    }
+    Error::Message(out.join("\n"))
+}
+
+/// Where in `shown` the text `marked` stands; `known` when nothing in it was masked.
+fn marked_at(shown: &str, marked: &str, known: Option<usize>) -> Option<usize> {
+    known.or_else(|| {
+        let at = shown.find(marked).filter(|_| !marked.is_empty())?;
+        Some(shown[..at].chars().count())
+    })
+}
+
+/// The column of `line` that `column` is in Tera's spelling of it, both from 1: `<%=` is a character
+/// longer than `{{`.
+fn written_column(line: &str, column: usize) -> usize {
+    let mut longer = 0;
+    for (at, _) in line.match_indices(OPEN) {
+        let tag = &line[at + OPEN.len()..];
+        let start = line[..at].chars().count();
+        if start - longer + 1 < column && tag.starts_with(['=', '#']) {
+            longer += 1;
+        }
+    }
+    column + longer
 }
 
 /// Renders a file that [`render_file`] has rendered, with `reads` as the only
@@ -127,8 +201,11 @@ fn to_tera_syntax(content: &str) -> Result<String> {
         let after_open = &rest[start + OPEN.len()..];
 
         let Some(end) = after_open.find(CLOSE) else {
+            let line = content.len() - after_open.len();
+            let line = content[..line].matches('\n').count() + 1;
             return Err(Error::Message(format!(
-                "unterminated `{OPEN}` template tag in configuration: expected a closing `{CLOSE}`"
+                "{line}: unterminated `{OPEN}` template tag in configuration: expected a closing \
+                 `{CLOSE}`"
             )));
         };
 
@@ -406,6 +483,35 @@ database:
         ));
         assert!(message
             .contains("LOCO_TPL_TEST_MISSING_A, LOCO_TPL_TEST_MISSING_B, LOCO_TPL_TEST_MISSING_C"));
+    }
+
+    /// The file and the line are the reader's own, not those of the text the engine got.
+    #[test]
+    fn an_error_shows_the_file_as_it_is_written() {
+        let src = "a: 1\n\
+                   b: <%= get_env(name=\"LOCO_TPL_NOPE\", default=\"x\") %>-<%= nofn(name=\"y\") %>\n";
+        let error = |src: &str| {
+            let error = render_file(src, Path::new("config/test.yaml")).unwrap_err();
+            error.to_string()
+        };
+        assert_eq!(
+            error(src),
+            "Unknown function `nofn`\n \
+             --> config/test.yaml:2:58\n  \
+             |\n\
+             2 | b: <%= get_env(name=\"LOCO_TPL_NOPE\", default=\"x\") %>-<%= nofn(name=\"y\") %>\n  \
+             |                                                          ^^^^^^^^^^^^^^"
+        );
+        let filter = error("b: <%= 1 | nofilter %>");
+        assert!(filter.contains("config/test.yaml:1:12\n"), "{filter}");
+        assert!(filter.contains("b: <%= 1 | nofilter %>"), "{filter}");
+        let legacy = error("b: {{ nofn() }}");
+        assert!(legacy.contains("config/test.yaml:1:7\n"), "{legacy}");
+        let open = error("a: 1\nb: <%= x");
+        assert!(open.contains("config/test.yaml:2: "), "{open}");
+        let password = error("uri: postgres://app:PW@<%= nofn() %>/db");
+        assert!(!password.contains("PW"), "{password}");
+        assert!(password.contains("[secret]@<%= nofn() %>/db"), "{password}");
     }
 
     #[test]

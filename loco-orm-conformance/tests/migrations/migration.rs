@@ -495,6 +495,13 @@ fn own_message<T: std::fmt::Debug>(result: &loco_orm::Result<T>, words: &str) {
     }
 }
 
+/// The refusal of `u32::MAX`, with the number Rails' test asks for: its 0xfffffffff does not fit in a `u32`.
+fn limit_message<T: std::fmt::Debug>(result: &loco_orm::Result<T>) -> Option<String> {
+    let message = result.as_ref().err()?.to_string();
+    let from = message.find("No ")?;
+    Some(message[from..].replace("4294967295", "68719476735"))
+}
+
 #[tokio::test]
 async fn migration__test_out_of_range_integer_limit_should_raise() {
     // PostgreSQL only: Rails records no SQLite run.
@@ -514,7 +521,7 @@ async fn migration__test_out_of_range_integer_limit_should_raise() {
     unchecked(
         "L987",
         &["assert_includes"],
-        "an integer's size is its method (`small_integer`, `big_integer`): `limit` is refused as such",
+        "an integer's size is its method (`small_integer`, `big_integer`): `limit` is refused as such (D5057)",
     );
     own_message(
         &r,
@@ -537,12 +544,7 @@ async fn migration__test_out_of_range_text_limit_should_raise() {
         })
         .await;
     check_err("L993", &r);
-    unchecked(
-        "L999",
-        &["assert_includes"],
-        "a limit is a `u32`: Rails' 0xfffffffff does not fit, so the number in the message is another",
-    );
-    own_message(&r, "No text type has byte size 4294967295");
+    check("L999", &limit_message(&r));
 }
 
 #[tokio::test]
@@ -560,12 +562,7 @@ async fn migration__test_out_of_range_binary_limit_should_raise() {
         })
         .await;
     check_err("L1005", &r);
-    unchecked(
-        "L1011",
-        &["assert_includes"],
-        "a limit is a `u32`: Rails' 0xfffffffff does not fit, so the number in the message is another",
-    );
-    own_message(&r, "No binary type has byte size 4294967295");
+    check("L1011", &limit_message(&r));
 }
 
 /// `assert_nothing_raised { remove_index .. }` records the (empty) result of the

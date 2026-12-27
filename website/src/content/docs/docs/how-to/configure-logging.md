@@ -60,6 +60,8 @@ logger:
   format: json
 ```
 
+With `json`, everything `start`, the scheduler and the `db` commands that change a database write to standard output is JSON. There is no banner: `listening on http://..` and the line of each migration are log lines, with the target `loco_rs::cli` and whatever `level` is. Commands that answer you, such as `db status` and `routes`, print plain text, or one JSON object with `--json`. What your own code prints with `println!`, for example in a task, stays as it is, and errors that end a command go to standard error.
+
 ## 4. Add a rotating file appender
 
 `file_appender` writes logs to disk in a format of its own, also with `logger.enable: false`, which turns off only standard output. The file has a `level` of its own, which can be lower or higher than `logger.level`. A filter in `RUST_LOG` or `override_filter` is used in place of both levels ([section 2](#2-know-the-filtering-precedence)), so the file then gets the same lines as standard output.

@@ -1078,7 +1078,7 @@ async fn dirty__test_partial_insert_off_with_changed_composite_identity_primary_
 
 /// Why the saves with partial writes off have no check.
 const ALWAYS_PARTIAL: &str =
-    "a write names the changed columns; there is no switch that writes them all";
+    "a write names the changed columns; there is no switch that writes them all (D163)";
 
 #[tokio::test]
 async fn dirty__test_partial_update() {

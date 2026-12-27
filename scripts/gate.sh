@@ -252,7 +252,7 @@ stage_clippy() {
 }
 
 stage_docs() {
-  local -x RUSTDOCFLAGS="-D rustdoc::broken_intra_doc_links -D rustdoc::invalid_html_tags -D rustdoc::bare_urls"
+  local -x RUSTDOCFLAGS="-D rustdoc::broken_intra_doc_links -D rustdoc::private_intra_doc_links -D rustdoc::invalid_html_tags -D rustdoc::bare_urls"
   run cargo doc --no-deps --all-features --workspace "${UNPUBLISHED[@]}"
   # With what a new app gets: a link to an item behind another feature is dead.
   run cargo doc --no-deps -p loco-rs -p loco-orm
