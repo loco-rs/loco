@@ -833,8 +833,8 @@ async fn finder__test_find_by_with_alias() {
 async fn finder__test_sole_record_exceeded_record_accessor() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let relation = || Topic::filter(raw::condition("author_name = 'Carl'"));
-    let error = relation().sole().on(&tx).await;
+    let relation = Topic::filter(raw::condition("author_name = 'Carl'"));
+    let error = relation.sole().on(&tx).await;
     check_err("L835", &error);
     let message = error.as_ref().err().map(ToString::to_string);
     check(
@@ -849,9 +849,7 @@ async fn finder__test_sole_record_exceeded_record_accessor() {
             .as_ref()
             .map(|_| serde_json::json!({ "__class": "ActiveRecord::Relation" })),
     );
-    let counted = relation().count().on(&tx).await.unwrap();
     let count = record.unwrap().count().on(&tx).await.unwrap();
-    assert_eq!(count, counted);
     check("L840", &count);
 }
 

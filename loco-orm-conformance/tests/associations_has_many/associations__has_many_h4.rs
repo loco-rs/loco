@@ -1328,7 +1328,9 @@ async fn associations__has_many_associations__test_loading_association_in_valida
     let loads = |s: &str| s.starts_with("SELECT") && s.contains("bulbs");
     let load = sql.statements.iter().position(|s| loads(s));
     let insert = sql.statements.iter().position(|s| s.starts_with("INSERT"));
-    assert!(load.is_some() && load < insert, "{:?}", sql.statements);
+    if load.is_none() || load > insert {
+        panic!("the callback loads before the insert: {:?}", sql.statements);
+    }
     let bulbs = car
         .related(HCar::loading_bulbs)
         .order(HLoadingBulb::id)
@@ -1336,8 +1338,9 @@ async fn associations__has_many_associations__test_loading_association_in_valida
         .on(&tx)
         .await
         .unwrap();
-    assert_eq!(bulbs.len(), 1);
-    assert_eq!(bulbs[0].id, bulb.id);
+    if bulbs.iter().map(|b| b.id).ne([bulb.id]) {
+        panic!("the car has other bulbs");
+    }
     check("L3173", &relation("Bulb", &Ok(bulbs)));
 }
 
