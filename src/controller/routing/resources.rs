@@ -740,7 +740,11 @@ mod tests {
     }
     mod controllers {
         pub mod posts {
-            controller!(index, create, new, edit, show, update, destroy, publish, search);
+            controller!(index, create, new, edit, update, destroy, publish, search);
+
+            pub async fn show(_: crate::controller::RouteInfo) -> &'static str {
+                "show"
+            }
         }
         pub mod comments {
             controller!(index, create, new, edit, show, update, destroy, like);

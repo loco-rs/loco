@@ -1508,6 +1508,8 @@ server:
 
 **Route mistakes stop the boot.** A `.constraint(..)` on a parameter the path does not have, and a handler whose `Path<..>` or `Record<..>` the path cannot fill, were a warning or a `500` per request.
 
+**A request goes on to the next route that matches.** The most specific path still wins. When it has no route for the verb, 1.x answered `405`; now the next route that matches runs, as in Rails: with `POST /v/search` and `GET /v/{id}`, `GET /v/search` shows `search`. `cargo loco routes` warns about two routes that Rails would try in the other order.
+
 **`/posts/` answers as `/posts`.** If you merge your own axum route `/posts/` beside a drawn `/posts`, remove it: axum refuses the two together. `\d`, `\w` and `\s` in constraints match ASCII only.
 
 **A multipart form over the body limit is a `413`.** `?` on `next_field()` and `bytes()` now works and keeps the status; drop a `.map_err(|e| Error::BadRequest(..))`, which turns it into a `400`.
