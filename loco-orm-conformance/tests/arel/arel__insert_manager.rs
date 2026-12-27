@@ -261,7 +261,7 @@ async fn arel__insert_manager__test_insert_inserts_false() {
 #[tokio::test]
 async fn arel__insert_manager__test_insert_inserts_null() {
     let cx = Cx::arel().await;
-    // `manager.insert [[table[:id], nil]]`
+    // `manager.insert [[table[:id], nil]]`: a bound `None` is a placeholder, so the NULL is given as text.
     let q = loco_orm::raw::insert_values("users")
         .columns(["id"])
         .row([loco_orm::raw::InsertValue::literal("NULL")]);

@@ -28,7 +28,7 @@ async fn adapters__postgresql__postgresql_adapter__test_reload_type_map_for_newl
     let named = result.declared_type("feeling") == Some(raw::CastType::Enum);
     check("L608#0", &named.then_some(sql.statements.len()));
     // Rails' `drop_enum` reads `pg_type` again into its type map. loco-orm has no such map: the driver looks a type up
-    // when it meets one, so a type of the same name made again is known at once.
+    // when a statement meets it. A type made again is known to a new statement; one prepared with the old type fails.
     unchecked(
         "L615",
         &["assert_queries_match"],
@@ -40,7 +40,9 @@ async fn adapters__postgresql__postgresql_adapter__test_reload_type_map_for_newl
     m.apply(|s| s.create_enum("feeling", ["good", "bad"]))
         .await
         .unwrap();
-    let again = raw::select_all("SELECT 'good'::feeling").run().on(m.db());
+    let again = raw::select_all("SELECT 'bad'::feeling AS feeling")
+        .run()
+        .on(m.db());
     let again = again.await.unwrap().declared_type("feeling");
     check("L608#0", &usize::from(again == Some(raw::CastType::Enum)));
 }

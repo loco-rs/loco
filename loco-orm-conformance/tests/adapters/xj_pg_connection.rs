@@ -103,10 +103,7 @@ async fn no_such_database() -> u16 {
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {
         while let Ok((mut client, _)) = listener.accept().await {
-            loop {
-                let Ok(length) = client.read_i32().await else {
-                    break;
-                };
+            while let Ok(length) = client.read_i32().await {
                 let mut rest = vec![0; usize::try_from(length).unwrap_or(4).saturating_sub(4)];
                 if client.read_exact(&mut rest).await.is_err() {
                     break;
