@@ -70,11 +70,12 @@ fn list(sql: &str) -> Option<(usize, Vec<&str>)> {
             after = after.strip_prefix(')')?;
         }
         let cast = after.strip_prefix(TEXT);
-        if *each.get_or_insert(cast.is_some()) != cast.is_some()
-            || (open.is_some() && cast.is_none())
-        {
+        // One spelling for the whole list, and the one with brackets always casts.
+        let casts = cast.is_some();
+        if each.is_some_and(|each: bool| each != casts) || (open.is_some() && !casts) {
             return None;
         }
+        each = Some(casts);
         values.push(value);
         rest = cast.unwrap_or(after);
         match rest.strip_prefix(", ") {
