@@ -10,37 +10,34 @@ Goal: get a Loco app running on a production host. Loco compiles to a single bin
 ## 1. Build the release binary
 
 ```sh
-cargo build --release
+cargo build --profile deploy
 ```
 
-The binary is called after your package, in snake case and with a `-cli` suffix (`myapp-cli`, or `my_app-cli` for `my-app`), and lands in `./target/release/`.
+The binary is called after your package, in snake case and with a `-cli` suffix (`myapp-cli`, or `my_app-cli` for `my-app`), and lands in `./target/deploy/`.
 
-### A smaller binary (optional)
+`loco new` writes this profile, and the generated `Dockerfile` builds with it. It optimises the whole program at once, for size: the binary is much smaller and uses less memory than one from `cargo build --release`, and each build takes minutes, also after a small edit. Use `cargo build --release` to try an optimised build on your own machine.
 
-Cargo can trade build time for a smaller binary. `loco new` writes this setting; for an older app, add it to `Cargo.toml`:
-
-```toml
-# Optimise each dependency as one unit, except the framework.
-[profile.release.package."*"]
-codegen-units = 1
-[profile.release.package.loco-core]
-codegen-units = 16
-[profile.release.package.loco-orm]
-codegen-units = 16
-```
-
-Without the last four lines the binary is smaller again, and a clean build takes longer. Smaller still, with a longer build each time:
+An older app doesn't have the profile. Add it to `Cargo.toml`:
 
 ```toml
-# Optimise the whole program at once. This replaces the settings above.
-[profile.release]
+[profile.deploy]
+inherits = "release"
+opt-level = "s"
 lto = "fat"
 codegen-units = 1
 ```
 
-Measure your own app before you choose.
+An app that spends its time in its own calculations may run faster with `opt-level = 3`. Measure your own app before you choose.
 
 On Linux with glibc 2.36 or later (Debian 12, Ubuntu 24.04), `RUSTFLAGS="-C link-arg=-Wl,-z,pack-relative-relocs"` makes the file smaller. The binary doesn't start on an older glibc. The generated `Dockerfile` already sets this flag, for its own build only.
+
+### The memory allocator (optional)
+
+On Linux with glibc, threads that free each other's memory can wait for one another. Set this in the environment of the process, before it starts, so that each thread keeps more freed blocks. It costs about 1 MB, and the generated `Dockerfile` sets it:
+
+```sh
+GLIBC_TUNABLES=glibc.malloc.tcache_count=100
+```
 
 ## 2. Build an image (optional)
 
@@ -61,7 +58,7 @@ cargo loco generate deployment docker
 
 This writes two files to your project root:
 
-- `Dockerfile` — multi-stage build: compiles with `cargo rustc --release` in a `rust:1.95.0-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. An `assets/` folder, which holds views and mail templates, and the folders `server.middlewares.static` and `spa` point to are copied into the final image too. When the first mailer comes later, add a `COPY` for `assets/`.
+- `Dockerfile` — multi-stage build: compiles with `cargo rustc --release`, optimised for size as above, in a `rust:1.95.0-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. An `assets/` folder, which holds views and mail templates, and the folders `server.middlewares.static` and `spa` point to are copied into the final image too. When the first mailer comes later, add a `COPY` for `assets/`.
 - `.dockerignore` — excludes `target/`, `.git`, every `.env` file, local config files and credential keys from the Docker build context.
 
 This image runs `start --all`, which applies pending migrations when `database.auto_migrate` is on but does not create the database, so run `db prepare` as a step of your release: `docker run --env-file .env.production -e LOCO_ACTOR=release myapp db prepare --write`. The image does not set `LOCO_ENV`, so put `LOCO_ENV=production` in that file.
@@ -180,7 +177,7 @@ myapp-cli doctor --config --environment production
 Copy the binary and the `config/` folder to the server (no source, no `Cargo.lock`, no toolchain needed). Copy `assets/` too when the app has one, and `frontend/dist` when it has a frontend. Paths are read from the folder you start the binary in:
 
 ```sh
-scp -r target/release/myapp-cli config assets user@server:/opt/myapp/
+scp -r target/deploy/myapp-cli config assets user@server:/opt/myapp/
 ssh user@server 'cd /opt/myapp && LOCO_ENV=production ./myapp-cli start --all'
 ```
 

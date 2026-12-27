@@ -8,12 +8,19 @@ WORKDIR /usr/src/
 
 COPY . .
 
+# The whole program optimised at once, for size: a much smaller binary that uses
+# less memory, and a longer build.
+ENV CARGO_PROFILE_RELEASE_OPT_LEVEL=s CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 # The linker flag makes the binary smaller. It needs glibc 2.36, which this Debian has.
 RUN cargo rustc --release --bin tester-cli -- -C link-arg=-Wl,-z,pack-relative-relocs
 
 FROM debian:trixie-slim
 
 WORKDIR /usr/app
+
+# glibc's allocator keeps more freed blocks for each thread, so that threads wait
+# less for each other. It costs about 1 MB.
+ENV GLIBC_TUNABLES=glibc.malloc.tcache_count=100
 
 COPY --from=builder /usr/src/404.html 404.html
 COPY --from=builder /usr/src/asset asset

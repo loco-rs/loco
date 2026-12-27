@@ -6,6 +6,7 @@ use loco::{
 use rstest::rstest;
 
 use super::TestGenerator;
+use crate::assertion;
 
 fn read(generator: &TestGenerator, path: &str) -> String {
     std::fs::read_to_string(generator.path(path)).expect(path)
@@ -69,9 +70,15 @@ fn deploy_files(
     assert!(dockerfile.contains(&format!("\nFROM debian:{debian}-slim\n")));
     // Both stages have a glibc that reads packed relocations.
     assert!(
-        dockerfile.contains("RUN cargo rustc --release --bin my_app-cli")
+        dockerfile.contains("RUN cargo rustc --profile deploy --bin my_app-cli")
             && dockerfile.contains(" -- -C link-arg=-Wl,-z,pack-relative-relocs\n"),
         "{dockerfile}"
+    );
+    assert!(dockerfile.contains("COPY --from=build /app/target/deploy/my_app-cli "));
+    let cargo = assertion::toml::load(generator.path("Cargo.toml"));
+    assert_eq!(
+        cargo["profile"]["deploy"]["inherits"].as_str(),
+        Some("release")
     );
     // The audit file goes into log/, and the app does not run as root.
     assert!(dockerfile.contains("chown app:app storage log"));
