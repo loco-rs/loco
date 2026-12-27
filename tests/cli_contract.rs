@@ -2564,6 +2564,46 @@ fn a_database_that_was_never_prepared_is_named_by_doctor() {
     }
 }
 
+/// `doctor` says what is wrong with the database once, and not that the checks after it found no
+/// connection in the pool.
+#[test]
+fn doctor_says_once_that_the_database_is_missing_empty_or_down() {
+    let doctor = |app: &AppCopy, cause: &str| {
+        let out = app.command(&["doctor"]).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert!(!text.contains("pool"), "{text}");
+        let about: Vec<_> = text.lines().filter(|line| line.contains(cause)).collect();
+        assert_eq!(about.len(), 1, "{text}");
+        for other in ["migrations:", "models:", "rights:", "queue"] {
+            assert!(!text.contains(other), "{other} {text}");
+        }
+        about[0].to_string()
+    };
+    for mut app in AppCopy::each("doctor_missing") {
+        // The queue is in the same state: `db prepare` makes both.
+        let line = doctor(&app, "does not exist");
+        assert!(line.contains("`cargo loco db prepare`"), "{line}");
+        let (value, code) = app.json(&["db", "create"]);
+        assert_eq!(code, 0, "{value}");
+        let line = doctor(&app, "never prepared");
+        assert!(line.contains("`cargo loco db prepare`"), "{line}");
+        assert_eq!(app.json(&["db", "prepare"]).1, 0);
+        let out = app.command(&["doctor"]).output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.contains("migrations: all applied"), "{text}");
+        let queue = app.dir.join("queue.sqlite");
+        assert!(queue.exists());
+        assert_eq!(app.json(&["db", "drop"]).1, 0);
+        // A server that is down is another cause, and has no such advice.
+        app.uri = "postgres://x:x@127.0.0.1:1/app".to_string();
+        let out = app.command(&["doctor"]).output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(text.matches("could not connect").count(), 1, "{text}");
+        assert!(!text.contains("the pool"), "{text}");
+    }
+}
+
 #[test]
 fn a_port_in_use_is_named_and_nothing_claims_to_listen() {
     let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

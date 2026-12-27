@@ -2306,7 +2306,13 @@ fn doctor_reply(checks: &[doctor::Check]) -> Result<Reply, CliError> {
     }
     let prepare = checks
         .iter()
-        .filter_map(|check| check.description.as_deref())
+        .flat_map(|check| {
+            check
+                .description
+                .as_ref()
+                .into_iter()
+                .chain([&check.message])
+        })
         .any(|text| text.contains(doctor::PREPARE));
     let failed: Vec<&str> = checks
         .iter()
