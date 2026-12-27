@@ -126,8 +126,28 @@ pub fn bind_names(sql: &str) -> Vec<Option<Arc<str>>> {
     // PostgreSQL numbers every bind; a bare `?` beside them is its jsonb operator.
     let numbered = toks.iter().any(|t| matches!(t, Tok::Placeholder(Some(_))));
     let mut names: Vec<Option<Arc<str>>> = Vec::new();
-    let mut in_values = 0usize;
+    // Within `VALUES (..), (..)`: how deep in parentheses, and at which value of the row.
+    let mut row = None;
     for (i, t) in toks.iter().enumerate() {
+        if values_at == Some(i) {
+            row = Some((0_usize, 0_usize));
+            continue;
+        }
+        if let Some((depth, at)) = &mut row {
+            match t {
+                Tok::Open => {
+                    *depth += 1;
+                    if *depth == 1 {
+                        *at = 0;
+                    }
+                }
+                Tok::Close => *depth = depth.saturating_sub(1),
+                Tok::Comma if *depth == 1 => *at += 1,
+                // `ON CONFLICT ..` or `RETURNING ..`
+                Tok::Word(_) if *depth == 0 => row = None,
+                _ => {}
+            }
+        }
         let Tok::Placeholder(number) = t else {
             continue;
         };
@@ -136,9 +156,8 @@ pub fn bind_names(sql: &str) -> Vec<Option<Arc<str>>> {
             None if numbered => continue,
             None => names.len(),
         };
-        let name = if values_at.is_some_and(|v| i > v) && !insert_cols.is_empty() {
-            in_values += 1;
-            Some(insert_cols[(in_values - 1) % insert_cols.len()].clone())
+        let name = if let Some((_, at)) = row.filter(|_| !insert_cols.is_empty()) {
+            insert_cols.get(at).cloned()
         } else {
             column_before(&toks[..i])
         };
@@ -458,6 +477,32 @@ mod tests {
             ["a", "b"]
         );
         assert_eq!(names("select * from t where a = ?1 or b = ?1"), ["a"]);
+    }
+
+    #[test]
+    fn an_insert_names_its_binds_by_their_place() {
+        let into = r#"INSERT INTO "t" ("name", "token", "at") VALUES"#;
+        for (rest, want) in [
+            ("('x', ?, now())", &["token"][..]),
+            (
+                "(?, DEFAULT, ?), (NULL, ?, ?)",
+                &["name", "at", "token", "at"],
+            ),
+            (
+                "(lower(?), coalesce(?, ?), ?)",
+                &["name", "token", "token", "at"],
+            ),
+            (
+                r#"(?, ?, ?) ON CONFLICT ("name") DO UPDATE SET "name" = ?, "token" = ? WHERE "t"."at" < ?"#,
+                &["name", "token", "at", "name", "token", "at"],
+            ),
+            (
+                "($3, $1, $2), ($3, $4, $2)",
+                &["token", "at", "name", "token"],
+            ),
+        ] {
+            assert_eq!(names(&format!("{into} {rest}")), want, "{rest}");
+        }
     }
 
     #[test]

@@ -1,4 +1,5 @@
 //! No `Debug` output shows a value that `filter_attributes` hides, a refused value, a key or a password.
+use std::future::IntoFuture;
 use std::sync::{Arc, Mutex};
 
 use loco_orm::attributes::{Attribute, Typed};
@@ -13,7 +14,7 @@ use loco_orm::structure::{StructureDump, StructureLoad};
 use loco_orm::types::{StringAttr, Value};
 use loco_orm::{raw, Error};
 
-use super::support::alone;
+use super::support::{alone, Log};
 use super::*;
 
 const SECRET: &str = "s3cret";
@@ -40,6 +41,13 @@ pub struct Card {
 #[model(table_name = "own_shown_users", filter_attributes = [])]
 pub struct Open {
     pub id: Id<Open>,
+    pub token: Option<String>,
+}
+
+#[model(table_name = "own_shown_users")]
+pub struct Free {
+    pub id: Id<Free>,
+    pub name: String,
     pub token: Option<String>,
 }
 
@@ -220,6 +228,117 @@ async fn a_name_the_log_hides_is_hidden_in_a_record() {
     hidden("inspect", &card(Some(SECRET)).inspect());
     assert!(format!("{:?}", card(None)).contains("token: None"));
     assert!(format!("{open:?}").contains(SECRET));
+}
+
+/// What the log has of `write`, or the error it ends with, for `token` hidden and `name` not.
+async fn told<T: std::fmt::Debug>(
+    db: &Db,
+    what: &str,
+    log: &Log,
+    write: impl IntoFuture<Output = Result<T>>,
+) -> String {
+    let before = log.all().len();
+    let ended = write.await;
+    let lines = log.all()[before..].join("\n");
+    assert!(!lines.is_empty(), "{what}");
+    hidden(what, &lines);
+    if let Err(error) = ended {
+        hidden(what, &error);
+        assert!(!error.to_string().contains(SECRET), "{what}: {error}");
+        return error.to_string();
+    } else {
+        assert!(
+            lines.contains("[FILTERED]"),
+            "{:?}, {what}: {lines}",
+            db.dialect()
+        );
+    }
+    lines
+}
+
+/// One value in a hidden column and in another, in each kind of statement: neither the log nor an error has it
+/// where it is the hidden column's.
+#[tokio::test]
+async fn a_hidden_value_is_not_told_of_a_write_or_a_condition() {
+    if !alone("OWN_SHOWN_WRITES", "1") {
+        return;
+    }
+    loco_orm::exec::set_bind_mask(Some(Arc::new(|name| name == "token")));
+    for db in tables("own_qb_told").await {
+        run(
+            &db,
+            "CREATE UNIQUE INDEX own_told_token ON own_shown_users (token)",
+        )
+        .await;
+        let log = Log::default();
+        let to = log.clone();
+        db.on_statement(move |event| to.push(event.loggable_binds()));
+        let new =
+            |name: &str, token: &str| Free::new().set(Free::name, name).set(Free::token, token);
+        let ann = new("Ann", SECRET).create().on(&db).await.unwrap();
+        let bob = new("Bob", "b").create().on(&db).await.unwrap();
+
+        let set = bob
+            .clone()
+            .change()
+            .set(Free::name, "Bobby")
+            .set(Free::token, "s3cret1");
+        let lines = told(&db, "update", &log, set.update().on(&db)).await;
+        assert!(lines.contains("Bobby"), "{lines}");
+        let rows = [new("Cid", "s3cret2"), new("Dan", "s3cret3")];
+        let lines = told(
+            &db,
+            "insert_all",
+            &log,
+            Free::query().insert_all(rows).run().on(&db),
+        )
+        .await;
+        assert!(lines.contains("Cid") && lines.contains("Dan"), "{lines}");
+        let both = Free::filter(Free::name.eq("Ann")).filter(Free::token.eq(SECRET));
+        let lines = told(&db, "where", &log, both.all().on(&db)).await;
+        assert!(lines.contains("Ann"), "{lines}");
+
+        // The same bind for both columns, in either order.
+        let mark = if db.dialect() == Dialect::Postgres {
+            "$1"
+        } else {
+            "?1"
+        };
+        for sql in [
+            format!("UPDATE own_shown_users SET name = {mark}, token = {mark} WHERE id = -1"),
+            format!("UPDATE own_shown_users SET token = {mark}, name = {mark} WHERE id = -1"),
+            format!(
+                "DELETE FROM own_shown_users WHERE name = {mark} AND token = {mark} AND id = -1"
+            ),
+            format!(
+                "DELETE FROM own_shown_users WHERE token = {mark} AND name = {mark} AND id = -1"
+            ),
+            format!("INSERT INTO own_shown_users (name, token) VALUES ('x', {mark})"),
+        ] {
+            let write = raw::execute(&sql).bind("s3cret4".to_owned());
+            told(&db, &sql, &log, write.run().on(&db)).await;
+        }
+
+        // PostgreSQL's errors name the row or the value.
+        if db.dialect() == Dialect::Postgres {
+            let taken = bob.change().set(Free::token, SECRET);
+            told(&db, "update, taken", &log, taken.update().on(&db)).await;
+            let taken = Free::query().insert_all([new("Eve", SECRET)]);
+            told(&db, "insert_all, taken", &log, taken.run().on(&db)).await;
+            let number = "CAST($1 AS bigint)";
+            for sql in [
+                format!("SELECT 1 FROM own_shown_users WHERE token = $1 AND id = {number}"),
+                format!("UPDATE own_shown_users SET name = $1, token = $1 WHERE id = {number}"),
+                format!("INSERT INTO own_shown_users (name, token, id) VALUES ('x', $1, {number})"),
+            ] {
+                let wrong = raw::execute(&sql).bind(SECRET.to_owned());
+                let error = told(&db, &sql, &log, wrong.run().on(&db)).await;
+                assert!(error.contains("[FILTERED]"), "{sql}: {error}");
+            }
+        }
+        drop(ann);
+        db.close().await;
+    }
 }
 
 /// A refused value is not shown, whatever is filtered: an error does not know its model.

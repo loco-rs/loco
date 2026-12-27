@@ -350,7 +350,7 @@ async fn a_check_that_only_quotes_the_name_of_a_removed_column_stays() {
 async fn a_table_is_made_again_without_prepared_statements() {
     let changes: [(&str, fn(&mut Schema)); 4] = [
         ("check", |s| {
-            _ = s.add_check_constraint("books", "positive", "a > 0")
+            s.add_check_constraint("books", "positive", "a > 0");
         }),
         ("type", |s| {
             _ = s.change_column("books", "a", |c| _ = c.text())

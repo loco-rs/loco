@@ -567,7 +567,7 @@ impl<'a> Tokens<'a> {
                 Kind::Name => Token::Name(lex::unquoted(piece)),
                 Kind::Word => Token::Word(piece),
                 Kind::Bind(n) => match n.checked_sub(1) {
-                    Some(at) if at <= usize::from(u16::MAX) => Token::Bind(at),
+                    Some(at) if u16::try_from(at).is_ok() => Token::Bind(at),
                     _ => Token::Other,
                 },
                 Kind::Text | Kind::Named => Token::Other,
