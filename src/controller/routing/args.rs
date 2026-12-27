@@ -44,6 +44,49 @@ pub(super) fn needs(args: &str) -> Vec<Needs> {
         .collect()
 }
 
+/// Whether a handler whose argument tuple is named `args` surely does not read the path: each
+/// argument is an extractor of axum or Loco that takes something else.
+pub(super) fn ignores_the_path(args: &str) -> bool {
+    // The first is axum's own mark of how the arguments are read.
+    tuple(args).is_some_and(|args| args.iter().skip(1).all(|arg| takes_no_path(arg)))
+}
+
+fn takes_no_path(ty: &str) -> bool {
+    const FRAMEWORK: [&str; 7] = [
+        "axum::",
+        "axum_core::",
+        "axum_extra::",
+        "loco_rs::",
+        "http::",
+        "alloc::string::String",
+        "bytes::bytes::Bytes",
+    ];
+    // With the whole request, or its address, a handler can find the parameters.
+    const READERS: [&str; 12] = [
+        "Path",
+        "RawPathParams",
+        "Record",
+        "Request",
+        "Parts",
+        "Uri",
+        "OriginalUri",
+        "MatchedPath",
+        "NestedPath",
+        "RouteInfo",
+        "Extension",
+        "Extensions",
+    ];
+    let outer = ty.split('<').next().unwrap_or(ty);
+    let name = outer.rsplit("::").next().unwrap_or(outer);
+    if ["Option", "Result"].contains(&name) {
+        return ty
+            .strip_prefix(outer)
+            .and_then(|rest| split(rest.strip_prefix('<')?.strip_suffix('>')?))
+            .is_some_and(|inner| inner.first().is_some_and(|inner| takes_no_path(inner)));
+    }
+    FRAMEWORK.iter().any(|known| ty.starts_with(known)) && !READERS.contains(&name)
+}
+
 /// How many path parameters a value of the type is read from, when sure.
 fn arity(ty: &str) -> Option<usize> {
     if let Some(fields) = tuple(ty) {
@@ -127,6 +170,36 @@ mod tests {
 
     fn of<T>() -> Vec<Needs> {
         needs(type_name::<T>())
+    }
+
+    #[test]
+    fn a_handler_ignores_the_path_only_when_that_is_sure() {
+        use axum::{
+            extract::{Query, Request, State},
+            http::{HeaderMap, Uri},
+            Json,
+        };
+
+        use crate::app::AppContext;
+
+        fn ignores<T>() -> bool {
+            ignores_the_path(type_name::<T>())
+        }
+        struct Mine;
+
+        assert!(ignores::<((),)>());
+        assert!(ignores::<(u8, State<AppContext>, Query<Mine>, Json<Mine>)>());
+        assert!(ignores::<(u8, HeaderMap, Option<Json<Mine>>, String)>());
+        assert!(!ignores::<(u8, State<AppContext>, Path<Mine>)>());
+        assert!(!ignores::<(u8, Option<Path<Mine>>)>());
+        assert!(!ignores::<(u8, Result<Path<Mine>, String>)>());
+        assert!(
+            !ignores_the_path("(u8, my_app::Mine)"),
+            "an extractor of the app"
+        );
+        assert!(!ignores::<(u8, Request)>());
+        assert!(!ignores::<(u8, Uri)>());
+        assert!(!ignores_the_path("not a tuple"));
     }
 
     #[test]
