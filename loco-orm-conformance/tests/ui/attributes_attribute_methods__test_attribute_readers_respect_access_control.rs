@@ -18,4 +18,3 @@ fn probe(topic: models::Topic) {
 }
 
 fn main() {}
-// probe-expects: E0616

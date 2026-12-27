@@ -818,3 +818,27 @@ async fn associations__has_many_through_associations__test_circular_autosave_ass
         panic!("{seminars} seminars were written");
     }
 }
+
+/// `Post.new.people.create(first_name: ..)`: the owner has no key yet, so nothing is written.
+#[tokio::test]
+async fn associations__has_many_through_associations__test_create_on_new_record() {
+    use loco_orm_conformance::ar::ht::{HtPerson, HtPost};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `create` and `create!` are one call here.
+    for (raised, sentence, name) in [("L765", "L766", "mew"), ("L768", "L769", "snow")] {
+        let created = HtPost::new()
+            .related(HtPost::people)
+            .create(HtPerson::new().set(HtPerson::first_name, name))
+            .on(&tx)
+            .await;
+        check_err(raised, &created);
+        // Rails' sentence, and then the model and the association.
+        let message = created.unwrap_err().to_string();
+        check_held(
+            sentence,
+            &["assert_equal"],
+            message.starts_with("You cannot call create unless the parent is saved"),
+        );
+    }
+}

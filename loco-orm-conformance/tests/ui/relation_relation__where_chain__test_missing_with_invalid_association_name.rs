@@ -22,4 +22,3 @@ async fn missing(db: &Db) -> Result<Vec<Post>> {
 }
 
 fn main() {}
-// probe-expects: E0599

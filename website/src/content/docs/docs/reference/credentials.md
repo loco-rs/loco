@@ -73,7 +73,7 @@ from credentials (anywhere, including inside a longer string), values under
 keys named like a secret (`password`, `token`, `api_key`, `access_key`,
 `authorization`, `webhook_url`, `webhook.url`, anything under `headers`, ...), and the
 password of a URI (`postgres://user:[secret]@host/db`, whatever characters it
-holds), of a connection string (`host=db password=[secret]`) and in SQL
+holds; of one that is malformed, all before the last `@`), of a connection string (`host=db password=[secret]`) and in SQL
 (`ALTER ROLE app PASSWORD [secret]`). `doctor --config` and
 `{:?}` of a `Config` mask the same way. What prints
 as is: a value written in the YAML file under a key that is not named like a

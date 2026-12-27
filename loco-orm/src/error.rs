@@ -1474,7 +1474,8 @@ impl Error {
     /// read what it matched. It has the conditions, joins and order of the query, and not its
     /// `includes`. `None` for another error, another model, and a query with no model (raw SQL).
     ///
-    /// ```
+    #[cfg_attr(feature = "guide", doc = "```")]
+    #[cfg_attr(not(feature = "guide"), doc = "```ignore")]
     /// # use loco_orm::{guide::bookstore::*, prelude::*};
     /// # async fn run(db: &Db) -> Result<()> {
     /// let found = Customer::filter(Customer::last_name.eq("Lewis")).sole().on(db).await;

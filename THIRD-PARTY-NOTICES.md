@@ -32,6 +32,8 @@ tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
 | `loco-gen/tests/templates/snapshots/*@authentication.snap` | output of those templates | no |
 | `tests/orm_seam/schema_dump/schema.rs` | the comment at the top of a schema dump | no |
 | `loco-new/base_template/frontend/src/auth/` | wording of the sign-in and password reset pages | `loco` |
+| `examples/reference_spa/frontend/src/auth/`, `examples/reference_spa/src/controllers/sessions.rs` | the same text in an example app | no |
+| `src/validation.rs` | the messages of Active Model's validations | `loco-core` |
 | `loco-new/base_template/assets/views/errors/` | wording of the error pages | `loco` |
 | `tests/golden/*/src/controllers/{sessions,passwords}.rs`, `tests/golden/*/assets/views/` | the same text in generated apps | no |
 

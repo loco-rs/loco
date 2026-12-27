@@ -130,7 +130,7 @@ fn credential(kwargs: Kwargs, _state: &State<'_>) -> TeraResult<Value> {
 }
 
 /// Template name used for the throwaway instance in [`render_string`].
-const INLINE_TEMPLATE: &str = "__loco_inline";
+pub const INLINE_TEMPLATE: &str = "__loco_inline";
 
 /// `get_env(name="VAR", default="fallback")`.
 ///
@@ -297,7 +297,7 @@ pub fn render_config_string(tera_template: &str, file: &Path) -> Result<(String,
     let reads = READS.take().unwrap_or_default();
     drop(guard);
     // A filter that fails (`| int`) may quote its input.
-    let rendered = rendered.map_err(|err| naming(file, hide_values(err, &reads)));
+    let rendered = rendered.map_err(|err| hide_values(err, &reads));
 
     if missing.is_empty() {
         return rendered.map(|text| (text, reads));
@@ -342,18 +342,6 @@ pub fn render_config_defaults(tera_template: &str) -> Result<String> {
     DEFAULTS_ONLY.set(true);
     let _reset = Reset;
     render_string(tera_template, &serde_json::json!({}))
-}
-
-/// An error of Tera about the template of `file`, which has a name of its own there. Without the
-/// `error: ` that Tera starts with, for what prints it says so already.
-fn naming(file: &Path, err: Error) -> Error {
-    let message = match &err {
-        Error::Tera(err) => err.to_string(),
-        Error::Message(message) => message.clone(),
-        _ => return err,
-    };
-    let message = message.trim_start_matches("error: ");
-    Error::Message(message.replace(INLINE_TEMPLATE, &file.display().to_string()))
 }
 
 /// `err`, or its text without the values of `reads` if it quotes one.

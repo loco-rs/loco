@@ -51,7 +51,7 @@ triggers off, so the PostgreSQL role must be a **superuser**. PostgreSQL 16 is t
 uses:
 
 ```
-$ sudo -u postgres psql -c "CREATE ROLE orm SUPERUSER LOGIN PASSWORD 'orm'" -c "CREATE DATABASE orm_test OWNER orm"
+$ sudo -u postgres psql -c "CREATE ROLE orm SUPERUSER LOGIN PASSWORD 'orm'" -c "CREATE DATABASE orm_test OWNER orm TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C.UTF-8'"
 ```
 
 ### Docker / testcontainers
@@ -98,7 +98,7 @@ resulting schema if you need to inspect it.
 * [ ] Did the xtask testing workflow fail?
   * [ ] YES: fix errors, and re-run `cargo xtask bump-version` **with the same version as before**.
   * [ ] NO: great, move to publishing
-* [ ] Your repo may be dirty with fixes. Now that tests are passing locally commit the changes. Then run `cargo publish` to publish the next Loco version (remember: the starters at this point are pointing to the **next version already**, so we don't want to push until publish finished)
+* [ ] Your repo may be dirty with fixes. Now that tests are passing locally commit the changes. Then publish the crates with `cargo publish`, one by one in the order that `cargo xtask bump-version` printed: each needs the ones before it on crates.io (remember: the starters at this point are pointing to the **next version already**, so we don't want to push until publish finished)
 * [ ] When publish finished successfully, push your changes to github
 * [ ] Wait for CI to finish. You want to be focusing more at the starters CI, because they will now pull the new version.
 * [ ] Did CI fail?

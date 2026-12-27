@@ -435,6 +435,9 @@ pub struct User {
 ```
 
 - The struct lists every column of the table, `NULL`able ones as `Option`.
+- A field cannot have the name of a model method, such as `key`, `count`,
+  `first`, `last`, `all`, `ids`, `query` or `change`. Rename the field and keep
+  the column: `#[column(name = "key")] pub lookup_key: String`.
 - `created_at` and `updated_at` are set for you; delete the `before_save` that
   did it. Other callbacks are described in
   [Validations and callbacks](/docs/how-to/model-validations-callbacks).
@@ -799,8 +802,12 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
   takes `State(ctx)`.
 - An `i64` from a request becomes a key with `Id::new(params.user_id)`.
   `Path(id): Path<Id<Post>>` works directly.
-- The prelude no longer exports SeaORM's names (`Set`, `EntityTrait`,
-  `ColumnTrait`, `DatabaseConnection`, ..). It has new ones that can clash with
+- The prelude no longer exports SeaORM's names: `Set`, `Condition`,
+  `DatabaseConnection`, `EntityTrait`, `ColumnTrait`, `ModelTrait`,
+  `ActiveModelTrait`, `IntoActiveModel`, `QueryFilter`, `QueryOrder`,
+  `QuerySelect`, `TransactionTrait` and the others. Delete the imports; their
+  methods are on the model and its queries
+  ([Query API mapping](#query-api-mapping)). It has new ones that can clash with
   yours, such as `Clock`, `clock`, `Service`, `Settings`, `path`, `header`,
   `StatusCode`, `Valid`, `Invalid`, `Record`, `Mail`, `Flash`, `Id`, `Db`,
   `select` and `sql`. An explicit `use` of your own wins.
@@ -1501,6 +1508,8 @@ server:
 
 **Route mistakes stop the boot.** A `.constraint(..)` on a parameter the path does not have, and a handler whose `Path<..>` or `Record<..>` the path cannot fill, were a warning or a `500` per request.
 
+**A request goes on to the next route that matches.** The most specific path still wins. When it has no route for the verb, 1.x answered `405`; now the next route that matches runs, as in Rails: with `POST /v/search` and `GET /v/{id}`, `GET /v/search` shows `search`. `cargo loco routes` warns about two routes that Rails would try in the other order.
+
 **`/posts/` answers as `/posts`.** If you merge your own axum route `/posts/` beside a drawn `/posts`, remove it: axum refuses the two together. `\d`, `\w` and `\s` in constraints match ASCII only.
 
 **A multipart form over the body limit is a `413`.** `?` on `next_field()` and `bytes()` now works and keeps the status; drop a `.map_err(|e| Error::BadRequest(..))`, which turns it into a `400`.
@@ -1536,6 +1545,8 @@ auth:
 **Production's request line has no SQL.** At level `info` outside development and tests, the line has the count and time of the statements, `queries` and `db_ms`, and no `sql` with their text and bound values. To log the statements there too, set `logger.level: debug` or start the app with `RUST_LOG=info,loco_rs::sql=debug`.
 
 **A failed request is one log line.** With `format: json` or `rails`, neither a `4xx` nor a `5xx` writes a `controller_error` event any more, nor `server_panic` or tower-http's `response failed`. The reason is in the line of the request: `error` for a `4xx`, at level `info`; `error`, `error_details`, `error_causes`, `error_source` and `error_sql` for a `5xx`, at level `error`. An alert that counts `controller_error` must look at `status` in the lines whose `event` is `request` instead. `compact` and `pretty` logs keep the events.
+
+**No banner in a JSON log.** With `format: json`, `start` writes `listening on http://..` and `worker is online` as log lines (target `loco_rs::cli`) in place of the banner, and `db prepare`, `db migrate` and the other `db` commands that change a database write their progress the same way. A script that looks for the banner or for a plain `== .. migrated` line must read `fields.message` instead.
 
 **Log lines are filtered.** A value whose name contains `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc` or `card_number` is now written as `[FILTERED]`. To change the list, set `logger.filter_parameters`; it replaces the default. The list also applies to panic text, database errors and `cargo loco jobs`. Strings and numbers written into raw SQL are `[FILTERED]` too, and the `sqlx::query` target logs nothing any more, slow statements included; the `loco_orm::sql` lines take its place. See [Filter secrets out of the log](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log).
 
@@ -1611,7 +1622,8 @@ Run `mkdir -p db && git mv src/fixtures db/seeds`. While YAML files are left in 
 | `FormValidate<T>`, `FormValidateWithMessage<T>` | `Valid<Form<T>>` |
 | `QueryValidate<T>`, `QueryValidateWithMessage<T>` | `Valid<Query<T>>` |
 | `SharedStore(svc): SharedStore<T>` in a handler | `Service(svc): Service<T>` |
-| `extract_jwt_from_request_parts`, `extract_token` and the like in an extractor of your own | `MaybeCurrentUser<T>` |
+| `extract_jwt_from_request_parts`, `extract_token`, `extract_token_from_header`, `extract_token_from_cookie`, `extract_token_from_query` in an extractor of your own | `MaybeCurrentUser<T>` |
+| `auth::get_jwt_from_config(ctx)` | `ctx.config.auth.as_ref().and_then(\|auth\| auth.jwt.as_ref())` |
 
 `Valid` always names the failing fields; the variants without `WithMessage` answered a bare `400`. `ctx.shared_store` is unchanged.
 
@@ -1802,7 +1814,7 @@ where `ok_or(ModelError::EntityNotFound)` stood.
 
 | 1.x | 2.0 |
 |---|---|
-| `query::condition().eq(C, v).build()`, `query::with(..)` | the operators above, combined with `&`, `\|` and `!` |
+| `query::condition().eq(C, v).build()` (`ConditionBuilder`), `query::with(..)` | the operators above, combined with `&`, `\|` and `!` |
 | `date_range(C).from(&a).to(&b).build()` | `Post::created_at.between(a, b)`; with only one end, `.gt(a)` or `.lt(b)` |
 | `query::paginate`, `query::fetch_page`, `PageResponse` | `.paginate(page, page_size)`, `orm::Page` ([Query DSL & pagination](/docs/reference/query-pagination)) |
 | `query::PaginationQuery` | `PaginationQuery` |

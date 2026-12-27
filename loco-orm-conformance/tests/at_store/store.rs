@@ -775,3 +775,131 @@ async fn store__test_stored_attributes_are_tracked_per_subclass() {
         &stored_keys(StoreFirst::stored_attributes(), "data"),
     );
 }
+
+/// `serialize :preferences` with an accessor of a text, as this row assigns one.
+#[model(table_name = "admin_users")]
+pub struct PreferencesUser {
+    pub id: Id<PreferencesUser>,
+    #[column(default)]
+    pub preferences: Option<Json<TextPreferences>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TextPreferences {
+    pub remember_login: Option<String>,
+}
+
+#[tokio::test]
+async fn store__test_reading_store_attributes_with_indifferent_access() {
+    let _cx = Cx::new(FIXTURES).await;
+    // Rails assigns a Hash with a String key, then one with a Symbol key. A key of a document is one text either way.
+    for (key, answer) in [("L36", "yes"), ("L39", "no")] {
+        let hash = std::collections::BTreeMap::from([("remember_login", answer)]);
+        let document: TextPreferences =
+            serde_json::from_value(serde_json::to_value(hash).unwrap()).unwrap();
+        let john = PreferencesUser::new().set(PreferencesUser::preferences, Json(document));
+        let read = john.attribute(PreferencesUser::preferences).unwrap();
+        check(key, &read.0.remember_login);
+    }
+}
+
+/// Why `instance_of?(HashWithIndifferentAccess)` has no check.
+const ONE_KIND_OF_KEY: &str =
+    "a document's keys are texts: there is no second kind of key, and no class that makes two kinds alike";
+
+#[tokio::test]
+async fn store__test_preserve_store_attributes_data_in_hashwithindifferentaccess_format_without_any_conversion(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let john = john(&tx).await;
+    // `@john.json_data = HashWithIndifferentAccess.new(:height => "tall", "weight" => "heavy")`
+    let given: JsonData =
+        serde_json::from_value(serde_json::json!({ "height": "tall", "weight": "heavy" })).unwrap();
+    let john = john
+        .change()
+        .set(StoreUser::json_data, Json(given))
+        .update()
+        .on(&tx)
+        .await
+        .unwrap();
+    // `@john.height = "low"`: one key changes, the other stays.
+    let mut data = john.json_data.clone().unwrap().0;
+    data.height = Some("low".to_owned());
+    let john = john
+        .change()
+        .set(StoreUser::json_data, Json(data))
+        .update()
+        .on(&tx)
+        .await
+        .unwrap();
+    loco_orm_conformance::oracle::unchecked("L229", &["assert_equal"], ONE_KIND_OF_KEY);
+    let document = serde_json::to_value(&john.json_data).unwrap();
+    for (key, name) in [
+        ("L230", "height"),
+        ("L231", "height"),
+        ("L232", "weight"),
+        ("L233", "weight"),
+    ] {
+        check(key, &document[name]);
+    }
+}
+
+/// `store :settings`, whose fixture was written by Rails: YAML with the Symbol key `:symbol` and the String key `string`.
+/// A field takes both spellings of its key.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FixtureSettings {
+    #[serde(alias = ":symbol")]
+    pub symbol: String,
+    pub string: String,
+}
+
+#[model(table_name = "admin_users")]
+pub struct FixtureUser {
+    pub id: Id<FixtureUser>,
+    pub name: Option<String>,
+    pub settings: Option<loco_orm::Coded<loco_orm::Yaml<FixtureSettings>>>,
+    pub json_data: Option<Json<JsonData>>,
+}
+
+#[tokio::test]
+async fn store__test_convert_store_attributes_from_hash_to_hashwithindifferentaccess_saving_the_data_and_access_attributes_indifferently(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let user = FixtureUser::find_by(FixtureUser::name.eq("Jamis"))
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `user.settings[:symbol]`, `["symbol"]`, `[:string]` and `["string"]`.
+    let read = |user: &FixtureUser, keys: [&str; 4]| {
+        let settings = &user.settings.as_ref().unwrap().0;
+        check(keys[0], &settings.symbol);
+        check(keys[1], &settings.symbol);
+        check(keys[2], &settings.string);
+        check(keys[3], &settings.string);
+    };
+    read(&user, ["L255", "L256", "L257", "L258"]);
+    loco_orm_conformance::oracle::unchecked("L259", &["assert_equal"], ONE_KIND_OF_KEY);
+    // `user.height = "low"`, an accessor of another store. The settings are written again too.
+    let data = JsonData {
+        height: Some("low".to_owned()),
+        ..JsonData::default()
+    };
+    let settings = user.settings.clone();
+    let user = user
+        .change()
+        .set(FixtureUser::json_data, Json(data))
+        .set(FixtureUser::settings, settings)
+        .update()
+        .on(&tx)
+        .await
+        .unwrap()
+        .reload()
+        .on(&tx)
+        .await
+        .unwrap();
+    read(&user, ["L262", "L263", "L264", "L265"]);
+    loco_orm_conformance::oracle::unchecked("L266", &["assert_equal"], ONE_KIND_OF_KEY);
+}

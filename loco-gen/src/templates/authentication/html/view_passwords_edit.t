@@ -13,8 +13,8 @@ skip_exists: true
   {% for kind, message in flash() %}<p class="{{ kind }}">{{ message }}</p>{% endfor %}
   <form action="/passwords/{{ token }}" method="post">
     <input type="hidden" name="_method" value="patch">
-    <p><label>New password <input type="password" name="password" autocomplete="new-password" required maxlength="72"></label></p>
-    <p><label>Repeat new password <input type="password" name="password_confirmation" autocomplete="new-password" required maxlength="72"></label></p>
+    <p><label>New password <input type="password" name="password" autocomplete="new-password" required maxlength="1024"></label></p>
+    <p><label>Repeat new password <input type="password" name="password_confirmation" autocomplete="new-password" required maxlength="1024"></label></p>
     <p><button type="submit">Save</button></p>
   </form>
 </body>

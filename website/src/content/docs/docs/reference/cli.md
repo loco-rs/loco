@@ -131,7 +131,7 @@ Source: `enum Commands` in `src/cli.rs`.
 | `doctor` | — | — | `-c/--config`, `--wiring` | Validate/diagnose the app; `--config` instead dumps the resolved config + environment and skips checks, and `--wiring` instead looks for code that is never registered. Which checks apply follows from the environment: `--environment production` checks the production config |
 | `app update` | — | debug build | `--all`, `--fix`, `--pretend` | Compare the app's files with what `loco new` of this version writes, and apply what you accept |
 | `logs` | — | — | `--file <PATH>`, `--since <AGE>`, `--level <LEVEL>`, `--limit <N>` | Show the development log, or another log of JSON lines (`--file -` is standard input). `--limit` keeps the newest entries: 100 when not given under `--json`, 0 for all |
-| `config show` | — | — | none | Print the merged configuration. Secrets, and values under `settings` that came from an environment variable or a credential, print as `[secret]` |
+| `config show` | — | — | none | Print the merged configuration, with the defaults in force for `server.hosts` and the middlewares you left out. Secrets, and values under `settings` that came from an environment variable or a credential, print as `[secret]` |
 | `credentials edit`, `credentials show`, `credentials fetch <NAME>` | — | — | see `--help` | Encrypted credentials |
 | `console` (`c`), `eval`, `runner` | — | `console` and a database feature | see `--help` | A prompt over the models, one expression, or a Rust script |
 | `describe` | — | — | none | Print the app's models, routes, jobs and tasks |

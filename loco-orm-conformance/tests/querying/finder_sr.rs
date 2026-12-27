@@ -173,3 +173,31 @@ async fn finder__test_find_by_id_with_conditions_with_or() {
         .await;
     check("L1795", &rows);
 }
+
+/// `Topic.select("author_name").find(1)`: the row holds what was selected and answers for the rest as Rails does.
+#[tokio::test]
+async fn finder__test_find_only_some_columns() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let topic = Topic::filter(Topic::id.eq(Id::new(1)))
+        .select_partial(Topic::author_name)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `topic.title` and `topic.title?`
+    check_err("L1364", &topic.get(Topic::title));
+    check_err(
+        "L1365",
+        &topic.get(Topic::title).map(|title| title.is_some()),
+    );
+    check("L1366", &topic.read(Topic::title));
+    check("L1367", &topic.get(Topic::author_name).unwrap());
+    // `attribute_present?` by text, then by symbol.
+    check("L1368", &topic.present(Topic::title));
+    check("L1369", &topic.present(Topic::title));
+    check("L1370", &topic.present(Topic::author_name));
+    // `assert_respond_to topic, "author_name"`
+    check("L1371", &topic.has(Topic::author_name));
+}

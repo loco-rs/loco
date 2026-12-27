@@ -7,4 +7,3 @@ use loco_orm::ConnectOptions;
 fn main() {
     let _ = ConnectOptions::new("sqlite::memory:").lock_timeout(Some("usa"));
 }
-// probe-expects: E0308

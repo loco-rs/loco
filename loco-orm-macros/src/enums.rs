@@ -277,8 +277,8 @@ pub fn enum_methods(
 }
 
 pub fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
-    // The Rails keys of the enum (`EnumLabels`): the stored text for a text or native enum, the
-    // `snake_case` variant name for an integer, float or boolean one.
+    // The Rails keys of the enum (`EnumLabels`): `#[label]`, or the stored text for a text or native enum and
+    // the `snake_case` variant name for an integer, float or boolean one.
     let item: ItemEnum = syn::parse2(input)?;
     let mut by_name = false;
     let mut krate_path = None;
@@ -320,7 +320,10 @@ pub fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 given = Some(lit.value());
             }
         }
-        variant.attrs.retain(|a| !a.path().is_ident("method_name"));
+        // `#[label("red")]` is read below, for every kind of enum.
+        variant
+            .attrs
+            .retain(|a| !a.path().is_ident("method_name") && !a.path().is_ident("label"));
         method_names.push(given);
     }
     let core = db_enum_core(args, stripped.to_token_stream())?;
@@ -336,7 +339,7 @@ pub fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 let lit: syn::LitStr = attr.parse_args()?;
                 text = Some(lit.value());
             }
-            if !by_name && attr.path().is_ident("label") {
+            if attr.path().is_ident("label") {
                 let lit: syn::LitStr = attr.parse_args()?;
                 renamed = Some(lit.value());
             }
@@ -451,9 +454,6 @@ pub fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
             if attr.path().is_ident("stored") {
                 let lit: syn::LitStr = attr.parse_args()?;
                 text = Some(lit.value());
-            } else if attr.path().is_ident("label") {
-                // `#[label("red")]`: the Rails key of the variant (read by `EnumLabels`), not the stored text.
-                let _: syn::LitStr = attr.parse_args()?;
             } else if attr.path().is_ident("also") {
                 let lit: syn::LitStr = attr.parse_args()?;
                 also_text.push(lit.value());

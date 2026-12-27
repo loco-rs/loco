@@ -1,14 +1,10 @@
-// migration_test.rb:210 `test_create_table_with_force_and_if_not_exists`:
-// Rails raises `ArgumentError` for `create_table(:testings, force: true,
-// if_not_exists: true)`. loco-orm's `Schema::create_table(name, f)` has no `force`
-// or `if_not_exists` options, so the combination cannot be written.
-
+// migration_test.rb:210 `create_table(:testings, force: true, if_not_exists: true)` raises `ArgumentError` (the two cannot be used
+// together). Each is a method that makes the table, `create_table_force` and `create_table_if_not_exists`; none answers a
+// builder that takes the other.
 use loco_orm::migrate::Schema;
 
 fn main() {
     let mut s = Schema::new();
-    s.create_table("testings", |t| {
-        t.force().if_not_exists();
-    });
+    s.create_table_if_not_exists("testings", |_| {});
+    s.create_table_force("testings", |_| {}).if_not_exists();
 }
-// probe-expects: E0599

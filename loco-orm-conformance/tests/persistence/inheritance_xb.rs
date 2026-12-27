@@ -147,3 +147,79 @@ async fn inheritance__test_new_with_complex_inheritance() {
         built.get(Client::type_) == Some(kind),
     );
 }
+
+/// `Company::SpecialCo < Company`, whose stored name is `SpecialCo` with `store_full_sti_class` off.
+#[db_enum]
+pub enum DemodKind {
+    #[stored("SpecialCo")]
+    SpecialCo,
+}
+
+#[model(table_name = "companies", sti(column = type_))]
+pub struct DemodParent {
+    pub id: Id<DemodParent>,
+    #[column(name = "type")]
+    pub type_: Option<DemodKind>,
+    pub name: Option<String>,
+}
+
+#[model(
+    table_name = "companies",
+    model_name = "Company::SpecialCo",
+    sti(column = type_, kinds = [DemodKind::SpecialCo], within = [DemodParent])
+)]
+pub struct DemodSpecialCo {
+    pub id: Id<DemodSpecialCo>,
+    #[column(name = "type")]
+    pub type_: DemodKind,
+    pub name: Option<String>,
+}
+
+#[tokio::test]
+async fn inheritance__test_new_without_storing_full_sti_class() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Company.new(type: "SpecialCo")`: the text names a kind, and the row of that kind is the subtype's.
+    let kind = <DemodKind as loco_orm::__private::DbEnum>::from_db("SpecialCo").unwrap();
+    let item = DemodParent::new()
+        .set(DemodParent::type_, kind)
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let special = DemodSpecialCo::find(item.id.into_inner())
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L373", &class(&name_of(&special)));
+}
+
+/// `item.class.name`.
+fn name_of<M: loco_orm::naming::Conversion>(_item: &M) -> String {
+    M::model_name().to_string()
+}
+
+#[tokio::test]
+async fn inheritance__test_inheritance_new_with_subclass_after_adding_type_column_and_resetting_schema_cache(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let rename = |from: &str, to: &str| {
+        loco_orm::raw::execute(&format!(
+            "ALTER TABLE companies RENAME COLUMN \"{from}\" TO \"{to}\""
+        ))
+        .run()
+        .on(&tx)
+    };
+    let new_type = || Firm::query().build(Firm::new()).get(Firm::type_);
+    rename("type", "old_type").await.unwrap();
+    // A model's columns are those it declares, whatever the table has at the moment.
+    let while_renamed = new_type();
+    rename("old_type", "type").await.unwrap();
+    // What `Firm.new` holds is also what the column takes, now that it is back.
+    let firm = Firm::new().create().on(&tx).await.unwrap();
+    if while_renamed.is_none() || new_type() != Some(firm.type_) {
+        panic!("a new record lost its type: {while_renamed:?}");
+    }
+    check("L578", &new_type().map(|kind| kind.label()));
+}

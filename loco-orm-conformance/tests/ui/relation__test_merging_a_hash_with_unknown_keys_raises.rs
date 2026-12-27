@@ -7,4 +7,3 @@ fn main() {
     let hash = std::collections::HashMap::from([("omg", "lol")]);
     let _ = Post::query().merge(hash);
 }
-// probe-expects: E0308

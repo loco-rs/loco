@@ -1681,7 +1681,7 @@ an explicit `table_name = ".."` is used as written.
 
 ## 165. `alias_attribute`, `has_attribute` and a table alias for `from`
 
-`#[model(alias_attribute(new_name = "column"))]` names a second spelling of a column. `Model::has_attribute(name)` is
+`#[model(alias_attribute(new_name = "column"))]` names a second spelling of a column; a text that is no column is a compile error. `Model::has_attribute(name)` is
 true for a column, a `#[transient]` field or an alias, and false for anything else (Rails `has_attribute?`).
 
 ```rust
@@ -2058,7 +2058,7 @@ Item::filter(Item::tag.eq(Tag::Red));   // WHERE tag = 'r'
 # }
 ```
 
-An integer enum's key is the snake_case variant name, as before. Rails' generated names (`level_high?`, `Post.level_high`, `paid_tier`, `phase_late!`,
+An integer enum's key is the snake_case variant name, or its `#[label("..")]`, which can be a text that is no Rust name. Rails' generated names (`level_high?`, `Post.level_high`, `paid_tier`, `phase_late!`,
 `blue_tag`) are generated for the columns named in `#[db_enum(.., on(Post::level))]`; without it the typed form is `Post::level.eq(Level::High)` and an assignment `.set(Post::level, Level::High)`.
 
 ## 558. A store that clears to NULL: `AsText<Serialized<T>>`

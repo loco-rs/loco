@@ -593,10 +593,23 @@ pub fn check(hooks: AnyApp, root: &Path) -> Vec<Check> {
         )];
     }
     let recorded = record_hooks(hooks);
+    let unread = crate::boot::drawn_routes_of(hooks).unread_parameters();
     Kind::ALL
         .iter()
         .flat_map(|kind| check_kind(*kind, root, Some(&recorded)))
+        .chain(unread_check(&unread))
         .collect()
+}
+
+/// The parameters of routes that their handlers do not read, as a warning: Rails allows it.
+fn unread_check(unread: &[String]) -> Option<Check> {
+    (!unread.is_empty()).then(|| {
+        make_check(
+            CheckStatus::NotConfigure,
+            format!("Wiring: {} route parameter(s) nobody reads", unread.len()),
+            Some(unread.join("\n   ")),
+        )
+    })
 }
 
 #[cfg(test)]
@@ -619,6 +632,31 @@ mod tests {
     }
 
     const JOB: &str = "impl Job for DigestJob {}";
+
+    #[test]
+    fn a_route_parameter_nobody_reads_is_a_warning() {
+        struct Unread;
+        impl crate::app::Hooks for Unread {
+            fn app_name() -> &'static str {
+                "unread"
+            }
+            #[cfg(loco_db)]
+            fn migrations() -> loco_orm::migrate::Migrations {
+                loco_orm::migrate::Migrations::new()
+            }
+            fn routes(routes: &mut crate::controller::RouteSet) {
+                routes.get("/x/{id}", || async { "x" });
+            }
+        }
+        let tree = app(&[("src/lib.rs", "")]);
+        let checks = check(crate::app::object::hooks_of::<Unread>(), &tree.root);
+        let found: Vec<_> = checks
+            .iter()
+            .filter(|check| check.to_string().contains("does not read `{id}`"))
+            .collect();
+        assert_eq!(found.len(), 1, "{checks:#?}");
+        assert!(found[0].valid(), "it fails nothing");
+    }
 
     #[test]
     fn an_undeclared_file_is_not_ok_and_names_the_line_to_add() {

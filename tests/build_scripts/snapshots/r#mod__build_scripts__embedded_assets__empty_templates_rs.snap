@@ -4,7 +4,7 @@ expression: templates_file_content
 snapshot_kind: text
 ---
 #[must_use]
-pub fn get_embedded_templates() -> std::collections::HashMap<String, &'static str> {
+pub fn get_embedded_templates() -> std::collections::BTreeMap<String, &'static str> {
     // No templates found
-    std::collections::HashMap::new()
+    std::collections::BTreeMap::new()
 }

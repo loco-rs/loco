@@ -58,7 +58,10 @@ fn migrations_are_listed_in_order() {
     assert_eq!(names, ["one", "two", "three", "four"]);
     let twice = all.add(2, "again", F(|_| {})).check_reversible();
     let twice = twice.unwrap_err().to_string();
-    assert!(twice.contains("two migrations have version 2"), "{twice}");
+    assert!(
+        twice.contains("Multiple migrations have the version number 2."),
+        "{twice}"
+    );
 }
 
 /// Everything a run tells its listener, in words.

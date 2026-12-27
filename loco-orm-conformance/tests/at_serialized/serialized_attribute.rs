@@ -573,7 +573,7 @@ async fn serialized_attribute__test_unexpected_serialized_type() {
     unchecked(
         "L355",
         &["assert_equal"],
-        "Rails' sentence holds Ruby's `inspect` of the hash; the error's text is loco-orm's own",
+        "Rails' sentence holds Ruby's `inspect` of the hash; the error's text is loco-orm's own (D5057)",
     );
 }
 
@@ -863,7 +863,7 @@ async fn serialized_attribute__test_unexpected_serialized_type_2() {
     unchecked(
         "L685",
         &["assert_equal"],
-        "Rails' sentence holds Ruby's `inspect` of the hash; the error's text is loco-orm's own",
+        "Rails' sentence holds Ruby's `inspect` of the hash; the error's text is loco-orm's own (D5057)",
     );
 }
 

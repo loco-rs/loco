@@ -587,6 +587,25 @@ impl Config {
         crate::credentials::mask(&mut value, &self.credentials, &self.sources);
         Ok(value)
     }
+
+    /// [`Self::masked_json`] as the app of `environment` runs with it: `server.hosts` and the
+    /// middlewares that are not written have the default in force.
+    #[cfg(feature = "cli")]
+    pub(crate) fn masked_in_force(&self, environment: &Environment) -> Result<serde_json::Value> {
+        use crate::controller::middleware::host_authorization::hosts_in_force;
+
+        let mut value = serde_json::to_value(self)?;
+        let middlewares = self.server.middlewares.in_force(self, environment);
+        value["server"]["middlewares"] = serde_json::to_value(middlewares)?;
+        if self.server.hosts.is_none() {
+            let hosts = hosts_in_force(self, environment);
+            let any = hosts.is_empty() && *environment != Environment::Production;
+            let hosts = if any { vec!["*".to_string()] } else { hosts };
+            value["server"]["hosts"] = serde_json::to_value(hosts)?;
+        }
+        crate::credentials::mask(&mut value, &self.credentials, &self.sources);
+        Ok(value)
+    }
 }
 
 /// `Debug` shows the masked configuration, so `{:?}` of a config never prints

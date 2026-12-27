@@ -28,6 +28,7 @@
 )]
 
 /// `excluding_test.rb`: 13 manifest rows, 12 `port`.
+mod after_block;
 mod excluding;
 /// `null_relation_test.rb`: 14 manifest rows, 7 `port`.
 mod null_relation;

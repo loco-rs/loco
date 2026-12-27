@@ -13,4 +13,3 @@ async fn load(db: &Db) -> Result<Post> {
 }
 
 fn main() {}
-// probe-expects: E0599

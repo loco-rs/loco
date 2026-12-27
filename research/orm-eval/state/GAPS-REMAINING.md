@@ -37,7 +37,7 @@ row names is still missing. The rows are in `gaps/`.
 | `failed-migration-message` | the error is the cause, without Rails' sentence before it | the typed cause is kept (D5002) |
 | `raw-bind-as-text` | on PostgreSQL a number bound against a text column in raw SQL is an error | Rails sends it untyped and finds nothing; the error says to cast it (D4943) |
 | `sqlite-real-decimal-readback` | a decimal SQLite would cut is refused | no silent loss of digits |
-| `touch-reads-the-record` | one statement fewer | the row is touched without reading it; the result is the same (D3956) |
+| `touch-reads-the-record` | one statement fewer | the row is touched without reading it; the result is the same (D3956); three ported tests |
 
 Decided and without a mark: an error holds no record (`error.base`, D4878). Not decided: one setting that lowers the bcrypt
 cost of a whole test process (`gaps/am_errors.md`).

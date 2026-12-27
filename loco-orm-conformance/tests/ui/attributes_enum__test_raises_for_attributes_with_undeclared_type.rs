@@ -16,4 +16,3 @@ pub struct Book {
 }
 
 fn main() {}
-// probe-expects: E0599

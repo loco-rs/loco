@@ -135,6 +135,7 @@ async fn start_in(
         None
     };
 
+    crate::say::write_json_log(&boot.app_context.config.logger);
     if !no_banner {
         print_banner(&boot, &server_config);
     }
@@ -653,7 +654,8 @@ async fn run_db_in(hooks: AnyApp, app_context: &AppContext, cmd: RunDbCommand) -
 #[cfg(loco_db)]
 async fn set_up_queue(app_context: &AppContext) -> Result<()> {
     if let Some(queue) = &app_context.queue_provider {
-        queue.setup().await?;
+        let set_up = queue.setup().await;
+        set_up.map_err(|err| db::explain_queue_refusal(err, &app_context.config))?;
     }
     Ok(())
 }
@@ -1214,6 +1216,14 @@ pub(crate) fn create_app_of(
     Box::pin(create_app_in(hooks, mode, environment, config))
 }
 
+/// Whether the process answers requests.
+const fn serves(mode: &StartMode) -> bool {
+    !matches!(
+        mode,
+        StartMode::WorkerOnly { .. } | StartMode::WorkerAndScheduler { .. }
+    )
+}
+
 async fn create_app_in(
     hooks: AnyApp,
     mode: StartMode,
@@ -1227,6 +1237,10 @@ async fn create_app_in(
     // A bad `Hooks::middleware` anchor fails here, before the database is
     // migrated, not at the first request.
     crate::controller::middleware::build_stack_of(hooks, &app_context)?;
+    // So does a mistake in the routes, which the warnings are logged with later.
+    if serves(&mode) {
+        app_context.routes.check()?;
+    }
     #[cfg(loco_db)]
     app_context
         .db_scope(|| {
@@ -2249,6 +2263,60 @@ mod create_app_future {
             crate::tests_cfg::config::test_config(),
         );
         assert!(std::mem::size_of_val(&future) < 16 * 1024);
+    }
+
+    /// A server that cannot start leaves the database as it was; a worker answers no request, so
+    /// the routes do not stop it.
+    #[tokio::test]
+    async fn a_mistake_in_the_routes_is_found_before_the_database_is_migrated() {
+        use super::StartMode;
+
+        struct Twice;
+        impl crate::app::Hooks for Twice {
+            fn app_name() -> &'static str {
+                "twice"
+            }
+            fn routes(routes: &mut crate::controller::RouteSet) {
+                routes.get("/a", || async { "a" });
+                routes.get("/a", || async { "b" });
+            }
+            fn migrations() -> loco_orm::migrate::Migrations {
+                loco_orm::migrate::Migrations::new().add(1, "notes", Notes)
+            }
+        }
+        struct Notes;
+        impl loco_orm::migrate::Change for Notes {
+            fn change(&self, s: &mut loco_orm::migrate::Schema) {
+                s.create_table("notes", |t| {
+                    t.id();
+                });
+            }
+        }
+
+        let (mut database, _tree) = crate::tests_cfg::config::get_sqlite_test_config("boot_routes");
+        database.auto_migrate = true;
+        let boot = |mode| {
+            let mut config = crate::tests_cfg::config::test_config();
+            config.database = database.clone();
+            super::create_app::<Twice>(mode, &crate::environment::Environment::Test, config)
+        };
+        let error = boot(StartMode::ServerAndWorker).await.err().unwrap();
+        assert!(
+            error.to_string().contains("GET /a is drawn twice"),
+            "{error}"
+        );
+        let db = crate::db::open(&database, &crate::clock::Clock::system())
+            .await
+            .unwrap();
+        let tables = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'";
+        let count = async || {
+            let query = loco_orm::raw::query::<(i64,)>(tables);
+            query.one().on(&db).await.unwrap().0
+        };
+        assert_eq!(count().await, 0);
+
+        boot(StartMode::WorkerOnly { tags: vec![] }).await.unwrap();
+        assert!(count().await > 0);
     }
 
     /// The database cache's table is there once the app has booted, before
