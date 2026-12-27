@@ -1798,7 +1798,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `static` **DEFAULT_ASSET_FOLDER**
 - `struct` **TeraView**` { tera: Arc<Tera>, default_context: Context }`
-- `fn` **get_embedded_templates**`() -> HashMap<String, &str>`
+- `fn` **get_embedded_templates**`() -> BTreeMap<String, &str>`
 
 ### `TeraView`
 
@@ -1915,6 +1915,10 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **truncate**`(db: &Db) -> Result<u64> where Db: Writes<M>, Current: Writes<M>` — Delete every row of `M` with one `DELETE` (no hooks, no callbacks) and say how many
 - `fn` **unapplied_migrations**`(db: &Db) -> Result<Option<String>>` — The migrations of the code that `db` does not have, or has half of: one sentence that names
 - `fn` **unconverted_values**`(db: &Db) -> Result<Option<String>>` — What to tell about values Loco 1.x wrote to a `SQLite` database in a form this version reads or
+
+### `MigrationFailed`
+
+- `fn` **is_denied**`(self: &Self) -> bool` — The database's user lacks a right; `hint` says which to grant
 
 ### `MultiDb`
 

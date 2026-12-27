@@ -323,6 +323,7 @@ These work in 2.x and are removed in 3.0:
 - `auth.session.store: redis` without the `redis` feature stops the start, not the first sign-in.
 - Every combination `loco new` offers compiles and passes its tests. An app without a database whose queue is in PostgreSQL or SQLite did not. `Hooks::migrations` has a default for it, an empty list.
 - `embedded-assets` finds the app's `assets/` when the target directory is somewhere else: new apps set `LOCO_APP_DIR` in `.cargo/config.toml`.
+- `embedded-assets` takes every text file under `assets/views/` for a template and everything else for a static file. It went by the extension, so an `.html` file under `assets/static/`, `404.html` among them, was not served.
 - `/` answers in a new app without pages, with the JSON `/api` had.
 - The image from `generate deployment docker` starts the app: its `Dockerfile` had no command, so the container only printed the help. Both of its stages are Debian 13: the binary was built with a newer glibc than the image it ran in had, and did not start. It links with packed relocations, for less memory.
 - A new app ignores every `.env` file, in Git and in its image: `.env.production` was committed, and one in a subdirectory was copied into the image. `generate deployment docker` writes the same patterns.
@@ -363,6 +364,8 @@ These work in 2.x and are removed in 3.0:
 
 ### Changed
 
+- With `logger.format: json`, all that `start`, the scheduler and the `db` commands that change a database print to standard output is JSON, one object per line: the line of each migration too, and `listening on ..` in place of the banner. `db status`, `db version`, `db schema dump` and `db migrations` still answer in plain text.
+- A migration the database's user has no right to run says who that user is, in which database, and the statement that grants the right.
 - The `Dockerfile` of `loco new` and of `generate deployment docker` sets `GLIBC_TUNABLES=glibc.malloc.tcache_count=100`: responses with many records are faster, for about 1 MB more memory. An existing `Dockerfile` needs the line added; see [the memory allocator](https://loco.rs/docs/how-to/deploy#the-memory-allocator)
 - The PostgreSQL queue's own pool has at most 10 connections by default (`queue.max_connections`), 20 before. They are on top of `database.max_connections`. Any number of workers shares them, as a job holds none while it runs.
 - A release build reads and parses the templates of a mail once, like the views, instead of for every mail: restart it after you edit one. A debug build still reads them for every mail. `mail_template` parses an embedded directory once in every build.

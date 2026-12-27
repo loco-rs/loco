@@ -1,4 +1,4 @@
-use crate::say::say;
+use crate::say::{log_line, say, writes_json_log};
 use colored::Colorize;
 
 use crate::boot::{BootResult, ServeParams};
@@ -23,6 +23,10 @@ pub const BANNER: &str = r"
 
 pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
     let ctx = &boot_result.app_context;
+    if writes_json_log() {
+        log_serving(boot_result, server_config);
+        return;
+    }
     say!("{BANNER}");
     let config = &ctx.config;
 
@@ -66,11 +70,45 @@ pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
         say!("compilation: {}", "release".green());
     }
 
+    let Serving { modes, lines } = serving(boot_result, server_config);
+    if !modes.is_empty() {
+        say!(
+            "      modes: {}",
+            modes
+                .iter()
+                .map(|mode| mode.green().to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    }
+
+    say!();
+    say!("{}", lines.join("\n"));
+}
+
+/// What a log in JSON gets instead of the banner: a line for each thing that
+/// runs.
+fn log_serving(boot_result: &BootResult, server_config: &ServeParams) {
+    let Serving { modes, lines } = serving(boot_result, server_config);
+    let environment = boot_result.app_context.environment.to_string();
+    let modes = modes.join(", ");
+    for line in lines {
+        log_line(&line, &[("environment", &environment), ("modes", &modes)]);
+    }
+}
+
+/// What the process runs, and a line to say so of each.
+struct Serving {
+    modes: Vec<&'static str>,
+    lines: Vec<String>,
+}
+
+fn serving(boot_result: &BootResult, server_config: &ServeParams) -> Serving {
     let mut modes = Vec::new();
-    let mut servingline = Vec::new();
+    let mut lines = Vec::new();
     if boot_result.router.is_some() {
-        modes.push("server".green());
-        servingline.push(format!(
+        modes.push("server");
+        lines.push(format!(
             "{} http://{}:{}",
             serving_verb(server_config),
             server_config.binding.clone().green(),
@@ -78,31 +116,19 @@ pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
         ));
     }
     if let Some(tags) = &boot_result.worker {
-        modes.push("worker".green());
+        modes.push("worker");
         let status = format!("worker is {}", "online".green());
         if tags.is_empty() {
-            servingline.push(status);
+            lines.push(status);
         } else {
-            servingline.push(format!("{status} with tags: {}", tags.join(",")));
+            lines.push(format!("{status} with tags: {}", tags.join(",")));
         }
     }
     if boot_result.run_scheduler {
-        modes.push("scheduler".green());
-        servingline.push(format!("scheduler is {}", "running".green()));
+        modes.push("scheduler");
+        lines.push(format!("scheduler is {}", "running".green()));
     }
-    if !modes.is_empty() {
-        say!(
-            "      modes: {}",
-            modes
-                .iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-                .join(", ")
-        );
-    }
-
-    say!();
-    say!("{}", servingline.join("\n"));
+    Serving { modes, lines }
 }
 
 /// The listener opens after the banner, so a port that is taken is not called

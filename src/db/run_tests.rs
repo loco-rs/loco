@@ -8,7 +8,8 @@ use loco_orm::{
 };
 
 use super::{
-    check_unapplied, converge, create_if_missing, dump_schema, refuse_missing_file, refuse_old,
+    check_unapplied, converge, create_if_missing, dump_schema, explain_queue_refusal,
+    refuse_missing_file, refuse_old,
     runs::{repair_with, rollback_with, MigrationFailed, Runs},
     unapplied_line, unapplied_migrations,
 };
@@ -468,6 +469,89 @@ async fn prepare_needs_no_right_to_create_a_database_that_is_there() {
         missing.contains("permission denied to create database"),
         "{missing}"
     );
+}
+
+/// Runs `test` as a new user of an empty database, who has no right but to connect.
+async fn as_a_user_without_rights(name: &str, test: impl AsyncFn(&Db, &Db, &str, &str)) {
+    let (url, _postgres) = setup_postgres_database().await;
+    let admin = Db::connect(&url).await.unwrap();
+    let role = format!("loco_{name}_{}", std::process::id());
+    sql(
+        &admin,
+        &format!("CREATE ROLE {role} LOGIN PASSWORD 'secret'"),
+    )
+    .await;
+    // As PostgreSQL 15 and later have it by themselves.
+    sql(&admin, "REVOKE CREATE ON SCHEMA public FROM PUBLIC").await;
+    let (_, server) = url.rsplit_once('@').unwrap();
+    let database = server.rsplit_once('/').unwrap().1;
+    let database = database.split('?').next().unwrap();
+    let db = Db::connect(&format!("postgres://{role}:secret@{server}"))
+        .await
+        .unwrap();
+    test(&db, &admin, &role, database).await;
+    db.close().await;
+    sql(&admin, &format!("DROP OWNED BY {role}")).await;
+    sql(&admin, &format!("DROP ROLE {role}")).await;
+    admin.close().await;
+}
+
+#[tokio::test]
+async fn a_user_who_may_not_migrate_is_told_what_to_grant() {
+    as_a_user_without_rights("no_create", async |db, admin, role, database| {
+        let err = up(db, two()).await.unwrap_err().to_string();
+        let grant = format!("GRANT USAGE, CREATE ON SCHEMA \"public\" TO \"{role}\"");
+        assert_eq!(
+            err,
+            format!(
+                "migration 1 posts failed, and nothing of it was kept: database error: permission denied for \
+                 schema public. The user \"{role}\" may not do this in the database \
+                 \"{database}\". As its owner or a superuser, connected to that database, run: \
+                 {grant};"
+            )
+        );
+        // It is enough.
+        sql(admin, &grant).await;
+        up(db, two()).await.unwrap();
+    })
+    .await;
+}
+
+#[test]
+fn a_refused_queue_database_is_named_with_its_user() {
+    let mut config = test_config();
+    config.database.uri = "postgres://ann:pw@localhost/shop?sslmode=disable".to_string();
+    let refused = |text: &str| explain_queue_refusal(Error::Message(text.to_string()), &config);
+    let text = refused("error returned from database: permission denied for schema public");
+    assert_eq!(
+        text.to_string(),
+        "cannot create the tables of the queue: error returned from database: permission denied \
+         for schema public. The user \"ann\" may not do this in the database \"shop\". As its owner \
+         or a superuser, connected to that database, run: GRANT USAGE, CREATE ON SCHEMA \
+         \"public\" TO \"ann\";"
+    );
+    assert_eq!(refused("disk full").to_string(), "disk full");
+}
+
+/// The migration that failed is named, not the first one that is left.
+#[tokio::test]
+async fn a_user_who_does_not_own_a_table_is_told_so() {
+    as_a_user_without_rights("no_owner", async |db, admin, role, _| {
+        let grant = format!("GRANT USAGE, CREATE ON SCHEMA public TO {role}");
+        sql(admin, &grant).await;
+        sql(admin, "CREATE TABLE posts (id bigint, title text)").await;
+        let index = Migrations::new().add(2, "title_index", TitleIndex);
+        let err = up(db, index).await.unwrap_err().to_string();
+        assert!(
+            err.starts_with("migration 2 title_index failed, and nothing of it was kept: "),
+            "{err}"
+        );
+        assert!(
+            err.ends_with(&format!("run: ALTER TABLE \"posts\" OWNER TO \"{role}\";")),
+            "{err}"
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
