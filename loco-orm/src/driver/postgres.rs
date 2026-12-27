@@ -240,10 +240,23 @@ fn check_variable_names(config: &PoolConfig) -> Result<()> {
     Ok(())
 }
 
-/// A setting of our own among the startup options. PgBouncer passes no startup options on, so a
+/// A setting of our own among the startup options. `PgBouncer` passes no startup options on, so a
 /// connection without it goes through a pooler, and the server process behind it may be another
 /// one for the next transaction.
 const DIRECT: &str = "loco.direct";
+
+/// The process serving `conn`, or `None` when a pooler sits in between.
+async fn server_pid(conn: &mut sqlx::PgConnection) -> Result<Option<i64>> {
+    // One message, so a pooler cannot answer it with another client's statement.
+    sqlx::raw_sql(
+        "SELECT CASE current_setting('loco.direct', true) WHEN '1' \
+         THEN pg_backend_pid()::int8 END",
+    )
+    .fetch_one(conn)
+    .await
+    .and_then(|row| row.try_get(0))
+    .map_err(|e| translate_for(e, Dialect::Postgres, true))
+}
 
 pub(super) async fn connect(
     config: &PoolConfig,
@@ -300,15 +313,7 @@ pub(super) async fn connect(
                 let mut conn = open(options.clone())
                     .await
                     .map_err(|e| not_established(&options, e))?;
-                // One message, so a pooler cannot answer it with another client's statement.
-                let pid: Option<i64> = sqlx::raw_sql(
-                    "SELECT CASE current_setting('loco.direct', true) WHEN '1' \
-                     THEN pg_backend_pid()::int8 END",
-                )
-                .fetch_one(&mut conn)
-                .await
-                .and_then(|row| row.try_get(0))
-                .map_err(|e| translate_for(e, Dialect::Postgres, true))?;
+                let pid = server_pid(&mut conn).await?;
                 if pid.is_none()
                     && !pooled.swap(true, std::sync::atomic::Ordering::Relaxed)
                     && unprepared

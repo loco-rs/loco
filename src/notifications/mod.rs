@@ -228,7 +228,7 @@ pub trait Notifier: Serialize + Send + Sync + Sized {
             for delivery in deliveries {
                 let channel = delivery.target.name();
                 match inline.deliver(ctx, delivery).await {
-                    Ok(outcome) => report.count(&outcome),
+                    Ok(outcome) => report.count(outcome),
                     Err(err) => {
                         tracing::error!(
                             event,
@@ -287,7 +287,7 @@ pub trait Notifier: Serialize + Send + Sync + Sized {
             let channel = delivery.target.name();
             match inline.deliver(ctx, delivery).await {
                 Ok(outcome) => {
-                    report.count(&outcome);
+                    report.count(outcome);
                     match outcome {
                         Outcome::Refused => {
                             errors.push(format!("{channel}: refused by notifications.outbound"));
@@ -316,7 +316,7 @@ pub trait Notifier: Serialize + Send + Sync + Sized {
 }
 
 impl Report {
-    const fn count(&mut self, outcome: &Outcome) {
+    const fn count(&mut self, outcome: Outcome) {
         match outcome {
             Outcome::Delivered => self.accepted += 1,
             Outcome::Gone => self.skipped += 1,
