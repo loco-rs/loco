@@ -1507,6 +1507,13 @@ impl SelectAst {
             .filter(|parent| self.join_count() > parent.single)
     }
 
+    /// [`repeated`](Self::repeated), or an eager load over a source of the query's own (`from_text`, `from_query`), which can
+    /// hold a row twice.
+    pub(crate) fn counted_once(&self) -> Option<EagerParent> {
+        let own_source = self.from.is_some() || self.from_raw.is_some();
+        self.repeated().or(self.eager_parent.filter(|_| own_source))
+    }
+
     /// Put `COUNT(<last column>)` of this select's rows in place of the select (Rails
     /// `build_count_subquery`, which names the last selected value).
     pub(crate) fn counted_last(mut self, distinct: bool) -> Self {

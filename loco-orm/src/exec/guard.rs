@@ -34,8 +34,14 @@ macro_rules! forward_core {
         fn __destroyed(&self) -> Option<&DeletingRows> {
             self.inner.__destroyed()
         }
-        fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
-            self.inner.__later(key, columns, statement)
+        fn __later(
+            &self,
+            key: String,
+            columns: Vec<&'static str>,
+            own: bool,
+            statement: Statement,
+        ) -> bool {
+            self.inner.__later(key, columns, own, statement)
         }
         fn __take_later(&self, key: &str, for_good: bool) -> Option<Vec<&'static str>> {
             self.inner.__take_later(key, for_good)

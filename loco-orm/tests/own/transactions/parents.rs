@@ -286,7 +286,7 @@ async fn skipping_validation_still_checks_a_new_child() {
 #[tokio::test]
 async fn a_rolled_back_savepoint_leaves_the_touch_of_the_transaction() {
     for db in worlds("own_pr_savepoint").await {
-        for inner in ["touch", "delete", "nested"] {
+        for inner in ["touch", "delete", "own", "nested"] {
             run(&db, "UPDATE pr_tops SET lock_version = 0").await;
             let tx = db.begin().await.unwrap();
             let mid = || {
@@ -306,6 +306,16 @@ async fn a_rolled_back_savepoint_leaves_the_touch_of_the_transaction() {
                     .on(&savepoint)
                     .await
                     .unwrap(),
+                "own" => drop(
+                    Top::find(1)
+                        .on(&savepoint)
+                        .await
+                        .unwrap()
+                        .touch()
+                        .on(&savepoint)
+                        .await
+                        .unwrap(),
+                ),
                 _ => {
                     let deeper = savepoint.begin_savepoint().await.unwrap();
                     mid().create().on(&deeper).await.unwrap();

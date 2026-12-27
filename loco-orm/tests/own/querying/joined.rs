@@ -4,6 +4,8 @@ use super::*;
 #[model(table_name = "jn_people")]
 #[has_many(posts: Post, foreign_key = person_id)]
 #[has_many(comments: Comment, through = posts, source = comments)]
+#[has_many(best: Post, foreign_key = person_id, scope = |q| q.order(Post::score.desc()))]
+#[has_many(split: Comment, through = best, source = comments, disable_joins)]
 pub struct Person {
     pub id: Id<Person>,
     pub rank: i64,
@@ -22,6 +24,7 @@ pub struct Post {
 }
 
 #[model(table_name = "jn_comments")]
+#[belongs_to(post: Post)]
 pub struct Comment {
     pub id: Id<Comment>,
     pub post_id: Id<Post>,
@@ -218,5 +221,44 @@ async fn a_relation_joins_a_table_beside_join_text() {
             .joins(Post::comments)
             .filter(Comment::score.ge(1));
         assert_eq!(free.count().on(&db).await.unwrap(), 3);
+    }
+}
+
+/// An include reads each record once, also when the source of the query gives its row twice.
+#[tokio::test]
+async fn an_eager_load_counts_a_record_of_a_repeating_source_once() {
+    let twice =
+        "(SELECT * FROM jn_comments UNION ALL SELECT * FROM jn_comments WHERE id = 1) jn_comments";
+    for db in worlds("own_jn_source").await {
+        let all = || Comment::query().from_text(twice);
+        assert_eq!(all().count().on(&db).await.unwrap(), 5);
+        let with = || all().eager_load(Comment::post);
+        assert_eq!(with().count().on(&db).await.unwrap(), 4);
+        let ids = with()
+            .order(Comment::id)
+            .limit(2)
+            .ids()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(ids.iter().map(|id| *id.get()).collect::<Vec<_>>(), [1, 2]);
+    }
+}
+
+/// A `disable_joins` chain with an ordered link: a distinct `pluck` is no statement PostgreSQL refuses.
+#[tokio::test]
+async fn a_distinct_pluck_of_an_ordered_chain() {
+    for db in worlds("own_jn_chain").await {
+        let ann = Person::find(1).on(&db).await.unwrap();
+        let ids = ann
+            .related(Person::split)
+            .distinct()
+            .order(Comment::id)
+            .pluck(Comment::id);
+        let ids = ids.on(&db).await.unwrap();
+        assert_eq!(
+            ids.iter().map(|id| *id.get()).collect::<Vec<_>>(),
+            [1, 2, 3]
+        );
     }
 }
