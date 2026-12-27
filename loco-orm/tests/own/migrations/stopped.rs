@@ -3,7 +3,7 @@ use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::StoppedMigration;
 use loco_orm::Db;
 
-use super::common::{dbs, pg, NoTx};
+use super::common::{dbs, pg_database, NoTx};
 use super::{number, run, up};
 
 /// Runs `change` outside a transaction, sees it fail, and asks what was done.
@@ -92,7 +92,8 @@ async fn an_invalid_index_is_found_and_dropped() {
          AND c.relnamespace = current_schema()::regnamespace";
     const ANY: &str = "SELECT count(*) FROM pg_class WHERE relname = 'one_title' \
          AND relnamespace = current_schema()::regnamespace";
-    let Some(db) = pg("own_mg_invalid").await else {
+    // `CONCURRENTLY` waits for every transaction of its database, those of other tests too.
+    let Some((db, _)) = pg_database("mg_invalid").await else {
         return;
     };
     run(&db, "CREATE TABLE books (title text)").await;
@@ -133,7 +134,8 @@ async fn an_invalid_index_is_found_and_dropped() {
 /// The index was built and what came after it failed: something ran.
 #[tokio::test]
 async fn a_built_index_is_not_nothing() {
-    let Some(db) = pg("own_mg_built").await else {
+    // `CONCURRENTLY` waits for every transaction of its database, those of other tests too.
+    let Some((db, _)) = pg_database("mg_built").await else {
         return;
     };
     run(&db, "CREATE TABLE books (title text)").await;
