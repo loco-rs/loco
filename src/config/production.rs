@@ -238,7 +238,13 @@ fn encryption_key_problems(config: &Config) -> Vec<String> {
 
     let mut problems = Vec::new();
     let mut set = false;
-    for name in ["primary_key", "deterministic_key"] {
+    for (name, in_use) in [
+        ("primary_key", "to replace one in use, rotate it"),
+        (
+            "deterministic_key",
+            "one in use cannot be rotated: write its columns again under the new key",
+        ),
+    ] {
         let name = format!("active_record_encryption.{name}");
         // A value that is no key at all is refused where the keys are read.
         for key in config.credentials.get_list(&name).unwrap_or_default() {
@@ -246,8 +252,7 @@ fn encryption_key_problems(config: &Config) -> Vec<String> {
             problems.extend(weakness(&key, &config.development_secrets).map(|problem| {
                 format!(
                     "The credential {name} {problem}. Generate one with `openssl rand -hex 32` \
-                     and set it with `cargo loco credentials edit`; to replace one in use, \
-                     rotate it."
+                     and set it with `cargo loco credentials edit`; {in_use}."
                 )
             }));
         }
