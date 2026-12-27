@@ -301,9 +301,10 @@ pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::{Chain, Finish, Pending, Point, SavedChanges, Yield};
 pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
-    Attached, Build, ChangeRow, Collection, CounterCache, Counters, Dependent, Destroy, Entry,
-    Graph, InnerError, InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRecord,
-    NewRow, NewValues, OneRow, Owner, Shared, Sibling, Stamps,
+    AssembledInput, Attached, Build, CastInput, ChangeRow, Collection, ComposedParts, CounterCache,
+    Counters, Dependent, Destroy, Entry, Graph, InnerError, InsertMany, JoinHooks, ManyRows,
+    Member, NestedError, NestedMany, NewRecord, NewRow, NewValues, OneRow, Owner, Shared, Sibling,
+    Stamps,
 };
 
 /// The names application code uses without thinking about them: the model macros, the
@@ -484,6 +485,7 @@ pub mod __private {
     pub use crate::write::BuildValue;
     pub use crate::write::StampColumns;
     pub use crate::write::{__validate_entries, NestedMany};
+    pub use crate::write::{cast_enum, CastInput};
     pub use crate::write::{
         count_parent, count_parent_on, count_parent_on_touch, count_parent_touch, insert,
         insert_only, insert_saved, run_dependent, run_dependent_async,

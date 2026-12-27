@@ -355,6 +355,13 @@ pub fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     Ok(crate::own_scope::move_impls(quote! {
         #core
         #(#methods)*
+        impl #krate::__private::CastInput for #name {
+            fn cast_input(
+                input: #krate::types::AttributeInput,
+            ) -> #krate::Result<::core::option::Option<Self>> {
+                #krate::__private::cast_enum(input)
+            }
+        }
         impl #krate::__private::EnumLabels for #name {
             const LABELS: &'static [&'static str] = &[#(#labels),*];
             #[inline]

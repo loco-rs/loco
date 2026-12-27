@@ -144,19 +144,31 @@ impl<M: Model> AttributeChange<M> {
 /// changeset, a create shape or a [`Saved`] about it (`will_save_change_to_key`, `attribute_change_key`,
 /// `attribute_was_key`, `saved_change_to_key`, `saved_key_change`, `key_before_last_save`). A NULL document
 /// reads as `T::default()` (Rails' empty store).
-pub struct Key<M, T, V> {
+///
+/// [`writes`](Self::writes) makes it a key `.set(key, value)` takes too.
+pub struct Key<M, T, V, A = Reads> {
     column: &'static str,
     decode: fn(&Bind) -> Option<T>,
+    encode: fn(T) -> Bind,
     read: fn(&T) -> V,
-    _model: PhantomData<fn() -> M>,
+    write: Option<fn(&mut T, V)>,
+    _model: PhantomData<(fn() -> M, A)>,
 }
 
-impl<M, T, V> Clone for Key<M, T, V> {
+/// A [`Key`] that is read only.
+#[derive(Debug)]
+pub enum Reads {}
+
+/// A [`Key`] that can be set.
+#[derive(Debug)]
+pub enum Writes {}
+
+impl<M, T, V, A> Clone for Key<M, T, V, A> {
     fn clone(&self) -> Self {
         *self
     }
 }
-impl<M, T, V> Copy for Key<M, T, V> {}
+impl<M, T, V, A> Copy for Key<M, T, V, A> {}
 
 impl<M: Model, T, V> Key<M, T, V> {
     /// The key `read` of the document column `column`. The column must be a `Json<T>` column of `M`.
@@ -168,9 +180,41 @@ impl<M: Model, T, V> Key<M, T, V> {
         Self {
             column: C::NAME,
             decode: decode_json::<T>,
+            encode: |document| crate::types::Json(document).into_bind(),
             read,
+            write: None,
             _model: PhantomData,
         }
+    }
+
+    /// The same key, which `write` puts into a document: `User::new().set(User::COLOR, "red")` and
+    /// `user.change().set(User::COLOR, "red")` change it and keep the other keys (Rails `user.color = "red"`).
+    /// `Key::new(User::settings, |s| s.color.clone()).writes(|s, color| s.color = color)`.
+    #[must_use]
+    pub const fn writes(self, write: fn(&mut T, V)) -> Key<M, T, V, Writes> {
+        Key {
+            column: self.column,
+            decode: self.decode,
+            encode: self.encode,
+            read: self.read,
+            write: Some(write),
+            _model: PhantomData,
+        }
+    }
+}
+
+impl<M: Model, T: Default, V> Key<M, T, V, Writes> {
+    pub(crate) const fn column_name(&self) -> &'static str {
+        self.column
+    }
+
+    /// The document of `held` with this key set to `value`; no document is the default one.
+    pub(crate) fn written(&self, held: Option<&Bind>, value: V) -> Bind {
+        let mut document = held.and_then(|b| (self.decode)(b)).unwrap_or_default();
+        if let Some(write) = self.write {
+            write(&mut document, value);
+        }
+        (self.encode)(document)
     }
 }
 
@@ -222,7 +266,11 @@ impl<M: Model, T, V> Key<M, T, V> {
         Self {
             column: C::NAME,
             decode: decode_text_serialized::<T>,
+            encode: |document| {
+                crate::serialized::AsText(crate::serialized::Serialized(document)).into_bind()
+            },
             read,
+            write: None,
             _model: PhantomData,
         }
     }
@@ -237,7 +285,9 @@ impl<M: Model, T, V> Key<M, T, V> {
         Self {
             column: C::NAME,
             decode: decode_text_json::<T>,
+            encode: |document| crate::serialized::AsText(crate::types::Json(document)).into_bind(),
             read,
+            write: None,
             _model: PhantomData,
         }
     }
@@ -254,13 +304,15 @@ impl<M: Model, V> Key<M, crate::pg_value::Hstore, V> {
         Self {
             column: C::NAME,
             decode: <crate::pg_value::Hstore as SqlType>::from_bind,
+            encode: SqlType::into_bind,
             read,
+            write: None,
             _model: PhantomData,
         }
     }
 }
 
-impl<M: Model, T: Default, V: PartialEq> Key<M, T, V> {
+impl<M: Model, T: Default, V: PartialEq, A> Key<M, T, V, A> {
     /// The key's value in a stored bind of the column; a NULL or absent document reads as the default.
     pub(crate) fn value_of(&self, bind: Option<&Bind>) -> V {
         let doc = bind.and_then(|b| (self.decode)(b)).unwrap_or_default();
@@ -281,6 +333,18 @@ impl<M: Model, T: Default, V: PartialEq> Key<M, T, V> {
     pub(crate) fn was_of_changes(&self, changes: &[AttributeChange<M>]) -> Option<V> {
         let change = changes.iter().find(|c| c.column.name == self.column)?;
         Some(self.value_of(Some(&change.was)))
+    }
+
+    /// [`of_changes`](Self::of_changes) of the changes of a [`Tracked`](crate::write::tracked::Tracked).
+    pub(crate) fn of_binds(&self, changes: &[(&'static str, Bind, Bind)]) -> Option<(V, V)> {
+        let (_, was, now) = changes.iter().find(|(name, ..)| *name == self.column)?;
+        let (was, now) = (self.value_of(Some(was)), self.value_of(Some(now)));
+        (was != now).then_some((was, now))
+    }
+
+    pub(crate) fn was_of_binds(&self, changes: &[(&'static str, Bind, Bind)]) -> Option<V> {
+        let (_, was, _) = changes.iter().find(|(name, ..)| *name == self.column)?;
+        Some(self.value_of(Some(was)))
     }
 
     #[doc(hidden)]
@@ -476,21 +540,27 @@ impl<M: Model> Saved<M> {
 
     /// Whether the write changed the key of a document column (Rails `saved_change_to_color?`).
     #[must_use]
-    pub fn saved_change_to_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> bool {
+    pub fn saved_change_to_key<T: Default, V: PartialEq, A>(&self, key: Key<M, T, V, A>) -> bool {
         self.saved_key_change(key).is_some()
     }
 
     /// The key's value before and after the write (Rails `saved_change_to_color`); `None` when the
     /// write left it alone, also when it replaced the document with one that reads the same.
     #[must_use]
-    pub fn saved_key_change<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<(V, V)> {
+    pub fn saved_key_change<T: Default, V: PartialEq, A>(
+        &self,
+        key: Key<M, T, V, A>,
+    ) -> Option<(V, V)> {
         key.of_changes(&self.changes)
     }
 
     /// The key's value before the write (Rails `color_before_last_save`); `None` when the write did
     /// not change the column (Rails returns `nil` there too).
     #[must_use]
-    pub fn key_before_last_save<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<V> {
+    pub fn key_before_last_save<T: Default, V: PartialEq, A>(
+        &self,
+        key: Key<M, T, V, A>,
+    ) -> Option<V> {
         key.was_of_changes(&self.changes)
     }
 

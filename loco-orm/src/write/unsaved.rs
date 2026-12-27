@@ -35,6 +35,8 @@ pub struct Unsaved<M: Model> {
     base: Vec<Bind>,
     /// The `#[transient]` attributes, after the columns (set by the create shape, else NULL).
     extra: Vec<(&'static str, Bind)>,
+    /// The names, marked with `~`, of the `#[transient]` attributes that were set.
+    marked: Vec<&'static str>,
     instance: u64,
     /// What `validate` found (Rails `errors`); shared by `becomes`.
     errors: Option<crate::error::ValidationErrors>,
@@ -89,10 +91,14 @@ impl<M: Model> Unsaved<M> {
                 )
             })
             .collect();
+        let marked = (values.iter().map(|(name, _)| *name))
+            .filter(|name| name.starts_with('~'))
+            .collect();
         Ok(Self {
             binds,
             base,
             extra,
+            marked,
             instance: NEXT.fetch_add(1, Ordering::Relaxed),
             errors: None,
             model: PhantomData,
@@ -110,6 +116,7 @@ impl<M: Model> Unsaved<M> {
             binds,
             base,
             extra,
+            marked: Vec::new(),
             instance: NEXT.fetch_add(1, Ordering::Relaxed),
             errors: None,
             model: PhantomData,
@@ -194,6 +201,70 @@ impl<M: Model> Unsaved<M> {
 }
 
 impl<M: Model> Unsaved<M> {
+    /// Set a column of the new record (Rails `topic.title = ..`), as [`Build::set`](super::Build::set) does.
+    pub fn set<K, V, W>(&mut self, key: K, value: V)
+    where
+        K: super::SetKey<M, V, W>,
+    {
+        let mut sets = if K::READS {
+            self.attributes()
+        } else {
+            Vec::new()
+        };
+        let held = sets.len();
+        key.__put(value, &mut sets);
+        for (name, bind) in sets.split_off(held) {
+            self.put(name, bind);
+        }
+    }
+
+    /// Change the value of a column in place (Rails `topic.content["beer"] = ..` of a serialized attribute):
+    /// `topic.change_in_place(Topic::tags, |tags| tags.push("new".into()))`. A NULL column starts from the type's
+    /// default, and stays NULL when `change` leaves that as it is.
+    pub fn change_in_place<C>(&mut self, column: C, change: impl FnOnce(&mut C::Type))
+    where
+        C: crate::model::Column<Model = M, Type: Default>,
+    {
+        let held = self.get(column);
+        let was = held.unwrap_or_default();
+        let mut now = was.clone();
+        change(&mut now);
+        let now = crate::types::SqlType::into_bind(now);
+        if now != crate::types::SqlType::into_bind(was) {
+            self.put(C::NAME, now);
+        }
+    }
+
+    fn put(&mut self, name: &'static str, bind: Bind) {
+        let bind = M::__normalize(name, bind);
+        if let Some(at) = crate::model::column_index(M::COLUMNS, name) {
+            self.binds[at] = bind;
+            return;
+        }
+        self.marked.push(name);
+        let name = name.strip_prefix('~').unwrap_or(name);
+        if let Some((_, held)) = self.extra.iter_mut().find(|(extra, _)| *extra == name) {
+            *held = bind;
+        }
+    }
+
+    /// The new record as a builder of what it holds beyond the table's defaults, to save it:
+    /// `topic.into_build().create().on(&db)`.
+    #[must_use]
+    pub fn into_build(self) -> super::Build<M> {
+        let mut values: Vec<(&'static str, Bind)> = (M::COLUMNS.iter())
+            .zip(self.binds.into_iter().zip(self.base))
+            .filter(|(_, (now, was))| now != was)
+            .map(|(column, (now, _))| (column.name, now))
+            .collect();
+        let marked = self.marked;
+        values.extend(self.extra.into_iter().filter_map(|(name, bind)| {
+            let name = marked.iter().find(|m| m.strip_prefix('~') == Some(name))?;
+            Some((*name, bind))
+        }));
+        super::Build::__start(values)
+    }
+
     /// The columns that hold a value other than the table's default (Rails `changed` of a new
     /// record).
     #[must_use]
@@ -273,6 +344,7 @@ impl<M: Model> Unsaved<M> {
             binds,
             base: pick(&self.base),
             extra,
+            marked: self.marked.clone(),
             instance: NEXT.fetch_add(1, Ordering::Relaxed),
             // Rails `becomes` shares `@errors`: the new view starts with the errors found so far.
             errors: self.errors.clone(),

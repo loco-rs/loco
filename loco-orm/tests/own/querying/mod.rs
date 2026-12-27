@@ -57,6 +57,7 @@ mod tallied;
 mod text;
 mod typed;
 mod unlinked;
+mod untyped_input;
 mod wire;
 mod years;
 

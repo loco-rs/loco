@@ -63,7 +63,7 @@ impl Generator<'_> {
                 #[inline]
                 pub fn set<K, V, W>(self, key: K, value: V) -> Self
                 where
-                    K: #krate::write::ChangeKey<#model, V, W>,
+                    K: #krate::write::ChangeKey<#model, V, W, T>,
                 {
                     Self(self.0.set(key, value))
                 }

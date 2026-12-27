@@ -1,5 +1,6 @@
 //! Records in Rails' formats: `MessagePack` keeps the loaded relations, YAML the changes and the new record.
 use loco_orm::msgpack::wire::{MessagePackRecord, RailsYaml};
+use loco_orm::raw::WithValues;
 use loco_orm::write::tracked::Tracked;
 use loco_orm::{Error, NewRow};
 
@@ -162,4 +163,85 @@ async fn yaml_keeps_a_new_record_new() {
         assert!(RailsYaml::load_unsaved::<Book>(&stored).is_err());
         db.close().await;
     }
+}
+
+#[tokio::test]
+async fn a_new_record_stays_one_in_message_pack() {
+    for db in library("own_qb_wire_new").await {
+        let draft = Book::new()
+            .set(Book::title, "two\nlines")
+            .unsaved(&db)
+            .await
+            .unwrap();
+        let bytes = MessagePackRecord::dump_unsaved(&draft).unwrap();
+        let read = MessagePackRecord::load_unsaved::<Book>(&bytes).unwrap();
+        assert_eq!(read.attributes(), draft.attributes());
+        assert!(MessagePackRecord::load::<Book>(&bytes).is_err());
+        let stored = Book::find(1).on(&db).await.unwrap();
+        let bytes = MessagePackRecord::dump(&stored).unwrap();
+        assert!(MessagePackRecord::load_unsaved::<Book>(&bytes).is_err());
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Row, serde::Serialize, serde::Deserialize)]
+struct Counted {
+    books: i64,
+    longest: Option<String>,
+}
+
+#[tokio::test]
+async fn yaml_holds_what_a_query_selected() {
+    for db in library("own_qb_wire_selected").await {
+        let rows = Author::query()
+            .order(Author::id.asc())
+            .all()
+            .on(&db)
+            .await
+            .unwrap();
+        let text = RailsYaml::dump_list(&rows).unwrap();
+        assert!(text.starts_with("---\n- !ruby/object:Author\n  concise_attributes:\n  - "));
+        assert_eq!(RailsYaml::load_list::<Author>(&text).unwrap(), rows);
+        let none: [Author; 0] = [];
+        assert_eq!(
+            RailsYaml::load_list::<Author>(&RailsYaml::dump_list(&none).unwrap()).unwrap(),
+            none
+        );
+
+        let titles = Book::query()
+            .order(Book::id.asc())
+            .select_partial((Book::title, Book::done));
+        let book = titles.first().on(&db).await.unwrap().unwrap();
+        let read =
+            RailsYaml::load_partial::<Book>(&RailsYaml::dump_partial(&book).unwrap()).unwrap();
+        assert_eq!(read.attribute_names(), book.attribute_names());
+        assert_eq!(read.get(Book::title).unwrap(), "b1");
+        assert_eq!(read.get(Book::done).unwrap(), None);
+        assert!(matches!(
+            read.get(Book::author_id),
+            Err(Error::MissingAttribute { .. })
+        ));
+
+        let counted: WithValues<Author, Counted> = raw::query(
+            "SELECT a.*, count(b.id) AS books, max(b.title) AS longest FROM own_wire_authors a \
+             JOIN own_wire_books b ON b.author_id = a.id GROUP BY a.id",
+        )
+        .one()
+        .on(&db)
+        .await
+        .unwrap();
+        let text = RailsYaml::dump_with_values(&counted).unwrap();
+        let read: WithValues<Author, Counted> = RailsYaml::load_with_values(&text).unwrap();
+        assert_eq!(read, counted);
+        assert_eq!(read.values.books, 20);
+    }
+}
+
+#[test]
+fn yaml_keeps_a_line_break() {
+    let author = Author {
+        id: Id::new(1),
+        name: "one\ntwo: 'x'\t".to_owned(),
+    };
+    let read: Author = RailsYaml::load(&RailsYaml::dump(&author).unwrap()).unwrap();
+    assert_eq!(read.name, author.name);
 }

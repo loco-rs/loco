@@ -5,17 +5,24 @@ use std::marker::PhantomData;
 use std::sync::OnceLock;
 
 use crate::col::Virtual;
-use crate::error::{ErrorKind, Result, ValidationErrors};
+use crate::error::{Error, ErrorKind, Result, ValidationErrors};
 use crate::exec::{Erased, Executor, Suits};
 use crate::expr::{split_key, split_key_owned, Assign, MorphAssign, Value};
 use crate::load::Relation;
 use crate::model::{Column, Keyed, Model, Morph};
-use crate::types::{Bind, Decimal, LogicalType, NotNull, Nullable, SqlType};
+use crate::types::{
+    AttributeInput, Bind, Decimal, EnumLabels, LogicalType, NotNull, Nullable, SqlType,
+};
 use crate::validate::{
-    ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT, FLOATED,
+    ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT, FLOATED, UNKNOWN,
 };
 use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
-use crate::write::dirty::{new_record_change_to, new_record_changes, AttributeChange, Key, Saved};
+use crate::write::dirty::{
+    new_record_change_to, new_record_changes, AttributeChange, Key, Saved, Writes,
+};
+use crate::write::input::{
+    assembled_bind, cast_bind, composed_parts, AssembledInput, CastInput, ComposedParts, Inputs,
+};
 use crate::write::row::New;
 use crate::write::{NewRow, PartialRow, SKIP_VALIDATION};
 
@@ -29,6 +36,8 @@ pub struct Build<M> {
     values: Vec<(&'static str, Bind)>,
     /// `values` with the digest of an assigned password, once something has read it.
     hashed: OnceLock<Vec<(&'static str, Bind)>>,
+    /// The untyped values given with `assign`.
+    inputs: Inputs,
     model: PhantomData<fn() -> M>,
 }
 
@@ -37,6 +46,7 @@ impl<M> Clone for Build<M> {
         Self {
             values: self.values.clone(),
             hashed: self.hashed.clone(),
+            inputs: self.inputs.clone(),
             model: PhantomData,
         }
     }
@@ -77,6 +87,9 @@ impl<C: Column<Null = Nullable>, V: Assign<C, W>, W> BuildValue<C, Nullable, W> 
     note = "a `has_one` keeps its key on the other row"
 )]
 pub trait SetKey<M, V, W> {
+    /// Whether `__put` starts from what `values` holds.
+    #[doc(hidden)]
+    const READS: bool = false;
     #[doc(hidden)]
     fn __put(self, value: V, values: &mut Vec<(&'static str, Bind)>);
 }
@@ -84,6 +97,21 @@ pub trait SetKey<M, V, W> {
 impl<C: Column, V: BuildValue<C, C::Null, W>, W> SetKey<C::Model, V, (W,)> for C {
     fn __put(self, value: V, values: &mut Vec<(&'static str, Bind)>) {
         values.push((C::NAME, value.build_bind()));
+    }
+}
+
+impl<M, D, V, X> SetKey<M, X, Writes> for Key<M, D, V, Writes>
+where
+    M: Model,
+    D: Default,
+    X: Into<V>,
+{
+    const READS: bool = true;
+    fn __put(self, value: X, values: &mut Vec<(&'static str, Bind)>) {
+        let name = self.column_name();
+        let held = values.iter().rev().find(|(column, _)| *column == name);
+        let bind = self.written(held.map(|(_, bind)| bind), value.into());
+        values.push((name, bind));
     }
 }
 
@@ -121,6 +149,7 @@ impl<M: Model> Build<M> {
         Self {
             values,
             hashed: OnceLock::new(),
+            inputs: Inputs::default(),
             model: PhantomData,
         }
     }
@@ -128,7 +157,8 @@ impl<M: Model> Build<M> {
     /// Set a column (Rails `post.title = ..`), point a `belongs_to` at a record (Rails
     /// `book.author = author`: its foreign key columns take the record's key) or a polymorphic
     /// reference at its target (`None` writes both NULL), or cast a [`DecimalInput`] into a
-    /// decimal column as Rails' decimal attribute does. A later call for the same column wins.
+    /// decimal column as Rails' decimal attribute does. A [`Key`] that [`writes`](Key::writes) changes that key of
+    /// the document. A later call for the same column wins.
     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
     where
         K: SetKey<M, V, W>,
@@ -146,6 +176,118 @@ impl<M: Model> Build<M> {
             crate::password::cleared::<M, _>(values, name);
         }
         self
+    }
+
+    /// Set a column by an untyped value, cast as Rails casts what is assigned: `"12"` in an integer column is
+    /// 12, `"0"` in a boolean one is `false`, an enum takes its label or its stored value.
+    /// [`before_type_cast`](Self::before_type_cast) answers `input` from then on.
+    ///
+    /// # Errors
+    /// For a value the column's type refuses, such as a label no variant of an enum has.
+    pub fn assign<C>(self, _column: C, input: impl Into<AttributeInput>) -> Result<Self>
+    where
+        C: Column<Model = M, Type: CastInput>,
+    {
+        let input = input.into();
+        let bind = cast_bind::<C>(input.clone())?;
+        Ok(self.put_input(C::NAME, Some(input), bind))
+    }
+
+    /// [`assign`](Self::assign) of an enum column that takes any value (Rails `enum .., validate: true`): one that names
+    /// no variant leaves the column NULL, and is an `inclusion` error of [`validate`](Self::validate) and of the create.
+    ///
+    /// # Errors
+    /// None for an enum: `assign_validated` answers a `Result` as `assign` does.
+    pub fn assign_validated<C>(self, column: C, input: impl Into<AttributeInput>) -> Result<Self>
+    where
+        C: Column<Model = M, Type: CastInput + EnumLabels>,
+    {
+        let input = input.into();
+        match cast_bind::<C>(input.clone()) {
+            Err(Error::UnstorableValue { .. }) => {
+                let null = Bind::Null(<C::Type as SqlType>::LOGICAL);
+                let mut build = self.put_input(C::NAME, Some(input), null);
+                build
+                    .values_mut()
+                    .push((UNKNOWN, Bind::Text(C::NAME.to_owned())));
+                Ok(build)
+            }
+            _ => self.assign(column, input),
+        }
+    }
+
+    /// Set a date or time by its parts, as an HTML form sends them (Rails' multiparameter attributes):
+    /// `Post::new().assign_parts(Post::written_on, [("written_on(1i)", "2004"), ("written_on(2i)", "6"), ..])?`. The pairs
+    /// of other attributes are left alone, so the whole form can be given; blank parts make NULL.
+    /// A [`Zoned`](crate::zone::Zoned) column reads them in the current zone, any other in UTC.
+    ///
+    /// # Errors
+    /// [`Error::MultiparameterAssignment`] for parts that make no value.
+    pub fn assign_parts<C, K, V>(
+        self,
+        _column: C,
+        pairs: impl IntoIterator<Item = (K, V)>,
+    ) -> Result<Self>
+    where
+        C: Column<Model = M, Type: AssembledInput>,
+        K: AsRef<str>,
+        V: AsRef<str>,
+    {
+        Ok(match assembled_bind::<C, K, V>(pairs)? {
+            Some(bind) => self.put_input(C::NAME, None, bind),
+            None => self,
+        })
+    }
+
+    /// Set the columns of a value object by its parts (Rails `"address(1)" => "The Street"` of a
+    /// `composed_of :address`): the parts of its [`aggregate`](crate::query::Composed::aggregate) name, given to
+    /// [`ComposedParts::from_parts`].
+    ///
+    /// # Errors
+    /// [`Error::MultiparameterAssignment`] for parts that make no value object.
+    pub fn assign_composed_parts<V, K, T>(
+        mut self,
+        pairs: impl IntoIterator<Item = (K, T)>,
+    ) -> Result<Self>
+    where
+        V: ComposedParts<M>,
+        K: AsRef<str>,
+        T: AsRef<str>,
+    {
+        if let Some(parts) = composed_parts::<M, V, K, T>(pairs)? {
+            let sets = parts.into_iter().map(|part| (part.column, part.bind));
+            self.values_mut().extend(sets);
+        }
+        Ok(self)
+    }
+
+    fn put_input(
+        mut self,
+        column: &'static str,
+        given: Option<AttributeInput>,
+        bind: Bind,
+    ) -> Self {
+        self.inputs.note(column, given, bind.clone());
+        let values = self.values_mut();
+        values.push((column, bind));
+        crate::password::cleared::<M, _>(values, column);
+        self
+    }
+
+    /// Rails `<attr>_before_type_cast`: the value [`assign`](Self::assign) was given for the column, else what the
+    /// column holds, as the database stores it.
+    #[must_use]
+    pub fn before_type_cast<C: Column<Model = M>>(&self, _column: C) -> AttributeInput {
+        self.bind_of(C::NAME).map_or(AttributeInput::Nil, |now| {
+            self.inputs.before_type_cast(C::NAME, now)
+        })
+    }
+
+    /// Rails `<attr>_came_from_user?`: the column was set, and not from parts.
+    #[must_use]
+    pub fn came_from_user<C: Column<Model = M>>(&self, _column: C) -> bool {
+        self.bind_of(C::NAME)
+            .is_some_and(|now| !self.inputs.assembled(C::NAME, now))
     }
 
     /// The values, with the digest of an assigned password: made here on the first read, so that a
@@ -401,15 +543,18 @@ impl<M: Model> Build<M> {
 
     /// Whether the builder changes the key of a document column (Rails `color_changed?`).
     #[must_use]
-    pub fn will_save_change_to_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> bool {
+    pub fn will_save_change_to_key<T: Default, V: PartialEq, A>(
+        &self,
+        key: Key<M, T, V, A>,
+    ) -> bool {
         self.attribute_change_key(key).is_some()
     }
 
     /// The key's value before (the default document's) and after (Rails `color_change`).
     #[must_use]
-    pub fn attribute_change_key<T: Default, V: PartialEq>(
+    pub fn attribute_change_key<T: Default, V: PartialEq, A>(
         &self,
-        key: Key<M, T, V>,
+        key: Key<M, T, V, A>,
     ) -> Option<(V, V)> {
         key.__of_changes(&self.changes())
     }
@@ -417,7 +562,10 @@ impl<M: Model> Build<M> {
     /// The key's value of a new record before it is set (Rails `color_was`): `None` until the
     /// column is set.
     #[must_use]
-    pub fn attribute_was_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<V> {
+    pub fn attribute_was_key<T: Default, V: PartialEq, A>(
+        &self,
+        key: Key<M, T, V, A>,
+    ) -> Option<V> {
         key.__was_of_changes(&self.changes())
     }
 }

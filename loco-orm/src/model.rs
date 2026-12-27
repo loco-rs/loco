@@ -1996,6 +1996,41 @@ impl<'a> DraftCore<'a> {
             })
     }
 
+    /// The enum columns last given a value that names no variant.
+    pub(crate) fn unknown_labels(&self) -> Vec<&'static str> {
+        let mark = crate::validate::UNKNOWN;
+        if !self.is_set(mark) {
+            return Vec::new();
+        }
+        let last = |name: &str| match self.given() {
+            Given::Create(values) => values.iter().rposition(|(n, _)| *n == name),
+            Given::Update(sets) => sets.iter().rposition(|(n, _)| *n == name),
+        };
+        let marked: Vec<(usize, &Bind)> = match self.given() {
+            Given::Create(values) => (values.iter().enumerate())
+                .filter(|(_, (name, _))| *name == mark)
+                .map(|(at, (_, bind))| (at, bind))
+                .collect(),
+            Given::Update(sets) => (sets.iter().enumerate())
+                .filter(|(_, (name, _))| *name == mark)
+                .filter_map(|(at, (_, node))| match node {
+                    Node::Bind(bind) => Some((at, bind)),
+                    _ => None,
+                })
+                .collect(),
+        };
+        marked
+            .into_iter()
+            .filter_map(|(at, bind)| {
+                let Bind::Text(column) = bind else {
+                    return None;
+                };
+                let column = (self.facts.columns.iter()).find(|c| c.name == column.as_str())?;
+                (last(column.name).is_none_or(|set| set < at)).then_some(column.field)
+            })
+            .collect()
+    }
+
     fn is_set(&self, name: &str) -> bool {
         match self.given() {
             Given::Create(values) => values.iter().any(|(n, _)| *n == name),

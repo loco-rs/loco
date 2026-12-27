@@ -11,10 +11,11 @@
 
 use std::ops::{Deref, DerefMut};
 
-use crate::model::{Column, Model};
+use crate::model::{Column, Keyed, Model, Writable};
 use crate::types::{Bind, SqlType};
 use crate::write::build::SetKey;
-use crate::write::dirty::Change;
+use crate::write::dirty::{Change, Key};
+use crate::write::OneRow;
 
 /// The current value of every attribute of `record` by name: the columns in `COLUMNS` order,
 /// then the `#[transient]` attributes.
@@ -34,7 +35,7 @@ fn values<M: Model>(record: &M) -> Vec<(&'static str, Bind)> {
 }
 
 /// An attribute's value as JSON.
-fn json(bind: Bind) -> serde_json::Value {
+pub(super) fn json(bind: Bind) -> serde_json::Value {
     use serde_json::Value;
     match bind {
         Bind::Null(_) => Value::Null,
@@ -139,8 +140,7 @@ impl<M: Model + Clone> Tracked<M> {
         tracked
     }
 
-    /// The record as it was when wrapped: `tracked.original().change().set(..).update().on(&db)` writes
-    /// the in-place change (Rails `save`).
+    /// The record as it was when wrapped.
     #[must_use]
     pub const fn original(&self) -> &M {
         &self.original_record
@@ -168,9 +168,14 @@ impl<M: Model + Clone> Tracked<M> {
     where
         K: SetKey<M, V, W>,
     {
-        let mut sets = Vec::new();
+        let mut sets = if K::READS {
+            values(&self.record)
+        } else {
+            Vec::new()
+        };
+        let held = sets.len();
         key.__put(value, &mut sets);
-        self.assign(sets);
+        self.assign(sets.split_off(held));
     }
 
     /// Rails `normalize_attribute(:title)`: normalizes the present value of a column.
@@ -250,6 +255,40 @@ impl<M: Model + Clone> Tracked<M> {
     #[must_use]
     pub fn attribute_change<C: Column<Model = M>>(&self, _column: C) -> Change<C::Type> {
         typed_change::<C>(&self.changes())
+    }
+
+    /// Rails `color_changed?` of a store accessor: the key `key` of a document column differs.
+    #[must_use]
+    pub fn attribute_changed_key<T: Default, V: PartialEq, A>(&self, key: Key<M, T, V, A>) -> bool {
+        self.attribute_change_key(key).is_some()
+    }
+
+    /// Rails `color_change` of a store accessor: the key's value before and after, `None` when it is the same.
+    #[must_use]
+    pub fn attribute_change_key<T: Default, V: PartialEq, A>(
+        &self,
+        key: Key<M, T, V, A>,
+    ) -> Option<(V, V)> {
+        key.of_binds(&self.changes())
+    }
+
+    /// Rails `color_was` of a store accessor: the key's original value; `None` while its column is unchanged.
+    #[must_use]
+    pub fn attribute_was_key<T: Default, V: PartialEq, A>(
+        &self,
+        key: Key<M, T, V, A>,
+    ) -> Option<V> {
+        key.was_of_binds(&self.changes())
+    }
+
+    /// The key's values before and after the last [`changes_applied`](Self::changes_applied) (Rails
+    /// `saved_change_to_color`).
+    #[must_use]
+    pub fn attribute_previous_change_key<T: Default, V: PartialEq, A>(
+        &self,
+        key: Key<M, T, V, A>,
+    ) -> Option<(V, V)> {
+        key.of_binds(&self.previous)
     }
 
     /// Rails `changes`: `(name, was, now)` of every changed attribute.
@@ -346,6 +385,26 @@ impl<M: Model + Clone> Tracked<M> {
         self.forced.clear();
         self.record = self.original_record.clone();
         self.assigned.clone_from(&self.original);
+    }
+}
+
+impl<M: Model + Clone + Keyed + Writable> Tracked<M> {
+    /// A changeset over the original record that sets every attribute that changed, so that
+    /// `tracked.change().update().on(&db)` is Rails' `save`.
+    #[must_use]
+    pub fn change(&self) -> M::Changes<OneRow> {
+        let mut changes = super::Changes::for_record(self.original_record.clone());
+        for (name, was, now) in self.changes() {
+            let stored = crate::model::column_index(M::COLUMNS, name).is_some();
+            let transient = self.record.__transient_binds();
+            let marked = transient.iter().map(|(marked, _)| *marked);
+            let mut marked = marked.filter(|marked| marked.strip_prefix('~') == Some(name));
+            let name = if stored { Some(name) } else { marked.next() };
+            if let Some(name) = name {
+                changes = changes.changed_in_place(name, was, now);
+            }
+        }
+        changes.into()
     }
 }
 

@@ -834,6 +834,10 @@ pub const CONTEXT: &str = "\0context";
 /// The write drops it with the `#[transient]` values.
 pub(crate) const FLOATED: &str = "~\0float";
 
+/// The marker of an enum column that was assigned a value which names no variant. It holds the column's name, and
+/// a later value for the column revokes it. The write drops it as it drops [`FLOATED`].
+pub(crate) const UNKNOWN: &str = "~\0unknown";
+
 /// Where a `uniqueness` rule looks: the column, the scope columns and the options.
 #[doc(hidden)]
 pub struct UniqueSpec<'a> {
