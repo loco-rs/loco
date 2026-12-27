@@ -8,6 +8,7 @@
 //! `DocTopic`.
 use loco_orm::coded::{Coded, Yaml};
 use loco_orm::write::tracked::Tracked;
+use loco_orm::NewRow;
 use loco_orm_conformance::ar::assoc::DevelopersProject;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{BookIdentifier, Computer};
@@ -134,12 +135,12 @@ async fn attribute_methods__test_boolean_attributes() {
         .on(&tx)
         .await
         .unwrap();
-    check("L205", &!first.approved.unwrap_or(false));
+    check("L205", &!first.predicate(AtTopic::approved));
     let second = AtTopic::find(Id::new(fixtures::topics::SECOND))
         .on(&tx)
         .await
         .unwrap();
-    check("L206", &second.approved.unwrap_or(false));
+    check("L206", &second.predicate(AtTopic::approved));
 }
 
 #[tokio::test]
@@ -192,35 +193,32 @@ async fn attribute_methods__test_array_content() {
     check("L281", &read_doc(found.content));
 }
 
+/// `topic.read_attribute_for_database(name)` of a text column.
+fn for_database<M: Model>(topic: &loco_orm::Build<M>, name: &str) -> Option<String> {
+    let at = M::COLUMNS.iter().position(|c| c.name == name);
+    match topic.attribute_binds().swap_remove(at.expect("a column")) {
+        loco_orm::types::Bind::Text(text) => Some(text),
+        _ => None,
+    }
+}
+
 #[tokio::test]
 async fn attribute_methods__test_read_attribute_for_database() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `Topic.new(content: ["ok"]).read_attribute_for_database("content")`: the column text the
-    // coder dumps. Typed form: write through the YAML-list coder, read the raw text back.
-    let saved = crate::models::YamlTopic::new()
-        .set(
-            crate::models::YamlTopic::content,
-            loco_orm::coded::Coded(vec!["ok".to_string()]),
-        )
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let raw = AtTopic::find(Id::new(saved.id.into_inner()))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L314", &raw.content);
+    let _cx = Cx::new(FIXTURES).await;
+    let content = Coded(vec!["ok".to_owned()]);
+    let topic = crate::models::YamlTopic::new().set(crate::models::YamlTopic::content, content);
+    check("L314", &for_database(&topic, "content"));
 }
 
 #[tokio::test]
 async fn attribute_methods__test_read_attribute_for_database_with_aliased_attribute() {
-    let cx = Cx::new(FIXTURES).await;
-    // `Topic.new(title: "Hello").read_attribute_for_database(:heading)`
+    let _cx = Cx::new(FIXTURES).await;
+    // `Topic.new(title: "Hello").read_attribute_for_database(:heading)`: the alias is the column `title`.
+    fn column<C: loco_orm::Column>(_: C) -> &'static str {
+        C::NAME
+    }
     let topic = AtTopic::new().set(AtTopic::title, "Hello");
-    check("L319", &topic.attribute(AtTopic::heading));
-    drop(cx);
+    check("L319", &for_database(&topic, column(AtTopic::heading)));
 }
 
 #[tokio::test]
@@ -296,15 +294,10 @@ async fn attribute_methods__test_case_sensitive_attributes_hash() {
 #[tokio::test]
 async fn attribute_methods__test_attributes_without_primary_key() {
     let cx = Cx::new(FIXTURES).await;
-    // `klass.column_names` of the keyless `developers_projects`.
-    let names: Vec<&str> = DevelopersProject::COLUMNS.iter().map(|c| c.name).collect();
+    let new = DevelopersProject::new().unsaved(cx.db()).await.unwrap();
+    let names: Vec<_> = new.attributes().iter().map(|(name, _)| *name).collect();
     check("L389", &names);
-    // `klass.new.has_attribute?("id")`
-    check(
-        "L390",
-        &DevelopersProject::COLUMNS.iter().any(|c| c.name == "id"),
-    );
-    drop(cx);
+    check("L390", &DevelopersProject::has_attribute("id"));
 }
 
 #[tokio::test]
@@ -483,10 +476,9 @@ async fn attribute_methods__test_global_methods_are_overwritten() {
 #[tokio::test]
 async fn attribute_methods__test_attribute_names_on_a_new_record() {
     let cx = Cx::new(FIXTURES).await;
-    // `@target.column_names` is the model's columns, in table order.
-    let names: Vec<&str> = AtTopic::COLUMNS.iter().map(|c| c.name).collect();
+    let new = AtTopic::new().unsaved(cx.db()).await.unwrap();
+    let names: Vec<_> = new.attributes().iter().map(|(name, _)| *name).collect();
     check("L1343", &names);
-    drop(cx);
 }
 
 #[tokio::test]

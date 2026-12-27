@@ -6,6 +6,7 @@
 //! regexps are stated as the regexps that loco-orm's JSON text must match (`check_match`).
 use loco_orm::attributes::{Typed, ValueType};
 use loco_orm::filter::AttrFilter;
+use loco_orm::msgpack::wire::RailsYaml;
 use loco_orm::reflect::Reflect;
 use loco_orm::types::cast::JsonAttr;
 use loco_orm::types::AttributeInput;
@@ -64,12 +65,9 @@ async fn serialization__test_serialize_should_be_reversible() {
     let contact = contact_from(&to_json(&blank_contact()));
     let blank =
         contact.name.is_none() && contact.created_at.is_none() && contact.preferences.is_none();
-    let back = read_back(&to_json(&contact));
-    let mut keys: Vec<String> = back
-        .as_object()
-        .map(|o| o.keys().cloned().collect())
-        .unwrap_or_default();
-    keys.sort();
+    // `contact.attributes.keys`
+    let mut keys = loco_orm::write::tracked::attribute_names::<BmcContact>();
+    keys.sort_unstable();
     check("L37", &blank.then_some(keys));
 }
 
@@ -172,7 +170,11 @@ async fn json_serialization__test_includes_uses_association_name() {
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
-    let json = to_json(&david);
+    // `@david.to_json(include: :posts)`
+    let json = Serializable::of(&david)
+        .include(BmcAuthor::posts, Spec::new())
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
     check_match("L182", &json, r#""posts":\["#);
     check_match("L184", &json, r#""id":1"#);
     check_match("L185", &json, r#""name":"David""#);
@@ -494,18 +496,31 @@ async fn json_serialization__test_uses_serializable_hash_with_except_option() {
     check_match("L135", &json, "age");
 }
 
+/// Panics when the second hash of one view is not the first.
+fn check_same(
+    second: &serde_json::Map<String, serde_json::Value>,
+    first: &serde_json::Map<String, serde_json::Value>,
+) {
+    if second != first {
+        panic!("the options changed: {second:?} after {first:?}");
+    }
+}
+
 /// A frozen options hash is not modified: the view takes its options by value and `to_json`
 /// borrows it, so rendering twice gives the same text and nothing can be mutated.
 #[tokio::test]
 async fn json_serialization__test_serializable_hash_should_not_modify_options_in_argument() {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     let contact = konata();
     let view = Serializable::new(&contact).only(BmcContact::name);
-    let first = view.to_json().unwrap_or_else(|e| panic!("to_json: {e}"));
-    check("L165", &read_back(&first));
-    // A second render of the same view still works (nothing was consumed or changed).
-    view.to_json().unwrap_or_else(|e| panic!("to_json: {e}"));
+    let hash = || {
+        view.serializable_hash()
+            .unwrap_or_else(|e| panic!("serializable_hash: {e}"))
+    };
+    let first = hash();
+    check("L165", &serde_json::Value::Object(first.clone()));
+    // The options are the view's: a second hash of it is the same.
+    check_same(&hash(), &first);
 }
 
 #[tokio::test]
@@ -1051,8 +1066,7 @@ async fn json_shared_test_cases__test_changes_in_place() {
 #[tokio::test]
 async fn json_shared_test_cases__test_changes_in_place_ignores_key_order() {
     let m = table().await;
-    let blank = create(&m, doc(serde_json::json!({}))).await;
-    check("L178", &!blank.change().has_changes_to_save());
+    check("L178", &BmcJsonDataType::new().changes().is_empty());
     let json = create(
         &m,
         doc(serde_json::json!({ "three": "four", "one": "two" })),
@@ -1416,12 +1430,9 @@ async fn json_shared_test_cases__test_pretty_print() {
 #[tokio::test]
 async fn coders__json__test_returns_nil_if_empty_string_given() {
     let _cx = Cx::new(&[]).await;
-    check(
-        "L10",
-        &loco_orm::JsonText::load(Some(""))
-            .ok()
-            .filter(|v| !v.is_null()),
-    );
+    let loaded = loco_orm::JsonText::load(Some("")).unwrap_or_else(|e| panic!("load: {e}"));
+    // Its nil is JSON's.
+    check("L10", &(!loaded.is_null()).then_some(loaded));
 }
 
 /// `JSON.new(encode_options: { escape: true }).dump({ "k" => "<>&" })`: the HTML characters are `\u` escapes.
@@ -1519,12 +1530,8 @@ async fn json_serialization__test_should_include_root_in_json() {
 #[tokio::test]
 async fn coders__yaml_column__test_nil_is_ok() {
     let _cx = Cx::new(&[]).await;
-    check(
-        "L40",
-        &<loco_orm::Yaml<Option<String>> as loco_orm::Codec>::load(Some("--- "))
-            .ok()
-            .flatten(),
-    );
+    let loaded = <loco_orm::Yaml<Option<String>> as loco_orm::Codec>::load(Some("--- "));
+    check("L40", &loaded.unwrap_or_else(|e| panic!("load: {e}")));
 }
 
 /// `coder.load("foo")`: text that is not a YAML document is the string itself.
@@ -1599,14 +1606,18 @@ async fn serialization__test_include_root_in_json_is_false_by_default() {
     check("L29", &json.starts_with(r#"{"contact":"#));
 }
 
-/// `klass.new(payload: { "string" => "foo", :symbol => :bar })`: a symbol is a string in the document (L50 is the
-/// Ruby input before the cast, which has no Rust counterpart).
+/// `klass.new(payload: { "string" => "foo", :symbol => :bar })`: a symbol is a string in the document.
 #[tokio::test]
 async fn json_shared_test_cases__test_cast_value_on_write() {
     let m = table().await;
     let draft = BmcJsonDataType::new().set(
         BmcJsonDataType::payload,
         doc(serde_json::json!({ "string": "foo", "symbol": "bar" })),
+    );
+    unchecked(
+        "L50",
+        &["assert_equal"],
+        "the value before the cast has Ruby symbols, which a JSON document has not",
     );
     check("L51", &value(draft.attribute(BmcJsonDataType::payload)));
     let x = draft
@@ -1617,82 +1628,57 @@ async fn json_shared_test_cases__test_cast_value_on_write() {
     check("L53", &value(reload(&m, &x).await.payload));
 }
 
-/// `x.dup.resolution`: a copy of the record holds the same `settings` document.
+/// `x.dup.resolution`: the key of the copy's document.
 #[tokio::test]
 async fn json_shared_test_cases__test_duplication_with_store_accessors() {
-    let m = table().await;
-    let resolution = |d: Option<Json<serde_json::Value>>| {
-        d.and_then(|j| j.0["resolution"].as_str().map(str::to_owned))
+    let _m = table().await;
+    let settings = Json(Settings {
+        resolution: Some("320\u{d7}480".to_owned()),
+    });
+    let x = JsonStore::new().set(JsonStore::settings, settings);
+    let resolution = |x: &loco_orm::Build<JsonStore>| {
+        x.attribute_change_key(RESOLUTION).and_then(|(_, now)| now)
     };
-    let x = BmcJsonDataType::new().set(
-        BmcJsonDataType::settings,
-        doc(serde_json::json!({ "resolution": "320\u{d7}480" })),
-    );
-    check("L140", &resolution(x.attribute(BmcJsonDataType::settings)));
-    let y = x.clone();
-    check(
-        "L143#0",
-        &resolution(y.attribute(BmcJsonDataType::settings)),
-    );
-    // A stored record's copy holds it too.
-    let x = x
-        .create()
-        .on(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("create: {e}"));
-    let y = BmcJsonDataType::new_from(&x);
-    check(
-        "L143#0",
-        &resolution(y.attribute(BmcJsonDataType::settings)),
-    );
+    check("L140", &resolution(&x));
+    check("L143", &resolution(&x.clone()));
 }
 
-/// The record the YAML round trip writes and reads back.
-#[derive(serde::Serialize, serde::Deserialize)]
-#[model(table_name = "json_data_type")]
-pub struct YamlRecord {
-    pub id: Id<YamlRecord>,
-    pub settings: Option<Json<serde_json::Value>>,
-}
-
-/// `YAML.dump(x)` then load: the `settings` document survives a YAML round trip.
+/// `YAML.dump(x)` of a new record, then load.
 #[tokio::test]
 async fn json_shared_test_cases__test_yaml_round_trip_with_store_accessors() {
     let m = table().await;
-    let resolution = |x: &YamlRecord| {
-        x.settings
-            .as_ref()
-            .and_then(|j| j.0["resolution"].as_str().map(str::to_owned))
-    };
-    let x = YamlRecord::new()
-        .set(
-            YamlRecord::settings,
-            doc(serde_json::json!({ "resolution": "320\u{d7}480" })),
-        )
-        .create()
-        .on(m.db())
+    let settings = Json(Settings {
+        resolution: Some("320\u{d7}480".to_owned()),
+    });
+    let x = JsonStore::new().set(JsonStore::settings, settings);
+    let given = x.attribute_change_key(RESOLUTION);
+    check("L148", &given.and_then(|(_, now)| now));
+    let x = x
+        .unsaved(m.db())
         .await
-        .unwrap_or_else(|e| panic!("create: {e}"));
-    check("L148", &resolution(&x));
-    let payload = serde_yaml::to_string(&x).expect("dump");
-    let y: YamlRecord = serde_yaml::from_str(&payload).expect("load");
-    check("L152", &resolution(&y));
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    let payload = RailsYaml::dump_unsaved(&x).unwrap_or_else(|e| panic!("dump: {e}"));
+    let y = RailsYaml::load_unsaved::<JsonStore>(&payload);
+    let y = y.unwrap_or_else(|e| panic!("load: {e}"));
+    let settings = y.get(JsonStore::settings);
+    check("L152", &settings.and_then(|settings| settings.0.resolution));
 }
 
-/// `klass.create!(payload: time)`: a time stored in the document reads back as the string it was written as, and
-/// assigning it again is no change.
+/// `klass.create!(payload: time)`: a time is a string in the stored document, and assigning it again is no change.
 #[tokio::test]
 async fn json_shared_test_cases__test_changes_in_place_with_ruby_object() {
     let m = table().await;
-    let time = serde_json::json!("2026-12-11T09:00:00.123Z");
-    let json = create(&m, doc(time.clone())).await;
+    // `Time.now.utc`
+    let now = chrono::Utc::now();
+    let time = || doc(serde_json::to_value(now).expect("a time"));
+    let json = create(&m, time()).await;
     let json = reload(&m, &json).await;
     check("L200", &!json.change().has_changes_to_save());
     check(
         "L203",
         &!json
             .change()
-            .set(BmcJsonDataType::payload, doc(time))
+            .set(BmcJsonDataType::payload, time())
             .has_changes_to_save(),
     );
 }

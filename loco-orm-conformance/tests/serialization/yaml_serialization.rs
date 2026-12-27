@@ -34,14 +34,6 @@ fn shown(topic: &RoundTripTopic) -> serde_json::Value {
     value
 }
 
-fn dump<T: serde::Serialize>(value: &T) -> String {
-    serde_yaml::to_string(value).expect("dump")
-}
-
-fn load<T: serde::de::DeserializeOwned>(payload: &str) -> T {
-    serde_yaml::from_str(payload).expect("load")
-}
-
 #[tokio::test]
 async fn yaml_serialization__test_to_yaml_with_time_with_zone_should_not_raise_exception() {
     let _cx = Cx::new(FIXTURES).await;
@@ -70,7 +62,7 @@ async fn yaml_serialization__test_roundtrip() {
     let tx = cx.tx().await;
     let topic = RoundTripTopic::find(1).on(&tx).await.unwrap();
     check("L23", &shown(&topic));
-    let t: RoundTripTopic = load(&dump(&topic));
+    let t: RoundTripTopic = RailsYaml::load(&RailsYaml::dump(&topic).unwrap()).unwrap();
     check("L25", &shown(&t));
 }
 
@@ -80,7 +72,7 @@ async fn yaml_serialization__test_psych_roundtrip() {
     let tx = cx.tx().await;
     let topic = RoundTripTopic::find(1).on(&tx).await.unwrap();
     check("L35", &shown(&topic));
-    let t: RoundTripTopic = load(&dump(&topic));
+    let t: RoundTripTopic = RailsYaml::load(&RailsYaml::dump(&topic).unwrap()).unwrap();
     check("L37", &shown(&t));
 }
 
@@ -132,9 +124,10 @@ async fn yaml_serialization__test_cast_types_are_not_changed_on_round_trip() {
 async fn yaml_serialization__test_yaml_encoding_keeps_false_values() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut topic = RoundTripTopic::find(1).on(&tx).await.unwrap();
+    let mut topic = Tracked::new(RoundTripTopic::find(1).on(&tx).await.unwrap());
     topic.approved = Some(false);
-    let dumped: RoundTripTopic = load(&dump(&topic));
+    let text = RailsYaml::dump_tracked(&topic).unwrap();
+    let dumped = RailsYaml::load_tracked::<RoundTripTopic>(&text).unwrap();
     check("L149", &dumped.approved);
 }
 
