@@ -1540,7 +1540,7 @@ fn json_at<D: SqlDialect, S: Sink>(kind: Func, args: &[Node], out: &mut S) -> R 
     let mut names = Vec::with_capacity(keys.len());
     for key in keys {
         match key {
-            Node::Bind(Bind::Text(k)) if !k.contains('"') => names.push(k.as_str()),
+            Node::Bind(Bind::Text(k)) => names.push(k.as_str()),
             _ => return Err(bad()),
         }
     }
@@ -1563,7 +1563,8 @@ fn json_at_sqlite<D: SqlDialect, S: Sink>(
     let path = sql_literal(&format!(
         "${}",
         names.iter().fold(String::new(), |mut s, k| {
-            let _ = write!(s, ".\"{k}\"");
+            // SQLite reads a key in quotes as JSON text: `\` and `"` are escaped.
+            let _ = write!(s, ".{}", serde_json::Value::from(*k));
             s
         })
     ));

@@ -153,3 +153,40 @@ async fn an_empty_text_is_in_every_text_and_not_in_null() {
         }
     }
 }
+
+#[model(table_name = "papers")]
+pub struct Paper {
+    pub id: Id<Paper>,
+    pub doc: loco_orm::Json<serde_json::Value>,
+}
+
+/// A key is a key, whatever is in it.
+#[tokio::test]
+async fn a_json_key_is_found_by_its_name() {
+    use loco_orm::expr::JsonPath;
+    for db in &shops("own_qt_keys").await {
+        run(db, "CREATE TABLE papers (id integer PRIMARY KEY, doc json)").await;
+        let keys = [
+            "a", "a.b", "a\"b", "\"", "\\", "a\\b", "\\\"", "\\n", "\n", "\u{1}", "[0]", "$", "é",
+        ];
+        for (id, key) in (1_i64..).zip(keys) {
+            let doc = serde_json::json!({ key: "x", "in": { key: "x" } });
+            Paper::new()
+                .set(Paper::id, Id::<Paper>::new(id))
+                .set(Paper::doc, loco_orm::Json(doc))
+                .create()
+                .on(db)
+                .await
+                .unwrap();
+        }
+        for (id, key) in (1_i64..).zip(keys) {
+            for found in [
+                loco_orm::sql::json_text(Paper::doc, key).eq("x"),
+                Paper::doc.text_at(&["in", key]).eq("x"),
+            ] {
+                let ids = Paper::filter(found).pluck(Paper::id).on(db).await.unwrap();
+                assert_eq!(ids, [Id::<Paper>::new(id)], "{key:?}");
+            }
+        }
+    }
+}
