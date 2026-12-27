@@ -903,7 +903,8 @@ pub(crate) async fn check_unapplied(hooks: AnyApp, db: &Db) -> crate::doctor::Ch
 /// `dangerously_` ones a database that was last migrated in another environment.
 ///
 /// With `auto_migrate` off, such a database is refused too, and a warning names the migrations
-/// that are not applied. At the end, a warning names the columns that still hold values in the form of 1.x ([`unconverted_values`]).
+/// that are not applied. A database whose columns still hold values in the form of 1.x
+/// ([`unconverted_values`]) is refused at the end, once a migration had the chance to convert them.
 ///
 /// # Errors
 ///
@@ -954,13 +955,36 @@ async fn converge_in(hooks: AnyApp, ctx: &AppContext, config: &config::Database)
         ctx.db_scope(|| hooks.truncate(ctx)).await?;
     }
 
-    // Reads only, so a database that cannot be read is left to whoever needs it.
-    match unconverted_values(&ctx.db).await {
-        Ok(Some(message)) => tracing::error!("{message}"),
+    refuse_old_values(&ctx.db).await
+}
+
+/// Refuse a database that holds [`unconverted_values`]: the app reads them wrongly, and what it
+/// writes beside them compares wrongly to them. One that cannot be read is left to whoever needs it.
+async fn refuse_old_values(db: &Db) -> Result<()> {
+    match unconverted_values(db).await {
+        Ok(Some(message)) => return Err(Error::Message(message)),
         Ok(None) => {}
         Err(err) => tracing::debug!(error = %err, "did not look for values of Loco 1.x"),
     }
     Ok(())
+}
+
+/// What the app's own code is kept from, outside of the server too: a database of Loco 1.x whose
+/// migration records or values were not carried over. Changes nothing, and lets a database pass that
+/// cannot be read: a task may not need it.
+pub(crate) fn refuse_old(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<()>> {
+    Box::pin(async move {
+        match check_imported_of(hooks, db).await {
+            Err(Error::Orm(err))
+                if matches!(*err, loco_orm::Error::UnimportedMigrations { .. }) =>
+            {
+                return Err(Error::Orm(err));
+            }
+            Err(err) => tracing::debug!(error = %err, "did not look for records of Loco 1.x"),
+            Ok(()) => {}
+        }
+        refuse_old_values(db).await
+    })
 }
 
 /// The live schema, to write as loco-orm migration source with
