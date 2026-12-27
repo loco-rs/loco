@@ -66,6 +66,14 @@ server:
   max_page_size: 100
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
+    # For two years a browser opens this host and its subdomains over https only
+    # (HSTS), as with Rails' `force_ssl`. The app sits behind a proxy that does
+    # the TLS; remove this block when it is served over plain http, or when a
+    # subdomain is.
+    secure_headers:
+      preset: rails
+      overrides:
+        Strict-Transport-Security: "max-age=63072000; includeSubDomains"
   {%- if settings.asset %}
     {%- if settings.asset.kind == "server" %}
     static:

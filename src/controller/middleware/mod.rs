@@ -157,7 +157,6 @@ pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
     stack.unshift(content_security_policy::Middleware::new(
         ctx.config.server.csp.clone(),
     ));
-    stack.unshift(middlewares.secure_headers);
     stack.unshift(forgery_protection::Middleware::new(
         middlewares.forgery_protection,
         ctx,
@@ -169,6 +168,8 @@ pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
     // still gets the fallback page.
     stack.unshift(error_pages::ErrorPages::new(ctx));
     stack.unshift(middlewares.fallback);
+    // Outside `fallback` and `forgery_protection`, so that their answers have the headers too.
+    stack.unshift(middlewares.secure_headers);
     // Respond-to middleware: `.json` paths and a JSON prefix. It wraps the
     // finished app, so it must stay after `fallback` and `static`.
     stack.unshift(respond_to::new(&middlewares.respond_to, ctx));
@@ -376,12 +377,12 @@ mod default_stack_tests {
         "static",
         "spa",
         "content_security_policy",
-        "secure_headers",
         "forgery_protection",
         "logger",
         "request_id",
         "error_pages",
         "fallback",
+        "secure_headers",
         "respond_to",
         "method_override",
         "host_authorization",

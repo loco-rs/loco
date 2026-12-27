@@ -61,6 +61,16 @@ impl Job for ReportJob {
 
 `perform` runs with the app's database in scope. Override `queue()`, `max_retries()` and `retry_backoff()` for Rails' `queue_as` and `retry_on`.
 
+### Secrets in arguments
+
+The queue keeps the arguments as they were given, as Rails' queues do: in the queue table or in Redis, and in the file of `cargo loco jobs dump`. The log, `jobs list` and `jobs show` hide the ones with a filtered name; the queue itself does not. Pass a record or its id and read the secret in `perform`:
+
+```rust
+ChargeJob::perform_later(&ctx, &payment).await?; // queued as the id of the payment
+```
+
+Encrypt a secret column with [`#[encrypts]`](/docs/how-to/add-model#8-encrypt-a-column). If a job has carried a secret, delete it with `cargo loco jobs purge`, and the dump files with it.
+
 ## 3. Registration
 
 The generator did this. A job written by hand needs the same line. Without it `perform_later` returns an error that names the line to add:

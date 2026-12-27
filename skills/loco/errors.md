@@ -429,7 +429,7 @@ client or driver, hashing, image work, a long loop.
 | `` `Post` is marked for strict_loading `` | The code reads an association that was not loaded. Add `.preload(Post::comments)` to the query. |
 | `Environment data not found in the schema` from `db drop`, `reset`, `truncate`, `seed --reset` or `schema load` | The database has migrations and does not say which environment it belongs to. Run `cargo loco db migrate` on it once. |
 | `You are attempting to modify a database that was last run in ..` | The config points at a database of another environment. Check `database.uri` before you go on; `DISABLE_DATABASE_ENVIRONMENT_CHECK=1` runs the command anyway. |
-| `400`, `415` or `422` with `{"error":"Bad Request"}` | The body could not be parsed. In development `debug.exception` in the answer says why (``missing field `title` ``); in production `error` in the request's log line does. |
+| `400`, `413`, `415` or `422` without `errors` | The body, query or path could not be parsed, or the body is too large. In development `debug.exception` in the answer says why (``missing field `title` ``); in production `error` in the request's log line does. |
 | `403` and `blocked host` in the log | Add the host to `server.hosts` in `config/<env>.yaml`. In development the answer has the whole line. |
 
 ## Failures that are not your code
