@@ -85,4 +85,3 @@ jobs:
           args: --all-features --all
         env:
           REDIS_URL: redis://localhost:${{job.services.redis.ports[6379]}}
-          

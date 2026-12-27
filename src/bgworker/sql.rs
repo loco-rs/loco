@@ -408,6 +408,7 @@ impl<D: Driver> Held<'_, D> {
         };
         let recorded = if let Some((policy, attempts)) = policy.zip(attempts)
             && attempts <= policy.max_retries
+            && !super::Permanent::is(err)
         {
             let delay = chrono::Duration::from_std(policy.delay(attempts))
                 .unwrap_or_else(|_| chrono::Duration::hours(1));

@@ -223,6 +223,20 @@ pub type JobHandler = Box<
         + Sync,
 >;
 
+/// The error of a job that no retry can help: it fails at the first run,
+/// whatever its [`RetryPolicy`].
+#[cfg(any(feature = "notifications", feature = "postgres", feature = "sqlite"))]
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub(crate) struct Permanent(pub(crate) String);
+
+#[cfg(any(feature = "postgres", feature = "sqlite"))]
+impl Permanent {
+    pub(crate) fn is(err: &Error) -> bool {
+        matches!(err, Error::Any(err) if err.is::<Self>())
+    }
+}
+
 /// How a queue provider retries a job's failed runs. Built from
 /// [`crate::jobs::Job::max_retries`] and [`crate::jobs::Job::retry_backoff`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -109,8 +109,7 @@ pub(super) async fn send(http: &reqwest::Client, req: Request<'_>) -> Result<Out
         Ok(response) => response,
         Err(err) => return transport_error("webhook", err),
     };
-    check_status("webhook", response.status(), String::new)?;
-    Ok(Outcome::Delivered)
+    check_status("webhook", response.status(), String::new)
 }
 
 /// Headers the signature and receivers rely on; user headers cannot replace

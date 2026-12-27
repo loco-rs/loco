@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use loco_rs::{db, prelude::*};
+use loco_rs::{db, environment::Environment, prelude::*};
 
 use crate::models::{comment::Comment, post::Post, tag::Tag, user::User};
 
@@ -23,7 +23,13 @@ impl Task for SeedBlog {
 
 /// Loads the yaml fixtures under `base` through `db::seed` (keys and timestamps as written),
 /// then links each post to its tags with the habtm writer. Safe to run twice: a seeded database is left alone.
+/// Production gets none of them.
 pub async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
+    // Sample users, whose password anyone can read in `db/seeds`.
+    if ctx.environment == Environment::Production {
+        tracing::warn!("the sample data of db/seeds is not loaded in production");
+        return Ok(());
+    }
     let db = &ctx.db;
     if User::query().count().await? > 0 {
         return Ok(());

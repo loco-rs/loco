@@ -1,6 +1,7 @@
 Some text and code that `loco new` and `cargo loco generate authentication`
 wrote into this app is derived from Ruby on Rails (https://github.com/rails/rails):
-the error pages, and the sign-in and password reset controllers, forms and mails.
+the error pages, the sign-in and password reset controllers, forms and mails, and
+the list of filtered parameters in the agent skill (`.claude/`, `.agents/`).
 Keep this notice while the app contains them.
 
 Copyright (c) David Heinemeier Hansson

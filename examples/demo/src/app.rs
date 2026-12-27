@@ -84,6 +84,11 @@ impl Hooks for App {
         Ok(())
     }
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
+        // Sample users, whose password anyone can read in `db/seeds`.
+        if ctx.environment == Environment::Production {
+            tracing::warn!("the sample data of db/seeds is not loaded in production");
+            return Ok(());
+        }
         db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
         Ok(())
     }
