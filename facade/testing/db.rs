@@ -11,6 +11,8 @@ use std::pin::Pin;
 #[cfg(feature = "postgres")]
 use url::Url;
 
+#[cfg(all(loco_db, feature = "postgres"))]
+pub(crate) mod as_prepared;
 #[cfg(loco_db)]
 pub(crate) mod prepare;
 mod stale;

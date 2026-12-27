@@ -88,9 +88,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     every_check(&db, &SQLITE_DDL).await?;
-    // A quote cannot be written into a SQLite JSON path.
-    let err = guide_json_text(&db, "a\"b", "x").await.unwrap_err();
-    assert!(matches!(err, Error::Configuration(_)), "{err:?}");
+    guide_json_text(&db, "a\"b", "x").await?;
     Ok(())
 }
 

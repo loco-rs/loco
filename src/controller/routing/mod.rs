@@ -24,6 +24,8 @@ pub use route::{
     Constraint, Endpoint, HandlerTarget, LayerFn, MountTarget, RedirectTarget, Route, RouteHandler,
 };
 pub use set::RouteSet;
+#[cfg(feature = "embedded-assets")]
+pub(crate) use table::decode;
 pub use table::{Recognized, RouteTable};
 pub use verbs::Verbs;
 

@@ -187,6 +187,15 @@ fn parse_segment(piece: &str, problems: &mut Vec<String>) -> Segment {
             "`{piece}`: a parameter must fill a whole segment (`{{id}}`, not `{{id}}.json`)"
         ));
     }
+    // The router compares the path as it was sent, and there these are encoded.
+    if piece.contains(|c: char| !c.is_ascii_graphic() || matches!(c, '?' | '#')) {
+        let mut sent = String::new();
+        encode(piece, false, &mut sent);
+        problems.push(format!(
+            "`{piece}` never matches: a browser sends it as `{sent}`, so write that; a query is \
+             no part of a route"
+        ));
+    }
     Segment::Static(literal.replace('\u{0}', "{").replace('\u{1}', "}"))
 }
 
@@ -262,6 +271,13 @@ mod tests {
         assert_eq!(Pattern::parse("/{id}/{id}").problems().len(), 1);
         assert_eq!(Pattern::parse("/{id}.json").problems().len(), 1);
         assert_eq!(Pattern::parse("/{}").problems().len(), 1);
+        // A browser never sends these in a path as they are.
+        for never in ["/a b", "/ünï", "/a?b=1", "/a#b", "/a\tb"] {
+            assert_eq!(Pattern::parse(never).problems().len(), 1, "{never}");
+        }
+        let problems = Pattern::parse("/ü b").problems().join("");
+        assert!(problems.contains("`%C3%BC%20b`"), "{problems}");
+        assert!(Pattern::parse("/%C3%BC%20b").problems().is_empty());
     }
 
     #[test]

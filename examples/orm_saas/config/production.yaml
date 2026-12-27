@@ -60,8 +60,8 @@ mailer:
     host: <%= get_env(name="MAILER_HOST") %>
     # SMTP server port
     port: <%= get_env(name="MAILER_PORT", default="587") %>
-    # Use secure connection (SSL/TLS).
-    secure: true
+    # starttls (port 587), implicit (port 465) or none.
+    tls: starttls
     auth:
       user: <%= get_env(name="MAILER_USER") %>
       password: <%= get_env(name="MAILER_PASSWORD") %>

@@ -55,11 +55,12 @@ A request, job or task finds its database by itself. A test calling model code d
 
 ```rust
 let app = boot_test::<App>()
-    .fixture_path("tests/fixtures/billing") // Rails' fixture_paths
+    .fixture_path("tests/billing_fixtures") // Rails' fixture_paths
     .isolated()                             // real commits, a database of its own
     .await?;
 ```
 
+- `fixture_path` names a folder outside `tests/fixtures`. A file in a folder inside it, such as `tests/fixtures/billing/users.yml`, holds the rows of the table `billing_users`, as in Rails, and every test fails when there is no such table. Use one folder in all tests of a test binary: the fixtures of a second one replace the rows of the first in the shared test database.
 - `isolated()` is Rails' `use_transactional_tests = false`: for a test that needs a real commit, a second connection or a transaction isolation level. Databases named in the `multi_db` initializer are then opened as configured, and what the test writes to them stays.
 - `config(config)` boots with a configuration you built instead of `config/test.yaml`.
 - On PostgreSQL all tests share the configured database, and each holds its row locks until it ends. A test that updates or destroys a row should create its own rather than change a fixture other tests change too, or it waits until they end.

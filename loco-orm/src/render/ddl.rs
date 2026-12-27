@@ -978,7 +978,7 @@ fn index_ref(table: &str, name: &str) -> String {
     }
 }
 
-pub(crate) fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
+pub fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
     let name = index_ref(&index.table, &index.name);
     let concurrently = if index.concurrently && dialect == Dialect::Postgres {
         "CONCURRENTLY "
@@ -1230,7 +1230,7 @@ fn pg_only(op: &'static str, dialect: Dialect) -> Result<()> {
     if dialect == Dialect::Postgres {
         Ok(())
     } else {
-        // `migrate` turns these into a table rebuild on SQLite (§10.6).
+        // `migrate` turns these into a table rebuild on SQLite.
         Err(unsupported(op, dialect))
     }
 }

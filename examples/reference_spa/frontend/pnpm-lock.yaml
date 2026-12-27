@@ -22,7 +22,7 @@ importers:
         specifier: ^19
         version: 19.2.7(react@19.2.7)
       react-router:
-        specifier: ^8.5.5
+        specifier: ^8.3.0
         version: 8.5.5(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
     devDependencies:
       '@types/react':
@@ -38,7 +38,7 @@ importers:
         specifier: ^5
         version: 5.9.3
       vite:
-        specifier: ^8.4.5
+        specifier: ^8.2.1
         version: 8.4.5
 
 packages:

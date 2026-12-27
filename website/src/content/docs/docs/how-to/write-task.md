@@ -29,7 +29,7 @@ impl Task for UserReport {
     // Write it as `async fn run(..) -> Result<()>` once the body awaits something.
     fn run(
         &self,
-        _app_context: &AppContext,
+        _ctx: &AppContext,
         _vars: &task::Vars,
     ) -> impl std::future::Future<Output = Result<()>> + Send {
         say_args(format_args!("Task UserReport generated"));
@@ -58,7 +58,7 @@ impl Task for UserCreate {
         }
     }
 
-    async fn run(&self, _app_context: &AppContext, vars: &task::Vars) -> Result<()> {
+    async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
         let email = vars.cli_arg("email").map_err(|_| Error::string("email is mandatory"))?;
         let password = vars.cli_arg("password").map_err(|_| Error::string("password is mandatory"))?;
 
@@ -76,7 +76,7 @@ impl Task for UserCreate {
 
 `vars.cli_arg("key")` reads a `key:value` pair passed on the command line; it returns a `Result<&str>`, so missing required arguments become a clear task error rather than a panic (and you own no allocation — call `.to_string()` when you need one).
 
-Arguments that are not `key:value` are fine too. `cargo loco task import a.csv b.csv --dry-run` hands the task every token, verbatim and in order, through `vars.args()` (a `&[String]`), which you can feed to `clap` or treat as a file list. A `key:value` token appears in both views, and a token like `C:\data.csv` counts as `key:value`, so a task that takes free-form arguments should read `args()` only.
+Arguments that are not `key:value` are fine too. `cargo loco task import a.csv b.csv --dry-run` hands the task every token but `--yes`, verbatim and in order, through `vars.args()` (a `&[String]`), which you can feed to `clap` or treat as a file list. A `key:value` token appears in both views, and a token like `C:\data.csv` counts as `key:value`, so a task that takes free-form arguments should read `args()` only.
 
 ### Ask before something that cannot be undone
 

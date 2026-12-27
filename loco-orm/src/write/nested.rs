@@ -28,8 +28,8 @@ use super::assoc::{
     with_scope_defaults, write_columns,
 };
 use super::graph::{
-    after_add, before_add, moved_by, sees_owner, Assignment, Kid, Kids, Lent, Member, Moved,
-    NewValues, RawTarget, Sibling, Sized,
+    hooks, moved_by, sees_owner, Assignment, Kid, Kids, Lent, Member, Moved, NewValues, RawTarget,
+    Sibling, Sized,
 };
 use super::{delete_record, insert_in, validate_new, Dependent, Graph};
 use crate::ast::Node;
@@ -932,8 +932,16 @@ where
         }
         // Rails runs `before_add` / `after_add` when the attributes are assigned,
         // before the record has a row: the member is still a draft.
-        before_add::<R>(owner, Member::New(NewValues::of(&values)))?;
-        after_add::<R>(owner, Member::New(NewValues::of(&values)))?;
+        hooks!(before_add::<R>(
+            owner,
+            Member::New(NewValues::of(&values)),
+            db
+        ));
+        hooks!(after_add::<R>(
+            owner,
+            Member::New(NewValues::of(&values)),
+            db
+        ));
         let saved = insert_in::<R::Target, E>(values, db).await?;
         if let Some((hops, link_owner)) = join {
             habtm_link(hops, link_owner, vec![saved.key().to_bind()], db).await?;

@@ -55,7 +55,6 @@ routes.allow_unauthenticated(|routes| {
 The handler, in `src/controllers/greetings.rs`, takes `AppInertia`, which is `Inertia` with the [props every page gets](#5-shared-props), or `Inertia` itself with `--db none`:
 
 ```rust
-#[debug_handler(state = AppContext)]
 pub async fn index(
     State(ctx): State<AppContext>,
     AppInertia(inertia): AppInertia,
@@ -93,7 +92,6 @@ pub struct GreetingParams {
 The handler always answers with a redirect. What happened travels along in the session, and the page it leads to shows it:
 
 ```rust
-#[debug_handler(state = AppContext)]
 pub async fn create(
     inertia: Inertia,
     session: Session,
@@ -168,7 +166,6 @@ use loco_rs::prelude::*;
 
 use crate::inertia::AppInertia;
 
-#[debug_handler(state = AppContext)]
 pub async fn index(AppInertia(inertia): AppInertia) -> Result<Response> {
     inertia.render("About", data!({ "version": env!("CARGO_PKG_VERSION") }))
 }
@@ -210,7 +207,7 @@ export default function About({ version }: Props) {
 
 ## 5. Shared props
 
-A prop that is the same for every request, such as the app's name, belongs in `after_context` in `src/app.rs`, where the app already sets up Inertia:
+A prop that is the same for every request, such as the app's name, belongs in `after_context` in `src/app.rs`, where the app already sets up Inertia. Replace the `insert` there:
 
 ```rust
 ctx.shared_store.insert(
@@ -218,7 +215,7 @@ ctx.shared_store.insert(
 );
 ```
 
-Tell TypeScript about it in `frontend/src/types.ts`:
+Tell TypeScript about it in the `declare module` block of `frontend/src/types.ts`:
 
 ```ts
 declare module '@inertiajs/core' {
@@ -245,7 +242,7 @@ Add yours there. A handler gets them by taking `AppInertia(inertia): AppInertia`
 
 For one page, use `inertia.share(key, value)` or a prop of `render`. When a page passes a prop of the same name to `render`, the page's own wins.
 
-Restart `cargo loco start` and open `/about` to see both.
+Restart `cargo loco start` and open <http://localhost:5173/about> to see both. `localhost:5150` serves the last build, so there the page is blank until you run `npm run build` in `frontend/` again.
 
 ## 6. Redirects
 
@@ -254,7 +251,6 @@ Use `inertia.redirect(to)` for an address in the app. After a `PUT`, `PATCH` or 
 Use `inertia.location(url)` for anything Inertia does not render: another site, a payment page, a file.
 
 ```rust
-#[debug_handler(state = AppContext)]
 pub async fn source(inertia: Inertia) -> Result<Response> {
     inertia.location("https://github.com/loco-rs/loco")
 }
@@ -297,17 +293,18 @@ You get the model and its migration, `src/controllers/posts.rs`, the pages `Inde
 
 Run `cargo test` before `npm run build`: it writes the TypeScript types of your views to `frontend/src/bindings/`, which the pages import.
 
-The routes need a signed-in user. Create one and sign in at `/session/new`:
+The routes need a signed-in user. Create one, from the app's folder, start the app again and sign in at `/session/new`:
 
 ```sh
 cargo loco task user:create email:ann@example.com password:correct-horse
+cargo loco start
 ```
 
 Pass `--no-auth` to the scaffold for pages anyone can open.
 
 ## 9. Test it
 
-A request test reads the page a response carries with `inertia_page`. It needs neither a browser nor a frontend build. From `tests/requests/greetings.rs`:
+A request test reads the page a response carries with `inertia_page`. It needs neither a browser nor a frontend build. This is a shorter form of a test in `tests/requests/greetings.rs`:
 
 ```rust
 use loco_rs::testing::prelude::*;

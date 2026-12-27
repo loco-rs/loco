@@ -48,7 +48,7 @@ use std::marker::PhantomData;
 
 use crate::ast::{BinOp, JoinAst, Node, OrderAst, SelectAst};
 use crate::driver::Row;
-use crate::error::{Dialect, Error, Result};
+use crate::error::{Asked, Dialect, Error, Result};
 use crate::exec::receive::records;
 use crate::exec::{Executor, Suits};
 use crate::expr::{
@@ -3114,13 +3114,19 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        let conditions = self.conditions_text(db);
+        let asked = self.ast.clone();
         self.ast.cap(2);
         let mut rows = self.__in_all(db).await?;
         match rows.len() {
-            0 => Err(Error::not_found_where(M::NAME, conditions)),
+            0 => Err(Error::not_found_where(
+                M::NAME,
+                conditions_text_of(&asked, db),
+            )),
             1 => rows.pop().ok_or(Error::not_found(M::NAME)),
-            _ => Err(Error::MultipleRows { model: M::NAME }),
+            _ => Err(Error::MultipleRows {
+                model: M::NAME,
+                query: Asked::new::<M>(asked),
+            }),
         }
     }
 
@@ -4596,7 +4602,6 @@ impl<S, M, K> Grouped<S, M, K> {
     where
         M: Model,
         K: Eq + std::hash::Hash + Send + 'static,
-        M: Model,
     {
         let count = counted_per_group(&mut self.ast, crate::facts::facts::<M>(), db.dialect())?;
         let count = Expr::<crate::scope::Agg<()>, i64, crate::types::NotNull>::from_node(count);
@@ -5121,7 +5126,10 @@ impl<S, T: Send + 'static> Select<S, T> {
         match rows.len() {
             0 => Err(Error::not_found("row")),
             1 => rows.pop().ok_or(Error::not_found("row")),
-            _ => Err(Error::MultipleRows { model: "row" }),
+            _ => Err(Error::MultipleRows {
+                model: "row",
+                query: Asked::default(),
+            }),
         }
     }
 }
@@ -5698,13 +5706,15 @@ impl crate::exec::Db {
 
     /// After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence
     /// to `MAX(key)` so the next default insert does not collide; SQLite does nothing
-    /// (it numbers from `MAX(rowid)`).
-    pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()>
-    where
-        M::Key: crate::expr::KeyType,
-        <M::Key as crate::expr::KeyType>::Raw: Into<i64>,
-    {
-        if self.dialect() != crate::error::Dialect::Postgres {
+    /// (it numbers from `MAX(rowid)`), and neither happens for a key that is not one number.
+    pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()> {
+        use crate::types::LogicalType::{BigInt, Integer, SmallInt};
+        let mut key = M::COLUMNS.iter().filter(|column| column.primary_key);
+        let numbered = matches!(
+            (key.next(), key.next()),
+            (Some(key), None) if matches!(key.logical, SmallInt | Integer | BigInt)
+        );
+        if self.dialect() != crate::error::Dialect::Postgres || !numbered {
             return Ok(());
         }
         let table = crate::render::ddl::quote_table(M::TABLE);

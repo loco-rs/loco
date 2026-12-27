@@ -55,9 +55,9 @@ Each job entry has:
 
 ### Schedule syntax
 
-`schedule` accepts either form — Loco auto-detects cron syntax by checking whether the string starts with a digit or `*`; anything else is parsed as English via `english_to_cron`:
+`schedule` accepts either form — Loco auto-detects cron syntax by checking whether the string starts with a digit or `*`; anything else is parsed as English via `english_to_cron`. Both are in UTC:
 
-- English: `every 15 seconds`, `run every minute`, `fire every day at 4:00 pm`, `at 10:00 am`, `run at midnight on the 1st and 15th of the month`, `On Sunday at 12:00`, `7pm every Thursday`, `midnight on Tuesdays`
+- English: `every 15 seconds`, `run every minute`, `fire every day at 4:00 pm`, `at 10:00 am`, `run at midnight on the 1st and 15th of the month`, `On Sunday at 12:00`, `every Thursday at 7 pm`, `midnight on Tuesdays`. A phrase that starts with a digit, such as `7pm every Thursday`, is read as cron and refused.
 - Cron (**UTC**, starts with seconds, 6 fields and an optional year; a 5-field crontab line is refused):
 
   ```
@@ -75,7 +75,9 @@ cargo loco scheduler --config config/scheduler.yaml --list
 LOCO_ENV=production cargo loco scheduler --list
 ```
 
-With `--json`, the list is `{"jobs": [..]}`: each job with its `name`, `run`, `shell`, `schedule`, `run_on_start`, `tags` and `output`.
+`--list` checks that the file can be read and that every task exists. It does not check the schedules: a schedule that cannot be parsed stops the scheduler when it starts.
+
+With `--json`, the list is `{"ok": true, "jobs": [..]}`: each job with its `name`, `run`, `shell`, `schedule`, `run_on_start`, `tags` and `output`.
 
 ## 4. Run it
 

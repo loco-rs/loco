@@ -9,7 +9,7 @@ pub mod ddl;
 mod logic;
 
 pub use logic::Logic;
-pub(crate) use logic::{DEEPEST, TALLEST};
+pub use logic::{DEEPEST, TALLEST};
 
 /// A binary operator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -216,7 +216,10 @@ pub enum DatePart {
     Epoch,
     /// Arel's `extract("date")`, `EXTRACT(DATE FROM x)`: PostgreSQL has no such field and refuses it, and
     /// on SQLite, where it is `date(x)`, the value is no integer.
-    #[deprecated(note = "no database reads a `DATE` field: use `date(x)`, the calendar date")]
+    #[deprecated(
+        since = "0.1.0",
+        note = "PostgreSQL has no `DATE` field: use `date(x)`; removed in loco-rs 3.0"
+    )]
     Date,
 }
 
@@ -1483,7 +1486,7 @@ impl SelectAst {
         }
     }
 
-    pub(crate) fn join_count(&self) -> usize {
+    pub(crate) const fn join_count(&self) -> usize {
         self.joins.len() + self.raw_joins.len()
     }
 

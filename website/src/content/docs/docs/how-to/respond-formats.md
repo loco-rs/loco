@@ -80,7 +80,7 @@ async fn htmx_redirect() -> Result<Response> {
 
 ## 3. Content negotiation: respond differently per client
 
-Use the `RespondTo` extractor (or its wrapper `Format(pub RespondTo)`) to detect the request's format from `Content-Type` (checked first) or, failing that, `Accept`. A route drawn with `.defaults([("format", "json")])` has that format whatever the headers say:
+Use the `RespondTo` extractor (or its wrapper `Format(pub RespondTo)`) to detect the request's format from `Content-Type` (checked first) or, failing that, `Accept`. Of an `Accept` header with several types only the first one counts. A route drawn with `.defaults([("format", "json")])` has that format whatever the headers say:
 
 ```rust
 use loco_rs::prelude::*;
@@ -92,11 +92,13 @@ pub async fn get_one(
 ) -> Result<Response> {
     let item = load_item(&ctx, id).await?;
     match respond_to {
-        RespondTo::Html => format::html(&format!("<html><body>{:?}</body></html>", item.title)),
+        RespondTo::Html => format::html(&format!("<html><body>item {id}</body></html>")),
         _ => format::json(item),
     }
 }
 ```
+
+`format::html` sends the text as it is. What a user typed belongs in a [view](/docs/how-to/render-views), which escapes it.
 
 `RespondTo` variants: `None` (neither header present/parseable), `Html`, `Json`, `Xml`, `Other(String)` (any other MIME type, preserved verbatim). Both `RespondTo` and `Format` implement `FromRequestParts`, so you can extract either one directly as a handler parameter — `Format(respond_to)` if you prefer the wrapped form.
 
@@ -105,27 +107,29 @@ pub async fn get_one(
 A common pattern: run your fallible logic first, then match on both the `Result` and the format in one place, so error rendering stays consistent per-format:
 
 ```rust
-pub async fn get_one(
-    respond_to: RespondTo,
-    Path(id): Path<i64>,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
-    let res = load_item(&ctx, id).await;
+use loco_rs::prelude::*;
 
-    match res {
-        Ok(item) => match respond_to {
-            RespondTo::Html => format::html(&format!("<html><body>{:?}</body></html>", item.title)),
-            _ => format::json(item),
+use crate::{models::post::Post, views::posts::PostView};
+
+pub async fn get_one(respond_to: RespondTo, Path(id): Path<i64>) -> Result<Response> {
+    match Post::find(id).await {
+        Ok(post) => match respond_to {
+            RespondTo::Html => format::html(&format!("<html><body>post {}</body></html>", post.id)),
+            _ => format::json(PostView::new(&post)),
         },
-        Err(Error::Model(ModelError::Validation(errors))) => match respond_to {
-            RespondTo::Html => format::html(&format!("<html><body>errors: {errors:?}</body></html>")),
-            _ => bad_request("opaque message: cannot respond!"),
+        Err(orm::Error::NotFound { .. }) => match respond_to {
+            RespondTo::Html => format::render()
+                .status(StatusCode::NOT_FOUND)
+                .html("<html><body>This post is gone.</body></html>"),
+            _ => not_found(),
         },
         // unhandled error kinds: let the framework's default error rendering take over
-        Err(err) => Err(err),
+        Err(err) => Err(err.into()),
     }
 }
 ```
+
+Because `Content-Type` is checked first, a form post is `Other`, whatever its `Accept` header says.
 
 See [Handle errors](/docs/how-to/handle-errors) for what "the framework's default error rendering" produces for each `Error` variant.
 
@@ -152,7 +156,7 @@ pub async fn show(
 
 `.xml(..)` and `.any(..)` are also available; `.any` answers every format no earlier branch took.
 
-When the HTML view and the JSON body show the same data, `format::respond_with` is the one-liner — the view gets `data` under `key`, JSON gets `data` itself:
+When the HTML view and the JSON body show the same data, `format::respond_with` is the one-liner — the view's variables are the fields of the data, JSON gets the data itself:
 
 ```rust
 format::respond_with(&v, &respond_to, "posts/show.html", PostView::new(&post))

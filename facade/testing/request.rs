@@ -1,5 +1,5 @@
 use axum_test::{TestServer, TestServerConfig};
-use tokio::net::TcpListener;
+use tokio::net::TcpSocket;
 
 use crate::app::{AppContext, Hooks};
 
@@ -99,23 +99,43 @@ pub fn get_base_url_port(port: i32) -> String {
     format!("http://{TEST_BINDING_SERVER}:{port}/")
 }
 
-/// Returns a unique port number. Usually increments by 1 starting from 59126
+/// Returns a port number that no other call and no other process gets while this process runs.
+///
+/// On Linux a socket that never listens keeps the port, and a server can still listen on it. On other
+/// systems the port is only free at the time of the call.
 ///
 /// # Panics
 ///
 /// Will panic if binding to test server address fails or if getting the local address fails
 pub async fn get_available_port() -> i32 {
-    let addr = format!("{TEST_BINDING_SERVER}:0");
-    let listener = TcpListener::bind(addr)
-        .await
-        .expect("Failed to bind to address");
+    static HELD: std::sync::Mutex<Vec<TcpSocket>> = std::sync::Mutex::new(Vec::new());
 
-    i32::from(
-        listener
-            .local_addr()
-            .expect("Failed to get local address")
-            .port(),
-    )
+    let addr = tokio::net::lookup_host((TEST_BINDING_SERVER, 0))
+        .await
+        .ok()
+        .and_then(|mut addrs| addrs.next())
+        .expect("Failed to resolve the test server address");
+    let socket = if addr.is_ipv4() {
+        TcpSocket::new_v4()
+    } else {
+        TcpSocket::new_v6()
+    }
+    .expect("Failed to open a socket");
+    // Without it a server could not use the port beside this socket.
+    socket
+        .set_reuseaddr(true)
+        .expect("Failed to share the address");
+    socket.bind(addr).expect("Failed to bind to address");
+    let port = socket
+        .local_addr()
+        .expect("Failed to get local address")
+        .port();
+    if cfg!(target_os = "linux") {
+        HELD.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(socket);
+    }
+    i32::from(port)
 }
 
 /// Boots the app with [`boot_test`](super::app::boot_test) and calls `callback`
@@ -123,50 +143,29 @@ pub async fn get_available_port() -> i32 {
 /// changes are rolled back when it ends.
 ///
 /// # Panics
-/// When could not initialize the test request.this errors can be when could not
-/// initialize the test app
-///
-/// # Example
-///
-/// The provided example demonstrates how to create a test that check
-/// application HTTP endpoints
-///
-/// ```rust,ignore
-/// use myapp::app::App;
-/// use loco_rs::testing::prelude::*;
-///
-/// #[tokio::test]
-/// async fn can_register() {
-///     request::<App, _, _>(|request, ctx| async move {
-///         let response = request.post("/auth/register").json(&serde_json::json!({})).await;
-///     })
-///     .await;
-/// }
-/// ```
+/// When the app does not boot.
+#[deprecated(
+    since = "2.0.0",
+    note = "use `boot_test::<App>()` and its `request`; removed in 3.0"
+)]
 #[allow(clippy::future_not_send)]
 pub async fn request<H: Hooks, F, Fut>(callback: F)
 where
     F: FnOnce(TestServer, AppContext) -> Fut,
     Fut: std::future::Future<Output = ()>,
 {
-    request_with_config::<H, F, Fut>(RequestConfig::default(), callback).await;
+    let app = super::app::boot_test::<H>().await.unwrap();
+    app.serve(callback).await;
 }
 
-/// [`request`] with a custom [`RequestConfig`].
-///
-/// It takes a `config` parameter to customize request settings and a `callback`
-/// function that is called with the test server and application context.
+/// `request` with a custom [`RequestConfig`].
 ///
 /// # Panics
-/// When the test request cannot be initialized, such as when the test app fails to start.
-///
-/// # Example
-/// ```rust,ignore
-/// let config = RequestConfigBuilder::new().save_cookies(true).build();
-/// request_with_config::<App, _, _>(config, |request, ctx| async move {
-///     let response = request.get("/endpoint").await;
-/// });
-/// ```
+/// When the app does not boot.
+#[deprecated(
+    since = "2.0.0",
+    note = "use `boot_test::<App>().request_config(config)`; removed in 3.0"
+)]
 #[allow(clippy::future_not_send)]
 pub async fn request_with_config<H: Hooks, F, Fut>(config: RequestConfig, callback: F)
 where

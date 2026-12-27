@@ -15,6 +15,11 @@ use super::scratch;
 use loco_orm::prelude::*;
 use loco_orm::{raw, ConnectOptions, Isolation, Lockable, TxOptions};
 
+#[model(table_name = "notes")]
+pub struct Unasked {
+    pub id: Id<Unasked>,
+}
+
 #[model(table_name = "kc_notes")]
 pub struct Note {
     pub id: Id<Note>,
@@ -93,10 +98,17 @@ async fn battery(ex: &(impl Writes<Note> + Transact + Lockable), owner: &str) ->
         mine(owner).filter(Note::qty.eq(2)).sole().on(ex).await?.id,
         b.id
     );
-    assert!(matches!(
-        mine(owner).sole().on(ex).await,
-        Err(loco_orm::Error::MultipleRows { .. })
-    ));
+    let error = mine(owner).sole().on(ex).await.unwrap_err();
+    assert!(matches!(error, loco_orm::Error::MultipleRows { .. }));
+    // Rails `SoleRecordExceeded#record`: the whole query, not the two rows `sole` reads.
+    let asked = error.relation::<Note>().unwrap();
+    assert!(asked == mine(owner));
+    assert_eq!(
+        asked.count().on(ex).await?,
+        mine(owner).count().on(ex).await?
+    );
+    assert!(error.relation::<Unasked>().is_none());
+    assert!(!format!("{error:?}").contains("Bind"), "{error:?}");
     assert!(matches!(
         mine(owner).filter(Note::qty.eq(99)).sole().on(ex).await,
         Err(loco_orm::Error::NotFound { .. })

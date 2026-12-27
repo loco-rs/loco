@@ -275,6 +275,32 @@ fn colour() -> bool {
 // copy of the subscriber stack.
 fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result<()> {
     filter::install(config.filter_parameters.as_deref());
+    if let Some(Outputs {
+        layers,
+        filter,
+        late,
+    }) = outputs(app_name, config, extra)?
+    {
+        let subscriber = tracing_subscriber::registry().with(layers).with(filter);
+        if late {
+            subscriber.with(late::LateFields).init();
+        } else {
+            subscriber.init();
+        }
+    }
+    Ok(())
+}
+
+/// What the subscriber is made of.
+struct Outputs {
+    layers: Vec<BoxedLayer>,
+    filter: EnvFilter,
+    /// Whether spans may keep their fields until a line needs them.
+    late: bool,
+}
+
+/// The configured outputs; `None` when nothing is logged.
+fn outputs(app_name: &str, config: &config::Logger, extra: Extra) -> Result<Option<Outputs>> {
     let mut layers: Vec<BoxedLayer> = extra.layers;
     // An app's own layer reads a span's fields where it likes.
     let ours = layers.is_empty();
@@ -283,60 +309,7 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
         layers.extend(dev_log_layer(path));
     }
 
-    if let Some(file_appender_config) = config.file_appender.as_ref()
-        && file_appender_config.enable
-    {
-        let dir = file_appender_config
-            .dir
-            .as_ref()
-            .map_or_else(|| "./logs".to_string(), ToString::to_string);
-
-        let mut rolling_builder = tracing_appender::rolling::Builder::default()
-            .max_log_files(file_appender_config.max_log_files);
-
-        rolling_builder = match file_appender_config.rotation {
-            Rotation::Minutely => {
-                rolling_builder.rotation(tracing_appender::rolling::Rotation::MINUTELY)
-            }
-            Rotation::Hourly => {
-                rolling_builder.rotation(tracing_appender::rolling::Rotation::HOURLY)
-            }
-            Rotation::Daily => rolling_builder.rotation(tracing_appender::rolling::Rotation::DAILY),
-            Rotation::Never => rolling_builder.rotation(tracing_appender::rolling::Rotation::NEVER),
-        };
-
-        let file_appender = rolling_builder
-            .filename_prefix(
-                file_appender_config
-                    .filename_prefix
-                    .as_ref()
-                    .map_or_else(String::new, ToString::to_string),
-            )
-            .filename_suffix(
-                file_appender_config
-                    .filename_suffix
-                    .as_ref()
-                    .map_or_else(String::new, ToString::to_string),
-            )
-            .build(dir)
-            .map_err(Error::msg)?;
-
-        let file_appender_layer = if file_appender_config.non_blocking {
-            let (non_blocking_file_appender, work_guard) =
-                tracing_appender::non_blocking(file_appender);
-            NONBLOCKING_WORK_GUARD_KEEP
-                .set(work_guard)
-                .map_err(|_| Error::string("cannot lock for appender"))?;
-            init_layer(
-                non_blocking_file_appender,
-                &file_appender_config.format,
-                false,
-            )
-        } else {
-            init_layer(file_appender, &file_appender_config.format, false)
-        };
-        layers.push(file_appender_layer);
-    }
+    let file = file_layer(config)?;
 
     if config.enable {
         // Under `--json` stdout holds the one JSON object: logs go to stderr.
@@ -352,33 +325,118 @@ fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result
         layers.push(console_layer);
     }
 
-    if !layers.is_empty() {
-        // `db` commands keep their statements under their own `--verbose`.
-        let rails = !extra.quiet_sql && config.enable && matches!(config.format, Format::Rails);
-        let env_filter = env_filter_for_app(
+    // `db` commands keep their statements under their own `--verbose`.
+    let rails = !extra.quiet_sql && config.enable && matches!(config.format, Format::Rails);
+    let targets = Targets {
+        rails,
+        spans: config.spans || matches!(config.format, Format::Rails),
+    };
+    let filter_at = |level: &LogLevel| {
+        env_filter_for_app(
             app_name,
             config.override_filter.as_ref(),
-            &config.level,
+            level,
             extra.quiet_sql,
-            Targets {
-                rails,
-                spans: config.spans || matches!(config.format, Format::Rails),
-            },
-        );
-        // A directive may ask for a span's fields; these name targets alone.
-        let late = ours
-            && env_filter
-                .to_string()
-                .parse::<tracing_subscriber::filter::Targets>()
-                .is_ok();
-        let subscriber = tracing_subscriber::registry().with(layers).with(env_filter);
-        if late {
-            subscriber.with(late::LateFields).init();
+            targets,
+        )
+    };
+    let mut filter = filter_at(&config.level);
+    // One filter in front of all outputs costs least, so an output has its own only
+    // where the levels differ.
+    let mut one_filter = true;
+    if let Some((file, level)) = file {
+        if layers.is_empty() {
+            filter = filter_at(level);
+            layers.push(file);
+        } else if has_filter(config.override_filter.as_ref())
+            || verbosity(level) == verbosity(&config.level)
+        {
+            layers.push(file);
         } else {
-            subscriber.init();
+            one_filter = false;
+            if verbosity(level) < verbosity(&config.level) {
+                layers.push(file.with_filter(filter_at(level)).boxed());
+            } else {
+                layers = layers
+                    .into_iter()
+                    .map(|layer| layer.with_filter(filter_at(&config.level)).boxed())
+                    .collect();
+                layers.push(file);
+                filter = filter_at(level);
+            }
         }
     }
-    Ok(())
+    if layers.is_empty() {
+        return Ok(None);
+    }
+    // A directive may ask for a span's fields; these name targets alone.
+    let late = ours
+        && one_filter
+        && filter
+            .to_string()
+            .parse::<tracing_subscriber::filter::Targets>()
+            .is_ok();
+    Ok(Some(Outputs {
+        layers,
+        filter,
+        late,
+    }))
+}
+
+/// The output to the log files, with its level, when it is configured.
+fn file_layer(config: &config::Logger) -> Result<Option<(BoxedLayer, &LogLevel)>> {
+    let Some(file_appender_config) = config.file_appender.as_ref().filter(|file| file.enable)
+    else {
+        return Ok(None);
+    };
+    let dir = file_appender_config
+        .dir
+        .as_ref()
+        .map_or_else(|| "./logs".to_string(), ToString::to_string);
+
+    let mut rolling_builder = tracing_appender::rolling::Builder::default()
+        .max_log_files(file_appender_config.max_log_files);
+
+    rolling_builder = match file_appender_config.rotation {
+        Rotation::Minutely => {
+            rolling_builder.rotation(tracing_appender::rolling::Rotation::MINUTELY)
+        }
+        Rotation::Hourly => rolling_builder.rotation(tracing_appender::rolling::Rotation::HOURLY),
+        Rotation::Daily => rolling_builder.rotation(tracing_appender::rolling::Rotation::DAILY),
+        Rotation::Never => rolling_builder.rotation(tracing_appender::rolling::Rotation::NEVER),
+    };
+
+    let file_appender = rolling_builder
+        .filename_prefix(
+            file_appender_config
+                .filename_prefix
+                .as_ref()
+                .map_or_else(String::new, ToString::to_string),
+        )
+        .filename_suffix(
+            file_appender_config
+                .filename_suffix
+                .as_ref()
+                .map_or_else(String::new, ToString::to_string),
+        )
+        .build(dir)
+        .map_err(Error::msg)?;
+
+    let file_appender_layer = if file_appender_config.non_blocking {
+        let (non_blocking_file_appender, work_guard) =
+            tracing_appender::non_blocking(file_appender);
+        NONBLOCKING_WORK_GUARD_KEEP
+            .set(work_guard)
+            .map_err(|_| Error::string("cannot lock for appender"))?;
+        init_layer(
+            non_blocking_file_appender,
+            &file_appender_config.format,
+            false,
+        )
+    } else {
+        init_layer(file_appender, &file_appender_config.format, false)
+    };
+    Ok(Some((file_appender_layer, &file_appender_config.level)))
 }
 
 /// Builds the [`EnvFilter`] Loco applies to its tracing subscriber, following
@@ -433,6 +491,23 @@ fn whitelist_directives(app_name: &str, level: &LogLevel, quiet_sql: bool) -> St
         .join(",")
 }
 
+/// How much an output at `level` writes.
+const fn verbosity(level: &LogLevel) -> u8 {
+    match level {
+        LogLevel::Off => 0,
+        LogLevel::Error => 1,
+        LogLevel::Warn => 2,
+        LogLevel::Info => 3,
+        LogLevel::Debug => 4,
+        LogLevel::Trace => 5,
+    }
+}
+
+/// Whether `RUST_LOG` or the config has a filter, which is used in place of the levels.
+fn has_filter(override_filter: Option<&String>) -> bool {
+    override_filter.is_some() || EnvFilter::try_from_default_env().is_ok()
+}
+
 /// What the format asks of the built-in filter.
 #[derive(Default, Clone, Copy)]
 struct Targets {
@@ -458,7 +533,8 @@ fn env_filter_for_app(
                         directives.push(',');
                         directives.push_str(NO_SPANS);
                     }
-                    if targets.rails {
+                    // At `warn` and below there is nothing to quiet.
+                    if targets.rails && verbosity(level) > verbosity(&LogLevel::Warn) {
                         // Later directives for a target replace earlier ones.
                         directives.push(',');
                         directives.push_str(RAILS_QUIET);
@@ -743,6 +819,82 @@ mod tests {
         fn make_writer(&'a self) -> Self::Writer {
             BufferWriterHandle(self.buf.clone())
         }
+    }
+
+    /// The lines of an app's own output and of the log file, with the logger and
+    /// the file at these levels.
+    fn lines_at(level: &str, file: &str, more: &str) -> (Vec<String>, Vec<String>) {
+        let dir = tree_fs::TreeBuilder::default().create().unwrap();
+        let config = format!(
+            "enable: false\nlevel: '{level}'\n{more}\nfile_appender: {{ enable: true, level: \
+             '{file}', format: compact, rotation: never, dir: '{}', filename_prefix: app, \
+             max_log_files: 1 }}",
+            dir.root.display()
+        );
+        let config: config::Logger = serde_yaml::from_str(&config).unwrap();
+        let own = BufferWriter::default();
+        let extra = Extra {
+            layers: vec![init_layer(own.clone(), &Format::Compact, false)],
+            ..Extra::default()
+        };
+        let outputs = outputs("shop", &config, extra).unwrap().unwrap();
+        let subscriber = tracing_subscriber::registry()
+            .with(outputs.layers)
+            .with(outputs.filter);
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::error!(target: "shop", "an error");
+            tracing::info!(target: "shop", "some info");
+            tracing::debug!(target: "shop", "a detail");
+            tracing::debug!(target: "loco_rs::sql", "a statement");
+            tracing::info!(target: "loco_rs::audit", "an audit");
+            tracing::error!(target: "another_crate", "not ours");
+        });
+        let messages = |log: &str| {
+            [
+                "an error",
+                "some info",
+                "a detail",
+                "a statement",
+                "an audit",
+                "not ours",
+            ]
+            .into_iter()
+            .filter(|message| log.contains(message))
+            .map(ToString::to_string)
+            .collect()
+        };
+        let file = std::fs::read_to_string(dir.root.join("app")).unwrap();
+        (messages(&own.contents()), messages(&file))
+    }
+
+    #[test]
+    fn the_log_file_has_a_level_of_its_own() {
+        if std::env::var_os("RUST_LOG").is_some() {
+            return;
+        }
+        let errors = vec!["an error", "an audit"];
+        let info = vec!["an error", "some info", "an audit"];
+        let debug = vec![
+            "an error",
+            "some info",
+            "a detail",
+            "a statement",
+            "an audit",
+        ];
+        for (level, file, own_lines, file_lines) in [
+            ("info", "info", &info, &info),
+            ("info", "error", &info, &errors),
+            ("info", "debug", &info, &debug),
+            ("debug", "info", &debug, &info),
+        ] {
+            let (own, in_file) = lines_at(level, file, "");
+            assert_eq!(&own, own_lines, "logger {level}, file {file}: own");
+            assert_eq!(&in_file, file_lines, "logger {level}, file {file}: file");
+        }
+        // A filter of the app's own holds for every output.
+        let (own, in_file) = lines_at("info", "error", "override_filter: shop=info");
+        assert_eq!(own, ["an error", "some info"]);
+        assert_eq!(in_file, own);
     }
 
     /// Builds the layer for `format`, emits a single tracing event through it

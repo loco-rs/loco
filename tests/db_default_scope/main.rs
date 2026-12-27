@@ -319,6 +319,7 @@ async fn check(dialect: Dialect) {
         .on(&ctx.db)
         .await
         .unwrap();
+    #[allow(deprecated)]
     testing::request::request_with_config::<ScopeApp, _, _>(
         testing::request::RequestConfig::default(),
         |_server, ctx| async move {

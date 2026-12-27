@@ -44,7 +44,7 @@ Perform DB operations
 
 ## `cargo loco db create`
 
-Create the database
+Create the database, unless it is there
 
 With `--json`: `created` (boolean)
 
@@ -306,7 +306,7 @@ With `--json`: `retried` (number)
 
 Change `processing` status to `queue`
 
-- `--from-age <FROM_AGE>`: Change `processing` jobs older than the specified maximum age in minutes (default `0`)
+- `--from-age <FROM_AGE>`: Only jobs `processing` for more than this many minutes. With 0, all of them, those a live worker is running too (default `0`)
 
 With `--json`: `output` (array)
 
@@ -703,7 +703,7 @@ With `--json`: `retried` (number)
 
 Change `processing` status to `queue`
 
-- `--from-age <FROM_AGE>`: Change `processing` jobs older than the specified maximum age in minutes (default `0`)
+- `--from-age <FROM_AGE>`: Only jobs `processing` for more than this many minutes. With 0, all of them, those a live worker is running too (default `0`)
 
 With `--json`: `output` (array)
 

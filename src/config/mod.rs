@@ -62,7 +62,11 @@ pub use webhooks::*;
 #[cfg(feature = "auth")]
 pub(crate) use production::session_secret_problem;
 pub(crate) use production::{problems, refuse_unsafe, DevelopmentSecrets};
+#[cfg(loco_db)]
+pub(crate) use sources::key_text;
 pub(crate) use sources::{redact, Sources};
+#[cfg(loco_db)]
+pub(crate) use strict::misspelled;
 
 use crate::{environment::Environment, scheduler, Error, Result};
 
@@ -183,7 +187,7 @@ impl Config {
     ///     page_size: u64,
     /// }
     ///
-    /// let settings: Settings = ctx.config.settings()?;
+    /// let settings: Settings = config.settings()?;
     /// ```
     ///
     /// # Errors
@@ -444,7 +448,7 @@ impl Config {
     /// it into a [`serde_yaml::Value`].
     ///
     /// Templating uses the YAML-safe `<%= ... %>` delimiters (see
-    /// [`template`]); Tera's native `{{ ... }}` still works but is deprecated.
+    /// [`template`]). Tera's native `{{ ... }}` is deprecated, and removed in 3.0.
     ///
     /// # Errors
     /// Returns an error naming `path` when the file cannot be read, rendered,

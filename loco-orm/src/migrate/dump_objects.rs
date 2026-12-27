@@ -42,6 +42,10 @@ pub(super) struct Found {
     pub dependencies: Vec<(String, String)>,
     /// Foreign keys PostgreSQL made itself for the partitions of a referenced table.
     pub derived_foreign_keys: HashSet<(String, String)>,
+    /// The statements of the indexes whose keys the plain reading does not tell whole.
+    pub indexes: HashMap<(String, String), String>,
+    /// Checks and foreign keys among `objects`, for the DSL has no word for a part of them.
+    pub constraints: HashSet<(String, String)>,
     pub unlogged: Vec<String>,
 }
 
@@ -110,13 +114,21 @@ impl SchemaReader<'_> {
                     out.derived_foreign_keys.insert((relation, name));
                 }
                 "unlogged" => out.unlogged.push(scope.full(&relation)),
-                _ => out.objects.push(DumpObject {
-                    key: relation_key(&scope.full(&relation)),
-                    kind,
-                    name,
-                    sql,
-                    after: true,
-                }),
+                "index" => {
+                    out.indexes.insert((relation, name), sql);
+                }
+                _ => {
+                    if kind == "constraint" {
+                        out.constraints.insert((relation.clone(), name.clone()));
+                    }
+                    out.objects.push(DumpObject {
+                        key: relation_key(&scope.full(&relation)),
+                        kind,
+                        name,
+                        sql,
+                        after: true,
+                    });
+                }
             }
         }
         for r in self.schema_text(scope.comments_sql()).await? {
@@ -237,17 +249,17 @@ impl SchemaReader<'_> {
         .collect()
     }
 
-    /// Every SQLite table and index as it was written: `(type, table, statement)`.
+    /// Every SQLite table and index as it was written: `(type, table, name, statement)`.
     #[boxed]
-    pub(super) async fn sqlite_statements(&self) -> Result<Vec<(String, String, String)>> {
+    pub(super) async fn sqlite_statements(&self) -> Result<Vec<(String, String, String, String)>> {
         self.schema_text(
-            "SELECT type, tbl_name, sql FROM sqlite_master \
+            "SELECT type, tbl_name, name, sql FROM sqlite_master \
              WHERE type IN ('table', 'index') AND sql IS NOT NULL ORDER BY type DESC, rowid"
                 .to_owned(),
         )
         .await?
         .iter()
-        .map(|r| Ok((text(r, 0)?, text(r, 1)?, text(r, 2)?)))
+        .map(|r| Ok((text(r, 0)?, text(r, 1)?, text(r, 2)?, text(r, 3)?)))
         .collect()
     }
 }
@@ -509,6 +521,21 @@ impl Scope<'_> {
                 "'derived foreign key', k.conname::text, '' {from} \
                  JOIN pg_constraint k ON k.conrelid = c.oid AND k.contype = 'f' \
                  JOIN pg_constraint p ON p.oid = k.conparentid AND p.conrelid = k.conrelid"
+            ),
+            format!(
+                "'index', i.relname::text, pg_get_indexdef(i.oid, 0, true) \
+                 {from} JOIN pg_index x ON x.indrelid = c.oid JOIN pg_class i ON i.oid = x.indexrelid \
+                 WHERE c.relkind IN ('r', 'p') AND (x.indexprs IS NOT NULL OR EXISTS ( \
+                   SELECT 1 FROM generate_series(0, x.indnkeyatts - 1) g JOIN pg_attribute a \
+                   ON a.attrelid = c.oid AND a.attnum = x.indkey[g] AND a.attcollation <> x.indcollation[g]))"
+            ),
+            // `CHECK .. NO INHERIT`, `MATCH FULL`, `ON DELETE SET NULL (column)`.
+            format!(
+                "'constraint', k.conname::text, 'ALTER TABLE ' || {table} || ' ADD CONSTRAINT ' || \
+                 quote_ident(k.conname) || ' ' || pg_get_constraintdef(k.oid) \
+                 {from} JOIN pg_constraint k ON k.conrelid = c.oid AND k.conparentid = 0 \
+                 WHERE c.relkind IN ('r', 'p') AND ((k.contype = 'c' AND k.connoinherit) OR (k.contype = 'f' AND \
+                   (k.confmatchtype = 'f' OR to_jsonb(k) ->> 'confdelsetcols' IS NOT NULL)))"
             ),
             format!("'unlogged', c.relname::text, '' {from} WHERE c.relkind IN ('r', 'p') AND c.relpersistence = 'u'"),
             format!(

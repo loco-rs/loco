@@ -39,3 +39,4 @@ mod hy_required;
 mod i1_features;
 mod i3_features;
 mod ij_features;
+mod rebuild_keeps_live;

@@ -99,6 +99,56 @@ fn absolute(at: &str) -> String {
 /// The first function of a printed backtrace that is neither this crate's, a runtime's, the
 /// standard library's nor in `libraries`, with its line when the build has one: `app::posts::create (src/posts.rs:12)`.
 fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
+    frames(trace, libraries)
+        .into_iter()
+        .next()
+        .map(Frame::named)
+}
+
+/// The app's functions that led here, innermost first, as Ruby prints a frame:
+/// `src/posts.rs:12:in app::posts::create`. A build without line tables has the names only; `called_at` is the
+/// line of the innermost one.
+#[cold]
+pub fn app_frames(called_at: Option<&std::panic::Location<'_>>) -> Vec<String> {
+    let trace = Backtrace::force_capture().to_string();
+    let mut frames = frames(&trace, &[]);
+    if let (Some(first), Some(called)) = (frames.first_mut(), called_at)
+        && first.at.is_none()
+    {
+        first.at = Some(format!("{}:{}", called.file(), called.line()));
+    }
+    let mut lines: Vec<String> = frames.into_iter().map(Frame::ruby).collect();
+    // A closure and the function it is in have one name.
+    lines.dedup();
+    lines
+}
+
+/// A frame of the app: its function, and `file:line` when the build has it.
+struct Frame {
+    name: String,
+    at: Option<String>,
+}
+
+impl Frame {
+    fn named(self) -> String {
+        match self.at {
+            // `{async_fn#0}` says nothing.
+            Some(at) if self.name.starts_with('{') => at,
+            Some(at) => format!("{} ({at})", self.name),
+            None => self.name,
+        }
+    }
+
+    fn ruby(self) -> String {
+        match self.at {
+            Some(at) => format!("{at}:in {}", self.name),
+            None => self.name,
+        }
+    }
+}
+
+/// The frames of a printed backtrace that [`raised_in`] chooses from.
+fn frames(trace: &str, libraries: &[&str]) -> Vec<Frame> {
     const LIBRARIES: [&str; 7] = [
         "loco_orm::",
         "tokio::",
@@ -117,6 +167,7 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
     ];
     let own_source = file!().replace('\\', "/");
     let own_source = own_source.trim_end_matches("error/scope.rs").to_string();
+    let mut found = Vec::new();
     let mut lines = trace.lines().map(str::trim).peekable();
     while let Some(line) = lines.next() {
         let Some((number, name)) = line.split_once(": ") else {
@@ -167,14 +218,12 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
         }
         // `create::{{closure}}`, or `create::{closure#2}` in the v0 mangling.
         let name = name.split("::{").next().unwrap_or(name).to_string();
-        return Some(match at {
-            // `{async_fn#0}` says nothing.
-            Some(at) if name.starts_with('{') => at.to_string(),
-            Some(at) => format!("{name} ({at})"),
-            None => name,
+        found.push(Frame {
+            name,
+            at: at.map(ToOwned::to_owned),
         });
     }
-    None
+    found
 }
 
 #[cfg(test)]

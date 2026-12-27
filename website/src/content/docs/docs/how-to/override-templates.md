@@ -66,6 +66,6 @@ cargo loco generate controller widgets show
 
 Confirm the generated `src/controllers/widgets.rs` reflects your edited template (e.g. the header/comment you added), not the stock output.
 
-In a template's `injections`, `at:` names a place in a Rust file: `routes` (the start of `fn draw`), `jobs`, `tasks` or `models` (the end of that `Hooks` method), `hooks` (a new method in `impl Hooks`), `migrations` (the end of the `migrations!(..)` list) or `struct <Name>`. `before:` and `after:` take a pattern for a line and work in any file.
+In a template's `injections`, `at:` names a place in a Rust file: `routes` (the start of `fn draw`), `jobs`, `tasks` or `models` (the end of that `Hooks` method, or above its `// tasks-inject` or like comment), `hooks` (a new method in `impl Hooks`), `migrations` (the end of the `migrations!(..)` list) or `struct <Name>`. `before:` and `after:` take a pattern for a line and work in any file.
 
 See the [Generators & field types reference](/docs/reference/generators#override) for the exact `override` CLI shape, and the [CLI reference](/docs/reference/cli#24-generate-subcommands) for how `override` fits among the other `generate` subcommands.

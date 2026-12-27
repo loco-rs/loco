@@ -98,7 +98,7 @@ mailer:
     enable: true
     host: localhost
     port: 1025
-    secure: false
+    tls: none
 ```
 
 ```yaml
@@ -108,7 +108,6 @@ mailer:
     enable: true
     host: smtp.example.com
     port: 465
-    secure: true # required, but `tls` overrides it — see below
     tls: implicit
     auth:
       user: postmaster@mg.example.com
@@ -118,17 +117,17 @@ mailer:
 
 ### Picking the right `tls` mode
 
-`tls` is the authoritative setting; when present it **overrides** the older `secure` boolean, which the config still has to hold:
+`tls` says how the connection is encrypted. Without it, Loco uses `starttls`:
 
 | `tls` value | Port | Behavior |
 |---|---|---|
-| `starttls` | 587 (typical) | Connects in cleartext, then upgrades with `STARTTLS`. This is what `secure: true` used to (and still does) select. |
+| `starttls` | 587 (typical) | Connects in cleartext, then upgrades with `STARTTLS`. A server that does not offer the upgrade is refused, and gets no password. |
 | `implicit` | 465 (typical) | Connection is encrypted from the first byte (SMTPS). **Required** for providers that only accept implicit TLS — `STARTTLS` will not work against a 465 listener. |
 | `none` | — | Cleartext, no TLS. Local sinks (Mailpit, mailtutan) only. |
 
 The server has 60 seconds to take a mail, plus 1 second for every 100 kB. After that the delivery job fails, as on any other mail error: it is logged, and a queue keeps it as `failed`, so you can retry it with `cargo loco jobs retry`.
 
-If `tls` is omitted, the legacy `secure` field still works: `secure: true` → `starttls`, `secure: false` → `none`. If you're setting up a provider that documents "port 465 / SMTPS," set `tls: implicit` explicitly — `secure: true` alone cannot express that mode.
+`secure: true` and `secure: false` are the 1.x way to write `tls: starttls` and `tls: none`. They are deprecated and will be removed in 3.0.
 
 ## 4. Set defaults and a priority
 
@@ -200,14 +199,14 @@ cargo loco start --server-and-worker # server + worker together
 
 ## 7. Test without sending real email
 
-Set `stub: true` to capture emails instead of sending them:
+Set `stub: true` to capture emails instead of sending them. `boot_test` does so whatever the config says:
 
 ```yaml
 mailer:
   stub: true
 ```
 
-If mail is dispatched through a worker, set `workers.mode: ForegroundBlocking` in your test config so the send completes synchronously within the test.
+With `workers.mode: ForegroundBlocking`, which `loco new` writes in `config/test.yaml`, a mail sent with `deliver_later` is captured before the call returns. With `BackgroundQueue`, call `app.perform_enqueued_jobs().await?` first.
 
 ```rust
 use loco_rs::testing::prelude::*;

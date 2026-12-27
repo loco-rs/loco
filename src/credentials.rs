@@ -99,6 +99,28 @@ impl Credentials {
             .try_fold(&self.tree, |node, part| node.as_mapping()?.get(part))
     }
 
+    /// A key of the mapping `block` that is not in `known`.
+    #[cfg(loco_db)]
+    pub(crate) fn unknown_key(&self, block: &str, known: &[&str]) -> Option<String> {
+        let keys = self.node(block)?.as_mapping()?.keys();
+        keys.map(crate::config::key_text)
+            .find(|key| !known.contains(&key.as_str()))
+    }
+
+    /// A key at the top that is a misspelling of `block`.
+    #[cfg(loco_db)]
+    pub(crate) fn misspelled(&self, block: &'static str) -> Option<String> {
+        let keys: Vec<String> = self
+            .tree
+            .as_mapping()?
+            .keys()
+            .map(crate::config::key_text)
+            .collect();
+        crate::config::misspelled(&[], keys.iter(), &[block])
+            .into_iter()
+            .find_map(|found| found.path.into_iter().next())
+    }
+
     /// The scalars at a dotted name that holds one value or a list of them, as
     /// text. Empty when it is absent or blank.
     ///

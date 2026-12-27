@@ -57,7 +57,7 @@ The data folder defaults to `data/`, resolved relative to wherever the app binar
 LOCO_DATA=/etc/myapp/data cargo loco start
 ```
 
-Whatever machine runs the binary needs a `data/` folder (or the `LOCO_DATA` path) present alongside it, the same way it needs `config/`.
+Whatever machine runs the binary needs a `data/` folder (or the `LOCO_DATA` path) present alongside it, the same way it needs `config/`. The `Dockerfile` of a new app does not copy it: add `COPY data data` to its last stage.
 
 ## Updating the data
 

@@ -62,6 +62,10 @@ impl Watch {
 }
 
 /// Note that `columns` of the row `stored` were written. `was` is its key before that.
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the row is found and written under one lock"
+)]
 pub(super) fn note(
     stored: &dyn Row,
     was: Option<&Bind>,

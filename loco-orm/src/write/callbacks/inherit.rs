@@ -242,7 +242,7 @@ impl ChainCore {
         flag
     }
 
-    fn skip_callback(&mut self, point: Point, name: &'static str) {
+    fn skip_callback(&self, point: Point, name: &'static str) {
         let mut found = false;
         for (p, n, flag) in &self.inherited {
             if *p == label(point) && *n == Some(name) {
@@ -354,7 +354,7 @@ impl<M: Model> Chain<M> {
                         .transpose()
                     {
                         d.view_ref_as::<B, _>(rec.as_ref(), |bd| {
-                            base.validate[i].1.run(&bd.__core, errors)
+                            base.validate[i].1.run(&bd.__core, errors);
                         });
                     }
                 }),

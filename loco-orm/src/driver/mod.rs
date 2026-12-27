@@ -1252,7 +1252,7 @@ impl Conn {
 
 impl Tx {
     /// Whether the `BEGIN` has not been sent.
-    pub(crate) const fn is_pending(&self) -> bool {
+    pub(crate) fn is_pending(&self) -> bool {
         match self {
             Self::Pending(_) => true,
             Self::Nested(tx) => tx.is_pending(),
@@ -1666,7 +1666,7 @@ pub fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error 
                     Error::ForeignKeyViolation(violation)
                 }
                 sqlx::error::ErrorKind::NotNullViolation => Error::NotNullViolation(violation),
-                // The range and length checks `migrate` puts on SQLite columns (§10.6).
+                // The range and length checks `migrate` puts on SQLite columns.
                 sqlx::error::ErrorKind::CheckViolation
                     if violation.message.contains("loco_range_") =>
                 {
@@ -1840,7 +1840,7 @@ impl Row {
 
     /// The row of a statement the caller wrote, read into named fields: an integer it returns for a text
     /// field is written out, as Rails casts it and as SQLite reads it.
-    pub(crate) fn written(mut self) -> Self {
+    pub(crate) const fn written(mut self) -> Self {
         self.3 = true;
         self
     }

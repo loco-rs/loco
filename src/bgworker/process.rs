@@ -15,7 +15,10 @@ use std::{
 use tokio::{sync::watch, task::JoinHandle, time::sleep};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-use crate::{config::WorkerProcessConfig, Error, Result};
+use crate::{
+    config::{ReaperConfig, WorkerProcessConfig},
+    Error, Result,
+};
 
 /// Rouses the workers of this process that wait for the next look at the queue, so that a job queued
 /// here starts at once. Jobs queued elsewhere are found by polling.
@@ -190,6 +193,39 @@ pub(super) async fn run_until_shutdown<T>(
         () = deadline => {
             JOBS_STOPPED.store(true, Ordering::Relaxed);
             None
+        }
+    }
+}
+
+/// How often a running job reports it is alive when the reaper is on: four
+/// heartbeats per reaper age, so a job is only reaped after missing several.
+pub(super) fn heartbeat_every(reaper: Option<&ReaperConfig>) -> Option<Duration> {
+    let age_secs = u64::try_from(reaper?.age_minutes).unwrap_or(0) * 60;
+    Some(Duration::from_secs((age_secs / 4).max(1)))
+}
+
+/// Runs `job` to completion, calling `beat` every `every` while it runs, if that
+/// is set.
+pub(super) async fn run_with_heartbeat<F: Future<Output = Result<()>>>(
+    every: Option<Duration>,
+    id: &str,
+    beat: impl Fn() -> F,
+    job: impl Future<Output = Result<()>>,
+) -> Result<()> {
+    let Some(every) = every else {
+        return job.await;
+    };
+    tokio::pin!(job);
+    let mut ticks = tokio::time::interval(every);
+    ticks.tick().await; // the first tick fires at once; the job was only just taken
+    loop {
+        tokio::select! {
+            result = &mut job => return result,
+            _ = ticks.tick() => {
+                if let Err(err) = beat().await {
+                    tracing::error!(error = %err, job_id = %id, "Failed to record job heartbeat");
+                }
+            }
         }
     }
 }

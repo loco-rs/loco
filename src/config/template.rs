@@ -92,10 +92,10 @@ pub fn warn_legacy_delimiters(content: &str, out: &mut impl std::io::Write) {
     // not a reason to fail loading a config that renders fine.
     let _ = writeln!(
         out,
-        "warning: this config uses the legacy `{{{{ }}}}` template delimiters, which are not \
-         valid YAML and are rewritten by editors/formatters (see \
-         https://github.com/loco-rs/loco/issues/1727). Use the YAML-safe form instead, e.g. \
-         `<%= get_env(name=\"PORT\", default=\"5150\") %>`."
+        "warning: this config uses the legacy `{{{{ }}}}` tags, deprecated and removed in 3.0: \
+         they are not valid YAML, and editors rewrite them \
+         (https://github.com/loco-rs/loco/issues/1727). Write \
+         `<%= get_env(name=\"PORT\", default=\"5150\") %>` instead."
     );
 }
 

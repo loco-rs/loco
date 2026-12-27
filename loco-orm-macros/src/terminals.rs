@@ -322,15 +322,7 @@ impl Terminal {
             #[track_caller]
             #vis #wrapper {
                 let __at = ::core::panic::Location::caller();
-                #p::exec::Run::__lazy(move || async move {
-                    // Awaited where it is written: wrapping the future would copy it, so the
-                    // call site is tracked (boxed) only once something listens.
-                    if #p::exec::__listening() {
-                        ::std::boxed::Box::pin(#p::exec::__source(__at, async move { #body })).await
-                    } else {
-                        #body
-                    }
-                })
+                #p::exec::Run::__terminal(__at, move || async move { #body })
             }
         }
     }
