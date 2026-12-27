@@ -175,10 +175,9 @@ impl Op {
 pub enum Prec {
     /// Column, value, function call, `CASE`, tuple, keyword: never wrapped.
     Atom,
-    /// `Expr::Custom` / `CustomWithExpr` (every template, `TRUE`, `COUNT(*)`): always wrapped.
+    /// `Expr::Custom` / `CustomWithExpr` (every template, `TRUE`, `COUNT(*)`) and `Expr::Unary`
+    /// (`NOT`): always wrapped.
     Custom,
-    /// `Expr::Unary` (`NOT`): always wrapped.
-    Unary,
     /// `Expr::Binary`.
     Binary(Op),
 }
@@ -196,7 +195,7 @@ pub enum Side {
 const fn greater_precedence(inner: Prec, outer: Op) -> bool {
     match inner {
         Prec::Atom => true,
-        Prec::Custom | Prec::Unary => false,
+        Prec::Custom => false,
         Prec::Binary(i) => {
             if i.arithmetic() || i.shift() {
                 outer.comparison() || outer.is_in() || outer.like() || outer.logical()
@@ -345,14 +344,13 @@ pub fn prec<D: SqlDialect>(node: &Node) -> Prec {
     }
 }
 
-/// [`prec`] of the operator nodes; `prec` routes only those here (anything else is `Custom`, which
-/// parenthesises).
+/// [`prec`] of the operator nodes; `prec` routes only those here (`NOT` and anything else is
+/// `Custom`, which parenthesises).
 fn operator_prec<D: SqlDialect>(node: &Node) -> Prec {
     match node {
         Node::Binary(_, BinOp::BitXor, _) if D::DIALECT == Dialect::Sqlite => Prec::Binary(Op::Sub),
         Node::Binary(_, BinOp::AnyOf | BinOp::AllOf, _) => Prec::Custom,
         Node::Binary(_, op, _) => Prec::Binary(bin_op(*op)),
-        Node::Not(_) => Prec::Unary,
         Node::IsNull(_) => Prec::Binary(Op::Is),
         Node::IsNotNull(_) => Prec::Binary(Op::IsNot),
         Node::In { list, negated, .. } if !list.is_empty() => {
@@ -396,7 +394,6 @@ fn other_prec<D: SqlDialect>(node: &Node) -> Prec {
         }
         Node::Keyed(inner, _) | Node::Aliased(inner, _) => prec::<D>(inner),
         Node::Exists { negated, .. } if !*negated => Prec::Atom,
-        Node::Exists { .. } => Prec::Unary,
         _ => Prec::Custom,
     }
 }
