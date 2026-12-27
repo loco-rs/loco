@@ -6885,6 +6885,77 @@ fn end_savepoint(savepoint: Savepoint<'_>, ok: bool) -> BoxFuture<'_> {
     })
 }
 
+/// What an executor that only reads is asked, however the rows are read: nothing that writes or locks is sent.
+#[cfg(all(test, feature = "sqlite"))]
+#[allow(clippy::unwrap_used, clippy::panic, reason = "test code")]
+mod read_only {
+    use std::sync::{Arc, Mutex};
+
+    use super::{Db, Erased, Executor, Role, Statement};
+    use crate::error::Error;
+
+    /// `on` refuses `statement` through every way to send one.
+    async fn refused(on: Erased<'_>, statement: Statement, name: &str) {
+        let of = || statement.clone();
+        let answers = [
+            on.__fetch(of()).await.map(drop),
+            on.__fetch_first(of()).await.map(drop),
+            on.__stream(of()).await.map(drop),
+            on.__execute(of()).await.map(drop),
+        ];
+        for (answer, way) in answers
+            .into_iter()
+            .zip(["fetch", "first", "stream", "execute"])
+        {
+            let sql = &*of().sql;
+            assert!(
+                matches!(answer, Err(Error::ReadOnly { .. })),
+                "{name}, {way}, {sql}: {answer:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_replica_sends_no_write_and_no_lock() {
+        let db = Db::connect("sqlite::memory:").await.unwrap();
+        let of = |sql: &str| Statement::new(sql.to_owned(), Vec::new());
+        db.__execute(of("CREATE TABLE a (id integer)"))
+            .await
+            .unwrap();
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let log = Arc::clone(&sent);
+        db.on_statement(move |event| log.lock().unwrap().push(event.sql().to_owned()));
+        // SQLite has no `FOR UPDATE`: the statement says that it locks, as for PostgreSQL.
+        let lock = Statement {
+            locked: true,
+            ..of("SELECT id FROM a")
+        };
+        let (replica, reading) = (db.replica(), db.connected_to(Role::Reading));
+        let guard = super::guard::PreventWrites::over(&db);
+        let read_only: [(&str, Erased<'_>); 3] = [
+            ("replica", Erased::new(&replica)),
+            ("role", Erased::new(&reading)),
+            ("guard", Erased::new(&guard)),
+        ];
+        for (name, on) in read_only {
+            refused(on, of("INSERT INTO a VALUES (1) RETURNING id"), name).await;
+            refused(on, lock.clone(), name).await;
+            assert_eq!(*sent.lock().unwrap(), Vec::<String>::new(), "{name}");
+            // A read goes out, each way that gives rows.
+            on.__fetch(of("SELECT 1")).await.unwrap();
+            assert!(on.__fetch_first(of("SELECT 1")).await.unwrap().is_some());
+            let mut rows = on.__stream(of("SELECT 1")).await.unwrap();
+            assert!(rows.next().await.unwrap().is_some());
+            drop(rows);
+            assert_eq!(
+                std::mem::take(&mut *sent.lock().unwrap()).len(),
+                3,
+                "{name}"
+            );
+        }
+    }
+}
+
 #[cfg(test)]
 mod redacted {
     use super::redact_url;

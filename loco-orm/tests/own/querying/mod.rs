@@ -13,6 +13,7 @@
 #[path = "../support.rs"]
 mod support;
 
+mod array_values;
 mod based;
 mod binds;
 mod blank;
