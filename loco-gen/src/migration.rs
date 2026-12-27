@@ -36,7 +36,7 @@ pub fn generate(
             names::check_new_table(&appinfo.working_dir, &table)?;
             let (columns, references) = get_columns_and_references(fields)?;
             has_table(&table, &references)?;
-            let vars = json!({"name": table, "ts": ts, "with_tz": with_tz,"pkg_name": pkg_name, "is_link": false, "columns": columns, "references": references, "morphs": morph_vars(fields)?, "made": false});
+            let vars = json!({"name": table, "ts": ts, "with_tz": with_tz,"pkg_name": pkg_name, "is_link": false, "columns": columns, "references": references, "morphs": morph_vars(fields)?});
             render_template(rrgen, Path::new("model/migration.t"), &vars)
         }
         infer::MigrationType::AddColumns { table } => {

@@ -523,8 +523,9 @@ fn check_model(rrgen: &RRgen, name: &str, root: &Path) -> Result<()> {
                  another name"
             ));
         }
+        return Ok(());
     }
-    Ok(())
+    check_dropped_table(root, &table)
 }
 
 /// The fields as columns of one table: each spelled as a column, once. With
@@ -807,10 +808,24 @@ fn migration_creating(root: &Path, table: &str) -> Option<String> {
     created
 }
 
-/// Whether a migration made `table`, and none dropped it since.
+/// The table was dropped, and the migration that made it keeps the name the new one would have.
 #[cfg(feature = "with-db")]
-pub fn table_is_there(root: &Path, table: &str) -> bool {
-    migration_creating(root, table).is_some()
+fn check_dropped_table(root: &Path, table: &str) -> Result<()> {
+    let end = format!("_create_{table}.rs");
+    // `m20250131_120000_create_posts.rs`
+    let old = migrations(root)
+        .into_iter()
+        .map(|(name, _)| name)
+        .find(|name| name.len() == 16 + end.len() && name.ends_with(&end));
+    old.map_or(Ok(()), |old| {
+        let version = &old[..16];
+        refuse(format!(
+            "the table `{table}` is gone, but `src/migrations/{old}` keeps the name \
+             `create_{table}`, and two migrations cannot share one. Rename that file and its line \
+             in `src/migrations/mod.rs`, to `{version}_create_first_{table}` for example (its \
+             version keeps it applied), and run this again"
+        ))
+    })
 }
 
 /// A migration that creates `table` is refused when the app has the table.
@@ -823,7 +838,7 @@ pub fn check_new_table(root: &Path, table: &str) -> Result<()> {
             table.to_upper_camel_case()
         ));
     }
-    Ok(())
+    check_dropped_table(root, table)
 }
 
 /// A join table is refused when the app has one between the same tables, in either order.

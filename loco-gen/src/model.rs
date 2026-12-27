@@ -271,7 +271,6 @@ pub fn generate(
         "module": module,
         "lists_models": lists_models(rrgen),
         "ts": ts,
-        "made": crate::names::table_is_there(&appinfo.working_dir, &table_name(name)),
         "with_tz": with_tz,
         "pkg_name": pkg_name,
         "columns": columns,

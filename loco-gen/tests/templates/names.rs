@@ -520,7 +520,7 @@ fn a_model_over_its_migration_has_no_other_columns() {
     run(&tree.root, line).unwrap();
 }
 
-/// A table that was dropped is made again.
+/// A table that was dropped is made again, by a migration with a name of its own.
 #[test]
 fn a_model_of_a_dropped_table_has_a_migration_of_its_own() {
     let tree = app("postgres");
@@ -536,12 +536,37 @@ fn a_model_of_a_dropped_table_has_a_migration_of_its_own() {
     let text = text.replace(marker, &format!("    m20990101_000001_drop,\n{marker}"));
     fs::write(&list, text).unwrap();
 
+    for line in [
+        "model movie title:string body:text",
+        "migration CreateMovies body:text",
+    ] {
+        let before = files(&tree.root);
+        let error = run(&tree.root, line).unwrap_err();
+        assert!(error.contains("Rename that file"), "{error}");
+        assert_eq!(files(&tree.root), before);
+    }
+    let old = files(&tree.root)
+        .into_keys()
+        .find(|file| file.ends_with("_create_movies.rs"))
+        .unwrap();
+    let new = old.replace("create_movies", "create_first_movies");
+    fs::rename(tree.root.join(old), tree.root.join(new)).unwrap();
+    let text = fs::read_to_string(&list).unwrap();
+    fs::write(&list, text.replace("create_movies", "create_first_movies")).unwrap();
     run(&tree.root, "model movie title:string body:text").unwrap();
-    let made = files(&tree.root)
-        .into_iter()
-        .filter(|(file, _)| file.ends_with("_create_movies.rs"))
-        .count();
-    assert_eq!(made, 2);
+    let files = files(&tree.root);
+    let made = files.keys().filter(|file| file.ends_with("_movies.rs"));
+    assert_eq!(made.count(), 2);
+}
+
+/// Without a field there is nothing to send: no parameter and no `json!` is left unused.
+#[test]
+fn a_scaffold_without_fields_has_nothing_unused() {
+    let tree = app("postgres");
+    run(&tree.root, "scaffold like").unwrap();
+    let files = files(&tree.root);
+    assert!(files["src/controllers/likes.rs"].contains("Json(_params)"));
+    assert!(!files["tests/requests/likes.rs"].contains("serde_json::json;"));
 }
 
 #[rstest]

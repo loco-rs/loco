@@ -2787,6 +2787,7 @@ fn handle_generate_command(
             // copy the template to the default local template path.
             (Some(path), false) => {
                 let before = loco_gen::destroy::Snapshot::take(Path::new("."))?;
+                before.can_record("override", Some(&path))?;
                 let copied_files = loco_gen::copy_template(
                     Path::new(&path),
                     Path::new(loco_gen::template::DEFAULT_LOCAL_TEMPLATE),

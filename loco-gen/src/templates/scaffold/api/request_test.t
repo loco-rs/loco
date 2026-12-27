@@ -9,8 +9,8 @@ injections:
 {% if auth %}use super::prepare_data;
 {% endif %}use {{ pkg_name }}::app::App;
 use loco_rs::testing::prelude::*;
-{% if crud_test %}use serde_json::json;
-
+{% if crud_test %}{% if params == "params" %}use serde_json::json;
+{% endif %}
 fn payload() -> serde_json::Value {
     let fields: Vec<(&str, serde_json::Value)> = vec![
 {%- for f in fields %}{% if not f.owner %}
