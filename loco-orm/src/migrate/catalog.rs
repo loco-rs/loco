@@ -1595,9 +1595,14 @@ impl Catalog {
         let Some(table) = self.tables.get_mut(&live.def.name) else {
             return Ok(());
         };
+        let mut described = table.def.clone();
+        for column in &mut described.columns {
+            // Its check lists the values, which the table is kept without.
+            fill_type(&mut column.ty, &self.enums)?;
+        }
         let created = crate::render::ddl::render(
             &DdlOp::CreateTable {
-                def: table.def.clone(),
+                def: described,
                 indexes: Vec::new(),
                 cond: crate::ast::ddl::Presence::default(),
             },
