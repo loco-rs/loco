@@ -262,9 +262,12 @@ async fn scoping__relation_scoping__test_scoped_find_joins() {
         .on(&tx)
         .await
         .unwrap();
-    let ids: Vec<i64> = found.iter().map(|d| d.id.into_inner()).collect();
-    check_held("L209", &["assert_includes"], ids.contains(&1));
-    check_held("L210", &["refute_includes"], !ids.contains(&2));
+    let rows: Vec<_> = found
+        .iter()
+        .map(loco_orm_conformance::ser::record)
+        .collect();
+    loco_orm_conformance::oracle::check_member("L209", &rows);
+    loco_orm_conformance::oracle::check_not_member("L210", &rows);
     check("L211", &found.len());
 }
 

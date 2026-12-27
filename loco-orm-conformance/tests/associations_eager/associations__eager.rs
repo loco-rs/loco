@@ -126,11 +126,7 @@ const FIXTURES_EG: &[&str] = &[
 /// `assert_no_queries { .. }` at `key`: reading what was loaded sends no statement.
 async fn no_queries<T>(key: &str, read: impl FnOnce() -> T) -> T {
     let (value, sql) = capture(async { read() }).await;
-    check_held(
-        key,
-        &["assert_no_queries", "assert_queries_count"],
-        sql.statements.is_empty(),
-    );
+    check(key, &sql.statements.len());
     value
 }
 

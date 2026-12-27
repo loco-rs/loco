@@ -2101,9 +2101,8 @@ async fn base__test_connected_to_many_cannot_be_called_with_classes_that_include
     let cx = Cx::new(&[]).await;
     let reg = Registry::new().connect(Base::ROOT, ShardKey::DEFAULT, cx.db().clone());
     let scope = Scope::new().on(&[Base::ROOT]).role(Role::Writing);
-    check_held(
-        "L2010",
-        &["assert_raises"],
-        reg.route(Base::ROOT, &scope).is_err(),
-    );
+    let Err(loco_orm::Error::Configuration(message)) = reg.route(Base::ROOT, &scope) else {
+        panic!("the scope was not refused");
+    };
+    loco_orm_conformance::oracle::check_sentence("L2010", &message);
 }

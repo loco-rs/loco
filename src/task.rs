@@ -56,7 +56,7 @@ impl std::fmt::Debug for Vars {
 fn secret_line(key: &str, line: &str) -> Result<String> {
     let secret = line.trim_end_matches(['\n', '\r']);
     if secret.is_empty() {
-        return Err(Error::Message(format!(
+        return Err(Error::Argument(format!(
             "`{key}:-` found no {key} on standard input"
         )));
     }
@@ -164,10 +164,11 @@ impl Vars {
     /// assert!(vars.cli_arg("not-exists").is_err());
     /// ```
     pub fn cli_arg(&self, key: &str) -> Result<&str> {
-        self.cli
-            .get(key)
-            .map(String::as_str)
-            .ok_or(Error::Message(format!("the argument {key} does not exist")))
+        self.cli.get(key).map(String::as_str).ok_or_else(|| {
+            Error::Argument(format!(
+                "the argument `{key}` is missing: add `{key}:<value>`"
+            ))
+        })
     }
 
     /// [`cli_arg`](Self::cli_arg) for a secret: `password:-` reads it from the first line of standard input. The
@@ -251,7 +252,11 @@ impl Vars {
         crate::say::say!("{question} [y/N]");
         match answer.await?.trim().to_lowercase().as_str() {
             "y" | "yes" => Ok(()),
-            _ => Err(Error::string("not confirmed")),
+            _ => Err(Error::coded(
+                "not_confirmed",
+                "not confirmed, so nothing was done",
+                "answer `y`, or pass --yes",
+            )),
         }
     }
 }

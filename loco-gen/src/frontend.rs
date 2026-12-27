@@ -65,7 +65,7 @@ pub fn missing(root: &Path, client: bool) -> Result<Vec<Missing>> {
 /// The API client with `ApiClientError.errors`; `None` when it has it.
 fn with_errors(client: Option<String>) -> Result<Option<String>> {
     let refused = |what: &str| {
-        Err(Error::Message(format!(
+        Err(Error::AppNotReady(format!(
             "nothing was generated: {what}. The pages show the messages of a validation from \
              `ApiClientError.errors` (`Partial<Record<string, string[]>>`, a public field of the \
              class in `{CLIENT_PATH}`, `{{}}` when there are none). Add it and generate again; \

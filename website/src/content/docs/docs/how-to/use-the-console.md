@@ -76,7 +76,7 @@ What you type is kept in `tmp/console_history`. New apps ignore `tmp/` in `.giti
 
 | Command | Writes |
 |---|---|
-| `cargo loco console` | are saved. In production the console is read-only instead |
+| `cargo loco console` | are saved. In production, and on a [database of production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production) in any environment, the console is read-only instead |
 | `cargo loco console --sandbox` | go into one transaction, rolled back when you leave |
 | `cargo loco console --read-only` | are refused by the database |
 | `cargo loco console --write` | are saved, in production too. There it needs `LOCO_ACTOR`, and [records what you type](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production) |
@@ -86,7 +86,8 @@ What you type is kept in `tmp/console_history`. New apps ignore `tmp/` in `.giti
 - The database refuses writes. On SQLite the connection is opened for reading only, on PostgreSQL the session is one read-only transaction.
 - `sql(..)` takes one statement at a time. Statements that end or change the transaction or a setting are refused, and so are functions that act outside the transaction, such as `pg_advisory_lock`, `pg_notify`, `nextval` or `dblink_exec`. A PostgreSQL function passes when it is declared stable or immutable, or is known to be harmless. A sandbox also takes the advisory locks that end with a transaction, such as `pg_advisory_xact_lock`.
 - `app` sends only `GET`, `HEAD` and `OPTIONS` requests. Any other gets status 403 without reaching the app.
-- A second database that the app opened with [`multi_db`](/docs/how-to/multi-database) or `loco_rs::db::connect` is held in the same way.
+- A second database that the app opened with [`multi_db`](/docs/how-to/multi-database) or `loco_rs::db::connect` is held in the same way, also in a spawned task and while the app starts.
+- So is what the app makes with `create_queue_provider`, `create_cache_provider` (Redis) and `create_storage_provider`, and an SMTP mailer of its own refuses to send. This begins before `Hooks::after_context`: an app that queues a job when it starts gets an error there.
 - During a `GET`, mail is kept instead of sent, and a line says how many were not sent. Enqueueing a job, writing to `ctx.storage` and writing to `ctx.cache` fail.
 - If the transaction ends all the same, for example because the connection is lost, the session stops.
 
@@ -104,7 +105,8 @@ A job started in a sandbox outside production depends on `workers.mode`. `Backgr
 
 - **Your own SQL functions.** A function, operator, cast or view of yours that is declared stable but calls something with an effect gets through. PostgreSQL trusts the declaration, and so does Loco.
 - **A superuser role.** A superuser can read and write files on the server and end other sessions. Loco refuses the ways it knows, but the database does not stop such a role.
-- **A handler's own code.** A handler that opens its own database connection, calls another service, starts a process or writes a file without `ctx.storage` does so on a `GET` as well. So do sessions kept in Redis and code in `Hooks::after_context`.
+- **The app's own code.** A handler or `Hooks::after_context` that opens a connection without Loco (`loco_orm::Db::connect`, `sqlx`, a Redis client), calls another service, starts a process or writes a file without `ctx.storage` does so in a read-only session as well. So do sessions kept in Redis.
+- **`dblink` and foreign tables.** Loco refuses `dblink_exec` and its like. A function of yours that reaches another server is one of your own SQL functions, see above.
 - **Sequences and locks in a sandbox.** Rows are undone. The numbers they took from a PostgreSQL sequence are not, and the locks they need are held until you leave.
 
 For a guarantee that does not depend on Loco, give the console a database role that can only read:
@@ -135,7 +137,7 @@ cargo loco eval 'Post::count()' --json
 
 Of an array or a query, `eval` and the prompt print the first 100 rows; of a query printed as text, the first 10. When rows are left out, `N more rows, use --limit <N> (0 for all)` follows, on stderr for `eval`, and with `--json` the number is in `more`. Pass `--limit 500` to either command for another number. A limit in the query (`.limit(5)`, `LIMIT 5`) also keeps the database from reading the rest.
 
-A failure prints `{"ok":false,"error":{..}}` and exits with status 1, with 3 when something was refused, or with 4 when the model is not in `Hooks::models`.
+A failure prints `{"ok":false,"error":{..}}` and exits with status 1, with 2 when the expression does not parse, with 3 when something was refused, or with 4 when the model is not in `Hooks::models`.
 
 ## 5. Run a Rust script
 

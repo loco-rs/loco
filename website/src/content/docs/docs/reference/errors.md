@@ -114,6 +114,8 @@ The complete `#[non_exhaustive] enum Error` (`src/errors.rs`), with feature gate
 | `QueueProviderMissing` | — |
 | `TaskNotFound(String)` | — |
 | `NeedsConfirmation(String)` | — |
+| `Argument(String)` | — (an argument of a task is missing or wrong: the command ends with status 2) |
+| `NoConfig { environment: String, folder: PathBuf }` | — |
 | `Scheduler(#[from] crate::scheduler::Error)` | — |
 | `Axum(#[from] axum::http::Error)` | — |
 | `Tera(#[from] tera::Error)` | — |

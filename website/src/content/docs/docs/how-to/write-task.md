@@ -53,20 +53,18 @@ impl Task for UserCreate {
         TaskInfo {
             name: "user:create".to_string(),
             detail: "Create a user who can sign in.\n\
-                     Usage: cargo loco task user:create email:user@example.com password:securepassword"
+                     Usage: cargo loco task user:create email:user@example.com password:-"
                 .to_string(),
         }
     }
 
     async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
-        let email = vars.cli_arg("email").map_err(|_| Error::string("email is mandatory"))?;
-        let password = vars.cli_arg("password").map_err(|_| Error::string("password is mandatory"))?;
+        let email = vars.cli_arg("email")?;
+        let password = vars.secret_arg("password").await?;
 
-        let user = User::register(email, password)
-            .await
-            .map_err(|err| Error::string(&format!("could not create the user: {err}")))?;
+        let user = User::register(email, &password).await?;
 
-        say_args(format_args!("user created: {}", user.email));
+        say_args(format_args!("User created (id {})", user.id));
         Ok(())
     }
 }
@@ -74,7 +72,7 @@ impl Task for UserCreate {
 
 (Adapted from the starter's `src/tasks/user_create.rs`.)
 
-`vars.cli_arg("key")` reads a `key:value` pair passed on the command line; it returns a `Result<&str>`, so missing required arguments become a clear task error rather than a panic (and you own no allocation — call `.to_string()` when you need one).
+`vars.cli_arg("key")` reads a `key:value` pair passed on the command line; it returns a `Result<&str>`: with `?`, a missing argument ends the command with status 2 and names itself. `vars.secret_arg("password")` also takes `password:-`, which reads standard input, so the password stays out of the shell's history. For an argument that is there but wrong, return `Error::Argument("..".to_string())`. An error of any other kind ends with status 1 and the code `task_failed`; to choose the code, return a `CliError`: `Err(Error::wrap(CliError::usage("bad_date", "`since` is not a date").hint("write it as 2024-01-31")))`.
 
 Arguments that are not `key:value` are fine too. `cargo loco task import a.csv b.csv --dry-run` hands the task every token but `--yes`, verbatim and in order, through `vars.args()` (a `&[String]`), which you can feed to `clap` or treat as a file list. A `key:value` token appears in both views, and a token like `C:\data.csv` counts as `key:value`, so a task that takes free-form arguments should read `args()` only.
 

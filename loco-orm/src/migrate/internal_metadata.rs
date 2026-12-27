@@ -226,13 +226,26 @@ impl InternalMetadata {
             .map(|_| ())
     }
 
-    /// What a run does when it starts: create the table and store the environment.
+    /// What a run does when it starts: create the table and store the environment. A stored one
+    /// that `kept` names is left alone and returned.
     pub(super) async fn record_environment<E: Primary>(
         &self,
         db: &E,
         environment: &str,
-    ) -> Result<()> {
+        kept: &[String],
+    ) -> Result<Option<String>> {
         self.create_table(db).await?;
-        self.set(db, "environment", environment).await
+        if !kept.is_empty()
+            && let Some(stored) = self.get(db, "environment").await?
+        {
+            if stored == environment {
+                return Ok(None);
+            }
+            if kept.contains(&stored) {
+                return Ok(Some(stored));
+            }
+        }
+        self.set(db, "environment", environment).await?;
+        Ok(None)
     }
 }

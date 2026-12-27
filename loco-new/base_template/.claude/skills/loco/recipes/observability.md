@@ -15,7 +15,7 @@ In development, `cargo loco start` also writes `log/development.jsonl`:
 
 ```sh
 cargo loco logs --since 5m                # 90s, 5m, 2h, 1d
-cargo loco logs --level error --json
+cargo loco logs --level error --json      # the newest 100; `--limit 0` for all, `more` counts the rest
 ```
 
 Production writes no file: it logs to standard output, which Docker, Kamal or
@@ -81,6 +81,12 @@ if that fails. Never add `--write` to a command the user has not asked you to ru
 against production. A `start` that applies migrations (`database.auto_migrate`)
 needs no flag, and is recorded there too, with their names in `changes`.
 
+The same rule holds in every environment when the database is marked `production`
+(`ar_internal_metadata`): `-e development` does not get around it. If a command says so,
+check `database.uri` and ask the user; do not set `DISABLE_DATABASE_ENVIRONMENT_CHECK`
+yourself. It is for a restored copy: `db migrate` with it marks the copy as development.
+
 `eval` and `console` without `--write` read only: the database refuses writes,
 `app` sends only GET, HEAD and OPTIONS, and mail, jobs, `ctx.storage` and
-`ctx.cache` are left alone. A handler's own code outside `ctx` is not contained.
+`ctx.cache` are left alone, and so is what the app opens with `db::connect` or
+`create_queue_provider`. Code that goes around Loco (`sqlx`, a file, a process) is not contained.

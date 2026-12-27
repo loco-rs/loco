@@ -14,15 +14,9 @@ impl Task for UserCreate {
         }
     }
     async fn run(&self, app_context: &AppContext, vars: &task::Vars) -> Result<()> {
-        let email = vars
-            .cli_arg("email")
-            .map_err(|_| Error::string("email is mandatory"))?;
-        let name = vars
-            .cli_arg("name")
-            .map_err(|_| Error::string("name is mandatory"))?;
-        let password = vars
-            .cli_arg("password")
-            .map_err(|_| Error::string("password is mandatory"))?;
+        let email = vars.cli_arg("email")?;
+        let name = vars.cli_arg("name")?;
+        let password = vars.cli_arg("password")?;
 
         let register_params = RegisterParams {
             email: email.to_owned(),

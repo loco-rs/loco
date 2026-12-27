@@ -107,14 +107,21 @@ pub fn runner_source(source: &str) -> std::result::Result<String, CliError> {
         return Ok(code);
     }
     let path = Path::new(source);
+    if path.is_dir() {
+        return Err(
+            CliError::usage("not_a_file", format!("`{source}` is a folder"))
+                .hint("name a Rust file, `-` for standard input, or the code itself"),
+        );
+    }
     if path.is_file() {
         return fs::read_to_string(path).map_err(unreadable);
     }
     if path.extension().is_some_and(|e| e == "rs") {
-        return Err(CliError::not_found(
-            "file_not_found",
-            format!("no file named `{source}`"),
-        ));
+        return Err(
+            CliError::not_found("file_not_found", format!("no file named `{source}`")).hint(
+                "check the path; it takes a Rust file, `-` for standard input, or the code itself",
+            ),
+        );
     }
     Ok(source.to_string())
 }

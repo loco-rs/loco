@@ -1641,6 +1641,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **ConnectionNotDefined** — Rails `ConnectionNotDefined`: no database is registered for the connection name, shard and role…
 - `variant` **ConnectionNotEstablished** — A new connection could not be opened (Rails `ConnectionNotEstablished`): the server is down…
 - `variant` **Database** — Any other database error
+- `variant` **DatabaseFile** — The file of a SQLite database cannot be created, opened or written: its folder is not there or not…
 - `variant` **Deadlock** — The database chose this statement as a deadlock victim
 - `variant` **Decode** — A stored value could not be decoded into the declared Rust type
 - `variant` **DeleteRestricted** — `dependent: :restrict_with_exception`: the record still has `relation` rows (Rails…
@@ -1954,6 +1955,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `enum` **TransactionState** — Where a transaction is in its life (Rails `TransactionState`)
 - `fn` **after_all_commit**`(blocks: &[&dyn QueuesCommit], f: F)` — Run `f` once every one of `blocks` has committed (Rails…
 - `fn` **benchmark**`(message: &str, level: Level, body: impl Trait) -> T` — `ActiveRecord::Base.benchmark(message, level:) { .. }`: run `body`, then write `message (12.3ms)`…
+- `fn` **default_transaction_isolation_level**`() -> Option<Isolation>` — The level [`with_transaction_isolation_level`] set here (Rails…
 - `fn` **disable_prepared_statements**`() -> bool` — The `disable_prepared_statements` setting
 - `fn` **explainable**`(sql: &str) -> bool` — `\A\s*(/\*.*\*/)?\s*(with|select|update|delete|insert)\b`, case-insensitive
 - `fn` **format_sql_log**`(entry: &SqlLogEntry, colorize: bool) -> String` — Rails' debug line for a statement: `  Book Load (0.3ms)  SELECT ...  [["id", 1]]`, with `ASYNC` and…
@@ -1967,6 +1969,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **transaction**`(f: F) -> Result<T, Er>` — Run `f` in a transaction on the database statements run on when none is named ([`Current`]): `Ok`…
 - `fn` **transaction_with**`(options: TxOptions, f: F) -> Result<T, Er>` — [`transaction`] with `options` (Rails `transaction(isolation: ..)`): an isolation level…
 - `fn` **verbose_query_logs**`() -> bool` — `ActiveRecord.verbose_query_logs`
+- `fn` **with_transaction_isolation_level**`(level: Isolation, f: F) -> F::Output` — Run `f` with `level` as the isolation level of every transaction begun in it, on any pool, also of…
 
 ### `CacheGroup`
 
@@ -3560,6 +3563,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **down_to**`(self: &Self, version: i64) -> Pin<Box<dyn Future + Send>>`
 - **drop_invalid_indexes**`(self: &Self, stopped: &StoppedMigration) -> Pin<Box<dyn Future + Send>>`
 - **environment**`(self: Self, name: &str) -> Self`
+- **for_one_command**`(self: Self) -> Self`
 - **forward**`(self: &Self, steps: u32) -> Pin<Box<dyn Future + Send>>`
 - **import**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **import_plan**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
@@ -4426,6 +4430,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **decrement_now**`(self: &Self, column: C, by: i64) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **delete**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **destroy**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
+- **destroy_saved**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **destroy_with**`(self: Self, _relation: R, parent: &R::Target) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
 - **increment**`(self: &Self, column: C, by: i64) -> Result<Self::Changes>`
 - **increment_now**`(self: &Self, column: C, by: i64) -> Run<impl Trait, PrimaryOnly<Self::Write>>`
@@ -6889,23 +6894,37 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `Saved<M>`
 
-- `fn` **and_then**`(self: Self, later: Self) -> Self` — Two writes of one transaction taken together (Rails keeps one `changes` across `save`s until the…
-- `fn` **association_previously_changed**`(self: &Self, _relation: R) -> bool` — Whether the write changed the link of the relation (Rails `parent_previously_changed?` of a…
-- `fn` **association_previously_changed_on**`(self: &Self, relation: R, db: &E) -> Result<bool, Error>` — `association_previously_changed` as Rails' method call: a deprecated association reports…
-- `fn` **attribute_before_last_save**`(self: &Self, column: C) -> Option<C::Type>` — The value the column held before the write (Rails `attribute_before_last_save`)
-- `fn` **dup**`(self: &Self) -> Self` — Rails `dup` of a saved record: a second value holding the same record and the same `saved_changes`
-- `fn` **has_saved_changes**`(self: &Self) -> bool` — Whether the write changed anything (Rails `saved_changes?`)
-- `fn` **into_record**`(self: Self) -> M` — The record as stored
-- `fn` **key_before_last_save**`(self: &Self, key: Key<M, T, V>) -> Option<V>` — The key's value before the write (Rails `color_before_last_save`); `None` when the write did not…
-- `fn` **morph_previously_changed**`(self: &Self, _field: P) -> bool` — Whether the write changed the polymorphic reference `field` (Rails `author_previously_changed?`)…
-- `fn` **nested_target**`(self: &Self, _relation: R) -> Vec<Option<R::Target>>` — What the nested entries of the `has_many` / `has_one` / habtm relation `R` became when the graph…
-- `fn` **parent**`(self: &Self, _relation: R) -> Option<&R::Target>` — The parent a `Graph` built and saved through the `belongs_to` relation `R`, without a query (Rails…
-- `fn` **rolled_back**`(self: &Self, original: M) -> M::Changes` — The dirty state a rolled-back write leaves (Rails `test_rollback_dirty_changes`: after…
-- `fn` **saved_change_to**`(self: &Self, _column: C) -> Option<(Option<C::Type>, Option<C::Type>)>` — The old and new value the write gave the column (Rails `saved_change_to_attribute`): `None` when it…
-- `fn` **saved_change_to_attribute**`(self: &Self, _column: C) -> bool` — Whether the write changed the column (Rails `saved_change_to_attribute?`)
-- `fn` **saved_change_to_key**`(self: &Self, key: Key<M, T, V>) -> bool` — Whether the write changed the key of a document column (Rails `saved_change_to_color?`)
-- `fn` **saved_changes**`(self: &Self) -> &[AttributeChange<M>]` — Every column the write changed, with its old and new value (Rails `saved_changes`)
-- `fn` **saved_key_change**`(self: &Self, key: Key<M, T, V>) -> Option<(V, V)>` — The key's value before and after the write (Rails `saved_change_to_color`); `None` when the write…
+
+#### `impl where M: Keyed`
+
+- **current_key**`(self: &Self) -> Option<M::Key>`
+
+#### `impl where M: Model`
+
+- **and_then**`(self: Self, later: Self) -> Self`
+- **association_previously_changed**`(self: &Self, _relation: R) -> bool`
+- **association_previously_changed_on**`(self: &Self, relation: R, db: &E) -> Result<bool, Error>`
+- **attribute_before_last_save**`(self: &Self, column: C) -> Option<C::Type>`
+- **destroyed**`(self: &Self) -> bool`
+- **dup**`(self: &Self) -> Self`
+- **has_saved_changes**`(self: &Self) -> bool`
+- **into_record**`(self: Self) -> M`
+- **key_before_last_save**`(self: &Self, key: Key<M, T, V>) -> Option<V>`
+- **morph_previously_changed**`(self: &Self, _field: P) -> bool`
+- **nested_target**`(self: &Self, _relation: R) -> Vec<Option<R::Target>>`
+- **new_record**`(self: &Self) -> bool`
+- **parent**`(self: &Self, _relation: R) -> Option<&R::Target>`
+- **persisted**`(self: &Self) -> bool`
+- **previously_new_record**`(self: &Self) -> bool`
+- **saved_change_to**`(self: &Self, _column: C) -> Option<(Option<C::Type>, Option<C::Type>)>`
+- **saved_change_to_attribute**`(self: &Self, _column: C) -> bool`
+- **saved_change_to_key**`(self: &Self, key: Key<M, T, V>) -> bool`
+- **saved_changes**`(self: &Self) -> &[AttributeChange<M>]`
+- **saved_key_change**`(self: &Self, key: Key<M, T, V>) -> Option<(V, V)>`
+
+#### `impl where M: Model + Keyed + Writable`
+
+- **rolled_back**`(self: &Self, original: M) -> M::Changes`
 ## `write::tracked`
 
 - `type` **AttributeHandler** — What an attribute method answers: the attribute's name and the call's arguments

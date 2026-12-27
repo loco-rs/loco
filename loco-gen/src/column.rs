@@ -144,7 +144,7 @@ impl Flag {
 /// * otherwise a bare scalar base name (see `scalar_from_base_name`)
 ///
 /// # Errors
-/// Returns `Error::Message` for: unknown base names, wrong arity/unparsable
+/// Returns `Error::InvalidField` for: unknown base names, wrong arity/unparsable
 /// parameters for `decimal_len`/`var_binary`/`binary_len`, an empty `enum`
 /// value list, an unsupported `array` inner type, or a unique/nullable
 /// combination that has no matching `ColType` (`bool^`, `tstz^`).
@@ -182,7 +182,7 @@ fn split_reference_options(spec: &str) -> Result<(&str, Option<String>)> {
         return Ok((spec, None));
     };
     let Some(opts) = opts.strip_suffix('}') else {
-        return Err(Error::Message(format!(
+        return Err(Error::InvalidField(format!(
             "unterminated option block in `{spec}` (expected `references{{to_table=users}}`)"
         )));
     };
@@ -190,12 +190,12 @@ fn split_reference_options(spec: &str) -> Result<(&str, Option<String>)> {
         .strip_prefix("to_table=")
         .or_else(|| opts.strip_prefix("to_table:"))
     else {
-        return Err(Error::Message(format!(
+        return Err(Error::InvalidField(format!(
             "unknown reference option `{opts}`; the only one is `to_table=<table>`"
         )));
     };
     if table.is_empty() {
-        return Err(Error::Message(
+        return Err(Error::InvalidField(
             "`to_table` needs a table name, e.g. `author:references{to_table=users}`".to_string(),
         ));
     }
@@ -223,7 +223,7 @@ fn parse_morph(name: &str, spec: &str) -> Result<Option<Column>> {
                 .map(|t| t.trim().to_singular().to_upper_camel_case())
                 .collect();
             if list.iter().any(String::is_empty) {
-                return Err(Error::Message(format!(
+                return Err(Error::InvalidField(format!(
                     "`{name}:morph{{..}}` needs model names, e.g. `{name}:morph{{Post,Article}}`"
                 )));
             }
@@ -232,7 +232,7 @@ fn parse_morph(name: &str, spec: &str) -> Result<Option<Column>> {
         _ => return Ok(None),
     };
     if head.ends_with('?') {
-        return Err(Error::Message(format!(
+        return Err(Error::InvalidField(format!(
             "`{name}:{head}{{..}}`: a polymorphic reference is NOT NULL (both `{name}_type` and `{name}_id`)"
         )));
     }
@@ -292,7 +292,7 @@ fn rails_spelling(spec: &str) -> (String, bool, bool) {
 ///
 /// # Errors
 ///
-/// Returns [`Error::Message`] when `spec` is not a column the generator can
+/// Returns [`Error::InvalidField`] when `spec` is not a column the generator can
 /// build: an unknown type name, or a parametrized type whose arguments are
 /// missing, malformed, or out of range (`decimal_len` without its precision
 /// and scale, `enum` without variants, a length that is not a number).
@@ -313,7 +313,7 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
     // rest of the grammar sees a plain `references[?][:fk]`.
     let (spec, to_table) = split_reference_options(spec)?;
     if to_table.is_some() && !spec.starts_with("references") {
-        return Err(Error::Message(format!(
+        return Err(Error::InvalidField(format!(
             "`{{to_table=..}}` only applies to `references` columns, got `{name}:{spec}`"
         )));
     }
@@ -363,7 +363,7 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
     let kind = match parts.as_slice() {
         ["array", rest @ ..] => {
             let [inner_name] = rest else {
-                return Err(Error::Message(format!(
+                return Err(Error::InvalidField(format!(
                     "type `array` requires exactly 1 parameter (`array:inner`), got {} (`{base}`)",
                     rest.len()
                 )));
@@ -372,14 +372,14 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
         }
         ["enum", rest @ ..] => {
             let [values] = rest else {
-                return Err(Error::Message(format!(
+                return Err(Error::InvalidField(format!(
                     "type `enum` requires exactly 1 parameter (`enum:a,b,c`), got {} (`{base}`)",
                     rest.len()
                 )));
             };
             let values: Vec<String> = values.split(',').map(str::trim).map(String::from).collect();
             if values.iter().any(String::is_empty) {
-                return Err(Error::Message(format!(
+                return Err(Error::InvalidField(format!(
                     "type `enum` requires at least one non-empty, comma-separated value \
                      (`enum:a,b,c`), got `{base}`"
                 )));
@@ -388,49 +388,49 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
         }
         ["decimal_len", rest @ ..] => {
             let [p, s] = rest else {
-                return Err(Error::Message(format!(
+                return Err(Error::InvalidField(format!(
                     "type `decimal_len` requires exactly 2 parameters (`decimal_len:precision:scale`), \
                      got {} (`{base}`)",
                     rest.len()
                 )));
             };
             let precision = p.parse::<u32>().map_err(|_| {
-                Error::Message(format!("decimal_len: precision `{p}` is not a valid u32"))
+                Error::InvalidField(format!("decimal_len: precision `{p}` is not a valid u32"))
             })?;
             let scale = s.parse::<u32>().map_err(|_| {
-                Error::Message(format!("decimal_len: scale `{s}` is not a valid u32"))
+                Error::InvalidField(format!("decimal_len: scale `{s}` is not a valid u32"))
             })?;
             ColumnKind::Scalar(ScalarType::DecimalLen { precision, scale })
         }
         ["var_binary", rest @ ..] => {
             let [n] = rest else {
-                return Err(Error::Message(format!(
+                return Err(Error::InvalidField(format!(
                     "type `var_binary` requires exactly 1 parameter (`var_binary:len`), got {} \
                      (`{base}`)",
                     rest.len()
                 )));
             };
-            let len = n
-                .parse::<u32>()
-                .map_err(|_| Error::Message(format!("var_binary: len `{n}` is not a valid u32")))?;
+            let len = n.parse::<u32>().map_err(|_| {
+                Error::InvalidField(format!("var_binary: len `{n}` is not a valid u32"))
+            })?;
             ColumnKind::Scalar(ScalarType::VarBinary { len })
         }
         ["binary_len", rest @ ..] => {
             let [n] = rest else {
-                return Err(Error::Message(format!(
+                return Err(Error::InvalidField(format!(
                     "type `binary_len` requires exactly 1 parameter (`binary_len:len`), got {} \
                      (`{base}`)",
                     rest.len()
                 )));
             };
-            let len = n
-                .parse::<u32>()
-                .map_err(|_| Error::Message(format!("binary_len: len `{n}` is not a valid u32")))?;
+            let len = n.parse::<u32>().map_err(|_| {
+                Error::InvalidField(format!("binary_len: len `{n}` is not a valid u32"))
+            })?;
             ColumnKind::Scalar(ScalarType::BinaryLen { len })
         }
         [basename] => ColumnKind::Scalar(scalar_from_base_name(basename)?),
         other => {
-            return Err(Error::Message(format!(
+            return Err(Error::InvalidField(format!(
                 "unknown column type: `{}`",
                 other.join(":")
             )));
@@ -447,19 +447,19 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
     if unique {
         match &kind {
             ColumnKind::Scalar(ScalarType::Bool) => {
-                return Err(Error::Message(
+                return Err(Error::InvalidField(
                     "type `bool` cannot be unique (`^`): no unique boolean column type exists"
                         .to_string(),
                 ));
             }
             ColumnKind::Scalar(ScalarType::DateTimeTz) => {
-                return Err(Error::Message(
+                return Err(Error::InvalidField(
                     "type `tstz` cannot be unique (`^`): no unique timestamptz column type exists"
                         .to_string(),
                 ));
             }
             ColumnKind::Scalar(ScalarType::Json) => {
-                return Err(Error::Message(
+                return Err(Error::InvalidField(
                     "type `json` cannot be unique (`^`): Postgres has no btree operator class \
                      for `json`. Use `jsonb` for a unique JSON column."
                         .to_string(),
@@ -501,7 +501,7 @@ pub fn parse_column(name: &str, spec: &str) -> Result<Column> {
 /// `ScalarType::Unsigned` variant is not reachable from this name.
 ///
 /// # Errors
-/// Returns `Error::Message` when `name` is not a recognized base type.
+/// Returns `Error::InvalidField` when `name` is not a recognized base type.
 fn scalar_from_base_name(name: &str) -> Result<ScalarType> {
     match name {
         "string" => Ok(ScalarType::String),
@@ -524,7 +524,7 @@ fn scalar_from_base_name(name: &str) -> Result<ScalarType> {
         "unsigned" | "big_unsigned" => Ok(ScalarType::BigUnsigned),
         "int" | "integer" => Ok(ScalarType::Int),
         "big_int" | "bigint" => Ok(ScalarType::BigInt),
-        other => Err(Error::Message(format!(
+        other => Err(Error::InvalidField(format!(
             "type: `{other}` not found. try any of: string,text,uuid,bool,date,time,date_time,\
              tstz,json,jsonb,blob,money,decimal,float,double,small_int,small_unsigned,unsigned,\
              big_unsigned,int,big_int,enum:..,decimal_len:..,var_binary:..,binary_len:..,array:..,\
@@ -539,7 +539,7 @@ fn scalar_from_base_name(name: &str) -> Result<ScalarType> {
 /// (`string`/`int`/`big_int`/`float`/`double`/`bool`).
 ///
 /// # Errors
-/// Returns `Error::Message` when `name` is not one of the six supported
+/// Returns `Error::InvalidField` when `name` is not one of the six supported
 /// array element types.
 fn array_inner_from_name(name: &str) -> Result<ScalarType> {
     match name {
@@ -549,7 +549,7 @@ fn array_inner_from_name(name: &str) -> Result<ScalarType> {
         "float" => Ok(ScalarType::Float),
         "double" => Ok(ScalarType::Double),
         "bool" | "boolean" => Ok(ScalarType::Bool),
-        other => Err(Error::Message(format!(
+        other => Err(Error::InvalidField(format!(
             "type `array:{other}` is not supported. array elements must be one of: string,int,\
              big_int,float,double,bool"
         ))),

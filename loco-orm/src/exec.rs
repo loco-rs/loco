@@ -2054,6 +2054,40 @@ where
         .await
 }
 
+tokio::task_local! {
+    static DEFAULT_LEVEL: Isolation;
+}
+
+/// The level [`with_transaction_isolation_level`] set here (Rails
+/// `ActiveRecord.default_transaction_isolation_level`).
+#[must_use]
+pub fn default_transaction_isolation_level() -> Option<Isolation> {
+    DEFAULT_LEVEL.try_with(|level| *level).ok()
+}
+
+/// Run `f` with `level` as the isolation level of every transaction begun in it, on any pool, also
+/// of the one around a single write (Rails `ActiveRecord.with_transaction_isolation_level`). A
+/// transaction that names a level of its own keeps it. For one pool there is
+/// [`Db::with_default_isolation`]. A task spawned in `f` does not have the level, and a held
+/// [`Connection`] begins its transactions without one.
+///
+/// ```no_run
+/// # async fn run(db: loco_orm::Db) -> loco_orm::Result<()> {
+/// use loco_orm::{with_transaction_isolation_level, Isolation};
+///
+/// with_transaction_isolation_level(Isolation::RepeatableRead, async {
+///     db.transaction(async |_tx| Ok(())).await // BEGIN ISOLATION LEVEL REPEATABLE READ
+/// })
+/// .await
+/// # }
+/// ```
+///
+/// In a transaction that was open before, a write or a nested block in `f` is
+/// [`Error::TransactionIsolation`]. So is every transaction and write on SQLite.
+pub async fn with_transaction_isolation_level<F: Future>(level: Isolation, f: F) -> F::Output {
+    DEFAULT_LEVEL.scope(level, f).await
+}
+
 /// `db.transaction(..)` inside a transaction block open on the same database: `f` joins that
 /// block, as Rails' nested `transaction` does, or runs in a savepoint of it when the block is
 /// not joinable (`TxOptions::joinable(false)`, a test's fixture transaction). Either way no
@@ -2070,7 +2104,7 @@ where
         TxRef::Tx(t) => (Arc::clone(&t.core), t.block.clone(), t.is_joinable()),
         TxRef::Savepoint(s) => (
             Arc::clone(&s.core),
-            Some((Arc::clone(&s.rollback_only), s.depth, Arc::clone(&s.uuid))),
+            Some((Arc::clone(&s.state), s.depth, Arc::clone(&s.uuid))),
             s.is_joinable(),
         ),
     };
@@ -2525,12 +2559,7 @@ impl Db {
                 if std::path::Path::new(path).exists() {
                     return Ok(false);
                 }
-                if let Some(parent) = std::path::Path::new(path).parent()
-                    && !parent.as_os_str().is_empty()
-                {
-                    std::fs::create_dir_all(parent)
-                        .map_err(|e| Error::Configuration(e.to_string()))?;
-                }
+                // Connecting creates the folder too.
                 let db = Self::connect(url).await?;
                 db.close().await;
                 Ok(true)
@@ -2601,7 +2630,12 @@ impl Db {
                     match std::fs::remove_file(format!("{path}{suffix}")) {
                         Ok(()) => existed |= suffix.is_empty(),
                         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                        Err(e) => return Err(Error::Configuration(e.to_string())),
+                        Err(e) => {
+                            return Err(Error::DatabaseFile {
+                                path: path.to_owned(),
+                                message: format!("it cannot be removed: {e}"),
+                            });
+                        }
                     }
                 }
                 Ok(existed)
@@ -3226,9 +3260,11 @@ impl Db {
 
     /// The isolation level this handle gives a transaction that names none (Rails
     /// `pool_transaction_isolation_level`).
+    ///
+    /// Inside [`with_transaction_isolation_level`] it is that level, on every pool.
     #[must_use]
-    pub const fn default_isolation(&self) -> Option<Isolation> {
-        self.default_isolation
+    pub fn default_isolation(&self) -> Option<Isolation> {
+        default_transaction_isolation_level().or(self.default_isolation)
     }
 
     /// A handle to the same pool whose transactions use `level` unless they name one (Rails
@@ -3357,9 +3393,10 @@ impl Db {
         // `begin` and `begin_with` hand out a guard; the others run a block, and say `lazy`.
         let guard = !lazy;
         let lazy = lazy && !inner.eager_transactions.load(Ordering::Relaxed);
+        let default_isolation = self.default_isolation();
         let mut plan = options.plan(
             inner.dialect,
-            self.default_isolation,
+            default_isolation,
             lazy,
             inner.shared_cache,
             inner.read_uncommitted,
@@ -3378,6 +3415,7 @@ impl Db {
             (pool.begin_pending().await?, None)
         };
         let eager = !plan.lazy;
+        let plan_isolation = plan.isolation;
         let tx = Transaction {
             core: Arc::new(TxCore {
                 tx: Mutex::new(tx),
@@ -3395,6 +3433,8 @@ impl Db {
                 later_seq: AtomicU64::new(0),
                 fixture: AtomicBool::new(false),
                 joinable: options.is_joinable(),
+                isolation: StdMutex::new(plan_isolation),
+                default_isolation,
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
                 invalidated: AtomicBool::new(false),
@@ -3839,7 +3879,7 @@ impl Executor for Db {
                 return pin.fetch(statement).await;
             }
             let pool = self.pool_id(Role::Writing);
-            if self.default_isolation.is_some() && writes(&statement.sql) {
+            if self.default_isolation().is_some() && writes(&statement.sql) {
                 // A handle with a default isolation level runs a write in a transaction at
                 // that level, as Rails wraps `create!` (and so `with_transaction_isolation_level`
                 // reaches implicit transactions).
@@ -3896,7 +3936,7 @@ impl Executor for Db {
                 return Ok(pin.fetch(statement).await?.into_iter().next());
             }
             let pool = self.pool_id(Role::Writing);
-            if self.default_isolation.is_some() {
+            if self.default_isolation().is_some() {
                 // Boxed so this rare path does not size every read.
                 return Ok(Box::pin(self.__fetch(statement)).await?.into_iter().next());
             }
@@ -3920,7 +3960,7 @@ impl Executor for Db {
                 return pin.execute(statement).await;
             }
             let pool = self.pool_id(Role::Writing);
-            if self.default_isolation.is_some() && writes(&statement.sql) {
+            if self.default_isolation().is_some() && writes(&statement.sql) {
                 // Boxed, as in `__fetch`.
                 return Box::pin(async move {
                     let tx = self.begin_planned(&TxOptions::new(), false).await?;
@@ -3953,7 +3993,7 @@ impl Executor for Db {
             if let Some(pin) = &self.pin {
                 return Ok(RowCursor::buffered(pin.fetch(statement).await?));
             }
-            if self.default_isolation.is_some() && writes(&statement.sql) {
+            if self.default_isolation().is_some() && writes(&statement.sql) {
                 return Ok(RowCursor::buffered(self.__fetch(statement).await?));
             }
             self.inner.hooks.report(&statement.reports)?;
@@ -5015,6 +5055,10 @@ pub(crate) struct TxCore {
     fixture: AtomicBool,
     /// `TxOptions::joinable`, for the transaction itself.
     joinable: bool,
+    /// The level it was begun with, or the one the first block of a test's transaction named.
+    isolation: StdMutex<Option<Isolation>>,
+    /// The default level in force where it was begun: what a write in it may still find.
+    default_isolation: Option<Isolation>,
     counter: AtomicU64,
     rollback_only: AtomicBool,
     /// A transaction-rollback error (deadlock, serialization failure) ended a statement on PostgreSQL: the
@@ -5043,10 +5087,47 @@ pub(crate) struct TxCore {
     uuid: std::sync::OnceLock<String>,
 }
 
+/// What every handle on one savepoint shares, and a [`Within`] of a write made in it keeps.
+#[derive(Debug, Default)]
+pub(crate) struct BlockState {
+    /// `set_rollback_only` was called on it.
+    rollback_only: AtomicBool,
+    /// It was rolled back.
+    undone: AtomicBool,
+}
+
+/// The transaction and the savepoints open around a write: rolling back any of them undoes it.
+#[derive(Clone, Debug)]
+pub(crate) struct Within {
+    transaction: Option<TransactionHandle>,
+    savepoints: Vec<Arc<BlockState>>,
+}
+
+impl Within {
+    pub(crate) const fn none() -> Self {
+        Self {
+            transaction: None,
+            savepoints: Vec::new(),
+        }
+    }
+
+    /// What is open on `db` now.
+    pub(crate) fn of<E: Executor>(db: &E) -> Self {
+        db.__tx_ref()
+            .map_or_else(Self::none, |at| at.core().within())
+    }
+
+    pub(crate) fn undone(&self) -> bool {
+        (self.transaction.as_ref()).is_some_and(|t| t.state() == TransactionState::RolledBack)
+            || (self.savepoints.iter()).any(|sp| sp.undone.load(Ordering::Relaxed))
+    }
+}
+
 /// A nested block of a transaction (`Savepoint`), as far as the real SQL goes.
 #[derive(Debug)]
 struct Block {
     name: String,
+    state: Arc<BlockState>,
     /// Opened while its parent had written nothing: it sends no `SAVEPOINT`; if it rolls
     /// back after the parent began, the parent restarts instead (Rails
     /// `RestartParentTransaction`).
@@ -5536,7 +5617,7 @@ impl TxCore {
         if let Some(guard) = self.guard.get() {
             Box::pin(guard.before(&mut tx, &statement)).await?;
         }
-        self.note_write(&statement.sql);
+        self.note_write(&statement.sql)?;
         self.events.statement(&statement.sql);
         self.open
             .hooks
@@ -5579,7 +5660,7 @@ impl TxCore {
         if !ours && let Some(guard) = self.guard.get() {
             Box::pin(guard.before(&mut tx, &statement)).await?;
         }
-        self.note_write(&statement.sql);
+        self.note_write(&statement.sql)?;
         self.events.statement(&statement.sql);
         self.open
             .hooks
@@ -5671,10 +5752,12 @@ impl TxCore {
         once(self.materialize(&mut tx)).await
     }
 
-    fn note_write(&self, sql: &str) {
+    fn note_write(&self, sql: &str) -> Result<()> {
         if writes(sql) {
+            self.same_default()?;
             lock(&self.blocks).dirty_top();
         }
+        Ok(())
     }
 
     /// Open a block. A guard (`explicit`) sends its `SAVEPOINT` at once; a block closure
@@ -5687,11 +5770,13 @@ impl TxCore {
         depth: u32,
         joinable: bool,
     ) -> Result<Savepoint<'static>> {
+        let state = Arc::<BlockState>::default();
         {
             let mut blocks = lock(&self.blocks);
             let parent_dirty = blocks.stack.last().map_or(blocks.root_dirty, |b| b.dirty);
             blocks.stack.push(Block {
                 name: name.clone(),
+                state: Arc::clone(&state),
                 restart: opens == Opens::OrRestarts
                     && !parent_dirty
                     && self.open.under.is_none()
@@ -5714,7 +5799,7 @@ impl TxCore {
             destroyed_mark: lock(&self.destroyed).len(),
             depth,
             joinable,
-            rollback_only: Arc::new(AtomicBool::new(false)),
+            state,
             uuid: Arc::default(),
             kept: None,
         };
@@ -5786,10 +5871,26 @@ impl TxCore {
         }
     }
 
+    /// The transaction with the savepoints open in it.
+    fn within(&self) -> Within {
+        Within {
+            transaction: Some(TransactionHandle(Arc::clone(&self.state))),
+            savepoints: (lock(&self.blocks).stack.iter())
+                .map(|block| Arc::clone(&block.state))
+                .collect(),
+        }
+    }
+
     /// Take block `name` off the stack; the parent learns of its writes when it committed.
     fn close_block(&self, name: &str, committed: bool) -> Option<Block> {
         let mut blocks = lock(&self.blocks);
         let at = blocks.stack.iter().rposition(|b| b.name == name)?;
+        if !committed {
+            // What was opened inside it goes with it.
+            for block in &blocks.stack[at..] {
+                block.state.undone.store(true, Ordering::Relaxed);
+            }
+        }
         let mine = blocks.stack.remove(at);
         blocks.stack.truncate(at);
         if committed && mine.dirty {
@@ -5825,6 +5926,7 @@ impl TxCore {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
+        self.same_default()?;
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
         let savepoint = self
             .open_block(format!("loco_sp_{n}"), Opens::OrRestarts, depth, joinable)
@@ -5834,10 +5936,46 @@ impl TxCore {
         out
     }
 
+    /// The level statements in it see (Rails `current_transaction.isolation`).
+    fn isolation(&self) -> Option<Isolation> {
+        *lock(&self.isolation)
+    }
+
+    /// Whether the app waits for its commit: not for that of a test's fixture transaction or of
+    /// one that is not joinable.
+    fn waited_for(&self) -> bool {
+        self.joinable && !self.fixture.load(Ordering::Relaxed)
+    }
+
+    /// Rails refuses a write or a block under a default level that is not the one the open
+    /// transaction was begun under. A test's transaction is open around everything, so it has no say.
+    fn same_default(&self) -> Result<()> {
+        match default_transaction_isolation_level() {
+            Some(level)
+                if Some(level) != self.default_isolation
+                    && !self.fixture.load(Ordering::Relaxed) =>
+            {
+                Err(Error::TransactionIsolation(
+                    "cannot set default isolation level while transaction is open",
+                ))
+            }
+            _ => Ok(()),
+        }
+    }
+
     pub(crate) fn check_nested(&self, options: &TxOptions) -> Result<()> {
+        self.same_default()?;
         if let Some(level) = options.requested_isolation()
-            && Some(level) != self.plan.isolation
+            && Some(level) != self.isolation()
         {
+            // Rails: a block straight in the test's transaction has its level checked and noted.
+            if !self.waited_for() && lock(&self.blocks).stack.is_empty() {
+                let inner = &self.pool.inner;
+                let (cache, dirty) = (inner.shared_cache, inner.read_uncommitted);
+                options.plan(self.dialect, None, true, cache, dirty)?;
+                *lock(&self.isolation) = Some(level);
+                return Ok(());
+            }
             return Err(Error::TransactionIsolation(
                 "cannot set transaction isolation in a nested transaction",
             ));
@@ -5890,8 +6028,7 @@ impl TxCore {
     /// Whether a job queued now waits for a commit: always, except straight on a transaction
     /// that is not joinable or is a test's fixture, whose commit nobody waits for.
     fn defers_enqueues(&self) -> bool {
-        (self.joinable && !self.fixture.load(Ordering::Relaxed))
-            || !lock(&self.blocks).stack.is_empty()
+        self.waited_for() || !lock(&self.blocks).stack.is_empty()
     }
 
     /// The outermost block under a transaction whose commit nobody waits for ends well: the
@@ -5948,8 +6085,8 @@ pub struct Transaction<'a> {
     pub(crate) core: Arc<TxCore>,
     _db: PhantomData<&'a Db>,
     /// A nested `db.transaction(..)` block joined into an open savepoint: that savepoint's
-    /// rollback flag, depth and UUID (`None` for the transaction itself).
-    block: Option<(Arc<AtomicBool>, u32, Arc<std::sync::OnceLock<String>>)>,
+    /// state, depth and UUID (`None` for the transaction itself).
+    block: Option<(Arc<BlockState>, u32, Arc<std::sync::OnceLock<String>>)>,
     /// A [`Db::begin`] guard's entry in the scope it was opened in, gone when the guard is.
     note: Option<begun::Note>,
 }
@@ -5988,11 +6125,7 @@ impl Transaction<'_> {
         Transaction {
             core: Arc::clone(&sp.core),
             _db: PhantomData,
-            block: Some((
-                Arc::clone(&sp.rollback_only),
-                sp.depth,
-                Arc::clone(&sp.uuid),
-            )),
+            block: Some((Arc::clone(&sp.state), sp.depth, Arc::clone(&sp.uuid))),
             note: None,
         }
     }
@@ -6120,7 +6253,7 @@ impl Transaction<'_> {
     /// the pool's default, else `None` (Rails `current_transaction.isolation`).
     #[must_use]
     pub fn isolation(&self) -> Option<Isolation> {
-        self.core.plan.isolation
+        self.core.isolation()
     }
 
     /// Send the `BEGIN` now if it has not gone out (Rails `materialize_transactions`), and
@@ -6161,7 +6294,7 @@ impl Transaction<'_> {
     /// Make the transaction block roll back while still returning its `Ok` value.
     pub fn set_rollback_only(&self) {
         match &self.block {
-            Some((rollback_only, ..)) => rollback_only.store(true, Ordering::Relaxed),
+            Some((state, ..)) => state.rollback_only.store(true, Ordering::Relaxed),
             None => self.core.rollback_only.store(true, Ordering::Relaxed),
         }
     }
@@ -6300,7 +6433,7 @@ impl Transaction<'_> {
     /// Commit, or roll back when `set_rollback_only` was called.
     pub(crate) async fn finish(self) -> Result<()> {
         let rollback_only = match &self.block {
-            Some((rollback_only, ..)) => rollback_only,
+            Some((state, ..)) => &state.rollback_only,
             None => &self.core.rollback_only,
         };
         if rollback_only.load(Ordering::Relaxed) {
@@ -6463,7 +6596,7 @@ pub struct Savepoint<'a> {
     /// Rails `joinable?`: false for a block opened with `TxOptions::joinable(false)`.
     joinable: bool,
     /// Shared with this savepoint's views, so `set_rollback_only` on one reaches the block.
-    rollback_only: Arc<AtomicBool>,
+    state: Arc<BlockState>,
     kept: Option<Arc<Kept>>,
 }
 
@@ -6496,7 +6629,7 @@ impl Savepoint<'_> {
             destroyed_mark: self.destroyed_mark,
             depth: self.depth,
             joinable: self.joinable,
-            rollback_only: Arc::clone(&self.rollback_only),
+            state: Arc::clone(&self.state),
             kept: self.kept.clone(),
         }
     }
@@ -6555,7 +6688,7 @@ impl Savepoint<'_> {
     /// its own).
     #[must_use]
     pub fn isolation(&self) -> Option<Isolation> {
-        self.core.plan.isolation
+        self.core.isolation()
     }
 
     /// A nested block with options, see [`Transaction::transaction_with`].
@@ -6585,7 +6718,7 @@ impl Savepoint<'_> {
 
     /// Make the savepoint block roll back while still returning its `Ok` value.
     pub fn set_rollback_only(&self) {
-        self.rollback_only.store(true, Ordering::Relaxed);
+        self.state.rollback_only.store(true, Ordering::Relaxed);
     }
 
     /// Run `f` in a nested savepoint: `Ok` releases it, `Err` rolls back to it.
@@ -6621,7 +6754,7 @@ impl Savepoint<'_> {
     /// fails or is cancelled part way leaves it unknown whether the release reached
     /// the database, so the whole transaction is then marked rollback-only.
     pub async fn commit(mut self) -> Result<()> {
-        if self.rollback_only.load(Ordering::Relaxed) {
+        if self.state.rollback_only.load(Ordering::Relaxed) {
             self.rollback().await?;
             return Err(Error::RolledBack);
         }
@@ -6681,11 +6814,17 @@ pub trait QueuesCommit {
     /// Run `f` after the work of this block is committed (dropped on a rollback).
     #[doc(hidden)]
     fn queue_after_commit(&self, f: Box<dyn FnOnce() + Send + 'static>);
+    /// Whether the server has already ended it ([`Transaction::is_invalidated`]).
+    #[doc(hidden)]
+    fn invalidated(&self) -> bool;
 }
 
 impl QueuesCommit for Transaction<'_> {
     fn queue_after_commit(&self, f: Box<dyn FnOnce() + Send + 'static>) {
         self.after_commit(f);
+    }
+    fn invalidated(&self) -> bool {
+        self.core.invalidated.load(Ordering::Relaxed)
     }
 }
 
@@ -6693,14 +6832,19 @@ impl QueuesCommit for Savepoint<'_> {
     fn queue_after_commit(&self, f: Box<dyn FnOnce() + Send + 'static>) {
         self.after_commit(f);
     }
+    fn invalidated(&self) -> bool {
+        self.core.invalidated.load(Ordering::Relaxed)
+    }
 }
 
 /// Run `f` once every one of `blocks` has committed (Rails `ActiveRecord.after_all_transactions_commit`,
 /// which waits for the open transactions of every connection). The blocks are named, as there is no
 /// ambient connection to ask: they may belong to different [`Db`]s. A rollback of any of them drops `f`.
+/// An invalidated transaction is not waited for; with none left, `f` runs at once.
 #[allow(clippy::significant_drop_in_scrutinee, reason = "guard spans the body")]
 pub fn after_all_commit<F: FnOnce() + Send + 'static>(blocks: &[&dyn QueuesCommit], f: F) {
     use std::sync::atomic::AtomicUsize;
+    let blocks: Vec<_> = blocks.iter().filter(|b| !b.invalidated()).collect();
     let waiting = std::sync::Arc::new((
         AtomicUsize::new(blocks.len()),
         std::sync::Mutex::new(Some(f)),
@@ -6871,7 +7015,7 @@ fn end_savepoint(savepoint: Savepoint<'_>, ok: bool) -> BoxFuture<'_> {
             savepoint.rollback().await.ok();
             return Ok(());
         }
-        if savepoint.rollback_only.load(Ordering::Relaxed) {
+        if savepoint.state.rollback_only.load(Ordering::Relaxed) {
             savepoint.rollback().await
         } else {
             savepoint.commit().await

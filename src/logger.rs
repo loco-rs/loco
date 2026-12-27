@@ -7,7 +7,7 @@ mod lines;
 
 use std::{
     fs::File,
-    io::{Stdout, Write as _},
+    io::{IsTerminal as _, Stdout, Write as _},
     sync::{Arc, Once, OnceLock},
 };
 
@@ -266,9 +266,11 @@ pub(crate) fn init_for_console(hooks: AnyApp, config: &config::Logger) -> Result
     init_of(hooks, &config)
 }
 
-/// Whether the console lines are coloured: unless `NO_COLOR` is set.
-fn colour() -> bool {
-    std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
+/// Whether the lines for a stream are coloured: on a terminal that shows
+/// colours, unless `NO_COLOR` is set.
+fn colour(terminal: bool) -> bool {
+    let set = |name| std::env::var_os(name).unwrap_or_default();
+    terminal && set("NO_COLOR").is_empty() && set("TERM") != "dumb"
 }
 
 // The body lives outside the generic so each app does not compile its own
@@ -314,12 +316,16 @@ fn outputs(app_name: &str, config: &config::Logger, extra: Extra) -> Result<Opti
     if config.enable {
         // Under `--json` stdout holds the one JSON object: logs go to stderr.
         let console_layer = if crate::say::json_mode() {
-            init_layer(std::io::stderr, &config.format, colour())
+            init_layer(
+                std::io::stderr,
+                &config.format,
+                colour(std::io::stderr().is_terminal()),
+            )
         } else {
             init_layer(
                 lines::Shared(Arc::clone(console())),
                 &config.format,
-                colour(),
+                colour(std::io::stdout().is_terminal()),
             )
         };
         layers.push(console_layer);

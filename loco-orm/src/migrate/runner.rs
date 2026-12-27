@@ -276,12 +276,18 @@ pub struct Migrator<'a> {
     validate_timestamps: bool,
     /// The environment this run writes to the internal metadata; none, none written.
     environment: Option<String>,
+    /// Stored environments that a run of another one leaves as they are, and whether such a run
+    /// may still run migrations.
+    kept: (Vec<String>, bool),
     metadata: super::InternalMetadata,
     /// The ledger table (`schema_migrations`), with the table-name affixes around it.
     ledger: String,
     /// The two names came with the `Db`, affixes included.
     ledger_given: bool,
     metadata_given: bool,
+    /// With [`for_one_command`](Self::for_one_command), whether `seaql_migrations` was looked for
+    /// and is not there.
+    no_old_ledger: Option<Arc<std::sync::atomic::AtomicBool>>,
 }
 
 impl std::fmt::Debug for Migrator<'_> {
@@ -334,6 +340,8 @@ struct Session {
     lock_id: i64,
     /// What stops a statement left running by a dropped run.
     cancel: Option<i64>,
+    /// The migrator's.
+    no_old_ledger: Option<Arc<std::sync::atomic::AtomicBool>>,
 }
 
 impl Drop for Session {
@@ -806,11 +814,21 @@ impl<'a> Migrator<'a> {
             timestamped: true,
             validate_timestamps: true,
             environment: own.environment().cloned(),
+            kept: (Vec::new(), true),
             metadata: db.internal_metadata(),
             ledger: db.ledger_table_name().to_owned(),
             ledger_given: own.configured_ledger().is_some(),
             metadata_given: own.configured_metadata().is_some(),
+            no_old_ledger: None,
         }
+    }
+
+    /// For a migrator that lives as long as one command: once it has seen that Loco 1.x never
+    /// migrated the database (there is no `seaql_migrations`), it does not look again.
+    #[must_use]
+    pub fn for_one_command(mut self) -> Self {
+        self.no_old_ledger = Some(Arc::default());
+        self
     }
 
     /// Rails' `ActiveRecord.timestamped_migrations = false`: versions are plain numbers, so
@@ -887,6 +905,15 @@ impl<'a> Migrator<'a> {
     #[must_use]
     pub fn environment(mut self, name: &str) -> Self {
         self.environment = Some(name.to_owned());
+        self
+    }
+
+    /// A database stored as one of `names` stays so when this run is of another environment. With
+    /// `run` off, such a run ends with an error before its first migration.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __keep_environments(mut self, names: &[&str], run: bool) -> Self {
+        self.kept = (names.iter().map(|name| (*name).to_owned()).collect(), run);
         self
     }
 
@@ -1044,6 +1071,7 @@ impl<'a> Migrator<'a> {
             released: false,
             lock_id: 0,
             cancel,
+            no_old_ledger: self.no_old_ledger.clone(),
         })
     }
 
@@ -1520,10 +1548,12 @@ impl<'a> Migrator<'a> {
             timestamped: false,
             validate_timestamps: false,
             environment: self.environment.clone(),
+            kept: self.kept.clone(),
             metadata: self.metadata.clone(),
             ledger: self.ledger.clone(),
             ledger_given: self.ledger_given,
             metadata_given: self.metadata_given,
+            no_old_ledger: self.no_old_ledger.clone(),
         })
     }
 
@@ -1708,16 +1738,28 @@ impl<'a> Migrator<'a> {
         Ok(out)
     }
 
-    /// Store the environment before anything runs (it stays when a migration fails).
-    async fn record_environment(&self, s: &Session) -> Result<()> {
-        match &self.environment {
-            Some(environment) => self.metadata.record_environment(&s.conn, environment).await,
-            None => Ok(()),
-        }
+    /// Store the environment before anything runs (it stays when a migration fails). The error is
+    /// for a migration that would run in a database it may not change.
+    async fn record_environment(&self, s: &Session) -> Result<Option<Error>> {
+        let Some(environment) = &self.environment else {
+            return Ok(None);
+        };
+        let (kept, run) = &self.kept;
+        let stored = self
+            .metadata
+            .record_environment(&s.conn, environment, kept)
+            .await?;
+        Ok(stored.filter(|_| !run).map(|stored| {
+            Error::Configuration(format!(
+                "the database is marked `{stored}` in `{}`, and this is the `{environment}` \
+                 environment: no migration was run",
+                self.metadata.name()
+            ))
+        }))
     }
 
     async fn up_in(&self, s: &Session, target: i64, only: Option<&[i64]>) -> Result<Vec<Applied>> {
-        self.record_environment(s).await?;
+        let mut refused = self.record_environment(s).await?;
         let entries = self.entries()?;
         let rows = s.rows().await?;
         if only.is_none() {
@@ -1731,6 +1773,9 @@ impl<'a> Migrator<'a> {
                 || only.is_some_and(|v| !v.contains(&entry.version))
             {
                 continue;
+            }
+            if let Some(refused) = refused.take() {
+                return Err(refused);
             }
             if let Some(applied) = self.run_entry(s, entry, Direction::Up).await? {
                 out.push(applied);
@@ -1746,7 +1791,7 @@ impl<'a> Migrator<'a> {
         target: i64,
         only: Option<&[i64]>,
     ) -> Result<Vec<Applied>> {
-        self.record_environment(s).await?;
+        let mut refused = self.record_environment(s).await?;
         let entries = self.entries()?;
         let rows = s.rows().await?;
         dirty_error(&rows)?;
@@ -1766,6 +1811,9 @@ impl<'a> Migrator<'a> {
                     "migration {version} is applied but not in the code; it cannot be reverted"
                 )));
             };
+            if let Some(refused) = refused.take() {
+                return Err(refused);
+            }
             if let Some(applied) = self.run_entry(s, entry, Direction::Down).await? {
                 out.push(applied);
             }

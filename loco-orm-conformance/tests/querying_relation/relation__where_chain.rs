@@ -231,7 +231,8 @@ mod r3 {
     use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
     use loco_orm_conformance::ar::ds::NamedExtension;
     use loco_orm_conformance::ar::ij::UnreadListing;
-    use loco_orm_conformance::oracle::check_held;
+    use loco_orm_conformance::oracle::{check_held, check_member, check_not_member};
+    use loco_orm_conformance::ser::record;
 
     use loco_orm_conformance::prelude::*;
 
@@ -246,16 +247,25 @@ mod r3 {
         };
     }
 
-    /// `assert_includes relation, record` / `assert_not_includes` (`relation.include?(record)`): the
-    /// trace holds the relation unloaded, so the answer is the assertion's.
+    /// `assert_includes relation, record` / `assert_not_includes` (`relation.include?(record)`): the record Rails recorded
+    /// is one of the rows, or none of them, and `contains` says the same.
     macro_rules! member {
         ($key:expr, $relation:expr, $id:expr, $tx:expr) => {
             let found = $relation.contains(Id::new($id)).on($tx).await.unwrap();
-            check_held($key, &["assert_includes"], found);
+            let rows = $relation.all().on($tx).await.unwrap();
+            let rows: Vec<_> = rows.iter().filter(|_| found).map(record).collect();
+            check_member($key, &rows);
         };
         ($key:expr, not $relation:expr, $id:expr, $tx:expr) => {
             let found = $relation.contains(Id::new($id)).on($tx).await.unwrap();
-            check_held($key, &["refute_includes"], !found);
+            let mut rows = Vec::new();
+            for row in &$relation.all().on($tx).await.unwrap() {
+                rows.push(record(row));
+            }
+            if found {
+                panic!("the relation contains the record");
+            }
+            check_not_member($key, &rows);
         };
     }
     use loco_orm_conformance::fixtures::{comments, posts};

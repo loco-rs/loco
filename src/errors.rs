@@ -119,6 +119,20 @@ pub enum Error {
     #[error("needs confirmation: {0}")]
     NeedsConfirmation(String),
 
+    /// An argument that a command or task needs is missing or cannot be used.
+    /// The command line ends with status 2.
+    #[error("{0}")]
+    Argument(String),
+
+    /// There is no configuration file for the environment.
+    #[error("no configuration file for `{environment}` in `{}`", .folder.display())]
+    NoConfig {
+        /// The environment, e.g. `production`.
+        environment: String,
+        /// The folder looked in.
+        folder: std::path::PathBuf,
+    },
+
     #[error(transparent)]
     Scheduler(#[from] crate::scheduler::Error),
 
@@ -255,6 +269,20 @@ impl Error {
         crate::instrumentation::error_raised(std::panic::Location::caller());
         Self::Message(s.to_string())
     }
+    /// An error of a command that names its `code` and the next step.
+    #[track_caller]
+    pub(crate) fn coded(
+        code: &'static str,
+        message: impl Into<String>,
+        hint: impl Into<String>,
+    ) -> Self {
+        Self::wrap(Coded {
+            code,
+            message: message.into(),
+            hint: hint.into(),
+        })
+    }
+
     #[must_use]
     pub fn bt(self) -> Self {
         let backtrace = crate::backtrace::capture();
@@ -268,6 +296,23 @@ impl Error {
         }
     }
 }
+
+/// What [`Error::coded`] makes; the command line takes it apart again.
+#[derive(Debug)]
+#[cfg_attr(not(feature = "cli"), allow(dead_code))]
+pub(crate) struct Coded {
+    pub code: &'static str,
+    pub message: String,
+    pub hint: String,
+}
+
+impl std::fmt::Display for Coded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.message, self.hint)
+    }
+}
+
+impl std::error::Error for Coded {}
 
 /// An error with a message of your own on top of the one that caused it.
 /// Display shows the message; the cause stays reachable through `source()`.

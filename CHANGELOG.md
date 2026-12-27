@@ -137,6 +137,8 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `cargo loco routes` prints Rails' table and `cargo loco middleware` lists the layers outermost first, so scripts that read either need changing.
 - The `method_override` middleware is on by default: a form `POST` with a `_method` field is routed as that verb.
 - In production, commands that change something (`db`, `jobs`, `task <name>`, `runner`, `credentials edit`, `scheduler --config`) need `--write`, a non-empty `LOCO_ACTOR` and an audit file they can write: `log/audit.jsonl`, or the one `LOCO_AUDIT_LOG` names. A refused command exits with status 3, and so does a console that refused a line, also after `reload()`. Jobs the scheduler runs are recorded too, shell jobs included, and so are the migrations that `cargo loco start` applies.
+- **The same holds for a production database, whatever the environment is called.** `cargo loco -e development db rollback` with `DATABASE_URL` on production needs `--write` and `LOCO_ACTOR` and is recorded, and so do the other commands that change something; `console` is read-only there. The mark is `production` in `ar_internal_metadata`, which `db migrate` in production writes, now also in the queue's own database, and which a run in another environment no longer changes. `start` with `auto_migrate` in another environment stops instead of migrating such a database. A database from 1.x has no mark until its first `db migrate` in production; before that it is guarded only when `LOCO_ENV` says production. For a copy of production, run `DISABLE_DATABASE_ENVIRONMENT_CHECK=1 cargo loco db migrate` once.
+- In a read-only `eval` or `console`, the queue, cache, storage and database connections that the app makes with Loco's own functions refuse writes too, also in `Hooks::after_context`.
 - A job whose worker died is run again, by default, so a job may run twice; after 3 recoveries it is marked failed. A worker stops on `SIGTERM` and puts the jobs still running back in the queue.
 - `perform_later` and `deliver_later` inside `transaction(..)` reach the queue after the commit, and a rollback drops them.
 - `PgQueue`, `SqliteQueue`, `RunOpts` and the queue configs have new fields. After upgrading, run `cargo loco jobs requeue` once every old worker has stopped.
@@ -310,6 +312,11 @@ These work in 2.x and are removed in 3.0:
 
 ### Fixed
 
+- Every failure of `cargo loco` has a `code` of its own and a `hint` with the next step. Arguments that cannot be used, such as an unknown column type, a name that is not one of Rust, a task's missing argument or a port over 65535, end with status 2 instead of 1.
+- A SQLite database that cannot be created, opened or written is named, with the setting to correct. It was `unable to open database file` or `File exists (os error 17)`.
+- `cargo loco logs` takes `--limit`, and prints the newest 100 entries under `--json` when you give none; `more` says how many it left out, as `jobs list` does now.
+- Commands that ask no setting, such as `generate`, `routes`, `version` and `scheduler --list`, run when a variable of `config/<env>.yaml` is not set.
+- The console log has colours on a terminal only, not in a file or a pipe, nor with `TERM=dumb`.
 - `{:?}` of a section of the configuration (`ctx.config.database`, `queue`, `cache`, `mailer`, `auth`) hides its passwords and secrets, as `{:?}` of the whole does. So does that of a task's `Vars`, and of what OAuth sign-in keeps between its two requests.
 - `cargo loco task user:create .. password:-` reads the password from standard input: an argument is in the shell's history, and any user of the machine can list it. Your own tasks read a secret the same way with `vars.secret_arg("password")`.
 - Generators find the places they add code to by parsing the file: a signature over several lines, a body on one line, a missing marker comment or a missing `Hooks` method does not break the app or stop the generator. A generator that fails writes nothing.

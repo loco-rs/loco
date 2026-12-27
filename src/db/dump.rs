@@ -75,12 +75,16 @@ async fn nothing_is_left_out<M: Model>(db: &Db) -> Result<()> {
             continue;
         }
         if Rows::hold::<M>(db, name).await? {
-            return Err(Error::string(&format!(
-                "`{table}.{name}` has values, and `{model}` does not declare it, so the file would \
-                 lack them: add the field, or name it in `#[model(ignored_columns = [\"{name}\"])]`",
-                table = M::TABLE,
-                model = M::NAME,
-            )));
+            return Err(Error::coded(
+                "undeclared_column",
+                format!(
+                    "`{table}.{name}` has values, and `{model}` does not declare it, so the file \
+                     would lack them",
+                    table = M::TABLE,
+                    model = M::NAME,
+                ),
+                format!("add the field, or name it in `#[model(ignored_columns = [\"{name}\"])]`"),
+            ));
         }
     }
     Ok(())

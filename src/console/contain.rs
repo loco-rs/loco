@@ -2,8 +2,9 @@
 //! whose mail is captured and whose queue, storage and cache refuse writes.
 //!
 //! The database refuses writes by itself (`loco_orm::Db::pinned_protected`).
-//! This covers the rest of what a handler reaches through `ctx`. Code that
-//! goes around `ctx` (a connection of its own, a file, a process) is not
+//! This covers the rest of what a handler reaches through `ctx`, and with
+//! [`super::held`] the connections Loco opens for the app outside of it. Code
+//! that goes around Loco (a connection of its own, a file, a process) is not
 //! contained.
 
 use std::{
@@ -41,6 +42,8 @@ use crate::{
 #[derive(Clone)]
 pub(super) struct Refusals {
     log: Arc<Mutex<Vec<String>>>,
+    /// Databases besides the session's, which keep what they refused.
+    databases: Arc<Mutex<Vec<loco_orm::Db>>>,
     /// `the session is read-only`, how every message begins.
     because: &'static str,
 }
@@ -49,6 +52,7 @@ impl Refusals {
     pub(super) fn new(because: &'static str) -> Self {
         Self {
             log: Arc::default(),
+            databases: Arc::default(),
             because,
         }
     }
@@ -73,8 +77,22 @@ impl Refusals {
         Some(format!("{}: {what} not sent", self.because))
     }
 
+    /// Counts what `db` refuses too.
+    pub(super) fn watch(&self, db: loco_orm::Db) {
+        self.databases
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(db);
+    }
+
     pub(super) fn take(&self) -> Vec<String> {
-        std::mem::take(&mut *self.log.lock().unwrap_or_else(PoisonError::into_inner))
+        let mut all = std::mem::take(&mut *self.log.lock().unwrap_or_else(PoisonError::into_inner));
+        let databases = self
+            .databases
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        all.extend(databases.iter().flat_map(loco_orm::Db::take_refusals));
+        all
     }
 }
 
@@ -124,19 +142,30 @@ pub(super) fn contain(mut ctx: AppContext, refusals: &Refusals) -> AppContext {
     // Whatever the mode, a job goes to the queue below: run in this process it
     // would do its work here.
     ctx.config.workers.mode = WorkerMode::BackgroundQueue;
-    ctx.queue_provider = Some(Arc::new(Queue::from_provider(Arc::new(ReadOnlyQueue {
-        inner: ctx.queue_provider.take(),
-        refusals: refusals.clone(),
-        hold: false,
-    }))));
+    ctx.queue_provider = Some(Arc::new(read_only_queue(
+        ctx.queue_provider.take(),
+        refusals,
+    )));
     ctx.storage = Arc::new(read_only_storage(&ctx.storage, refusals));
-    ctx.cache = Arc::new(Cache::new(Box::new(ReadOnlyCache {
-        inner: Arc::clone(&ctx.cache),
-        refusals: refusals.clone(),
-    })));
+    ctx.cache = Arc::new(read_only_cache(Arc::clone(&ctx.cache), refusals));
     // Attachments find their storage through the database, not through `ctx`.
     crate::attachments::register(&ctx.db, Arc::new(crate::attachments::Service::of(&ctx)));
     ctx
+}
+
+pub(super) fn read_only_queue(inner: Option<Arc<Queue>>, refusals: &Refusals) -> Queue {
+    Queue::from_provider(Arc::new(ReadOnlyQueue {
+        inner,
+        refusals: refusals.clone(),
+        hold: false,
+    }))
+}
+
+pub(super) fn read_only_cache(inner: Arc<Cache>, refusals: &Refusals) -> Cache {
+    Cache::new(Box::new(ReadOnlyCache {
+        inner,
+        refusals: refusals.clone(),
+    }))
 }
 
 /// The jobs of a sandbox outside production. The queue has connections of its
@@ -299,7 +328,7 @@ impl QueueProvider for ReadOnlyQueue {
     }
 }
 
-fn read_only_storage(inner: &Arc<Storage>, refusals: &Refusals) -> Storage {
+pub(super) fn read_only_storage(inner: &Arc<Storage>, refusals: &Refusals) -> Storage {
     let stores: BTreeMap<String, Box<dyn StoreDriver>> = inner
         .stores
         .keys()

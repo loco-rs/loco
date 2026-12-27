@@ -131,7 +131,7 @@ Source: `enum Commands` in `src/cli.rs`.
 | `destroy` | `d` | `#[cfg(debug_assertions)]` | `<GENERATOR> [NAME]`, `-f/--force` | Undo what `generate` wrote. Stops at a file you edited unless `--force`. See [Undo a generator](/docs/reference/generators#undo-a-generator) |
 | `doctor` | — | — | `-c/--config`, `--wiring` | Validate/diagnose the app; `--config` instead dumps the resolved config + environment and skips checks, and `--wiring` instead looks for code that is never registered. Which checks apply follows from the environment: `--environment production` checks the production config |
 | `app update` | — | debug build | `--all`, `--fix`, `--pretend` | Compare the app's files with what `loco new` of this version writes, and apply what you accept |
-| `logs` | — | — | `--file <PATH>`, `--since <AGE>`, `--level <LEVEL>` | Show the development log, or another log of JSON lines (`--file -` is standard input) |
+| `logs` | — | — | `--file <PATH>`, `--since <AGE>`, `--level <LEVEL>`, `--limit <N>` | Show the development log, or another log of JSON lines (`--file -` is standard input). `--limit` keeps the newest entries: 100 when not given under `--json`, 0 for all |
 | `config show` | — | — | none | Print the merged configuration, with the defaults in force for `server.hosts` and the middlewares you left out. Secrets, and values under `settings` that came from an environment variable or a credential, print as `[secret]` |
 | `credentials edit`, `credentials show`, `credentials fetch <NAME>` | — | — | see `--help` | Encrypted credentials |
 | `console` (`c`), `eval`, `runner` | — | `console` and a database feature | see `--help` | A prompt over the models, one expression, or a Rust script |
@@ -150,11 +150,13 @@ The Rails spellings are accepted as well: `db:migrate` for `db migrate`, and so 
 
 `cargo loco dbconsole` starts `psql` or `sqlite3`, which has to be installed, with the address of `database.uri`. `psql` asks for the password; `--include-password` gives it the one of the config, in the environment and never on the command line. `--mode` and `--header` are for `sqlite3`.
 
-In production the prompt is read-only, like the console, unless you pass `--write` and set `LOCO_ACTOR`, which records it in the audit file. On PostgreSQL that is the setting `default_transaction_read_only`: it stops a mistake, not somebody who turns it off. A PgBouncer that ignores the startup parameter `options` drops it, so connect past one. `rails db` is not short for it: `cargo loco db` is the group of `db` commands.
+In production, and on a database of production whatever the environment is called, the prompt is read-only, like the console, unless you pass `--write` and set `LOCO_ACTOR`, which records it in the audit file. On PostgreSQL that is the setting `default_transaction_read_only`: it stops a mistake, not somebody who turns it off. A PgBouncer that ignores the startup parameter `options` drops it, so connect past one. `rails db` is not short for it: `cargo loco db` is the group of `db` commands.
 
-Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answer yes to every confirmation), `-e/--environment <ENV>` and `--write` (allow a command that writes to run in production).
+Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answer yes to every confirmation), `-e/--environment <ENV>` and `--write` (allow a command that writes to run in production, or on a database of production).
 
-Under `--json` stdout has the object and nothing else: progress, and what a task or a `runner` script prints, goes to stderr (on Unix). The exit status is 0 for success, 1 for a failure, 2 for wrong usage, 3 when the command needs a confirmation or refused a write, and 4 when what you named does not exist. A server that takes no connection is the error `database_unreachable`, `queue_unreachable` or `cache_unreachable`, with what to do in `hint`. `db seed`, `task` and `eval` on a database no migration has run on fail with `database_not_prepared`. `cargo loco help <command> --json` describes the command's arguments and its object.
+Under `--json` stdout has the object and nothing else: progress, and what a task or a `runner` script prints, goes to stderr (on Unix). The exit status is 0 for success, 1 for a failure, 2 for arguments that cannot be used (an unknown flag, a name or a column type a generator refuses, a file of the wrong kind), 3 when the command needs a confirmation or refused a write, and 4 when what you named does not exist. Every failure has a `code` of its own, a `message` and a `hint` with the next step. A server that takes no connection is the error `database_unreachable`, `queue_unreachable` or `cache_unreachable`, with what to do in `hint`. A SQLite file that cannot be created, opened or written is `database_file_unusable`, which names the path. `db seed`, `task` and `eval` on a database no migration has run on fail with `database_not_prepared`. A listing that leaves something out says so: `more` counts the entries that `logs`, the jobs that `jobs list` and the rows that `eval` left out (they print 100 when `--limit` is not given, and all with 0). `cargo loco help <command> --json` describes the command's arguments and its object.
+
+`generate` (but for `deployment`), `destroy`, `routes`, `describe`, `skills`, `version`, `doctor --wiring` and `scheduler --list` ask no setting, so they run when a variable of `config/<env>.yaml` is not set. A schedule in that file is read by itself.
 
 A command whose reader goes away (`cargo loco jobs list | head -1`) does its work to the end and keeps its exit status. A `println!` of your own task or `runner` script is where the command ends then, with status 141, as other Unix programs do.
 
@@ -186,7 +188,7 @@ A command whose reader goes away (`cargo loco jobs list | head -1`) does its wor
 
 `drop`, `reset`, `truncate`, `seed --reset` and `schema load` first read the environment the database was last migrated in, and refuse a production database, one of another environment, and one that has migrations but no environment (run `cargo loco db migrate` on it once). `DISABLE_DATABASE_ENVIRONMENT_CHECK=1` turns this off, as in Rails.
 
-In production, a command that writes needs `--write` and `LOCO_ACTOR`. [Run a write command in production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production) lists what each command changes.
+In production, a command that writes needs `--write` and `LOCO_ACTOR`. So does one that reaches a database marked as production, whatever `-e` says. [Run a write command in production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production) lists what each command changes.
 
 ### 2.3 `jobs` subcommands
 
@@ -276,7 +278,7 @@ Options:
       --json                       Print one JSON object on stdout instead of text
   -y, --yes                        Answer yes to every confirmation instead of prompting
   -e, --environment <ENVIRONMENT>  Specify the environment [default: development]
-      --write                      Allow a command that writes to run in production
+      --write                      Allow a command that writes to run in production, or on a database of production
   -h, --help                       Print help
   -V, --version                    Print version
 ```

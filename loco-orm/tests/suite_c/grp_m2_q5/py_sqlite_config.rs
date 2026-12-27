@@ -116,7 +116,11 @@ async fn an_uncreatable_directory_is_a_configuration_error() {
     std::fs::write(&file, b"x").unwrap();
     let url = format!("sqlite://{}/sub/db.sqlite3", file.display());
     let err = Db::connect(&url).await.unwrap_err();
-    assert!(matches!(err, Error::Configuration(_)), "{err:?}");
+    let named = format!("{}/sub/db.sqlite3", file.display());
+    assert!(
+        matches!(&err, Error::DatabaseFile { path, .. } if *path == named),
+        "{err:?}"
+    );
 }
 
 #[tokio::test]

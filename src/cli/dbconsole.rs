@@ -43,7 +43,7 @@ pub fn run(uri: &str, options: &Options) -> Result<i32, CliError> {
     let client = client(uri, options)?;
     if options.read_only {
         crate::say::say_err!(
-            "read-only: production asks for `--write` before the database may be changed"
+            "read-only: this is production, which asks for `--write` before it is changed"
         );
     }
     let mut command = Command::new(client.program);
