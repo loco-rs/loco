@@ -1834,6 +1834,10 @@ When it is the relation's own target that the statement already reads, the relat
 scope's join starts from that alias.
 A write path (`dependent`) over such a relation is `Unsupported`.
 
+Two joins are one when they are the same relation from the same table, not when they read the same table:
+`Tag::query().joins(Tag::posts).joins(Tag::taggings)` joins `taggings` twice (`posts` goes through it), so it repeats a
+tag for every pair, as in Rails. An `eager_load` reads its own join and never the narrower one of another relation.
+
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -3834,6 +3838,9 @@ association (`Graph::nested`) reports the use as `MethodKind::NestedAttributes` 
 - `references(Post::comments)` names it (Rails `references(:comments)`; `references(())` names none);
 - a typed condition, `having` or order term is on a column of another table (`Comment::body.eq("Bla")`);
 - a raw order text starts with `table.` (`order(sql::raw_expr::<String>("comments.label ASC"))`): Rails reads `/^\W?(\w+)\W?\./`, so `"a.x, b.y"` names `a` only and `"foo(a.x)"` none.
+
+A query that `joins(..)` the relation it includes reads it from that join too, and answers each record once:
+`Post::query().joins(Post::comments).includes(Post::comments)`. A `left_joins(..)` does not turn the include into a join.
 
 ```rust
 # use loco_orm::prelude::*;

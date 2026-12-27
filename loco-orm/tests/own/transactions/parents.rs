@@ -1,0 +1,282 @@
+//! What a write of a child does to a parent that is in memory: Rails' `target.increment!(count, touch: true)` runs its
+//! `after_touch`, so its own `touch` parent is touched; and its lock version moves with the row's.
+use loco_orm::{prelude::*, FixedClock, Graph, Shared};
+
+use super::*;
+
+#[model(table_name = "pr_tops")]
+#[has_many(mids: Mid, foreign_key = top_id)]
+#[has_many(leaves: Leaf, foreign_key = top_id)]
+pub struct Top {
+    pub id: Id<Top>,
+    #[lock_version]
+    pub lock_version: i64,
+    pub updated_at: Timestamp,
+}
+
+#[model(table_name = "pr_mids")]
+#[belongs_to(top: Top, optional, touch)]
+#[has_one(leaf: Leaf, foreign_key = mid_id)]
+#[has_many(lows: Low, foreign_key = mid_id, inverse_of = mid)]
+#[has_many(leaves: Leaf, foreign_key = mid_id)]
+#[has_many(strangers: Low, foreign_key = mid_id, inverse_of = false)]
+pub struct Mid {
+    pub id: Id<Mid>,
+    pub top_id: Option<Id<Top>>,
+    pub lows_count: i64,
+    #[lock_version]
+    pub lock_version: i64,
+    pub updated_at: Timestamp,
+}
+
+#[model(table_name = "pr_lows")]
+#[belongs_to(mid: Mid, optional, touch, counter_cache = lows_count)]
+pub struct Low {
+    pub id: Id<Low>,
+    pub mid_id: Option<Id<Mid>>,
+}
+
+#[model(table_name = "pr_leaves")]
+#[has_many(notes: Note, foreign_key = leaf_id)]
+#[has_many(own_notes: Note, foreign_key = leaf_id, autosave)]
+pub struct Leaf {
+    pub id: Id<Leaf>,
+    pub top_id: Option<Id<Top>>,
+    pub mid_id: Option<Id<Mid>>,
+}
+
+#[model(table_name = "pr_notes")]
+#[belongs_to(leaf: Leaf, optional)]
+pub struct Note {
+    pub id: Id<Note>,
+    pub leaf_id: Option<Id<Leaf>>,
+    #[validate(presence)]
+    pub text: Option<String>,
+}
+
+async fn worlds(name: &str) -> Vec<Db> {
+    let mut out = Vec::new();
+    for options in targets(name).await {
+        let now = "2025-01-01T00:00:00Z".parse().unwrap();
+        let db = Db::connect_with(options.clock(FixedClock(now)))
+            .await
+            .unwrap();
+        let (key, time) = match db.dialect() {
+            Dialect::Postgres => ("bigserial PRIMARY KEY", "timestamptz"),
+            _ => ("INTEGER PRIMARY KEY", "text"),
+        };
+        for sql in [
+            format!("CREATE TABLE pr_tops (id {key}, lock_version bigint NOT NULL, updated_at {time} NOT NULL)"),
+            format!("CREATE TABLE pr_mids (id {key}, top_id bigint, lows_count bigint NOT NULL DEFAULT 0, lock_version bigint NOT NULL, updated_at {time} NOT NULL)"),
+            format!("CREATE TABLE pr_leaves (id {key}, top_id bigint, mid_id bigint)"),
+            format!("CREATE TABLE pr_notes (id {key}, leaf_id bigint, text text)"),
+            format!("CREATE TABLE pr_lows (id {key}, mid_id bigint)"),
+            "INSERT INTO pr_tops (lock_version, updated_at) VALUES (0, '2020-01-01 00:00:00Z')".to_owned(),
+            "INSERT INTO pr_mids (top_id, lows_count, lock_version, updated_at) VALUES (1, 1, 0, '2020-01-01 00:00:00Z')".to_owned(),
+            "INSERT INTO pr_lows (mid_id) VALUES (1)".to_owned(),
+        ] {
+            run(&db, &sql).await;
+        }
+        out.push(db);
+    }
+    out
+}
+
+/// The lock version of the top (one per touch), then the count and the lock version of the middle row.
+async fn state(db: &Db) -> (i64, i64, i64) {
+    let top = Top::find(1).on(db).await.unwrap();
+    let mid = Mid::find(1).on(db).await.unwrap();
+    (top.lock_version, mid.lows_count, mid.lock_version)
+}
+
+#[tokio::test]
+async fn a_child_written_through_its_parent_touches_the_grandparent() {
+    for db in worlds("own_pr_owner").await {
+        Low::new()
+            .set(Low::mid_id, Id::new(1))
+            .create()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(state(&db).await, (0, 2, 1), "the parent is not in memory");
+        let mid = Mid::find(1).on(&db).await.unwrap();
+        mid.assoc(Mid::strangers)
+            .create(Low::new())
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(
+            state(&db).await,
+            (0, 3, 2),
+            "nothing says that the parent is this one"
+        );
+        let low = mid
+            .assoc(Mid::lows)
+            .create(Low::new())
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(state(&db).await, (1, 4, 3));
+        mid.assoc(Mid::lows).destroy(&low).on(&db).await.unwrap();
+        assert_eq!(state(&db).await, (2, 3, 4));
+    }
+}
+
+#[tokio::test]
+async fn a_graph_hands_back_the_lock_version_its_children_moved() {
+    for db in worlds("own_pr_graph").await {
+        let mid = Mid::find(1).on(&db).await.unwrap();
+        let graph = Graph::of(&mid)
+            .has_many(Mid::lows, Low::new())
+            .has_many(Mid::lows, Low::new());
+        let mid = graph.save().on(&db).await.unwrap();
+        assert_eq!((mid.lows_count, mid.lock_version), (3, 2));
+        // One touch for both, at the end of the transaction.
+        assert_eq!(state(&db).await, (1, 3, 2));
+        // The record is current: it can be written again.
+        mid.change()
+            .set(Mid::top_id, None)
+            .update()
+            .on(&db)
+            .await
+            .unwrap();
+
+        let new = Graph::create(Top::new())
+            .has_many(Top::mids, Mid::new())
+            .save();
+        let top = new.on(&db).await.unwrap();
+        let stored = Top::find(top.id).on(&db).await.unwrap();
+        assert_eq!((stored.lock_version, top.lock_version), (1, 1));
+    }
+}
+
+#[tokio::test]
+async fn a_new_child_moves_the_parent_it_is_given_once() {
+    for db in worlds("own_pr_given").await {
+        let mid = Mid::find(1).on(&db).await.unwrap();
+        let graph = Graph::create(Low::new()).belongs_to(Low::mid, Graph::of(&mid));
+        let low = graph.save_saved().on(&db).await.unwrap();
+        assert_eq!(state(&db).await, (1, 2, 1));
+        let mid = low.parent(Low::mid).unwrap();
+        assert_eq!((mid.lows_count, mid.lock_version), (2, 1));
+    }
+}
+
+/// In a transaction of the caller's: the record is current there too.
+#[tokio::test]
+async fn a_graph_saved_in_a_transaction_hands_back_the_lock_version() {
+    for db in worlds("own_pr_tx").await {
+        db.transaction(async |tx| {
+            let top = Top::find(1).on(tx).await?;
+            let graph = Graph::of(&top).has_many(Top::mids, Mid::new());
+            let top = graph.save().on(tx).await?;
+            let stored = Top::find(1).on(tx).await?;
+            assert_eq!(stored.lock_version, top.lock_version);
+            top.touch().on(tx).await?;
+            Ok::<_, loco_orm::Error>(())
+        })
+        .await
+        .unwrap();
+    }
+}
+
+/// One new record under two owners is one row with both keys, whichever owner saves it first.
+#[tokio::test]
+async fn a_shared_child_takes_the_key_of_each_owner() {
+    for db in worlds("own_pr_shared").await {
+        for first in [true, false] {
+            let leaf = Shared::new(Leaf::new());
+            let mid = Graph::create(Mid::new()).has_many(Mid::leaves, leaf.clone());
+            let top = Graph::create(Top::new());
+            let top = if first {
+                top.has_many(Top::leaves, leaf)
+                    .has_many(Top::mids, mid)
+                    .save()
+                    .on(&db)
+                    .await
+            } else {
+                top.has_many(Top::mids, mid)
+                    .has_many(Top::leaves, leaf)
+                    .save()
+                    .on(&db)
+                    .await
+            };
+            let top = top.unwrap();
+            let leaf = Leaf::query()
+                .order(Leaf::id.desc())
+                .first()
+                .on(&db)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(leaf.top_id, Some(top.id));
+            let mid = Mid::query()
+                .order(Mid::id.desc())
+                .first()
+                .on(&db)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(leaf.mid_id, Some(mid.id));
+        }
+    }
+}
+
+/// A new record that is left unsaved because one attached to it is invalid leaves no row at all.
+#[tokio::test]
+async fn an_invalid_branch_writes_none_of_its_rows() {
+    for db in worlds("own_pr_branch").await {
+        let leaf = || Graph::create(Leaf::new()).has_many(Leaf::notes, Note::new());
+        let note = Note::new().set(Note::text, "a");
+        let note = Graph::create(note)
+            .belongs_to(Note::leaf, leaf())
+            .save()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(note.leaf_id, None);
+        assert_eq!(count(&db, "pr_leaves").await, 0);
+        Graph::create(Mid::new())
+            .has_one(Mid::leaf, leaf())
+            .save()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(
+            (count(&db, "pr_leaves").await, count(&db, "pr_mids").await),
+            (0, 2)
+        );
+    }
+}
+
+/// `save(validate: false)` leaves out the rules of the owner; a new record of a relation without `autosave` keeps its own.
+#[tokio::test]
+async fn skipping_validation_still_checks_a_new_child() {
+    for db in worlds("own_pr_skip").await {
+        let leaf = Graph::create(Leaf::new())
+            .has_many(Leaf::notes, Note::new())
+            .skip_validation();
+        let refused = leaf.save().on(&db).await;
+        assert!(matches!(refused, Err(loco_orm::Error::Validation(_))));
+        assert_eq!(
+            count(&db, "pr_leaves").await + count(&db, "pr_notes").await,
+            0
+        );
+        // The record itself can say so.
+        let note = Graph::create(Note::new()).skip_validation();
+        Graph::create(Leaf::new())
+            .has_many(Leaf::notes, note)
+            .skip_validation()
+            .save()
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(count(&db, "pr_notes").await, 1);
+        // Under `autosave` the owner's word counts.
+        let loose = Graph::create(Leaf::new())
+            .has_many(Leaf::own_notes, Note::new())
+            .skip_validation();
+        loose.save().on(&db).await.unwrap();
+        assert_eq!(count(&db, "pr_notes").await, 2);
+    }
+}

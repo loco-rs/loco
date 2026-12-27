@@ -612,7 +612,7 @@ fn reads_column(text: &str, name: &str) -> bool {
 
 /// The SQL expression `text` after the column `from` became `to`, which is quoted, as `SQLite`'s own rename does.
 fn rename_column_text(text: &str, from: &str, to: &str) -> String {
-    let to = format!("\"{}\"", to.replace('"', "\"\""));
+    let to = crate::render::quote::ident(to);
     let mut out = String::with_capacity(text.len());
     let mut last = 0;
     for used in column_uses(text, from) {
@@ -1678,9 +1678,14 @@ impl Catalog {
         let Some(table) = self.tables.get_mut(&live.def.name) else {
             return Ok(());
         };
+        let mut described = table.def.clone();
+        for column in &mut described.columns {
+            // Its check lists the values, which the table is kept without.
+            fill_type(&mut column.ty, &self.enums)?;
+        }
         let created = crate::render::ddl::render(
             &DdlOp::CreateTable {
-                def: table.def.clone(),
+                def: described,
                 indexes: Vec::new(),
                 cond: crate::ast::ddl::Presence::default(),
             },
@@ -2017,7 +2022,7 @@ const fn sqlite_can_add(column: &ColumnDef) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{column_uses, index_name, mentions, rename_column_text, sha256};
+    use super::{index_name, mentions, rename_column_text, sha256};
 
     #[test]
     fn sha256_known_answer() {
@@ -2069,6 +2074,9 @@ mod tests {
         ] {
             assert_eq!(rename_column_text(text, "a", "b"), renamed);
         }
-        assert_eq!(column_uses(r#""q""x" > 1"#, r#"q"x"#), [0..6]);
+        assert_eq!(
+            rename_column_text(r#""q""x" > 1"#, r#"q"x"#, "b"),
+            r#""b" > 1"#
+        );
     }
 }

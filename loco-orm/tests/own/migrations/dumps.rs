@@ -47,6 +47,9 @@ async fn the_collation_of_an_index_is_dumped() {
         s.execute(r#"CREATE INDEX by_title ON notes (title COLLATE "C" DESC, kind)"#);
         s.execute("CREATE INDEX by_lower ON notes (lower(title) text_pattern_ops DESC NULLS LAST)");
         s.execute("CREATE INDEX by_kind ON notes (kind DESC)");
+        s.execute(
+            "CREATE INDEX by_case ON notes ((CASE WHEN kind = 'a  ( b' THEN 1 ELSE 2 END) DESC)",
+        );
     })
     .await
     .unwrap();
@@ -55,6 +58,7 @@ async fn the_collation_of_an_index_is_dumped() {
         r#"t.index(Vec::<&str>::new()).expression("title COLLATE \"C\" DESC, kind").name("by_title");"#,
         r#"t.index(Vec::<&str>::new()).expression("lower(title::text) text_pattern_ops DESC NULLS LAST").name("by_lower");"#,
         r#"t.index("kind").name("by_kind").desc("kind");"#,
+        "WHEN kind::text = 'a  ( b'::text THEN 1 ELSE 2 END",
     ] {
         assert!(text.contains(call), "{call}\n{text}");
     }

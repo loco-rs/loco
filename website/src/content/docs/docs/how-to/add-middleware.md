@@ -61,7 +61,7 @@ This is an app without `auth.session`; with it, `forgery_protection` and `flash`
 
 ## 3. Common examples
 
-Two are set on `server` itself, not under `middlewares`: the allowed hosts (on in production for the host in `server.host`) and the Content Security Policy:
+Two are set on `server` itself, not under `middlewares`: the allowed hosts (on in production for the host in `server.host`, and in development for local names and addresses) and the Content Security Policy:
 
 ```yaml
 server:

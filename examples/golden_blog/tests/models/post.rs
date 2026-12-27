@@ -6,7 +6,7 @@ use loco_rs::testing::prelude::*;
 
 #[tokio::test]
 async fn publishing_a_draft_lists_it() -> loco_rs::Result<()> {
-    let app = boot_test::<App>().await?; // new
+    let app = boot_test::<App>().await?;
     app.ctx
         .db
         .scope(async {

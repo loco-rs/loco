@@ -248,10 +248,9 @@ async fn a_boolean_in_a_document() {
             read.all().on(&db).await.unwrap(),
             [Some(true), Some(false), None, None]
         );
-        // A quote would end the key inside the path.
+        // A quote does not end the key.
         let odd = Letter::query().select(Letter::meta.bool_at(&["o\"pen"]));
-        let error = odd.all().on(&db).await.unwrap_err();
-        assert!(matches!(error, Error::Configuration(_)), "{error}");
+        assert_eq!(odd.all().on(&db).await.unwrap(), [None; 4]);
     }
 }
 

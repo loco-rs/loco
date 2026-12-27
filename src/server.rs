@@ -229,7 +229,9 @@ struct Connection {
     since: AtomicU64,
     /// Whether some of the next request's headers have arrived.
     in_headers: AtomicBool,
-    /// Since when a request waits for more of its body; zero when none does.
+    /// How many requests wait for more of their body; more than one is HTTP/2.
+    bodies: AtomicUsize,
+    /// When the last of these waits started.
     body_since: AtomicU64,
     /// Since when the client takes no data; zero when it does.
     write_since: AtomicU64,
@@ -242,7 +244,6 @@ impl Connection {
         let now = self.server.now();
         self.since.store(now, Relaxed);
         self.in_headers.store(false, Relaxed);
-        self.body_since.store(0, Relaxed);
         self.requests.fetch_sub(1, Relaxed);
         now
     }
@@ -258,14 +259,15 @@ impl Connection {
         if write_since != 0 {
             return until("the client takes no data", write_since, timeouts.write());
         }
-        if self.requests.load(Relaxed) > 0 {
+        let requests = self.requests.load(Relaxed);
+        if requests > 0 {
             // While the server runs, the body has its own timer, which gives
-            // the handler an error to answer with.
-            let body_since = self.body_since.load(Relaxed);
-            if stopping && body_since != 0 && !self.http2.load(Relaxed) {
+            // the handler an error to answer with. A stream that does more
+            // than wait for its body keeps the whole connection.
+            if stopping && self.bodies.load(Relaxed) >= requests {
                 return until(
                     "the request body stopped arriving",
-                    body_since,
+                    self.body_since.load(Relaxed),
                     Some(STALLED_AT_SHUTDOWN),
                 );
             }
@@ -300,6 +302,7 @@ async fn serve_connection(
         // A new connection gets the time for headers, not the idle time: it
         // was opened to send a request.
         in_headers: AtomicBool::new(true),
+        bodies: AtomicUsize::new(0),
         body_since: AtomicU64::new(0),
         write_since: AtomicU64::new(0),
         http2: AtomicBool::new(false),
@@ -355,7 +358,10 @@ async fn serve_connection(
             && until <= now
         {
             tracing::debug!(%peer, reason, "closing a connection at its time limit");
-            if connection.http2.load(Relaxed) && connection.write_since.load(Relaxed) == 0 {
+            if connection.http2.load(Relaxed)
+                && connection.write_since.load(Relaxed) == 0
+                && connection.requests.load(Relaxed) == 0
+            {
                 http.as_mut().graceful_shutdown();
                 timer.as_mut().reset(now + GOAWAY_GRACE);
                 let open = tokio::select! {
@@ -481,6 +487,20 @@ struct RequestBody {
     connection: Arc<Connection>,
 }
 
+impl RequestBody {
+    fn stop_waiting(&mut self) {
+        if std::mem::take(&mut self.waiting) {
+            self.connection.bodies.fetch_sub(1, Relaxed);
+        }
+    }
+}
+
+impl Drop for RequestBody {
+    fn drop(&mut self) {
+        self.stop_waiting();
+    }
+}
+
 impl HttpBody for RequestBody {
     type Data = Bytes;
     type Error = BoxError;
@@ -491,10 +511,7 @@ impl HttpBody for RequestBody {
     ) -> Poll<Option<Result<Frame<Bytes>, BoxError>>> {
         let this = self.get_mut();
         if let Poll::Ready(frame) = Pin::new(&mut this.inner).poll_frame(cx) {
-            if this.waiting {
-                this.waiting = false;
-                this.connection.body_since.store(0, Relaxed);
-            }
+            this.stop_waiting();
             this.ended = !matches!(frame, Some(Ok(_)));
             return Poll::Ready(frame.map(|frame| frame.map_err(Into::into)));
         }
@@ -504,6 +521,7 @@ impl HttpBody for RequestBody {
             this.connection
                 .body_since
                 .store(this.connection.server.now(), Relaxed);
+            this.connection.bodies.fetch_add(1, Relaxed);
         }
         let Some(limit) = this.limit else {
             return Poll::Pending;
@@ -516,6 +534,7 @@ impl HttpBody for RequestBody {
         }
         ready!(timer.as_mut().poll(cx));
         this.ended = true;
+        this.stop_waiting();
         let message = format!("the client sent no data for {} ms", limit.as_millis());
         Poll::Ready(Some(Err(std::io::Error::new(
             std::io::ErrorKind::TimedOut,
@@ -577,7 +596,7 @@ impl Drop for Drained {
         };
         body.limit = Some(body.limit.map_or(DRAIN_STALLED, |l| l.min(DRAIN_STALLED)));
         body.timer = None;
-        body.waiting = false;
+        body.stop_waiting();
         let draining = Draining::start(&body.connection);
         runtime.spawn(async move {
             let _draining = draining;
@@ -1203,6 +1222,37 @@ pub(crate) mod tests {
             .await
             .unwrap()
             .unwrap();
+    }
+
+    /// As over HTTP/1, but only when nothing else is in progress there.
+    #[cfg(feature = "http2")]
+    #[tokio::test]
+    async fn http2_uploads_that_stopped_do_not_hold_up_shutdown() {
+        let server = TestServer::start(patient()).await;
+        let io = TokioIo::new(server.connect().await);
+        let (sender, connection) = hyper::client::conn::http2::handshake(TokioExecutor::new(), io)
+            .await
+            .unwrap();
+        tokio::spawn(connection);
+        let send = |request: Request<Body>| tokio::spawn(sender.clone().send_request(request));
+        let stalled = [(); 3].map(|()| {
+            let first = futures_util::stream::once(async { Ok::<_, std::io::Error>("abc") });
+            let rest = futures_util::stream::pending();
+            let body = Body::from_stream(futures_util::StreamExt::chain(first, rest));
+            send(Request::post("http://a/upload").body(body).unwrap())
+        });
+        let slow = send(Request::get("http://a/slow").body(Body::empty()).unwrap());
+        sleep(Duration::from_millis(100)).await;
+
+        server.signal.send(()).unwrap();
+        assert_eq!(slow.await.unwrap().unwrap().status(), 200);
+        timeout(STALLED_AT_SHUTDOWN * 2, server.running)
+            .await
+            .expect("the uploads held up the shutdown")
+            .unwrap();
+        for upload in stalled {
+            assert!(upload.await.unwrap().is_err());
+        }
     }
 
     #[derive(Clone, Default)]

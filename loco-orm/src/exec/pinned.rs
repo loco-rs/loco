@@ -438,7 +438,7 @@ impl Entry {
         self.sent.store(sent, Ordering::Relaxed);
     }
 
-    async fn savepoint(&mut self) -> Result<()> {
+    async fn savepoint(&self) -> Result<()> {
         let out = self
             .control(format!("SAVEPOINT {}", self.name()).into(), true, true)
             .await;
@@ -447,19 +447,18 @@ impl Entry {
     }
 
     async fn release(&mut self) -> Result<()> {
-        if self.is_innermost() {
-            if let Err(error) = self
+        if self.is_innermost()
+            && let Err(error) = self
                 .control(
                     format!("RELEASE SAVEPOINT {}", self.name()).into(),
                     true,
                     false,
                 )
                 .await
-            {
-                self.set_sent(true);
-                self.undo().await.ok();
-                return Err(error);
-            }
+        {
+            self.set_sent(true);
+            self.undo().await.ok();
+            return Err(error);
         }
         self.leave(false);
         Ok(())
