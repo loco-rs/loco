@@ -188,8 +188,8 @@ impl Change for Migration {
 }
 ```
 
-There is no `down` to write: `change` is reversed for you. `create_table`
-added `created_at` and `updated_at` by itself in 1.x; the two `t.timestamp`
+There is no `down` to write: `change` is reversed for you, all but `s.execute(..)`,
+which needs the SQL that undoes it. `create_table` added `created_at` and `updated_at` by itself in 1.x; the two `t.timestamp`
 lines are those columns. New tables use `t.timestamps()`, which has no default
 and, on PostgreSQL, no time zone. A 1.x reference also deleted the children
 with their parent (`ON DELETE CASCADE`; `SET NULL` for `"user?"`) and had no
@@ -215,7 +215,7 @@ and your tests run against rules that production does not have.
 | `Array(..)`, `Enum(name, ..)` | `t.array(.., \|e\| { e.text(); })`, `t.enum_native(.., name)` after `s.create_enum(name, [..])` |
 | `..Null` | `.null()`; without it a column is `NOT NULL` |
 | `..Uniq` | `.unique()` |
-| `..WithDefault(v)` | `.default(v)` |
+| `..WithDefault(v)` | `.default(v)`, and `#[column(default)]` on the field in [step 4](#step-4-models) |
 | reference `("user", "")` | `t.references("user_id", "users")` with the options above |
 | reference `("user?", "")` | the same with `.null()`, `.on_delete(OnDelete::SetNull)` and no `on_update` |
 | `add_column(m, "posts", "slug", ColType::StringNull)` | `s.add_column("posts", "slug", \|c\| { c.string().null(); })` |
@@ -225,8 +225,8 @@ and your tests run against rules that production does not have.
 | `create_join_table(m, "tags_posts", ..)` | `s.create_table(..)` with both references and `t.primary_key(["tag_id", "post_id"])` |
 | `create_table_without_timestamps` | `s.create_table(..)` without the two timestamp columns |
 | `add_enum_values`, `drop_enum_type` | `s.add_enum_value("status", "archived")`, `s.drop_enum("status", ["draft", "archived"])` |
-| `m.create_index(..)` | `s.add_index("posts", ["slug"]).unique()` |
-| `m.get_connection().execute_unprepared("..")` | `s.execute("..")` |
+| `m.create_index(..)` | `s.add_index("posts", ["slug"]).unique().name("..")`, with the name it had |
+| `m.get_connection().execute_unprepared("..")` | `s.execute_with_down("..", "..")`, or `s.execute("..")`, which cannot be rolled back |
 
 The column helpers of `sea_orm_migration::schema` and `loco_rs::schema` are named after the
 types above: `string_null` is `String` with `..Null`. `big_integer` and `timestamptz` are
@@ -439,11 +439,14 @@ pub struct User {
   [Validations and callbacks](/docs/how-to/model-validations-callbacks).
 - A key is an `Id<User>`, not an `i32` or `i64`: `Id::new(1)` makes one and
   `id.into_inner()` gives the number. `Id<User>` and `Id<Post>` do not mix.
+- A UUID key (`PkUuid`) stays a `Uuid`: `#[primary_key]` and `#[column(generate = Uuid::new_v4)]` on
+  `pub id: Uuid`.
 - The rules have Rails' names, listed below, and a message goes inside the rule's
   own parentheses, as above. Without one the text differs from 1.x (`is
   invalid`, `is too short (minimum is 2 characters)`).
-- A `NOT NULL` text column left unset now fails validation with `can't be
-  blank`, and the other rules do not run; in 1.x the database refused it.
+- A `NOT NULL` column left unset now fails validation with `can't be blank`. If the database has a
+  default for it (`..WithDefault` in 1.x), mark the field `#[column(default)]`, with a scale
+  `#[column(decimal(10, 2), default)]`; otherwise every create that relied on the default fails.
 - `length`, `range`, `numericality`, `inclusion` and `format` refuse a `NULL`, as
   in Rails; 1.x skipped it. A nullable column that may stay empty adds `allow_nil`:
   `#[validate(range(min = 1, max = 5), allow_nil)]`.
@@ -460,7 +463,7 @@ pub struct User {
   `chrono::NaiveTime`, `Json` → `serde_json::Value`, an `i64` key → `Id<User>`.
   `Decimal` and `Uuid` stay, and are in the prelude.
 - A `Decimal` column with a scale says so: `#[column(decimal(10, 2))]`. Values are
-  then rounded to it.
+  then rounded to it. On SQLite a value just written now prints with its scale, `168.00` where 1.x gave `168`.
 - An enum with `DeriveActiveEnum` becomes one of these, where `#[stored("..")]` is the old
   `string_value` if it is not the variant's name in `snake_case`:
 
@@ -474,6 +477,9 @@ pub enum Status { Draft = 0, Published = 1 }
 #[db_enum(native = "status", crate = loco_rs::orm)] // db_type = "Enum"
 pub enum Status { Draft, Published }
 ```
+
+With `#[derive(Serialize, Deserialize)]` its JSON, also in `db/seeds/`, is now the stored text (`"draft"`), where 1.x
+wrote the variant's name (`"Draft"`). `#[serde(rename_all = "PascalCase")]` keeps the old one.
 
 | `validator` rule in 1.x | `#[validate(..)]` on the `#[model]` field |
 |---|---|
@@ -763,6 +769,11 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
   now answers with `page: 1`. Loco's own envelope, which new apps use, is
   `Pager::from(page)`: `{"results": [..], "pagination": {..}}`. Keep your `Page`
   if clients read its JSON.
+- `orm::Page` is not `Serialize`. A handler that sent the `PageResponse` itself answered
+  `{"page": [..], "meta": {..}}`: to keep that, send a struct of your own with these two fields, filled from
+  `results` and `info` of `Pager::from(page)`.
+- A handler that sent a model itself needs a struct in `src/views/` with the same fields, or `Serialize` on
+  the model, which sends every column.
 - **A page has at most 100 rows.** A larger `page_size` is lowered to that without an error, so a client that
   asked for all rows at once now gets the first 100. Raise `server.max_page_size`, or take
   `Query<PaginationUpTo<1000>>` in that handler.
@@ -1077,9 +1088,9 @@ async fn can_find_by_email() {
 - A snapshot of a validation error changes from `Err(Custom("{..}"))` to
   `Err(Validation(ValidationErrors { .. }))`. Review it and accept it
   (`cargo insta review`, or `INSTA_UPDATE=always cargo test` without that tool).
-- The starter's `test_can_validate_model` leaves `password` unset, so 2.0 would
-  report only `password can't be blank`. Add `.set(User::password, "12341234")`
-  there before you accept its snapshot, which must still list `email` and
+- The starter's `test_can_validate_model` leaves `password` unset, so 2.0 also
+  reports `password can't be blank`. Add `.set(User::password, "12341234")`
+  there before you accept its snapshot, which must still list only `email` and
   `name`.
 - On PostgreSQL, tests run in parallel on one database. Two that insert the
   same unique value wait for each other, so they pass but take longer; give each
@@ -1101,7 +1112,8 @@ user1:
   email: user1@example.com
 ```
 
-For a list whose rows start with `- id:`, this writes the new file:
+For a list whose rows start with `- id:` and a number, this writes the new file. Name other rows, such as those with
+a UUID or of a join table, by hand:
 
 ```sh
 mkdir -p tests/fixtures
@@ -1357,9 +1369,16 @@ The starters are part of `loco new`, which writes 2.0 apps.
 | `duplicate definitions with name ..` (E0592), `multiple .. found` (E0034) on a model | 4: a method has the name of a column |
 | `expected Vec<Post>, found Vec<LoadedPost<..>>` | 5: `post::With<(post::user,)>` |
 | `unresolved import loco_rs::model::query`; `cannot find type DatabaseConnection` | 5 |
+| `this function takes 1 argument but 2 arguments were supplied` (E0061); `no method named into_active_model` | 5: drop `db`, and the call |
 | `method find_by_api_key has an incompatible type for trait` (E0053) | 5 |
 | `cannot find type Routes`; `unresolved import loco_rs::controller::AppRoutes` | 6 |
+| `cannot find function routes in module controllers::..` | 6 |
 | `cannot find module or crate query`; `cannot find function Set` | 7 |
+| `cannot find module or crate auth`; `cannot find type JsonValidate`, `SharedStore` | 7: `CurrentUser`, [`Valid` and `Service`](#removed-extractors) |
+| `Page<..> cannot be sent as JSON` | 7: a struct of your own, or `Pager` |
+| `expected i64, found Id<..>` | 8: `id.into_inner()` |
+| `no method named unwrap` or `as_ref` on `EmailSender` | 9: `ctx.mailer` is no `Option` |
+| `cannot find workers in the crate root`; `method connect_workers is not a member of trait Hooks` | 10, 11 |
 | `column .. is Id<..> and NOT NULL; it cannot take i64` | 7 |
 | `lifetime parameters or bounds on associated function .. do not match the trait declaration` (E0195) | 10 for a task, 11 for `Hooks` |
 | `not all trait items implemented, missing: migrations`; `method register_tasks is not a member of trait Hooks` | 11 |
@@ -1369,6 +1388,7 @@ The starters are part of `loco new`, which writes 2.0 apps.
 | `Orm(UnimportedMigrations { .. })` in a test | 12: delete the old test database |
 | the same at boot or from a `db` command | 13 |
 | `cannot decode User.pid: invalid utf-8 sequence` | 3 |
+| `can't be blank` for a column with a database default | 4: `#[column(default)]` |
 | `the statement returned no column of that name` from `raw::query::<Post>(..)` | 5: select every column of the struct |
 
 `skills/loco/errors.md` has the fix for each one.
