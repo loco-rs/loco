@@ -13,8 +13,8 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
@@ -46,23 +46,57 @@ impl Drop for Turn {
 pub struct WriteQueue {
     gate: Arc<Semaphore>,
     limit: Duration,
-    /// How many writers wait here with a connection of this pool.
-    seated: Arc<AtomicUsize>,
+    seats: Arc<Seats>,
+}
+
+/// The writers that wait here with a connection of one pool.
+#[derive(Default)]
+struct Seats {
+    count: AtomicUsize,
+    /// How long there were any, in microseconds, up to the last time there were none.
+    before: AtomicU64,
+    /// When the first of them came.
+    since: Mutex<Option<Instant>>,
+}
+
+impl Seats {
+    fn since(&self) -> MutexGuard<'_, Option<Instant>> {
+        self.since.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn total(&self) -> Duration {
+        let before = Duration::from_micros(self.before.load(Ordering::Acquire));
+        if self.count.load(Ordering::Acquire) == 0 {
+            return before;
+        }
+        let since = *self.since();
+        before + since.map_or(Duration::ZERO, |since| since.elapsed())
+    }
 }
 
 /// One writer that waits with a connection.
-struct Seat<'a>(&'a AtomicUsize);
+struct Seat<'a>(&'a Seats);
 
 impl<'a> Seat<'a> {
-    fn take(seated: &'a AtomicUsize) -> Self {
-        seated.fetch_add(1, Ordering::Relaxed);
-        Self(seated)
+    fn take(seats: &'a Seats) -> Self {
+        let mut since = seats.since();
+        if seats.count.fetch_add(1, Ordering::AcqRel) == 0 {
+            *since = Some(Instant::now());
+        }
+        drop(since);
+        Self(seats)
     }
 }
 
 impl Drop for Seat<'_> {
     fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::Relaxed);
+        let mut since = self.0.since();
+        if self.0.count.fetch_sub(1, Ordering::AcqRel) == 1
+            && let Some(since) = since.take()
+        {
+            let micros = u64::try_from(since.elapsed().as_micros()).unwrap_or(u64::MAX);
+            self.0.before.fetch_add(micros, Ordering::AcqRel);
+        }
     }
 }
 
@@ -86,13 +120,18 @@ impl WriteQueue {
         Self {
             gate,
             limit,
-            seated: Arc::default(),
+            seats: Arc::default(),
         }
     }
 
     /// Whether writers wait here with a connection of this pool.
     pub(super) fn is_seated(&self) -> bool {
-        self.seated.load(Ordering::Relaxed) > 0
+        self.seats.count.load(Ordering::Relaxed) > 0
+    }
+
+    /// How long writers have waited here with a connection of this pool, since it was opened.
+    pub(super) fn seated_for(&self) -> Duration {
+        self.seats.total()
     }
 
     pub(super) const fn limit(&self) -> Duration {
@@ -121,7 +160,7 @@ impl WriteQueue {
     }
 
     async fn wait(&self, waited: &mut Duration, seated: bool) -> Result<Turn> {
-        let _seat = seated.then(|| Seat::take(&self.seated));
+        let _seat = seated.then(|| Seat::take(&self.seats));
         let started = Instant::now();
         let left = self.limit.saturating_sub(*waited);
         let permit = tokio::time::timeout(left, Arc::clone(&self.gate).acquire_owned()).await;
@@ -425,7 +464,7 @@ mod tests {
     async fn a_connection_keeps_its_turn_for_a_transaction_that_writes() {
         let queue = WriteQueue {
             gate: Arc::new(Semaphore::new(1)),
-            seated: Arc::default(),
+            seats: Arc::default(),
             limit: Duration::from_millis(20),
         };
         let free = || queue.gate.available_permits() == 1;
@@ -454,7 +493,7 @@ mod tests {
             assert_eq!(run(&mut w, "INSERT INTO t", true).await, (false, false));
             run(&mut w, "COMMIT", true).await;
         }
-        let turn = queue.turn(&mut Duration::ZERO, false).await.unwrap();
+        let turn = queue.turn(&mut Duration::default(), false).await.unwrap();
         let started = Instant::now();
         run(&mut w, "PRAGMA busy_timeout = 90", true).await;
         assert!(w.join("INSERT INTO t").await.is_err());

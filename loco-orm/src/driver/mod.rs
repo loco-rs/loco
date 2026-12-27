@@ -2260,12 +2260,10 @@ pub fn locked_for(error: Error, waited: Duration) -> Error {
 /// to `waited`.
 #[cfg(feature = "sqlite")]
 async fn sqlite_acquire(pool: &SqlitePool, waited: &mut Duration) -> Result<SqliteLease> {
-    let behind = pool.has_waiting_writers().then(std::time::Instant::now);
+    let before = pool.writers_waited();
     let mut lease = pool.checkout().await?;
     crate::exec::carry::reached();
-    if let Some(started) = behind {
-        *waited += started.elapsed();
-    }
+    *waited += pool.writers_waited().saturating_sub(before);
     pool.unhurried(&mut lease).await?;
     Ok(lease)
 }

@@ -1861,6 +1861,13 @@ impl Handle {
         self.queue.as_ref().is_some_and(WriteQueue::is_seated)
     }
 
+    /// See [`WriteQueue::seated_for`].
+    pub(super) fn writers_waited(&self) -> Duration {
+        self.queue
+            .as_ref()
+            .map_or(Duration::ZERO, WriteQueue::seated_for)
+    }
+
     /// Whether nothing ties the statements to the pool's own connections.
     fn may_leave_slots(&self) -> bool {
         use std::sync::atomic::Ordering::Relaxed;
