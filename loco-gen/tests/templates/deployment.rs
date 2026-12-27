@@ -61,8 +61,12 @@ fn assert_dockerfile_stages_share_a_debian(dockerfile: &str) {
     assert_eq!(images[1], format!("debian:{built_on}-slim"));
     // That Debian has a glibc that reads packed relocations.
     assert!(dockerfile.contains("-- -C link-arg=-Wl,-z,pack-relative-relocs\n"));
-    // Built as `[profile.deploy]` of a new app, which an older app lacks.
-    assert!(dockerfile.contains("\nENV CARGO_PROFILE_RELEASE_OPT_LEVEL=s "));
+}
+
+/// The stage that runs the app sets it: a process reads it only when it starts.
+fn assert_dockerfile_tunes_the_allocator(dockerfile: &str) {
+    let runtime = dockerfile.rsplit("\nFROM ").next().unwrap();
+    assert!(runtime.contains("\nENV GLIBC_TUNABLES=glibc.malloc.tcache_count=100\n"));
 }
 
 #[rstest::rstest]
@@ -121,6 +125,7 @@ fn can_generate_docker(
         fs::read_to_string(tree_fs.root.join("Dockerfile")).expect("Dockerfile missing");
     assert_dockerfile_rust_meets_msrv(&dockerfile);
     assert_dockerfile_stages_share_a_debian(&dockerfile);
+    assert_dockerfile_tunes_the_allocator(&dockerfile);
 
     assert_eq!(
         fs::read_to_string(tree_fs.root.join(".dockerignore")).expect(".dockerignore missing"),

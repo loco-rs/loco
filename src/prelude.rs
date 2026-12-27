@@ -78,7 +78,7 @@ pub use crate::{
     errors::{Error, OrErr},
     jobs::{Job, JobArgs, Jobs},
     task::{self, Task, TaskInfo},
-    validation::{self, Validatable, ValidatorTrait},
+    validation::{self, Validatable},
     Result,
 };
 #[cfg(feature = "mailer")]

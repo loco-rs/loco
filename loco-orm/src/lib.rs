@@ -51,6 +51,12 @@ pub mod col;
 mod compiled_once;
 pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
+/// For the job queue of `loco-rs`, which has connections of its own.
+#[cfg(feature = "postgres")]
+#[doc(hidden)]
+pub mod __pooler {
+    pub use crate::driver::pooler::{route, Route, DIRECT};
+}
 mod hidden;
 mod json_document;
 mod names;
@@ -522,6 +528,9 @@ pub mod guide_fixtures {}
 #[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/encryption.md")]
 pub mod guide_encryption {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/differences.md")]
+pub mod guide_differences {}
 #[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/associations-loading.md")]
 pub mod guide_associations_loading {}

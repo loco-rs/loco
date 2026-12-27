@@ -221,6 +221,7 @@ pub(crate) async fn open_for(
             config.acquire_timeout.unwrap_or(config.connect_timeout),
         ))
         .idle_timeout(Some(Duration::from_millis(config.idle_timeout)))
+        .session_pooler(config.session_pooler)
         .clock(OrmClock(clock.clone()));
     if config.query_log_tags && config.query_log_request_id {
         // A comment with the request's id makes each statement a new

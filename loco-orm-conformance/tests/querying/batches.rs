@@ -7,6 +7,7 @@ use loco_orm_conformance::ar::assoc::l1::{
 use loco_orm_conformance::ar::assoc::q2::Comment;
 use loco_orm_conformance::ar::assoc::r1::{Comment as JoinedComment, Post as JoinedPost};
 use loco_orm_conformance::models::Post;
+use loco_orm_conformance::oracle::check_pair_equal;
 use loco_orm_conformance::prelude::*;
 use std::cell::RefCell;
 
@@ -699,10 +700,12 @@ async fn batches__test_in_batches_should_unscope_cursor_after_pluck() {
             s.contains(&format!("WHERE {POST_ID} = ? LIMIT"))
         }),
     );
+    // Rails compares the two lists with each other. Which two rows `Post.limit(2)` reads is up to the
+    // database, so the recorded ids are only those of the recording. Without rows L686 fails.
     let mut sorted = all_ids;
     sorted.sort();
-    check("L691#0", &sorted);
-    check("L691#0", &found.into_inner());
+    let sorted: Vec<_> = sorted.into_iter().map(Some).collect();
+    check_pair_equal("L691#0", &sorted, &found.into_inner());
 }
 
 #[tokio::test]

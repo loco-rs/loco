@@ -40,7 +40,7 @@ Loco applies these PRAGMAs to every connection of the app database pool and of t
 |---|---|---|
 | `journal_mode` | `WAL` | Readers do not block the writer, and the writer does not block readers. |
 | `synchronous` | `NORMAL` | Safe with WAL: a power cut can lose the last commits but not corrupt the file. |
-| `busy_timeout` | `5000` | A writer that finds the lock taken waits up to 5 seconds instead of failing with `database is locked`. The app's own writers in one process take turns in the order they came, and wait up to this long for their turn. A writer whose turn it is can wait as long again for another process. |
+| `busy_timeout` | `5000` | A writer that finds the lock taken waits up to 5 seconds instead of failing with `database is locked`. The app's own writers in one process take turns in the order they came, and wait up to this long for their turn. The time it waited for its turn counts, so a statement waits 5 seconds in all, also when another program holds the lock. Reads go on meanwhile, even when waiting writers have every connection of the pool. |
 | `foreign_keys` | `ON` | SQLite ignores foreign keys unless asked, per connection. |
 | `journal_size_limit` | `67108864` | Keeps the WAL file from staying huge after a big write. |
 | `mmap_size` | `134217728` | Memory-mapped reads. |

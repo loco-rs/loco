@@ -22,6 +22,12 @@ where
     out
 }
 
+/// Whether SQLite refused a `ROLLBACK` because no transaction is open (PostgreSQL warns and answers `Ok`).
+/// That connection is clean, and an in-memory database would go with it. `SqliteLink` answers `Ok` for most of these itself.
+fn nothing_open(refused: &dyn sqlx::error::DatabaseError) -> bool {
+    refused.message().contains("no transaction is active")
+}
+
 macro_rules! open_tx {
     ($feature:literal, $name:ident, $lease:ty, $conn:ty, $place:ty) => {
         #[cfg(feature = $feature)]
@@ -138,10 +144,11 @@ macro_rules! open_tx {
                 // error can come back as this call's own `Err(Database)` with the
                 // `ROLLBACK` not yet sent (the transaction is still aborted). Only an
                 // `Ok` proves the rollback ran, so a database error is answered with
-                // one more attempt, which then runs on a drained connection.
+                // one more attempt, which then runs on a drained connection. Refused again,
+                // the transaction may still be open, and the connection is closed.
                 // This future is dropped half-way when its runtime shuts down.
                 conn.set_unfinished(true);
-                let mut kept = false;
+                let (mut kept, mut silent) = (false, false);
                 for _ in 0..2 {
                     let run = super::Raw::raw_sql(&mut *conn, "ROLLBACK".into());
                     let answer = match &deadline {
@@ -155,15 +162,19 @@ macro_rules! open_tx {
                             kept = true;
                             break;
                         }
-                        Err(sqlx::Error::Database(_)) => kept = true,
+                        Err(sqlx::Error::Database(e)) if nothing_open(&*e) => {
+                            kept = true;
+                            break;
+                        }
+                        Err(sqlx::Error::Database(_)) => {}
                         Err(_) => {
-                            kept = false;
+                            silent = true;
                             break;
                         }
                     }
                 }
                 conn.set_unfinished(false);
-                if !kept {
+                if silent {
                     if let Some((_, lost)) = &deadline {
                         lost.store(true, std::sync::atomic::Ordering::Relaxed);
                     }
@@ -238,6 +249,11 @@ impl SqliteTx {
         self.conn.as_ref().map(super::SqliteLease::marks)
     }
 
+    /// Its connection, for a word to it that is no statement of the transaction.
+    pub(super) fn link(&mut self) -> &mut super::SqliteLink {
+        self
+    }
+
     /// Its connection's place among the writers.
     pub(super) const fn place(&mut self) -> &mut super::write_queue::Writer {
         &mut self.place
@@ -249,5 +265,24 @@ impl PgTx {
     /// The connection, for a statement of this transaction.
     pub(super) const fn lease(&mut self) -> Option<&mut super::PgLease> {
         self.conn.as_mut()
+    }
+}
+
+#[cfg(all(test, feature = "sqlite"))]
+mod tests {
+    use sqlx::Connection as _;
+
+    #[tokio::test]
+    #[allow(clippy::unwrap_used)]
+    async fn sqlite_says_that_nothing_is_open() {
+        let mut conn = sqlx::SqliteConnection::connect("sqlite::memory:")
+            .await
+            .unwrap();
+        let refused = async |conn: &mut sqlx::SqliteConnection, sql: &'static str| {
+            let sent = sqlx::raw_sql(sql).execute(conn).await;
+            super::nothing_open(sent.unwrap_err().as_database_error().unwrap())
+        };
+        assert!(refused(&mut conn, "ROLLBACK").await);
+        assert!(!refused(&mut conn, "ROLLBACX").await);
     }
 }

@@ -126,7 +126,7 @@ impl TestApp {
     pub async fn fixture<R>(&self, label: &str) -> Result<R>
     where
         R: loco_orm::fixtures::FixtureRecord,
-        R::Model: loco_orm::model::Keyed<Key = loco_orm::Id<R::Model>>,
+        R::Model: loco_orm::model::Keyed,
     {
         Ok(self.fixtures.get::<R>(label).on(&self.ctx.db).await?)
     }

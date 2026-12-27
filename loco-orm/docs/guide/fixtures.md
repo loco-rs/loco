@@ -57,6 +57,9 @@ A row with no `id` gets `identify(label)`, Rails' `crc32(label) % (2^30 - 1)`, s
 files can refer to each other without numbers. `refer(Post::author)` makes the key
 `author` a label reference: `author: david` writes `author_id` as `identify("david")`.
 
+Where the key is a uuid, a label is `identify_uuid(label)` instead, and where it is a text, the digits of
+`identify(label)`: in the row's own `id`, in a reference, in an inline list and in a join table's file.
+
 ```yaml
 # posts.yml
 welcome:
@@ -110,6 +113,13 @@ PostgreSQL enum too: with `#[db_enum(native = "..")]` in the model, and with not
 column of any PostgreSQL type (`inet`, a range, an `interval`, `money`, a domain, an array of an
 enum), in the form PostgreSQL reads.
 
+A folder takes the type of a key from the schema: a `uuid` column, which a migration makes `char(36)` on
+SQLite, gets `identify_uuid(label)`, a text the digits of `identify(label)`. `author: ann` follows the foreign key of
+`author_id`; a text column without one takes the type of the table `authors`, or of the table of the type in
+`ann (User)`. A list of labels (`tags: [rust, orm]`) goes into the one table that has a foreign key to this
+table and one to `tags`. What the schema does not decide is an error that says which column to write: a
+`varchar(36)` key on SQLite, a key of another type, two such join tables.
+
 A `_fixture:` block is read like Rails': `ignore: [template]` drops those labels, and
 `model_class:` must name the model passed to `table` (the type, not the file, picks the
 model). `table_file::<Ticket>("fixtures/blog/tickets.yml")` reads a file from any
@@ -127,15 +137,15 @@ scripting: a `<% .. %>` tag without `=` is an error rather than text, and so is 
 
 A join table with no model has a file too (Rails' `categories_posts.yml`), named by the
 `has_and_belongs_to_many` relation that uses it: `join_table(Post::cats, yaml)` (or
-`join_table_in(Post::cats, dir)`) reads label -> columns, and every scalar is written as its YAML
-type. `join_source_ref(Post::cats, "post")` makes the key `post` a label for the column that points at
+`join_table_in(Post::cats, dir)`) reads label -> columns, and every value is written as the type
+its column has in the database, a native enum included. `join_source_ref(Post::cats, "post")` makes the key `post` a label for the column that points at
 the relation's own model (`post_id`), and `join_target_ref(Post::cats, "cat")` does the same for the
-column that points at the target (`cat_id`); each writes `identify(label)`, so `post: welcome` points at
+column that points at the target (`cat_id`); each writes `identify(label)` (`identify_uuid(label)` when the model's key is a uuid), so `post: welcome` points at
 the `welcome` fixture of the posts table. Both are called after `join_table`, as `refer`, `refer_morph`, `habtm`
 and `enum_names` are called after the model's `table`: before it they panic. The table's own `created_at` / `updated_at` /
 `created_on` / `updated_on` columns are filled with the load time unless the row gives them. Join
-rows are written after every model table and removed by `clear` before them. The columns are not
-typed against a model, so a non-scalar value is an error at load.
+rows are written after every model table and removed by `clear` before them. A value its
+column cannot take is an error at load.
 
 `created_at` and `updated_at` (every managed timestamp column) default to the
 connection's clock; `Fixtures::at(ts)` fixes the time.

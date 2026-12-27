@@ -61,6 +61,8 @@ mod copy;
 pub mod literals;
 mod opentx;
 #[cfg(feature = "postgres")]
+pub mod pooler;
+#[cfg(feature = "postgres")]
 mod postgres;
 pub mod reaper;
 pub mod slots;
@@ -122,7 +124,9 @@ pub type PgLease = slots::Lease<PgLink>;
 #[cfg(feature = "postgres")]
 pub struct PgLink {
     conn: crate::hidden::Hidden<sqlx::PgConnection>,
-    pid: i64,
+    /// The server process, `None` behind a pooler, which may use another one for each
+    /// transaction: cancelling by the number would stop someone else's statement.
+    pid: Option<i64>,
 }
 
 #[cfg(feature = "postgres")]
@@ -251,11 +255,19 @@ slot_conn!(
     PgLink, conn;
     Dialect::Postgres,
     fn cancel_key(&self) -> Option<i64> {
-        Some(self.pid)
+        self.pid
     },
     fn backend_pid(&mut self) -> slots::Fut<'_, Option<i64>> {
-        let pid = self.pid;
-        Box::pin(async move { Some(pid) })
+        Box::pin(async move {
+            if self.pid.is_some() {
+                return self.pid;
+            }
+            let row = sqlx::raw_sql("SELECT pg_backend_pid()::int8")
+                .fetch_one(&mut *self.conn)
+                .await
+                .ok()?;
+            sqlx::Row::try_get(&row, 0).ok()
+        })
     }
 );
 
@@ -311,6 +323,8 @@ pub struct PoolConfig {
     pub shared_cache: bool,
     /// Prepared statements cached per connection (LRU).
     pub statement_cache_capacity: usize,
+    /// The caller's word that a pooler in between runs in session mode.
+    pub session_pooler: bool,
     /// `DefaultTimezone::Local`: PostgreSQL keeps the server's session time zone.
     pub local_timezone: bool,
     /// PostgreSQL: a plain multi-row `INSERT` of at least this many rows is sent as `COPY`.
@@ -550,7 +564,8 @@ impl Pool {
         let task = match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
-                let mut conn = sqlite_acquire(pool).await?;
+                // A stream takes no turn, so what it waited is taken off nothing.
+                let mut conn = sqlite_acquire(pool, &mut Duration::default()).await?;
                 waited = began.elapsed();
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
                 conn = match pool.stream_direct(&statement, conn) {
@@ -592,6 +607,10 @@ pub struct PgOpts {
     /// Set when a returned connection failed its deadline ping, cleared by the next acquire
     /// that gets a connection: the next connect is then bounded by the deadline.
     pub(crate) lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Set when the connections go through a pooler ([`PgLink::pid`]).
+    pub(crate) pooled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Prepared statements are off.
+    pub(crate) unprepared: bool,
     /// Column types read for `COPY`, per table; cleared with the schema cache.
     pub(crate) types: std::sync::Arc<postgres::TypeCache>,
     /// What to do with a server warning; shared by every handle on the pool.
@@ -727,9 +746,12 @@ impl Pool {
             #[cfg(feature = "postgres")]
             Dialect::Postgres => {
                 let lost = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
+                let pooled = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
                 Ok(Self::Postgres(
-                    postgres::connect(config, lost.clone()).await?,
+                    postgres::connect(config, lost.clone(), pooled.clone()).await?,
                     PgOpts {
+                        pooled,
+                        unprepared: config.statement_cache_capacity == 0,
                         copy_at: config.copy_threshold,
                         timeout: config.client_timeout,
                         lost,
@@ -749,12 +771,13 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
-                if let Some(rows) = pool.try_direct(&statement).await? {
+                let mut waited = Duration::ZERO;
+                if let Some(rows) = pool.try_direct(&statement, &mut waited).await? {
                     return Ok(rows);
                 }
-                let mut conn = sqlite_acquire(pool).await?;
+                let mut conn = sqlite_acquire(pool, &mut waited).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
-                let _turn = pool.turn_for(&statement).await?;
+                let _turn = pool.turn_for(&statement, &mut conn, waited).await?;
                 sqlite::fetch(&mut **conn, statement, sqlite::Answer::Checked).await
             }
             #[cfg(feature = "postgres")]
@@ -780,16 +803,17 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
-                if let Some(rows) = pool.try_direct(&statement).await? {
+                let mut waited = Duration::ZERO;
+                if let Some(rows) = pool.try_direct(&statement, &mut waited).await? {
                     return Ok((rows, started.elapsed()));
                 }
-                let mut conn = sqlite_acquire(pool).await?;
-                let waited = started.elapsed();
+                let mut conn = sqlite_acquire(pool, &mut waited).await?;
+                let acquired = started.elapsed();
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
-                let _turn = pool.turn_for(&statement).await?;
+                let _turn = pool.turn_for(&statement, &mut conn, waited).await?;
                 Ok((
                     sqlite::fetch(&mut **conn, statement, sqlite::Answer::Checked).await?,
-                    waited,
+                    acquired,
                 ))
             }
             #[cfg(feature = "postgres")]
@@ -814,12 +838,13 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
-                if let Some(rows) = pool.try_direct(&statement).await? {
+                let mut waited = Duration::ZERO;
+                if let Some(rows) = pool.try_direct(&statement, &mut waited).await? {
                     return Ok(rows.into_iter().next());
                 }
-                let mut conn = sqlite_acquire(pool).await?;
+                let mut conn = sqlite_acquire(pool, &mut waited).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
-                let _turn = pool.turn_for(&statement).await?;
+                let _turn = pool.turn_for(&statement, &mut conn, waited).await?;
                 sqlite::fetch_first(&mut **conn, statement).await
             }
             #[cfg(feature = "postgres")]
@@ -842,12 +867,13 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
-                if let Some(changed) = pool.try_execute(&statement).await? {
+                let mut waited = Duration::ZERO;
+                if let Some(changed) = pool.try_execute(&statement, &mut waited).await? {
                     return Ok(changed);
                 }
-                let mut conn = sqlite_acquire(pool).await?;
+                let mut conn = sqlite_acquire(pool, &mut waited).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
-                let _turn = pool.turn_for(&statement).await?;
+                let _turn = pool.turn_for(&statement, &mut conn, waited).await?;
                 sqlite::execute(&mut **conn, statement).await
             }
             #[cfg(feature = "postgres")]
@@ -874,7 +900,11 @@ impl Pool {
     pub(crate) async fn acquire(&self) -> Result<Conn> {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(pool) => Ok(Conn::Sqlite(sqlite_acquire(pool).await?, pool.writer())),
+            Self::Sqlite(pool) => {
+                let mut waited = Duration::ZERO;
+                let conn = sqlite_acquire(pool, &mut waited).await?;
+                Ok(Conn::Sqlite(conn, pool.writer(waited)))
+            }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
                 Some(pg_acquire(pool, copy_at).await?),
@@ -887,7 +917,11 @@ impl Pool {
     pub(crate) async fn acquire_once(&self) -> Result<Conn> {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(pool) => Ok(Conn::Sqlite(pool.checkout_once().await?, pool.writer())),
+            Self::Sqlite(pool) => {
+                let mut conn = pool.checkout_once().await?;
+                pool.unhurried(&mut conn).await?;
+                Ok(Conn::Sqlite(conn, pool.writer(Duration::ZERO)))
+            }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
                 Some(pool.checkout_once().await?),
@@ -1202,6 +1236,7 @@ impl Conn {
             Self::Sqlite(conn, writer) => {
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
                 let joined = writer.join(statement.sql.as_str()).await?;
+                conn.hurry(joined.left, writer.limit()).await?;
                 let out = sqlite::fetch(&mut ***conn, statement, sqlite::Answer::Checked).await;
                 writer.ran(&joined, out.is_ok());
                 out
@@ -1227,6 +1262,7 @@ impl Conn {
             Self::Sqlite(conn, writer) => {
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
                 let joined = writer.join(statement.sql.as_str()).await?;
+                conn.hurry(joined.left, writer.limit()).await?;
                 let out = sqlite::execute(&mut ***conn, statement).await;
                 writer.ran(&joined, out.is_ok());
                 out
@@ -1282,7 +1318,8 @@ impl Tx {
             Conn::Sqlite(mut conn, mut writer) => {
                 let started = std::time::Instant::now();
                 // A `BEGIN` that fails drops the writer, and its turn, with the connection.
-                let _ = writer.join(&sql).await?;
+                let joined = writer.join(&sql).await?;
+                conn.hurry(joined.left, writer.limit()).await?;
                 let keep = sqlite::is_the_database(conn.marks());
                 // The transaction begins here: a caller dropped from now on takes the connection with it.
                 conn.set_unfinished(!keep);
@@ -1398,6 +1435,8 @@ impl Tx {
             Self::Sqlite(tx) => {
                 sqlite::note_tx_state(tx, statement.sql.as_str());
                 let joined = tx.place().join(statement.sql.as_str()).await?;
+                let limit = tx.place().limit();
+                tx.link().hurry(joined.left, limit).await?;
                 let out = if let Some(rows) = tx.run(&statement).await {
                     rows.map(|rows| {
                         rows.map_or_else(Vec::new, |rows| sqlite::gather(rows, &statement))
@@ -1445,6 +1484,8 @@ impl Tx {
             Self::Sqlite(tx) => {
                 sqlite::note_tx_state(tx, statement.sql.as_str());
                 let joined = tx.place().join(statement.sql.as_str()).await?;
+                let limit = tx.place().limit();
+                tx.link().hurry(joined.left, limit).await?;
                 let out = if let Some(rows) = tx.run(&statement).await {
                     rows.map(|rows| sqlite::changed(rows, &statement))
                 } else {
@@ -2236,10 +2277,15 @@ pub fn locked_for(error: Error, waited: Duration) -> Error {
     }
 }
 
+/// A wait for the connections of writers in the queue is part of the wait for the lock: it is added
+/// to `waited`.
 #[cfg(feature = "sqlite")]
-async fn sqlite_acquire(pool: &SqlitePool) -> Result<SqliteLease> {
-    let lease = pool.checkout().await?;
+async fn sqlite_acquire(pool: &SqlitePool, waited: &mut Duration) -> Result<SqliteLease> {
+    let before = pool.writers_waited();
+    let mut lease = pool.checkout().await?;
     crate::exec::carry::reached();
+    *waited += pool.writers_waited().saturating_sub(before);
+    pool.unhurried(&mut lease).await?;
     Ok(lease)
 }
 

@@ -10,34 +10,37 @@ Goal: get a Loco app running on a production host. Loco compiles to a single bin
 ## 1. Build the release binary
 
 ```sh
-cargo build --profile deploy
+cargo build --release
 ```
 
-The binary is called after your package, in snake case and with a `-cli` suffix (`myapp-cli`, or `my_app-cli` for `my-app`), and lands in `./target/deploy/`.
+The binary is called after your package, in snake case and with a `-cli` suffix (`myapp-cli`, or `my_app-cli` for `my-app`), and lands in `./target/release/`.
 
-`loco new` writes this profile, and the generated `Dockerfile` builds with it. It optimises the whole program at once, for size: the binary is much smaller and uses less memory than one from `cargo build --release`, and each build takes minutes, also after a small edit. Use `cargo build --release` to try an optimised build on your own machine.
+### A smaller binary (optional)
 
-An older app doesn't have the profile. Add it to `Cargo.toml`:
+Cargo can trade build time for a smaller binary. `loco new` writes this setting; for an older app, add it to `Cargo.toml`:
 
 ```toml
-[profile.deploy]
-inherits = "release"
-opt-level = "s"
+# Optimise each dependency as one unit, except the framework.
+[profile.release.package."*"]
+codegen-units = 1
+[profile.release.package.loco-core]
+codegen-units = 16
+[profile.release.package.loco-orm]
+codegen-units = 16
+```
+
+Without the last four lines the binary is smaller again, and a clean build takes longer. Smaller still, with a longer build each time:
+
+```toml
+# Optimise the whole program at once. This replaces the settings above.
+[profile.release]
 lto = "fat"
 codegen-units = 1
 ```
 
-An app that spends its time in its own calculations may run faster with `opt-level = 3`. Measure your own app before you choose.
+Measure your own app before you choose.
 
 On Linux with glibc 2.36 or later (Debian 12, Ubuntu 24.04), `RUSTFLAGS="-C link-arg=-Wl,-z,pack-relative-relocs"` makes the file smaller. The binary doesn't start on an older glibc. The generated `Dockerfile` already sets this flag, for its own build only.
-
-### The memory allocator (optional)
-
-On Linux with glibc, threads that free each other's memory can wait for one another. Set this in the environment of the process, before it starts, so that each thread keeps more freed blocks. It costs about 1 MB, and the generated `Dockerfile` sets it:
-
-```sh
-GLIBC_TUNABLES=glibc.malloc.tcache_count=100
-```
 
 ## 2. Build an image (optional)
 
@@ -58,10 +61,16 @@ cargo loco generate deployment docker
 
 This writes two files to your project root:
 
-- `Dockerfile` — multi-stage build: compiles with `cargo rustc --release`, optimised for size as above, in a `rust:1.98-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. An `assets/` folder, which holds views and mail templates, and the folders `server.middlewares.static` and `spa` point to are copied into the final image too. When the first mailer comes later, add a `COPY` for `assets/`.
+- `Dockerfile` — multi-stage build: compiles with `cargo rustc --release` in a `rust:1.98-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. An `assets/` folder, which holds views and mail templates, and the folders `server.middlewares.static` and `spa` point to are copied into the final image too. When the first mailer comes later, add a `COPY` for `assets/`.
 - `.dockerignore` — excludes `target/`, `.git`, every `.env` file, local config files and credential keys from the Docker build context.
 
 This image runs `start --all`, which applies pending migrations when `database.auto_migrate` is on but does not create a PostgreSQL database, so run `db prepare` as a step of your release: `docker run --env-file .env.production -e LOCO_ACTOR=release myapp db prepare --write`. The image does not set `LOCO_ENV`, so put `LOCO_ENV=production` in that file.
+
+### The memory allocator
+
+Both images set `GLIBC_TUNABLES=glibc.malloc.tcache_count=100`. Each thread then keeps more freed memory for reuse, which makes responses with many records faster, for about 1 MB more memory. To go back to glibc's own default, delete the line from the `Dockerfile`. An existing `Dockerfile` needs the line added by hand, in its last stage.
+
+The variable is read when the process starts, so it has no effect in `.env` or `config/`. Without an image, set it where the app is started, as [below](#7-ship-it). It works on Linux with glibc, not with musl (Alpine).
 
 ## 3. Generate an nginx config (optional)
 
@@ -177,13 +186,13 @@ myapp-cli doctor --config --environment production
 Copy the binary and the `config/` folder to the server (no source, no `Cargo.lock`, no toolchain needed). Copy `assets/` too when the app has one, and `frontend/dist` when it has a frontend. Paths are read from the folder you start the binary in:
 
 ```sh
-scp -r target/deploy/myapp-cli config assets user@server:/opt/myapp/
-ssh user@server 'cd /opt/myapp && LOCO_ENV=production ./myapp-cli start --all'
+scp -r target/release/myapp-cli config assets user@server:/opt/myapp/
+ssh user@server 'cd /opt/myapp && LOCO_ENV=production GLIBC_TUNABLES=glibc.malloc.tcache_count=100 ./myapp-cli start --all'
 ```
 
 ## 8. Migrate the database
 
-`LOCO_ACTOR=release myapp-cli db prepare --write` creates the database when it is missing, then runs the migrations. Several servers may run it at once: one migrates and the others wait. A database that had no tables yet also gets the seeds of `db/seeds`, when that folder is on the server. The seeds of a new app are two users with a password everyone can read in the repository, so do not copy that folder to production; the images above leave it out. The database role needs `CREATEDB` only when there is a database to create.
+`LOCO_ACTOR=release myapp-cli db prepare --write` creates the database when it is missing, then runs the migrations. Several servers may run it at once: one migrates and the others wait. A database that had no tables yet also gets the seeds of `db/seeds`, when that folder is on the server. The `seed` hook of a new app loads nothing in production, because its seeds are sample users with a password everyone can read in the repository. Keep that check for sample data when you change the hook. The images above leave the folder out. The database role needs `CREATEDB` only when there is a database to create.
 
 An app that starts with `auto_migrate: false` logs a warning that names the migrations its database lacks, and `doctor` fails on them.
 
@@ -192,6 +201,32 @@ While a new version is rolled out, the old one still runs against the migrated d
 - **Remove a column.** First deploy code that does not use it: take the field out of the struct, and add `#[model(ignored_columns = ["subtitle"])]`. A column that is `NOT NULL` without a default also needs a migration that allows `NULL`, or inserts fail. Then remove the column in the next deploy, together with `ignored_columns`.
 - **Rename a column or a table.** Add the new one, write to both, copy the old rows, read from the new one, and remove the old one in a later deploy.
 - **Add an index to a large table** on PostgreSQL with `.concurrently()`, in a migration of its own: `s.add_index("posts", ["author_id"]).concurrently();`. Writes go on while it is built.
+
+### Behind PgBouncer
+
+In transaction mode, each transaction may run on another server connection. Loco needs PgBouncer 1.21 or later with these settings:
+
+```ini
+; pgbouncer.ini
+pool_mode = transaction
+max_prepared_statements = 200
+ignore_startup_parameters = extra_float_digits,options
+```
+
+- `max_prepared_statements` makes PgBouncer keep the prepared statements of its clients apart. Without it a query could get the rows of another client, so Loco sees that it is missing and does not connect.
+- `ignore_startup_parameters` lets Loco connect. PgBouncer then drops the options Loco sends, among them the `statement_timeout` of 30 seconds. Set it for the database user: `ALTER ROLE myapp SET statement_timeout = '30s'`.
+- Migrate with a `DATABASE_URL` that goes to the server directly, and set `DB_AUTO_MIGRATE=false` for the app. The lock that lets one instance migrate at a time does not work through transaction mode.
+- An advisory lock, `SET` and a temporary table outlive a transaction, so use them only inside one, or on a direct connection. Loco does not connect when a session variable is set on the connection (`ConnectOptions::session_variable`). The time zone is safe: PgBouncer keeps it for each client.
+- A request that is cut off does not cancel its running query on the server. On a direct connection it does.
+- The Postgres queue works, but gets no notices. See [Choose a queue backend](/docs/how-to/choose-queue-backend).
+
+In session mode, a client keeps its server connection and all of the above works as without PgBouncer. It still needs `ignore_startup_parameters`. PgBouncer tracks no prepared statements in this mode, so Loco cannot tell it from the unsafe one: say so in the config, for the queue too when it has the same `uri`.
+
+```yaml
+database:
+  uri: <%= get_env(name="DATABASE_URL") %>
+  session_pooler: true # only with pool_mode = session
+```
 
 ## Verify
 

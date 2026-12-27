@@ -83,6 +83,7 @@ impl std::fmt::Debug for RedisQueueConfig {
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct PostgresQueueConfig {
     pub uri: String,
 
@@ -129,6 +130,11 @@ pub struct PostgresQueueConfig {
     /// `NOTIFY`, which costs each one a connection. They look every `poll_interval_sec` either way.
     #[serde(default = "enable_listen_notify")]
     pub enable_listen_notify: bool,
+
+    /// The queue's `uri` goes through `PgBouncer` with `pool_mode = session`. See
+    /// [`Database::session_pooler`](super::Database::session_pooler).
+    #[serde(default)]
+    pub session_pooler: bool,
 }
 
 /// The secrets do not show.

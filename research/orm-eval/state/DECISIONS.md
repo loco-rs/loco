@@ -3136,3 +3136,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D4844 | building from an unsaved owner (26 Dec) | `built-record-inverse` stays a gap: an unsaved record has no association to build from; `Graph` holds both | [D4844](decisions/D4844.md) |
 | D4845 | ambient state the ORM keeps (26 Dec) | six task-local or thread-local declarations are allowed by file; none holds a connection | [D4845](decisions/D4845.md) |
 | D4846 | the scope of the running task (27 Dec) | a thread-local slot swapped for each poll, in place of tokio's task-local | [D4846](decisions/D4846.md) |
+| D4847 | PostgreSQL value types in JSON, and what fits a column (27 Dec) | text forms, an interval as ISO 8601 and not Rails' whole seconds; `check_schema` accepts what is written and read back | [D4847](decisions/D4847.md) |

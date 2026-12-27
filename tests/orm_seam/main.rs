@@ -20,6 +20,7 @@ mod key_rotation;
 mod loco_1;
 mod mistakes;
 mod own_database;
+mod pg_types;
 mod pretty_backtrace;
 mod rights;
 mod schema_dump;

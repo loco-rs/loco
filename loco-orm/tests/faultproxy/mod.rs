@@ -25,6 +25,11 @@ pub enum Mode {
         pattern: &'static [u8],
         forward: bool,
     },
+    /// Where a client chunk contains `pattern`, the server reads `with`, of the same length.
+    Garble {
+        pattern: &'static [u8],
+        with: &'static [u8],
+    },
     /// Keep every socket open and move nothing.
     Blackhole,
 }
@@ -210,10 +215,16 @@ async fn pump(
         if !client_side && ctl.mute.load(Ordering::SeqCst) {
             continue;
         }
-        let mut chunk = &buf[..n];
         let mode = ctl.mode.lock().unwrap().clone();
+        if let Mode::Garble { pattern, with } = mode
+            && client_side
+            && let Some(at) = buf[..n].windows(pattern.len()).position(|w| w == pattern)
+        {
+            buf[at..at + pattern.len()].copy_from_slice(with);
+        }
+        let mut chunk = &buf[..n];
         match mode {
-            Mode::Pass => {}
+            Mode::Pass | Mode::Garble { .. } => {}
             Mode::Delay(d) => tokio::time::sleep(d).await,
             Mode::Blackhole => continue,
             Mode::CutAfter(_) if client_side => {

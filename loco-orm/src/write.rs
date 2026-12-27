@@ -1877,17 +1877,21 @@ async fn insert_body(new: &mut dyn Create, given: Values, db: Erased<'_>) -> Res
     if let Some(count) = kind.count_parents {
         count(new.stored()?, None, 1, true, db).await?;
     }
-    if kind.hooked {
-        new.settle(db).await?;
+    let hooks = if kind.hooked {
+        new.settle(db).await
     } else if listens(&db) {
-        defer_written(new.stored()?, Op::Create, None, &db)?;
-    }
+        defer_written(new.stored()?, Op::Create, None, &db)
+    } else {
+        Ok(())
+    };
     // Rails' `belongs_to .. touch` is an `after_create` of its own, declared before the model's callbacks, so
     // those run first (and the parent's `touch_later` is sent at the commit, after every one of them).
-    if let Some(touch) = kind.touch_parents {
-        touch(new.stored()?, None, kind.counts, db).await?;
-    }
-    Ok(())
+    let touched = match kind.touch_parents {
+        Some(touch) => touch(new.stored()?, None, kind.counts, db).await,
+        None => Ok(()),
+    };
+    // A failed callback leaves the row in the caller's transaction, and the touch with it.
+    hooks.and(touched)
 }
 
 /// Whether a runtime callback may wait for the write.
@@ -5095,15 +5099,19 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
         });
         assoc::cascade_values(keys, cascade, &db).await?;
     }
-    if kind.hooked {
-        row.settle(db).await?;
+    let hooks = if kind.hooked {
+        row.settle(db).await
     } else if listens(&db) {
-        defer_written(row.stored(), Op::Update, None, &db)?;
-    }
-    // After the model's own `after_update` callbacks: Rails' `belongs_to .. touch` is declared before them.
-    if let Some(touch) = kind.touch_parents.filter(|_| !no_touch) {
-        touch(row.stored(), Some(row.record()), false, db).await?;
-    }
+        defer_written(row.stored(), Op::Update, None, &db)
+    } else {
+        Ok(())
+    };
+    // After the model's own `after_update` callbacks, failed or not: Rails' `belongs_to .. touch` is declared before them.
+    let touched = match kind.touch_parents.filter(|_| !no_touch) {
+        Some(touch) => touch(row.stored(), Some(row.record()), false, db).await,
+        None => Ok(()),
+    };
+    hooks.and(touched)?;
     // `current` is the record as it was read: nothing wrote to it since, so it is the "was" side.
     let Some(current) = current else {
         return Ok(Vec::new());
@@ -5921,20 +5929,19 @@ async fn delete_body(
             if let Some(cascade) = kind.cascade_after {
                 cascade(record, *db).await?;
             }
-            match callbacks {
-                Some(own) => own.settle(*db, deferred.is_some()).await?,
+            let hooks = match callbacks {
+                Some(own) => own.settle(*db, deferred.is_some()).await,
                 // No callbacks of its own: only the runtime ones are queued.
-                None if listens(db) => {
-                    defer_written(record, Op::Delete, None, db)?;
-                }
-                None => {}
-            }
-            // After the model's own `after_destroy` callbacks, as Rails' `belongs_to .. touch` callback is declared
-            // before them; and not for a parent that is being destroyed itself (its `touch_later` finds it gone).
-            if let Some(touch) = kind.touch_parents {
-                touch(record, None, counted, *db).await?;
-            }
-            Ok(())
+                None if listens(db) => defer_written(record, Op::Delete, None, db),
+                None => Ok(()),
+            };
+            // After the model's own `after_destroy` callbacks, failed or not, as Rails' `belongs_to .. touch` callback is
+            // declared before them; and not for a parent that is being destroyed itself (its `touch_later` finds it gone).
+            let touched = match kind.touch_parents {
+                Some(touch) => touch(record, None, counted, *db).await,
+                None => Ok(()),
+            };
+            hooks.and(touched)
         }
     }
 }

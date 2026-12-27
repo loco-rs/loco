@@ -244,6 +244,18 @@ mod tests {
         }
     }
 
+    /// Waits until nobody writes: a caller has its answer a moment before the task looks for more.
+    async fn wait_for_end(writer: &Writer) {
+        let ends = async {
+            while writer.state().writing {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(10), ends)
+            .await
+            .expect("the task that writes ends");
+    }
+
     async fn names(pool: &SqlitePool) -> Vec<String> {
         sqlx::query_scalar("SELECT name FROM sqlt_loco_queue ORDER BY name")
             .fetch_all(pool)
@@ -449,7 +461,7 @@ mod tests {
         assert!(gone.await.unwrap_err().is_cancelled());
         assert!(!names(&pool).await.contains(&"B".to_string()));
         add(&writer, &pool, "D").await.unwrap().unwrap();
-        assert!(!writer.state().writing);
+        wait_for_end(&writer).await;
     }
 
     #[tokio::test]

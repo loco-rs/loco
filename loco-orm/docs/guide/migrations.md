@@ -964,7 +964,7 @@ returns one `Drift` per difference: `table`, `column` (an `Option<String>`: a mi
 | `MissingTable` | the table does not exist |
 | `MissingColumn` | the model has a column the table lacks |
 | `ExtraColumn` | the table has a column the model lacks — harmless when nullable or defaulted |
-| `TypeMismatch` | the column's type does not decode into the field's type |
+| `TypeMismatch` | a value of the field's type is not written to the column and read back: a `String` on an `interval` or a native enum. A domain counts as its base type. SQLite keeps any value in any column; there it says that the column is declared for another kind of value |
 | `NullabilityMismatch` | `Option<T>` against `NOT NULL`, or `T` against a nullable column |
 | `KeyMismatch` | the primary key differs |
 | `DefaultMismatch` | `#[column(default)]` on a column without a database default |
