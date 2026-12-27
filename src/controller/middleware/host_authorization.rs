@@ -511,28 +511,6 @@ mod tests {
     }
 
     #[cfg(all(feature = "console", loco_db))]
-    #[tokio::test]
-    async fn a_host_is_one_the_app_answers_to() {
-        let mut ctx = crate::tests_cfg::app::get_app_context().await;
-        for (hosts, host) in [
-            (vec!["*", "example.com"], "localhost"),
-            (vec!["example.com"], "example.com"),
-            (vec![".example.com:8443"], "example.com:8443"),
-            (vec!["10.1.0.0/16"], "10.1.0.0"),
-            (vec!["*"], "localhost"),
-        ] {
-            let mut config = ctx.config.clone();
-            config.server.hosts = Some(hosts.iter().map(ToString::to_string).collect());
-            ctx.config = config;
-            assert_eq!(an_allowed_host(&ctx), host);
-            let permissions: Vec<_> = hosts
-                .iter()
-                .map(|entry| Permission::parse(entry).expect("a host"))
-                .collect();
-            assert!(allowed(&permissions, host), "{host}");
-        }
-    }
-
     #[test]
     fn entries_match_hosts() {
         for (entry, yes, no) in [

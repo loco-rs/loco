@@ -140,10 +140,10 @@ struct ReportJob;
 async fn build_report(_ctx: &AppContext, _month: &str) -> Result<()> { Ok(()) }
 {{snippet}}
 === docs/how-to/add-worker.md: jobs.register::<NotifyCommentersJob>()
-use crate::jobs::notify_commenters::NotifyCommentersJob;
+use crate::jobs::notify_commenters_job::NotifyCommentersJob;
 {{snippet}}
 === docs/how-to/add-worker.md: ReportJob::perform_later
-use crate::jobs::notify_commenters::NotifyCommentersJob;
+use crate::jobs::notify_commenters_job::NotifyCommentersJob;
 #[derive(FilteredDebug, Deserialize, Serialize)]
 struct ReportArgs { month: String }
 struct ReportJob;
@@ -378,11 +378,6 @@ async fn load_item(_ctx: &AppContext) -> Result<serde_json::Value> { Err(Error::
 {{snippet}}
 === docs/how-to/respond-formats.md: let item = load_item(&ctx, id).await?;
 #[derive(serde::Serialize)]
-struct Item { title: String }
-async fn load_item(_ctx: &AppContext, _id: i64) -> Result<Item> { Err(Error::NotFound) }
-{{snippet}}
-=== docs/how-to/respond-formats.md: let res = load_item(&ctx, id).await;
-#[derive(Serialize)]
 struct Item { title: String }
 async fn load_item(_ctx: &AppContext, _id: i64) -> Result<Item> { Err(Error::NotFound) }
 {{snippet}}
@@ -634,7 +629,7 @@ use loco_rs::{
     environment::Environment,
     task::Tasks,
 };
-use crate::{jobs::notify_commenters::NotifyCommentersJob as Report, routes, tasks};
+use crate::{jobs::notify_commenters_job::NotifyCommentersJob as Report, routes, tasks};
 {{snippet}}
 === docs/how-to/query-data.md: .between(from, to);
 {{body from: Timestamp, to: Timestamp}}
