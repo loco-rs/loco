@@ -276,6 +276,8 @@ UNION ALL \
 SELECT 'view|' || name FROM sqlite_master WHERE type = 'view' \
 ORDER BY 1";
 
+// PostgreSQL 18 lists NOT NULL as a constraint and names it itself; the name keeps the column's old one
+// through a rename, so it is left out.
 const PG_SNAPSHOT: &str = "\
 SELECT 'col|' || table_name || '|' || column_name || '|' || data_type || '|' || is_nullable \
        || '|' || coalesce(column_default, '') || '|' || is_identity \
@@ -285,7 +287,8 @@ UNION ALL \
 SELECT 'idx|' || tablename || '|' || indexname || '|' || indexdef FROM pg_indexes \
  WHERE schemaname = current_schema() AND tablename <> 'schema_migrations' \
 UNION ALL \
-SELECT 'con|' || c.conrelid::regclass::text || '|' || c.conname || '|' \
+SELECT 'con|' || c.conrelid::regclass::text || '|' \
+       || CASE c.contype WHEN 'n' THEN '' ELSE c.conname END || '|' \
        || pg_get_constraintdef(c.oid) \
   FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace \
  WHERE n.nspname = current_schema() AND c.conrelid::regclass::text <> 'schema_migrations' \
