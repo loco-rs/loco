@@ -441,7 +441,7 @@ const fn is_generated_key(column: &DbColumn) -> bool {
 }
 
 /// The key of the row labelled `label`, as `column` stores it.
-pub(super) fn key_bind(column: &DbColumn, label: &str) -> Bind {
+fn key_bind(column: &DbColumn, label: &str) -> Bind {
     match column.ty {
         DbColumnType::Guid => Bind::Uuid(identify_uuid(label)),
         _ => Bind::I64(identify(label)),
