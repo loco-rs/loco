@@ -311,7 +311,9 @@ pub async fn resolve<E: Executor>(
         // position of their key among the ids, as the in-memory order does, so the window holds
         // the same rows as Rails' (which loads, orders by the ids, then cuts).
         let leading = window == Window::Ordered || ast.limit.is_some() || ast.offset.is_some();
-        if window != Window::Value && (leading || window != Window::Write) {
+        // A distinct list with no window keeps the order asked for (Rails plucks without the ids' order).
+        let listed = leading || (window != Window::Write && !ast.distinct);
+        if window != Window::Value && listed {
             order_by_ids(ast, &last.key_cols, &ids, leading);
         }
         return Ok(None);

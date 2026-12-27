@@ -667,8 +667,14 @@ impl<E: Executor> Executor for Cached<'_, E> {
         self.inner.__in_block()
     }
 
-    fn __later(&self, key: String, columns: Vec<&'static str>, statement: Statement) -> bool {
-        self.inner.__later(key, columns, statement)
+    fn __later(
+        &self,
+        key: String,
+        columns: Vec<&'static str>,
+        own: bool,
+        statement: Statement,
+    ) -> bool {
+        self.inner.__later(key, columns, own, statement)
     }
 
     fn __take_later(&self, key: &str, for_good: bool) -> Option<Vec<&'static str>> {

@@ -219,3 +219,18 @@ async fn a_target_named_twice_meets_the_row_before_it() {
         assert_eq!(rows(&db).await[2], row("c", None, 1, None));
     }
 }
+
+/// A row of another type does not read as the type asked for. The error leaves nothing written.
+#[tokio::test]
+async fn an_upsert_that_cannot_read_its_row_back_writes_nothing() {
+    for db in worlds("own_bk_undone").await {
+        let pen = || Tool::new().set(Tool::sku, "pen").set(Tool::qty, 9);
+        let many = Tool::upsert_all([pen()])
+            .on_conflict(Tool::sku)
+            .update(Tool::qty);
+        assert!(many.returning().on(&db).await.is_err());
+        let one = Tool::upsert(pen()).on_conflict(Tool::sku).update(Tool::qty);
+        assert!(one.returning().on(&db).await.is_err());
+        assert_eq!(rows(&db).await[0], row("pen", None, 2, None));
+    }
+}

@@ -709,11 +709,12 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
             .hashed()
             .await?
             .statements(db.now(), bind_limit(db.dialect()), &columns)?;
-        crate::write::fetch_asts(
+        crate::write::fetch_asts_in(
             asts,
             db,
             (M::NAME, kind),
             crate::names::Names::whole::<M>,
+            crate::write::is_subtype::<M>(),
             |row| M::__from_row(row, 0),
         )
         .await
@@ -754,23 +755,19 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
         check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let dialect = db.dialect();
         let columns = column_names(crate::facts::facts::<M>());
-        let mut stored = None;
-        for ast in self
+        let asts = self
             .hashed()
             .await?
-            .statements(db.now(), bind_limit(dialect), &columns)?
-        {
-            let rows = db
-                .__fetch(
-                    crate::render::insert(&ast, dialect)?
-                        .labelled(M::NAME, crate::ast::StatementKind::Upsert),
-                )
-                .await?;
-            if let Some(row) = rows.into_iter().next() {
-                let row = crate::names::Names::whole::<M>().row(row)?;
-                stored = Some(M::__from_row(&row, 0)?);
-            }
-        }
-        Ok(stored)
+            .statements(db.now(), bind_limit(dialect), &columns)?;
+        let mut stored = crate::write::fetch_asts_in(
+            asts,
+            db,
+            (M::NAME, crate::ast::StatementKind::Upsert),
+            crate::names::Names::whole::<M>,
+            crate::write::is_subtype::<M>(),
+            |row| M::__from_row(row, 0),
+        )
+        .await?;
+        Ok(stored.pop())
     }
 }

@@ -653,7 +653,7 @@ fn counting(mut ast: SelectAst, what: Counting, dialect: Dialect) -> SelectAst {
         return ast.counted_as(Node::CountStar);
     }
     let values = counts_values(&ast, what);
-    if let Some(parent) = ast.repeated()
+    if let Some(parent) = ast.counted_once()
         && !(values && ast.distinct)
     {
         return counting_parents(ast, parent, windowed, dialect);
@@ -3721,8 +3721,10 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         // a joined column still holds (a `DISTINCT` key list cannot order by one on Postgres).
         let dedupe = once || ast.repeated().is_some();
         let cut = ast.limit.is_some() || ast.offset.is_some();
-        if once && cut && ast.repeated().is_none() && ast.joins.iter().any(|join| join.asked) {
-            // The query's own joins repeat a record, and a limit counts records.
+        let own_rows =
+            ast.from.is_some() || ast.from_raw.is_some() || ast.joins.iter().any(|join| join.asked);
+        if once && cut && ast.repeated().is_none() && own_rows {
+            // The query's own source or joins can repeat a record, and a limit counts records.
             ast.group_by = crate::model::key_select_columns::<M>();
         }
         if ast.repeated().is_some()
@@ -3923,10 +3925,12 @@ fn disabled_related_select(
     key: Bind,
     hops: &[crate::load::Hop],
 ) -> SelectAst {
-    let disabled = crate::load::disabled_joins(hops, key);
+    let mut disabled = crate::load::disabled_joins(hops, key);
     let mut ast = SelectAst::new(target.table, model_columns(target));
     ast.model = Some(target.name);
-    if let Some(last) = disabled.links.last() {
+    if let Some(last) = disabled.links.last_mut() {
+        // The scope's condition is one of the query's own, which `merge`, `rewhere` and `unscope` replace.
+        ast.filter = last.filter.take();
         ast.order.clone_from(&last.order);
         ast.distinct = last.distinct;
     }

@@ -170,7 +170,7 @@ dyn_exec!(for [Erased<'_>, Current]; {
     sync __defer dyn_defer(deferred: Deferred) -> Result<()>;
     sync __deleting dyn_deleting() -> Option<&DeletingRows>;
     sync __destroyed dyn_destroyed() -> Option<&DeletingRows>;
-    sync __later dyn_later(key: String, columns: Vec<&'static str>, statement: Statement) -> bool;
+    sync __later dyn_later(key: String, columns: Vec<&'static str>, own: bool, statement: Statement) -> bool;
     sync __take_later dyn_take_later(key: &str, for_good: bool) -> Option<Vec<&'static str>>;
     sync __in_transaction dyn_in_transaction() -> bool;
     sync __cache dyn_cache() -> Option<super::cache::CacheHandle>;
