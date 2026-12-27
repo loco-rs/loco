@@ -420,7 +420,7 @@ impl Migrations {
         sorted.sort_by_key(|e| e.version);
         if let Some(pair) = sorted.windows(2).find(|w| w[0].version == w[1].version) {
             return Err(Error::Configuration(format!(
-                "two migrations have version {}",
+                "Multiple migrations have the version number {}.",
                 pair[0].version
             )));
         }

@@ -30,7 +30,7 @@ export default function Edit({ token }: Props) {
               type="password"
               autoComplete="new-password"
               required
-              maxLength={72}
+              maxLength={1024}
               value={form.data.password}
               onChange={(event) => form.setData('password', event.target.value)}
             />
@@ -44,7 +44,7 @@ export default function Edit({ token }: Props) {
               type="password"
               autoComplete="new-password"
               required
-              maxLength={72}
+              maxLength={1024}
               value={form.data.password_confirmation}
               onChange={(event) => form.setData('password_confirmation', event.target.value)}
             />

@@ -192,7 +192,7 @@ ssh user@server 'cd /opt/myapp && LOCO_ENV=production GLIBC_TUNABLES=glibc.mallo
 
 ## 8. Migrate the database
 
-`LOCO_ACTOR=release myapp-cli db prepare --write` creates the database when it is missing, then runs the migrations. Several servers may run it at once: one migrates and the others wait. A database that had no tables yet also gets the seeds of `db/seeds`, when that folder is on the server. The `seed` hook of a new app loads nothing in production, because its seeds are sample users with a password everyone can read in the repository. Keep that check for sample data when you change the hook. The images above leave the folder out. The database role needs `CREATEDB` only when there is a database to create.
+`LOCO_ACTOR=release myapp-cli db prepare --write` creates the database when it is missing, then runs the migrations. Several servers may run it at once: one migrates and the others wait. A database that had no tables yet also gets the seeds of `db/seeds`, when that folder is on the server. The `seed` hook of a new app loads nothing in production, because its seeds are sample users with a password everyone can read in the repository. Keep that check for sample data when you change the hook. The images above leave the folder out. The database role needs `CREATEDB` only when there is a database to create. To run the migrations it needs the right to create tables, which PostgreSQL 15 and later give only to the owner of the database: `GRANT USAGE, CREATE ON SCHEMA public TO myapp;`, or make the role the owner. When a right is missing, the error names the user, the database and the statement to run.
 
 An app that starts with `auto_migrate: false` logs a warning that names the migrations its database lacks, and `doctor` fails on them.
 
@@ -238,7 +238,7 @@ database:
 ## Verify
 
 - `myapp-cli doctor --environment production` exits 0 and reports all checks passing.
-- `myapp-cli start` boots and the startup banner shows the environment, DB, and logger you expect.
+- `myapp-cli start` boots and logs `listening on http://..` with the environment you expect.
 - Hitting the app's health/root route through nginx (if you generated one) returns a response, confirming the reverse proxy is wired to the right host/port.
 
 ## Reference

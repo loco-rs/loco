@@ -1798,7 +1798,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `static` **DEFAULT_ASSET_FOLDER**
 - `struct` **TeraView**` { tera: Arc<Tera>, default_context: Context }`
-- `fn` **get_embedded_templates**`() -> HashMap<String, &str>`
+- `fn` **get_embedded_templates**`() -> BTreeMap<String, &str>`
 
 ### `TeraView`
 
@@ -1916,6 +1916,10 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **unapplied_migrations**`(db: &Db) -> Result<Option<String>>` — The migrations of the code that `db` does not have, or has half of: one sentence that names
 - `fn` **unconverted_values**`(db: &Db) -> Result<Option<String>>` — What to tell about values Loco 1.x wrote to a `SQLite` database in a form this version reads or
 
+### `MigrationFailed`
+
+- `fn` **is_denied**`(self: &Self) -> bool` — The database's user lacks a right; `hint` says which to grant
+
 ### `MultiDb`
 
 - `fn` **get**`(self: &Self, name: &str) -> Result<&Db>` — The database called `name`
@@ -2002,6 +2006,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Routes** — Route conflicts (which stop the boot) and suspicious routes
 - `variant` **Scheduler** — Scheduled jobs that keep the scheduler from starting
 - `variant` **Schema** — Models whose table lacks a column, or takes `NULL` where the field is
+- `variant` **Server** — Settings under `server:` that keep the server from starting
 - `variant` **Spawn** — A bare `tokio::spawn` whose future reaches the ORM
 - `variant` **Unscoped** — ORM statements on a path with no database scope: a thread, a
 - `variant` **Wiring** — Hand-written code that exists but is never reached

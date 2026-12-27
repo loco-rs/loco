@@ -480,6 +480,12 @@ impl Registry {
             .collect()
     }
 
+    /// Whether anything was connected as `base`, on any shard and for any role.
+    fn connects(&self, base: Base) -> bool {
+        self.databases.keys().any(|(b, _)| *b == base)
+            || self.named.keys().any(|(b, _, _)| *b == base)
+    }
+
     /// The database of `role`, which is `kind` to Rails: the one [`connect_named`](Self::connect_named)
     /// registered under its name, else, for the writing and the reading role, the one
     /// [`connect`](Self::connect) registered for both. A role that `connect_named` gave a database
@@ -501,7 +507,8 @@ impl Registry {
 
     /// The executor `base` uses under `scope`. `Error::ConnectionNotDefined` when nothing is
     /// connected for the role and shard it resolves to, and `Error::Configuration` for a scope that
-    /// names [`Base::ROOT`] among its bases (Rails' `NotImplementedError` of `connected_to_many`).
+    /// names [`Base::ROOT`] among its bases (Rails' `NotImplementedError` of `connected_to_many`) or is for `base`
+    /// alone when that never connected (Rails' of `connected_to`).
     pub fn route(&self, base: Base, scope: &Scope) -> Result<Routed> {
         let mut role = self.writing_role();
         let mut shard = self.default_shard(base);
@@ -524,6 +531,14 @@ impl Registry {
             }
             if layer.bases.as_ref().is_some_and(|b| !b.contains(&named)) {
                 continue;
+            }
+            let alone = !layer.prohibit_shard && layer.bases.as_ref().is_some_and(|b| b.len() == 1);
+            if alone && !self.connects(base) {
+                // Rails `connection_handling.rb:143`.
+                return Err(Error::Configuration(
+                    "calling `connected_to` is only allowed on the abstract class that established the connection."
+                        .to_owned(),
+                ));
             }
             if layer.prohibit_shard {
                 prohibited = true;

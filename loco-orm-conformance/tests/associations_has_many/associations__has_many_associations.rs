@@ -13,7 +13,7 @@ use crate::company::{self, firm_first, Client as StiClient, CompanyType, Firm};
 use loco_orm_conformance::ar::assoc::f2::{Car, FunkyBulb, Ship, Topic, Treasure};
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Contract, Post};
-use loco_orm_conformance::oracle::unchecked;
+use loco_orm_conformance::oracle::{check_sentence, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// The fixtures of `HasManyAssociationsTest` (`has_many_associations_test.rb:121`) that have a
@@ -1066,10 +1066,14 @@ async fn associations__has_many_associations__test_deleting() {
         .on(&tx)
         .await
         .unwrap();
-    clients.remove(&first);
     check(
         "L1284",
-        &i64::try_from(clients.size().on(&tx).await.unwrap()).unwrap(),
+        &firm
+            .assoc(CFirm::clients_of_firm)
+            .size()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     clients.reload().on(&tx).await.unwrap();
     check(
@@ -1103,7 +1107,12 @@ async fn associations__has_many_associations__test_deleting_a_collection() {
     clients.append(another);
     check(
         "L1545",
-        &i64::try_from(clients.size().on(&tx).await.unwrap()).unwrap(),
+        &firm
+            .assoc(CFirm::clients_of_firm)
+            .size()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     let three = clients.as_slice().to_vec();
     firm.assoc(CFirm::clients_of_firm)
@@ -1111,12 +1120,14 @@ async fn associations__has_many_associations__test_deleting_a_collection() {
         .on(&tx)
         .await
         .unwrap();
-    for client in &three {
-        clients.remove(client);
-    }
     check(
         "L1547",
-        &i64::try_from(clients.size().on(&tx).await.unwrap()).unwrap(),
+        &firm
+            .assoc(CFirm::clients_of_firm)
+            .size()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     clients.reload().on(&tx).await.unwrap();
     check(
@@ -1150,10 +1161,14 @@ async fn associations__has_many_associations__test_deleting_a_item_which_is_not_
         .on(&tx)
         .await
         .unwrap();
-    clients.remove(&summit);
     check(
         "L1773",
-        &i64::try_from(clients.size().on(&tx).await.unwrap()).unwrap(),
+        &firm
+            .assoc(CFirm::clients_of_firm)
+            .size()
+            .on(&tx)
+            .await
+            .unwrap(),
     );
     clients.reload().on(&tx).await.unwrap();
     check(
@@ -1429,12 +1444,8 @@ async fn associations__has_many_associations__test_adding() {
         .on(&tx)
         .await
         .unwrap();
-    let natural = clients.push(&natural).on(&tx).await.unwrap();
-    loaded.append(natural);
-    check(
-        "L1030",
-        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
-    );
+    clients.push(&natural).on(&tx).await.unwrap();
+    check("L1030", &clients.size().on(&tx).await.unwrap());
     check(
         "L1031",
         &i64::try_from(loaded.reload().on(&tx).await.unwrap().len()).unwrap(),
@@ -1458,12 +1469,9 @@ async fn associations__has_many_associations__test_adding_a_collection() {
             .on(&tx)
             .await
             .unwrap();
-        loaded.append(clients.push(&new).on(&tx).await.unwrap());
+        clients.push(&new).on(&tx).await.unwrap();
     }
-    check(
-        "L1092",
-        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
-    );
+    check("L1092", &clients.size().on(&tx).await.unwrap());
     check(
         "L1093",
         &i64::try_from(loaded.reload().on(&tx).await.unwrap().len()).unwrap(),
@@ -1494,14 +1502,11 @@ async fn associations__has_many_associations__test_create_without_loading_associ
             .on(&tx),
     )
     .await;
-    target.append(created.unwrap());
+    created.unwrap();
     // Rails wraps the save in a savepoint and its release; the port sends the INSERT alone.
     let wrap = 2;
     check("L1249", &(sql.statements.len() + wrap));
-    check(
-        "L1253",
-        &i64::try_from(target.size().on(&tx).await.unwrap()).unwrap(),
-    );
+    check("L1253", &clients.size().on(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -1549,10 +1554,7 @@ async fn associations__has_many_associations__test_delete_all_with_not_yet_loade
         .await
         .unwrap();
     loaded.append(made);
-    check(
-        "L1571",
-        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
-    );
+    check("L1571", &clients.size().on(&tx).await.unwrap());
     loaded.reset();
     clients.clear().on(&tx).await.unwrap();
     check(
@@ -3880,9 +3882,7 @@ async fn associations__has_many_associations__test_create_with_bang_on_has_many_
         .await;
     check_err("L1045", &created);
     // Rails' sentence, and then the model and the association.
-    let message = created.unwrap_err().to_string();
-    let sentence = "You cannot call create unless the parent is saved";
-    check_held("L1049", &["assert_equal"], message.starts_with(sentence));
+    check_sentence("L1049", &created.unwrap_err().to_string());
     unchecked("L1050", &["assert_equal"], "an error holds no record");
 }
 
@@ -3899,9 +3899,7 @@ async fn associations__has_many_associations__test_regular_create_on_has_many_wh
         .await;
     check_err("L1055", &created);
     // Rails' sentence, and then the model and the association.
-    let message = created.unwrap_err().to_string();
-    let sentence = "You cannot call create unless the parent is saved";
-    check_held("L1059", &["assert_equal"], message.starts_with(sentence));
+    check_sentence("L1059", &created.unwrap_err().to_string());
     unchecked("L1060", &["assert_equal"], "an error holds no record");
 }
 
@@ -3918,9 +3916,7 @@ async fn associations__has_many_associations__test_create_with_bang_on_habtm_whe
         .await;
     check_err("L1072", &created);
     // Rails' sentence, and then the model and the association.
-    let message = created.unwrap_err().to_string();
-    let sentence = "You cannot call create unless the parent is saved";
-    check_held("L1076", &["assert_equal"], message.starts_with(sentence));
+    check_sentence("L1076", &created.unwrap_err().to_string());
     unchecked("L1077", &["assert_equal"], "an error holds no record");
 }
 
