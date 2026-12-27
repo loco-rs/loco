@@ -1218,6 +1218,7 @@ whose meaning or default changed:
 | `errors.validation_response` | `unprocessable_entity` (`422`) by default; `bad_request` keeps the answer of 1.x (step 7) |
 | `queue.max_connections` | 10 by default on PostgreSQL, 20 in 1.x; set it to keep more |
 | `errors.pages` | on by default; `false` keeps JSON errors for browsers when `assets/views/errors/` has templates |
+| a PostgreSQL pooler | behind PgBouncer in transaction mode, set its `max_prepared_statements` above 0; in session mode, add `session_pooler: true` to `database`, and to `queue` if that goes through it. Otherwise 2.0 does not connect ([details](/docs/how-to/deploy#behind-pgbouncer)) |
 | `.env` | read in development and test; production does not read it unless `LOCO_DOTENV=1` is set |
 
 Commands that write in production need `--write`, in deploy scripts, cron and
