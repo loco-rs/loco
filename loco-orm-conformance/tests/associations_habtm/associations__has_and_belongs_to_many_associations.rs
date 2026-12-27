@@ -164,16 +164,14 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
         !developers.empty().on(&tx).await.unwrap(),
     );
     check("L179", &developers.size().on(&tx).await.unwrap());
-    check_held(
-        "L180",
-        &["assert_includes"],
-        active_record
-            .assoc(Project::developers)
-            .contains(&david)
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    let rows = active_record.related(Project::developers).all().on(&tx);
+    let rows = rows.await.unwrap();
+    let rows: Vec<_> = rows
+        .iter()
+        .filter(|developer| developer.id == david.id)
+        .map(|developer| loco_orm_conformance::ser::record::<Developer>(developer))
+        .collect();
+    check_member("L180", &rows);
 }
 
 #[tokio::test]

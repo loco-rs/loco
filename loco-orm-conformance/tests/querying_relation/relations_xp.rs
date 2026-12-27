@@ -90,7 +90,6 @@ async fn relations__test_finding_with_subquery_with_binds() {
 async fn relations__test_loading_with_one_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let greetings = RComment::find(Id::new(1)).on(&tx).await.unwrap();
     let posts = RPost::query()
         .includes(RPost::comments)
         .all()
@@ -99,11 +98,12 @@ async fn relations__test_loading_with_one_association() {
         .unwrap();
     let post = posts.iter().find(|p| p.id == Id::new(1)).unwrap();
     check("L759", &i64::try_from(post.comments().len()).unwrap());
-    check_held(
-        "L760",
-        &["assert_includes"],
-        post.comments().iter().any(|c| c.id == greetings.id),
-    );
+    let rows: Vec<_> = post
+        .comments()
+        .iter()
+        .map(loco_orm_conformance::ser::record)
+        .collect();
+    loco_orm_conformance::oracle::check_member("L760", &rows);
     // `Post.where("posts.title = 'Welcome to the weblog'").preload(:comments).first`
     let post = RPost::filter(condition("posts.title = 'Welcome to the weblog'"))
         .includes(RPost::comments)
@@ -113,11 +113,12 @@ async fn relations__test_loading_with_one_association() {
         .unwrap()
         .unwrap();
     check("L763", &i64::try_from(post.comments().len()).unwrap());
-    check_held(
-        "L764",
-        &["assert_includes"],
-        post.comments().iter().any(|c| c.id == greetings.id),
-    );
+    let rows: Vec<_> = post
+        .comments()
+        .iter()
+        .map(loco_orm_conformance::ser::record)
+        .collect();
+    loco_orm_conformance::oracle::check_member("L764", &rows);
     let posts = RPost::query()
         .includes(RPost::last_comment)
         .all()

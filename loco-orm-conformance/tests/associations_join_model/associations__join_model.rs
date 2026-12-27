@@ -125,7 +125,12 @@ async fn associations__join_model__test_has_many() {
     }))
     .await;
     check_sql("L29", &sql);
-    check_held("L29#0", &["assert_includes"], found.unwrap());
+    // The recorded category is among the rows, and `contains` says so.
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
+    let rows = david.related(Author::categories).all().on(&tx).await;
+    let rows = rows.unwrap();
+    let rows: Vec<_> = rows.iter().map(|c| record::<Category>(c)).collect();
+    check_member("L29#0", if found.unwrap() { &rows } else { &[] });
 }
 
 #[tokio::test]
@@ -1508,17 +1513,17 @@ async fn associations__join_model__test_preload_polymorph_many_types() {
     let dvd = Item::find(DVD).on(&tx).await.unwrap();
     let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
     let mut taggables = taggings.iter().map(|t| t.taggable());
-    check_held(
-        "L687",
-        &["assert_includes"],
-        taggables.any(|t| matches!(t, AnyTaggableRecord::Item(i) if *i == dvd)),
-    );
+    let item = taggables.find_map(|t| match t {
+        AnyTaggableRecord::Item(i) if *i == dvd => Some(record::<Item>(i)),
+        _ => None,
+    });
+    check_member("L687", item.as_slice());
     let mut taggables = taggings.iter().map(|t| t.taggable());
-    check_held(
-        "L688",
-        &["assert_includes"],
-        taggables.any(|t| matches!(t, AnyTaggableRecord::Post(p) if *p == welcome)),
-    );
+    let post = taggables.find_map(|t| match t {
+        AnyTaggableRecord::Post(p) if *p == welcome => Some(record::<Post>(p)),
+        _ => None,
+    });
+    check_member("L688", post.as_slice());
 }
 
 // `includes: :taggable, where: ["taggable_type IS NULL"]` raises nothing and returns the one
