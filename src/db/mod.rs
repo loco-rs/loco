@@ -1009,6 +1009,23 @@ pub(crate) fn refuse_old(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<()>> {
     })
 }
 
+/// Whether the app has migrations and the database has run none: its tables are not there yet. A
+/// database that cannot be read, or that has records of Loco 1.x, is another matter.
+pub(crate) fn is_unprepared(hooks: AnyApp, db: &Db) -> BoxFuture<'_, bool> {
+    Box::pin(async move {
+        status_of(hooks, db).await.is_ok_and(|all| {
+            !all.is_empty() && all.iter().all(|s| s.state == MigrationState::Pending)
+        })
+    })
+}
+
+/// Whether `message` is a database's error about a table it does not have.
+#[cfg(feature = "cli")]
+pub(crate) fn names_missing_table(message: &str) -> bool {
+    message.contains("no such table")
+        || (message.contains("relation \"") && message.contains("does not exist"))
+}
+
 /// The live schema, to write as loco-orm migration source with
 /// [`SchemaDump::render`](loco_orm::migrate::SchemaDump::render) (Rails' `schema.rb`).
 ///

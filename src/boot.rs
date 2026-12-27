@@ -457,7 +457,15 @@ async fn run_scheduler_in(
         Ok(())
     } else {
         #[cfg(loco_db)]
-        db::refuse_old(hooks, &app_context.db).await?;
+        {
+            db::refuse_old(hooks, &app_context.db).await?;
+            // A job may not need a table, and what one prints may be hidden.
+            if db::is_unprepared(hooks, &app_context.db).await {
+                tracing::warn!(
+                    "the database is not prepared: no migration has run. Run `cargo loco db prepare`"
+                );
+            }
+        }
         Ok(scheduler.run().await?)
     }
 }
