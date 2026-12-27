@@ -259,9 +259,10 @@ in the job's `attempts`, next to its `last_error`.
 
 ## Finished jobs pile up
 
-Every queue keeps finished jobs forever. On Postgres and SQLite set `retention`
-to delete them; each status is optional and `queued`/`processing` are never
-touched. On Redis run `cargo loco jobs tidy` or `jobs purge`:
+The Postgres and SQLite queues keep finished jobs forever. Set `retention` to
+delete them; each status is optional and `queued`/`processing` are never
+touched. On Redis they expire by default, completed and cancelled ones after a
+day and failed ones after 180; `retention` changes that:
 
 ```yaml
 queue:

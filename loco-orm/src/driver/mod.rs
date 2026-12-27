@@ -1666,7 +1666,7 @@ pub fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error 
                     Error::ForeignKeyViolation(violation)
                 }
                 sqlx::error::ErrorKind::NotNullViolation => Error::NotNullViolation(violation),
-                // The range and length checks `migrate` puts on SQLite columns (§10.6).
+                // The range and length checks `migrate` puts on SQLite columns.
                 sqlx::error::ErrorKind::CheckViolation
                     if violation.message.contains("loco_range_") =>
                 {
