@@ -215,6 +215,13 @@ database:
   enable_logging: <%= get_env(name="DB_LOGGING", default="false") %>
   # Set the timeout duration when acquiring a connection.
   connect_timeout: <%= get_env(name="DB_CONNECT_TIMEOUT", default="5000") %>
+{%- if settings.db and settings.db.kind == "pg" %}
+  # Give up a connection whose server says nothing for this long, in
+  # milliseconds: a failover or a network that drops packets. Without it such a
+  # request waits until TCP gives up, for many minutes. It ends any statement,
+  # so keep it above the longest one, migrations included.
+  # client_timeout: 35000
+{%- endif %}
   # Set the idle duration before closing a connection.
   idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT", default="300000") %>
   # Minimum number of connections for a pool.

@@ -52,7 +52,7 @@ The syntax is [Rhai](https://rhai.rs): close to Rust, but not compiled. There is
 | `Post::create(#{title: "Hello"})`, `post.update(#{title: "Bye"})`, `post.destroy()` | writes, with validations and callbacks |
 | `post.delete()` | deletes the row without callbacks |
 | `sql("SELECT 1 AS one")` | rows as maps, or the number of rows a write changed |
-| `app.get(path)`, `app.post(path, #{title: "x"})` | a request to the app in this process: `.status`, `.headers`, `.body`, `.json()`. Cookies are kept between requests. The `Host` header is the first of `server.hosts`; name another with `app.get(path, #{host: "app.example.com"})` |
+| `app.get(path)`, `app.post(path, #{title: "x"})` | a request to the app in this process: `.status`, `.headers`, `.body`, `.json()`. Cookies are kept between requests. It asks for a host the app answers for, unless you pass `#{host: ".."}` as headers |
 | `reload()` | rebuild the app and start again. History is kept, variables are not |
 | `exit` | leave |
 
@@ -86,6 +86,7 @@ What you type is kept in `tmp/console_history`. New apps ignore `tmp/` in `.giti
 - The database refuses writes. On SQLite the connection is opened for reading only, on PostgreSQL the session is one read-only transaction.
 - `sql(..)` takes one statement at a time. Statements that end or change the transaction or a setting are refused, and so are functions that act outside the transaction, such as `pg_advisory_lock`, `pg_notify`, `nextval` or `dblink_exec`. A PostgreSQL function passes when it is declared stable or immutable, or is known to be harmless. A sandbox also takes the advisory locks that end with a transaction, such as `pg_advisory_xact_lock`.
 - `app` sends only `GET`, `HEAD` and `OPTIONS` requests. Any other gets status 403 without reaching the app.
+- A second database that the app opened with [`multi_db`](/docs/how-to/multi-database) or `loco_rs::db::connect` is held in the same way.
 - During a `GET`, mail is kept instead of sent, and a line says how many were not sent. Enqueueing a job, writing to `ctx.storage` and writing to `ctx.cache` fail.
 - If the transaction ends all the same, for example because the connection is lost, the session stops.
 

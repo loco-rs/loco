@@ -987,15 +987,15 @@ pub trait EncryptedRecord: crate::model::Keyed + crate::model::Writable {
     /// else that of the value now. `None` when the column is not encrypted or holds NULL.
     #[must_use]
     fn ciphertext_for(&self, attribute: &str) -> Option<String> {
-        let column = Self::COLUMNS
-            .iter()
-            .find(|c| c.name == attribute && c.encryption.is_some())?;
         struct Reset(bool);
         impl Drop for Reset {
             fn drop(&mut self) {
                 AS_PERSISTED.set(self.0);
             }
         }
+        let column = Self::COLUMNS
+            .iter()
+            .find(|c| c.name == attribute && c.encryption.is_some())?;
         let _reset = Reset(AS_PERSISTED.replace(true));
         match crate::model::bind_of(self, column.name)? {
             Bind::Text(text) => Some(text),

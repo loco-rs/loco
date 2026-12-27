@@ -1,0 +1,5 @@
+error: `#[model]` needs exactly one key; a key of several columns is named on the model: `#[model(primary_key = (tag_id, post_id))]`
+ --> tests/ui/two_primary_keys.rs:9:9
+  |
+9 |     pub post_id: i64,
+  |         ^^^^^^^

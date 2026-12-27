@@ -1,0 +1,13 @@
+error[E0061]: this function takes 2 arguments but 3 arguments were supplied
+  --> tests/ui/callback_with_database_signature.rs:10:68
+   |
+ 9 | #[model(table_name = "au_posts")]
+   | --------------------------------- unexpected argument #3 of type `&__E`
+10 | #[has_many(readers: Reader, foreign_key = post_id, before_add_in = note)]
+   |                                                                    ^^^^
+   |
+note: function defined here
+  --> tests/ui/callback_with_database_signature.rs:5:10
+   |
+ 5 | async fn note(_: Owner<'_, Post>, _: Member<'_, Reader>) -> Result<()> {
+   |          ^^^^

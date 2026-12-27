@@ -14,6 +14,11 @@ async fn clear(cx: &Cx) {
         .expect("clear users");
 }
 
+/// A string as Rails writes it: `'1'`, with no type.
+fn quoted(text: &str) -> loco_orm::raw::InsertValue {
+    loco_orm::raw::InsertValue::literal(format!("'{}'", loco_orm::raw::quoting::quote_string(text)))
+}
+
 #[tokio::test]
 async fn arel__insert_manager__test_insert_takes_a_list_of_lists() {
     let cx = Cx::arel().await;
@@ -147,30 +152,14 @@ async fn arel__insert_manager__test_insert_allows_sql_literals() {
 
 #[tokio::test]
 async fn arel__insert_manager__test_insert_works_with_multiple_values() {
-    // Rails writes the string as an untyped literal, which PostgreSQL reads as the column's integer;
-    // a value bound as text is refused there.
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "raw-insert-text-into-integer",
-    ) {
-        return;
-    }
+    // Rails writes the string as an untyped literal, which PostgreSQL reads as the column's integer.
     let cx = Cx::arel().await;
     // `create_values_list([%w{1 david}, %w{2 kir}, ["3", Arel.sql("DEFAULT")]])`
     let q = loco_orm::raw::insert_values("users")
         .columns(["id", "name"])
-        .row([
-            loco_orm::raw::InsertValue::bound("1"),
-            loco_orm::raw::InsertValue::bound("david"),
-        ])
-        .row([
-            loco_orm::raw::InsertValue::bound("2"),
-            loco_orm::raw::InsertValue::bound("kir"),
-        ])
-        .row([
-            loco_orm::raw::InsertValue::bound("3"),
-            loco_orm::raw::InsertValue::literal("DEFAULT"),
-        ]);
+        .row([quoted("1"), quoted("david")])
+        .row([quoted("2"), quoted("kir")])
+        .row([quoted("3"), loco_orm::raw::InsertValue::literal("DEFAULT")]);
     check_sql("L39", &compiled(&cx, &q));
 }
 

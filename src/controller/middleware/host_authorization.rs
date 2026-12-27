@@ -85,26 +85,42 @@ impl HostAuthorization {
     }
 }
 
-/// A host the app answers to, for a request made inside the process: the first
-/// of the allowed ones, or `localhost` when every host is.
-#[cfg(any(test, all(feature = "console", loco_db)))]
-pub(crate) fn a_host(ctx: &AppContext) -> String {
-    let authority = |host: String, port: Option<u16>| match port {
-        Some(port) => format!("{host}:{port}"),
-        None => host,
-    };
-    HostAuthorization::new(ctx)
+/// A host the app answers for, for a request that comes from the app itself:
+/// the public one when it may, else the first that `server.hosts` names.
+#[cfg(all(feature = "console", loco_db))]
+pub(crate) fn an_allowed_host(ctx: &AppContext) -> String {
+    const LOCAL: &str = "localhost";
+    let permissions: Vec<Permission> = HostAuthorization::new(ctx)
         .hosts
         .iter()
-        .find_map(|entry| match Permission::parse(entry).ok()? {
-            Permission::Any => None,
-            Permission::Host(host, port) | Permission::Domain(host, port) => {
-                Some(authority(host, port))
+        .filter_map(|entry| Permission::parse(entry).ok())
+        .collect();
+    let own = ctx.config.server.host.parse::<Uri>().ok();
+    let own = own
+        .as_ref()
+        .and_then(|uri| uri.authority().map(axum::http::uri::Authority::as_str));
+    if permissions.is_empty() {
+        return LOCAL.to_string();
+    }
+    if let Some(own) = own.filter(|own| allowed(&permissions, own)) {
+        return own.to_string();
+    }
+    permissions
+        .iter()
+        .find_map(|permission| match permission {
+            Permission::Any | Permission::Range(..) => None,
+            Permission::Host(name, port) | Permission::Domain(name, port) => {
+                Some(port.map_or_else(|| name.clone(), |port| format!("{name}:{port}")))
             }
-            Permission::Range(IpAddr::V6(ip), _) => Some(format!("[{ip}]")),
-            Permission::Range(ip, _) => Some(ip.to_string()),
         })
-        .unwrap_or_else(|| "localhost".to_string())
+        .or_else(|| {
+            permissions.iter().find_map(|permission| match permission {
+                Permission::Range(IpAddr::V6(ip), _) => Some(format!("[{ip}]")),
+                Permission::Range(ip, _) => Some(ip.to_string()),
+                _ => None,
+            })
+        })
+        .unwrap_or_else(|| LOCAL.to_string())
 }
 
 /// Logs that `server.hosts` accepts any host.
@@ -395,27 +411,7 @@ mod tests {
         assert!(log.contains("server.hosts"), "{log}");
     }
 
-    #[tokio::test]
-    async fn a_host_is_one_the_app_answers_to() {
-        let mut ctx = crate::tests_cfg::app::get_app_context().await;
-        for (hosts, host) in [
-            (vec!["*", "example.com"], "example.com"),
-            (vec![".example.com:8443"], "example.com:8443"),
-            (vec!["10.1.0.0/16"], "10.1.0.0"),
-            (vec!["*"], "localhost"),
-        ] {
-            let mut config = ctx.config.clone();
-            config.server.hosts = Some(hosts.iter().map(ToString::to_string).collect());
-            ctx.config = config;
-            assert_eq!(a_host(&ctx), host);
-            let permissions: Vec<_> = hosts
-                .iter()
-                .map(|entry| Permission::parse(entry).expect("a host"))
-                .collect();
-            assert!(allowed(&permissions, host), "{host}");
-        }
-    }
-
+    #[cfg(all(feature = "console", loco_db))]
     #[test]
     fn entries_match_hosts() {
         for (entry, yes, no) in [

@@ -437,7 +437,13 @@ mod tests {
         .to_string();
         assert!(out.contains("fn __scope_recent"), "{out}");
         assert!(out.contains("pub trait PostScopes"), "{out}");
-        assert!(out.contains("impl PostScopes for Query < Post , "), "{out}");
+        // What `Post::query()` answers.
+        let started = "Query < Post , < Post as loco_rs :: orm :: Model > :: QueryScope , \
+                       < Post as loco_rs :: orm :: Model > :: DefaultLoads >";
+        assert!(
+            out.contains(&format!("impl PostScopes for {started}")),
+            "{out}"
+        );
         assert!(
             out.contains("< Self as loco_rs :: orm :: Model > :: query ()"),
             "{out}"

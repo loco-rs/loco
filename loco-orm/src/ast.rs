@@ -9,7 +9,7 @@ pub mod ddl;
 mod logic;
 
 pub use logic::Logic;
-pub(crate) use logic::{DEEPEST, TALLEST};
+pub use logic::{DEEPEST, TALLEST};
 
 /// A binary operator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -982,6 +982,22 @@ pub struct JoinAst {
     pub asked: bool,
     /// An `eager_load` reads its rows; `unscope_loads` takes that back. One join can be both.
     pub eager: bool,
+    /// What it joins, when it follows a relation.
+    pub link: Option<JoinLink>,
+}
+
+/// The place of a join in the relation it follows (Rails' `JoinDependency`): two joins are one when
+/// they come from the same association, whatever their tables and conditions are.
+#[derive(SharedClone, Debug, PartialEq, Eq)]
+pub struct JoinLink {
+    /// The name the table the relation starts from is read under.
+    pub start: &'static str,
+    /// The associations of the links from there to this one.
+    pub path: Vec<std::any::TypeId>,
+    /// The target of the relation, not a table a `through` passes.
+    pub target: bool,
+    /// Made by an outer join: another one that passes the same links reads this table.
+    pub shared: bool,
 }
 
 /// The strength of a row lock.
@@ -1470,7 +1486,7 @@ impl SelectAst {
         }
     }
 
-    pub(crate) fn join_count(&self) -> usize {
+    pub(crate) const fn join_count(&self) -> usize {
         self.joins.len() + self.raw_joins.len()
     }
 
@@ -2072,5 +2088,6 @@ pub const fn plain_join(table: &'static str, on: Node) -> JoinAst {
         on,
         asked: true,
         eager: false,
+        link: None,
     }
 }

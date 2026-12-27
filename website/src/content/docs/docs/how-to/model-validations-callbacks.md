@@ -118,6 +118,7 @@ The hooks and when they run:
 | Hook | Runs | Can it stop the write? |
 |---|---|---|
 | `before_create`, `before_update`, `before_destroy` | before the statement; synchronous | yes: return `Err` (`orm::Error::aborted::<Self>(op)` is the typed "halted" error) |
+| `validate_in` | async, after the `#[validate]` rules, with the database: for a rule that needs a query | yes: add to `errors` |
 | `after_write` | async, after the statement, inside the same transaction | yes: an error rolls the transaction back |
 | `after_commit` | after the outermost transaction commits | no |
 | `after_commit_in` | async, at the same point; for jobs, mail and queries | no: the row stays, and the caller gets the error |

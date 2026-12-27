@@ -20,7 +20,7 @@ use super::contain::Refusals;
 use crate::{
     app::{object::AnyApp, AppContext},
     boot::{run_app_of, StartMode},
-    controller::middleware::host_authorization,
+    controller::middleware::host_authorization::an_allowed_host,
 };
 
 /// The largest body a response may have.
@@ -43,9 +43,8 @@ pub(super) struct App {
 
 impl App {
     pub(super) fn new(hooks: AnyApp, ctx: AppContext, refusals: Option<Refusals>) -> Self {
-        let host = host_authorization::a_host(&ctx).into();
         Self {
-            host,
+            host: an_allowed_host(&ctx).into(),
             build: Rc::new(move || {
                 let boot = console::wait(run_app_of(hooks, &StartMode::ServerOnly, ctx.clone()))?;
                 boot.router

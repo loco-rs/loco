@@ -685,7 +685,7 @@ impl ComponentArg {
 #[cfg(loco_db)]
 #[derive(Subcommand)]
 enum DbCommands {
-    /// Create the database
+    /// Create the database, unless it is there
     Create,
     /// Create the database if it is missing, then load the schema (or migrate) and
     /// seed an empty database, or migrate one that has recorded migrations. Drops nothing
@@ -1600,12 +1600,20 @@ async fn database_before_boot(
         DbCommands::Create => {
             logger::init_of(hooks, &config.logger)?;
             audit.into_iter().for_each(Audit::log);
-            // First: `create` refuses a database that is there.
-            db::create_queue_database(config).await?;
-            db::create(&config.database.uri).await?;
+            // As in Rails, a database that is there is no error.
+            let uri = &config.database.uri;
+            let created = db::create_if_missing(uri).await?;
+            let queue = db::create_queue_database(config).await?;
             Ok(Some(Reply {
-                json: serde_json::json!({ "created": true }),
-                text: String::new(),
+                json: serde_json::json!({ "created": created.is_some() }),
+                text: [
+                    Some(created.unwrap_or_else(|| db::already_exists(uri))),
+                    queue,
+                ]
+                .into_iter()
+                .flatten()
+                .map(|line| line + "\n")
+                .collect(),
             }))
         }
         // `db drop` never connects to the database it drops.
@@ -3014,6 +3022,7 @@ mod tests {
             num_workers: 1,
             reaper: None,
             process: crate::config::WorkerProcessConfig::default(),
+            retention: crate::config::RedisRetentionConfig::default(),
         };
         let wait = std::time::Duration::from_secs(1);
         let down = queue("redis://me:s3cret@127.0.0.1:9");

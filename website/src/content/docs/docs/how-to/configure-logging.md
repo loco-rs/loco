@@ -62,7 +62,7 @@ logger:
 
 ## 4. Add a rotating file appender
 
-`file_appender` writes logs to disk in a format of its own, also with `logger.enable: false`, which turns off only standard output. The file gets the lines that pass the filter of [section 2](#2-know-the-filtering-precedence), as standard output does.
+`file_appender` writes logs to disk in a format of its own, also with `logger.enable: false`, which turns off only standard output. The file has a `level` of its own, which can be lower or higher than `logger.level`. A filter in `RUST_LOG` or `override_filter` is used in place of both levels ([section 2](#2-know-the-filtering-precedence)), so the file then gets the same lines as standard output.
 
 ```yaml
 logger:
@@ -72,7 +72,7 @@ logger:
   file_appender:
     enable: true
     non_blocking: false   # true offloads writes to a background thread
-    level: info           # required, but the lines written follow `logger.level`
+    level: info           # required: the level of the file
     format: json
     rotation: daily       # required: minutely | hourly | daily | never
     dir: ./logs           # default "./logs" if omitted

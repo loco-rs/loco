@@ -326,7 +326,7 @@ impl<M: Model> Chain<M> {
     /// The registered callbacks.
     #[doc(hidden)]
     #[must_use]
-    pub fn into_core(self) -> ChainCore {
+    pub const fn into_core(self) -> ChainCore {
         ChainCore::taken(self.core)
     }
 
@@ -1119,7 +1119,7 @@ impl ChainCore {
         ManuallyDrop::new(Self::default())
     }
 
-    fn taken(core: ManuallyDrop<Self>) -> Self {
+    const fn taken(core: ManuallyDrop<Self>) -> Self {
         ManuallyDrop::into_inner(core)
     }
 
@@ -1823,7 +1823,7 @@ impl ChainCore {
 
 /// A `before_validation` / `after_validation` that throws `:abort` makes `valid?` false with no errors, so
 /// `save!` raises `RecordInvalid` ("Validation failed: "), not `RecordNotSaved`.
-fn halted_validation(error: Error) -> Error {
+pub(super) fn halted_validation(error: Error) -> Error {
     match error {
         Error::Aborted { .. } => Error::Validation(ValidationErrors::default()),
         other => other,

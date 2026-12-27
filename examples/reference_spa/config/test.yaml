@@ -20,6 +20,8 @@ server:
   port: 5150
   # The UI hostname or IP address that mailers will point to.
   host: http://localhost
+  # The largest `page_size` a request can ask for.
+  max_page_size: 100
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares: 
     fallback:
@@ -29,7 +31,8 @@ server:
     # always revalidated.
     spa:
       enable: true
-      must_exist: true
+      # The tests run before the build, which imports the types they write.
+      must_exist: false
       uri: "/"
       path: "frontend/dist"
 
@@ -51,7 +54,7 @@ mailer:
     # Enable/Disable smtp mailer.
     enable: true
     # SMTP server host. e.x localhost, smtp.gmail.com
-    host: localhost
+    host: <%= get_env(name="MAILER_HOST", default="localhost") %>
     # SMTP server port
     port: 1025
     # starttls (port 587), implicit (port 465) or none.
@@ -59,6 +62,18 @@ mailer:
     # auth:
     #   user:
     #   password:
+
+# Cache behind `ctx.cache`. Without this block the cache is `Null`: reads miss and writes error.
+cache:
+  kind: InMem
+  # Maximum number of entries (least recently used are evicted). Default 33554432.
+  # max_capacity: 10000
+
+# Error responses. A failed validation answers `422` with
+# `{ error, description, errors: { field: [messages] } }`. Set it to
+# `bad_request` for the 1.x shape (`400` with `{ errors: { field: [{ code, message }] } }`).
+errors:
+  validation_response: unprocessable_entity
 
 # Initializers Configuration
 # initializers:
@@ -79,7 +94,8 @@ database:
   idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT", default="300000") %>
   # Minimum number of connections for a pool.
   min_connections: <%= get_env(name="DB_MIN_CONNECTIONS", default="1") %>
-  # Maximum number of connections for a pool.
+  # Maximum number of connections for a pool. One for SQLite: it has a single
+  # writer, and a second pooled connection only waits on `busy_timeout`.
   max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="1") %>
   # Run migration up when application loaded
   auto_migrate: true
@@ -90,12 +106,20 @@ database:
 
 # Authentication Configuration
 auth:
-  # How a request signs in: a JWT that names a row in `sessions`.
+  # How a request says who it is, tried in order: `session` (the cookie),
+  # `jwt` or `api_key` (`Authorization: Bearer`).
   strategies: [jwt]
+  session:
+    # Signs the session cookie. Production reads SESSION_SECRET and needs at least
+    # 32 random characters: `openssl rand -hex 64`.
+    secret: test-only-nvuFBezcGjPayw6McFrpZJKWldUsaqtBjwvXwos3KxyF1A3K
+    # Where sessions live: `cookie` (the cookie holds the data), or `database` /
+    # `redis` for server-side sessions you can revoke, with remember-me.
+    store: cookie
   # JWT authentication
   jwt:
     # Secret key for token generation and verification
-    secret: hJATyO4z8ky8GhqYLdkr
+    secret: TestOnlyScJRlHI76jHwajXhXH3QhqHLwL9VlOpn4jSY4Qsq8iNpryXR
     # Token expiration time in seconds
     expiration: 604800 # 7 days
 

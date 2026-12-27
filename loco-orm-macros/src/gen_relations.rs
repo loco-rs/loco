@@ -6,6 +6,50 @@ use crate::{
     Result, Spanned, Tokens, Type,
 };
 
+/// `before_add_in = f` and the like: the points that have one, and the method that runs those of a point.
+fn collection_in(
+    p: &Tokens,
+    model: &Ident,
+    target: &Type,
+    callbacks: &[(&'static str, Expr)],
+) -> Option<Tokens> {
+    if callbacks.is_empty() {
+        return None;
+    }
+    let points = callbacks.iter().map(|(point, f)| {
+        let point = Ident::new(point, f.span());
+        quote!(#p::CollectionPoint::#point as u8)
+    });
+    let calls = callbacks.iter().map(|(point, f)| {
+        let point = Ident::new(point, f.span());
+        // `before_add_in = f` or `before_add_in = (f, g)`: run in this order.
+        let list: Vec<&Expr> = match f {
+            Expr::Tuple(tuple) => tuple.elems.iter().collect(),
+            single => vec![single],
+        };
+        let calls = list
+            .into_iter()
+            .map(|f| quote!(#f(__owner, __member, __db).await?;));
+        quote! {
+            if ::core::matches!(__point, #p::CollectionPoint::#point) {
+                #(#calls)*
+            }
+        }
+    });
+    Some(quote! {
+        const POINTS_IN: u8 = 0 #(| #points)*;
+        async fn __collection_in<__E: #p::Primary>(
+            __point: #p::CollectionPoint,
+            __owner: #p::Owner<'_, #model>,
+            __member: #p::Member<'_, #target>,
+            __db: &__E,
+        ) -> #p::Result<()> {
+            #(#calls)*
+            ::core::result::Result::Ok(())
+        }
+    })
+}
+
 impl Generator<'_> {
     /// The marker, constant and helper items of each relation in the model's module (`mod post`), pushed onto `items` and `decoys`.
     pub(crate) fn relation_markers(
@@ -240,6 +284,7 @@ impl Generator<'_> {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
                                     key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                     from_col: #first,
                                     to_table: <#target as #p::Model>::TABLE,
                                     model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
@@ -304,6 +349,7 @@ impl Generator<'_> {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
                                     key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                     from_col: #first,
                                     to_table: <#target as #p::Model>::TABLE,
                                     model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
@@ -391,6 +437,7 @@ impl Generator<'_> {
                             ::std::vec![#p::Hop {
                                 from_table: <#model as #p::Model>::TABLE,
                                 key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                 from_col: #from_first,
                                 to_table: <#target as #p::Model>::TABLE,
                                 model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
@@ -445,6 +492,7 @@ impl Generator<'_> {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
                                     key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                     from_col: #column,
                                     to_table: <#target as #p::Model>::TABLE,
                                     model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
@@ -506,6 +554,7 @@ impl Generator<'_> {
                                     #p::Hop {
                                         from_table: <#model as #p::Model>::TABLE,
                                         key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                         from_col: <#model as #p::Keyed>::KEY_COLUMN,
                                         to_table: #join,
                                         model: ::core::option::Option::None,
@@ -518,6 +567,7 @@ impl Generator<'_> {
                                     #p::Hop {
                                         from_table: #join,
                                         key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                         from_col: #other_col,
                                         to_table: <#target as #p::Model>::TABLE,
                                         model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
@@ -615,6 +665,7 @@ impl Generator<'_> {
                                 ::std::vec![#p::Hop {
                                     from_table: <#model as #p::Model>::TABLE,
                                     key: ::core::option::Option::None,
+                                    rel: ::core::option::Option::None,
                                     from_col: #from_col,
                                     to_table: <#target as #p::Model>::TABLE,
                                     model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
@@ -868,6 +919,7 @@ impl Generator<'_> {
                     }
                 })
                 .collect();
+            let callbacks_in = collection_in(p, model, target, &relation.callbacks_in);
             let deprecated = relation.deprecated;
             let disable_joins = relation.disable_joins;
             let autosave_opt = opt(relation.autosave);
@@ -1062,9 +1114,10 @@ impl Generator<'_> {
                     };
                     #chain_fn
                     #(#callback_consts)*
+                    #callbacks_in
                     #[inline]
                     fn hops() -> ::std::vec::Vec<#p::Hop> {
-                        #p::keyed_hops({ #hops }, #p::decode_key::<Self::Key>)
+                        #p::keyed_hops::<Self>({ #hops }, #p::decode_key::<Self::Key>)
                     }
                     #[inline]
                     fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {

@@ -176,7 +176,7 @@ On Docker, raise the wait or lower `shutdown_timeout` to about 5 seconds. Otherw
 
 ### Requeue by age (reaper)
 
-Older than the recovery above, and rarely needed next to it. A `reaper` block requeues jobs whose own heartbeat is older than the given age. On Redis a running job has no heartbeat of its own, and its age counts from when it was queued, so a long job on a live worker is requeued too: do not use it there.
+Older than the recovery above, and rarely needed next to it. A `reaper` block has every running job write a heartbeat of its own, and requeues the jobs whose last one, or whose start, is older than the given age. It works the same on all three backends. Configure it for every worker process: a job of a worker without it writes no heartbeat.
 
 ```yaml
 queue:
@@ -206,7 +206,22 @@ queue:
     interval_seconds: 3600 # optional, default 3600
 ```
 
-Leaving `retention` unset (the default) deletes nothing. The Redis queue keeps finished jobs too and has no `retention`: run `cargo loco jobs tidy` or `jobs purge` now and then.
+Leaving `retention` unset (the default) deletes nothing on these two.
+
+Redis holds the jobs in memory, so there finished jobs expire by default: completed and cancelled ones after a day, failed ones after 180 days. The same block changes that. `null` keeps the jobs of a status forever, and `0` deletes them as they finish:
+
+```yaml
+queue:
+  kind: Redis
+  uri: "<%= get_env(name='REDIS_URL', default='redis://localhost:6379') %>"
+  # ...
+  retention:
+    completed_days: 7 # default 1
+    cancelled_days: 1 # default 1
+    failed_days: 30 # default 180
+```
+
+The expiry is set when a job finishes, so there is no sweep and no `interval_seconds`, and a change applies to the jobs that finish after it.
 
 ## Choosing between the three
 

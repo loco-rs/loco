@@ -150,6 +150,28 @@ mod handlers {
         Ok("done".to_string())
     }
 
+    /// Writes to a database besides the app's own, which the app opened as `multi_db` does.
+    pub async fn other(
+        axum::Extension(others): axum::Extension<crate::db::MultiDb>,
+        axum::extract::Path(way): axum::extract::Path<String>,
+    ) -> crate::Result<String> {
+        let other = others.get("other")?;
+        let insert = "INSERT INTO console_posts (title) VALUES ('w')";
+        match way.as_str() {
+            "count" => {}
+            "swallowed" => {
+                let _ = raw::execute(insert).run().on(other).await;
+            }
+            "transaction" => {
+                other
+                    .transaction(async |tx| raw::execute(insert).run().on(tx).await)
+                    .await?;
+            }
+            _ => other.scope(add("w")).await?,
+        }
+        Ok(ConsolePost::count().on(other).await?.to_string())
+    }
+
     pub async fn sign_in(
         session: crate::auth::session::Session,
     ) -> impl axum::response::IntoResponse {
@@ -210,6 +232,7 @@ impl Hooks for App {
         routes.post("/posts", handlers::create);
         routes.get("/report/{what}", handlers::report);
         routes.get("/way/{way}", handlers::way);
+        routes.get("/other/{way}", handlers::other);
         routes.get("/sign_in", handlers::sign_in);
         routes.get("/me", handlers::me);
         routes.get("/login", handlers::login);
@@ -218,6 +241,16 @@ impl Hooks for App {
 
     fn models(models: &mut Models) {
         models.register::<ConsolePost>();
+    }
+
+    fn initializers(
+        ctx: &AppContext,
+    ) -> impl Future<Output = crate::Result<Vec<Box<dyn crate::app::Initializer>>>> + Send {
+        let configured = ctx.config.initializers.is_some();
+        std::future::ready(Ok(configured
+            .then(|| Box::new(crate::initializers::multi_db::MultiDbInitializer) as _)
+            .into_iter()
+            .collect()))
     }
 
     fn migrations() -> loco_orm::migrate::Migrations {
@@ -431,6 +464,102 @@ async fn app_answers_requests_and_keeps_cookies() {
             );
         })
         .await;
+    }
+}
+
+/// Makes `ctx` that of a production app which starts.
+fn in_production(ctx: &mut AppContext) {
+    ctx.environment = Environment::Production;
+    ctx.config.server.host = "https://shop.example.com".to_string();
+    let auth = ctx.config.auth.get_or_insert_with(Default::default);
+    auth.jwt = None;
+    auth.session.get_or_insert_with(Default::default).secret =
+        Some("kX3vQ9zR7mB2nL8wT5cY1hJ6gF4dS0aPuEiO".to_string());
+}
+
+/// The host a production app answers for is the one the console asks for.
+#[tokio::test]
+async fn app_asks_for_a_host_the_app_answers_for() {
+    let hosts = |list: &[&str]| Some(list.iter().map(ToString::to_string).collect::<Vec<_>>());
+    for (host, hosts) in [
+        ("https://shop.example.com", None),
+        ("https://shop.example.com:8443", None),
+        ("http://localhost:5150", hosts(&["shop.example.com:8443"])),
+        (
+            "http://localhost:5150",
+            hosts(&["10.0.0.0/8", ".example.com"]),
+        ),
+        ("https://shop.example.com", hosts(&["api.example.com"])),
+        ("https://shop.example.com", hosts(&["*"])),
+    ] {
+        for mut ctx in databases("hosts").await {
+            in_production(&mut ctx);
+            ctx.config.server.host = host.to_string();
+            ctx.config.server.hosts.clone_from(&hosts);
+            let status = with_session(&ctx, Mode::ReadOnly, |s| {
+                eval(s, r#"app.get("/posts/1").status"#).unwrap()
+            })
+            .await;
+            assert_eq!(status, json!(200), "{host} {hosts:?}");
+        }
+    }
+}
+
+/// A database besides the app's own is held like the app's.
+#[tokio::test]
+async fn a_second_database_is_protected_too() {
+    let folder = tree_fs::TreeBuilder::default().create().unwrap();
+    let url = format!(
+        "sqlite://{}?mode=rwc",
+        folder.root.join("other.sqlite").display()
+    );
+    let other = Db::connect(&url).await.unwrap();
+    let schema = "CREATE TABLE console_posts (id integer PRIMARY KEY, title text NOT NULL)";
+    raw::execute(schema).run().on(&other).await.unwrap();
+    let config = json!({ "other": {
+        "uri": url, "enable_logging": false, "connect_timeout": 1000, "idle_timeout": 1000,
+        "min_connections": 1, "max_connections": 2,
+    }});
+    for mut ctx in databases("second").await {
+        ctx.config.initializers = Some([("multi_db".to_string(), config.clone())].into());
+        for production in [false, true] {
+            if production {
+                in_production(&mut ctx);
+            }
+            for way in ["scope", "transaction", "swallowed"] {
+                let get = format!(r#"app.get("/other/{way}").body"#);
+                let sandboxed = get.clone();
+                with_session(&ctx, Mode::ReadOnly, move |s| {
+                    let count = r#"app.get("/other/count").body"#;
+                    assert_eq!(eval(s, count).unwrap(), json!("0"));
+                    let done = s.eval(&get, console::json);
+                    assert!(!done.refusals.is_empty(), "{get} {:?}", done.value);
+                    assert!(s.refused(), "{get}");
+                })
+                .await;
+                with_session(&ctx, Mode::Sandbox, move |s| {
+                    assert_eq!(eval(s, &sandboxed).unwrap(), json!("1"));
+                })
+                .await;
+                assert_eq!(ConsolePost::count().on(&other).await.unwrap(), 0, "{way}");
+            }
+        }
+        // Nothing holds a session that writes.
+        with_session(&ctx, Mode::ReadWrite, |s| {
+            assert_eq!(
+                eval(s, r#"app.get("/other/scope").body"#).unwrap(),
+                json!("1")
+            );
+        })
+        .await;
+        assert_eq!(
+            ConsolePost::filter(ConsolePost::title.eq("w"))
+                .delete_all()
+                .on(&other)
+                .await
+                .unwrap(),
+            1
+        );
     }
 }
 

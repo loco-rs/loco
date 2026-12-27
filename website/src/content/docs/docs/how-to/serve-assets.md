@@ -150,7 +150,7 @@ This is a **compile-time swap**, not a separate API — the `static` middleware 
 
 `config/` is still read from disk, and so are the translations of a `loco new` app (`assets/i18n/` and `assets/shared.ftl`). Ship them next to the binary, as the generated `Dockerfile` does: an app whose pages call `t(..)` does not start without them.
 
-Of the `static` keys, `enable`, `folder.uri`, `fallback` and `cache_control` matter in such a build. Leave `folder.uri` at `/static`: a file is served under its path in `assets/`. `must_exist`, `folder.path` and `precompressed` do nothing.
+`folder.path` and `fallback` are looked up among the embedded files, so they must be in `assets/`. `must_exist` and `precompressed` do nothing.
 
 The build looks for `assets/` in the directory `LOCO_APP_DIR` names. `loco new` sets it for apps with server-rendered pages:
 

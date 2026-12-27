@@ -10,20 +10,15 @@ row names is still missing. The rows are in `gaps/`.
 |---|---|---|
 | `aggregation-list` (runs) | a list of the value objects a model is composed of | the port names them by hand |
 | `association-on-selected-column` (runs) | a `belongs_to` over a selected value that is no column | a relation is declared over columns |
-| `association-target-memory` (one port runs) | the type of an attached record before the save; a `before_add` that can load the target | hooks get no database |
+| `association-target-memory` (runs) | the type of a polymorphic parent that is not saved yet | the save writes it; the port reads the saved row |
 | `built-record-inverse` | the owner of a record built for an owner that is not saved | `Built::owner` answers a stored owner; a new record has no association to build from |
-| `deprecated-association-location` | the line that used a deprecated association | needs `#[track_caller]` on the reads |
 | `dot-node-classes` (runs) | `Group`, `On`, `Ordering`, `TableAlias`, `Casted` in `to_dot` | the ports draw other classes in their place |
-| `hook-without-database` | a validation callback that can read | the callback gets the draft only |
 | `keyless-callbacks` (runs) | callbacks on a model without a key | the write code of a model with callbacks reads the key (D4940) |
 | `missing-attribute-name` (no port) | `MissingAttribute` for a runtime attribute that was not loaded | the error holds static names |
-| `multiple-rows-relation` | the query on `Error::MultipleRows` | the error holds the model's name |
 | `nested-target-second-level` (runs) | reading a record nested two levels down before the save | the port reads it after the save |
 | `partial-select` (runs) | a relation whose scope selects a column of the join table | the port writes the join out |
 | `polymorphic-undeclared-type` (no port) | a row whose polymorphic type is not declared cannot be read | the field is an enum of the declared types (D4940) |
 | `private-field-constant` | `responds_to` by name is true for a private field | the model does not list its private fields |
-| `raw-bind-as-text` | a number bound against a text column in raw SQL is an error on PostgreSQL | values are sent with their type |
-| `raw-insert-text-into-integer` | a text value for an integer column in a raw insert is refused on PostgreSQL | the same |
 | `rows-to-xml` | `to_xml` of rows | not decided |
 | `statement-name-not-in-event` (runs) | the name of a prepared statement on its event | the driver keeps the name; the port asks the server |
 
@@ -40,6 +35,7 @@ row names is still missing. The rows are in `gaps/`.
 | `bulk-schema-introspection-count` | fewer statements than Rails counts | the columns are known without a query |
 | `counter-cache-in-memory`, `in-memory-counter` | the counter column of the owner in hand does not move | the write borrows the owner; reload it |
 | `failed-migration-message` | the error is the cause, without Rails' sentence before it | the typed cause is kept (D5002) |
+| `raw-bind-as-text` | on PostgreSQL a number bound against a text column in raw SQL is an error | Rails sends it untyped and finds nothing; the error says to cast it (D4943) |
 | `sqlite-real-decimal-readback` | a decimal SQLite would cut is refused | no silent loss of digits |
 | `touch-reads-the-record` | one statement fewer | the row is touched without reading it; the result is the same (D3956) |
 

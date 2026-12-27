@@ -1,0 +1,8 @@
+# A task started with `tokio::spawn` does not know the request's database.
+[[disallowed-methods]]
+path = "tokio::spawn"
+reason = "its queries fail with \"no database in scope\"; use `loco_rs::spawn`"
+
+[[disallowed-methods]]
+path = "tokio::task::spawn"
+reason = "its queries fail with \"no database in scope\"; use `loco_rs::spawn`"
