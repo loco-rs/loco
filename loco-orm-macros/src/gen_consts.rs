@@ -540,7 +540,7 @@ impl Generator<'_> {
                     R: ::core::iter::IntoIterator,
                     R::Item: #p::NewRow<#model>,
                 {
-                    #p::InsertMany::new(rows)
+                    #p::InsertMany::__of_model(rows)
                 }
 
                 /// Insert one row, or on a unique-key conflict do something else:
@@ -551,7 +551,7 @@ impl Generator<'_> {
                 where
                     N: #p::NewRow<#model>,
                 {
-                    #p::Upsert::__new([row])
+                    #p::Upsert::__of_model([row])
                 }
 
                 /// `upsert` for many rows, in a transaction.
@@ -561,7 +561,7 @@ impl Generator<'_> {
                     R: ::core::iter::IntoIterator,
                     R::Item: #p::NewRow<#model>,
                 {
-                    #p::Upsert::__new(rows)
+                    #p::Upsert::__of_model(rows)
                 }
             }
         });

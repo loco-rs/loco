@@ -1761,9 +1761,11 @@ columns of the unique index (or the primary key), in any order; a partial index 
 `.target_where(cond)` (or `target_where_sql("active")`, the predicate as the index has it, which SQLite and
 PostgreSQL need when it holds a value). Rails' `unique_by: :index_name` is that index's columns plus its
 predicate. A target that is neither the primary key nor a unique index of the table is
-`Error::Configuration` ("No unique index found for ..") before the statement. There is no `ON CONSTRAINT` (Postgres only). Rows whose target values are
-equal collapse into the last, since a database refuses to touch one row twice in a
-statement. `update_all_columns` updates every column the rows set except the target, the
+`Error::Configuration` ("No unique index found for ..") before the statement. There is no `ON CONSTRAINT` (Postgres only). With
+`update_all_columns` rows whose target values are equal collapse into the last, since a database refuses to touch one
+row twice in a statement; with `update(cols)`, `set` or a `filter` such a row starts another statement, so it meets
+what the one before it wrote (PostgreSQL gives Rails an error there); `ignore` keeps the first. The rows start with the
+default scope's values, and the base of a shared table does not write its empty type column. `update_all_columns` updates every column the rows set except the target, the
 primary key, `#[column(readonly)]` columns and a `created_at` Loco stamps itself; with it and with `update`, `updated_at` is set from the clock **only when a value
 the conflict writes changes** (`CASE WHEN stored IS NOT DISTINCT FROM proposed … THEN
 updated_at ELSE now END`, as Rails), unless the rows set `updated_at` themselves; `set` writes what it is given
@@ -3880,7 +3882,7 @@ Saved changes and inherited callbacks (guide §542): `Chain::after_create_change
 - the strict-row `reload` is emitted only for a model with a key.
 - a typed `store` over text is `AsText<Serialized<T>>` (the empty store is NULL, as Rails); `Key::text_serialized` is its per-key dirty-tracking key; guide §558.
 - `clear_changes()` on a changeset (guide §557): Rails `clear_changes_information`.
-- a `belongs_to` with `counter_cache` and `touch` touches the parent in the counter's own `UPDATE` and nothing else runs on it (no `after_touch`, no commit callbacks, no cascade); a parent touched through a child's `touch` runs `after_touch` before its commit callbacks.
+- a `belongs_to` with `counter_cache` and `touch` touches the parent in the counter's own `UPDATE` and runs no commit callbacks on it; its `after_touch` runs and its own `touch` parents are touched when the parent is in memory (a write through a collection whose relation has an inverse, a `Graph`), as in Rails, and not when it is known by its key alone; a parent touched through a child's `touch` runs `after_touch` before its commit callbacks.
 
 - strict loading has an off switch: `LooseMark` heads a load set and wins over any strict mark (`Record::strict_loading_off()`, loaded `strict_loading_off()`, `Query::strict_loading_off()`); `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` makes a row lazy-load with strict `has_many` rows (inherent `related`); guide §560.
 - `Query::with_seeded` is a no-op (the implicit polymorphic inverse seeds).

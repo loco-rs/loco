@@ -128,6 +128,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - The password reset mail that `loco new` and `generate authentication` write is sent by a job that carries the address, so the queue never holds the token.
 - `perform_later` of a job that `Hooks::jobs` does not list is an error in every worker mode, also when another app's worker runs the job.
 - In production an app answers only for the host in `server.host` unless `server.hosts` says otherwise; other hosts get `403`, except on the health checks (`/up`, `/_ping`, `/_health`, `/_readiness`). `hosts: ["*"]` accepts any, with a warning at start. Production does not start with `hosts: []`, or without a list when `server.host` names no public host.
+- In development without `server.hosts` an app answers only for `localhost`, names under `.localhost` and `.test`, IP addresses and the host in `server.host`, as in Rails. Another name, such as a container's or a tunnel's, gets a `403` page with the line to write in `config/development.yaml`; `hosts: ["*"]` accepts any.
 - An unknown configuration key is an error, in every environment. It names the key, its path and the closest valid name, and says what to do about a key that 1.x had. Before, a typo such as `forgery_protecton:` was ignored. `settings:` stays free-form.
 - Production does not start with an unsafe `auth.session.secret` or `auth.jwt.secret`: missing, shorter than 32 characters, a placeholder such as `changeme`, Loco's development secret, or one that `development.yaml` or `test.yaml` holds. The session secret is required, also in an app that only uses JWT. Generate one with `openssl rand -hex 64`.
 - Production does not start with a short or placeholder encryption key either: `active_record_encryption.primary_key` and `deterministic_key` in the credentials, or `LOCO_MASTER_KEY`. An unknown key under `active_record_encryption`, or a misspelling of that name, stops the app in every environment
@@ -140,6 +141,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `errors.pages` defaults to `true`. An app that already ships `assets/views/errors/<status>.html` now has those pages rendered for browser requests that hit an error; set `errors.pages: false` to keep JSON only. While the `fallback` middleware is on (the default outside production) it answers unmatched URLs with its own page, so `errors/404.html` shows only for a `404` a handler returns; disable `fallback` to use it for unmatched URLs.
 - Scaffolded 404 bodies are now the framework's `{error, description}`.
 - A `.env` file in the app directory now affects config rendering outside production (the real environment still wins). Scaffolded React forms need the starter's updated `frontend/src/api/client.ts` (`ApiClientError.errors`) in existing SPA apps.
+- `database.client_timeout` gives up a PostgreSQL server that says nothing, after that many milliseconds. It is off by default: without it a request in flight waits until TCP gives up.
 - When the database refuses connections or its host is not found, requests and `/_readiness` fail at once instead of after `connect_timeout`, with `orm::Error::ConnectionNotEstablished`, which names the server, the database and the reason. Starting an app still waits for its database.
 - A request can ask for at most 100 rows per page (`server.max_page_size`); a larger `page_size` is lowered to that. Use `PaginationUpTo<1000>` where an endpoint may return more.
 - On `SIGTERM`, requests and running jobs have `shutdown_timeout` (25 seconds) to finish. What is cut off is logged, and unfinished jobs go back to the queue.
@@ -251,6 +253,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `generate model` and `generate scaffold` write `tests/fixtures/<table>.yml` with two rows, as Rails does. HTML scaffolds have a partial for one record, `_post.html`, which the show page includes.
 - Fixtures: a reference to an unknown label is an error that names the row, the key and the label, and an unknown column is an error too. A PostgreSQL array column takes a list. `Fixtures::names` and `name` name the sets by their files. For a model declared `strict_loading_by_default`, `app.fixture` gives the type `<Model as loco_rs::orm::Model>::OfFixture`, which is not strict.
 - The message of `generate controller` lists the routes it drew and says where to change them.
+- `generate` stops before it writes a file when the result could not work: routes that `src/routes.rs` already draws, a mailer or a join table the app has, a model whose migration lacks its columns, a name a type or a method already has.
 - `cargo loco logs --file <PATH>` filters any log of JSON lines, and `--file -` standard input: `docker logs app 2>&1 | cargo loco logs --file -`. Without a log to read in production, the error says so.
 - New Inertia apps with a database have `AppInertia` in `src/inertia.rs`, one place for the props of every page that depend on the request, such as the signed-in user (Rails' `inertia_share`).
 - New apps have a `clippy.toml` and deny `unused_must_use` and `clippy::let_underscore_must_use`.
@@ -259,7 +262,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `sti(.., base = Self)` for a subtype below an abstract class, which is its own `base_class`.
 - `destroy_all()` on a `has_many through`: every join row the association reads is destroyed through its own delete, and the targets stay.
 - `Built::owner` and `Validator::owner` give the record an association builds or creates a row for, as Rails' `inverse_of` does.
-- Migrations: `t.timestamps().default(..)` and `default_sql(..)`, and `s.remove_constraint(table, name)` for a constraint of any kind. `db.schema().reset_pk_sequence_named(table, key, sequence)` resets a sequence the key does not own.
+- Migrations: `default_sql(..)` on timestamps, and `s.remove_constraint(table, name)` for a constraint of any kind. `db.schema().reset_pk_sequence_named(table, key, sequence)` resets a sequence the key does not own.
 - `is_null()` and `is_not_null()` on a polymorphic field, `raw::quoting::quoted_time` for an instant, and `Header::Float` and `Header::Null` for an encrypted message.
 
 ### Deprecated

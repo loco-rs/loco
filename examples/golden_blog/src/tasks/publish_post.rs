@@ -4,7 +4,6 @@ use crate::models::post::Post;
 
 pub struct PublishPost;
 
-// new
 impl Task for PublishPost {
     fn task(&self) -> TaskInfo {
         TaskInfo {

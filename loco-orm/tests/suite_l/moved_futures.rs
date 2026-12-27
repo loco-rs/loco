@@ -76,7 +76,7 @@ where
     let done = a.0.scope(poll_once(&mut work)).await;
     let out = match done {
         Some(out) => out,
-        None => b.0.scope(async { work.await }).await,
+        None => b.0.scope(work).await,
     };
     out.unwrap_or_else(|error| panic!("{name}: {error}"));
     let strays = b.1.lock().unwrap().clone();
