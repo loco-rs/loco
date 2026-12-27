@@ -1084,7 +1084,7 @@ mod tests {
             assert_eq!(
                 literals_of(&Bind::Date(at.date())),
                 [
-                    format!("'{}'", &sqlite[..10]),
+                    super::super::quote::text(&sqlite[..10]),
                     format!("'{}'::date", &pg[..10])
                 ]
                 .map(Some),
