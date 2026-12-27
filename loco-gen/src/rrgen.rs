@@ -393,8 +393,8 @@ impl RRgen {
                 || skip_glob.clone(),
                 |dir| dir.join(&skip_glob).to_string_lossy().into_owned(),
             );
-            if glob::glob(&skip_glob)?.count() > 0 {
-                self.say("skipped (exists)", &path_to);
+            if let Some(found) = glob::glob(&skip_glob)?.flatten().next() {
+                self.say("skipped (exists)", &found);
                 return Ok(GenResult::Skipped);
             }
         }

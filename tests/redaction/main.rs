@@ -254,9 +254,9 @@ impl Hooks for App {
 
 // ---------------------------------------------------------------- harness
 
-const KEY: &str = "0123456789abcdef0123456789abcdef";
+const KEY: &str = "3ebe7e9931ab771abad6d8f53c9666fb";
 const SESSION_SECRET: &str = "5e0c9f1ab27d4836905cfe1284ab37d65e0c9f1ab27d4836905cfe1284ab37d6";
-const OTHER_KEY: &str = "fedcba9876543210fedcba9876543210";
+const OTHER_KEY: &str = "2bcdaf8052b58c30c7ff10155625cda4";
 
 /// One database, one folder for the config, the logs and the reports.
 struct Site {
@@ -264,20 +264,30 @@ struct Site {
     uri: String,
     environment: &'static str,
     port: u16,
+    _held: Option<tokio::net::TcpSocket>,
+}
+
+/// A free port, and on Linux the socket that keeps it: it never listens, the server started on
+/// the port can, and the kernel gives it to nobody else.
+fn held_port() -> (u16, Option<tokio::net::TcpSocket>) {
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_reuseaddr(true).unwrap();
+    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = socket.local_addr().unwrap().port();
+    // Elsewhere a second socket cannot use the port.
+    (port, cfg!(target_os = "linux").then_some(socket))
 }
 
 impl Site {
     fn new(uri: &str, folder: PathBuf, environment: &'static str) -> Self {
         fs::create_dir_all(&folder).unwrap();
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .and_then(|l| l.local_addr())
-            .unwrap()
-            .port();
+        let (port, held) = held_port();
         let site = Self {
             folder,
             uri: uri.to_string(),
             environment,
             port,
+            _held: held,
         };
         fs::write(
             site.folder.join(format!("{environment}.yaml")),

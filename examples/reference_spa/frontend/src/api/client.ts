@@ -127,7 +127,7 @@ export async function request<T>(
   const parsed = await parseErrorBody(res);
 
   // A 401 from signing in means wrong credentials, which the form shows.
-  const isSignIn = method === "POST" && path === "/api/auth/login";
+  const isSignIn = method === "POST" && path === "/api/session";
   if (res.status === 401 && !isSignIn) {
     clearToken();
     window.location.href = "/login";

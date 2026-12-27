@@ -1125,7 +1125,8 @@ changes). Rows keep their `rowid`, and an `AUTOINCREMENT` table keeps its counte
 of a deleted row is not given again. (Rails renumbers and forgets; Loco does not.)
 
 The new definition comes from the migrations themselves, or from the database for a table
-that `execute()` made or changed. Reverting a migration records only its `down`: the table
+that `execute()` made or changed. What the database has on the table and no migration names (a
+column, index, foreign key or check made by hand) is kept, with its data. Reverting a migration records only its `down`: the table
 it rebuilds is described by the earlier migrations and the inverse of each `down`
 operation, so `up` is never called on the way down unless a hand-written `down`
 contains an operation with no inverse.

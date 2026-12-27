@@ -75,8 +75,8 @@ let settings = ctx.settings::<AppSettings>()?;
 `settings:` block reads as an empty map, so it fails only if `T` has a required
 field.
 
-`ctx.config.settings::<T>()` still works, but it re-deserializes the whole block
-on every call. In a handler it is a smell — use `Settings<T>`.
+`config.settings::<T>()` is for code that has a `Config` and no context yet. It
+reads the whole block on every call, so with a `ctx` use `ctx.settings`.
 
 A handler whose only extractors are `Settings`, `Service` or `Db` gives
 `#[debug_handler]` no `State` to infer the state type from; write
@@ -129,8 +129,8 @@ environment. `get_env` without a `default` fails loudly at boot if the variable
 is unset — which is what you want for a required secret. Every missing one is
 reported in the same error (see below).
 
-`<%= ... %>` is the config delimiter. Tera's `{{ ... }}` still renders but is
-deprecated and prints a warning at boot.
+`<%= ... %>` is the config delimiter. Tera's `{{ ... }}` is
+deprecated, prints a warning at boot, and is removed in 3.0.
 
 **Quote every templated string under `settings:`: `key: '<%= get_env(...) %>'`.**
 The template renders first and YAML parses the result, so an empty value
@@ -219,8 +219,9 @@ handler keeps the knowledge of where settings come from.
 
 ## Hosts, log filtering, encryption key
 
-- `server.hosts`: the hosts the app answers for. Production checks the host in
-  `server.host` without it; `["*"]` accepts any (`middleware.md`).
+- `server.hosts`: the hosts the app answers for. Without it, production
+  checks the host in `server.host` and development allows local names and IP
+  addresses; `["*"]` accepts any (`middleware.md`).
 - `logger.filter_parameters`: a value whose name contains one of these parts is
   logged as `[FILTERED]`. It replaces the default list
   (`passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc, card_number`).

@@ -25,7 +25,7 @@ impl Task for {{module_name}} {
     // Write it as `async fn run(..) -> Result<()>` once the body awaits something.
     fn run(
         &self,
-        _app_context: &AppContext,
+        _ctx: &AppContext,
         _vars: &task::Vars,
     ) -> impl std::future::Future<Output = Result<()>> + Send {
         // `cargo loco task {{name}} key:value file.txt --flag`

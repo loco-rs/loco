@@ -12,11 +12,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use super::row::{put_all, Row, Values};
 use crate::error::Result;
-use crate::model::Model;
+use crate::model::{Keyed, Model};
 use crate::types::Bind;
 
 tokio::task_local! {
     static WATCH: Arc<Watch>;
+    static HELD: Arc<Held>;
 }
 
 /// The rows of one model written since a write began.
@@ -61,6 +62,10 @@ impl Watch {
 }
 
 /// Note that `columns` of the row `stored` were written. `was` is its key before that.
+#[allow(
+    clippy::significant_drop_tightening,
+    reason = "the row is found and written under one lock"
+)]
 pub(super) fn note(
     stored: &dyn Row,
     was: Option<&Bind>,
@@ -154,4 +159,132 @@ pub(super) async fn seen<M: Model, T>(
 /// [`seen`] of a write that answers one record.
 pub(super) async fn one<M: Model>(write: impl Future<Output = Result<M>>) -> Result<M> {
     seen::<M, M>(write, |watch, record| watch.refresh(record)).await
+}
+
+/// The records a graph or a collection has in memory while it writes others that count on them or touch them.
+struct Held {
+    /// Whether a touch left for the end of the transaction is sent before `write` answers.
+    ends: bool,
+    rows: Mutex<Vec<HeldRow>>,
+    outer: Option<Arc<Self>>,
+}
+
+struct HeldRow {
+    name: String,
+    /// Whether what is written has the record as its parent (Rails' loaded `belongs_to` target).
+    parent: bool,
+    /// How often its lock version moved.
+    moves: u32,
+    stamps: Values,
+}
+
+/// The name a row is held under.
+pub(super) fn row_name<K: crate::types::SqlType>(table: &str, key: &K) -> String {
+    format!("{table}:{:?}", key.to_bind())
+}
+
+impl Held {
+    fn with<T>(&self, name: &str, f: impl FnOnce(&mut HeldRow) -> T) -> Option<T> {
+        let mut rows = self.rows.lock().unwrap_or_else(PoisonError::into_inner);
+        rows.iter_mut().find(|row| row.name == name).map(f)
+    }
+}
+
+/// Run `write` with a place for the records it holds. `ends`: it runs in a transaction of its own.
+pub(super) fn holding<F: Future>(ends: bool, write: F) -> impl Future<Output = F::Output> {
+    let held = Held {
+        ends,
+        rows: Mutex::new(Vec::new()),
+        outer: HELD.try_with(Arc::clone).ok(),
+    };
+    HELD.scope(Arc::new(held), write)
+}
+
+/// [`holding`] with one row held from the start, by its name and whether it is a parent.
+pub(super) fn holding_row<F: Future>(
+    row: Option<(String, bool)>,
+    write: F,
+) -> impl Future<Output = F::Output> {
+    let rows = row.map(|(name, parent)| HeldRow {
+        name,
+        parent,
+        moves: 0,
+        stamps: Values::new(),
+    });
+    let held = Held {
+        ends: false,
+        rows: Mutex::new(rows.into_iter().collect()),
+        outer: HELD.try_with(Arc::clone).ok(),
+    };
+    HELD.scope(Arc::new(held), write)
+}
+
+/// `record` is in memory from here on, `parent`: as the parent of what is written.
+pub(super) fn hold<M: Keyed>(record: &M, parent: bool) {
+    let name = row_name(M::TABLE, &record.key());
+    HELD.try_with(|held| {
+        if held.with(&name, |row| row.parent |= parent).is_none() {
+            let mut rows = held.rows.lock().unwrap_or_else(PoisonError::into_inner);
+            rows.push(HeldRow {
+                name,
+                parent,
+                moves: 0,
+                stamps: Values::new(),
+            });
+        }
+    })
+    .ok();
+}
+
+fn each_held(mut f: impl FnMut(&Held)) {
+    HELD.try_with(|innermost| {
+        let mut next = Some(innermost);
+        while let Some(held) = next {
+            f(held);
+            next = held.outer.as_ref();
+        }
+    })
+    .ok();
+}
+
+/// Whether the parent row called `name` is in memory.
+pub(super) fn holds_parent(name: &str) -> bool {
+    let mut found = false;
+    each_held(|held| found |= held.with(name, |row| row.parent) == Some(true));
+    found
+}
+
+/// Note that a statement moved the lock version of the row called `name`, and set `stamps`. `later`: it is sent at
+/// the end of the transaction.
+pub(super) fn moved_named(name: Option<&str>, stamps: &[(&'static str, Bind)], later: bool) {
+    let Some(name) = name else { return };
+    each_held(|held| {
+        held.with(name, |row| {
+            row.moves += u32::from(held.ends || !later);
+            row.stamps
+                .retain(|(column, _)| !stamps.iter().any(|(name, _)| name == column));
+            row.stamps.extend(stamps.iter().cloned());
+        });
+    });
+}
+
+/// What the row of `record` holds by now of what [`moved_named`] noted: its lock version and its stamps.
+pub(super) fn settled<M: Keyed>(record: &M) -> Values {
+    let name = row_name(M::TABLE, &record.key());
+    let noted = HELD
+        .try_with(|held| held.with(&name, |row| (row.moves, row.stamps.clone())))
+        .ok()
+        .flatten();
+    let Some((moves, mut values)) = noted else {
+        return Values::new();
+    };
+    if let Some(lock) = M::LOCK_VERSION
+        && let Some(mut version) = crate::model::bind_of(record, lock)
+    {
+        for _ in 0..moves {
+            version = super::bumped_value(&version).unwrap_or(version);
+        }
+        values.push((lock, version));
+    }
+    values
 }

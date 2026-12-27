@@ -28,14 +28,17 @@ fn changed(url: &str, user: Option<&str>, address: Option<&str>, database: Optio
     )
 }
 
-async fn refused_port() -> u16 {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    listener.local_addr().unwrap().port()
+/// A port where nothing listens, for as long as the socket is kept: a port that is closed again may
+/// be given to the server of another test.
+fn refused_port() -> (u16, tokio::net::TcpSocket) {
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    (socket.local_addr().unwrap().port(), socket)
 }
 
 #[tokio::test]
 async fn a_server_that_is_not_there_is_named_at_start() {
-    let port = refused_port().await;
+    let (port, _held) = refused_port();
     let url = format!("postgres://someone:hush-hush@127.0.0.1:{port}/shop");
     let err = Db::connect_with(options(&url)).await.err().unwrap();
     let Error::ConnectionNotEstablished(failure) = &err else {

@@ -92,7 +92,7 @@ auth:
 | `Query { name }` | `from: Query`<br>`name: <string>` | reads a query-string parameter |
 | `Cookie { name }` | `from: Cookie`<br>`name: <string>` | reads a cookie |
 
-Related, not YAML-configurable: default signing algorithm is **HS512** (`JWT_ALGORITHM`, `src/auth/jwt.rs`), overridable in code via `JWT::algorithm(..)`, not via config.
+Related, not YAML-configurable: default signing algorithm is **HS512** (`JWT_ALGORITHM`, `src/auth/jwt.rs`), not a config key. `JWT::algorithm(..)` changes it for a signer built in Rust; the `jwt` strategy accepts HS512 only.
 
 ### `auth.session` and `auth.oauth`
 
@@ -129,7 +129,7 @@ auth:
 | `auth.session.secret` | `Option<String>` | required in production | Keys every signed and encrypted cookie (SHA-512-derived). Unset in development/test means a public default and a warning. Production does not start when it is missing, shorter than 32 characters, a placeholder, made of a few repeated characters, or the secret of the development or test config; `doctor` reports the same. Generate one with `openssl rand -hex 64` |
 | `auth.session.cookie_name` | `Option<String>` | optional, default `loco_session` | |
 | `auth.session.max_age` | `Option<u64>` | optional, default 30 days | Cookie store only: the cookie `Max-Age` and the server-enforced expiry inside the signed value. Server-side stores use `ttl`, and their session cookie has no `Max-Age` |
-| `auth.session.ttl` | `Option<u64>` | optional, default 1 day | Server-side stores only: how long an idle session lives, in seconds, at least 1. It slides on use |
+| `auth.session.ttl` | `Option<u64>` | optional, default 1 day | Server-side stores only: how long an idle session lives, in seconds, at least 1. A request starts it anew when less than half of it is left |
 | `auth.session.secure` | `Option<bool>` | optional | Default: on in production, and wherever `server.host` starts with `https://`. `false` turns it off, for a production app served over plain HTTP |
 | `auth.session.sign_in_path` | `Option<String>` | optional | Where `CurrentUser` redirects signed-out navigational requests (`?return_to=` appended); without it they get `401` |
 | `auth.session.return_to_param` | `Option<String>` | optional, default `return_to` | The query parameter that redirect adds. Also the default of `auth.oauth.origin_param` |
@@ -175,7 +175,7 @@ server:
 | `server.port` | `i32` | required | The port to listen on |
 | `server.host` | `String` | required | The app's public URL with its scheme, such as `https://example.com`: links in mails and from `url_for` start with it. Without a scheme the app logs a warning at start |
 | `server.ident` | `Option<String>` | optional | The value of the `X-Powered-By` header, `loco.rs` when unset. `""` sends no header |
-| `server.hosts` | `Option<Vec<String>>` | optional | Rails' `config.hosts`: `example.com`, `.example.com` (with subdomains), an address or range such as `10.0.0.0/8`, or `*`. Another host gets `403`. Without it, production allows the host in `server.host`, and does not start when that is no public host; other environments allow any. `["*"]` turns the check off, with a warning in production, where an empty list does not start. See [`host_authorization`](/docs/reference/middleware#host_authorization) |
+| `server.hosts` | `Option<Vec<String>>` | optional | Rails' `config.hosts`: `example.com`, `.example.com` (with subdomains), an address or range such as `10.0.0.0/8`, or `*`. Another host gets `403`. Without it, production allows the host in `server.host`, and does not start when that is no public host; development allows `localhost`, `.localhost`, `.test`, every IP address and the host in `server.host`; other environments allow any. `["*"]` turns the check off, with a warning in production, where an empty list does not start. See [`host_authorization`](/docs/reference/middleware#host_authorization) |
 | `server.csp` | `Option<ContentSecurityPolicy>` | optional | No header without it. See [`content_security_policy`](/docs/reference/middleware#content_security_policy) for the directives |
 | `server.timeouts.headers` | `u64` (milliseconds) | optional, default `30000` | For the complete headers of a request, from the first byte or from the opening of the connection |
 | `server.timeouts.body` | `u64` (milliseconds) | optional, default `30000` | For the next piece of a request body. It starts again with every piece, so a slow upload that makes progress is not cut off. After it, reading the body fails in the handler |
@@ -260,6 +260,7 @@ database:
   connect_timeout: 5000      # required, milliseconds
   idle_timeout: 300000          # required, milliseconds
   acquire_timeout: 5000      # optional, milliseconds; used in place of connect_timeout
+  client_timeout: 35000      # optional, milliseconds, PostgreSQL only
   auto_migrate: true         # optional, default false
   dangerously_truncate: false # optional, default false
   dangerously_recreate: false # optional, default false
@@ -279,6 +280,7 @@ database:
 | `database.connect_timeout` | `u64` (ms) | required | How long a request waits for a connection; new apps use `5000`, the five seconds of Rails' `checkout_timeout`. A server that refuses the connection, or whose host name is not found, fails the request and the `/_readiness` check at once; one that is starting up, has no connection left or cuts the login is tried again for this long. At start the app also waits for a server that is not there yet, for this long and at least five seconds. When it runs out the error says why: every connection was in use, or the server could not be reached, with its host, port and database name |
 | `database.idle_timeout` | `u64` (ms) | required | How long a connection may be idle before it is closed |
 | `database.acquire_timeout` | `Option<u64>` (ms) | optional | The same wait as `connect_timeout`, and used in its place when set |
+| `database.client_timeout` | `Option<u64>` (ms) | optional | PostgreSQL only. How long the app waits for the answer to one statement before it gives the connection up. The server ends a statement after 30 seconds by itself; this is for a server or a network that says nothing at all, where a request would wait until TCP gives up, for many minutes. Set it above the longest statement you allow, migrations included |
 | `database.auto_migrate` | `bool` | optional — `#[serde(default)]` | Default `false`. Runs pending migrations on boot; recommended for development, discouraged in production |
 | `database.dangerously_truncate` | `bool` | optional — `#[serde(default)]` | Default `false`. Deletes row data on boot; typically used in `test` |
 | `database.dangerously_recreate` | `bool` | optional — `#[serde(default)]` | Default `false`. Drops the schema on boot and runs all migrations again, which deletes all data |
@@ -327,7 +329,7 @@ logger:
 | `logger.file_appender` | `Option<LoggerFileAppender>` | optional | Writes the log to files too |
 | `logger.file_appender.enable` | `bool` | required within block | |
 | `logger.file_appender.non_blocking` | `bool` | optional — `#[serde(default)]` | Default `false` |
-| `logger.file_appender.level` | `logger::LogLevel` | required within block | |
+| `logger.file_appender.level` | `logger::LogLevel` | required within block | The level of the files, whatever `logger.level` is. `RUST_LOG` and `logger.override_filter` are used in place of both |
 | `logger.file_appender.format` | `logger::Format` | required within block | |
 | `logger.file_appender.rotation` | `logger::Rotation` | required within block | Variants: `minutely`, `hourly`, `daily`, `never` |
 | `logger.file_appender.dir` | `Option<String>` | optional, defaults to `"./logs"` when unset | |
@@ -347,7 +349,7 @@ mailer:
     enable: true       # required
     host: localhost    # required
     port: 1025         # required
-    secure: false      # required — legacy shorthand, see below
+    tls: none          # a local catcher has no TLS
 ```
 
 ```yaml
@@ -357,8 +359,7 @@ mailer:
     enable: true
     host: smtp.example.com
     port: 465
-    secure: true
-    tls: implicit       # overrides `secure`; see below
+    tls: implicit       # starttls (default), implicit or none
     auth:
       user: postmaster@mg.example.com
       password: "<%= get_env(name='SMTP_PASSWORD') %>"
@@ -375,15 +376,13 @@ mailer:
 | `mailer.smtp.enable` | `bool` | required | |
 | `mailer.smtp.host` | `String` | required | |
 | `mailer.smtp.port` | `u16` | required | |
-| `mailer.smtp.secure` | `bool` | required | Legacy shorthand: `true` selects `STARTTLS` (port 587), `false` selects cleartext |
-| `mailer.smtp.tls` | `Option<MailerTls>` | optional — `#[serde(default)]` | **When set, overrides `secure`.** Variants: `starttls` (opportunistic TLS, port 587 — what `secure: true` selects), `implicit` (TLS from the first byte, SMTPS, port 465 — required by providers that only accept implicit TLS), `none` (cleartext) |
+| `mailer.smtp.tls` | `Option<MailerTls>` | optional | Default `starttls`: connects in cleartext, then upgrades (port 587); a server that does not offer the upgrade is refused. `implicit`: TLS from the first byte (SMTPS, port 465). `none`: cleartext |
+| `mailer.smtp.secure` | `Option<bool>` | deprecated, removed in 3.0 | Write `tls`. `true` is `tls: starttls`, `false` is `tls: none`. `tls` wins when both are set |
 | `mailer.smtp.auth` | `Option<MailerAuth>` | optional | |
 | `mailer.smtp.auth.user` | `String` | required within block | |
 | `mailer.smtp.auth.password` | `String` | required within block | |
 | `mailer.smtp.hello_name` | `Option<String>` | optional | `EHLO` client identifier, sent instead of the hostname |
 | `mailer.defaults` | `MailerDefaults` | optional | What every mail starts from; a mailer's `defaults()` and the call are applied on top. Keys, all optional: `from`, `reply_to`, `cc` and `bcc` (lists), `headers` (a map), `layout` (a name, or `false` for none; default `mailer`) |
-
-Effective TLS mode is resolved by `SmtpMailer::tls_mode()`: if `tls` is set, it wins outright; otherwise `secure: true` → `Starttls`, `secure: false` → `None`.
 
 ## `queue`
 
@@ -404,6 +403,10 @@ queue:
   # reaper:                             # optional, disabled by default (opt-in)
   #   age_minutes: 10                   # requeue jobs stuck in `processing` for longer than this
   #   interval_seconds: 60              # optional, default 60 — how often to sweep
+  # retention:                          # optional — how long finished jobs are kept
+  #   completed_days: 1                 # optional, default 1
+  #   cancelled_days: 1                 # optional, default 1
+  #   failed_days: 180                  # optional, default 180; `null` keeps them forever
 
 # kind: Postgres
 queue:
@@ -444,11 +447,12 @@ queue:
 | `queue.kind` | tag: `Redis` \| `Postgres` \| `Sqlite` | required | `Postgres` and `Sqlite` need the feature of that name. `Redis` parses without the `redis` feature, and the app then does not start |
 | **Redis** (`RedisQueueConfig`) | | | |
 | `queue.uri` | `String` | required | |
-| `queue.dangerously_flush` | `bool` | optional — `#[serde(default)]` | |
+| `queue.dangerously_flush` | `bool` | optional — `#[serde(default)]` | `true` runs `FLUSHDB` at start: it empties the whole Redis database, not only the queue |
 | `queue.queues` | `Option<Vec<String>>` | optional | Declares named priority queues; first entry is most important |
 | `queue.num_workers` | `u32` | optional, default `2` (`num_workers()`) | |
 | `queue.process` | `WorkerProcessConfig` | optional | See below |
 | `queue.reaper` | `Option<ReaperConfig>` | optional, default `None` (disabled) | See below |
+| `queue.retention` | `RedisRetentionConfig` | optional, on by default | How long finished jobs are kept. See below |
 | **Postgres** (`PostgresQueueConfig`) | | | |
 | `queue.uri` | `String` | required | |
 | `queue.dangerously_flush` | `bool` | optional, default `false` | |
@@ -462,7 +466,7 @@ queue:
 | `queue.num_workers` | `u32` | optional, default `2` | |
 | `queue.process` | `WorkerProcessConfig` | optional | See below |
 | `queue.reaper` | `Option<ReaperConfig>` | optional, default `None` (disabled) | See below |
-| `queue.retention` | `Option<RetentionConfig>` | optional, default `None` (disabled) | Postgres and Sqlite only. See below |
+| `queue.retention` | `Option<RetentionConfig>` | optional, default `None` (disabled) | See below |
 | **Sqlite** (`SqliteQueueConfig`) | | | |
 | `queue.pragmas` | `Map<String, String>` | optional, default empty | SQLite PRAGMAs merged over the same defaults as `database.sqlite.pragmas`, on every connection of the queue's own pool |
 | — | otherwise identical fields to Postgres except `enable_listen_notify`, including `queue.process`, `queue.reaper` and `queue.retention` | | `poll_interval_sec` defaults via its own `sqlt_poll_interval()=1`; all other defaults are shared with Postgres via the same `db_*` helper functions |
@@ -471,13 +475,17 @@ queue:
 | `queue.process.alive_threshold_seconds` | `u64` | optional, default `300` | A process silent for longer counts as dead, and its jobs go back to the queue. Must be more than the interval, or the app does not start |
 | `queue.process.max_recoveries` | `u32` | optional, default `3` | How often in a row a job is taken back from a dead worker before it is marked `failed` |
 | **`ReaperConfig`** (`queue.rs`, all three backends) | | | Opt-in visibility-timeout reaper: when set, the queue provider spawns a background task that periodically requeues jobs that have been `processing` for longer than an age you give. Jobs of a dead worker are recovered without it, see `queue.process`. |
-| `queue.reaper.age_minutes` | `i64` | required (only if `reaper` is set) | Requeue jobs that have been `processing` for longer than this many minutes |
+| `queue.reaper.age_minutes` | `i64` | required (only if `reaper` is set) | Requeue jobs that have been `processing` for longer than this many minutes. While a reaper is configured a running job reports every quarter of this time, and its age counts from the last report, so a long job is left alone |
 | `queue.reaper.interval_seconds` | `u64` | optional, default `60` (`default_reaper_interval_seconds()`) | How often the reaper sweeps for stale jobs |
 | **`RetentionConfig`** (`queue.rs`, Postgres and Sqlite) | | | Opt-in: when set, a background task deletes finished jobs older than the age set for their status, in batches of 1000. Age counts from when the job finished (`updated_at`). `queued` and `processing` jobs are never deleted. Unset keeps every job, as before. |
 | `queue.retention.completed_days` | `Option<i64>` | optional | Delete `completed` jobs this many days after they completed; unset keeps them |
 | `queue.retention.cancelled_days` | `Option<i64>` | optional | Same, for `cancelled` |
 | `queue.retention.failed_days` | `Option<i64>` | optional | Same, for `failed` (keep these longer if you retry them with `jobs retry`) |
 | `queue.retention.interval_seconds` | `u64` | optional, default `3600` | How often the sweep runs |
+| **`RedisRetentionConfig`** (`queue.rs`, Redis) | | | Redis holds the jobs in memory, so a finished one always expires unless you say otherwise. The expiry is set when the job finishes: a change applies to the jobs that finish after it. For each key `null` keeps the jobs forever and `0` deletes them as they finish. `queued` and `processing` jobs never expire. |
+| `queue.retention.completed_days` | `Option<u32>` | optional, default `1` | Days a `completed` job is kept |
+| `queue.retention.cancelled_days` | `Option<u32>` | optional, default `1` | Same, for `cancelled` |
+| `queue.retention.failed_days` | `Option<u32>` | optional, default `180` | Same, for `failed`. Until then `jobs retry` can run it again |
 
 ## `cache`
 

@@ -18,7 +18,7 @@ Loco ships the Rails text helpers. Each one is a Tera filter, available in every
 | `names.to_sentence` | `names \| to_sentence` | `helpers::to_sentence(&names)` |
 | `22.ordinalize` | `22 \| ordinalize` | `helpers::ordinalize(22)` |
 | `number_with_delimiter(n)` | `n \| number_with_delimiter` | `helpers::number_with_delimiter(n)` |
-| `number_to_human(n)` | `n \| number_to_human` | `helpers::number_to_human(n)` |
+| `number_to_human(n)` | `n \| number_to_human` | `helpers::number_to_human(n)` (an `f64`) |
 
 ## 1. Times
 

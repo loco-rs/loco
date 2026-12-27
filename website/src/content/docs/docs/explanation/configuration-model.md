@@ -62,9 +62,9 @@ Tera's own delimiters are `{{ }}`/`{% %}`, and earlier Loco versions used them d
 
 `<` is not a YAML indicator character, so `<%= ... %>` is an ordinary plain string scalar: the file parses as valid YAML *before* it's ever templated, and a formatter has nothing in it to restructure. This is the same trick Rails' ERB-in-`database.yml` has relied on for two decades.
 
-The legacy `{{ }}`/`{% %}` form still renders — this is not a breaking change, and existing config files keep working untouched — but using it now prints a deprecation warning, and it should be migrated to `<% %>` wherever a file might pass through a formatter (in practice, that's most places).
+The `{{ }}`/`{% %}` form is deprecated. It works in 2.x with a warning at boot, and is removed in 3.0.
 
-The practical implication: a config value that looks hardcoded may not be — always check for `<% %>` (or the legacy `{{ }}`) before assuming a YAML value is literal — and a value that needs to differ between "what's checked into git" and "what's true on this machine/host" belongs behind `get_env`, not behind a second config file.
+The practical implication: a config value that looks hardcoded may not be — always check for `<% %>` (or `{{ }}`) before assuming a YAML value is literal — and a value that needs to differ between "what's checked into git" and "what's true on this machine/host" belongs behind `get_env`, not behind a second config file.
 
 ## Secrets
 

@@ -44,13 +44,13 @@ pub enum DeprecationMode {
     Notify,
 }
 
-/// `deprecated_associations_options`: the mode, and whether a report carries the call
-/// site (`backtrace`; kept for the API, unused: an async chain has no call site).
+/// `deprecated_associations_options`: the mode, and whether a warning lists the callers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DeprecatedAssociations {
     /// What a use does.
     pub mode: DeprecationMode,
-    /// Rails' `backtrace` flag.
+    /// Rails' `backtrace` flag: in `Warn` mode the message goes on with the functions of the app that led
+    /// to the use, one per line, innermost first; a build without line tables has the names of the outer ones only. A hook of `Notify` mode runs in the call and can capture its own.
     pub backtrace: bool,
 }
 
@@ -1063,21 +1063,32 @@ impl Hooks {
         if uses.is_empty() {
             return Ok(());
         }
-        let mode = self.deprecation_config().mode;
+        let DeprecatedAssociations { mode, backtrace } = self.deprecation_config();
+        let location = super::erased::current_source();
         let hooks = match self.dep_list.read() {
             Ok(list) => list.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
         };
-        for used in uses {
-            let message = used.message();
+        for given in uses {
+            let association = &AssociationUse {
+                location: given.location.or(location),
+                ..*given
+            };
+            let mut message = association.message();
+            if backtrace && mode == DeprecationMode::Warn {
+                for frame in crate::error::app_frames(association.location) {
+                    message.push_str("\n\t");
+                    message.push_str(&frame);
+                }
+            }
             match mode {
-                DeprecationMode::Raise => return Err(Error::DeprecatedAssociation(*used)),
+                DeprecationMode::Raise => return Err(Error::DeprecatedAssociation(*association)),
                 DeprecationMode::Warn if hooks.is_empty() => {
                     tracing::warn!(target: "loco_orm::deprecation", "{message}");
                 }
                 DeprecationMode::Warn | DeprecationMode::Notify => {
                     for hook in &hooks {
-                        hook(used, &message);
+                        hook(association, &message);
                     }
                 }
             }

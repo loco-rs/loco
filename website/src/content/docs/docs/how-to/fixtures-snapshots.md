@@ -33,7 +33,7 @@ The first run fails and writes a `.snap.new` file under a `snapshots/` folder ne
 
 ## 3. Redact dynamic fields before snapshotting
 
-A freshly created user has an incrementing `id`, a `password_digest` with a new salt each time, and `created_at`/`updated_at` timestamps — all of which change every run and would break the snapshot. Wrap the assertion in `insta::with_settings!` with one of Loco's cleanup filter sets:
+A freshly created user has an incrementing `id` and `created_at`/`updated_at` timestamps, which change every run and would break the snapshot. The email and the password digest print as `[FILTERED]`, as in the log. Wrap the assertion in `insta::with_settings!` with one of Loco's cleanup filter sets:
 
 ```rust
 use insta::{assert_debug_snapshot, with_settings};
@@ -52,6 +52,8 @@ with_settings!({
 |---|---|---|
 | `cleanup_user_model()` | UUIDs/PIDs, the value of a `password` or `password_digest` field, whatever it holds, JWT-shaped tokens, ISO-8601 timestamps (with and without timezone), `id: <number>` | `PID`, `"PASSWORD"`, `TOKEN`, `DATE`, `id: ID` |
 | `cleanup_email()` | Mailer message identifiers, RFC-2822 dates, UUID-shaped random ids | `IDENTIFIER`, `DATE`, `RANDOM_ID` |
+
+A UTC timestamp keeps its `Z`: it prints as `DATEZ`.
 
 Both combine a base table with the shared date filter (`get_cleanup_date()`); `cleanup_user_model()` additionally folds in `get_cleanup_model()` (the `id: N` → `id: ID` rule). If you need a custom combination, the individual tables (`get_cleanup_user_model()`, `get_cleanup_date()`, `get_cleanup_model()`, `get_cleanup_mail()`) are public too — build your own `Vec<(&str, &str)>` filter list from them.
 

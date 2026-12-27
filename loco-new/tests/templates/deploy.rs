@@ -162,9 +162,9 @@ fn a_container_is_not_killed_before_the_app_has_shut_down() {
 }
 
 /// No file with secrets is committed, whatever directory or environment it is
-/// for; the example is.
+/// for; the example is. Nor is a file that a user of the app uploaded.
 #[test]
-fn git_ignores_every_env_file() {
+fn git_ignores_every_env_file_and_the_uploads() {
     let generator = generate(false);
     let root = generator.path("");
     let git = |args: &[&str]| {
@@ -181,6 +181,7 @@ fn git_ignores_every_env_file() {
         ".env.production",
         ".env.development.local",
         "frontend/.env.local",
+        "storage/uploads/blobs/0a1b",
     ] {
         assert!(git(&["check-ignore", "--quiet", ignored]), "{ignored}");
     }

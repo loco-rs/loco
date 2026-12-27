@@ -29,6 +29,7 @@ mod guard;
 pub(crate) mod pinned;
 pub(crate) mod receive;
 mod routing;
+mod scoped;
 mod statement_guard;
 pub use explain::{
     exec_explain, exec_explain_with, explainable, inspect_binds, pretty_plan, ExplainBind,
@@ -54,8 +55,8 @@ pub(crate) use async_destroy::enqueue_after_commit;
 pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheGroup, CacheHit, CacheStats, Cached, QueryCacheSetting, DEFAULT_CAPACITY};
-pub(crate) use erased::Erased;
 pub use erased::{__listening, __source, AnyExec, Current, Lockable, Locking, PrimaryOnly, Run};
+pub(crate) use erased::{track_sources, Erased};
 use erased::{DynExec, Slot};
 #[cfg(feature = "sqlite")]
 pub(crate) use guard::counts_changes;
@@ -1637,18 +1638,15 @@ struct Caller {
     begun: begun::Begun,
 }
 
-tokio::task_local! { static SCOPED: TaskScope; }
+static SCOPED: scoped::Scopes = scoped::Scopes;
 
 /// The scope now: the defaults outside every block.
 fn scope_now() -> TaskScope {
-    SCOPED.try_with(Clone::clone).unwrap_or_default()
+    SCOPED.with(Clone::clone).unwrap_or_default()
 }
 
 /// `fut` with `exec` as the executor in scope, the caller kept.
-pub(crate) fn enter_scope<F: Future>(
-    exec: Option<Arc<dyn DynExec>>,
-    fut: F,
-) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+pub(crate) fn enter_scope<F: Future>(exec: Option<Arc<dyn DynExec>>, fut: F) -> scoped::Scoped<F> {
     let TaskScope {
         caller,
         over,
@@ -1692,24 +1690,22 @@ fn enter_scope_sync<R>(exec: Arc<dyn DynExec>, f: impl FnOnce() -> R) -> R {
 
 /// `fut` with `on` as the executor in scope ([`Current`]): a block handed a handle runs its
 /// unnamed statements on that handle, guards and cache included.
-pub(crate) fn scoped<E: Executor, F: Future>(
-    on: &E,
-    fut: F,
-) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+pub(crate) fn scoped<E: Executor, F: Future>(on: &E, fut: F) -> scoped::Scoped<F> {
     enter_scope(Some(on.__share().0), fut)
 }
 
 /// The scope in effect now, to hand to a [`Run::on`] statement's callbacks.
 pub(crate) fn caller_scope() -> Option<Arc<dyn DynExec>> {
-    SCOPED.try_with(|s| s.exec.clone()).ok().flatten()
+    SCOPED.with(|s| s.exec.clone()).flatten()
 }
 
 /// `fut` run as `.on(&e)`'s statement: in `exec`'s scope, its callbacks ([`in_caller`]) in the
 /// scope the caller had.
-pub(crate) fn on_scope<F: Future>(
-    exec: Arc<dyn DynExec>,
-    fut: F,
-) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
+pub(crate) fn on_scope<F: Future>(exec: Arc<dyn DynExec>, fut: F) -> scoped::Scoped<F> {
+    SCOPED.scope(statement_scope(exec), fut)
+}
+
+fn statement_scope(exec: Arc<dyn DynExec>) -> TaskScope {
     let TaskScope {
         exec: from,
         begun,
@@ -1717,16 +1713,13 @@ pub(crate) fn on_scope<F: Future>(
         caches,
         ..
     } = scope_now();
-    SCOPED.scope(
-        TaskScope {
-            exec: Some(exec),
-            begun: begun::Begun::default(),
-            caller: Some(Caller { exec: from, begun }),
-            caches,
-            over,
-        },
-        fut,
-    )
+    TaskScope {
+        exec: Some(exec),
+        begun: begun::Begun::default(),
+        caller: Some(Caller { exec: from, begun }),
+        caches,
+        over,
+    }
 }
 
 /// A user callback of a statement: run in its caller's scope, not in the executor `.on(&e)`
@@ -1757,14 +1750,14 @@ impl Current {
     /// this scope is open on the same database: a statement that does not name the guard would
     /// run on another connection, outside its transaction.
     pub fn get() -> Result<Self> {
-        let current = SCOPED.try_with(|s| {
+        let current = SCOPED.with(|s| {
             let current = Self(Slot::Shared(s.exec.clone()?));
             if s.begun.any() && s.begun.misses(&current) {
                 return Some(Err(begun::outside_the_guard()));
             }
             Some(Ok(current))
         });
-        current.ok().flatten().unwrap_or_else(|| {
+        current.flatten().unwrap_or_else(|| {
             Err(Error::Scope(ScopeError::new(
                 "no database in scope: run this inside db.scope(..) or name the database \
                  with .on(&db). A task started with `tokio::spawn` is outside the scope: \
@@ -2077,6 +2070,14 @@ where
     .await
 }
 
+/// `Error::ReadOnly` for a statement that writes or locks, when `prevented`.
+fn refuse_write(prevented: bool, statement: &Statement) -> Result<()> {
+    if prevented && (statement.locked || !guard::is_read_statement(statement.sql.as_str())) {
+        return Err(Error::read_only(statement.sql.as_str()));
+    }
+    Ok(())
+}
+
 /// A cloneable handle to a connection pool.
 #[derive(Clone)]
 pub struct Db {
@@ -2121,11 +2122,13 @@ pub(crate) struct Kept {
     pub(crate) reads_only: bool,
 }
 
-/// What a [`Db`] handle carries of [`NoTouch`] and [`Suppressed`].
+/// What a [`Db`] handle carries of [`NoTouch`], [`Suppressed`] and [`PreventWrites`].
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Guards {
     no_touch: GuardSet,
     suppress: GuardSet,
+    /// Under [`PreventWrites`], or behind a [`Routed`] that refuses writes.
+    reads_only: bool,
     /// The databases of the application ([`Db::routed_by`]): a polymorphic preload reads each
     /// target model from the database the model declares.
     routes: Routes,
@@ -3193,7 +3196,7 @@ impl Db {
     /// honoured by [`Db::transaction_with`].
     pub async fn begin_with(&self, options: TxOptions) -> Result<Transaction<'_>> {
         let mut tx = self.begin_planned(&options, false).await?;
-        tx.note = SCOPED.try_with(|s| s.begun.note(self)).ok();
+        tx.note = SCOPED.with(|s| s.begun.note(self));
         Ok(tx)
     }
 
@@ -3291,6 +3294,25 @@ impl Db {
         }
     }
 
+    /// This pool, refusing writes: what a write under [`PreventWrites`] opens its own transaction on.
+    pub(crate) fn refusing_writes(&self) -> Self {
+        let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
+        guards.reads_only = true;
+        Self {
+            guards: Some(Arc::new(guards)),
+            scoped: None,
+            ..self.clone()
+        }
+    }
+
+    fn reads_only(&self) -> bool {
+        self.guards.as_ref().is_some_and(|g| g.reads_only)
+    }
+
+    fn refuses(&self, statement: &Statement) -> Result<()> {
+        refuse_write(self.reads_only(), statement)
+    }
+
     pub(crate) async fn begin_planned(
         &self,
         options: &TxOptions,
@@ -3345,6 +3367,7 @@ impl Db {
                 blocks: StdMutex::new(Blocks::default()),
                 pending: StdMutex::new(Vec::new()),
                 later: StdMutex::new(Vec::new()),
+                later_taken: StdMutex::new(Vec::new()),
                 later_seq: AtomicU64::new(0),
                 fixture: AtomicBool::new(false),
                 joinable: options.is_joinable(),
@@ -3776,6 +3799,9 @@ impl Executor for Db {
             .as_ref()
             .is_some_and(|g| g.suppress.covers(table))
     }
+    fn __preventing_writes(&self) -> bool {
+        self.reads_only()
+    }
     fn now(&self) -> Timestamp {
         truncate_micros(self.inner.clock.now())
     }
@@ -3784,6 +3810,7 @@ impl Executor for Db {
     }
     fn __fetch(&self, mut statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move {
+            self.refuses(&statement)?;
             if let Some(pin) = &self.pin {
                 return pin.fetch(statement).await;
             }
@@ -3840,6 +3867,7 @@ impl Executor for Db {
         mut statement: Statement,
     ) -> impl Future<Output = Result<Option<Row>>> + Send {
         async move {
+            self.refuses(&statement)?;
             if let Some(pin) = &self.pin {
                 return Ok(pin.fetch(statement).await?.into_iter().next());
             }
@@ -3863,6 +3891,7 @@ impl Executor for Db {
     }
     fn __execute(&self, mut statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move {
+            self.refuses(&statement)?;
             if let Some(pin) = &self.pin {
                 return pin.execute(statement).await;
             }
@@ -3896,6 +3925,7 @@ impl Executor for Db {
     }
     fn __stream(&self, mut statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
         async move {
+            self.refuses(&statement)?;
             if let Some(pin) = &self.pin {
                 return Ok(RowCursor::buffered(pin.fetch(statement).await?));
             }
@@ -4336,6 +4366,10 @@ impl Connection {
     /// statement or [`reconnect`](Self::reconnect) opens another one. An open transaction and what the
     /// session held (temporary tables, an in-memory SQLite database) go with it.
     #[boxed]
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "nobody else uses the connection until it is closed"
+    )]
     pub async fn disconnect(&self) {
         let mut conn = self.conn.lock().await;
         self.disconnected
@@ -4493,8 +4527,8 @@ impl Connection {
                     0,
                     match (&sent, verb) {
                         (Err(_), _) => TransactionOutcome::Incomplete,
-                        (Ok(_), "COMMIT") => TransactionOutcome::Commit,
-                        (Ok(_), _) => TransactionOutcome::Rollback,
+                        (Ok(()), "COMMIT") => TransactionOutcome::Commit,
+                        (Ok(()), _) => TransactionOutcome::Rollback,
                     },
                 );
             }
@@ -4945,6 +4979,9 @@ pub(crate) struct TxCore {
     pending: StdMutex<Vec<String>>,
     /// `touch_later`: the `UPDATE`s queued by record, sent once just before the commit.
     later: StdMutex<Vec<Later>>,
+    /// The updates taken back from the queue, each with the number of the taking: a savepoint that is rolled back
+    /// puts back what it took and did not queue itself.
+    later_taken: StdMutex<Vec<(u64, Later)>>,
     /// The sequence number the next queued touch takes; a savepoint remembers it when it opens.
     later_seq: AtomicU64,
     /// A test harness's transaction (Rails' non-joinable fixture transaction): a savepoint opened
@@ -5244,23 +5281,26 @@ impl TxCore {
     }
 
     fn take_later(&self, key: &str) -> Option<Vec<&'static str>> {
-        let mut later = lock(&self.later);
+        let taken: Vec<_> = {
+            let mut later = lock(&self.later);
+            let (taken, kept) = std::mem::take(&mut *later)
+                .into_iter()
+                .partition(|queued| queued.key == key);
+            *later = kept;
+            taken
+        };
+        if taken.is_empty() {
+            return None;
+        }
         let mut columns: Vec<&'static str> = Vec::new();
-        let mut found = false;
-        later.retain(|queued| {
-            if queued.key != key {
-                return true;
+        for c in taken.iter().flat_map(|queued| &queued.columns) {
+            if !columns.contains(c) {
+                columns.push(c);
             }
-            found = true;
-            for c in &queued.columns {
-                if !columns.contains(c) {
-                    columns.push(c);
-                }
-            }
-            false
-        });
-        drop(later);
-        found.then_some(columns)
+        }
+        let at = self.later_seq.fetch_add(1, Ordering::Relaxed);
+        lock(&self.later_taken).extend(taken.into_iter().map(|queued| (at, queued)));
+        Some(columns)
     }
 
     /// Send what a savepoint's block queued with `touch_later`, once the block ends well.
@@ -5279,9 +5319,16 @@ impl TxCore {
         Ok(())
     }
 
-    /// Drop what a rolled-back savepoint's block queued.
+    /// Drop what a rolled-back savepoint's block queued, and queue again what it took.
     fn drop_later(&self, from: u64) {
-        lock(&self.later).retain(|queued| queued.seq < from);
+        let (back, taken): (Vec<_>, Vec<_>) = std::mem::take(&mut *lock(&self.later_taken))
+            .into_iter()
+            .partition(|(at, _)| *at >= from);
+        *lock(&self.later_taken) = taken;
+        let mut later = lock(&self.later);
+        later.extend(back.into_iter().map(|(_, queued)| queued));
+        later.retain(|queued| queued.seq < from);
+        later.sort_by_key(|queued| queued.seq);
     }
 
     /// Run the SQL queued by abandoned savepoints. An entry leaves the queue only
@@ -5445,6 +5492,7 @@ impl TxCore {
     }
 
     async fn fetch(&self, mut statement: Statement) -> Result<Vec<Row>> {
+        self.pool.refuses(&statement)?;
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
@@ -5485,6 +5533,9 @@ impl TxCore {
 
     /// `ours` for the end of a savepoint: the guard judges what others send, and refuses that.
     async fn execute_from(&self, mut statement: Statement, ours: bool) -> Result<u64> {
+        if !ours {
+            self.pool.refuses(&statement)?;
+        }
         let mut tx = self.tx.lock().await;
         self.open.hooks.report(&statement.reports)?;
         self.run_pending(&mut tx).await?;
@@ -6324,6 +6375,9 @@ impl Executor for Transaction<'_> {
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         async move { self.core.execute(statement).await }
     }
+    fn __preventing_writes(&self) -> bool {
+        self.core.pool.reads_only()
+    }
     fn __no_touch(&self, table: &str) -> bool {
         self.core.pool.__no_touch(table)
     }
@@ -6412,12 +6466,7 @@ impl Savepoint<'_> {
     }
 
     fn refuses(&self, statement: &Statement) -> Result<()> {
-        if self.__preventing_writes()
-            && (statement.locked || !guard::is_read_statement(statement.sql.as_str()))
-        {
-            return Err(Error::read_only(statement.sql.as_str()));
-        }
-        Ok(())
+        refuse_write(self.__preventing_writes(), statement)
     }
 
     /// The savepoint's name as Rails reports it (`current_transaction.savepoint_name`): a
@@ -6723,7 +6772,7 @@ impl Executor for Savepoint<'_> {
             || self.kept.as_ref().is_some_and(|k| k.suppress.covers(table))
     }
     fn __preventing_writes(&self) -> bool {
-        self.kept.as_ref().is_some_and(|k| k.reads_only)
+        self.core.pool.reads_only() || self.kept.as_ref().is_some_and(|k| k.reads_only)
     }
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         Some(TxRef::Savepoint(self))

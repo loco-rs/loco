@@ -17,6 +17,7 @@ use loco_orm::{
 };
 
 mod clock;
+mod dump;
 pub mod encryption;
 pub(crate) mod own;
 #[cfg(test)]
@@ -27,6 +28,7 @@ mod scope_tests;
 mod selector;
 
 pub use clock::OrmClock;
+pub use dump::dump;
 
 pub use runs::MigrationFailed;
 pub(crate) use runs::{repair, rollback, show_status, Runs};
@@ -168,11 +170,18 @@ pub(crate) fn install_message_verifiers(
 /// that is rolled back when the test ends ([`Db::pinned`]). A `SQLite` file is copied
 /// for the test first.
 ///
+/// Called by the app in a console session that may not write (`--read-only`,
+/// `--sandbox`, `eval` without `--write`), the database is held as the app's own is.
+///
 /// # Errors
 ///
 /// When the URI is not usable, the pool cannot be opened, or `run_on_start` fails.
 pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> Result<Db> {
-    if let Some(test) = loco_orm::Current::db().filter(Db::is_pinned)
+    let current = loco_orm::Current::db();
+    if let Some(session) = current.as_ref().filter(|db| db.protection().is_some()) {
+        return Ok(session.__protect(open(config, clock).await?).await?);
+    }
+    if let Some(test) = current.filter(Db::is_pinned)
         && let Some(open) = NAMED.get()
     {
         return open(test, config.clone(), clock.clone()).await;
@@ -223,6 +232,12 @@ pub(crate) async fn open_for(
     }
     if let Some(replica) = &config.replica_uri {
         options = options.replica_url(replica.clone());
+    }
+    // loco-orm refuses it for SQLite, which has no server to wait for.
+    if let Some(limit) = config.client_timeout
+        && config.uri.starts_with("postgres")
+    {
+        options = options.client_timeout(Duration::from_millis(limit));
     }
     for (name, value) in &config.sqlite.pragmas {
         options = options.pragma(name.clone(), value.clone());
@@ -321,6 +336,12 @@ pub async fn create_if_missing(db_uri: &str) -> Result<Option<String>> {
     }))
 }
 
+/// Rails' line for `db create` when there is nothing to create.
+#[cfg(feature = "cli")]
+pub(crate) fn already_exists(db_uri: &str) -> String {
+    loco_orm::migrate::TaskMessage::AlreadyExists(DbConfig::primary(db_uri).database()).to_string()
+}
+
 /// An error when the URI names a SQLite file that is not there: connecting would create it.
 #[cfg(any(test, feature = "cli"))]
 pub(crate) async fn refuse_missing_file(db_uri: &str) -> Result<()> {
@@ -408,8 +429,9 @@ async fn check_environment_of_boot(db: &Db, environment: &Environment) -> Result
     }
 }
 
-/// Drop the database (Rails `db:drop`): `Dropped database 'name'`. Refused in production,
-/// for a database that was last migrated in another environment, and while another session is
+/// Drop the database (Rails `db:drop`): `Dropped database 'name'`.
+///
+/// Refused in production, for a database that was last migrated in another environment, and while another session is
 /// connected to a PostgreSQL database.
 ///
 /// # Errors
@@ -903,7 +925,8 @@ pub(crate) async fn check_unapplied(hooks: AnyApp, db: &Db) -> crate::doctor::Ch
 /// `dangerously_` ones a database that was last migrated in another environment.
 ///
 /// With `auto_migrate` off, such a database is refused too, and a warning names the migrations
-/// that are not applied. At the end, a warning names the columns that still hold values in the form of 1.x ([`unconverted_values`]).
+/// that are not applied. A database whose columns still hold values in the form of 1.x
+/// ([`unconverted_values`]) is refused at the end, once a migration had the chance to convert them.
 ///
 /// # Errors
 ///
@@ -954,13 +977,36 @@ async fn converge_in(hooks: AnyApp, ctx: &AppContext, config: &config::Database)
         ctx.db_scope(|| hooks.truncate(ctx)).await?;
     }
 
-    // Reads only, so a database that cannot be read is left to whoever needs it.
-    match unconverted_values(&ctx.db).await {
-        Ok(Some(message)) => tracing::error!("{message}"),
+    refuse_old_values(&ctx.db).await
+}
+
+/// Refuse a database that holds [`unconverted_values`]: the app reads them wrongly, and what it
+/// writes beside them compares wrongly to them. One that cannot be read is left to whoever needs it.
+async fn refuse_old_values(db: &Db) -> Result<()> {
+    match unconverted_values(db).await {
+        Ok(Some(message)) => return Err(Error::Message(message)),
         Ok(None) => {}
         Err(err) => tracing::debug!(error = %err, "did not look for values of Loco 1.x"),
     }
     Ok(())
+}
+
+/// What the app's own code is kept from, outside of the server too: a database of Loco 1.x whose
+/// migration records or values were not carried over. Changes nothing, and lets a database pass that
+/// cannot be read: a task may not need it.
+pub(crate) fn refuse_old(hooks: AnyApp, db: &Db) -> BoxFuture<'_, Result<()>> {
+    Box::pin(async move {
+        match check_imported_of(hooks, db).await {
+            Err(Error::Orm(err))
+                if matches!(*err, loco_orm::Error::UnimportedMigrations { .. }) =>
+            {
+                return Err(Error::Orm(err));
+            }
+            Err(err) => tracing::debug!(error = %err, "did not look for records of Loco 1.x"),
+            Ok(()) => {}
+        }
+        refuse_old_values(db).await
+    })
 }
 
 /// The live schema, to write as loco-orm migration source with
@@ -996,12 +1042,12 @@ where
     Ok(M::query().all_rows().delete_all().on(db).await?)
 }
 
-/// Load a YAML fixture (a list of rows) into `M`.
+/// Load a YAML file (a list of rows) into `M`; [`dump`] writes one.
 ///
 /// The rows are read through `M`'s own
 /// `Deserialize`, inserted whole (keys and timestamps as written) with one
 /// `M::insert_all(rows).run().on(db)`, then the key sequence moves past the largest key on
-/// PostgreSQL (`Db::reset_key_sequence`), so a later default insert does not collide.
+/// PostgreSQL, so a later default insert does not collide.
 ///
 /// # Errors
 ///
@@ -1009,8 +1055,6 @@ where
 pub async fn seed<M>(db: &Db, path: &Path) -> Result<()>
 where
     M: Writable + loco_orm::Keyed + serde::de::DeserializeOwned + loco_orm::write::NewRow<M>,
-    M::Key: loco_orm::expr::KeyType,
-    <M::Key as loco_orm::expr::KeyType>::Raw: Into<i64>,
     Db: loco_orm::Writes<M>,
     loco_orm::Current: loco_orm::Writes<M>,
 {
@@ -1029,6 +1073,36 @@ mod replica_tests {
     use loco_orm::Role;
 
     use crate::{clock::Clock, tests_cfg::config::get_database_config};
+
+    /// A server that says nothing is given up after `client_timeout`; SQLite has no server.
+    #[tokio::test]
+    async fn client_timeout_ends_the_wait_for_a_silent_server() {
+        let mut config = get_database_config();
+        config.client_timeout = Some(300);
+        let db = super::connect(&config, &Clock::default()).await.unwrap();
+        loco_orm::raw::execute("SELECT 1")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+
+        let Ok(server) = std::env::var("LOCO_TEST_POSTGRES_URL") else {
+            println!("skipped: LOCO_TEST_POSTGRES_URL is not set");
+            return;
+        };
+        config.uri = format!("{server}/postgres");
+        let db = super::connect(&config, &Clock::default()).await.unwrap();
+        let started = std::time::Instant::now();
+        let silent = loco_orm::raw::execute("SELECT pg_sleep(5)")
+            .run()
+            .on(&db)
+            .await;
+        assert!(
+            matches!(silent, Err(loco_orm::Error::ConnectionLost { .. })),
+            "{silent:?}"
+        );
+        assert!(started.elapsed() < std::time::Duration::from_secs(3));
+    }
 
     #[tokio::test]
     async fn replica_uri_opens_a_reading_pool_of_its_own() {

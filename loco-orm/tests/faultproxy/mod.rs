@@ -44,9 +44,22 @@ pub struct Proxy {
     upstream: String,
     ctl: Arc<Ctl>,
     listener: Mutex<Option<JoinHandle<()>>>,
+    /// Keeps the port when nobody listens.
+    _held: Option<tokio::net::TcpSocket>,
 }
 
 /// `postgres://u:p@host:port/db` -> (`host:port`, a URL through `127.0.0.1:{port}`).
+/// A free port, and on Linux the socket that keeps it: it never listens, so a connection is refused while
+/// nobody else does, a listener of ours can use the port, and the kernel gives it to no other test.
+fn held_port() -> (u16, Option<tokio::net::TcpSocket>) {
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_reuseaddr(true).unwrap();
+    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = socket.local_addr().unwrap().port();
+    // Elsewhere a second socket cannot use the port.
+    (port, cfg!(target_os = "linux").then_some(socket))
+}
+
 fn split(url: &str) -> (String, String) {
     let (scheme, rest) = url.split_once("://").unwrap();
     let (auth, tail) = rest.rsplit_once('@').map_or(("", rest), |(a, t)| (a, t));
@@ -72,8 +85,8 @@ impl Proxy {
     )]
     pub async fn start(url: &str) -> (Self, String) {
         let (upstream, template) = split(url);
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = listener.local_addr().unwrap().port();
+        let (port, held) = held_port();
+        let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
         let ctl = Arc::new(Ctl {
             mode: Mutex::new(Mode::Pass),
             generation: AtomicU64::new(0),
@@ -86,6 +99,7 @@ impl Proxy {
             upstream,
             ctl,
             listener: Mutex::new(None),
+            _held: held,
         };
         proxy.serve(listener);
         (proxy, template.replace("{port}", &port.to_string()))

@@ -302,7 +302,17 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             "`#[primary_key]` contradicts `#[model(primary_key = none)]`",
         ));
     }
-    if keys.len() > 1 || (keys.is_empty() && !args.view && !args.keyless && composite.is_empty()) {
+    if let [first, second, ..] = keys[..] {
+        return Err(Error::new(
+            second.ident.span(),
+            format!(
+                "`#[model]` needs exactly one key; a key of several columns is named on the model: \
+                 `#[model(primary_key = ({}, {}))]`",
+                first.ident, second.ident
+            ),
+        ));
+    }
+    if keys.is_empty() && !args.view && !args.keyless && composite.is_empty() {
         return Err(Error::new(
             item.ident.span(),
             "`#[model]` needs exactly one key: a field named `id` or one marked `#[primary_key]` \
@@ -595,7 +605,7 @@ pub struct Parts<'a> {
 /// `struct Name<generics> { fields }`, spanned at `name`. The compiler puts the span of a type into
 /// the code that drops it, and a span the macro makes changes with the arguments of `#[model]`:
 /// every unit that drops the type, shared ones included, would compile again after an edit of those.
-pub(crate) fn structure(name: &Ident, generics: Option<&Tokens>, fields: &Tokens) -> Tokens {
+pub fn structure(name: &Ident, generics: Option<&Tokens>, fields: &Tokens) -> Tokens {
     let generics = generics.map(|inside| quote_spanned!(name.span()=> <#inside>));
     quote_spanned!(name.span()=> struct #name #generics { #fields })
 }
@@ -769,6 +779,11 @@ impl<'a> Generator<'a> {
                 const IGNORED_COLUMN_NAMES: &'static [&'static str] = &[#(#ignored_names),*];
             }
         });
+        let view = (!self.writable).then(|| {
+            quote!(
+                const WRITABLE: bool = false;
+            )
+        });
         let delimiter = x.param_delimiter.as_ref().map(|d| {
             quote! { const PARAM_DELIMITER: &'static str = #d; }
         });
@@ -793,6 +808,7 @@ impl<'a> Generator<'a> {
             #format
             const CACHE_KEY_NAME: &'static str = #name;
             #ignored
+            #view
             #delimiter
             #model_name
             #timestamp

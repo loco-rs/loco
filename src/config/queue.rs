@@ -68,6 +68,10 @@ pub struct RedisQueueConfig {
     /// one are recovered, and how long a stopping worker waits for its jobs.
     #[serde(default)]
     pub process: WorkerProcessConfig,
+
+    /// How long finished jobs are kept. See [`RedisRetentionConfig`].
+    #[serde(default)]
+    pub retention: RedisRetentionConfig,
 }
 
 /// The secrets do not show.
@@ -195,8 +199,10 @@ pub struct SqliteQueueConfig {
 /// When set on a queue config, the queue provider spawns a background task
 /// that periodically requeues jobs stuck in `Processing` for longer than
 /// `age_minutes` (for example, because the worker that dequeued them
-/// crashed before completing or failing them). It reuses the same requeue
-/// logic as `cargo loco jobs requeue`.
+/// crashed before completing or failing them). The age counts from when a
+/// worker took the job, or from the last heartbeat that a running job writes
+/// while this is set. It reuses the same requeue logic as `cargo loco jobs
+/// requeue`.
 ///
 /// This is entirely opt-in: leaving `reaper` unset (`None`, the default)
 /// keeps existing behavior unchanged and no background task is spawned.
@@ -204,7 +210,7 @@ pub struct SqliteQueueConfig {
 /// ```yaml
 /// queue:
 ///   kind: Postgres
-///   uri: "{{ get_env(name=\"LOCO_QUEUE_URL\", default=\"postgres://localhost:5432/loco_app\") }}"
+///   uri: "<%= get_env(name=\"LOCO_QUEUE_URL\", default=\"postgres://localhost:5432/loco_app\") %>"
 ///   # Optional: automatically requeue jobs stuck in `processing` (e.g. after a worker crash).
 ///   # reaper:
 ///   #   age_minutes: 10
@@ -224,7 +230,8 @@ pub struct ReaperConfig {
 
 /// Configuration for opt-in retention of finished jobs.
 ///
-/// The Postgres and `SQLite` queues keep every finished job. When
+/// The Postgres and `SQLite` queues keep every finished job. (The Redis queue does
+/// not: see [`RedisRetentionConfig`].) When
 /// `retention` is set, the queue provider spawns a background task that
 /// periodically deletes jobs whose status is finished and whose
 /// `updated_at` (the moment they finished) is older than the age set for
@@ -236,7 +243,7 @@ pub struct ReaperConfig {
 /// ```yaml
 /// queue:
 ///   kind: Postgres
-///   uri: "{{ get_env(name=\"LOCO_QUEUE_URL\", default=\"postgres://localhost:5432/loco_app\") }}"
+///   uri: "<%= get_env(name=\"LOCO_QUEUE_URL\", default=\"postgres://localhost:5432/loco_app\") %>"
 ///   # retention:
 ///   #   completed_days: 7
 ///   #   cancelled_days: 7
@@ -276,6 +283,67 @@ impl RetentionConfig {
         .into_iter()
         .filter_map(|(status, days)| days.map(|d| (status, d)))
         .collect()
+    }
+}
+
+/// How long the Redis queue keeps finished jobs.
+///
+/// Redis holds everything in memory, so unlike the SQL queues this one always has
+/// a limit unless it is taken off: a status set to `null` is kept forever, and `0`
+/// deletes its jobs as they finish. Each finished job has an expiry of its own, so a
+/// change applies to the jobs that finish after it. `queued` and `processing` jobs
+/// never expire.
+///
+/// ```yaml
+/// queue:
+///   kind: Redis
+///   uri: "{{ get_env(name=\"LOCO_QUEUE_URL\", default=\"redis://localhost:6379\") }}"
+///   # retention:
+///   #   completed_days: 1
+///   #   cancelled_days: 1
+///   #   failed_days: 180
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RedisRetentionConfig {
+    /// Delete `completed` jobs this many days after they completed, `1` by default,
+    /// as Solid Queue does.
+    pub completed_days: Option<u32>,
+
+    /// Delete `cancelled` jobs this many days after they were cancelled, `1` by
+    /// default.
+    pub cancelled_days: Option<u32>,
+
+    /// Delete `failed` jobs this many days after they failed, `180` by default, as
+    /// Sidekiq does. Until then `jobs retry` can run them again.
+    pub failed_days: Option<u32>,
+}
+
+impl RedisRetentionConfig {
+    /// What is kept when the config does not say.
+    pub const DEFAULT: Self = Self {
+        completed_days: Some(1),
+        cancelled_days: Some(1),
+        failed_days: Some(180),
+    };
+
+    /// How many seconds a job that got `status` is kept; `None` for good.
+    #[must_use]
+    pub fn seconds(&self, status: &crate::bgworker::JobStatus) -> Option<u64> {
+        use crate::bgworker::JobStatus;
+        let days = match status {
+            JobStatus::Completed => self.completed_days,
+            JobStatus::Cancelled => self.cancelled_days,
+            JobStatus::Failed => self.failed_days,
+            JobStatus::Queued | JobStatus::Processing => None,
+        };
+        days.map(|days| u64::from(days) * 24 * 60 * 60)
+    }
+}
+
+impl Default for RedisRetentionConfig {
+    fn default() -> Self {
+        Self::DEFAULT
     }
 }
 

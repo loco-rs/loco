@@ -588,9 +588,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
             }
         } else if attr.path().is_ident("transient") {
             transient = true;
-            if !matches!(attr.meta, Meta::List(_)) {
-                attr.meta.require_path_only()?;
-            } else {
+            if matches!(attr.meta, Meta::List(_)) {
                 attr.parse_nested_meta(|m| {
                     if !m.path.is_ident("decimal") {
                         return Err(m.error("expected `decimal(precision = p, scale = s)`"));
@@ -614,6 +612,8 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                     decimal_cast = Some((precision, scale));
                     Ok(())
                 })?;
+            } else {
+                attr.meta.require_path_only()?;
             }
         } else if attr.path().is_ident("primary_key") {
             attr.meta.require_path_only()?;

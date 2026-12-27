@@ -764,11 +764,25 @@ pub(crate) fn sti_default<M: Model>(row: &mut Vec<(&'static str, Bind)>) {
     }
 }
 
+/// [`sti_default`] of a type that has a discriminator; the base of a family writes none.
+pub(crate) fn sti_type<M: Model>(row: &mut Vec<(&'static str, Bind)>) {
+    let given = row.len();
+    sti_default::<M>(row);
+    if matches!(row.get(given), Some((_, Bind::Null(_)))) {
+        row.truncate(given);
+    }
+}
+
 /// A record created through a default scope starts with the scope's equality conditions
 /// as column values (Rails `scope_attributes`): `where(name: "Jamis")` makes a
 /// new row's name `Jamis` unless the create sets it.
 fn scope_defaults<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
     sti_default::<M>(given);
+    default_values::<M>(given);
+}
+
+/// [`scope_defaults`] of the default scope alone.
+pub(crate) fn default_values<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
     if !M::SCOPED {
         return;
     }
@@ -826,7 +840,7 @@ pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
                 terms.push(*left);
             }
             Node::Logic(long) if long.op == BinOp::And => {
-                terms.extend(long.items.into_iter().rev())
+                terms.extend(long.items.into_iter().rev());
             }
             other => flat.push(other),
         }
@@ -871,7 +885,7 @@ pub(crate) fn in_lists<M: Model>(filter: Node) -> Vec<(&'static str, Vec<Bind>)>
                 terms.push(*left);
             }
             Node::Logic(long) if long.op == BinOp::And => {
-                terms.extend(long.items.into_iter().rev())
+                terms.extend(long.items.into_iter().rev());
             }
             Node::In {
                 expr,
@@ -1248,7 +1262,14 @@ async fn validation_phase(
     let checked = check_all(kind, draft, db).await;
     // Rails runs `after_validation` whether or not the rules passed; a failed rule still wins.
     if let Some(chain) = chain {
-        let after = chain.run_after_validation(&mut draft.core());
+        let mut after = chain.run_after_validation(&mut draft.core());
+        if after.is_ok() && !probe::Idle::of(kind).has(probe::Hook::AfterValidationIn) {
+            after = draft
+                .after_validation_in(&crate::exec::AsPrimary::over(db))
+                .await
+                .map_err(callbacks::halted_validation);
+        }
+        probe::reported(kind.facts.type_id, probe::Hook::Validated);
         checked?;
         after?;
     } else {
@@ -1368,6 +1389,11 @@ async fn check_all(kind: &Kind, draft: &mut dyn steps::Drafted, db: &Erased<'_>)
         chain.validate_all(&draft.core(), &mut errors);
     }
     draft.validate(db, &mut errors).await?;
+    if kind.hooked && !probe::Idle::of(kind).has(probe::Hook::ValidateIn) {
+        draft
+            .validate_in(&mut errors, &crate::exec::AsPrimary::over(db))
+            .await?;
+    }
     missing_relations(&draft.core(), &mut errors);
     validation_result(errors)
 }
@@ -2140,11 +2166,12 @@ where
         // loops back on itself would not end; the three-deep `Node` chain is
         // `touch_later__test_touching_three_deep`.
         let later = format!("{}:{:?}", P::TABLE, key);
+        let name = watch::row_name(P::TABLE, &key);
         Box::pin(touch_rows_with::<P, E>(
             seen.unwrap_or_else(|| in_default_scope::<P>(key_filter::<P>(&key))),
             extra,
             Some(later),
-            None,
+            Some(name),
             db,
         ))
         .await?;
@@ -2205,7 +2232,7 @@ async fn touch_rows_with<P, E>(
     filter: Node,
     extra: &[&'static str],
     later: Option<String>,
-    counter: Option<(&'static str, Node)>,
+    name: Option<String>,
     db: &E,
 ) -> Result<()>
 where
@@ -2220,12 +2247,12 @@ where
     // stamped with the latest reading (Rails ORs the attributes of repeated `touch_later`s).
     let queued = !listens_for::<P>() && db.__in_block();
     let prior = match (&later, queued) {
-        (Some(key), true) => db.__take_later(key).unwrap_or_default(),
-        _ => Vec::new(),
+        (Some(key), true) => db.__take_later(key),
+        _ => None,
     };
-    // A counter moving in the same statement leads the `SET` list.
-    let mut sets: Vec<(&'static str, Node)> = counter.into_iter().collect();
-    let leading = sets.len();
+    let merged = prior.is_some();
+    let prior = prior.unwrap_or_default();
+    let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for c in P::UPDATED_AT.iter().chain(extra).chain(prior.iter()) {
         if !sets.iter().any(|(name, _)| name == c) {
             sets.push((
@@ -2235,7 +2262,7 @@ where
         }
     }
     if crate::facts::facts::<P>().readonly {
-        let stamped = sets.iter().map(|(name, _)| *name).skip(leading).collect();
+        let stamped = sets.iter().map(|(name, _)| *name).collect();
         refuse_touch(
             crate::facts::facts::<P>(),
             stamped,
@@ -2244,6 +2271,13 @@ where
         )
         .await?;
     }
+    let stamped: Vec<(&'static str, Bind)> = sets
+        .iter()
+        .filter_map(|(name, node)| match node {
+            Node::Bind(bind) => Some((*name, bind.clone())),
+            _ => None,
+        })
+        .collect();
     sets.extend(lock_moved(crate::facts::facts::<P>()));
     let listens = P::HOOKED || P::TOUCHES;
     let ast = UpdateAst {
@@ -2268,13 +2302,18 @@ where
                 .filter(|name| P::LOCK_VERSION != Some(*name))
                 .collect();
             if db.__later(key, columns, statement.clone()) {
+                if !merged {
+                    watch::moved_named(name.as_deref(), &stamped, true);
+                }
                 return Ok(());
             }
         }
         db.__execute(statement).await?;
+        watch::moved_named(name.as_deref(), &stamped, false);
         return Ok(());
     }
     let rows = db.__fetch(statement).await?;
+    watch::moved_named(name.as_deref(), &stamped, false);
     for row in Names::whole::<P>().rows(rows)? {
         let touched = P::__from_row(&row, 0)?;
         if P::HOOKED {
@@ -2356,7 +2395,8 @@ where
     let Some(key) = key else {
         return Ok(());
     };
-    count_where::<P, E>(column, key_filter::<P>(&key), delta, db).await
+    let name = watch::row_name(P::TABLE, &key);
+    count_where_touch::<P, E>(column, key_filter::<P>(&key), delta, None, Some(name), db).await
 }
 
 /// [`count_parent`] for a `belongs_to` with `primary_key = col`: the parent is the row whose
@@ -2386,7 +2426,7 @@ where
     P: Model,
     E: Executor,
 {
-    count_where_touch::<P, E>(column, filter, delta, None, db).await
+    count_where_touch::<P, E>(column, filter, delta, None, None, db).await
 }
 
 /// `count_parent` for a relation that also has `touch`: Rails sends ONE `UPDATE` for the
@@ -2407,7 +2447,16 @@ where
     let Some(key) = key else {
         return Ok(());
     };
-    count_where_touch::<P, E>(column, key_filter::<P>(&key), delta, Some(extra), db).await
+    let name = watch::row_name(P::TABLE, &key);
+    count_where_touch::<P, E>(
+        column,
+        key_filter::<P>(&key),
+        delta,
+        Some(extra),
+        Some(name),
+        db,
+    )
+    .await
 }
 
 /// [`count_parent_touch`] for a `belongs_to` with `primary_key = col`.
@@ -2429,14 +2478,16 @@ where
         return Ok(());
     };
     let filter = Node::column(P::TABLE, key_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
-    count_where_touch::<P, E>(column, filter, delta, Some(extra), db).await
+    count_where_touch::<P, E>(column, filter, delta, Some(extra), None, db).await
 }
 
+/// `name`: the row by its key, as [`watch`] calls it.
 async fn count_where_touch<P, E>(
     column: &'static str,
     filter: Node,
     delta: i64,
     touch: Option<&[&'static str]>,
+    name: Option<String>,
     db: &E,
 ) -> Result<()>
 where
@@ -2447,8 +2498,9 @@ where
     let mut stamp = false;
     if let Some(extra) = touch {
         let touchable = !(db.__no_touch(P::TABLE) || P::UPDATED_AT.is_empty() && extra.is_empty());
-        // Rails' counter update carries the stamps and the lock bump in its own `UPDATE`: nothing runs on the parent,
-        // not `after_touch`, not its commit callbacks, and its own `touch` parents are not touched.
+        // Rails' counter update carries the stamps and the lock bump in its own `UPDATE`. A parent in memory then runs its
+        // `after_touch` callbacks and touches its own `touch` parents (`increment!(.., touch:)`); on one known by its key
+        // alone nothing runs.
         if touchable {
             stamp = true;
             stamps = extra;
@@ -2488,14 +2540,35 @@ where
             }
         }
     }
+    let runs =
+        stamp && (P::HOOKED || P::TOUCHES) && name.as_deref().is_some_and(watch::holds_parent);
     let ast = UpdateAst {
         table: P::TABLE,
         sets,
         filter: Some(filter),
-        returning: Vec::new(),
+        returning: if runs {
+            column_names(crate::facts::facts::<P>())
+        } else {
+            Vec::new()
+        },
     };
-    db.__execute(crate::render::update(&ast, db.dialect())?)
-        .await?;
+    let statement = crate::render::update(&ast, db.dialect())?;
+    if !runs {
+        db.__execute(statement).await?;
+        watch::moved_named(name.as_deref(), &[], false);
+        return Ok(());
+    }
+    let rows = db.__fetch(statement).await?;
+    watch::moved_named(name.as_deref(), &[], false);
+    for row in Names::whole::<P>().rows(rows)? {
+        let touched = P::__from_row(&row, 0)?;
+        if let Some(chain) = P::__chain().filter(|_| P::HOOKED) {
+            chain.__touched(&touched)?;
+        }
+        if P::TOUCHES {
+            steps::touch_on(&touched, db).await?;
+        }
+    }
     Ok(())
 }
 
@@ -3522,6 +3595,20 @@ impl<M: Writable> InsertMany<M> {
         }
     }
 
+    /// [`new`](Self::new) for `Post::insert_all`: the rows start with the default scope's values, as every new row does.
+    #[doc(hidden)]
+    pub fn __of_model<R>(rows: R) -> Self
+    where
+        R: IntoIterator,
+        R::Item: NewRow<M>,
+    {
+        let mut this = Self::new(rows);
+        if M::SCOPED {
+            this.rows.iter_mut().for_each(default_values::<M>);
+        }
+        this
+    }
+
     /// Rails `insert` (one row) rather than `insert_all`: the statement is named `Book Insert`
     /// in logs and events instead of `Book Bulk Insert`. Nothing else changes.
     pub const fn insert(mut self) -> Self {
@@ -3867,8 +3954,7 @@ impl<M: Model, T> Changes<M, T> {
     /// Record `column = node`; a later call for the same column replaces the earlier.
     fn put_node(mut self, column: &'static str, node: Node) -> Self {
         let sets = self.sets_mut();
-        sets.retain(|(name, _)| *name != column);
-        sets.push((column, node));
+        put_last(sets, column, node);
         crate::password::cleared::<M, _>(sets, column);
         self
     }
@@ -5176,8 +5262,8 @@ impl<M: Writable> Changes<M, ManyRows> {
         db.__report(&query.reports)?;
         crate::query::resolve_written(&mut query, db).await?;
         let mut sets = Self::into_sets(sets, hashed);
-        if !M::PASSWORDS.is_empty() {
-            sets = crate::password::settled::<M, _>(sets).await?;
+        if const { !M::PASSWORDS.is_empty() } {
+            sets = crate::facts::rare(crate::password::settled::<M, _>(sets)).await?;
             sets.retain(|(name, _)| !name.starts_with('~'));
         }
         if M::NORMALIZES {
@@ -5187,6 +5273,52 @@ impl<M: Writable> Changes<M, ManyRows> {
                 }
             }
         }
+        UpdateAll {
+            query,
+            sets,
+            time,
+            touch_only,
+            stamp: (touch_only || touch_rows) && !no_touch,
+            keep_lock,
+            extra,
+        }
+        .run(crate::facts::facts::<M>(), db)
+        .await
+    }
+}
+
+/// `column = node` after the other values, in place of the one `sets` has for it.
+fn put_last(sets: &mut Vec<(&'static str, Node)>, column: &'static str, node: Node) {
+    sets.retain(|(name, _)| *name != column);
+    sets.push((column, node));
+}
+
+/// An `update_all` once its values are settled: one copy for every model.
+struct UpdateAll<'a> {
+    query: Box<SelectAst>,
+    sets: Vec<(&'static str, Node)>,
+    time: Option<Timestamp>,
+    /// `touch_all`: nothing but the stamps and `extra` is written.
+    touch_only: bool,
+    /// The managed timestamp is written too.
+    stamp: bool,
+    keep_lock: bool,
+    /// Columns stamped besides it.
+    extra: &'a [&'static str],
+}
+
+impl UpdateAll<'_> {
+    #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
+    async fn run<E: Executor>(self, model: &'static crate::facts::Facts, db: &E) -> Result<u64> {
+        let Self {
+            query,
+            mut sets,
+            time,
+            touch_only,
+            stamp,
+            keep_lock,
+            extra,
+        } = self;
         let notes = query.annotations.clone();
         let never = query.none || query.filter.as_ref().is_some_and(Node::matches_nothing);
         // Joins alone (no limit, offset or grouping) are written as Rails does: `UPDATE t AS
@@ -5201,7 +5333,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             && query.from.is_none()
             && query.set_ops.is_empty()
             && query.ctes.is_empty()
-            && M::COLUMNS.iter().any(|column| column.primary_key))
+            && model.columns.iter().any(|column| column.primary_key))
         .then(|| (*query).clone());
         if sets.is_empty() && !touch_only {
             // Rails: `update_all({})` is `ArgumentError`, whatever the relation holds.
@@ -5214,30 +5346,22 @@ impl<M: Writable> Changes<M, ManyRows> {
             // set operation cannot turn it into `Unsupported`.
             return Ok(0);
         }
-        crate::ast::narrow(&mut sets, M::COLUMNS);
-        let filter = bulk_filter(
-            crate::facts::facts::<M>(),
-            *query,
-            "update_all",
-            db.dialect(),
-        )?;
+        crate::ast::narrow(&mut sets, model.columns);
+        let filter = bulk_filter(model, *query, "update_all", db.dialect())?;
         let moment = time.unwrap_or_else(|| db.now());
         for column in extra.iter().copied() {
             if !sets.iter().any(|(name, _)| *name == column) {
-                sets.push((
-                    column,
-                    Node::Bind(stamp_bind(crate::facts::facts::<M>(), column, moment)),
-                ));
+                sets.push((column, Node::Bind(stamp_bind(model, column, moment))));
             }
         }
         // Rails `update_all` is a bare UPDATE (relation.rb:602-642): only `touch_all` stamps.
-        if (touch_only || touch_rows) && !no_touch && M::RECORD_TIMESTAMPS {
-            for updated_at in M::UPDATED_AT.iter().copied() {
+        if stamp && model.record_timestamps {
+            for updated_at in model.updated_at.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
                         updated_at,
                         Node::Bind(stamp_bind(
-                            crate::facts::facts::<M>(),
+                            model,
                             updated_at,
                             time.unwrap_or_else(|| db.now()),
                         )),
@@ -5249,7 +5373,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             return Ok(0);
         }
         // Rails' `update_all` moves a locked model's version up by one, whatever the SET.
-        if let Some(moved) = lock_moved(crate::facts::facts::<M>())
+        if let Some(moved) = lock_moved(model)
             && !keep_lock
             && !sets.iter().any(|(name, _)| *name == moved.0)
         {
@@ -5257,11 +5381,12 @@ impl<M: Writable> Changes<M, ManyRows> {
         }
         if let Some(mut select) = from_join {
             // The aliased target row is the `FROM` copy that matched the filter.
-            let tie = M::COLUMNS
+            let tie = model
+                .columns
                 .iter()
                 .filter(|column| column.primary_key)
                 .map(|column| {
-                    Node::column(M::TABLE, column.name).binary(
+                    Node::column(model.table, column.name).binary(
                         BinOp::Eq,
                         Node::column(crate::ast::UPDATE_ALIAS, column.name),
                     )
@@ -5273,26 +5398,26 @@ impl<M: Writable> Changes<M, ManyRows> {
                 (filter, None) => filter,
             };
             let ast = crate::ast::UpdateFromAst {
-                table: M::TABLE,
+                table: model.table,
                 sets,
                 select,
             };
             let statement = annotated(
                 crate::render::update_from(&ast, db.dialect())?
-                    .labelled(M::NAME, crate::ast::StatementKind::UpdateAll),
+                    .labelled(model.name, crate::ast::StatementKind::UpdateAll),
                 &notes,
             );
             return db.__execute(statement).await;
         }
         let ast = UpdateAst {
-            table: M::TABLE,
+            table: model.table,
             sets,
             filter,
             returning: Vec::new(),
         };
         let statement = annotated(
             crate::render::update(&ast, db.dialect())?
-                .labelled(M::NAME, crate::ast::StatementKind::UpdateAll),
+                .labelled(model.name, crate::ast::StatementKind::UpdateAll),
             &notes,
         );
         db.__execute(statement).await

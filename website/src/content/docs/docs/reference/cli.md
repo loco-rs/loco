@@ -191,16 +191,17 @@ In production, a command that writes needs `--write` and `LOCO_ACTOR`. [Run a wr
 | `tidy` | — | Delete jobs that are `completed` or `cancelled` |
 | `purge` | `--max-age <DAYS>` (default `90`), `--status <csv>`, `--dump <PATH>` | Delete old completed/failed/cancelled jobs, optionally dumping them first. Queued and processing jobs are deleted only if named in `--status` |
 | `dump` | `--status <csv>`, `-f/--folder <DIR>` (default `.`) | Save job details to files |
-| `import` | `-f/--file <PATH>` | Import jobs from a file |
-| `requeue` | `--from-age <MINS>` (default `0`) | Move `processing` jobs older than the given age back to `queued` |
+| `import` | `-f/--file <PATH>` | Queue every job in the file to run now, the finished and the delayed ones too |
+| `requeue` | `--from-age <MINS>` (default `0`) | Move jobs that have been `processing` for longer than the given age back to `queued`. With `0` that is all of them, those a live worker is running too |
 | `retry` | `--id <ID>` (optional) | Move `failed` jobs back to `queued`. With `--id`, just that one; without, all of them |
 
 `retry` and `requeue` are not the same tool. `requeue` rescues jobs a crashed
 worker left stranded in `processing` and cannot touch a `failed` job; `retry`
 is the reverse. Workers do the first by themselves once a dead worker has been
 silent for 5 minutes ([when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies)),
-so `requeue` is for not wanting to wait. It goes by the age of the job alone, so
-stop the workers first or give an age longer than your longest job. A `failed`
+so `requeue` is for not wanting to wait. It goes by when a worker took the job, not
+by whether that worker is alive, so stop the workers first or give an age longer
+than your longest job. A `failed`
 job runs again only through `retry`, unless it sets `max_retries`.
 
 A retried job goes back to the queue it was on. On the Redis provider a job of

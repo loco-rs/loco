@@ -21,19 +21,34 @@ fn server() -> (String, u16) {
     }
 }
 
+/// A free port, and on Linux the socket that keeps it: it never listens, so a connection is refused while
+/// nobody else does, a listener of ours can use the port, and the kernel gives it to no other test.
+fn held_port() -> (u16, Option<tokio::net::TcpSocket>) {
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_reuseaddr(true).unwrap();
+    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = socket.local_addr().unwrap().port();
+    // Elsewhere a second socket cannot use the port.
+    (port, cfg!(target_os = "linux").then_some(socket))
+}
+
 /// A TCP forwarder in front of the test server: a server that can go away ([`Proxy::stop`]).
 struct Proxy {
     port: u16,
+    /// Keeps the port when nobody listens.
+    _held: Option<tokio::net::TcpSocket>,
     tasks: std::sync::Arc<std::sync::Mutex<Vec<tokio::task::JoinHandle<()>>>>,
 }
 
 impl Proxy {
     async fn start() -> Self {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = listener.local_addr().unwrap().port();
+        let (port, held) = held_port();
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+            .await
+            .unwrap();
         let tasks: std::sync::Arc<std::sync::Mutex<Vec<tokio::task::JoinHandle<()>>>> =
             Arc::default();
-        let held = tasks.clone();
+        let opened = tasks.clone();
         let (host, target) = server();
         let accept = tokio::spawn(async move {
             while let Ok((mut client, _)) = listener.accept().await {
@@ -45,11 +60,15 @@ impl Proxy {
                         let _ = tokio::io::copy_bidirectional(&mut client, &mut upstream).await;
                     }
                 });
-                held.lock().unwrap().push(forward);
+                opened.lock().unwrap().push(forward);
             }
         });
         tasks.lock().unwrap().push(accept);
-        Self { port, tasks }
+        Self {
+            port,
+            _held: held,
+            tasks,
+        }
     }
 
     /// The test server's URL, through the forwarder.
@@ -63,19 +82,29 @@ impl Proxy {
     }
 
     /// The server goes away: nobody listens, every open connection is cut.
-    fn stop(&self) {
-        for task in self.tasks.lock().unwrap().drain(..) {
+    async fn stop(&self) {
+        let tasks: Vec<_> = self.tasks.lock().unwrap().drain(..).collect();
+        for task in tasks {
             task.abort();
+            // The socket is closed once the task has ended, not when it is told to.
+            let _ = task.await;
         }
     }
 }
 
 /// The text of the driver or the server in `result`'s error: it says why the connection failed.
 fn says_why<T>(result: &loco_orm::Result<T>) -> bool {
-    matches!(
-        result,
-        Err(loco_orm::Error::ConnectionNotEstablished(failure)) if failure.message.contains("refused")
-    )
+    match result {
+        Err(loco_orm::Error::ConnectionNotEstablished(failure))
+            if failure.message.contains("refused") =>
+        {
+            true
+        }
+        other => {
+            eprintln!("not refused: {:?}", other.as_ref().err());
+            false
+        }
+    }
 }
 
 #[tokio::test]
@@ -90,7 +119,7 @@ async fn adapters__postgresql__postgresql_adapter__test_reconnection_error() {
             .await
             .unwrap();
     let conn = db.acquire().await.unwrap();
-    proxy.stop();
+    proxy.stop().await;
     conn.disconnect().await;
     let error = conn.reconnect().await;
     check_err("L65", &error);
@@ -155,7 +184,7 @@ async fn version_rows(keys: [&str; 3]) {
         .await
         .unwrap_or_else(|e| panic!("the server version is readable: {e}"));
     let _ = version;
-    proxy.stop();
+    proxy.stop().await;
     conn.disconnect().await;
     // A reconnect that cannot reach a server to ask is `ConnectionNotEstablished`, not a version of 0.
     let failed = conn.reconnect().await;

@@ -24,7 +24,7 @@ server:
       enable: true
 ```
 
-> **Watch out:** for `catch_panic`, `etag`, `logger`, `request_id` and `fallback`, writing the key at all — even as `{}` — replaces the framework's own default with the struct's own `#[serde(default)]`, which resolves `enable` to `false` unless you set `enable: true` explicitly. Don't add one of these keys to config unless you also intend to set `enable`.
+> **Watch out:** for `catch_panic`, `etag`, `logger`, `request_id` and `fallback`, writing the key at all — even as `{}` — replaces the framework's own default with the struct's own `#[serde(default)]`, which resolves `enable` to `false` unless you set `enable: true` explicitly. Don't add one of these keys to config unless you also intend to set `enable`. Writing `secure_headers` leaves it on but changes the default preset from `rails` to `github`; set `preset: rails` to keep the headers you had.
 
 ## 2. Verify it's registered
 
@@ -57,11 +57,11 @@ cargo loco middleware --config
     auth_session           (disabled)
 ```
 
-The enabled ones come first, in the order a request meets them. `cargo loco middleware` (without `--config`) leaves out the configuration.
+This is an app without `auth.session`; with it, `forgery_protection` and `flash` are on too. The enabled ones come first, in the order a request meets them. `cargo loco middleware` (without `--config`) leaves out the configuration.
 
 ## 3. Common examples
 
-Two are set on `server` itself, not under `middlewares`: the allowed hosts (on in production for the host in `server.host`) and the Content Security Policy:
+Two are set on `server` itself, not under `middlewares`: the allowed hosts (on in production for the host in `server.host`, and in development for local names and addresses) and the Content Security Policy:
 
 ```yaml
 server:
@@ -145,7 +145,7 @@ pub trait MiddlewareLayer {
 }
 ```
 
-A minimal example that stamps every response with a custom header, config-toggleable like the built-ins:
+A minimal example that stamps the responses of the app's routes with a custom header. `enable` turns it on and off, as in the built-ins:
 
 ```rust
 // src/middlewares/hello.rs
@@ -195,7 +195,7 @@ impl Hooks for App {
 }
 ```
 
-The stack is ordered outermost first: the first layer sees a request first. `push` adds at the inner end, next to the routes, and `unshift` at the outer end. To place a layer next to a built-in one, name that one by type: `stack.insert_after::<RequestId>(..)`, `insert_before`, `swap` and `remove`. See the [Middleware catalog](/docs/reference/middleware#editing-the-stack-hooksmiddleware).
+The stack is ordered outermost first: the first layer sees a request first. `push` adds at the inner end, next to the routes, and `unshift` at the outer end. A pushed layer does not see what a layer outside it answers, such as the page of `fallback` for a path no route takes. To place a layer next to a built-in one, name that one by type: `stack.insert_after::<RequestId>(..)`, `insert_before`, `swap` and `remove`. See the [Middleware catalog](/docs/reference/middleware#editing-the-stack-hooksmiddleware).
 
 ## Verify
 

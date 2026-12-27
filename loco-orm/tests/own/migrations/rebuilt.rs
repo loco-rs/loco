@@ -250,3 +250,97 @@ async fn a_way_back_does_not_ask_the_way_there() {
     Migrator::new(&db, one()).down(1).await.unwrap();
     assert!(!db.schema().table_exists("books").await.unwrap());
 }
+
+fn articles(s: &mut Schema) {
+    s.create_table("articles", |t| {
+        t.id();
+        t.string("title");
+        t.string("kind").null();
+        t.integer("length").null();
+        t.check_constraint("not_kind", "title <> 'kind'");
+        t.check_constraint("known", "KIND <> 'it''s kind' AND length(title) > 1");
+        t.index("title").where_("title = 'kind2' OR kind = 'kind'");
+    });
+}
+
+/// The SQL of the checks and the index condition of `articles`, as the database has them.
+async fn conditions(db: &Db) -> String {
+    let sql = if db.dialect() == Dialect::Sqlite {
+        "SELECT group_concat(sql) FROM (SELECT sql FROM sqlite_master WHERE tbl_name = 'articles' ORDER BY name)"
+    } else {
+        "SELECT string_agg(sql, ',') FROM (SELECT pg_get_constraintdef(oid) AS sql FROM pg_constraint \
+         WHERE conrelid = 'articles'::regclass UNION ALL SELECT indexdef FROM pg_indexes WHERE tablename = 'articles') s"
+    };
+    text(db, sql).await.unwrap()
+}
+
+/// A renamed column is followed in a check and in an index condition; a text, a function or a name in another case that
+/// only looks like it is read as SQL reads it.
+#[tokio::test]
+async fn a_renamed_column_is_followed_where_it_is_a_column() {
+    for db in dbs("rebuilt_renamed").await {
+        up(&db, 1, articles).await.unwrap();
+        let all = Migrations::new()
+            .add(1, "articles", F(articles))
+            .add(
+                2,
+                "rename",
+                F(|s| s.rename_column("articles", "kind", "order")),
+            )
+            .add(
+                3,
+                "size",
+                F(|s| s.rename_column("articles", "length", "size")),
+            )
+            .add(
+                4,
+                "null",
+                F(|s| _ = s.change_column_null("articles", "title", true)),
+            );
+        let migrator = Migrator::new(&db, all);
+        migrator.up().await.unwrap();
+        let sql = conditions(&db).await;
+        for kept in ["'kind'", "'it''s kind'", "length("] {
+            assert!(sql.contains(kept), "{kept}: {sql}");
+        }
+        assert!(!sql.contains("'order'"), "{sql}");
+        run(
+            &db,
+            "INSERT INTO articles (title, \"order\") VALUES ('order', 'x')",
+        )
+        .await;
+        for refused in ["('kind', 'x')", "('ab', 'it''s kind')", "('a', 'x')"] {
+            let sql = format!("INSERT INTO articles (title, \"order\") VALUES {refused}");
+            let made = raw::execute(&sql).run().on(&db).await;
+            assert!(
+                matches!(made, Err(Error::CheckViolation(_))),
+                "{refused}: {made:?}"
+            );
+        }
+        run(&db, "DELETE FROM articles").await;
+        migrator.down(3).await.unwrap();
+        assert!(!conditions(&db).await.contains("order"));
+        migrator.up().await.unwrap();
+    }
+}
+
+/// A check that has the name of a removed column in a text stays.
+#[tokio::test]
+async fn a_check_that_only_quotes_the_name_of_a_removed_column_stays() {
+    for db in dbs("rebuilt_removed").await {
+        let all = Migrations::new().add(1, "articles", F(articles)).add(
+            2,
+            "remove",
+            F(|s| {
+                s.remove_check_constraint("articles", "known", "x");
+                s.remove_column("articles", "kind");
+            }),
+        );
+        Migrator::new(&db, all).up().await.unwrap();
+        let made = raw::execute("INSERT INTO articles (title) VALUES ('kind')")
+            .run()
+            .on(&db)
+            .await;
+        assert!(matches!(made, Err(Error::CheckViolation(_))), "{made:?}");
+    }
+}

@@ -1036,12 +1036,22 @@ pub trait Hooks: Send + 'static {
     /// Dumps database tables to YAML fixtures under `base`, the counterpart to
     /// [`Hooks::seed`] used by `cargo loco db seed --dump`.
     ///
-    /// There is no default: override it to write the models you want dumped.
+    /// There is no default: override it to write the models you want dumped, with
+    /// [`crate::db::dump`]:
+    ///
+    /// ```rust,ignore
+    /// async fn dump(ctx: &AppContext, base: &Path) -> Result<()> {
+    ///     db::dump::<User>(&ctx.db, &base.join("users.yaml")).await?;
+    ///     Ok(())
+    /// }
+    /// ```
     #[cfg(loco_db)]
     fn dump(_ctx: &AppContext, _base: &Path) -> impl Future<Output = Result<()>> + Send {
         async {
             Err(crate::Error::string(
-                "`db seed --dump` is not implemented for this app: override Hooks::dump",
+                "`db seed --dump` is not implemented for this app: override Hooks::dump in src/app.rs, \
+                 with a line for each model: \
+                 `db::dump::<User>(&ctx.db, &base.join(\"users.yaml\")).await?`",
             ))
         }
     }

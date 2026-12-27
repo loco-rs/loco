@@ -328,14 +328,14 @@ pub fn set_json_mode(json: bool) {
     loco_gen::set_stdout_to_stderr(json);
 }
 
-/// Whether a command may prompt: only when `--yes` was not given and both
-/// stdin and stdout are terminals.
+/// Whether a command may prompt: only when neither `--yes` nor `--json` was
+/// given and both stdin and stdout are terminals.
 #[must_use]
 pub fn is_interactive(yes: bool) -> bool {
     let stdout = OWN_STDOUT
         .get()
         .map_or_else(|| std::io::stdout().is_terminal(), IsTerminal::is_terminal);
-    !yes && std::io::stdin().is_terminal() && stdout
+    !yes && !json_mode() && std::io::stdin().is_terminal() && stdout
 }
 
 #[cfg(test)]

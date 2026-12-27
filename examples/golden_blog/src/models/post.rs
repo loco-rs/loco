@@ -3,7 +3,7 @@ use loco_rs::prelude::*;
 use super::{comment::Comment, user::User};
 
 #[model(crate = loco_rs::orm, timestamps)]
-#[belongs_to(user: User)] // new: adds `pub user_id: Id<User>`
+#[belongs_to(user: User)]
 #[has_many(comments: Comment, dependent = delete)]
 pub struct Post {
     pub id: Id<Post>,

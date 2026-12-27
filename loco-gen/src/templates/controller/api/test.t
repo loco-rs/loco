@@ -2,7 +2,7 @@
 {% set module_name = file_name | pascal_case -%}
 to: tests/requests/{{ file_name }}.rs
 skip_exists: true
-message: "Tests for controller `{{module_name}}` was added successfully. Run `cargo test`."
+message: "Tests for controller `{{module_name}}` were added successfully. Run `cargo test`."
 injections:
 - into: tests/requests/mod.rs
   append: true
@@ -13,9 +13,9 @@ use {{pkg_name}}::app::App;
 use loco_rs::testing::prelude::*;
 
 #[tokio::test]
-async fn can_get_{{ name | plural | snake_case }}() -> Result<()> {
+async fn can_get_{{ file_name | plural }}() -> Result<()> {
     let app = boot_test::<App>().await?;
-    let res = app.request.get("/api/{{ name | plural | snake_case }}").await;
+    let res = app.request.get("/api/{{ file_name | plural }}").await;
 {% if closed %}    // every route needs a signed-in user unless `src/routes.rs` draws it in
     // `routes.allow_unauthenticated(..)`
     res.assert_status_unauthorized();
@@ -29,7 +29,7 @@ async fn can_get_{{ name | plural | snake_case }}() -> Result<()> {
 #[tokio::test]
 async fn can_call_{{action.name}}() -> Result<()> {
     let app = boot_test::<App>().await?;
-    let res = app.request.{{action.verb}}("/api/{{ name | plural | snake_case }}{{action.test_path}}").await;
+    let res = app.request.{{action.verb}}("/api/{{ file_name | plural }}{{action.test_path}}").await;
     res.{% if closed %}assert_status_unauthorized{% else %}assert_status_ok{% endif %}();
     Ok(())
 }

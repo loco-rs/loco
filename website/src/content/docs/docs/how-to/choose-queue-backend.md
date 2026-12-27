@@ -29,7 +29,7 @@ The `loco new` wizard asks for this up front, offering `Async`, `Queue: Redis`, 
 
 ## 2. Pick and configure a backend
 
-All three backends share the same `perform_later` API and priority semantics; switching is a config change, not a code change. Set `queue.kind` in your environment YAML:
+All three backends share the same `perform_later` API and priority semantics. To switch, change the config and the Cargo feature. The Redis queue has no [retries](/docs/how-to/add-worker#retries) and no `unique` jobs: a worker on Redis does not start while a registered job has `max_retries` above 0. Set `queue.kind` in your environment YAML:
 
 ### Redis
 
@@ -37,7 +37,7 @@ All three backends share the same `perform_later` API and priority semantics; sw
 queue:
   kind: Redis
   uri: "<%= get_env(name='REDIS_URL', default='redis://127.0.0.1') %>"
-  dangerously_flush: false # clears the queue on boot — dev/test only
+  dangerously_flush: false # true runs FLUSHDB on boot: the whole Redis database, not only the queue — dev/test only
   queues: [reports, exports] # optional: more named queues, read in this order after the default ones
   num_workers: 2 # concurrent job handlers
 ```
@@ -71,7 +71,7 @@ Requires the `postgres` Cargo feature, which is **not** in the default feature s
 
 A job queued in the process that runs the workers, as in `cargo loco start --server-and-worker`, starts at once, or right after the commit when it was queued in a transaction. On SQLite and Redis, workers in other processes find it when they next look at the queue. On Postgres they are told of it.
 
-A process that queues jobs sends a `NOTIFY` after they are stored, never inside your transaction, and at most every 10 milliseconds. Worker processes `LISTEN`, so a job need not wait for the next poll, and only workers whose tags match are told. Workers still look at the queue every `poll_interval_sec`, so a lost notice delays a job and never loses it.
+A process that queues jobs sends a `NOTIFY` after they are stored, never inside your transaction, and at most every 10 milliseconds. One that ends right after queueing a job, such as a task, may end before it is sent. Worker processes `LISTEN`, so a job need not wait for the next poll, and only workers whose tags match are told. Workers still look at the queue every `poll_interval_sec`, so a lost notice delays a job and never loses it.
 
 - **Connections:** each worker process opens one more connection to the server, outside `max_connections`, and closes it at shutdown. Its heartbeat has another one. Count both in when you set the server's limit. `max_connections` is for the queue alone, on top of `database.max_connections`, in every process that queues or runs jobs. More workers than that share the connections, as a job holds none while it runs.
 - **PgBouncer in transaction mode** passes no notices on. A worker finds that out when it starts, logs one warning, and relies on `poll_interval_sec`. Set `enable_listen_notify: false` to turn notices off, or give the workers a `uri` that goes to the server directly.
@@ -113,7 +113,7 @@ All three backends support per-job priority: higher `priority` (a full `i32`) is
 DownloadJob::set().priority(100).perform_later(&ctx, &args).await?;
 ```
 
-To enqueue many jobs in one round trip, use `perform_all_later`; `set().priority_by(|args| ..)` gives each job its own priority. All three backends enqueue the batch atomically — one transaction on Postgres/SQLite, one `MULTI`/`EXEC` block on Redis — so either every job is enqueued or none are. See [Add a background job](/docs/how-to/add-worker#delays-priorities-unique-jobs-bulk).
+To enqueue many jobs in one round trip, use `perform_all_later`; `set().priority_by(|args| ..)` gives each job its own priority. All three backends enqueue the batch atomically — one transaction on Postgres/SQLite, one `MULTI`/`EXEC` block on Redis — so either every job is enqueued or none are. Jobs with a delay (`wait`) are queued one by one. See [Add a background job](/docs/how-to/add-worker#delays-priorities-unique-jobs-bulk).
 
 Redis additionally has **named** queues: `Job::queue()` picks which one a job lands in, and a worker takes jobs from the first queue that has one ready. The order is `default`, `mailer`, `notifications`, then the others you list in `queue.queues`. List every other name your jobs use, or no worker looks at it. Between queues that order counts, and `priority` only within one.
 
@@ -126,9 +126,12 @@ cargo loco jobs cancel --name <NAME>
 cargo loco jobs tidy                 # delete completed/cancelled jobs
 cargo loco jobs purge --max-age 90    # delete old completed/failed/cancelled jobs (add --status queued to include unfinished ones)
 cargo loco jobs dump -f <folder>
-cargo loco jobs import -f <file>
-cargo loco jobs requeue --from-age 0  # move stuck "processing" jobs back to "queued"
+cargo loco jobs import -f <file>      # queue every job in the file to run now
+cargo loco jobs requeue --from-age 60 # move jobs "processing" for over 60 minutes back to "queued"
 ```
+
+- `requeue` also takes jobs that a live worker is running, which then run a second time. Without `--from-age` it takes every `processing` job. On Redis the minutes count from when the job was queued.
+- `import` does not look at the status of a job: completed and cancelled ones run again, and a delayed one starts at once. Dump with `--status queued` to leave the finished ones out. On Redis all of them go to the `default` queue.
 
 In production the ones that change the queue [need `--write` and `LOCO_ACTOR`](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production). See the full flag list in the [CLI reference](/docs/reference/cli#23-jobs-subcommands).
 
@@ -155,7 +158,7 @@ queue:
     max_recoveries: 3 # default 3
 ```
 
-The clock of the queue's database (or Redis) is used throughout on Postgres and Redis, so workers whose clocks differ do not take each other's jobs. The workers of a SQLite queue share one machine and its clock.
+Heartbeats are written and compared with the clock of the queue's database (or Redis), so workers whose clocks differ do not take each other's jobs. The workers of a SQLite queue share one machine and its clock.
 
 ### Stopping a worker
 
@@ -166,14 +169,14 @@ Your platform must wait a few seconds longer than that between `SIGTERM` and `SI
 | Platform | Waits by default | Change it with |
 |---|---|---|
 | Kubernetes | 30 seconds | `terminationGracePeriodSeconds` |
-| Docker | 10 seconds | `docker stop --time 30`, or `stop_grace_period: 30s` in Compose |
+| Docker | 10 seconds | `docker stop -t 30`, or `stop_grace_period: 30s` in Compose |
 | systemd | 90 seconds | `TimeoutStopSec` |
 
 On Docker, raise the wait or lower `shutdown_timeout` to about 5 seconds. Otherwise a long job is killed with its worker. It is recovered as above, about 5 minutes later, and that counts towards `max_recoveries`.
 
 ### Requeue by age (reaper)
 
-Older than the recovery above, and rarely needed next to it. A `reaper` block requeues jobs whose own heartbeat is older than the given age. On Redis a running job has no heartbeat of its own, and its age counts from when it was queued, so a long job on a live worker is requeued too: do not use it there.
+Older than the recovery above, and rarely needed next to it. A `reaper` block has every running job write a heartbeat of its own, and requeues the jobs whose last one, or whose start, is older than the given age. It works the same on all three backends. Configure it for every worker process: a job of a worker without it writes no heartbeat.
 
 ```yaml
 queue:
@@ -203,7 +206,22 @@ queue:
     interval_seconds: 3600 # optional, default 3600
 ```
 
-Leaving `retention` unset (the default) deletes nothing. The Redis queue keeps finished jobs too and has no `retention`: run `cargo loco jobs tidy` or `jobs purge` now and then.
+Leaving `retention` unset (the default) deletes nothing on these two.
+
+Redis holds the jobs in memory, so there finished jobs expire by default: completed and cancelled ones after a day, failed ones after 180 days. The same block changes that. `null` keeps the jobs of a status forever, and `0` deletes them as they finish:
+
+```yaml
+queue:
+  kind: Redis
+  uri: "<%= get_env(name='REDIS_URL', default='redis://localhost:6379') %>"
+  # ...
+  retention:
+    completed_days: 7 # default 1
+    cancelled_days: 1 # default 1
+    failed_days: 30 # default 180
+```
+
+The expiry is set when a job finishes, so there is no sweep and no `interval_seconds`, and a change applies to the jobs that finish after it.
 
 ## Choosing between the three
 
