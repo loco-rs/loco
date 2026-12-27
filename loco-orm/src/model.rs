@@ -437,6 +437,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// `#[model(cache_key = "..")]`.
     #[doc(hidden)]
     const CACHE_KEY_NAME: &'static str = Self::TABLE;
+    /// `false` for `#[model(view)]`: nothing writes to it.
+    #[doc(hidden)]
+    const WRITABLE: bool = true;
     /// `#[model(ignored_columns)]`: the table has columns the struct leaves out, so `to_sql_inline`
     /// (Rails `to_sql`) lists the columns instead of `"table".*`.
     #[doc(hidden)]

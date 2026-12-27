@@ -47,6 +47,7 @@ struct ModelTable {
     created_at: &'static [&'static str],
     updated_at: &'static [&'static str],
     in_root: bool,
+    writable: bool,
     relations: fn() -> Vec<loco_orm::load::RelationInfo>,
     scopes: fn() -> &'static [&'static str],
 }
@@ -97,6 +98,7 @@ impl Models {
             created_at: M::CREATED_AT,
             updated_at: M::UPDATED_AT,
             in_root: M::DATABASE == loco_orm::Base::ROOT,
+            writable: M::WRITABLE,
             relations: M::__relation_infos,
             scopes: M::__scope_names,
         })
@@ -175,12 +177,98 @@ impl Models {
         Ok(problems)
     }
 
+    /// What the user of the connection may not do with the tables of the models, on PostgreSQL:
+    /// one query. A right that comes from a role the user is a member of counts.
+    ///
+    /// Models with a database of their own are left out, and so are tables that do not exist:
+    /// [`schema_problems`](Self::schema_problems) names those.
+    ///
+    /// # Errors
+    ///
+    /// When the catalog cannot be read.
+    #[cfg(loco_db)]
+    pub(crate) async fn missing_rights(
+        &self,
+        db: &loco_orm::Db,
+    ) -> loco_orm::Result<Option<MissingRights>> {
+        use loco_orm::raw::quoting::quote_table_name;
+        let tables: std::collections::BTreeSet<_> = self
+            .schema
+            .iter()
+            .filter(|model| model.in_root)
+            .map(|model| quote_table_name(model.table))
+            .collect();
+        let written: std::collections::BTreeSet<_> = self
+            .schema
+            .iter()
+            .filter(|model| model.writable)
+            .map(|model| quote_table_name(model.table))
+            .collect();
+        if db.dialect() != loco_orm::Dialect::Postgres || tables.is_empty() {
+            return Ok(None);
+        }
+        let rows: Vec<(String, String, bool, bool, bool, bool, bool)> = loco_orm::raw::query(
+            "SELECT current_user::text, t.name, c.relkind IN ('v', 'm'), \
+             has_table_privilege(c.oid, 'SELECT'), has_table_privilege(c.oid, 'INSERT'), \
+             has_table_privilege(c.oid, 'UPDATE'), has_table_privilege(c.oid, 'DELETE') \
+             FROM unnest($1::text[]) AS t(name) JOIN pg_class c ON c.oid = to_regclass(t.name) \
+             ORDER BY t.name",
+        )
+        .bind(tables.into_iter().collect::<Vec<String>>())
+        .all()
+        .on(db)
+        .await?;
+        let mut missing = MissingRights {
+            tables: rows.len(),
+            ..MissingRights::default()
+        };
+        for (role, table, view, select, insert, update, delete) in rows {
+            missing.role = role;
+            if !select {
+                missing.read.push(table.clone());
+            }
+            for (right, given) in [("INSERT", insert), ("UPDATE", update), ("DELETE", delete)] {
+                // Nothing writes to a view.
+                if !given && !view && written.contains(&table) {
+                    missing.write.entry(right).or_default().push(table.clone());
+                }
+            }
+        }
+        Ok(Some(missing))
+    }
+
     /// Registers every model on the console's `engine`.
     #[cfg(all(feature = "console", loco_db))]
     pub(crate) fn register_on(&self, engine: &mut loco_orm::console::rhai::Engine) {
         for register in &self.console {
             register(engine);
         }
+    }
+}
+
+/// See [`Models::missing_rights`]. The names of tables are quoted.
+#[cfg(loco_db)]
+#[derive(Debug, Default)]
+pub(crate) struct MissingRights {
+    /// The user of the connection.
+    pub(crate) role: String,
+    /// How many tables were looked at.
+    pub(crate) tables: usize,
+    /// The tables that may not be read.
+    pub(crate) read: Vec<String>,
+    /// The tables that lack `INSERT`, `UPDATE` or `DELETE`.
+    pub(crate) write: std::collections::BTreeMap<&'static str, Vec<String>>,
+}
+
+#[cfg(loco_db)]
+impl MissingRights {
+    /// The `GRANT` that gives `rights` on `tables`.
+    pub(crate) fn grant(&self, rights: &str, tables: &[String]) -> String {
+        format!(
+            "GRANT {rights} ON {} TO {};",
+            tables.join(", "),
+            loco_orm::raw::quoting::quote_column_name(&self.role)
+        )
     }
 }
 

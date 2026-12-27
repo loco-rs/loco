@@ -119,6 +119,29 @@ pub struct Forgetful {
     pub name: String,
 }
 
+/// `Tag` with a field that refuses every value, and quotes it.
+#[model(table_name = "dump_tags")]
+#[derive(Deserialize)]
+pub struct Refusing {
+    pub id: Id<Refusing, Uuid>,
+    #[serde(deserialize_with = "refuse")]
+    pub name: String,
+}
+
+fn refuse<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    let name = String::deserialize(deserializer)?;
+    Err(serde::de::Error::custom(format!("`{name}` is refused")))
+}
+
+/// `Tag` whose file has another name for a column.
+#[model(table_name = "dump_tags")]
+#[derive(Deserialize)]
+pub struct Renamed {
+    pub id: Id<Renamed, Uuid>,
+    #[serde(rename = "label")]
+    pub name: String,
+}
+
 /// `Animal` without one of the table's columns.
 #[model(table_name = "dump_animals")]
 #[derive(Deserialize)]
@@ -378,6 +401,15 @@ async fn a_value_that_would_be_lost_is_an_error() {
         tag.set(Tag::name, "kept").create().on(&db).await.unwrap();
         let error = db::dump::<Forgetful>(&db, &path).await.unwrap_err();
         assert!(error.to_string().contains("`dump_tags.name`"), "{error}");
+        // An error goes to the log, so it does not quote the value.
+        let error = db::dump::<Refusing>(&db, &path).await.unwrap_err();
+        let error = error.to_string();
+        assert!(
+            error.contains("`dump_tags.name`") && !error.contains("kept"),
+            "{error}"
+        );
+        let error = db::dump::<Renamed>(&db, &path).await.unwrap_err();
+        assert!(error.to_string().contains("a field `label`"), "{error}");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "- id: 1\n");
         assert_eq!(std::fs::read_dir(&folder.root).unwrap().count(), 1);
 

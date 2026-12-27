@@ -92,13 +92,12 @@ impl Rows {
             .iter()
             .map(|record| self.row(record))
             .collect::<Result<Vec<_>>>()?;
-        let text = serde_yaml::to_string(&rows).map_err(|e| unreadable::<M>(&e.to_string()))?;
+        let text = serde_yaml::to_string(&rows).map_err(|e| unreadable::<M>(&e))?;
         // What the file says, not what was meant to go in it.
-        let read: Vec<M> =
-            serde_yaml::from_str(&text).map_err(|e| unreadable::<M>(&e.to_string()))?;
+        let read: Vec<M> = serde_yaml::from_str(&text).map_err(|e| unreadable::<M>(&e))?;
         for (record, read) in records.iter().zip(&read) {
             if let Some(at) = changed(record, read) {
-                return Err(lost::<M>(&M::COLUMNS[at], None));
+                return Err(lost::<M>(&M::COLUMNS[at]));
             }
         }
         Ok(text)
@@ -128,22 +127,19 @@ impl Rows {
                 at: &at,
                 variants: &variants,
             });
-            let (wrong, why) = match read {
+            let wrong = match read {
                 Ok(read) => match changed(record, &read) {
                     None => break,
-                    Some(wrong) => (wrong, None),
+                    Some(wrong) => wrong,
                 },
-                Err(error) => match at.get() {
-                    Some(wrong) => (wrong, Some(error.to_string())),
-                    None => return Err(unreadable::<M>(&error.to_string())),
-                },
+                Err(error) => at.get().ok_or_else(|| unreadable::<M>(&error))?,
             };
             let mut ways = ways_of(&binds[wrong]);
             ways.extend(variants.borrow()[wrong].iter().map(|name| (*name).into()));
             let way = tries[wrong];
             tries[wrong] += 1;
             if way >= ways.len() {
-                return Err(lost::<M>(&M::COLUMNS[wrong], why.as_deref()));
+                return Err(lost::<M>(&M::COLUMNS[wrong]));
             }
             if way < ways_of(&binds[wrong]).len() && !matches!(binds[wrong], Bind::Null(_)) {
                 self.ways[wrong] = way;
@@ -168,19 +164,25 @@ fn changed<M: Model>(record: &M, read: &M) -> Option<usize> {
     })
 }
 
-fn lost<M: Model>(column: &ColumnInfo, why: Option<&str>) -> Error {
-    let why = why.map_or_else(String::new, |why| format!(": {why}"));
+/// The error names no value: the message of a `Deserialize` may quote the one it refuses, and an error goes to the log.
+fn lost<M: Model>(column: &ColumnInfo) -> Error {
     Error::Configuration(format!(
-        "`{}.{}` cannot be written to a file and read back through the `Deserialize` of `{}`{why}",
+        "`{}.{}` cannot be written to a file and read back through the `Deserialize` of `{}`",
         M::TABLE,
         column.name,
         M::NAME
     ))
 }
 
-fn unreadable<M: Model>(why: &str) -> Error {
+/// As [`lost`]. What serde says of a missing field is its name.
+fn unreadable<M: Model>(error: &serde_yaml::Error) -> Error {
+    let why = error.to_string();
+    let why = why.find("missing field `").map_or_else(String::new, |at| {
+        let name = why[at..].split('`').nth(1).unwrap_or_default();
+        format!(": it wants a field `{name}`, which is no column")
+    });
     Error::Configuration(format!(
-        "a row of `{}` cannot be read back through the `Deserialize` of `{}`: {why}",
+        "a row of `{}` cannot be read back through the `Deserialize` of `{}`{why}",
         M::TABLE,
         M::NAME
     ))

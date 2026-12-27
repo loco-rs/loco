@@ -21,6 +21,7 @@ mod loco_1;
 mod mistakes;
 mod own_database;
 mod pretty_backtrace;
+mod rights;
 mod schema_dump;
 mod send_futures;
 
