@@ -190,3 +190,23 @@ async fn a_json_key_is_found_by_its_name() {
         }
     }
 }
+
+/// SQLite reads a pattern up to a NUL: what stands before it is not the pattern.
+#[tokio::test]
+async fn a_pattern_with_a_nul_matches_no_row() {
+    for db in shops("own_qt_nul").await {
+        if db.dialect() == Dialect::Postgres {
+            continue;
+        }
+        for text in ["\0", "a\0", "\0a", "%\0"] {
+            let any = format!("%{text}%");
+            let count = |cond| Item::filter(cond).count();
+            assert_eq!(count(Item::name.ilike(&any)).on(&db).await.unwrap(), 0);
+            assert_eq!(count(Item::name.like(&any)).on(&db).await.unwrap(), 0);
+            let literal = loco_orm::LikePattern::literal(text, '!');
+            assert_eq!(count(Item::name.ilike(literal)).on(&db).await.unwrap(), 0);
+            assert_eq!(count(Item::name.not_ilike(&any)).on(&db).await.unwrap(), 3);
+            assert_eq!(count(Item::name.not_like(&any)).on(&db).await.unwrap(), 3);
+        }
+    }
+}

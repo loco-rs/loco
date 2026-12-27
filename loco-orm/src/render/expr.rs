@@ -742,6 +742,14 @@ fn like<D: SqlDialect, S: Sink>(
     escape: Option<char>,
     out: &mut S,
 ) -> R {
+    if D::DIALECT == Dialect::Sqlite
+        && matches!(pattern, Node::Bind(Bind::Text(text)) if text.contains('\0'))
+    {
+        // SQLite reads a pattern, and the text it is compared with, up to a NUL: `%` would be left of it, and no
+        // text it reads has one. An escape with nothing after it matches nothing.
+        let none = Node::Bind(Bind::Text("\\".to_owned()));
+        return like::<D, S>(inner, &none, negated, case_insensitive, Some('\\'), out);
+    }
     if case_insensitive && D::DIALECT == Dialect::Postgres {
         atom::<D, S>(inner, out)?;
         out.push(if negated { " NOT ILIKE " } else { " ILIKE " });
