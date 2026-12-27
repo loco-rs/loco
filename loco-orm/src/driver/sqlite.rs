@@ -156,6 +156,9 @@ fn lock_wait(config: &PoolConfig) -> Duration {
 /// Open a connection and set its pragmas. The switch to WAL needs the file to itself and SQLite answers
 /// "locked" at once, without the `busy_timeout`, while another process creates or switches the same
 /// file: it is tried again until `wait` is over.
+///
+/// # Errors
+/// [`Error::DatabaseFile`] when the file cannot be used.
 async fn open_file(
     options: &SqliteConnectOptions,
     wait: Duration,
@@ -166,7 +169,10 @@ async fn open_file(
     loop {
         let error = match sqlx::SqliteConnection::connect_with(options).await {
             Ok(conn) => return Ok(conn),
-            Err(e) => super::locked_for(translate(e, Dialect::Sqlite), started.elapsed()),
+            Err(e) => {
+                let error = translate(e, Dialect::Sqlite);
+                super::locked_for(about_file(options.get_filename(), error), started.elapsed())
+            }
         };
         let locked = matches!(
             error,
@@ -179,6 +185,41 @@ async fn open_file(
         }
         tokio::time::sleep(pause).await;
         pause = (pause * 2).min(Duration::from_millis(50));
+    }
+}
+
+/// Creates the folder of the database file `path`, as Rails does.
+fn create_folder_of(path: &std::path::Path) -> Result<()> {
+    let Some(folder) = path.parent().filter(|p| !p.as_os_str().is_empty()) else {
+        return Ok(());
+    };
+    std::fs::create_dir_all(folder).map_err(|e| Error::DatabaseFile {
+        path: path.display().to_string(),
+        message: format!("its folder `{}` cannot be created: {e}", folder.display()),
+    })
+}
+
+/// `error` of opening the database at `path`, naming the file when that is what is wrong:
+/// `SQLITE_READONLY`, `SQLITE_CANTOPEN` and `SQLITE_NOTADB`, which say no more than that.
+fn about_file(path: &std::path::Path, error: Error) -> Error {
+    let Error::Database(said) = &error else {
+        return error;
+    };
+    let code = said
+        .code
+        .as_deref()
+        .and_then(|code| code.parse::<i32>().ok());
+    if !matches!(code.map(|code| code & 0xff), Some(8 | 14 | 26)) {
+        return error;
+    }
+    let message = if path.is_dir() {
+        "it is a folder".to_owned()
+    } else {
+        said.message.clone()
+    };
+    Error::DatabaseFile {
+        path: path.display().to_string(),
+        message,
     }
 }
 
@@ -218,12 +259,8 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
                 server: "SQLite".to_owned(),
             });
         }
-        // Rails creates the missing parent directories of the database file.
-        if let Some(parent) = options.get_filename().parent()
-            && !parent.as_os_str().is_empty()
-            && create
-        {
-            std::fs::create_dir_all(parent).map_err(|e| Error::Configuration(e.to_string()))?;
+        if create {
+            create_folder_of(options.get_filename())?;
         }
         options = options.create_if_missing(create);
         // Rails 8's defaults for a file database (activerecord sqlite3_adapter.rb

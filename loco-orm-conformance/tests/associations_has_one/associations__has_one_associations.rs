@@ -985,7 +985,7 @@ async fn associations__has_one_associations__test_reload_association() {
     let (fresh, sql) = capture(model.assoc(Company::account).reload().on(&tx)).await;
     check("L430", &sql.statements.len());
     let (_, none) = capture(async { odegy.account().map(|a| a.credit_limit) }).await;
-    check_held("L431", &["assert_no_queries"], none.statements.is_empty());
+    check("L431", &none.statements.len());
     check("L432", &fresh.unwrap().unwrap().credit_limit);
 }
 
@@ -1015,7 +1015,7 @@ async fn associations__has_one_associations__test_reset_association() {
     check("L463", &odegy.account().map(|a| a.credit_limit));
     let model = Company::find(ODEGY).on(&tx).await.unwrap();
     let (_, sql) = capture(async { model.assoc(Company::account).reset(&tx) }).await;
-    check_held("L465", &["assert_no_queries"], sql.statements.is_empty());
+    check("L465", &sql.statements.len());
     let (read, sql) = capture(model.related(Company::account).first().on(&tx)).await;
     check("L467", &sql.statements.len());
     check("L468", &read.unwrap().unwrap().credit_limit);
@@ -1158,11 +1158,7 @@ async fn associations__has_one_associations__test_has_one_cache_nils() {
         .unwrap()
         .unwrap();
     let (nil, sql) = capture(async { loaded.account().is_none() }).await;
-    check_held(
-        "L63",
-        &["assert_no_queries"],
-        nil && sql.statements.is_empty(),
-    );
+    check("L63", &nil.then_some(sql.statements.len()));
     let firms = Company::query()
         .filter(Company::type_.eq("Firm"))
         .includes(Company::account)
@@ -1176,7 +1172,7 @@ async fn associations__has_one_associations__test_has_one_cache_nils() {
         });
     })
     .await;
-    check_held("L66", &["assert_no_queries"], sql.statements.is_empty());
+    check("L66", &sql.statements.len());
 }
 
 /// `company.account = company.account`: the account already there is given back, nothing raises and it stays.

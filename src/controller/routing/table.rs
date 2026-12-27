@@ -24,6 +24,7 @@ use regex::Regex;
 
 use super::{
     compile::anchored,
+    overlap::Shape,
     params::{fill, name_matches, PathArgs, PathParams},
     pattern::Segment,
     route::{Constraint, Endpoint, HandlerTarget},
@@ -104,7 +105,9 @@ impl RouteTable {
     /// constraints and defaults on every route.
     #[must_use]
     pub fn from_routes(routes: &RouteSet) -> Self {
-        Self::new(routes.clone().into_routes())
+        let mut inner = Self::new(routes.clone().into_routes()).into_inner();
+        inner.by_type.extend(routes.linked().iter().copied());
+        Self::of(inner)
     }
 
     /// The table of `routes`, in drawing order.
@@ -192,6 +195,11 @@ impl RouteTable {
         Self::of(inner)
     }
 
+    /// Fails when the routes cannot be served, with every reason.
+    pub(crate) fn check(&self) -> Result<()> {
+        super::compile::check(self.routes()).into_result().map(drop)
+    }
+
     // ---- reading ----
 
     /// Every route, in drawing order.
@@ -226,8 +234,8 @@ impl RouteTable {
     /// The route that answers `method` at `path`, with the values the path
     /// holds: Rails' `recognize_path`. A route with constraints answers only
     /// when they pass; request constraints (a closure over the request) are
-    /// not applied, there is no request. The first route in drawing order
-    /// wins, as when the app runs.
+    /// not applied, there is no request. The most specific route wins, and of
+    /// one path the first in drawing order, as when the app runs.
     #[must_use]
     pub fn recognize(&self, method: &Method, path: &str) -> Option<Recognized<'_>> {
         let path = path.split(['?', '#']).next().unwrap_or(path);
@@ -248,32 +256,55 @@ impl RouteTable {
             .iter()
             .map(|(name, value)| (name.to_string(), decode(value)))
             .collect();
-        for &i in found.value {
-            let route = &self.inner().routes[i];
-            if !route.verbs().allows(method) {
-                continue;
-            }
-            let passes = self.inner().regexes[i].iter().all(|(name, regex)| {
-                values
-                    .iter()
-                    .find(|(key, _)| key == name)
-                    .is_some_and(|(_, value)| regex.is_match(value))
-            });
-            if !passes {
-                continue;
-            }
-            let mut params: Vec<(String, String)> = values
-                .into_iter()
-                .filter(|(name, _)| !name.starts_with("__"))
-                .collect();
-            for (name, value) in route.default_params() {
-                if !params.iter().any(|(key, _)| key == name) {
-                    params.push(((*name).to_string(), (*value).to_string()));
-                }
-            }
-            return Some(Recognized { route, params });
+        if let Some(recognized) = self.first_passing(method, found.value, values) {
+            return Some(recognized);
         }
-        None
+        // As the app runs: the next route that matches, the most specific first.
+        let routes = &self.inner().routes;
+        let shapes: Vec<Shape<'_>> = routes.iter().map(Shape::of).collect();
+        let mut others: Vec<usize> = (0..routes.len())
+            .filter(|i| !found.value.contains(i) && values_in(&routes[*i], path).is_some())
+            .collect();
+        others.sort_by(|a, b| shapes[*a].specificity(&shapes[*b]));
+        others
+            .chunk_by(|a, b| routes[*a].path() == routes[*b].path())
+            .find_map(|at| self.first_passing(method, at, values_in(&routes[at[0]], path)?))
+    }
+
+    /// The first of the routes `at` that takes `method` and the `values` of its path.
+    fn first_passing(
+        &self,
+        method: &Method,
+        at: &[usize],
+        values: Vec<(String, String)>,
+    ) -> Option<Recognized<'_>> {
+        // A named verb comes before `any`, unless a constraint has them tried in order.
+        let in_order = |&i: &usize| !self.inner().routes[i].constraints().is_empty();
+        let named = |&i: &usize| !self.inner().routes[i].verbs().is_any();
+        let mut at = at.to_vec();
+        if !at.iter().any(in_order) {
+            at.sort_by_key(|i| !named(i));
+        }
+        let i = at.into_iter().find(|&i| {
+            self.inner().routes[i].verbs().allows(method)
+                && self.inner().regexes[i].iter().all(|(name, regex)| {
+                    values
+                        .iter()
+                        .find(|(key, _)| key == name)
+                        .is_some_and(|(_, value)| regex.is_match(value))
+                })
+        })?;
+        let route = &self.inner().routes[i];
+        let mut params: Vec<(String, String)> = values
+            .into_iter()
+            .filter(|(name, _)| !name.starts_with("__"))
+            .collect();
+        for (name, value) in route.default_params() {
+            if !params.iter().any(|(key, _)| key == name) {
+                params.push(((*name).to_string(), (*value).to_string()));
+            }
+        }
+        Some(Recognized { route, params })
     }
 
     // ---- generating ----
@@ -351,7 +382,7 @@ impl RouteTable {
             .get(&TypeId::of::<M>())
             .ok_or_else(|| {
                 Error::Message(format!(
-                    "no route is linked to `{}`; link it with `routes.resolve::<{}>(handler)`",
+                    "no route is linked to `{}`; link it with `routes.resolve::<{}, _>(handler)`",
                     std::any::type_name::<M>(),
                     std::any::type_name::<M>()
                         .rsplit("::")
@@ -492,6 +523,27 @@ fn match_keys(route: &Route) -> Vec<String> {
         }
         _ => vec![path.as_str().to_string()],
     }
+}
+
+/// The values `path` holds when `route` matches it.
+fn values_in(route: &Route, path: &str) -> Option<Vec<(String, String)>> {
+    let mount = matches!(route.endpoint(), Endpoint::Mount(_));
+    let mut rest = path.strip_prefix('/').unwrap_or(path);
+    let mut values = Vec::new();
+    for segment in route.path().segments() {
+        if let Segment::Glob(name) = segment {
+            values.push((name.clone(), decode(rest)));
+            return (!rest.is_empty()).then_some(values);
+        }
+        let (piece, after) = rest.split_once('/').unwrap_or((rest, ""));
+        match segment {
+            Segment::Static(text) if text == piece => {}
+            Segment::Param(name) if !piece.is_empty() => values.push((name.clone(), decode(piece))),
+            _ => return None,
+        }
+        rest = after;
+    }
+    (mount || rest.is_empty()).then_some(values)
 }
 
 /// Percent-decodes a path value; bytes that are not UTF-8 are replaced.
@@ -694,6 +746,22 @@ mod tests {
         );
         // PUT and PATCH at one path are not ambiguous
         assert_eq!(table.path(posts::update, 1).unwrap(), "/posts/1");
+    }
+
+    #[test]
+    fn an_app_links_a_model_to_its_route() {
+        let unlinked = table().path_for(&Post(5)).unwrap_err().to_string();
+        assert!(
+            unlinked.contains("`routes.resolve::<Post, _>(handler)`"),
+            "{unlinked}"
+        );
+        let mut routes = RouteSet::new();
+        routes.namespace("api", |api| {
+            api.get("/posts/{id}", posts::show);
+            api.resolve::<Post, _>(posts::show);
+        });
+        let table = RouteTable::from_routes(&routes.with_framework_routes());
+        assert_eq!(table.path_for(&Post(5)).unwrap(), "/api/posts/5");
     }
 
     #[test]

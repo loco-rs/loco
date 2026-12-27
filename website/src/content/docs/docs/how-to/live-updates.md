@@ -30,6 +30,7 @@ Take `TurboStreamRequest` to learn whether the request came from Turbo. Answer T
 use loco_rs::controller::turbo::{TurboStream, TurboStreamRequest};
 use loco_rs::prelude::*;
 
+// From `cargo loco generate scaffold post ..`, with `pub` before `struct PostParams`.
 use crate::{controllers::posts::PostParams, models::post::Post, views::posts::PostView};
 
 #[debug_handler]

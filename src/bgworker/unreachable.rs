@@ -28,7 +28,7 @@ impl std::error::Error for QueueUnreachable {
 
 impl QueueUnreachable {
     /// `source`, met while connecting to `uri`.
-    pub(super) fn wrap(uri: &str, source: impl Into<Error>) -> Error {
+    pub(crate) fn wrap(uri: &str, source: impl Into<Error>) -> Error {
         Error::Any(Box::new(Self {
             at: address(uri),
             source: source.into(),
@@ -93,6 +93,7 @@ impl QueueUnreachable {
 /// `uri` without its credentials and its parameters, which can hold a
 /// password too. One that is no URI is not repeated.
 fn address(uri: &str) -> String {
+    let uri = crate::credentials::mask_passwords(uri);
     let Some((scheme, rest)) = uri.split_once("://") else {
         return "`queue.uri`".to_string();
     };
@@ -115,6 +116,10 @@ mod tests {
             ("postgres://db/jobs?password=s3@cret", "postgres://db/jobs"),
             ("sqlite://q.sqlite?mode=rwc", "sqlite://q.sqlite"),
             ("s3cret", "`queue.uri`"),
+            ("postgres:/me:s3cret@db/jobs", "`queue.uri`"),
+            ("postgres:///me:s3cret@db/jobs", "postgres://db/jobs"),
+            ("postgres://me:s3cret", "postgres://me:[secret]"),
+            ("redis://:s3/cret", "redis://:[secret]"),
         ] {
             assert_eq!(address(uri), shown, "{uri}");
         }

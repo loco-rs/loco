@@ -33,5 +33,6 @@ mod autosave_i3;
 #[path = "../associations/common.rs"]
 mod common;
 mod habtm;
+mod once;
 mod xf_autosave;
 mod xq_autosave;

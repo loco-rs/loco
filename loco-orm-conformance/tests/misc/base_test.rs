@@ -2069,7 +2069,7 @@ async fn base__test_changing_a_connection_handler_in_a_main_thread_does_not_pois
     );
 }
 
-/// `ThirdAbstractClass.connected_to(role: :reading)`: the class never connected, so a scope on it finds no database.
+/// `ThirdAbstractClass.connected_to(role: :reading)`: the class never connected, so a scope on it is refused.
 #[tokio::test]
 async fn base__test_cannot_call_connected_to_on_the_abstract_class_that_did_not_establish_the_connection(
 ) {
@@ -2081,21 +2081,16 @@ async fn base__test_cannot_call_connected_to_on_the_abstract_class_that_did_not_
         .connect(Base::ROOT, ShardKey::DEFAULT, cx.db().clone())
         .connect(SECOND, ShardKey::DEFAULT, cx.db().clone());
     let reading = |base| reg.route(base, &Scope::new().on(&[base]).role(Role::Reading));
-    let refused = matches!(
-        reading(THIRD),
-        Err(loco_orm::Error::ConnectionNotDefined { connection_name, .. })
-            if connection_name == THIRD.0
-    );
+    let refused = match reading(THIRD) {
+        Err(loco_orm::Error::Configuration(message)) => Some(message),
+        _ => None,
+    };
     check_held(
         "L1970",
         &["assert_raises"],
-        refused && reading(SECOND).is_ok(),
+        refused.is_some() && reading(SECOND).is_ok(),
     );
-    unchecked(
-        "L1974",
-        &["assert_equal"],
-        "the error names the class, the shard and the role that have no connection",
-    );
+    check("L1974", &refused);
 }
 
 /// `connected_to_many([ActiveRecord::Base], ..)` is refused in Rails: `Base` is every class, not one of many.
@@ -2106,9 +2101,8 @@ async fn base__test_connected_to_many_cannot_be_called_with_classes_that_include
     let cx = Cx::new(&[]).await;
     let reg = Registry::new().connect(Base::ROOT, ShardKey::DEFAULT, cx.db().clone());
     let scope = Scope::new().on(&[Base::ROOT]).role(Role::Writing);
-    check_held(
-        "L2010",
-        &["assert_raises"],
-        reg.route(Base::ROOT, &scope).is_err(),
-    );
+    let Err(loco_orm::Error::Configuration(message)) = reg.route(Base::ROOT, &scope) else {
+        panic!("the scope was not refused");
+    };
+    loco_orm_conformance::oracle::check_sentence("L2010", &message);
 }

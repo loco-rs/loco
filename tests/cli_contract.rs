@@ -5,7 +5,7 @@
 //!
 //! - under `--json` stdout is exactly one JSON object, with a boolean `ok`
 //!   that agrees with the exit status;
-//! - a failure is `{"ok":false,"error":{"code","message"[,"hint"]}}` with a
+//! - a failure is `{"ok":false,"error":{"code","message","hint"}}` with a
 //!   snake_case code and an exit status of 1, 2, 3 or 4 as documented;
 //! - nothing prompts: a command that needs a question answered exits 3;
 //! - every command of `help --json` runs for real, in a copy of the app
@@ -130,9 +130,10 @@ fn check_shape(command: &str, value: &Value, code: i32) {
         "`{command}`: no message in {value}"
     );
     assert!(
-        error.get("hint").is_none_or(Value::is_string),
-        "`{command}`: hint must be a string: {value}"
+        error["hint"].as_str().is_some_and(|hint| !hint.is_empty()),
+        "`{command}`: no hint in {value}"
     );
+    assert_ne!(code_name, "error", "`{command}`: {value}");
     let extra: Vec<&String> = error
         .as_object()
         .unwrap()
@@ -1127,6 +1128,311 @@ fn a_start_that_migrates_production_is_recorded() {
     assert_eq!(start("start-audit").0.len(), 1);
 }
 
+/// What reads a log in JSON reads stdout: the banner and the progress of the
+/// migrations are lines of the log too. A person's question gets its answer.
+#[cfg(unix)]
+#[test]
+fn stdout_is_json_when_the_log_is() {
+    use std::time::{Duration, Instant};
+
+    for app in Production::each("json_log") {
+        let config = app.dir.join("config/production.yaml");
+        let yaml = std::fs::read_to_string(&config).unwrap();
+        // The logger's block is the first one.
+        let json = yaml
+            .replacen("enable: false", "enable: true", 1)
+            .replacen("format: compact", "format: json", 1)
+            // What `start` refuses in production.
+            .replace("http://localhost", "https://example.com")
+            .replace("dangerously_truncate: true", "dangerously_truncate: false")
+            .replace("dangerously_recreate: true", "dangerously_recreate: false")
+            .replace("b2NhbGxvYmxvZy1zZWNyZXQ=", SESSION_SECRET)
+            .replace(
+                "strategies: [jwt]",
+                &format!("session: {{ secret: {SESSION_SECRET} }}\n  strategies: [jwt]"),
+            );
+        assert_ne!(yaml, json);
+        std::fs::write(&config, json).unwrap();
+
+        let messages = |stdout: &str| -> Vec<String> {
+            let line = |line: &str| -> Value {
+                serde_json::from_str(line).unwrap_or_else(|_| panic!("not JSON: {line:?}"))
+            };
+            stdout
+                .lines()
+                .map(|text| line(text)["fields"]["message"].to_string())
+                .collect()
+        };
+        let said = |args: &[&str]| {
+            let out = app.command(args).output().unwrap();
+            assert!(out.status.success(), "{args:?}");
+            String::from_utf8(out.stdout).unwrap()
+        };
+        let reverted = messages(&said(&["db", "rollback", "1", "--write"]));
+        assert!(reverted.iter().any(|m| m.contains(": reverted (")));
+        let migrated = messages(&said(&["db", "migrate", "--write"]));
+        assert!(migrated.iter().any(|m| m.contains(": migrated (")));
+        assert!(said(&["db", "status"]).contains("Migration ID"));
+
+        let (port, _held) = held_port();
+        let log = app.dir.join("stdout.log");
+        let mut server = app
+            .command(&["start", "--binding", "127.0.0.1", "--port"])
+            .arg(port.to_string())
+            .stdout(std::fs::File::create(&log).unwrap())
+            .spawn()
+            .unwrap();
+        let started = Instant::now();
+        while std::net::TcpStream::connect(("127.0.0.1", port)).is_err()
+            && started.elapsed() < Duration::from_secs(30)
+        {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let stop = Command::new("kill")
+            .args(["-TERM", &server.id().to_string()])
+            .status();
+        assert!(stop.unwrap().success());
+        server.wait().unwrap();
+        let lines = messages(&std::fs::read_to_string(&log).unwrap());
+        let listening = format!("\"listening on http://127.0.0.1:{port}\"");
+        assert!(lines.contains(&listening), "{lines:?}");
+    }
+}
+
+/// `-e development` names another environment, and the database stays the one it is.
+#[test]
+fn a_database_of_production_is_guarded_under_any_name() {
+    for app in Production::each("marked") {
+        let config = app.dir.join("config");
+        std::fs::copy(
+            config.join("production.yaml"),
+            config.join("development.yaml"),
+        )
+        .unwrap();
+        std::fs::write(app.dir.join("in.yml"), "a: 1\n").unwrap();
+        // Told to be in production and not, and with `-e` or without.
+        let named = |env: &str, args: &[&str]| {
+            let mut command = app.command(args);
+            command.env("LOCO_ENV", env).args(["--json", "--yes"]);
+            command
+        };
+        let development = |args: &[&str]| named("development", args);
+        let overridden =
+            |args: &[&str]| named("production", &[&["-e", "development"], args].concat());
+        let ran = |mut command: Command| Production::ran(command.output().unwrap());
+        let insert =
+            r#"User::create(#{name: "ada", email: "a@example.com", password: "12341234"})"#;
+
+        let before = app.records().len();
+        let version = ran(overridden(&["db", "version"])).code;
+        assert_eq!(version, 0);
+        // The credentials are those of the environment that is named, not of the database.
+        for args in &PRODUCTION_WRITES[1..] {
+            for refused in [ran(development(args)), ran(overridden(args))] {
+                let got = (refused.code, &*refused.error);
+                assert_eq!(got, (3, "write_required"), "{args:?}: {}", refused.stderr);
+            }
+        }
+        for args in [&["db", "rollback"][..], &["runner", "1"], &["eval", "1"]] {
+            let mut command = development(&[args, &["--write"]].concat());
+            command.env_remove("LOCO_ACTOR");
+            let refused = ran(command);
+            assert_eq!(
+                (refused.code, &*refused.error),
+                (3, "actor_required"),
+                "{args:?}"
+            );
+            let mut command = development(&[args, &["--write"]].concat());
+            command.env("LOCO_AUDIT_LOG", &app.dir);
+            let refused = ran(command);
+            assert_eq!(
+                (refused.code, &*refused.error),
+                (3, "audit_failed"),
+                "{args:?}"
+            );
+        }
+        // Reading needs no permission, and a console is one that reads.
+        for args in [
+            &["db", "status"][..],
+            &["jobs", "--help"],
+            &["eval", "User::count()"],
+        ] {
+            let read = ran(overridden(args));
+            assert_eq!(read.code, 0, "{args:?}: {}", read.stderr);
+        }
+        for (flags, code) in [(&[][..], 3), (&["--sandbox"], 0), (&["--read-only"], 3)] {
+            let flags = [&["-e", "development"], flags].concat();
+            let console = app.console(&flags, &format!("{insert}\n"));
+            assert_eq!(console.code, code, "{flags:?}: {}", console.stderr);
+        }
+        let post = app.console(
+            &["-e", "development", "--sandbox"],
+            "app.post(\"/api/users\", #{}).status\n",
+        );
+        assert_eq!(post.code, 3, "{}", post.stderr);
+        assert_eq!(app.records().len(), before, "nothing was written");
+        assert_eq!(app.users(), "0");
+
+        // With both it runs and is recorded, and the database stays marked.
+        for args in [
+            &["db", "rollback"][..],
+            &["db", "migrate"],
+            &["eval", insert],
+        ] {
+            let done = ran(development(&[args, &["--write"]].concat()));
+            assert_eq!(done.code, 0, "{args:?}: {}", done.stderr);
+        }
+        let records = app.records();
+        assert_eq!(records.len(), before + 3, "{records:?}");
+        assert_eq!(records[before]["actor"], "ada");
+        assert_eq!(
+            records[before]["command"],
+            "db rollback --write --json --yes"
+        );
+        assert_eq!(app.users(), "1");
+        assert_eq!(ran(development(&["db", "migrate"])).error, "write_required");
+        // What never runs in production does not here.
+        for args in [
+            &["db", "reset"][..],
+            &["db", "truncate"],
+            &["db", "schema", "load"],
+        ] {
+            let refused = ran(development(&[args, &["--write"]].concat()));
+            assert_ne!(refused.code, 0, "{args:?}");
+        }
+        assert_eq!(app.users(), "1");
+
+        // No mark, as in a database of Loco 1.x: LOCO_ENV says what it is.
+        let unmark = r#"sql("DELETE FROM ar_internal_metadata")"#;
+        assert_eq!(app.run(&["eval", unmark, "--write"]).code, 0);
+        let refused = ran(overridden(&["db", "rollback"]));
+        assert_eq!(refused.error, "write_required", "{}", refused.stderr);
+        assert_eq!(app.users(), "1");
+        // Nothing does: it is one of development, and marked so.
+        let done = ran(development(&["db", "migrate"]));
+        assert_eq!(done.code, 0, "{}", done.stderr);
+        let done = ran(overridden(&["db", "rollback"]));
+        assert_eq!(done.code, 0, "{}", done.stderr);
+    }
+}
+
+/// The start of an app in development does not migrate a database of production either, and a
+/// copy of one can be made a database of development.
+#[test]
+fn a_start_does_not_migrate_production_under_another_name() {
+    for app in Production::each("marked_start") {
+        let config = app.dir.join("config");
+        let yaml = std::fs::read_to_string(config.join("production.yaml")).unwrap();
+        let yaml = yaml
+            .replace("dangerously_truncate: true", "dangerously_truncate: false")
+            .replace("dangerously_recreate: true", "dangerously_recreate: false");
+        assert!(yaml.contains("auto_migrate: true"), "{yaml}");
+        std::fs::write(config.join("development.yaml"), yaml).unwrap();
+        assert_eq!(app.run(&["db", "rollback", "--write"]).code, 0);
+
+        let mut start = app
+            .command(&["-e", "development", "start", "--no-banner", "--json"])
+            .args(["--port", "0"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        // A server that did start is stopped.
+        let started = std::time::Instant::now();
+        while start.try_wait().unwrap().is_none() {
+            if started.elapsed() > std::time::Duration::from_secs(30) {
+                start.kill().unwrap();
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let out = start.wait_with_output().unwrap();
+        let said = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert_eq!(out.status.code(), Some(1), "{said}");
+        assert!(said.contains("marked `production`"), "{said}");
+        let pending = |env: &str| {
+            let mut command = app.command(&["db", "abort-if-pending-migrations"]);
+            command.env("LOCO_ENV", env).output().unwrap().status.code()
+        };
+        assert_eq!(pending("production"), Some(1));
+
+        let mut copied = app.command(&["-e", "development", "db", "migrate"]);
+        copied.env("DISABLE_DATABASE_ENVIRONMENT_CHECK", "1");
+        assert_eq!(copied.output().unwrap().status.code(), Some(0));
+        assert_eq!(pending("production"), Some(0));
+        let ran = app.run(&["-e", "development", "db", "rollback"]);
+        assert_eq!(ran.code, 0, "{}", ran.stderr);
+    }
+}
+
+/// The queue's database is another one, and the only one of production.
+#[test]
+fn the_queue_of_production_is_guarded_too() {
+    let mut stores = vec![(
+        "queue_sqlite",
+        "Sqlite",
+        format!(
+            "sqlite://{}?mode=rwc",
+            scratch().join("the-queue.sqlite").display()
+        ),
+    )];
+    if let Ok(server) = std::env::var("LOCO_TEST_POSTGRES_URL") {
+        let name = format!("loco_cli_marked_queue_{}", std::process::id());
+        let uri = format!("{}/{name}", server.trim_end_matches('/'));
+        stores.push(("queue_postgres", "Postgres", uri));
+    }
+    for (name, kind, uri) in stores {
+        let dir = scratch().join(name);
+        let config = dir.join("config");
+        std::fs::create_dir_all(&config).unwrap();
+        let test = std::fs::read_to_string(example().join("config/test.yaml")).unwrap();
+        for environment in ["production", "development"] {
+            let own = format!("sqlite://{environment}.sqlite?mode=rwc");
+            let yaml: String = test
+                .replace(
+                    "mode: ForegroundBlocking",
+                    &format!("mode: BackgroundQueue\n\nqueue:\n  kind: {kind}\n  # {uri}"),
+                )
+                .lines()
+                .map(|line| match line.trim_start() {
+                    line if line.starts_with("uri:") => format!("  uri: \"{own}\"\n"),
+                    line if line.starts_with("# ") => format!("  uri: \"{}\"\n", &line[2..]),
+                    _ => format!("{line}\n"),
+                })
+                .collect();
+            std::fs::write(config.join(format!("{environment}.yaml")), yaml).unwrap();
+        }
+        let app = Production {
+            dir,
+            uri: uri.clone(),
+        };
+        let ran = app.run(&["db", "prepare", "--write"]);
+        assert_eq!(ran.code, 0, "{}", ran.stderr);
+        let mut exists = vec![
+            &["jobs", "tidy"][..],
+            &["jobs", "purge"],
+            &["db", "migrate"],
+        ];
+        exists.push(&["task", "prune_drafts"]);
+        for args in exists {
+            let ran = app.run(&[&["-e", "development"], args].concat());
+            assert_eq!(
+                (ran.code, &*ran.error),
+                (3, "write_required"),
+                "{args:?}: {}",
+                ran.stderr
+            );
+        }
+        // Allowed or not, it is not dropped.
+        let ran = app.run(&["-e", "development", "db", "drop", "--write"]);
+        assert_ne!(ran.code, 0);
+        let ran = app.run(&["jobs", "tidy", "--write"]);
+        assert_eq!(ran.code, 0, "{}", ran.stderr);
+        let mut drop = app.command(&["-e", "development", "db", "drop", "--write"]);
+        drop.env("DISABLE_DATABASE_ENVIRONMENT_CHECK", "1");
+        let _ = drop.output();
+    }
+}
+
 /// A `credentials edit` whose editor saves nothing and waits to be stopped.
 /// It needs a terminal, which `script` gives it (Linux has it everywhere, and
 /// other systems take other arguments).
@@ -1596,7 +1902,7 @@ const COMMANDS: &[(&str, &[&str], i32)] = &[
     ("doctor", &["doctor", "--wiring"], 0),
     ("eval", &["eval", "1 + 1"], 0),
     ("eval", &["eval", "print(\"loud\")"], 0),
-    ("eval", &["eval", "nope("], 1),
+    ("eval", &["eval", "nope("], 2),
     ("console", &["console"], 0),
     ("runner", &["runner", "no_such_file.rs"], 4),
     // Only the development server writes one.
@@ -1742,6 +2048,374 @@ fn every_command_prints_one_json_object() {
             });
         }
     });
+}
+
+/// Arguments that cannot be used, for every command that takes any: the status and the code. What
+/// they name is missing (4), or they are wrong (2). The hint and the shape are checked for each.
+const BAD_ARGUMENTS: &[(&[&str], i32, &str)] = &[
+    (&["routes", "--contoller", "x"], 2, "usage"),
+    (&["routes", "--format", "nosuch"], 2, "usage"),
+    (&["middleware", "x"], 2, "usage"),
+    (&["db"], 2, "usage"),
+    (&["db", "migrate", "--to", "x"], 2, "usage"),
+    (&["db", "migrate", "--to", "5"], 4, "unknown_migration"),
+    (&["db", "rollback", "x"], 2, "usage"),
+    (&["db", "seed", "--from", "no/such"], 4, "not_found"),
+    (&["db", "seed", "--dump"], 1, "no_dump"),
+    (&["db", "schema", "load"], 1, "no_schema"),
+    (&["start", "--port", "99999"], 2, "usage"),
+    (&["start", "--port", "-5"], 2, "usage"),
+    (
+        &["start", "--binding", "203.0.113.1"],
+        1,
+        "address_unavailable",
+    ),
+    (&["generate", "model"], 2, "usage"),
+    (
+        &["generate", "model", "thing", "title:nosuchtype"],
+        2,
+        "invalid_field",
+    ),
+    (
+        &["generate", "model", "thing", "a:int", "a:int"],
+        2,
+        "invalid_field",
+    ),
+    (
+        &["generate", "model", "thing", "a:decimal_len:x:y"],
+        2,
+        "invalid_field",
+    ),
+    (
+        &["generate", "model", "9bad", "title:string"],
+        2,
+        "invalid_name",
+    ),
+    (&["generate", "model", "thing", ":string"], 2, "usage"),
+    (
+        &["generate", "model", "post", "title:string"],
+        1,
+        "already_exists",
+    ),
+    (
+        &["generate", "migration", "AddXToPosts", "x:nosuch"],
+        2,
+        "invalid_field",
+    ),
+    (&["generate", "migration", "../evil"], 2, "invalid_name"),
+    (
+        &["generate", "scaffold", "thing", "a:nosuch", "--no-auth"],
+        2,
+        "invalid_field",
+    ),
+    (&["generate", "controller", "9bad"], 2, "invalid_name"),
+    (
+        &["generate", "controller", "things", "9act"],
+        2,
+        "invalid_name",
+    ),
+    (&["generate", "task", "../evil"], 2, "invalid_name"),
+    (&["generate", "job", "9bad"], 2, "invalid_name"),
+    (&["generate", "mailer", "x", "9act"], 2, "invalid_name"),
+    (&["generate", "notifier", "../evil"], 2, "invalid_name"),
+    (&["generate", "data", "9bad"], 2, "invalid_name"),
+    (&["generate", "oauth", "../evil"], 2, "invalid_name"),
+    (&["generate", "deployment", "nosuch"], 2, "usage"),
+    (
+        &["generate", "override", "no/such", "--info"],
+        4,
+        "template_not_found",
+    ),
+    (&["destroy", "model", "nosuch"], 4, "not_generated"),
+    (&["task", "nosuch"], 4, "task_not_found"),
+    (
+        &["jobs", "import", "--file", "Cargo.toml"],
+        2,
+        "invalid_jobs_file",
+    ),
+    (&["jobs", "import", "--file", "src"], 2, "not_a_file"),
+    (
+        &["jobs", "dump", "--folder", "Cargo.toml"],
+        2,
+        "not_a_folder",
+    ),
+    (&["jobs", "list", "--limit", "x"], 2, "usage"),
+    // Further back than a date goes.
+    (
+        &["jobs", "purge", "--max-age", "99999999999999"],
+        2,
+        "usage",
+    ),
+    (
+        &["jobs", "requeue", "--from-age", "9999999999999999"],
+        2,
+        "usage",
+    ),
+    (&["scheduler", "--list"], 1, "not_configured"),
+    (
+        &["scheduler", "--list", "--config", "Cargo.toml"],
+        2,
+        "invalid_schedule",
+    ),
+    (&["scheduler", "--list", "--config", "src"], 2, "not_a_file"),
+    (&["config", "show", "-e", "nosuch"], 4, "config_not_found"),
+    (&["db", "status", "-e", "nosuch"], 4, "config_not_found"),
+    (
+        &["credentials", "edit", "--from-file", "no.yml"],
+        4,
+        "not_found",
+    ),
+    (
+        &["credentials", "edit", "--from-file", "src"],
+        2,
+        "not_a_file",
+    ),
+    (
+        &["credentials", "edit", "--from-file", "Cargo.toml"],
+        2,
+        "invalid_credentials",
+    ),
+    (&["logs", "--file", "src"], 2, "log_unreadable"),
+    (&["logs", "--file", "Cargo.toml"], 2, "log_not_json"),
+    (&["logs", "--since", "5"], 2, "usage"),
+    (&["help", "nosuch"], 4, "unknown_command"),
+    (&["app", "update", "x"], 2, "usage"),
+    (&["skills", "--nosuch"], 2, "usage"),
+    (&["doctor", "--config", "--wiring"], 2, "usage"),
+    (&["runner", "no_such.rs"], 4, "file_not_found"),
+    (&["runner", "src"], 2, "not_a_file"),
+    (&["eval", "1 +"], 2, "parse_error"),
+    (&["eval", "nope"], 1, "eval_failed"),
+    (&["eval", "1", "--limit", "x"], 2, "usage"),
+    (&["console", "--sandbox", "--write"], 2, "usage"),
+];
+
+#[test]
+fn bad_arguments_have_a_code_a_hint_and_status_2() {
+    let app = AppCopy::new("bad_arguments", None);
+    let (value, code) = app.json(&["db", "prepare"]);
+    assert_eq!(code, 0, "{value}");
+    let mut wrong = Vec::new();
+    for (args, status, name) in BAD_ARGUMENTS {
+        let ran = std::panic::catch_unwind(|| app.json(args));
+        match ran {
+            Ok((value, code)) if code == *status && value["error"]["code"] == *name => {}
+            Ok((value, code)) => wrong.push(format!("{args:?}: {code} {value}")),
+            Err(why) => wrong.push(
+                why.downcast_ref::<String>()
+                    .cloned()
+                    .unwrap_or_else(|| format!("{args:?}")),
+            ),
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+    // What clap says on more than one line is in the object.
+    let error = |args: &[&str]| app.json(args).0["error"].clone();
+    let missing = error(&["generate", "model"]);
+    assert_eq!(missing["message"], "missing: <NAME>");
+    assert!(missing["hint"].as_str().unwrap().contains("generate model"));
+    let near = error(&["routes", "--contoller", "x"]);
+    assert!(near["hint"].as_str().unwrap().contains("`--controller`"));
+    let environment = error(&["config", "show", "-e", "nosuch"]);
+    assert!(environment["hint"].as_str().unwrap().contains("test"));
+    // An argument of a job is not quoted.
+    std::fs::write(app.dir.join("jobs.yaml"), "- \"s3cret-argument\"\n").unwrap();
+    let jobs = error(&["jobs", "import", "--file", "jobs.yaml"]);
+    assert_eq!(jobs["code"], "invalid_jobs_file");
+    assert!(!jobs.to_string().contains("s3cret"), "{jobs}");
+}
+
+/// A command that asks no setting runs when a variable of the config is not set, and the schedule
+/// is read alone.
+#[test]
+fn commands_without_settings_run_when_a_variable_is_not_set() {
+    let app = AppCopy::new("no_settings", None);
+    let config = app.dir.join("config/production.yaml");
+    let mut yaml = std::fs::read_to_string(app.dir.join("config/test.yaml")).unwrap();
+    yaml.push_str(
+        "\nscheduler:\n  jobs:\n    sweep:\n      run: prune_drafts\n      schedule: every 5 minutes\n\
+         \nsettings:\n  oauth: <%= get_env(name=\"NO_SUCH_OAUTH_SECRET\") %>\n",
+    );
+    std::fs::write(&config, &yaml).unwrap();
+    let production = |args: &[&str]| app.json(&[args, &["-e", "production"]].concat());
+    for args in [
+        &["version"][..],
+        &["routes"],
+        &["describe"],
+        &["doctor", "--wiring"],
+        &["generate", "override"],
+        &["generate", "task", "sweep"],
+        &["destroy", "task", "sweep"],
+        &["scheduler", "--list"],
+    ] {
+        let (value, code) = production(args);
+        assert_eq!(code, 0, "{args:?}: {value}");
+    }
+    let (value, _) = production(&["scheduler", "--list"]);
+    assert!(value.to_string().contains("prune_drafts"), "{value}");
+    for args in [&["db", "status"][..], &["config", "show"]] {
+        let (value, code) = production(args);
+        assert_eq!(code, 1, "{args:?}: {value}");
+        assert_eq!(value["error"]["code"], "missing_env_vars", "{value}");
+    }
+    // One in the schedule itself is missed.
+    let yaml = yaml.replace("every 5 minutes", "<%= get_env(name=\"NO_SUCH_CRON\") %>");
+    std::fs::write(&config, yaml).unwrap();
+    let (value, _) = production(&["scheduler", "--list"]);
+    assert_eq!(value["error"]["code"], "missing_env_vars", "{value}");
+}
+
+/// Lines for a file or a pipe have no colours, whatever the terminal is.
+#[test]
+fn a_log_that_is_no_terminal_has_no_colours() {
+    let app = AppCopy::new("colours", None);
+    let config = app.dir.join("config/test.yaml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(&config, yaml.replacen("enable: false", "enable: true", 1)).unwrap();
+    for terminal in ["dumb", "xterm-256color"] {
+        for json in [&["--json"][..], &[]] {
+            let mut command = app.command(&["start", "--binding", "203.0.113.1"]);
+            command
+                .args(json)
+                .env("TERM", terminal)
+                .env_remove("NO_COLOR");
+            let out = command.output().unwrap();
+            let printed = [out.stdout, out.stderr].concat();
+            let printed = String::from_utf8_lossy(&printed);
+            assert!(
+                printed.contains("DEBUG") || printed.contains("INFO"),
+                "{printed}"
+            );
+            assert!(
+                !printed.contains('\u{1b}'),
+                "{terminal} {json:?}: {printed:?}"
+            );
+        }
+    }
+}
+
+/// SQLite says `unable to open database file`; the command says which one, and what to do.
+#[test]
+fn a_database_file_that_cannot_be_used_is_named() {
+    let mut app = AppCopy::new("database_file", None);
+    std::fs::write(
+        app.dir.join("a_file"),
+        "no database, just a text\n".repeat(20),
+    )
+    .unwrap();
+    std::fs::create_dir(app.dir.join("a_folder")).unwrap();
+    for (path, command) in [
+        ("a_file/app.sqlite", &["db", "prepare"][..]),
+        ("a_file/new/app.sqlite", &["db", "create"]),
+        ("a_file/app.sqlite", &["start"]),
+        ("a_file", &["db", "migrate"]),
+        ("a_file", &["task", "reading_times"]),
+        ("a_folder", &["db", "status"]),
+    ] {
+        app.uri = format!("sqlite://{path}?mode=rwc");
+        let (value, code) = app.json(command);
+        assert_eq!(code, 1, "{command:?}: {value}");
+        let error = &value["error"];
+        assert_eq!(
+            error["code"], "database_file_unusable",
+            "{command:?}: {value}"
+        );
+        let message = error["message"].as_str().unwrap();
+        assert!(message.contains(&format!("`{path}`")), "{value}");
+        assert!(error["hint"].as_str().unwrap().contains("`database.uri`"));
+    }
+}
+
+/// What Tera says about a config starts with `error: ` and names the template by a word of ours.
+#[test]
+fn an_error_of_the_config_says_error_once_and_names_the_file() {
+    let app = AppCopy::new("config_errors", None);
+    let config = app.dir.join("config/test.yaml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    for tag in [
+        "<%= nosuch %>",
+        "<%= nofn() %>",
+        "<%= \"x\" | nofilter %>",
+        "<%= 1 + %>",
+        "<%= credential(name=\"no.such\") %>",
+        "<%= get_env(name=\"HOME\") | int %>",
+    ] {
+        std::fs::write(&config, format!("{yaml}\nsettings:\n  a: {tag}\n")).unwrap();
+        let out = app.command(&["config", "show"]).output().unwrap();
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(said.matches("error: ").count(), 1, "{tag}: {said}");
+        assert!(said.contains("test.yaml:"), "{tag}: {said}");
+        assert!(!said.contains("__loco"), "{tag}: {said}");
+    }
+}
+
+/// A task asks once whether Loco 1.x migrated the database, and nothing else of its catalog.
+#[test]
+fn a_task_looks_once_for_the_records_of_1_x() {
+    let app = AppCopy::new("looks_once", None);
+    let config = app.dir.join("config/test.yaml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    let yaml = yaml
+        .replacen("enable: false", "enable: true", 1)
+        .replace("enable_logging: false", "enable_logging: true");
+    std::fs::write(&config, yaml).unwrap();
+    assert_eq!(app.json(&["db", "prepare"]).1, 0);
+    let mut command = app.command(&["task", "reading_times"]);
+    let out = command
+        .env("RUST_LOG", "loco_rs::db=debug")
+        .output()
+        .unwrap();
+    let log = [out.stdout, out.stderr].concat();
+    let log = String::from_utf8_lossy(&log);
+    let looks = log.matches(" sql=SELECT 1 FROM sqlite_master").count();
+    assert_eq!(looks, 1, "{log}");
+}
+
+/// A listing that grows with the app's use ends somewhere and says so.
+#[test]
+fn listings_say_that_they_left_something_out() {
+    let app = AppCopy::new("listings", None);
+    let log: String = (0..150)
+        .map(|n| format!("{{\"level\":\"INFO\",\"n\":{n}}}\n"))
+        .collect();
+    std::fs::write(app.dir.join("app.jsonl"), log).unwrap();
+    let logs = |more: &[&str]| {
+        let (value, code) = app.json(&[&["logs", "--file", "app.jsonl"], more].concat());
+        assert_eq!(code, 0, "{value}");
+        let logs = value["logs"].as_array().unwrap();
+        (logs[0]["n"].clone(), logs.len(), value["more"].clone())
+    };
+    assert_eq!(logs(&[]), (50.into(), 100, 50.into()));
+    assert_eq!(logs(&["--limit", "3"]), (147.into(), 3, 147.into()));
+    assert_eq!(logs(&["--limit", "0"]), (0.into(), 150, 0.into()));
+    let out = app
+        .command(&["logs", "--file", "app.jsonl", "--limit", "3"])
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout).lines().count(), 3);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("147 older"));
+
+    assert_eq!(app.json(&["db", "prepare"]).1, 0);
+    let job = |n| {
+        format!("- {{id: j{n}, name: Job, task_data: {{}}, status: queued, run_at: \"2024-01-01T00:00:00Z\"}}\n")
+    };
+    std::fs::write(
+        app.dir.join("jobs.yaml"),
+        (0..4).map(job).collect::<String>(),
+    )
+    .unwrap();
+    let (value, code) = app.json(&["jobs", "import", "--file", "jobs.yaml"]);
+    assert_eq!(code, 0, "{value}");
+    for (limit, shown, more) in [("3", 3, 1), ("4", 4, 0), ("0", 4, 0)] {
+        let (value, _) = app.json(&["jobs", "list", "--limit", limit]);
+        assert_eq!(value["jobs"].as_array().unwrap().len(), shown, "{value}");
+        assert_eq!(value["more"], more, "{value}");
+    }
 }
 
 /// `--help` is a command like the others: `routes --help --json` answers as
@@ -2192,6 +2866,46 @@ fn a_database_that_was_never_prepared_is_named_by_doctor() {
         let out = app.command(&["doctor"]).output().unwrap();
         let text = String::from_utf8_lossy(&out.stdout);
         assert!(!text.contains("db prepare"), "{text}");
+    }
+}
+
+/// `doctor` says what is wrong with the database once, and not that the checks after it found no
+/// connection in the pool.
+#[test]
+fn doctor_says_once_that_the_database_is_missing_empty_or_down() {
+    let doctor = |app: &AppCopy, cause: &str| {
+        let out = app.command(&["doctor"]).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert!(!text.contains("pool"), "{text}");
+        let about: Vec<_> = text.lines().filter(|line| line.contains(cause)).collect();
+        assert_eq!(about.len(), 1, "{text}");
+        for other in ["migrations:", "models:", "rights:", "queue"] {
+            assert!(!text.contains(other), "{other} {text}");
+        }
+        about[0].to_string()
+    };
+    for mut app in AppCopy::each("doctor_missing") {
+        // The queue is in the same state: `db prepare` makes both.
+        let line = doctor(&app, "does not exist");
+        assert!(line.contains("`cargo loco db prepare`"), "{line}");
+        let (value, code) = app.json(&["db", "create"]);
+        assert_eq!(code, 0, "{value}");
+        let line = doctor(&app, "never prepared");
+        assert!(line.contains("`cargo loco db prepare`"), "{line}");
+        assert_eq!(app.json(&["db", "prepare"]).1, 0);
+        let out = app.command(&["doctor"]).output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.contains("migrations: all applied"), "{text}");
+        let queue = app.dir.join("queue.sqlite");
+        assert!(queue.exists());
+        assert_eq!(app.json(&["db", "drop"]).1, 0);
+        // A server that is down is another cause, and has no such advice.
+        app.uri = "postgres://x:x@127.0.0.1:1/app".to_string();
+        let out = app.command(&["doctor"]).output().unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(text.matches("could not connect").count(), 1, "{text}");
+        assert!(!text.contains("the pool"), "{text}");
     }
 }
 

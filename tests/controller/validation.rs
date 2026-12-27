@@ -204,7 +204,10 @@ async fn unprocessable_mode_returns_422_envelope() {
         .json(&json!({ "title": "Hello" }))
         .await;
     assert_eq!(res.status_code(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(res.text(), r#"{"error":"Bad Request"}"#);
+    assert_eq!(
+        res.text(),
+        r#"{"error":"unprocessable_entity","description":"The request body does not have the expected content"}"#
+    );
 }
 
 #[tokio::test]

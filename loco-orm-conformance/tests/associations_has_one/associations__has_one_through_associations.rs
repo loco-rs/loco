@@ -1364,3 +1364,13 @@ async fn associations__has_one_through_associations__test_building_multiple_asso
         one_new && both && after == before + 1,
     );
 }
+
+/// `Member.new.club`: a member without a key has no membership, so no club.
+#[tokio::test]
+async fn associations__has_one_through_associations__test_uninitialized_has_one_through_should_return_nil_for_unsaved_record(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let club = Na::new().related(Na::club).first().on(&tx).await.unwrap();
+    check("L234", &club);
+}

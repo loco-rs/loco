@@ -199,22 +199,12 @@ fn test_combination(
         // Production is the environment nobody exercises locally, and the one
         // whose config takes no defaults — so this also proves those variables
         // are the ones the config actually asks for.
-        tester.run_boot(
-            "production",
-            &[
-                ("DATABASE_URL", &db_url),
-                ("QUEUE_URL", &queue_url),
-                ("REDIS_URL", "redis://127.0.0.1"),
-                ("JWT_SECRET", "Zk3v9QmT1xR7cW5pLb8nHs2yUd6fGj4a"),
-                ("SESSION_SECRET", "Vq8dN2rXe5tYh7uJk1mCz9wBs4gLp6fA"),
-                ("HOST", "https://example.com"),
-                ("MAILER_HOST", "localhost"),
-                ("MAILER_USER", "test"),
-                ("MAILER_PASSWORD", "test"),
-                ("SUPPORT_EMAIL", "support@example.com"),
-            ],
-            &[],
-        );
+        let urls = [("DATABASE_URL", &*db_url), ("QUEUE_URL", &*queue_url)];
+        tester.run_boot("production", &[&urls, PRODUCTION].concat(), &[]);
+    }
+
+    if embedded_assets {
+        tester.check_embedded();
     }
 
     if test_generator {
@@ -561,6 +551,79 @@ struct RouteCheck<'a> {
     body_contains: &'a [&'a str],
 }
 
+/// The variables a new app's `config/production.yaml` asks for, but for the
+/// databases.
+const PRODUCTION: &[(&str, &str)] = &[
+    ("REDIS_URL", "redis://127.0.0.1"),
+    ("JWT_SECRET", "Zk3v9QmT1xR7cW5pLb8nHs2yUd6fGj4a"),
+    ("SESSION_SECRET", "Vq8dN2rXe5tYh7uJk1mCz9wBs4gLp6fA"),
+    ("HOST", "https://example.com"),
+    ("MAILER_HOST", "localhost"),
+    ("MAILER_USER", "test"),
+    ("MAILER_PASSWORD", "test"),
+    ("SUPPORT_EMAIL", "support@example.com"),
+];
+
+/// A test of an app built with `embedded-assets`: every file of `assets/` is
+/// found by its name, and the pages and mails need none on disk.
+const EMBEDDED_TEST: &str = r#"use std::path::Path;
+
+use loco_rs::{
+    controller::{
+        middleware::static_assets_embedded::get_embedded_static_assets,
+        views::engine_embedded::get_embedded_templates,
+    },
+    testing::prelude::*,
+};
+use test_loco_template::app::App;
+
+fn files(dir: &Path, prefix: &str, found: &mut Vec<String>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = format!("{prefix}{}", path.file_name().unwrap().to_str().unwrap());
+        if path.is_dir() {
+            files(&path, &format!("{name}/"), found);
+        } else {
+            found.push(name);
+        }
+    }
+}
+
+#[tokio::test]
+async fn nothing_of_assets_is_read_from_disk() -> Result<()> {
+    let mut all = Vec::new();
+    files(Path::new("assets"), "", &mut all);
+    let templates = get_embedded_templates();
+    let statics = get_embedded_static_assets();
+    let mut mails = 0;
+    for file in all {
+        let Some(name) = file.strip_prefix("views/") else {
+            assert!(statics.contains_key(&format!("/{file}")), "{file}");
+            continue;
+        };
+        assert!(templates.contains_key(name), "{file}");
+        if name.ends_with(".tera") {
+            mails += 1;
+        }
+    }
+    // The reset mail, the generated one, and the layout, each in two forms.
+    assert_eq!(mails, 6);
+
+    let app = boot_test::<App>().await?;
+    let empty = std::env::temp_dir().join(format!("embedded-{}", std::process::id()));
+    std::fs::create_dir_all(&empty)?;
+    std::env::set_current_dir(&empty)?;
+    let form = [("email", "ann@example.com")];
+    app.request.post("/passwords").form(&form).await;
+    app.assert_emails(1);
+    let deliveries = app.ctx.mailer.deliveries();
+    let mail = &deliveries.messages[0];
+    assert!(mail.contains("this password reset page"), "{mail}");
+    assert!(mail.contains("text/plain"), "{mail}");
+    Ok(())
+}
+"#;
+
 struct Tester {
     dir: PathBuf,
     env_map: HashMap<String, String>,
@@ -626,6 +689,18 @@ impl Tester {
     /// the built-in `/_ping`/`/_health` probes — used after the generators run,
     /// so that generated endpoints are not merely compiled but served.
     fn run_boot(&self, environment: &str, extra_env: &[(&str, &str)], routes: &[RouteCheck<'_>]) {
+        self.run_boot_in(None, environment, extra_env, routes);
+    }
+
+    /// [`run_boot`](Self::run_boot), with the binary alone in the directory
+    /// `alone`, when there is one.
+    fn run_boot_in(
+        &self,
+        alone: Option<&std::path::Path>,
+        environment: &str,
+        extra_env: &[(&str, &str)],
+        routes: &[RouteCheck<'_>],
+    ) {
         let port = NEXT_PORT.fetch_add(1, Ordering::SeqCst);
 
         let mut env_map = self.env_map.clone();
@@ -655,10 +730,16 @@ impl Tester {
             .run()
             .unwrap_or_else(|e| panic!("could not build the {environment} server: {e}"));
 
+        let start = if alone.is_some() {
+            let built = super::shared_target().join("debug/test_loco_template-cli");
+            cmd!(built, "start", "--no-banner")
+        } else {
+            cmd!("cargo", "loco", "start", "--no-banner")
+        };
         let server = ServerGuard {
-            handle: cmd!("cargo", "loco", "start", "--no-banner")
+            handle: start
                 .full_env(&env_map)
-                .dir(&self.dir)
+                .dir(alone.unwrap_or(&self.dir))
                 .stdout_capture()
                 .stderr_capture()
                 .unchecked()
@@ -757,6 +838,54 @@ impl Tester {
                 );
             }
         }
+    }
+
+    /// The app from an empty directory, with what the Dockerfile copies beside
+    /// the binary.
+    fn check_embedded(&self) {
+        std::fs::write(self.dir.join("tests/embedded.rs"), EMBEDDED_TEST).unwrap();
+        self.run_generate(&vec!["mailer", "post_mailer", "published"]);
+        self.run_generate(&vec!["scaffold", "post", "title:string", "--no-auth"]);
+
+        let image = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        for file in [
+            "config/production.yaml",
+            "assets/shared.ftl",
+            "assets/i18n/en-US/main.ftl",
+            "assets/i18n/de-DE/main.ftl",
+        ] {
+            let to = image.root.join(file);
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::copy(self.dir.join(file), to).unwrap();
+        }
+        // The requests below name no public host.
+        let config = image.root.join("config/production.yaml");
+        let yaml = std::fs::read_to_string(&config).unwrap();
+        let any_host = yaml.replacen("\nserver:\n", "\nserver:\n  hosts: [\"*\"]\n", 1);
+        assert_ne!(yaml, any_host);
+        std::fs::write(&config, any_host).unwrap();
+        let db_url = sqlite_url(&image.root.join("production.sqlite"));
+
+        let page = |path, status, text| RouteCheck {
+            path,
+            accept: "text/html",
+            status,
+            body_contains: text,
+        };
+        self.run_boot_in(
+            Some(&image.root),
+            "production",
+            &[&[("DATABASE_URL", &*db_url)], PRODUCTION].concat(),
+            &[
+                page("/", 200, &["<html"]),
+                page("/session/new", 200, &["Sign in"]),
+                page("/passwords/new", 200, &["<form"]),
+                page("/posts", 200, &["<html"]),
+                page("/posts/new", 200, &["<form"]),
+                page("/nowhere", 404, &["The page you were looking for"]),
+                page("/static/none.css", 404, &["not found :-("]),
+            ],
+        );
     }
 
     fn run_migrate(&self) -> Result<Output, std::io::Error> {

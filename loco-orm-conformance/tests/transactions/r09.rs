@@ -1,8 +1,7 @@
-//! D620: `transactions_test.rb` rows that were `na(R09)` and observe state after a rollback.
+//! `transactions_test.rb` rows that observe the state of a record after a rollback.
 //!
-//! Rails restores `id`/`persisted?` on the in-memory record. A typed draft is consumed by
-//! `create`, so what survives a rollback is observable on the database and on the draft the
-//! test still owns: no row, no value, and the existing row is still there.
+//! Rails restores `id`/`persisted?` on the in-memory record. Here the value a write returns, its
+//! `Saved`, knows whether that write still stands (D6200): the rows keep it and ask it, never the table.
 
 use loco_orm::connection_pool::TransactionKind;
 use loco_orm_conformance::models::Topic;
@@ -10,58 +9,53 @@ use loco_orm_conformance::oracle::{check_held, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::m::Movy;
 
-/// `Model.transaction { write; raise ActiveRecord::Rollback }`.
+/// `Model.transaction { write; raise ActiveRecord::Rollback }`, and what the write returned.
 async fn rollback_after<T: Send>(
     tx: &Transaction<'_>,
     write: impl AsyncFnOnce(&Savepoint<'_>) -> Result<T>,
-) {
+) -> T {
     tx.transaction(async |sp| {
-        write(sp).await?;
+        let written = write(sp).await?;
         sp.set_rollback_only();
-        Ok::<_, Error>(())
+        Ok::<_, Error>(written)
     })
     .await
-    .unwrap();
+    .unwrap()
 }
 
 #[tokio::test]
 async fn transactions__test_restore_id_after_rollback() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let before = Topic::query().all().on(&tx).await.unwrap().len();
-    rollback_after(&tx, async |sp| Topic::new().create().on(sp).await).await;
-    // `assert_nil topic.id`: no row was kept, so there is no new key to read.
-    let after = Topic::query().all().on(&tx).await.unwrap();
-    check(
-        "L1225",
-        &(after.len() > before).then(|| after.last().map(|t| t.id.into_inner())),
-    );
+    let topic = rollback_after(&tx, async |sp| Topic::new().create_saved().on(sp).await).await;
+    check("L1225", &topic.current_key());
 }
 
 #[tokio::test]
 async fn transactions__test_restore_custom_primary_key_after_rollback() {
     let cx = Cx::new(&["movies"]).await;
     let tx = cx.tx().await;
-    let before = Movy::query().all().on(&tx).await.unwrap().len();
-    rollback_after(&tx, async |sp| {
-        Movy::new().set(Movy::name, "foo").create().on(sp).await
+    let movie = rollback_after(&tx, async |sp| {
+        Movy::new()
+            .set(Movy::name, "foo")
+            .create_saved()
+            .on(sp)
+            .await
     })
     .await;
-    let after = Movy::query().all().on(&tx).await.unwrap();
-    check(
-        "L1236",
-        &(after.len() > before).then(|| after.last().map(|m| m.movieid)),
-    );
+    check("L1236", &movie.current_key());
 }
 
 #[tokio::test]
 async fn transactions__test_rollback_for_freshly_persisted_records() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topic = Topic::new().create().on(&tx).await.unwrap();
-    rollback_after(&tx, async |sp| topic.clone().destroy().on(sp).await).await;
-    // `assert_predicate topic, :persisted?`: the destroy was rolled back, the row is there.
-    check("L1324", &Topic::find(topic.id).on(&tx).await.is_ok());
+    let topic = Topic::new().create_saved().on(&tx).await.unwrap();
+    let destroyed = rollback_after(&tx, async |sp| {
+        topic.dup().into_record().destroy_saved().on(sp).await
+    })
+    .await;
+    check("L1324", &topic.and_then(destroyed).persisted());
 }
 
 #[tokio::test]
@@ -186,35 +180,27 @@ async fn transactions__test_transactions_state_from_commit() {
     check("L1396", &(handle.state() == TransactionState::Committed));
 }
 
-// ---- D700: `read_attribute` after a rollback (transactions_test.rb:1263, :1274) ----------------
-// `topic.read_attribute(:id)` is nil because the rolled-back insert left no key. A typed record
-// has no nil key to read: what is observable is that no row was kept.
+// ---- `read_attribute(:id)` after a rollback (transactions_test.rb:1263, :1274): the key of the kept value ----
 
 #[tokio::test]
 async fn transactions__test_read_attribute_after_rollback() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let before = Topic::query().all().on(&tx).await.unwrap().len();
-    rollback_after(&tx, async |sp| Topic::new().create().on(sp).await).await;
-    let after = Topic::query().all().on(&tx).await.unwrap();
-    check(
-        "L1271",
-        &(after.len() > before).then(|| after.last().map(|t| t.id.into_inner())),
-    );
+    let topic = rollback_after(&tx, async |sp| Topic::new().create_saved().on(sp).await).await;
+    check("L1271", &topic.current_key());
 }
 
 #[tokio::test]
 async fn transactions__test_read_attribute_with_custom_primary_key_after_rollback() {
     let cx = Cx::new(&["movies"]).await;
     let tx = cx.tx().await;
-    let before = Movy::query().all().on(&tx).await.unwrap().len();
-    rollback_after(&tx, async |sp| {
-        Movy::new().set(Movy::name, "foo").create().on(sp).await
+    let movie = rollback_after(&tx, async |sp| {
+        Movy::new()
+            .set(Movy::name, "foo")
+            .create_saved()
+            .on(sp)
+            .await
     })
     .await;
-    let after = Movy::query().all().on(&tx).await.unwrap();
-    check(
-        "L1282",
-        &(after.len() > before).then(|| after.last().map(|m| m.movieid)),
-    );
+    check("L1282", &movie.current_key());
 }

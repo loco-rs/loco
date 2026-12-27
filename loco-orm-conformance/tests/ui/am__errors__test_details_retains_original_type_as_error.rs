@@ -16,4 +16,3 @@ fn add(errors: &mut ValidationErrors) {
 }
 
 fn main() {}
-// probe-expects: E0308

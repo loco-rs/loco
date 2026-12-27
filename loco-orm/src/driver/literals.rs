@@ -2,7 +2,7 @@
 //! carry a secret as a literal, where no bind says which column it belongs to.
 
 use crate::error::fx::FxHashSet;
-use crate::error::{hiding_is_on, Dialect, MASK};
+use crate::error::{hiding_is_on, without_secrets, Dialect, MASK};
 use std::borrow::Cow;
 use std::sync::{LazyLock, PoisonError, RwLock};
 
@@ -34,11 +34,19 @@ const COUNTED: [&str; 4] = ["limit", "offset", "first", "next"];
 /// `sql` for a log or an error: without its literals while the values of any column are hidden
 /// (`set_bind_mask`), as it is otherwise.
 pub fn loggable(sql: &str, dialect: Option<Dialect>) -> Cow<'_, str> {
-    if hiding_is_on() {
-        PLAIN.shown(sql, dialect)
-    } else {
-        Cow::Borrowed(sql)
+    if !hiding_is_on() {
+        return Cow::Borrowed(sql);
     }
+    match without_secrets(sql) {
+        Some(clean) => Cow::Owned(without_literals(&clean, dialect).into_owned()),
+        None => PLAIN.shown(sql, dialect),
+    }
+}
+
+/// Whether what a message says of `sql` can be a piece of a value: one with a quote in it was
+/// written into the statement, which the database then read as something else.
+pub fn is_torn(sql: &str, dialect: Option<Dialect>) -> bool {
+    without_secrets(sql).is_some() || Scan::of(sql, dialect).torn_at.is_some()
 }
 
 /// The statements logged lately that hold no literal, so that a statement sent again is not
@@ -91,10 +99,19 @@ impl Plain {
 }
 
 /// `sql` with every string and number written in it as `[FILTERED]`. What says how the statement
-/// is made stays: names, binds, comments, a row limit, the size of a type, a bare `0` or `1`. An
-/// unclosed quote hides the rest. `None` is a dialect nobody knows.
+/// is made stays: names, binds, comments, a row limit, the size of a type, a bare `0` or `1`. `None`
+/// is a dialect nobody knows.
+///
+/// A quote that is not closed, or a string that runs into a word, says that a value with a quote in it
+/// was written into the statement. Nobody can tell then where a literal ends, so the text stops at the
+/// first one.
 pub fn without_literals(sql: &str, dialect: Option<Dialect>) -> Cow<'_, str> {
     let mut scan = Scan::of(sql, dialect);
+    if let Some(at) = scan.torn_at {
+        let mut shown = without_literals(&sql[..at], dialect).into_owned();
+        shown.extend(["'", MASK, "'"]);
+        return Cow::Owned(shown);
+    }
     if scan.copied == 0 {
         return Cow::Borrowed(sql);
     }
@@ -150,6 +167,10 @@ struct Scan<'a> {
     lists: Vec<List>,
     /// SQLite: the quoted names seen where only a name can stand.
     names: Vec<&'a str>,
+    /// Where the first text that can be a value starts.
+    first_text: Option<usize>,
+    /// Where the statement can no longer be trusted, once one of its texts does not end as one.
+    torn_at: Option<usize>,
 }
 
 const fn in_word(byte: u8) -> bool {
@@ -174,6 +195,8 @@ impl<'a> Scan<'a> {
             value_next: false,
             lists: Vec::new(),
             names: Vec::new(),
+            first_text: None,
+            torn_at: None,
         };
         scan.run();
         scan
@@ -183,16 +206,20 @@ impl<'a> Scan<'a> {
         self.sql.as_bytes().get(at).copied()
     }
 
-    /// Where `needle` ends, looking from `from`; the end of the text when it is not there.
-    fn past(&self, from: usize, needle: &str) -> usize {
-        self.sql
-            .get(from..)
-            .and_then(|rest| rest.find(needle))
-            .map_or(self.sql.len(), |found| from + found + needle.len())
+    /// Where `needle` ends, looking from `from`.
+    fn after(&self, from: usize, needle: &str) -> Option<usize> {
+        let found = self.sql.get(from..)?.find(needle)?;
+        Some(from + found + needle.len())
     }
 
-    /// The end of the text quoted by `quote`, opened before `from`. A doubled quote does not close it.
-    fn quoted(&self, mut from: usize, quote: u8, escapes: bool) -> usize {
+    /// [`after`](Self::after); the end of the text when `needle` is not there.
+    fn past(&self, from: usize, needle: &str) -> usize {
+        self.after(from, needle).unwrap_or(self.sql.len())
+    }
+
+    /// The end of the text quoted by `quote`, opened before `from`; `None` when nothing closes it. A
+    /// doubled quote does not.
+    fn quoted(&self, mut from: usize, quote: u8, escapes: bool) -> Option<usize> {
         while let Some(byte) = self.byte(from) {
             if escapes && byte == b'\\' {
                 from += 2;
@@ -201,10 +228,10 @@ impl<'a> Scan<'a> {
             } else if self.byte(from + 1) == Some(quote) {
                 from += 2;
             } else {
-                return from + 1;
+                return Some(from + 1);
             }
         }
-        self.sql.len()
+        None
     }
 
     fn hide(&mut self, from: usize, to: usize, shown: &str) {
@@ -215,7 +242,24 @@ impl<'a> Scan<'a> {
         self.at = to;
     }
 
-    fn hide_text(&mut self, from: usize, to: usize) {
+    /// A quoted text that starts at `from` and ends at `end` has been read; `value` when it stands
+    /// where a value does. Returns where to go on.
+    fn text_read(&mut self, from: usize, end: Option<usize>, value: bool) -> usize {
+        if value && self.first_text.is_none() {
+            self.first_text = Some(from);
+        }
+        let torn = end.is_none_or(|end| {
+            self.byte(end)
+                .is_some_and(|byte| in_word(byte) || byte == b'\\')
+        });
+        if torn && self.torn_at.is_none() {
+            self.torn_at = Some(self.first_text.unwrap_or(from));
+        }
+        end.unwrap_or(self.sql.len())
+    }
+
+    fn hide_text(&mut self, from: usize, end: Option<usize>) {
+        let to = self.text_read(from, end, true);
         self.hide(from, to, &format!("'{MASK}'"));
     }
 
@@ -249,7 +293,10 @@ impl<'a> Scan<'a> {
                     self.hide_text(self.at, end);
                 }
                 b'"' => self.double_quoted(),
-                b'`' if self.sqlite => self.at = self.quoted(self.at + 1, b'`', false),
+                b'`' if self.sqlite => {
+                    let end = self.quoted(self.at + 1, b'`', false);
+                    self.at = self.text_read(self.at, end, false);
+                }
                 b'[' if self.sqlite => self.at = self.past(self.at, "]"),
                 b'$' | b'?' => self.bind_or_dollar_quoted(),
                 b':' | b'@' if self.sqlite => self.bind_or_dollar_quoted(),
@@ -365,7 +412,8 @@ impl<'a> Scan<'a> {
     /// `"x"`: a name, except where SQLite would take it for a string.
     fn double_quoted(&mut self) {
         let start = self.at;
-        let end = self.quoted(start + 1, b'"', false);
+        let closed = self.quoted(start + 1, b'"', false);
+        let end = closed.unwrap_or(self.sql.len());
         let name = &self.sql[start..end];
         let value = self.sqlite
             && (self.value_next || self.lists.last() == Some(&List::Values))
@@ -373,8 +421,10 @@ impl<'a> Scan<'a> {
             && !self.sql[..start].ends_with('.')
             && !self.names.contains(&name);
         if value {
-            self.hide_text(start, end);
+            self.hide_text(start, closed);
         } else {
+            let compared = self.value_next && self.byte(end) != Some(b'.');
+            self.text_read(start, closed, compared);
             if self.sqlite {
                 self.names.push(name);
             }
@@ -392,7 +442,7 @@ impl<'a> Scan<'a> {
         let digits = self.byte(start + 1).is_some_and(|b| b.is_ascii_digit());
         if !self.sqlite && self.byte(start) == Some(b'$') && self.byte(end) == Some(b'$') && !digits
         {
-            let to = self.past(end + 1, &self.sql[start..=end]);
+            let to = self.after(end + 1, &self.sql[start..=end]);
             self.hide_text(start, to);
         } else {
             self.at = end;
@@ -410,6 +460,40 @@ mod tests {
 
     fn sqlite(sql: &str) -> String {
         without_literals(sql, Some(Dialect::Sqlite)).into_owned()
+    }
+
+    #[test]
+    fn a_statement_whose_quotes_do_not_match_ends_at_its_first_literal() {
+        let shown = "SELECT nope FROM patients WHERE id = [FILTERED] AND password = '[FILTERED]'";
+        for value in [
+            "HEAD\"\\'\u{e9}+ ..TAIL",
+            "HEAD'TAIL",
+            "HEAD'\u{e9}TAIL",
+            "HEAD'\nTAIL",
+            "HEAD'",
+            "'TAIL",
+            "'''",
+            "HEAD''' TAIL",
+            "HEAD'9TAIL'HEAD",
+            "HEAD' TAIL' HEAD' TAIL",
+        ] {
+            for rest in ["", " AND name = 'x' LIMIT 5"] {
+                let sql = format!(
+                    "SELECT nope FROM patients WHERE id = 42 AND password = '{value}'{rest}"
+                );
+                assert_eq!(pg(&sql), shown, "{sql}");
+                assert_eq!(sqlite(&sql), shown, "{sql}");
+            }
+        }
+        // `{:?}` writes a value with a double quote around it.
+        let sql = "SELECT \"id\" FROM t WHERE a = \"HEAD\\\"' TAIL\"";
+        for shown in [pg(sql), sqlite(sql)] {
+            assert_eq!(shown, "SELECT \"id\" FROM t WHERE a = '[FILTERED]'");
+        }
+        // Quotes that do match, though written closely.
+        for sql in ["SELECT ''", "SELECT 'it''s', E'a\\'b', 'x'::text||'y'"] {
+            assert!(!is_torn(sql, Some(Dialect::Postgres)), "{sql}");
+        }
     }
 
     #[test]
@@ -443,9 +527,11 @@ mod tests {
                 "UPDATE t SET pin=[FILTERED], rate = -[FILTERED] WHERE a IN ([FILTERED], '[FILTERED]', ?)",
             ),
             (
-                "SELECT X'616263', 0x1F, 'open",
+                "SELECT X'616263', 0x1F, 'closed'",
                 "SELECT '[FILTERED]', [FILTERED], '[FILTERED]'",
             ),
+            // `'616263', 0x1F, ` may be one value with a quote in it.
+            ("SELECT X'616263', 0x1F, 'open", "SELECT '[FILTERED]'"),
             (
                 "SELECT 1 /* it's 'fine' */, 'a' -- don't\n, 'b'",
                 "SELECT 1 /* it's 'fine' */, '[FILTERED]' -- don't\n, '[FILTERED]'",

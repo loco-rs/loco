@@ -124,9 +124,12 @@ are only recorded until `perform_enqueued_jobs()`, which is how to test
 
 ## Model tests
 
+`User::register` is in the model that `cargo loco generate authentication`
+writes, and that a new app with a database has:
+
 ```rust
 use loco_rs::testing::prelude::*;
-use myapp::app::App;
+use myapp::app::App; // `myapp` is the name of your package
 use myapp::models::user::User;
 
 #[tokio::test]

@@ -8,7 +8,7 @@ use std::{
 
 use loco_orm::{
     migrate::{Direction, Event, Mark, MigrationState, Migrator, Status},
-    Db,
+    raw, Db,
 };
 
 use crate::{
@@ -75,6 +75,79 @@ impl std::error::Error for MigrationFailed {
         // `Display` prints the cause, so what comes next in the chain is the cause's own.
         std::error::Error::source(&*self.source)
     }
+}
+
+impl MigrationFailed {
+    /// The database's user lacks a right; [`hint`](Self::hint) says which to grant.
+    #[must_use]
+    pub fn is_denied(&self) -> bool {
+        is_denied(&self.source)
+    }
+}
+
+/// PostgreSQL's `insufficient_privilege`.
+fn is_denied(err: &loco_orm::Error) -> bool {
+    matches!(err, loco_orm::Error::Database(error) if error.code.as_deref() == Some("42501"))
+}
+
+/// What to do about `message`, PostgreSQL's refusal of something to `user`.
+fn missing_right(message: &str, user: &str, database: &str) -> String {
+    let quoted = |name: &str| format!("\"{}\"", name.trim_matches('"').replace('"', "\"\""));
+    let to = quoted(user);
+    let after = |start: &str| message.strip_prefix(start).map(str::trim);
+    let grant = if let Some(schema) = after("permission denied for schema ") {
+        format!("GRANT USAGE, CREATE ON SCHEMA {} TO {to}", quoted(schema))
+    } else if after("permission denied for database ").is_some() {
+        format!("GRANT CREATE ON DATABASE {} TO {to}", quoted(database))
+    } else if let Some(table) = after("permission denied for table ") {
+        format!("GRANT ALL ON TABLE {} TO {to}", quoted(table))
+    } else if let Some(sequence) = after("permission denied for sequence ") {
+        format!("GRANT ALL ON SEQUENCE {} TO {to}", quoted(sequence))
+    } else if let Some(table) = after("must be owner of table ") {
+        format!("ALTER TABLE {} OWNER TO {to}", quoted(table))
+    } else {
+        // An extension, or a server that speaks another language.
+        return format!(
+            "The user {to} may not do this in the database {}: grant it the right, or run the \
+             migrations as a user who has it",
+            quoted(database)
+        );
+    };
+    format!(
+        "The user {to} may not do this in the database {}. As its owner or a superuser, connected \
+         to that database, run: {grant};",
+        quoted(database)
+    )
+}
+
+/// The queue's tables are not made by a migration, and may be in a database of their own: when
+/// its user may not create them, say who that is, where, and what to grant.
+pub fn explain_queue_refusal(err: Error, config: &crate::config::Config) -> Error {
+    const REFUSED: &str = "permission denied for schema ";
+    let text = err.to_string();
+    let Some(at) = text.find(REFUSED) else {
+        return err;
+    };
+    let schema = text[at + REFUSED.len()..]
+        .split(|c: char| c.is_whitespace() || c == ';')
+        .next();
+    let uri = super::queue_database(config).unwrap_or(&config.database.uri);
+    let user = uri
+        .split_once("://")
+        .and_then(|(_, rest)| rest.rsplit_once('@'))
+        .map_or("", |(login, _)| login.split(':').next().unwrap_or(login));
+    if user.is_empty() {
+        return err;
+    }
+    let database = loco_orm::migrate::DbConfig::primary(uri).database();
+    let hint = missing_right(
+        &format!("{REFUSED}{}", schema.unwrap_or("public")),
+        user,
+        &database,
+    );
+    Error::Message(format!(
+        "cannot create the tables of the queue: {text}. {hint}"
+    ))
 }
 
 /// The migration the last run ended with.
@@ -175,6 +248,9 @@ impl<'a> Runs<'a> {
         let loco_orm::Error::Database(error) = source else {
             return None;
         };
+        if is_denied(source) {
+            return Some(self.missing_right(&error.message).await);
+        }
         // 42P07: duplicate_table, 42710: duplicate_object. SQLite has one code for every
         // mistake in a statement.
         let exists = matches!(error.code.as_deref(), Some("42P07" | "42710"))
@@ -196,6 +272,42 @@ impl<'a> Runs<'a> {
                      of `{ledger}`"
                 )
             })
+    }
+
+    /// The database refused `message` to the app's user: who that is, where, and what to grant.
+    async fn missing_right(&self, message: &str) -> String {
+        let names =
+            raw::query::<(String, String)>("SELECT current_user::text, current_database()::text")
+                .first()
+                .on(self.db)
+                .await;
+        let (user, database) = names.ok().flatten().unzip();
+        missing_right(
+            message,
+            user.as_deref().unwrap_or("app"),
+            database.as_deref().unwrap_or_default(),
+        )
+    }
+
+    /// The user may not even create the table that records the migrations, so none has started:
+    /// name the one that would have.
+    async fn before_the_first(&self, source: &loco_orm::Error) -> Option<MigrationFailed> {
+        let loco_orm::Error::Database(error) = source else {
+            return None;
+        };
+        if !is_denied(source) {
+            return None;
+        }
+        let status = self.migrator.status().await.ok()?;
+        let next = status.iter().find(|s| s.state == MigrationState::Pending)?;
+        Some(MigrationFailed {
+            version: next.version,
+            name: next.name.clone(),
+            direction: Direction::Up,
+            stopped: false,
+            hint: Some(self.missing_right(&error.message).await),
+            source: Box::new(source.clone()),
+        })
     }
 
     /// Wait for `run`, a call on [`migrator`](Self::migrator).
@@ -232,7 +344,12 @@ impl<'a> Runs<'a> {
                 };
                 (Err(Error::Any(Box::new(error))), noted)
             }
-            (Err(source), None) => (Err(source.into()), Ok(())),
+            (Err(source), None) => {
+                let failed = self.before_the_first(&source).await;
+                let error =
+                    failed.map_or_else(|| source.into(), |failed| Error::Any(Box::new(failed)));
+                (Err(error), Ok(()))
+            }
         };
         if let Err(err) = noted {
             tracing::debug!(error = %err, "did not note how the migration ended");
@@ -297,12 +414,18 @@ async fn refuse_after_failure(runs: &Runs<'_>) -> Result<()> {
     else {
         return Ok(());
     };
-    Err(Error::string(&format!(
-        "migration {} {} failed and was undone when it did: there is nothing of it to roll back. \
-         Correct it and run `cargo loco db migrate`. To roll back the migration before it, {} {}, \
-         run `cargo loco db rollback 1`",
-        failed.version, failed.name, last.version, last.name
-    )))
+    Err(Error::coded(
+        "migration_undone",
+        format!(
+            "migration {} {} failed and was undone when it did: there is nothing of it to roll back",
+            failed.version, failed.name
+        ),
+        format!(
+            "correct it and run `cargo loco db migrate`. To roll back the migration before it, {} \
+             {}, run `cargo loco db rollback 1`",
+            last.version, last.name
+        ),
+    ))
 }
 
 /// `cargo loco db status`: the table, then what is wrong with it.
@@ -311,12 +434,13 @@ async fn refuse_after_failure(runs: &Runs<'_>) -> Result<()> {
 ///
 /// When a migration stopped half way: nothing runs until it is repaired.
 pub async fn show_status(hooks: AnyApp, db: &Db) -> Result<()> {
-    let status = super::migrator_of(hooks, db).status().await?;
+    let migrator = super::migrator_of(hooks, db);
+    let status = migrator.status().await?;
     say!("{}", Status::table(&status));
     for line in missing_lines(&status) {
         say!("{line}");
     }
-    super::say_unconverted_values(db).await?;
+    super::say_unconverted_values(&migrator).await?;
     if status.iter().any(|s| s.state == MigrationState::Dirty) {
         super::refuse_dirty(hooks, db).await?;
     }
@@ -374,7 +498,7 @@ pub(super) async fn repair_with(
         Some(mark) => mark,
         None if known && stopped.nothing_ran && direction == Direction::Up => Mark::Reverted,
         None if known && stopped.nothing_ran => Mark::Applied,
-        None => return Err(Error::string(&undecided(&what, direction, &stopped))),
+        None => return Err(undecided(&what, direction, &stopped)),
     };
     runs.finish(migrator.repair(stopped.version, mark)).await?;
     report(&match mark {
@@ -390,7 +514,7 @@ fn undecided(
     what: &str,
     direction: Direction,
     stopped: &loco_orm::migrate::StoppedMigration,
-) -> String {
+) -> Error {
     let list = |operations: &[String]| {
         if operations.is_empty() {
             "none".to_string()
@@ -402,17 +526,22 @@ fn undecided(
         Direction::Up => ("--reverted", "--applied"),
         Direction::Down => ("--applied", "--reverted"),
     };
-    format!(
-        "{what} stopped half way{}. Operations that ran: {}. Operations that did not, or not to \
-         their end: {}. Look at the database, then either undo what is there and run `cargo loco \
-         db migrations repair {back}`, or do the rest by hand and run `cargo loco db migrations \
-         repair {forth}`",
-        if direction == Direction::Down {
-            " while it was reverted"
-        } else {
-            ""
-        },
-        list(&stopped.completed),
-        list(&stopped.remaining),
+    Error::coded(
+        "migration_dirty",
+        format!(
+            "{what} stopped half way{}. Operations that ran: {}. Operations that did not, or not to \
+             their end: {}",
+            if direction == Direction::Down {
+                " while it was reverted"
+            } else {
+                ""
+            },
+            list(&stopped.completed),
+            list(&stopped.remaining),
+        ),
+        format!(
+            "look at the database, then either undo what is there and run `cargo loco db migrations \
+             repair {back}`, or do the rest by hand and run `cargo loco db migrations repair {forth}`"
+        ),
     )
 }

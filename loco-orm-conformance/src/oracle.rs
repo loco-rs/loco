@@ -2113,6 +2113,43 @@ fn leave_out(st: &mut State, key: &str, kinds: &[&str], why: &str) {
         .push(json!({ "key": key, "kind": kind, "why": why }));
 }
 
+/// An error's message that starts as Rails' does and goes on in its own words (the remedy is a call in Rust, or the model is
+/// named): the first sentence Rails recorded must begin `message` (D5057). The recorded value is the text, or an exception.
+///
+/// # Panics
+/// When no text is recorded at `key`, or `message` begins otherwise.
+#[track_caller]
+pub fn check_sentence(key: &str, message: &str) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let id = st.id.clone();
+    let value = &rec["value"];
+    let recorded = value.as_str().or_else(|| value["message"].as_str());
+    let recorded = recorded.map(str::trim).filter(|text| !text.is_empty());
+    let recorded =
+        recorded.unwrap_or_else(|| panic!("oracle: `{id}`: {key} records no message: {rec}"));
+    let mut sentence = recorded
+        .split_once(". ")
+        .map_or(recorded, |(first, _)| first);
+    sentence = sentence.trim_end_matches('.');
+    let sentence = if perturb_on() {
+        format!("{sentence} perturbed")
+    } else {
+        sentence.to_owned()
+    };
+    if message.starts_with(&sentence) {
+        st.tally.checks += 1;
+        return;
+    }
+    drop(guard);
+    panic!(
+        "oracle: `{id}` at {key}: Rails' message begins {sentence:?}, loco-orm's is {message:?}"
+    );
+}
+
 /// Check the keys of the Hash held in the instance variable `ivar` of the recorded object: Rails'
 /// other parts of it (the class of each type) are checked by the assertions made for them.
 ///
@@ -2141,6 +2178,93 @@ pub fn check_ivar_keys(key: &str, ivar: &str, actual: &[&str]) {
     }
     drop(guard);
     panic!("oracle: value mismatch in `{id}` at {key}: Rails recorded {names:?}, loco-orm produced {own:?}");
+}
+
+/// Whether the attributes `row` has are those of the record `recorded`, as far as Rails recorded them: a port's model may
+/// declare fewer columns than the table has. At least one must be known to both.
+fn same_row(recorded: &Value, row: &Value) -> bool {
+    let (Some(recorded), Some(own)) = (
+        recorded["attributes"].as_object(),
+        row["attributes"].as_object(),
+    ) else {
+        return false;
+    };
+    let mut known = own
+        .iter()
+        .filter(|(name, _)| recorded.contains_key(*name))
+        .peekable();
+    known.peek().is_some()
+        && known.all(|(name, value)| compare(&recorded[name], value, name).is_ok())
+}
+
+/// The record Rails read at `key`, or its nil, against the row the port read (as [`crate::ser::record`] writes it). The
+/// columns compared are those of the port's row.
+///
+/// # Panics
+/// When the trace holds neither a record nor nil there, or the row is another.
+#[track_caller]
+pub fn check_row(key: &str, row: Option<&Value>) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let mut rec = lookup(st, key, false);
+    let id = st.id.clone();
+    for path in rec["volatile_paths"].as_array().cloned().iter().flatten() {
+        if let Some(path) = path.as_str() {
+            mask(&mut rec, path);
+        }
+    }
+    let recorded = rec["value"].clone();
+    assert!(
+        rec["passed"] == true && (recorded.is_null() || recorded["attributes"].is_object()),
+        "oracle: `{id}`: {key} records no row: {rec}"
+    );
+    let same = match row {
+        Some(row) => same_row(&recorded, row),
+        None => recorded.is_null(),
+    };
+    if same != perturb_on() {
+        st.tally.checks += 1;
+        return;
+    }
+    drop(guard);
+    panic!(
+        "oracle: `{id}` at {key}: another row\n--- Rails recorded\n{}\n+++ loco-orm read\n{}",
+        pretty(&recorded),
+        pretty(&json!(row))
+    );
+}
+
+/// `assert_not_includes collection, record`: the record Rails recorded is none of `records` (see [`check_member`]).
+///
+/// # Panics
+/// When the recorded assertion is another kind or failed in Rails, or one of `records` is the record.
+#[track_caller]
+pub fn check_not_member(key: &str, records: &[Value]) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let id = st.id.clone();
+    let recorded = rec["expected"].clone();
+    assert!(
+        rec["kind"] == "refute_includes"
+            && rec["passed"] == true
+            && recorded["attributes"].is_object(),
+        "oracle: `{id}`: {key} records no record kept out of a collection: {rec}"
+    );
+    let found = records.iter().any(|record| same_row(&recorded, record));
+    if found == perturb_on() {
+        st.tally.checks += 1;
+        return;
+    }
+    drop(guard);
+    panic!(
+        "oracle: `{id}` at {key}: the collection holds the record Rails' does not\n{}",
+        pretty(&recorded)
+    );
 }
 
 /// `assert_includes collection, record`: the record Rails recorded must be one of `records` (each as

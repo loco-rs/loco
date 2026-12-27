@@ -998,9 +998,9 @@ pub trait Hooks: Send + 'static {
     }
 
     /// Empties the database: at boot when `database.dangerously_truncate` is
-    /// set, and for `cargo loco db truncate`. The test config `loco new` writes
-    /// sets it, and the test helpers boot once per test binary, so it runs once
-    /// before the fixtures load; each test then rolls its own changes back.
+    /// set, and for `cargo loco db truncate`. A boot with
+    /// `database.dangerously_recreate`, as in the test config `loco new`
+    /// writes, makes the tables anew and does not call it.
     ///
     /// The default empties every table except `schema_migrations` and
     /// `ar_internal_metadata` (Rails' `truncate_all`). Override it to keep some tables, or to empty them in a
@@ -1010,10 +1010,10 @@ pub trait Hooks: Send + 'static {
         truncate_all(ctx)
     }
 
-    /// Seeds the database with initial data from the fixtures under `path`
+    /// Seeds the database with initial data from the files under `path`
     /// (`cargo loco db seed`).
     ///
-    /// The default seeds nothing. Override it to load fixtures model by model,
+    /// The default seeds nothing. Override it to load `db/seeds` model by model,
     /// with [`crate::db::seed`]:
     ///
     /// ```rust,ignore
@@ -1033,7 +1033,7 @@ pub trait Hooks: Send + 'static {
         }
     }
 
-    /// Dumps database tables to YAML fixtures under `base`, the counterpart to
+    /// Dumps database tables to YAML files under `base`, the counterpart to
     /// [`Hooks::seed`] used by `cargo loco db seed --dump`.
     ///
     /// There is no default: override it to write the models you want dumped, with
@@ -1048,9 +1048,10 @@ pub trait Hooks: Send + 'static {
     #[cfg(loco_db)]
     fn dump(_ctx: &AppContext, _base: &Path) -> impl Future<Output = Result<()>> + Send {
         async {
-            Err(crate::Error::string(
-                "`db seed --dump` is not implemented for this app: override Hooks::dump in src/app.rs, \
-                 with a line for each model: \
+            Err(crate::Error::coded(
+                "no_dump",
+                "`db seed --dump` is not implemented for this app",
+                "override Hooks::dump in src/app.rs, with a line for each model: \
                  `db::dump::<User>(&ctx.db, &base.join(\"users.yaml\")).await?`",
             ))
         }
@@ -1135,6 +1136,9 @@ fn truncate_all(ctx: &AppContext) -> BoxFuture<'_, Result<()>> {
     })
 }
 
+/// What the error of an address that cannot be served starts with.
+pub(crate) const CANNOT_LISTEN: &str = "cannot listen on";
+
 /// Serves `app` until a shutdown signal arrives, then runs `on_shutdown` while
 /// the requests in progress finish.
 ///
@@ -1160,7 +1164,7 @@ pub async fn serve_router(
     let listener = tokio::net::TcpListener::bind(&address)
         .await
         .map_err(|err| {
-            std::io::Error::new(err.kind(), format!("cannot listen on {address}: {err}"))
+            std::io::Error::new(err.kind(), format!("{CANNOT_LISTEN} {address}: {err}"))
         })?;
 
     let limits = server::Limits {

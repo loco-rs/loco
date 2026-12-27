@@ -72,7 +72,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **before_routes**`(_ctx: &AppContext) -> impl Trait` — Returns the initial Axum router for the application, allowing the user
 - `fn` **before_run**`(_app_context: &AppContext) -> impl Trait` — Calling the function before run the app
 - `fn` **boot**`(mode: StartMode, environment: &Environment, config: Config) -> impl Trait where Self: Sized` — Initializes and boots the application based on the specified mode and
-- `fn` **dump** (needs feature `postgres` or `sqlite`)`(_ctx: &AppContext, _base: &Path) -> impl Trait` — Dumps database tables to YAML fixtures under `base`, the counterpart to
+- `fn` **dump** (needs feature `postgres` or `sqlite`)`(_ctx: &AppContext, _base: &Path) -> impl Trait` — Dumps database tables to YAML files under `base`, the counterpart to
 - `fn` **init_logger**`(_ctx: &AppContext) -> Result<bool>` — Override and return `Ok(true)` to provide an alternative logging and
 - `fn` **initializers**`(_ctx: &AppContext) -> impl Trait` — Provide a list of initializers
 - `fn` **jobs**`(_jobs: &mut Jobs)` — Lists the app's `Job` types (`jobs.register::<NotifyCommentersJob>()`),
@@ -84,7 +84,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **on_shutdown**`(_ctx: &AppContext) -> impl Trait` — Called when the application is shutting down
 - `fn` **routes**`(routes: &mut RouteSet)` — Draws the app's routes
 - `fn` **schema** (needs feature `postgres` or `sqlite`)`() -> Option<_>` — The schema `cargo loco db schema load` builds the database from (Rails'
-- `fn` **seed** (needs feature `postgres` or `sqlite`)`(_ctx: &AppContext, path: &Path) -> impl Trait` — Seeds the database with initial data from the fixtures under `path`
+- `fn` **seed** (needs feature `postgres` or `sqlite`)`(_ctx: &AppContext, path: &Path) -> impl Trait` — Seeds the database with initial data from the files under `path`
 - `fn` **serve**`(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> impl Trait` — Start serving the Axum web application on the specified address and
 - `fn` **tasks**`(_tasks: &mut Tasks)` — Lists the app's `Task`s (`tasks.register(PublishPost)`),
 - `fn` **truncate** (needs feature `postgres` or `sqlite`)`(ctx: &AppContext) -> impl Trait` — Empties the database: at boot when `database.dangerously_truncate` is
@@ -1249,6 +1249,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **redirect**`(self: &mut Self, path: &str, to: &str, status: u16) -> &mut Route` — `GET path` redirects to `to`, with each `{param}` of `to` filled from
 - `fn` **remove**`(self: &mut Self, name: &str) -> Result<Route>` — Removes the route named `name` and returns it
 - `fn` **replace**`(self: &mut Self, name: &str, handler: H) -> Result<&mut Route> where H: RouteHandler<T>` — Makes the route named `name` run `handler`, keeping its path, verbs,
+- `fn` **resolve** (needs feature `postgres` or `sqlite`)`(self: &mut Self, handler: impl Trait) -> &mut Self` — Links records of type `M` to the route of `handler`, so `ctx.routes.path_for(&post)`
 - `fn` **resource**`(self: &mut Self, resource: impl Trait)` — Draws a singular resource (see `resource!`)
 - `fn` **resources**`(self: &mut Self, resources: impl Trait)` — Draws `resources` (see `resources!`): the
 - `fn` **root**`(self: &mut Self, handler: H) -> &mut Route where H: RouteHandler<T>` — `GET /` runs `handler`, named `root`: Rails' `root to:`. Inside a
@@ -1686,7 +1687,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **draw**`(routes: &mut RouteSet)` — Draws `/_readiness`, `/_ping`, `/_health` and `/up`. The boot draws them
 - `fn` **health**`() -> Result<Response>` — Check application ping endpoint
 - `fn` **ping**`() -> Result<Response>` — Check application ping endpoint
-- `fn` **readiness**`(__arg0: State<AppContext>) -> (StatusCode, Response)` — Check the readiness of the application by sending a ping request to
+- `fn` **readiness**`(__arg0: State<AppContext>) -> (StatusCode, Response)` — Whether the database, the queue and the cache answer, those the app has
 - `fn` **up**`(__arg0: State<AppContext>) -> (StatusCode, Response)` — Rails' `/up`: 200 once the application has booted, 503 until then
 ## `controller::rate_limit`
 
@@ -1798,7 +1799,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `static` **DEFAULT_ASSET_FOLDER**
 - `struct` **TeraView**` { tera: Arc<Tera>, default_context: Context }`
-- `fn` **get_embedded_templates**`() -> HashMap<String, &str>`
+- `fn` **get_embedded_templates**`() -> BTreeMap<String, &str>`
 
 ### `TeraView`
 
@@ -1916,6 +1917,10 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **unapplied_migrations**`(db: &Db) -> Result<Option<String>>` — The migrations of the code that `db` does not have, or has half of: one sentence that names
 - `fn` **unconverted_values**`(db: &Db) -> Result<Option<String>>` — What to tell about values Loco 1.x wrote to a `SQLite` database in a form this version reads or
 
+### `MigrationFailed`
+
+- `fn` **is_denied**`(self: &Self) -> bool` — The database's user lacks a right; `hint` says which to grant
+
 ### `MultiDb`
 
 - `fn` **get**`(self: &Self, name: &str) -> Result<&Db>` — The database called `name`
@@ -2002,6 +2007,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Routes** — Route conflicts (which stop the boot) and suspicious routes
 - `variant` **Scheduler** — Scheduled jobs that keep the scheduler from starting
 - `variant` **Schema** — Models whose table lacks a column, or takes `NULL` where the field is
+- `variant` **Server** — Settings under `server:` that keep the server from starting
 - `variant` **Spawn** — A bare `tokio::spawn` whose future reaches the ORM
 - `variant` **Unscoped** — ORM statements on a path with no database scope: a thread, a
 - `variant` **Wiring** — Hand-written code that exists but is never reached
@@ -2047,6 +2053,7 @@ Inherent methods and trait methods are listed under their type; trait
 ### `Error`
 
 - `variant` **Any**
+- `variant` **Argument** — An argument that a command or task needs is missing or cannot be used
 - `variant` **Axum**
 - `variant` **AxumFormRejection**
 - `variant` **BadRequest**
@@ -2067,6 +2074,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Model** (needs feature `postgres` or `sqlite`)
 - `variant` **Multipart** — A multipart form that cannot be read; one over the body limit is `413`
 - `variant` **NeedsConfirmation**
+- `variant` **NoConfig** — There is no configuration file for the environment
 - `variant` **NotFound**
 - `variant` **Orm** (needs feature `postgres` or `sqlite`) — A loco-orm error. Maps to a status in the response (`NotFound` 404,
 - `variant` **ParseAddress** (needs feature `mailer`)

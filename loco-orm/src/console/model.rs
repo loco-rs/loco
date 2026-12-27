@@ -10,8 +10,8 @@
 //! hold its records as [`Dynamic`]s. Code generic over the model is compiled again in the app for
 //! every model it has, at every rebuild, so keep it out of here.
 //!
-//! What is left of it is in traits implemented for the model itself, [`Kinded`], [`AnyModel`] and
-//! [`Stored`]. The compiler puts a trait's method next to the type it is implemented for, so an
+//! What is left of it is in traits implemented for the model itself, `Kinded`, `AnyModel` and
+//! `Stored`. The compiler puts a trait's method next to the type it is implemented for, so an
 //! edit to one model compiles that model's; a method of `ConsoleRecord<M>` sits in one unit
 //! with those of every other model. For the same reason [`ConsoleRecord`] holds its model boxed, and
 //! names the model's [`ModelTag`] instead of the model: its code is then the same whatever columns

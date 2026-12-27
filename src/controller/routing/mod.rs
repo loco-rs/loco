@@ -4,7 +4,9 @@
 
 mod args;
 mod compile;
+mod fallthrough;
 mod host;
+mod overlap;
 pub(crate) mod params;
 mod pattern;
 mod report;

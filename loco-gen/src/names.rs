@@ -97,6 +97,7 @@ const RECORD_METHODS: &[&str] = &[
     "decrement_now",
     "decrypt",
     "destroy",
+    "destroy_saved",
     "destroy_with",
     "encrypt",
     "eq",
@@ -156,8 +157,20 @@ pub fn is_keyword(word: &str) -> bool {
     KEYWORDS.contains(&word)
 }
 
+/// The name cannot be used.
 const fn refuse<T>(message: String) -> Result<T> {
-    Err(Error::Message(message))
+    Err(Error::InvalidName(message))
+}
+
+/// A field cannot become a column.
+#[cfg(feature = "with-db")]
+const fn refuse_field<T>(message: String) -> Result<T> {
+    Err(Error::InvalidField(message))
+}
+
+/// What would be written is there already.
+const fn refuse_second<T>(message: String) -> Result<T> {
+    Err(Error::Exists(message))
 }
 
 /// Checks every name of `component`, and that what it adds is not there yet.
@@ -190,7 +203,7 @@ pub fn check(rrgen: &RRgen, component: &Component, appinfo: &AppInfo) -> Result<
             let snake = spelled("migration", name, "AddNameToUsers")?;
             check_columns(fields, false)?;
             if snake.starts_with("create_") && fields.iter().any(|(field, _)| field == "id") {
-                return refuse(
+                return refuse_field(
                     "`id` is there twice: every table has it as its primary key. Leave it out"
                         .into(),
                 );
@@ -269,7 +282,7 @@ fn check_controller(rrgen: &RRgen, file: &str) -> Result<()> {
     if !rrgen.exists(&format!("src/controllers/{file}.rs"))
         && let Some(line) = drawn(rrgen, &format!("/api/{path}"), &path)
     {
-        return refuse(already_drawn(&format!("/api/{path}"), &line));
+        return refuse_second(already_drawn(&format!("/api/{path}"), &line));
     }
     Ok(())
 }
@@ -407,7 +420,7 @@ fn check_scaffold(
     }
     let controller = format!("src/controllers/{plural}.rs");
     if rrgen.exists(&controller) {
-        return refuse(format!(
+        return refuse_second(format!(
             "`{controller}` already exists, and the scaffold writes its own. Pick another name, or \
              remove that controller first; for the model alone, run `generate model {name}`"
         ));
@@ -416,7 +429,7 @@ fn check_scaffold(
         .iter()
         .any(|(field, spec)| field == "view" && spec.starts_with("enum:"))
     {
-        return refuse(format!(
+        return refuse_field(format!(
             "`view` cannot be the name of an enum in a scaffold: its type would be called \
              `{}View`, as the view of the model. Pick another, like `layout`",
             name.to_singular().to_upper_camel_case()
@@ -430,7 +443,7 @@ fn check_scaffold(
         format!("/api/{plural}")
     };
     if let Some(line) = drawn(rrgen, &path, &plural) {
-        return refuse(already_drawn(&path, &line));
+        return refuse_second(already_drawn(&path, &line));
     }
     // The static files are served under it, and the router takes one of the two.
     if pages
@@ -471,7 +484,7 @@ fn check_migrated(root: &Path, name: &str, fields: &[(String, String)]) -> Resul
     if missing.is_empty() {
         return Ok(());
     }
-    refuse(format!(
+    refuse_second(format!(
         "`src/migrations/{migration}` already creates the table `{table}`, without {}. Add {} to \
          that migration, or generate one that does (`generate migration Add<Column>To{} \
          <column>:<type>`), and run this again",
@@ -511,7 +524,7 @@ fn check_model(rrgen: &RRgen, name: &str, root: &Path) -> Result<()> {
 
     let file = format!("src/models/{}.rs", model::model_module(rrgen, name));
     if rrgen.exists(&file) {
-        return refuse(format!(
+        return refuse_second(format!(
             "the app already has the model `{type_name}`, in `{file}`. To change its table, \
              generate a migration (`generate migration Add<Column>To{} <column>:<type>`) and add \
              the field to the model; to write this one again, remove the old one first (`destroy \
@@ -523,7 +536,7 @@ fn check_model(rrgen: &RRgen, name: &str, root: &Path) -> Result<()> {
     if let Some(migration) = migration_creating(root, &table) {
         // The one this generator would write: the model is what is missing.
         if !migration.ends_with(&format!("_create_{table}.rs")) {
-            return refuse(format!(
+            return refuse_second(format!(
                 "the table `{table}` is already created by `src/migrations/{migration}`, but \
                  there is no model `{file}`. Write the model by hand over that table, or pick \
                  another name"
@@ -558,7 +571,7 @@ fn check_columns(fields: &[(String, String)], model: bool) -> Result<()> {
                 if model {
                     let relation = key.strip_suffix("_id").unwrap_or(&key);
                     if RECORD_METHODS.contains(&relation) {
-                        return refuse(format!(
+                        return refuse_field(format!(
                             "`{relation}` cannot be the name of a reference: every record has a \
                              method `{relation}()`, which the reference would hide. Pick another, \
                              like `{relation}_record:references{{to_table=<table>}}`"
@@ -573,7 +586,7 @@ fn check_columns(fields: &[(String, String)], model: bool) -> Result<()> {
             ColumnKind::Scalar(ScalarType::DecimalLen { precision, scale })
                 if *precision == 0 || scale > precision =>
             {
-                return refuse(format!(
+                return refuse_field(format!(
                     "`{name}:{spec}` has no room for a digit: the precision counts every digit, and \
                      the scale those after the point, like `{name}:decimal_len:10:2`"
                 ));
@@ -581,7 +594,7 @@ fn check_columns(fields: &[(String, String)], model: bool) -> Result<()> {
             ColumnKind::Morph { targets } => {
                 for (at, target) in targets.iter().enumerate() {
                     if targets[..at].contains(target) {
-                        return refuse(format!(
+                        return refuse_field(format!(
                             "`{name}:{spec}` names `{target}` twice. Leave one out"
                         ));
                     }
@@ -595,7 +608,7 @@ fn check_columns(fields: &[(String, String)], model: bool) -> Result<()> {
                 check_enum(name, values, model)?;
                 if model && let Some((type_name, _)) = col.orm_enum() {
                     if enums.contains(&type_name) {
-                        return refuse(format!(
+                        return refuse_field(format!(
                             "`{name}` cannot be the name of an enum: another field already gives \
                              the type `{type_name}`. Rename one"
                         ));
@@ -608,7 +621,7 @@ fn check_columns(fields: &[(String, String)], model: bool) -> Result<()> {
         }
         for column in names {
             if model && MODEL_METHODS.contains(&column.as_str()) {
-                return refuse(format!(
+                return refuse_field(format!(
                     "`{column}` cannot be the name of a field: every model has a `{column}` of \
                      its own. Pick another, like `{}`; the column can keep the name with \
                      `#[column(name = \"{column}\")]` on the field",
@@ -617,7 +630,7 @@ fn check_columns(fields: &[(String, String)], model: bool) -> Result<()> {
             }
             let by = format!("`{name}:{spec}`");
             if let Some(first) = seen.insert(column.clone(), by.clone()) {
-                return refuse(format!(
+                return refuse_field(format!(
                     "`{column}` is there twice: from {first} and from {by}. Leave one out or \
                      rename it"
                 ));
@@ -635,13 +648,13 @@ fn check_column(name: &str, model: bool) -> Result<()> {
     let snake = plain.to_snake_case();
     let ascii = plain.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
     if !ascii || snake.is_empty() || snake.starts_with(|c: char| c.is_ascii_digit()) {
-        return refuse(format!(
+        return refuse_field(format!(
             "`{name}` cannot be the name of a field: start with a letter and use lowercase \
              letters, digits and single underscores between words, like `published_at`"
         ));
     }
     if model && is_keyword(&snake) {
-        return refuse(format!(
+        return refuse_field(format!(
             "`{name}` cannot be the name of a field: `{snake}` is a word of Rust itself. Pick \
              another, like `{}`; the column can keep the name with `#[column(name = \
              \"{snake}\")]` on the field",
@@ -649,12 +662,12 @@ fn check_column(name: &str, model: bool) -> Result<()> {
         ));
     }
     if snake != name {
-        return refuse(format!(
+        return refuse_field(format!(
             "`{name}` cannot be the name of a field: write `{snake}`, as columns are spelled"
         ));
     }
     if name.len() > LONGEST_IDENTIFIER {
-        return refuse(format!(
+        return refuse_field(format!(
             "`{name}` cannot be the name of a field: it is {} characters long and a database \
              keeps {LONGEST_IDENTIFIER}. Pick a shorter one",
             name.len()
@@ -679,7 +692,7 @@ fn another(word: &str) -> String {
 #[cfg(feature = "with-db")]
 fn check_enum(name: &str, values: &[String], model: bool) -> Result<()> {
     if model && ["column", "columns", "logger", "attributes"].contains(&name) {
-        return refuse(format!(
+        return refuse_field(format!(
             "`{name}` cannot be the name of an enum: every model has one of its own. Pick \
              another, like `status`"
         ));
@@ -691,20 +704,20 @@ fn check_enum(name: &str, values: &[String], model: bool) -> Result<()> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "_-".contains(c));
         if !ascii || snake.is_empty() || snake.starts_with(|c: char| c.is_ascii_digit()) {
-            return refuse(format!(
+            return refuse_field(format!(
                 "`{value}` cannot be a value of the enum `{name}`: start with a letter and use \
                  letters, digits and underscores, like `in_review`"
             ));
         }
         if model && ENUM_VALUES.contains(&snake.as_str()) {
-            return refuse(format!(
+            return refuse_field(format!(
                 "`{value}` cannot be a value of the enum `{name}`: every model has a `{snake}` of \
                  its own. Pick another, like `{}`",
                 another(&snake)
             ));
         }
         if seen.contains(&snake) {
-            return refuse(format!(
+            return refuse_field(format!(
                 "the enum `{name}` has the value `{snake}` twice. Leave one out"
             ));
         }
@@ -749,7 +762,7 @@ fn check_arrays(fields: &[(String, String)], root: &Path) -> Result<()> {
             column::parse_column(name, spec).map(|c| c.kind),
             Ok(ColumnKind::Array(_))
         ) {
-            return refuse(format!(
+            return refuse_field(format!(
                 "`{name}:{spec}`: an array column needs PostgreSQL, and `database.uri` in \
                  config/development.yaml is SQLite. Use `{name}:json`, or a model of its own"
             ));
@@ -825,7 +838,7 @@ fn check_dropped_table(root: &Path, table: &str) -> Result<()> {
         .find(|name| name.len() == 16 + end.len() && name.ends_with(&end));
     old.map_or(Ok(()), |old| {
         let version = &old[..16];
-        refuse(format!(
+        refuse_second(format!(
             "the table `{table}` is gone, but `src/migrations/{old}` keeps the name \
              `create_{table}`, and two migrations cannot share one. Rename that file and its line \
              in `src/migrations/mod.rs`, to `{version}_create_first_{table}` for example (its \
@@ -838,7 +851,7 @@ fn check_dropped_table(root: &Path, table: &str) -> Result<()> {
 #[cfg(feature = "with-db")]
 pub fn check_new_table(root: &Path, table: &str) -> Result<()> {
     if let Some(migration) = migration_creating(root, table) {
-        return refuse(format!(
+        return refuse_second(format!(
             "the table `{table}` is already created by `src/migrations/{migration}`. To change \
              it, generate `migration Add<Column>To{} <column>:<type>`",
             table.to_upper_camel_case()
@@ -871,7 +884,7 @@ pub fn check_new_join_table(root: &Path, one: &str, other: &str) -> Result<()> {
         }
     }
     made.map_or(Ok(()), |migration| {
-        refuse(format!(
+        refuse_second(format!(
             "the join table of `{one}` and `{other}` is already created by \
              `src/migrations/{migration}`"
         ))
@@ -897,7 +910,7 @@ pub fn check_reference_tables(
         {
             continue;
         }
-        return refuse(format!(
+        return refuse_field(format!(
             "`{relation}:references` points at the table `{table}`, which no migration or model \
              of the app has. Generate it first (`generate model {} ...`), or name the table the \
              key points at: `{relation}:references{{to_table=<table>}}`",

@@ -143,12 +143,10 @@ fn read_input(path: &Path) -> Result<String, CliError> {
             .map_err(|e| CliError::new("io_error", e.to_string()))?;
     } else {
         text = std::fs::read_to_string(path).map_err(|e| {
-            let err = CliError::new("io_error", format!("{}: {e}", path.display()));
-            if e.kind() == std::io::ErrorKind::NotFound {
-                err.exit(super::output::ExitCode::NotFound)
-            } else {
-                err
-            }
+            super::failure::io(&std::io::Error::new(
+                e.kind(),
+                format!("cannot read `{}`: {e}", path.display()),
+            ))
         })?;
     }
     Ok(text)
@@ -454,7 +452,7 @@ fn ignore_key(key: &Path) {
 /// `config show`: the merged configuration, secrets masked.
 pub fn config_show(config: &Config, env: &Environment) -> Result<Reply, CliError> {
     let masked = config
-        .masked_json()
+        .masked_in_force(env)
         .map_err(|e| CliError::new("config_error", e.to_string()))?;
     let text = serde_yaml::to_string(&masked).unwrap_or_default();
     Ok(Reply {

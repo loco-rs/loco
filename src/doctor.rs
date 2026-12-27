@@ -114,6 +114,8 @@ pub enum Resource {
     Dotenv,
     /// Route conflicts (which stop the boot) and suspicious routes.
     Routes,
+    /// Settings under `server:` that keep the server from starting.
+    Server,
     /// Scheduled jobs that keep the scheduler from starting.
     Scheduler,
     /// A toolchain that links slowly on this platform.
@@ -186,6 +188,23 @@ pub(crate) async fn warn_of_schema(hooks: crate::app::object::AnyApp, db: &loco_
 
 /// The command that creates a missing database, its tables and the queue's.
 pub(crate) const PREPARE: &str = "cargo loco db prepare";
+
+/// The message of [`check_db`] about a server or a file that takes no connection.
+#[cfg(loco_db)]
+const NO_CONNECTION: &str = "DB connection: fails";
+
+/// The check of a database that is not there.
+#[cfg(loco_db)]
+fn missing_database(uri: &str) -> Check {
+    Check {
+        status: CheckStatus::NotOk,
+        message: format!(
+            "database: '{}' does not exist. Run `{PREPARE}` to create it and its tables",
+            loco_orm::migrate::DbConfig::primary(uri).database()
+        ),
+        description: None,
+    }
+}
 
 /// Whether the database is not there at all.
 #[cfg(loco_db)]
@@ -424,34 +443,19 @@ async fn run_all_in(
     app_context: &crate::app::AppContext,
     production: bool,
 ) -> Result<BTreeMap<Resource, Check>> {
-    let mut checks = BTreeMap::from(
-        #[cfg(loco_db)]
-        [(
-            Resource::Database,
-            check_db(&app_context.config.database).await,
-        )],
-        #[cfg(not(loco_db))]
-        [],
-    );
-
+    let mut checks = BTreeMap::new();
     #[cfg(loco_db)]
-    checks.insert(
-        Resource::Migrations,
-        crate::db::check_unapplied(hooks, &app_context.db).await,
-    );
-    #[cfg(loco_db)]
-    checks.insert(
-        Resource::Schema,
-        check_schema_of(hooks, &app_context.db).await,
-    );
-
-    #[cfg(loco_db)]
-    if let Some(check) = check_rights(hooks, &app_context.db).await {
-        checks.insert(Resource::Rights, check);
-    }
+    let prepared = check_database(hooks, app_context, &mut checks).await;
+    #[cfg(not(loco_db))]
+    let prepared = true;
 
     if app_context.config.workers.mode == config::WorkerMode::BackgroundQueue {
-        checks.insert(Resource::Queue, check_queue(&app_context.config).await);
+        let check = check_queue(&app_context.config).await;
+        // `db prepare`, which the first line asks for, makes its tables too.
+        let same = |text: &String| text.contains(PREPARE);
+        if prepared || !check.description.as_ref().is_some_and(same) {
+            checks.insert(Resource::Queue, check);
+        }
     }
 
     // Add initializer checks
@@ -468,6 +472,7 @@ async fn run_all_in(
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     checks.insert(Resource::Dotenv, check_dotenv(&dir, production));
     checks.insert(Resource::Routes, check_routes_of(hooks));
+    checks.insert(Resource::Server, check_server(hooks, app_context).await);
 
     if let Some(check) = check_scheduler(hooks, app_context) {
         checks.insert(Resource::Scheduler, check);
@@ -494,6 +499,87 @@ async fn run_all_in(
     }
 
     Ok(checks)
+}
+
+/// What `doctor` says about the database: the connection, and with one what is in it. `false` when
+/// it was never prepared, which is then all it says.
+#[cfg(loco_db)]
+async fn check_database(
+    hooks: crate::app::object::AnyApp,
+    app_context: &crate::app::AppContext,
+    checks: &mut BTreeMap<Resource, Check>,
+) -> bool {
+    let (config, db) = (&app_context.config.database, &app_context.db);
+    let connection = check_db(config).await;
+    let missing = connection.message.contains(PREPARE);
+    let connected = connection.message != NO_CONNECTION;
+    checks.insert(Resource::Database, connection);
+    // The other checks would say that they found no connection either.
+    if missing || !connected {
+        return !missing;
+    }
+    if crate::db::is_unprepared(hooks, db).await {
+        let check = Check {
+            status: CheckStatus::NotOk,
+            message: format!("database: never prepared, it has no tables yet. Run `{PREPARE}`"),
+            description: None,
+        };
+        checks.insert(Resource::Migrations, check);
+        return false;
+    }
+    let migrations = crate::db::check_unapplied(hooks, db).await;
+    checks.insert(Resource::Migrations, migrations);
+    checks.insert(Resource::Schema, check_schema_of(hooks, db).await);
+    if let Some(check) = check_rights(hooks, db).await {
+        checks.insert(Resource::Rights, check);
+    }
+    true
+}
+
+/// Whether the server would start with what `server:` says: the address it listens on, and the
+/// middleware, which is built here as `start` builds it.
+async fn check_server(
+    hooks: crate::app::object::AnyApp,
+    app_context: &crate::app::AppContext,
+) -> Check {
+    let mut problems = Vec::new();
+    let server = &app_context.config.server;
+    let address = format!("{}:{}", server.binding, server.port);
+    if let Err(err) = tokio::net::lookup_host(&address).await {
+        problems.push(format!("cannot listen on {address}: {err}"));
+    }
+    match crate::controller::middleware::build_stack_of(hooks, app_context) {
+        Ok(stack) => {
+            for layer in stack.into_layers() {
+                if !layer.is_enabled() {
+                    continue;
+                }
+                let built = layer.step().and_then(|step| {
+                    if step.is_some() {
+                        return Ok(());
+                    }
+                    layer.apply(axum::Router::new()).map(drop)
+                });
+                if let Err(err) = built {
+                    problems.push(err.to_string());
+                }
+            }
+        }
+        Err(err) => problems.push(err.to_string()),
+    }
+    if problems.is_empty() {
+        Check {
+            status: CheckStatus::Ok,
+            message: "server settings: ok".to_string(),
+            description: None,
+        }
+    } else {
+        Check {
+            status: CheckStatus::NotOk,
+            message: "server settings: the server does not start".to_string(),
+            description: Some(problems.join("\n   ")),
+        }
+    }
 }
 
 /// Whether the scheduler would start; `None` when no job is scheduled.
@@ -846,15 +932,10 @@ pub fn check_linker() -> Option<Check> {
 /// Checks the database connection.
 #[cfg(loco_db)]
 pub async fn check_db(config: &crate::config::Database) -> Check {
-    let db_connection_failed = "DB connection: fails";
     let db_connection_success = "DB connection: success";
     // Connecting would create a missing SQLite file.
-    if let Err(missing) = crate::db::refuse_missing_file(&config.uri).await {
-        return Check {
-            status: CheckStatus::NotOk,
-            message: db_connection_failed.to_string(),
-            description: Some(missing.to_string()),
-        };
+    if crate::db::refuse_missing_file(&config.uri).await.is_err() {
+        return missing_database(&config.uri);
     }
     let outcome = match crate::db::connect(config, &crate::clock::Clock::system()).await {
         Ok(db) => match db.ping().await {
@@ -874,17 +955,11 @@ pub async fn check_db(config: &crate::config::Database) -> Check {
             message: db_connection_success.to_string(),
             description: None,
         },
+        Err(err) if no_database(&err) => missing_database(&config.uri),
         Err(err) => Check {
             status: CheckStatus::NotOk,
-            message: db_connection_failed.to_string(),
-            description: Some(if no_database(&err) {
-                format!(
-                    "{}\n   Run `{PREPARE}` to create it and its tables.",
-                    err.to_string().trim_end()
-                )
-            } else {
-                err.to_string()
-            }),
+            message: NO_CONNECTION.to_string(),
+            description: Some(err.to_string()),
         },
     }
 }
@@ -988,6 +1063,42 @@ mod tests {
         let advice = check.description.unwrap();
         assert!(advice.contains("sqlite://no/such/folder/queue.sqlite"));
         assert!(advice.contains("folder of the file"), "{advice}");
+    }
+
+    /// What stops `start` is not only found there.
+    #[cfg(loco_db)]
+    #[tokio::test]
+    async fn a_setting_the_server_refuses_is_a_failed_check() {
+        let check = |yaml: &'static str| async move {
+            let mut ctx = crate::tests_cfg::app::get_app_context().await;
+            ctx.config.server.middlewares = serde_yaml::from_str(yaml).unwrap();
+            let hooks = crate::app::object::hooks_of::<crate::tests_cfg::db::AppHook>();
+            super::check_server(hooks, &ctx).await
+        };
+        assert!(check("{}").await.valid());
+        for (yaml, named) in [
+            ("secure_headers: {preset: githbu}", "`githbu`"),
+            ("cors: {enable: true}", "cors"),
+            ("spa: {enable: true, path: no/such}", "no/such"),
+        ] {
+            let check = check(yaml).await;
+            assert!(!check.valid(), "{yaml}");
+            assert!(check.to_string().contains(named), "{check}");
+        }
+        // Every one of them is said, and a middleware that is off stops nothing.
+        let both = check("{secure_headers: {preset: a}, spa: {enable: true, path: no/such}}").await;
+        assert!(both.to_string().contains("`a`") && both.to_string().contains("no/such"));
+        assert!(check("spa: {enable: false, path: no/such}").await.valid());
+
+        let mut ctx = crate::tests_cfg::app::get_app_context().await;
+        ctx.config.server.hosts = Some(vec!["https://a.example".to_string()]);
+        let hooks = crate::app::object::hooks_of::<crate::tests_cfg::db::AppHook>();
+        let check = super::check_server(hooks, &ctx).await;
+        assert!(check.to_string().contains("server.hosts"), "{check}");
+        ctx.config.server.hosts = None;
+        ctx.config.server.binding = "300.1.1.1".to_string();
+        let check = super::check_server(hooks, &ctx).await;
+        assert!(check.to_string().contains("300.1.1.1"), "{check}");
     }
 
     #[cfg(loco_db)]

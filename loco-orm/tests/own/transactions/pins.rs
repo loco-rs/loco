@@ -579,3 +579,103 @@ async fn a_write_given_up_at_any_poll_leaves_the_pin_usable() {
         assert_eq!(count(&db, "rows_of").await, 0);
     }
 }
+
+/// Two rows with one key: the second is refused, and PostgreSQL takes nothing more in that transaction.
+async fn break_it(on: &impl Primary) {
+    let sql = "INSERT INTO rows_of (id, title) VALUES (100, 'x')";
+    raw::execute(sql).run().on(on).await.unwrap();
+    let again = raw::execute(sql).run().on(on).await;
+    assert!(matches!(again, Err(Error::UniqueViolation { .. })));
+}
+
+/// PostgreSQL refuses to release the savepoint of a transaction in which a statement failed. The commit says so
+/// and takes that transaction back, however deep it is; those around it and the pin go on.
+#[tokio::test]
+async fn a_commit_the_server_refuses_leaves_what_is_around_it_usable() {
+    for db in dbs("own_tx_pin_broken").await {
+        for depth in 1..=3 {
+            let pinned = db.pinned().await.unwrap();
+            let mut around = Vec::new();
+            for _ in 1..depth {
+                let tx = pinned.begin().await.unwrap();
+                insert(&tx).await;
+                around.push(tx);
+            }
+            let broken = pinned.begin().await.unwrap();
+            break_it(&broken).await;
+            let committed = broken.commit().await;
+            let postgres = db.dialect() == Dialect::Postgres;
+            assert_eq!(committed.is_err(), postgres, "{committed:?}");
+            // SQLite undoes the statement alone, so the first row of the two is kept.
+            let mut rows = i64::from(!postgres) + depth - 1;
+            assert_eq!(count(&pinned, "rows_of").await, rows);
+            while let Some(tx) = around.pop() {
+                insert(&tx).await;
+                rows += 1;
+                tx.commit().await.unwrap();
+                assert_eq!(count(&pinned, "rows_of").await, rows);
+            }
+            insert(&pinned).await;
+            assert_eq!(count(&pinned, "rows_of").await, rows + 1);
+            pinned.unpin().await.unwrap();
+        }
+        db.close().await;
+    }
+}
+
+/// A transaction in which a statement failed, dropped or rolled back in place of committed.
+#[tokio::test]
+async fn a_broken_transaction_on_a_pin_can_be_dropped_or_rolled_back() {
+    for db in dbs("own_tx_pin_let_go").await {
+        for dropped in [true, false] {
+            let pinned = db.pinned().await.unwrap();
+            let outer = pinned.begin().await.unwrap();
+            insert(&outer).await;
+            let broken = pinned.begin().await.unwrap();
+            break_it(&broken).await;
+            if dropped {
+                drop(broken);
+            } else {
+                broken.rollback().await.unwrap();
+            }
+            insert(&outer).await;
+            outer.commit().await.unwrap();
+            assert_eq!(count(&pinned, "rows_of").await, 2);
+            pinned.unpin().await.unwrap();
+        }
+        db.close().await;
+    }
+}
+
+/// PostgreSQL refuses the savepoint of a transaction, a block or a write inside a broken transaction. There is
+/// nothing to go back to, so the broken one can be rolled back and the pin goes on.
+#[tokio::test]
+async fn a_savepoint_the_server_refused_is_not_gone_back_to() {
+    for db in dbs("own_tx_pin_refused").await.into_iter().skip(1) {
+        let pinned = db.pinned().await.unwrap();
+        for inner in ["begin", "block", "write"] {
+            let outer = pinned.begin().await.unwrap();
+            break_it(&outer).await;
+            let refused = match inner {
+                "begin" => pinned.begin().await.map(drop),
+                "block" => {
+                    let read = raw::execute("SELECT 1").run();
+                    let block = pinned.transaction(async |tx| read.on(tx).await);
+                    block.await.map(drop)
+                }
+                _ => {
+                    let write = Entry::new().set(Entry::title, "x").create();
+                    write.on(&pinned).await.map(drop)
+                }
+            };
+            assert!(
+                matches!(refused, Err(Error::TransactionAborted)),
+                "{inner}: {refused:?}"
+            );
+            outer.rollback().await.unwrap();
+            assert_eq!(count(&pinned, "rows_of").await, 0, "{inner}");
+        }
+        pinned.unpin().await.unwrap();
+        db.close().await;
+    }
+}

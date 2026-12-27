@@ -18,4 +18,3 @@ pub struct Interest {
 }
 
 fn main() {}
-// probe-expects: E0425

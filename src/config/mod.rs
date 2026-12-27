@@ -276,10 +276,10 @@ impl Config {
 
         let ((merged, sources), selected_path_display) = match (base_exists, local_exists) {
             (false, false) => {
-                return Err(Error::Message(format!(
-                    "no configuration file found in folder: {}",
-                    path.display()
-                )));
+                return Err(Error::NoConfig {
+                    environment: env.to_string(),
+                    folder: path.to_path_buf(),
+                });
             }
             (true, false) => (
                 Self::load_yaml_value(&base_path)?,
@@ -318,6 +318,43 @@ impl Config {
         }
         config.credentials = credentials;
         Ok(config)
+    }
+
+    /// The `scheduler:` of the environment's configuration alone. The variables
+    /// that the rest of the files need may be missing.
+    ///
+    /// # Errors
+    /// When a file cannot be read, or this part of it is wrong.
+    #[cfg(feature = "cli")]
+    pub(crate) fn scheduler_alone(
+        env: &Environment,
+        folder: &Path,
+    ) -> Result<Option<scheduler::Config>> {
+        crate::env_vars::load_dotenv(&env.to_string());
+        let files = crate::credentials::CredentialFiles::new(folder, &env.to_string());
+        let _scope = crate::tera::credential_scope(files.load()?, &files.encrypted);
+        let mut found: Option<serde_yaml::Value> = None;
+        for name in [format!("{env}.yaml"), format!("{env}.local.yaml")] {
+            let path = folder.join(name);
+            if !path.exists() {
+                continue;
+            }
+            let block = top_level_block(&fs::read_to_string(&path)?, "scheduler");
+            let (rendered, _) = template::render_file(&block, &path)?;
+            let value: serde_yaml::Value = serde_yaml::from_str(&rendered)
+                .map_err(|err| Error::YAMLFile(err, path.display().to_string()))?;
+            if let Some(value) = value.get("scheduler").filter(|value| !value.is_null()) {
+                let value = value.clone();
+                found = Some(match found.take() {
+                    None => value,
+                    Some(base) => merge_yaml(base, value),
+                });
+            }
+        }
+        found
+            .map(serde_yaml::from_value)
+            .transpose()
+            .map_err(|err| Error::YAMLFile(err, format!("{env}.yaml")))
     }
 
     /// Decodes a merged configuration. Every key must be one that Loco reads,
@@ -496,6 +533,23 @@ impl Config {
     }
 }
 
+/// The lines of the top-level `key` of a YAML text, or none.
+#[cfg(feature = "cli")]
+fn top_level_block(yaml: &str, key: &str) -> String {
+    let starts = |line: &str| line.starts_with(|c: char| !c.is_whitespace() && c != '#');
+    let block: Vec<&str> = yaml
+        .lines()
+        .skip_while(|line| {
+            line.strip_prefix(key)
+                .is_none_or(|rest| !rest.trim_start().starts_with(':'))
+        })
+        .enumerate()
+        .take_while(|(at, line)| *at == 0 || !starts(line))
+        .map(|(_, line)| line)
+        .collect();
+    block.join("\n")
+}
+
 /// Deep-merges two YAML values, with `override_` taking precedence over
 /// `base`.
 ///
@@ -530,6 +584,25 @@ impl Config {
     /// When the configuration does not serialize.
     pub fn masked_json(&self) -> Result<serde_json::Value> {
         let mut value = serde_json::to_value(self)?;
+        crate::credentials::mask(&mut value, &self.credentials, &self.sources);
+        Ok(value)
+    }
+
+    /// [`Self::masked_json`] as the app of `environment` runs with it: `server.hosts` and the
+    /// middlewares that are not written have the default in force.
+    #[cfg(feature = "cli")]
+    pub(crate) fn masked_in_force(&self, environment: &Environment) -> Result<serde_json::Value> {
+        use crate::controller::middleware::host_authorization::hosts_in_force;
+
+        let mut value = serde_json::to_value(self)?;
+        let middlewares = self.server.middlewares.in_force(self, environment);
+        value["server"]["middlewares"] = serde_json::to_value(middlewares)?;
+        if self.server.hosts.is_none() {
+            let hosts = hosts_in_force(self, environment);
+            let any = hosts.is_empty() && *environment != Environment::Production;
+            let hosts = if any { vec!["*".to_string()] } else { hosts };
+            value["server"]["hosts"] = serde_json::to_value(hosts)?;
+        }
         crate::credentials::mask(&mut value, &self.credentials, &self.sources);
         Ok(value)
     }
@@ -820,6 +893,28 @@ settings:
         );
     }
 
+    #[cfg(feature = "cli")]
+    #[test]
+    fn the_schedule_is_read_without_the_rest() {
+        let schedule = |yaml: &str| {
+            let tree = TreeBuilder::default()
+                .drop(true)
+                .add("test.yaml", yaml)
+                .create()
+                .unwrap();
+            Config::scheduler_alone(&Environment::Test, &tree.root)
+        };
+        let rest = "settings:\n  key: <%= get_env(name=\"NO_SUCH_KEY\") %>\n";
+        let jobs = "scheduler:\n  jobs:\n\n  # nightly\n    a: { run: x, schedule: daily }\n";
+        for yaml in [format!("{rest}{jobs}"), format!("{jobs}# next\n{rest}")] {
+            let found = schedule(&yaml).unwrap().unwrap();
+            assert_eq!(found.jobs["a"].run, "x");
+        }
+        assert!(schedule(rest).unwrap().is_none());
+        let within = schedule("scheduler:\n  jobs: <%= get_env(name=\"NO_SUCH_KEY\") %>\n");
+        assert!(matches!(within, Err(Error::MissingEnvVars { .. })));
+    }
+
     #[test]
     fn neither_file_present_returns_error() {
         let tree = TreeBuilder::default()
@@ -830,7 +925,7 @@ settings:
         let err = Config::from_folder(&Environment::Test, &tree.root)
             .expect_err("should error when no config file exists");
 
-        assert!(matches!(err, Error::Message(_)));
+        assert!(matches!(err, Error::NoConfig { .. }), "{err}");
     }
 
     #[test]

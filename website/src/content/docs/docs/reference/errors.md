@@ -25,9 +25,9 @@ sidebar:
 | `WithBacktrace { inner, backtrace }` | Wraps another error variant; produced by calling `.bt()` on an `Error` (backtrace is only captured when `RUST_BACKTRACE` is set or `logger.pretty_backtrace` is on — see Constructors below). Also prints the inner error (red, underlined) and the filtered backtrace to stderr via `backtrace::print_backtrace`. | passthrough — the wrapped error's own status | passthrough — the wrapped error's own body. The wrapped error answers, so capturing a backtrace never changes the HTTP result (an internal error stays 500 rather than being flattened to 400) |
 | `Http(Box<dyn HttpError>)` | `?` on an app error that implements `HttpError` (in the prelude, with a derive of the same name). | the error's `status()` | `{"error":"<code()>","description":"<description()>"}`. By default the code is the status in words (`not_found`, `conflict`) and the description is the error's `Display`, left out for a `5xx` |
 | `BadRequest(String)` | Returned by the `bad_request(msg)` helper, or directly. | 400 | `{"error":"Bad Request","description":"<msg>"}` |
-| `JsonRejection(JsonRejection)` | Axum's `Json` extractor rejects a malformed/missing request body (surfaced via the `Json<T>` wrapper's `#[from_request(rejection(Error))]`). Logs `tracing::debug!(err = err.body_text(), ...)`. | `err.status()` — axum's own rejection status (commonly 400/415/422) | `{"error":"Bad Request"}` |
-| `AxumFormRejection(FormRejection)` | Axum's `Form` extractor rejects a malformed request body. Logs `tracing::debug!(err = err.body_text(), ...)`. | `err.status()` — axum's own rejection status | `{"error":"Bad Request"}` |
-| `Multipart(MultipartError)` | A multipart form that cannot be read. | `err.status()` — 413 when it is over the body limit | `{"error":"payload_too_large"}` for a 413, otherwise `{"error":"Bad Request"}` |
+| `JsonRejection(JsonRejection)` | Axum's `Json` extractor rejects a malformed/missing request body (surfaced via the `Json<T>` wrapper's `#[from_request(rejection(Error))]`). Logs `tracing::debug!(err = err.body_text(), ...)`. | `err.status()` — axum's own rejection status (commonly 400/415/422) | see [refused requests](#refused-requests) |
+| `AxumFormRejection(FormRejection)` | Axum's `Form` extractor rejects a malformed request body. Logs `tracing::debug!(err = err.body_text(), ...)`. | `err.status()` — axum's own rejection status | see [refused requests](#refused-requests) |
+| `Multipart(MultipartError)` | A multipart form that cannot be read. | `err.status()` — 413 when it is over the body limit | see [refused requests](#refused-requests) |
 | `Validation(ModelValidationErrors)` | A `validator`-crate validation failure converted `#[from] ModelValidationErrors`. | 422 (400 with `errors.validation_response: bad_request`) | `{"error":"unprocessable_entity","description":"Validation failed","errors":{"<field>":["<message>", ..]}}`; with `bad_request`, the 1.x `{"errors": {"<field>": [{code, message, params}]}}` — see [Validate requests](/docs/how-to/validate-requests#4-what-the-client-sees-on-failure) |
 | `Orm(Box<loco_orm::Error>)` | `?` on any loco-orm call (with a database feature; `impl From<loco_orm::Error> for Error`). Mapped by `orm_error_response` (`src/controller/mod.rs`), which is also used for `Model(ModelError::Orm(..))`. | by ORM error: `NotFound` → **404**; `Validation` → **422** (as the top-level `Validation`); `UniqueViolation` → **409**; `Stale` (optimistic lock) → **409**; `Aborted` (a callback refused the write) → **422**; `InvalidText` (a NUL character in a text, which PostgreSQL refuses and SQLite stores) and `UnstorableValue` → **400**; `PasswordQueueFull` → **503** with `Retry-After: 5`; anything else → **500** | `NotFound`: `{"error":"not_found","description":"Resource was not found"}`; `Validation`: as the top-level `Validation`; `UniqueViolation`: `{"error":"conflict","description":"Resource already exists"}`; `Stale`: `{"error":"stale","description":"Resource was changed by someone else"}`; `Aborted`: `{"error":"aborted","description":"The change was refused"}`; `InvalidText` and `UnstorableValue`: `{"error":"bad_request","description":"A text value holds a NUL character"}` (or `A value cannot be stored`); `PasswordQueueFull`: `{"error":"service_unavailable","description":"Try again in a few seconds."}`; otherwise the 500 body. The log has the full text: a database that cannot be reached is named with its host, port and the reason, never the password |
 | `Model(ModelError::EntityNotFound)` | A model lookup found no row. `ModelError` converts a loco-orm `NotFound` into this variant. | 404 | `{"error":"not_found","description":"Resource was not found"}` |
@@ -36,6 +36,21 @@ sidebar:
 | **every remaining variant**, each listed by name in the match | The internal/infrastructure variants (`IO`, `Redis`, `Sqlx`, `Tera`, `YAML`, `Message`, `Any`, `InternalServerError`, the remaining `Model` variants — `Any`, `Message`, `Jwt` — etc.; see the full list below) | **500** | `{"error":"internal_server_error","description":"Internal Server Error"}` |
 
 An error is explained by the line of its request, as in Rails: a `4xx` at `INFO` with `error` (`Error:` in `rails`), a `5xx` at `ERROR` also with `error_details`, `error_causes`, `error_source` and `error_sql`, the statement that failed without its bound values. In development, in tests and where statements are logged, a `4xx` has its details, causes and source too. Where a log has no such line (`compact` and `pretty`, a level above that of the line, an error answered outside a request), the error is an event of its own, `controller_error`, at `ERROR` with `error.msg`, `error.details` and, for an `HttpError` with a source, `error.causes`.
+
+## Refused requests
+
+A request that an extractor refuses (`Json`, `Form`, `Multipart`, `Query`, `Path`) gets the same shape, whether the handler takes Loco's extractor or axum's, on every route drawn in `src/routes.rs`:
+
+| Status | Body |
+|---|---|
+| 400, the query | `{"error":"Bad Request","description":"The query string is not valid"}` |
+| 400, the path | `{"error":"Bad Request","description":"The path is not valid"}` |
+| 400, the body | `{"error":"Bad Request"}` |
+| 413 | `{"error":"payload_too_large","description":"The request body is too large"}` |
+| 415 | `{"error":"unsupported_media_type","description":"The content type of the request is not supported"}` |
+| 422 | `{"error":"unprocessable_entity","description":"The request body does not have the expected content"}` |
+
+The reason (``missing field `title` ``) can hold what was sent, so it is in the log, and in development in `debug.exception`.
 
 ## `ErrorDetail` — the response body shape
 
@@ -99,6 +114,8 @@ The complete `#[non_exhaustive] enum Error` (`src/errors.rs`), with feature gate
 | `QueueProviderMissing` | — |
 | `TaskNotFound(String)` | — |
 | `NeedsConfirmation(String)` | — |
+| `Argument(String)` | — (an argument of a task is missing or wrong: the command ends with status 2) |
+| `NoConfig { environment: String, folder: PathBuf }` | — |
 | `Scheduler(#[from] crate::scheduler::Error)` | — |
 | `Axum(#[from] axum::http::Error)` | — |
 | `Tera(#[from] tera::Error)` | — |

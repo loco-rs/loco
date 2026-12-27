@@ -174,6 +174,7 @@ possible and Loco took another one.
 | `app/models`, `app/controllers`, `app/jobs`, .. | `src/models`, `src/controllers`, `src/jobs`, .. | Choice: `src/` is where Cargo looks by default; a `path` in `Cargo.toml` could say `app/` |
 | `posts_controller.rb`, `PostsController` | `src/controllers/posts.rs`, a module of functions with no suffix | Choice of name; there is no class to name |
 | `config/routes.rb` | `src/routes.rs` | Choice: routes are Rust code, so they live with the rest of it |
+| the first route drawn wins | the most specific one wins; `cargo loco routes` warns where the order would matter | axum: its router does not try routes one by one |
 | `db/migrate/20240101000000_create_posts.rb` | `src/migrations/m20240101_000000_create_posts.rs` | Rust: migrations are compiled in, and a module name cannot start with a digit. The place is a choice |
 | `app/views/posts/show.html.erb` | `assets/views/posts/show.html` (Tera); `src/views/` holds the response structs | Choice |
 | `lib/tasks/posts.rake`, `rails posts:publish` | `src/tasks/`, `cargo loco task posts:publish` | Choice |

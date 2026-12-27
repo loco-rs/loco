@@ -51,6 +51,8 @@ Three ways to control this, in strict precedence order:
 - `pretty` — multi-line, more spacious human-readable output.
 - `json` — structured, one JSON object per line; use this in production so a log aggregator (Loki, CloudWatch, Datadog, etc.) can parse fields directly.
 
+The console lines have colours on a terminal only. A file, a pipe and `TERM=dumb` get none, nor does a terminal with `NO_COLOR` set.
+
 ```yaml
 # config/production.yaml
 logger:
@@ -59,6 +61,8 @@ logger:
   level: info
   format: json
 ```
+
+With `json`, everything `start`, the scheduler and the `db` commands that change a database write to standard output is JSON. There is no banner: `listening on http://..` and the line of each migration are log lines, with the target `loco_rs::cli` and whatever `level` is. Commands that answer you, such as `db status` and `routes`, print plain text, or one JSON object with `--json`. What your own code prints with `println!`, for example in a task, stays as it is, and errors that end a command go to standard error.
 
 ## 4. Add a rotating file appender
 
@@ -102,9 +106,9 @@ A layer you add in `Hooks::init_logger` is filtered when it is built with `loco_
 
 The same filter hides values in:
 
-- the arguments in `cargo loco jobs list` and `jobs show`, also with `--json`, nested and in lists. `cargo loco jobs dump` writes the raw arguments, because `jobs import` reads them back;
+- the arguments in `cargo loco jobs list` and `jobs show`, also with `--json`, nested and in lists. `cargo loco jobs dump` writes the raw arguments, because `jobs import` reads them back: see [secrets in arguments](/docs/how-to/add-worker#secrets-in-arguments);
 - the text of any log line, of the development error page and of an error report, where the value has no name beside it: `tracing::info!("got {password}")`. Hidden this way are the filtered params of the request (path, query, JSON, form and multipart body), its `Authorization` and `Cookie` headers and other headers with a filtered name, the filtered arguments of a job, and every credential the app read with `ctx.credential(..)`;
-- the text of an SQL statement. A string or a number written into raw SQL is `[FILTERED]`, whatever its column is, in the log, in the error and on the error page. A bound value is shown unless its column or param is filtered, or the statement does not say which column it belongs to. So bind values you want to see. `sqlx`'s own statement log is off, because it cannot be filtered; only `queue.enable_logging: true` turns it on, for the statements of a queue in the database;
+- the text of an SQL statement. A string or a number written into raw SQL is `[FILTERED]`, whatever its column is, in the log, in the error and on the error page. A value with a quote in it, written into the statement without escaping, breaks its literal; the statement is then shown only up to its first string. A bound value is shown unless its column or param is filtered, or the statement does not say which column it belongs to. So bind values you want to see. `sqlx`'s own statement log is off, because it cannot be filtered; only `queue.enable_logging: true` turns it on, for the statements of a queue in the database;
 - the text of a panic: on stderr, on the development error page, in the error reporter and in a job's last error. The values of the filtered params of the request, or of the filtered arguments of the job, are also removed where the text has no name beside them;
 - a database error that quotes a value. The value of a filtered column or param is written as `[FILTERED]`, and so is one that is written into the SQL text or has no known column. Other values stay. PostgreSQL's detail and hint are not part of the error at all.
 

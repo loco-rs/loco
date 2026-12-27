@@ -40,6 +40,8 @@ let token = user.password_reset_token()?;
 let same = User::find_by_password_reset_token(&token).await?;
 ```
 
+A new password does not sign anyone out: as in Rails, `.change().set(User::password, ..)` leaves the user's sessions alive. In the generated app, `user.reset_password(..)` ends them all. In a "change password" page of your own, call `user.sign_out_everywhere()` after the update.
+
 ### Which hash
 
 | | `algorithm = argon2id` | `algorithm = bcrypt`, the default |
@@ -80,10 +82,12 @@ let hashed = hash::hash_password("the-users-plaintext-password")?;
 ```rust
 use loco_rs::hash;
 
-if hash::verify_password(&submitted_password, &user.password_hash) {
-    // credentials are valid
+let hashed = hash::hash_password("the-users-plaintext-password")?; // the value you stored
+
+if hash::verify_password("what-somebody-typed", &hashed) {
+    // they match
 } else {
-    // reject the login
+    // refuse
 }
 ```
 

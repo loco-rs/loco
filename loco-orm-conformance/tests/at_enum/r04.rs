@@ -9,7 +9,7 @@ use loco_orm::types::DbIntEnum;
 use loco_orm::write::tracked::Tracked;
 use loco_orm_conformance::fixtures::books;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
+use loco_orm_conformance::oracle::{check_held, known_gap, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["books", "authors", "author_addresses"];
@@ -244,4 +244,67 @@ async fn enum__test_find_via_where_should_be_type_casted() {
             .await
             .unwrap(),
     );
+}
+
+/// `enum :status, ["9223372036854775808", "-9223372036854775809"]`: names that look like numbers.
+#[db_enum(int)]
+pub enum LargeName {
+    #[label("9223372036854775808")]
+    Large = 0,
+    #[label("-9223372036854775809")]
+    Small = 1,
+}
+
+#[model(table_name = "books")]
+pub struct LargeNameBook {
+    pub id: Id<LargeNameBook, i32>,
+    pub status: Option<LargeName>,
+}
+
+#[tokio::test]
+async fn enum__test_serializable_with_large_number_label() {
+    use loco_orm::__private::{DbIntEnum, EnumLabels};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let names = ["9223372036854775808", "-9223372036854775809"];
+    // `type.serializable?(name)`: the name is one of the enum's.
+    check("L1034", &LargeName::from_label(names[0]).is_some());
+    check("L1035", &LargeName::from_label(names[1]).is_some());
+    for key in ["L1037", "L1038"] {
+        unchecked(
+            key,
+            &["refute"],
+            "an enum's number is an `i32`: one beyond its range cannot be handed to `from_int`",
+        );
+    }
+    let mut stored = Vec::new();
+    for name in names {
+        let status = LargeName::from_label(name).unwrap();
+        stored.push(
+            LargeNameBook::new()
+                .set(LargeNameBook::status, status)
+                .create()
+                .on(&tx)
+                .await
+                .unwrap(),
+        );
+    }
+    check("L1043", &stored[0].status.unwrap().as_int());
+    check("L1044", &stored[1].status.unwrap().as_int());
+    for ((key, name), made) in [("L1046", names[0]), ("L1047", names[1])]
+        .into_iter()
+        .zip(&stored)
+    {
+        let found =
+            LargeNameBook::filter(LargeNameBook::status.eq(LargeName::from_label(name).unwrap()))
+                .last()
+                .on(&tx)
+                .await
+                .unwrap();
+        check_held(
+            key,
+            &["assert_equal"],
+            found.is_some_and(|b| b.id == made.id),
+        );
+    }
 }

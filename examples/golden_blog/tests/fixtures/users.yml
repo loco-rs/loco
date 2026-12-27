@@ -1,2 +1,3 @@
-ann: { name: Ann, email: ann@example.com }
-bob: { name: Bob, email: bob@example.com }
+# Everyone's password is `password`.
+ann: { name: Ann, email: ann@example.com, password_digest: "$2b$04$IfYdFfWEb65Hy0j8V22lUO.rNPxoDWwbQvXCE1Lz7Ordib97iKxAC" }
+bob: { name: Bob, email: bob@example.com, password_digest: "$2b$04$IfYdFfWEb65Hy0j8V22lUO.rNPxoDWwbQvXCE1Lz7Ordib97iKxAC" }

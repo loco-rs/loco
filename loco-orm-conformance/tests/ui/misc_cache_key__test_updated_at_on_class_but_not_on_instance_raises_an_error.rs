@@ -1,9 +1,7 @@
-// cache_key_test.rb:126 `where(id: record.id).select(:id).first.cache_version` raises
-// `ActiveModel::MissingAttributeError` (`updated_at` was not selected). A partial select returns
-// the selected columns, not a record: it has no `cache_version`, so the call does not compile.
-
+// cache_key_test.rb:123 `where(id: ..).select(:id).first.cache_version` raises `MissingAttributeError`: `updated_at` was not
+// selected. A partly loaded record is a `Partial`, which has no cache version; the whole record has one.
 use loco_orm::prelude::*;
-use loco_orm::CacheKey;
+use loco_orm::{CacheKey, Partial};
 
 #[model(table_name = "cache_me_with_versions", cache_versioning)]
 pub struct CacheMeWithVersion {
@@ -12,15 +10,14 @@ pub struct CacheMeWithVersion {
     pub updated_at: Timestamp,
 }
 
-fn needs_a_record<M: CacheKey>(_row: &M) {}
+fn version<M: CacheKey>(_record: &M) {}
 
-async fn version(db: &Db) -> Result<()> {
-    let row = CacheMeWithVersion::query()
-        .select(CacheMeWithVersion::id)
-        .first().on(db)
-        .await?;
-    needs_a_record(&row);
-    Ok(())
+fn whole(record: &CacheMeWithVersion) {
+    version(record);
+}
+
+fn partial(record: &Partial<CacheMeWithVersion>) {
+    version(record);
 }
 
 fn main() {}

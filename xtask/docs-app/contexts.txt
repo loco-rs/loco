@@ -255,9 +255,6 @@ struct AuthUrl;
 impl AuthUrl { fn new(_url: String) -> std::result::Result<Self, std::net::AddrParseError> { Ok(Self) } }
 struct Provider { auth_url: String }
 {{body cfg: Provider, users: Vec<User>}}
-=== docs/how-to/hash-passwords.md: &submitted_password
-struct User { password_hash: String }
-{{body submitted_password: String}}
 === docs/how-to/live-updates.md: use loco_rs::controller::turbo::{Broadcaster, TurboStream};
 {{body v: TeraView}}
 === docs/how-to/live-updates.md: TurboStreams::new()
@@ -466,9 +463,7 @@ async fn rebuild(_ctx: &AppContext) -> Result<Report> { Ok(Report) }
 struct Feed;
 impl Feed { async fn build(_db: &Db) -> Result<Self> { Ok(Self) } }
 {{body}}
-=== docs/how-to/use-cache.md: get_app_context() [test]
-use loco_rs::app::AppContext;
-async fn get_app_context() -> AppContext { todo!() }
+=== docs/how-to/use-cache.md: async fn can_get_or_insert() [test]
 {{snippet}}
 === docs/how-to/use-cache.md: .insert_with_expiry("session:abc", &token
 {{body token: String}}
@@ -522,9 +517,6 @@ fn body(environment: Environment, db: Db, config: Config, queue: Arc<Queue>, mai
 }
 === docs/extras/upgrades.md: _ => { /* fallback */ }
 {{body err: Error}}
-=== docs/extras/upgrades.md: let total = page.meta.total_pages;
-struct Page { total_pages: u64, meta: PagerMeta }
-{{body page: Page}}
 === docs/extras/upgrades.md: ReplicatedStrategy::mirror(p, s, FailurePolicy::FailIfAny)
 use loco_rs::storage::strategies::replicated::{FailurePolicy, ReplicatedStrategy};
 fn body(p: &str, s: Option<Vec<String>>) -> ReplicatedStrategy {
@@ -555,7 +547,7 @@ pub struct User {
     pub email_verified_at: Option<Timestamp>,
 }
 {{body user: User, name: String}}
-=== docs/extras/upgrades.md: pub async fn verified(self) -> ModelResult<Self>
+=== docs/extras/upgrades.md: pub async fn verified(self) -> orm::Result<Self>
 use chrono::Utc;
 #[model(crate = loco_rs::orm)]
 pub struct User {
@@ -611,17 +603,6 @@ use crate::app::App;
 {{snippet}}
 === docs/extras/upgrades.md: myapp::app::main().await [test]
 {{snippet}}
-=== docs/extras/upgrades.md: jobs.register::<Report>();
-use std::path::Path;
-use loco_rs::{
-    boot::{create_app, BootResult, StartMode},
-    config::Config,
-    db,
-    environment::Environment,
-    task::Tasks,
-};
-use crate::{jobs::notify_commenters_job::NotifyCommentersJob as Report, routes, tasks};
-{{snippet}}
 === docs/how-to/query-data.md: .between(from, to);
 {{body from: Timestamp, to: Timestamp}}
 === docs/how-to/api-key-auth.md: pub api_key: Option<String>,
@@ -671,13 +652,4 @@ pub id: Id<Page>,
 pub struct Page {
 pub id: Id<Page>,
 {{snippet}}
-}
-=== docs/how-to/build-an-inertia-app.md: Err(orm::Error::Validation(errors)) => {
-use crate::controllers::posts::new;
-fn body(session: Session, res: orm::Result<Session>) -> Result<(Session, String)> {
-Ok(match res {
-Ok(session) => (session, path(new, ())?),
-{{snippet}}
-Err(err) => return Err(err.into()),
-})
 }

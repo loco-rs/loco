@@ -12,5 +12,3 @@ fn main() {
         t.string("nickname").if_not_exists();
     });
 }
-
-// probe-expects: E0599

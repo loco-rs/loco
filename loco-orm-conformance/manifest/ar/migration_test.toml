@@ -450,7 +450,9 @@ area = "migrations"
 ruby = "test_allows_sqlite3_rollback_on_invalid_column_type"
 class = "MigrationTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D5102"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "migration__test_decimal_scale_without_precision_should_raise"
@@ -504,7 +506,9 @@ area = "migrations"
 ruby = "test_invalid_text_size_should_raise"
 class = "MigrationTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R15)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "migration__test_migrator_generates_valid_lock_id"

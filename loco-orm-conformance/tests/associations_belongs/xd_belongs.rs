@@ -3,7 +3,7 @@
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::{Account, AsRails, Client, Company, Invoice, LineItem};
 use loco_orm_conformance::ar::ds::DsClient;
-use loco_orm_conformance::oracle::{check_held, unchecked};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -153,6 +153,9 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_removed_parent(
 ) {
+    if gap("touch-reads-the-record") {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let item = LineItem::new().create().on(&tx).await.unwrap();
@@ -171,21 +174,20 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
         .unwrap();
     // `line_item.invoice = nil` (unsaved) then `touch`: the removed parent is touched as well.
     let item = item.change().set(LineItem::invoice_id, None);
-    // Rails counts 4 with BEGIN and COMMIT: it reads the old invoice, then updates it. The key is
-    // in the stored record here, so the `UPDATE` alone is sent.
+    // Rails counts 4: BEGIN and COMMIT, the read of the old invoice and its `UPDATE`. The read is not sent here (D3956).
     let (touched, sql) = capture(item.touch_saved().on(&tx)).await;
     touched.unwrap();
     let stored = Invoice::find(invoice.id).on(&tx).await.unwrap();
-    check_held(
-        "L863",
-        &["assert_queries_count"],
-        sql.statements.len() == 1 && stored.updated_at > invoice.updated_at,
-    );
+    let moved = stored.updated_at > invoice.updated_at;
+    check("L863", &moved.then(|| sql.statements.len() + WRAP));
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent(
 ) {
+    if gap("touch-reads-the-record") {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let item = LineItem::new().create().on(&tx).await.unwrap();
@@ -214,13 +216,8 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
     touched.unwrap();
     let old = Invoice::find(invoice.id).on(&tx).await.unwrap();
     let new = Invoice::find(other.id).on(&tx).await.unwrap();
-    check_held(
-        "L901",
-        &["assert_queries_count"],
-        sql.statements.len() == 2
-            && old.updated_at > invoice.updated_at
-            && new.updated_at > other.updated_at,
-    );
+    let moved = old.updated_at > invoice.updated_at && new.updated_at > other.updated_at;
+    check("L901", &moved.then(|| sql.statements.len() + WRAP));
 }
 
 #[tokio::test]

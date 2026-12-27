@@ -140,8 +140,12 @@ async fn drop_all(db: &Db) -> Result<()> {
 
 async fn every_check(db: &Db) -> Result<()> {
     drop_all(db).await?;
-    // SQLite computes the column when read (`virtual`); PostgreSQL 16 only stores it.
+    // SQLite computes the column when read (`virtual`); PostgreSQL stores it, and before 18 only that.
     let virtual_total = db.dialect() == Dialect::Sqlite;
+    every_check_with(db, virtual_total).await
+}
+
+async fn every_check_with(db: &Db, virtual_total: bool) -> Result<()> {
     Migrator::new(
         db,
         Migrations::new().add(20_240_201_000_001, "create_lines", Create { virtual_total }),
@@ -167,10 +171,20 @@ async fn postgres() -> Result<()> {
     };
     let db = Db::connect(&url).await?;
     every_check(&db).await?;
-    virtual_is_refused(&db).await
+    // PostgreSQL 18 added virtual generated columns.
+    let version = raw::query::<(i64,)>("SELECT current_setting('server_version_num')::bigint")
+        .one()
+        .on(&db)
+        .await?
+        .0;
+    if version >= 180_000 {
+        every_check_with(&db, true).await
+    } else {
+        virtual_is_refused(&db).await
+    }
 }
 
-/// A virtual generated column is refused on PostgreSQL, not silently stored.
+/// A virtual generated column is refused on PostgreSQL before 18, not silently stored.
 async fn virtual_is_refused(db: &Db) -> Result<()> {
     drop_all(db).await?;
     let outcome = Migrator::new(

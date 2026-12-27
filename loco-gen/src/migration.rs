@@ -77,7 +77,7 @@ pub fn generate(
         }
         infer::MigrationType::Empty => {
             if let Some((field, _)) = fields.first() {
-                return Err(crate::Error::Message(format!(
+                return Err(crate::Error::InvalidName(format!(
                     "the name `{name}` does not say what to do with `{field}`. Names Loco \
                      understands: CreateMovies, AddNameToUsers, RemoveNameFromUsers, \
                      AddUserRefToPosts, RenameTitleToNameOnMovies, \

@@ -1,6 +1,6 @@
 //! Builds and tests `examples/golden_blog`, the app that shows how a Loco app
-//! is written. It is expected to fail until the framework supports every line
-//! of it, so that test is ignored by default; run it with
+//! is written. That builds an app of its own, so the test is ignored by default;
+//! CI has a job for it. Run it with
 //! `cargo test --test golden_blog -- --ignored`.
 
 use std::{path::Path, process::Command};

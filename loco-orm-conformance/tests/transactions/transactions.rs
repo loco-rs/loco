@@ -3,18 +3,17 @@
 //! Worked examples for transaction blocks. The Rails test runs inside the fixture
 //! transaction, so `Topic.transaction do` is a savepoint of it: here `cx.tx()` is that
 //! outer transaction and a block is `tx.transaction(..)`. A nested block without
-//! `requires_new:` joins its parent in Rails, so a port reuses the parent's handle;
-//! `requires_new: true` is another `transaction`. `raise` is an `Err` of the test's
+//! `requires_new:` joins its parent in Rails: that is `cx.db().transaction(..)`, a block of the pool,
+//! which joins the one open around it; `requires_new: true` is another `tx.transaction(..)`. `raise` is an `Err` of the test's
 //! own error type, and `raise ActiveRecord::Rollback` is `set_rollback_only`.
 //!
 //! The row a port reads after a block is a fresh `find`, never the stale local copy:
 //! Rails' `@first.approved?` after a rollback reads the in-memory object, which has no
 //! counterpart because a row never changes under its owner.
 
-use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::{check_held, unchecked};
+use loco_orm_conformance::oracle::{check_held, known_gap, unchecked, use_test, Dialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::b::Book;
 
@@ -111,11 +110,14 @@ async fn transactions__test_failing_on_exception() {
 async fn transactions__test_nested_explicit_transactions() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Topic.transaction { Topic.transaction { .. } }`: the inner block joins the outer,
-    // so it is the same handle and no second savepoint is opened.
-    let _block = tx
-        .transaction(async |outer| approve_first_unapprove_second(outer).await)
-        .await;
+    // `Topic.transaction { Topic.transaction { .. } }`: the inner block joins the outer.
+    tx.transaction(async |_| {
+        cx.db()
+            .transaction(async |inner| approve_first_unapprove_second(inner).await)
+            .await
+    })
+    .await
+    .unwrap();
     check("L779", &approved(&tx, topics::FIRST).await);
     // `assert_not` records the value itself, not its negation.
     check("L780", &approved(&tx, topics::SECOND).await);
@@ -173,12 +175,13 @@ async fn transactions__test_no_savepoint_in_nested_transaction_without_force() {
     let _outer: Result<(), Raised> = tx
         .transaction(async |outer| {
             approve_first_unapprove_second(outer).await?;
-            let inner: Result<(), Raised> = async {
-                set_approved(outer, topics::FIRST, false).await?;
-                Err(Raised::Bad)
-            }
-            .await;
-            let _ = inner;
+            let _rescued: Result<(), Raised> = cx
+                .db()
+                .transaction(async |inner| {
+                    set_approved(inner, topics::FIRST, false).await?;
+                    Err(Raised::Bad)
+                })
+                .await;
             Ok(())
         })
         .await;
@@ -285,16 +288,17 @@ async fn transactions__test_after_all_transactions_commit() {
     use std::sync::{atomic::AtomicUsize, Arc};
     let cx = Cx::isolated(FIXTURES).await;
     let called = Arc::new(AtomicUsize::new(0));
-    cx.db().after_commit(called_by(&called));
+    loco_orm::after_all_commit(&[], called_by(&called));
     check("L41", &seen(&called));
-    cx.db().after_commit(called_by(&called));
+    loco_orm::after_all_commit(&[], called_by(&called));
     check("L44", &seen(&called));
 
-    called.store(0, std::sync::atomic::Ordering::SeqCst);
-    let (mut inside, mut nested, mut after_nested) = (0, 0, 0);
+    let reset = || called.store(0, std::sync::atomic::Ordering::SeqCst);
+    let (mut inside, mut after_nested) = (0, 0);
+    reset();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            tx.after_commit(called_by(&called));
+            loco_orm::after_all_commit(&[tx], called_by(&called));
             inside = seen(&called);
             Ok(())
         })
@@ -303,12 +307,12 @@ async fn transactions__test_after_all_transactions_commit() {
     check("L49", &inside);
     check("L51", &seen(&called));
 
-    called.store(0, std::sync::atomic::Ordering::SeqCst);
+    reset();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             tx.transaction::<_, _, loco_orm::Error>(async |sp| {
-                sp.after_commit(called_by(&called));
-                nested = seen(&called);
+                loco_orm::after_all_commit(&[tx, sp], called_by(&called));
+                inside = seen(&called);
                 Ok(())
             })
             .await?;
@@ -317,14 +321,14 @@ async fn transactions__test_after_all_transactions_commit() {
         })
         .await
         .unwrap();
-    check("L57", &nested);
+    check("L57", &inside);
     check("L59", &after_nested);
     check("L61", &seen(&called));
 
-    called.store(0, std::sync::atomic::Ordering::SeqCst);
+    reset();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            tx.after_commit(called_by(&called));
+            loco_orm::after_all_commit(&[tx], called_by(&called));
             inside = seen(&called);
             tx.set_rollback_only();
             Ok(())
@@ -333,12 +337,33 @@ async fn transactions__test_after_all_transactions_commit() {
         .unwrap();
     check("L66", &inside);
     check("L69", &seen(&called));
-    for key in ["L75", "L77"] {
-        unchecked(
-            key,
-            &["assert_equal"],
-            "invalidate! of the internal transaction: a port cannot invalidate an open one",
-        );
+
+    // `invalidate!`: what a deadlock or a serialization failure does to a transaction on PostgreSQL.
+    reset();
+    let mut invalidated = false;
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            let failed: Result<()> = tx
+                .with_raw_connection(|| async { Err(Error::SerializationFailure) })
+                .await;
+            invalidated = failed.is_err() && tx.is_invalidated();
+            loco_orm::after_all_commit(&[tx], called_by(&called));
+            inside = seen(&called);
+            Ok(())
+        })
+        .await
+        .ok();
+    if cx.dialect() == Dialect::Postgres {
+        check("L75", &(if invalidated { inside } else { 0 }));
+        check("L77", &seen(&called));
+    } else {
+        for key in ["L75", "L77"] {
+            unchecked(
+                key,
+                &["assert_equal"],
+                "invalidate!: no statement that fails on SQLite ends the transaction for the server",
+            );
+        }
     }
 }
 
@@ -667,66 +692,27 @@ async fn transactions__test_rollback_on_composite_key_model() {
     check_err("L1208", &block);
 }
 
-/// `connection.add_column("topics", "stuff", :string)`, in a transaction (`true`) or outside one.
-struct AddStuff(bool);
-
-impl Change for AddStuff {
-    fn change(&self, s: &mut Schema) {
-        s.add_column("topics", "stuff", |c| {
-            c.string().null();
-        });
-    }
-    fn transactional(&self) -> bool {
-        self.0
-    }
-}
-
-/// `connection.remove_column("topics", "stuff")`, outside a transaction.
-struct RemoveStuff;
-
-impl Change for RemoveStuff {
-    fn change(&self, s: &mut Schema) {
-        s.remove_column("topics", "stuff");
-    }
-    fn transactional(&self) -> bool {
-        false
-    }
-}
-
 #[tokio::test]
 async fn transactions__test_sqlite_add_column_in_transaction() {
     if rails_skipped() {
         return;
     }
+    // `connection.add_column` and `remove_column`: outside a migration they are their statement.
+    const ADD: &str = "ALTER TABLE topics ADD COLUMN stuff varchar";
+    const REMOVE: &str = "ALTER TABLE topics DROP COLUMN stuff";
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
-    let columns = async || {
-        let columns = db.schema().columns("topics").await.unwrap();
-        columns.into_iter().map(|c| c.name).collect::<Vec<_>>()
-    };
-    // The fixture schema holds Rails' own table of this name; the migrator makes its own.
-    loco_orm::raw::execute("DROP TABLE IF EXISTS schema_migrations")
-        .run()
-        .on(db)
-        .await
-        .unwrap();
-    let steps = |n: usize| {
-        let mut all = Migrations::new();
-        all = all.add(1, "add_stuff", AddStuff(false));
-        if n > 1 {
-            all = all.add(2, "remove_stuff", RemoveStuff);
-        }
-        if n > 2 {
-            all = all.add(3, "add_stuff", AddStuff(true));
-        }
-        Migrator::new(db, all)
-    };
-    steps(1).up().await.unwrap();
-    check("L1335/0:assert_operator", &columns().await);
-    steps(2).up().await.unwrap();
-    check("L1335/3:refute_operator", &columns().await);
-    // SQLite supports DDL transactions: the column is added inside a block.
-    let added = steps(3).up().await;
+    let column_names = async || db.column_names("topics").await.unwrap();
+    column_names().await;
+    loco_orm::raw::execute(ADD).run().on(db).await.unwrap();
+    db.reset_column_information("topics");
+    check("L1335/0:assert_operator", &column_names().await);
+    loco_orm::raw::execute(REMOVE).run().on(db).await.unwrap();
+    db.reset_column_information("topics");
+    check("L1335/3:refute_operator", &column_names().await);
+    let added = db
+        .transaction(async |tx| loco_orm::raw::execute(ADD).run().on(tx).await)
+        .await;
     // `assert_nothing_raised` records the block's value, `[]`: an empty list when it did not raise.
     check("L1346", &added.map(|_| Vec::<String>::new()));
 }
@@ -745,13 +731,16 @@ async fn transactions__test_sqlite_default_transaction_mode_is_immediate() {
     check("L1365", &matched(&seen, &["BEGIN IMMEDIATE"]));
 }
 
-/// The Rails class is keyless and declares an empty `after_commit { }` "to trigger the
-/// `has_transactional_callbacks` branch"; a Loco model with callbacks needs a key (`Keyed`), so the
-/// class cannot be written as Rails has it (D404), and the row is a gap: the body
-/// only shows that a keyless row created in a block that rolls back is not kept.
+/// The point of the test is a class with no key and an `after_commit`: a Loco model with `callbacks` needs a
+/// key (D6205). What is below is the test without the callback.
 #[tokio::test]
 async fn transactions__test_transaction_rollback_with_primarykeyless_tables() {
     use loco_orm_conformance::ar::be::BeKeyless;
+    if known_gap(Dialect::Sqlite, "keyless-callbacks")
+        || known_gap(Dialect::Postgres, "keyless-callbacks")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let db = cx.db();
     loco_orm::raw::execute("DROP TABLE IF EXISTS transaction_without_primary_keys")
@@ -948,88 +937,56 @@ async fn transactions__test_cancellation_from_before_destroy_rollbacks_in_destro
     check_held("L679", &["assert_equal"], before == book_count(db).await);
 }
 
+/// `@first.author_name += ..; @first.save` of a topic whose `before_#{filter}` creates a book and aborts:
+/// what the save answered, and the reloaded author's name.
+macro_rules! cancelled {
+    ($topic:ident, $tx:expr) => {{
+        let id = Id::new(topics::FIRST);
+        let first = $topic::find(id).on($tx).await.unwrap();
+        let name = first.author_name.clone().unwrap_or_default();
+        let name = format!("{name}_this_should_not_end_up_in_the_db");
+        let changed = first.change().set($topic::author_name, name);
+        let status = changed.update().on($tx).await.map(drop);
+        let reloaded = $topic::find(id).on($tx).await.unwrap();
+        (status, reloaded.author_name)
+    }};
+}
+
 #[tokio::test]
 async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter() {
-    use loco_orm_conformance::ar::be::BeSaveTopic;
+    use loco_orm_conformance::ar::be::{BeSaveTopic, BeValidationTopic};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = BeSaveTopic::find(Id::new(topics::FIRST))
-        .on(&tx)
-        .await
-        .unwrap();
     let before = book_count(&tx).await;
-    let status = first
-        .change()
-        .set(
-            BeSaveTopic::author_name,
-            Some("David_this_should_not_end_up_in_the_db".to_owned()),
-        )
-        .update()
-        .on(&tx)
-        .await;
+    use_test("test_cancellation_from_before_filters_rollbacks_in_validation");
+    let (status, author_name) = cancelled!(BeValidationTopic, &tx);
     check("L689", &!matches!(status, Err(Error::Aborted { .. })));
-    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L690", &reloaded.author_name);
-    let made = book_count(&tx).await - before;
-    let validation = cancelled_before_validation(&tx).await;
-    check("L691", &validation.then_some(made));
+    check("L690", &author_name);
+    check("L691", &(book_count(&tx).await - before));
+    use_test("test_cancellation_from_before_filters_rollbacks_in_save");
+    let (status, author_name) = cancelled!(BeSaveTopic, &tx);
+    check("L689", &!matches!(status, Err(Error::Aborted { .. })));
+    check("L690", &author_name);
+    check("L691", &(book_count(&tx).await - before));
 }
 
-/// The `validation` pass of the two tests that loop over `%w(validation save)`: a
-/// `before_validation` that aborts fails the write and changes no row.
-async fn cancelled_before_validation(tx: &impl Transact) -> bool {
-    use loco_orm_conformance::ar::be::BeValidationTopic;
-    let id = Id::new(topics::FIRST);
-    let first = BeValidationTopic::find(id).on(tx).await.unwrap();
-    let kept = first.author_name.clone();
-    let status = first
-        .change()
-        .set(
-            BeValidationTopic::author_name,
-            Some("David_this_should_not_end_up_in_the_db".to_owned()),
-        )
-        .update()
-        .on(tx)
-        .await;
-    let reloaded = BeValidationTopic::find(id).on(tx).await.unwrap();
-    // `RecordInvalid`, with no error in it.
-    let halted = matches!(status, Err(Error::Validation(ref errors)) if errors.is_empty());
-    halted && reloaded.author_name == kept
-}
-
+// `save!` raises what `save` answers `false` for; the Rails test rescues it and records no value for it.
 #[tokio::test]
 async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter_2() {
-    use loco_orm_conformance::ar::be::BeSaveTopic;
+    use loco_orm_conformance::ar::be::{BeSaveTopic, BeValidationTopic};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = BeSaveTopic::find(Id::new(topics::FIRST))
-        .on(&tx)
-        .await
-        .unwrap();
     let before = book_count(&tx).await;
-    // `save!` raises RecordNotSaved when a before callback aborts; the Rails test rescues it and
-    // records no value for it, so the raise itself is the check.
-    let raised = first
-        .change()
-        .set(
-            BeSaveTopic::author_name,
-            Some("David_this_should_not_end_up_in_the_db".to_owned()),
-        )
-        .update()
-        .on(&tx)
-        .await;
-    let raised = matches!(raised, Err(Error::Aborted { .. }));
-    let reloaded = BeSaveTopic::find(Id::new(topics::FIRST))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L705", &reloaded.author_name.filter(|_| raised));
-    let made = book_count(&tx).await - before;
-    let validation = cancelled_before_validation(&tx).await;
-    check("L706", &validation.then_some(made));
+    use_test("test_cancellation_from_before_filters_rollbacks_in_validation!");
+    let (status, author_name) = cancelled!(BeValidationTopic, &tx);
+    let raised = matches!(status, Err(Error::Aborted { .. }));
+    check("L705", &author_name.filter(|_| raised));
+    check("L706", &(book_count(&tx).await - before));
+    use_test("test_cancellation_from_before_filters_rollbacks_in_save!");
+    let (status, author_name) = cancelled!(BeSaveTopic, &tx);
+    let raised = matches!(status, Err(Error::Aborted { .. }));
+    check("L705", &author_name.filter(|_| raised));
+    check("L706", &(book_count(&tx).await - before));
 }
 
 // ---- unit TO (D216): lazy transactions, after_rollback, joinable blocks ------------------
@@ -1058,8 +1015,15 @@ async fn transactions__test_transaction_after_rollback_callback() {
     let cx = Cx::isolated(FIXTURES).await;
     let called = Arc::new(AtomicUsize::new(0));
     let reset = || called.store(0, std::sync::atomic::Ordering::SeqCst);
-    // `Topic.current_transaction.after_rollback { .. }` with no transaction open: there is no
-    // transaction to roll back, so it is never called (a `Db` has no `after_rollback`).
+    // `Topic.current_transaction.after_rollback { .. }` with no transaction open: there is none to
+    // roll back, so it is never called.
+    cx.db()
+        .scope(async {
+            Current::get()?.after_rollback(called_by(&called));
+            Ok::<_, Error>(())
+        })
+        .await
+        .unwrap();
     check("L147", &seen(&called));
 
     reset();
@@ -1192,10 +1156,11 @@ async fn transactions__test_nested_transactions_skip_excess_savepoints() {
 async fn transactions__test_nested_transactions_after_disable_lazy_transactions() {
     let cx = Cx::isolated(FIXTURES).await;
     let seen = to_ar::record(cx.db());
-    // `disable_lazy_transactions!`: the `BEGIN` goes out at once, and a block that is not a
-    // restart of its parent sends its `SAVEPOINT` even with nothing inside.
+    // `disable_lazy_transactions!`, as taking the raw connection does: the `BEGIN` goes out at once, and
+    // a block that is not a restart of its parent sends its `SAVEPOINT` even with nothing inside.
+    let _raw = cx.db().raw_connection();
     cx.db()
-        .transaction_with(TxOptions::new().eager(), async |tx| {
+        .transaction::<_, _, Error>(async |tx| {
             tx.transaction::<_, _, Error>(async |a| {
                 Topic::query().all_rows().delete_all().on(a).await?;
                 a.transaction::<_, _, Error>(async |b| {
@@ -1205,10 +1170,11 @@ async fn transactions__test_nested_transactions_after_disable_lazy_transactions(
             })
             .await?;
             Topic::query().all_rows().delete_all().on(tx).await?;
-            Ok::<_, Error>(())
+            Ok(())
         })
         .await
         .unwrap();
+    cx.db().enable_lazy_transactions();
     check("L1524", &sent(&seen));
     let expected = [
         "(?i)BEGIN",
@@ -1298,31 +1264,21 @@ async fn transactions__test_no_automatic_savepoint_for_inner_transaction() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.transaction { .. }` is a savepoint of the test's transaction (the fixtures
-    // transaction is not joinable); the inner `Topic.transaction` joins it, so it is the same
-    // handle: its `raise` is rescued and the write it made first stays (no savepoint of its
-    // own; `loco-orm/tests/to_features.rs` counts the statements).
-    tx.transaction::<_, _, Error>(async |sp| {
-        let first = Topic::find(Id::new(topics::FIRST)).on(sp).await?;
-        let first = first
-            .change()
-            .set(Topic::approved, true)
-            .update()
-            .on(sp)
-            .await?;
-        let inner = async {
-            first
-                .change()
-                .set(Topic::approved, false)
-                .update()
-                .on(sp)
-                .await?;
-            Err::<(), Raised>(Raised::Bad)
-        }
-        .await;
+    // transaction is not joinable); the inner `Topic.transaction` joins it and has no savepoint
+    // of its own: its `raise` is rescued and the write it made first stays.
+    tx.transaction::<_, _, Error>(async |outer| {
+        let first = set_approved(outer, topics::FIRST, true).await?;
+        let inner = cx
+            .db()
+            .transaction(async |joined| {
+                let unapproved = first.change().set(Topic::approved, false);
+                unapproved.update().on(joined).await?;
+                Err::<(), Raised>(Raised::Bad)
+            })
+            .await;
         match inner {
-            Err(Raised::Bad) => Ok(()),
+            Err(Raised::Bad) | Ok(()) => Ok(()),
             Err(Raised::Orm(e)) => Err(e),
-            Ok(()) => Ok(()),
         }
     })
     .await

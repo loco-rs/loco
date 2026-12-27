@@ -13,13 +13,11 @@ impl Task for UserDelete {
     }
 
     async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
-        let email = vars
-            .cli_arg("email")
-            .map_err(|_| Error::string("email is mandatory"))?;
+        let email = vars.cli_arg("email")?;
         let user = User::find_by_email(email).await?.or_404()?;
 
         if vars.cli_arg("force").ok() != Some("true") {
-            vars.confirm(&format!("Delete {} (id {})?", user.email, user.id))
+            vars.confirm(&format!("Delete the user with id {}?", user.id))
                 .await?;
         }
         user.destroy().await?;

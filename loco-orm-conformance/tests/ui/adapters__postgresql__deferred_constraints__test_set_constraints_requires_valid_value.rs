@@ -9,4 +9,3 @@ async fn bad(db: &Db) {
 }
 
 fn main() {}
-// probe-expects: E0599

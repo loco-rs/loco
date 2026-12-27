@@ -93,6 +93,7 @@ test = "arel__select_manager__test_skip_should_add_an_offset"
 key = "L181"
 dialect = "sqlite"
 reason = "unbounded-limit+bind-vs-literal"
+runs_with = ["sqlite: a select with no list is a syntax error on SQLite"]
 rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
 loco = 'SELECT FROM "users" LIMIT ? OFFSET ?'
 
@@ -109,6 +110,7 @@ test = "arel__select_manager__test_skip_should_chain"
 key = "L187"
 dialect = "sqlite"
 reason = "unbounded-limit+bind-vs-literal"
+runs_with = ["sqlite: a select with no list is a syntax error on SQLite"]
 rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
 loco = 'SELECT FROM "users" LIMIT ? OFFSET ?'
 
@@ -125,6 +127,7 @@ test = "arel__select_manager__test_offset_should_add_an_offset"
 key = "L196"
 dialect = "sqlite"
 reason = "unbounded-limit+bind-vs-literal"
+runs_with = ["sqlite: a select with no list is a syntax error on SQLite"]
 rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
 loco = 'SELECT FROM "users" LIMIT ? OFFSET ?'
 
@@ -141,6 +144,7 @@ test = "arel__select_manager__test_offset_should_remove_an_offset"
 key = "L203"
 dialect = "sqlite"
 reason = "unbounded-limit+bind-vs-literal"
+runs_with = ["sqlite: a select with no list is a syntax error on SQLite"]
 rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 10'
 loco = 'SELECT FROM "users" LIMIT ? OFFSET ?'
 
@@ -159,6 +163,7 @@ test = "arel__table__test_skip_should_add_an_offset"
 key = "L42"
 dialect = "sqlite"
 reason = "unbounded-limit+bind-vs-literal"
+runs_with = ["sqlite: a select with no list is a syntax error on SQLite"]
 rails = 'SELECT FROM "users" LIMIT - 1 OFFSET 2'
 loco = 'SELECT FROM "users" LIMIT ? OFFSET ?'
 
@@ -175,6 +180,13 @@ test = "arel__table__test_having_adds_a_having_clause"
 key = "L49"
 dialect = "all"
 reason = "bind-vs-literal"
+runs_with = [
+  "sqlite: a select with no list is a syntax error on SQLite",
+  "sqlite: HAVING on a column needs a GROUP BY",
+  "sqlite: the GROUP BY of the stand-in needs a column foo",
+  "postgres: HAVING on a column needs a GROUP BY",
+  "postgres: the GROUP BY of the stand-in needs a column foo",
+]
 rails = 'SELECT FROM "users" HAVING "users" . "id" = 10'
 loco = 'SELECT FROM "users" HAVING "users" . "id" = ?'
 

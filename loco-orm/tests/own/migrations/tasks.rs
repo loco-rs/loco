@@ -273,3 +273,41 @@ async fn a_configuration_opens_its_database() {
     let missing = configs.connect("staging").await.err().unwrap();
     assert!(matches!(missing, Error::Configuration(_)), "{missing:?}");
 }
+
+/// SQLite and the operating system say `File exists` and `unable to open database file`: the error
+/// names the file, whoever finds out.
+#[tokio::test]
+async fn a_database_file_that_cannot_be_used_is_named() {
+    let dir = std::env::temp_dir().join(format!("loco-orm-file-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("folder/inner")).unwrap();
+    std::fs::write(dir.join("text"), "not a database ".repeat(100)).unwrap();
+    for name in ["text/app.sqlite", "text/new/app.sqlite", "folder", "text"] {
+        let path = dir.join(name).display().to_string();
+        let url = format!("sqlite://{path}?mode=rwc");
+        let named = |error: Error| match error {
+            Error::DatabaseFile {
+                path: named,
+                message,
+            } => {
+                assert_eq!(named, path);
+                assert!(!message.is_empty());
+            }
+            other => panic!("{name}: {other:?}"),
+        };
+        named(match Db::connect(&url).await {
+            Err(error) => error,
+            Ok(db) => loco_orm::raw::execute("CREATE TABLE t (id INTEGER)")
+                .run()
+                .on(&db)
+                .await
+                .unwrap_err(),
+        });
+        if name.contains('/') {
+            named(Db::create_database(&url, None).await.unwrap_err());
+        }
+        if name == "folder" {
+            named(Db::drop_database(&url).await.unwrap_err());
+        }
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}

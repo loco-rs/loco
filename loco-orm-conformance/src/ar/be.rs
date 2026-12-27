@@ -230,17 +230,24 @@ impl Callbacks for BeOrderTopic {
     }
 }
 
-/// `Topic` with `before_validation { throw :abort }`. The hook of this stage gets the draft and no
-/// executor, so the `Book.create` of the Rails helper is not part of it.
+/// `Topic` with `before_validation { Book.create; throw :abort }`: `before_save_in` is that hook too, it
+/// runs before the rules. The name the test saves breaks the rule, so a hook that ran after it would
+/// answer the rule's error instead.
 #[model(table_name = "topics", callbacks)]
 pub struct BeValidationTopic {
     pub id: Id<BeValidationTopic>,
     pub title: Option<String>,
+    #[validate(length(maximum = 20))]
     pub author_name: Option<String>,
 }
 
 impl Callbacks for BeValidationTopic {
-    fn callbacks(chain: &mut Chain<Self>) {
-        chain.before_validation(|_| Err(Error::aborted::<Self>(Op::Update)));
+    async fn before_save_in<E: loco_orm::Primary>(
+        _draft: &mut Draft<'_, Self>,
+        op: Op,
+        db: &E,
+    ) -> Result<()> {
+        Book::new().create().on(db).await?;
+        Err(Error::aborted::<Self>(op))
     }
 }

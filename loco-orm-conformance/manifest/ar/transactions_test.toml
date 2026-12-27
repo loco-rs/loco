@@ -667,7 +667,7 @@ ruby = "test_restore_id_after_rollback"
 class = "TransactionTest"
 kind = "def"
 status = "port"
-decision = "D620"
+decision = "D6200"
 tags = ["was:na(R09)", "spec:D620"]
 
 [[test]]
@@ -678,7 +678,7 @@ ruby = "test_restore_custom_primary_key_after_rollback"
 class = "TransactionTest"
 kind = "def"
 status = "port"
-decision = "D620"
+decision = "D6200"
 tags = ["was:na(R09)", "spec:D620"]
 
 [[test]]

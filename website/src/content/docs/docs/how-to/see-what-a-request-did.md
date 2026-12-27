@@ -79,7 +79,7 @@ cargo loco logs --since 5m
 cargo loco logs --level error --json
 ```
 
-`--since` takes `90s`, `5m`, `2h` or `1d`. `--level` is the least severity to show.
+`--since` takes `90s`, `5m`, `2h` or `1d`. `--level` is the least severity to show. `--limit 20` keeps the newest 20. Under `--json` that is 100 when you give none, and `more` says how many older entries were left out; `--limit 0` prints all.
 
 No other environment writes a file. In production the app logs to standard output, as JSON lines (`logger.format: json`), and whatever runs the app keeps them. Pipe them in to search them the same way:
 
@@ -146,7 +146,15 @@ In production, a command that changes something needs two things: the `--write` 
 LOCO_ACTOR=ada cargo loco db migrate --write --environment production
 ```
 
-Without either one the command exits with status 3 and changes nothing. Only the environment called `production` asks for them.
+Without either one the command exits with status 3 and changes nothing.
+
+The environment called `production` asks for them, and so does a database of production, whatever the environment is called. `cargo loco -e development db rollback` with a `DATABASE_URL` that points at production is refused in the same way, and recorded when you allow it. A command that changes something first reads the environment in the table `ar_internal_metadata`, once, from the app's database and from the queue's when `BackgroundQueue` keeps the jobs in another SQL database. It does not run when that cannot be read.
+
+- **What marks a database.** The first `db migrate`, `db prepare` or `start` with `auto_migrate` in production. The same commands and a production `start` mark the queue's own database. The mark stays when the migrations run in another environment.
+- **A database without a mark**, such as one that Loco 1.x made, counts as one of production when it has tables and `LOCO_ENV` (or `RAILS_ENV`, `NODE_ENV`) says `production` while `-e` names another environment. Otherwise it belongs to the environment you name: until the first migration in production, Loco cannot tell. Run `LOCO_ACTOR=ada cargo loco db migrate --write -e production` once to mark it.
+- **A copy of production**, restored for development, is still marked. Run `DISABLE_DATABASE_ENVIRONMENT_CHECK=1 cargo loco db migrate` on the copy once: it marks it as one of your environment. The variable turns this check off, so never set it for longer than one command.
+- **`cargo loco start`** in another environment does not apply migrations to a database of production. With `auto_migrate` it stops with an error when one is pending.
+- Not seen: a queue in Redis, a database opened with `multi_db`, and the database a script or a shell job connects to by itself.
 
 Write `--environment` before the parameters of a `task` and before the arguments of a `runner` script. After them it is refused: `cargo loco task cleanup days:30 --environment production` stops with an error and runs nothing.
 
@@ -183,7 +191,7 @@ The generated `bin/docker-entrypoint` already passes `--write` and an actor to `
 ### What writes to production without the flag
 
 - **`cargo loco start` applies pending migrations** when `database.auto_migrate` is `true`, which is what the generated `config/production.yaml` says unless you set `DB_AUTO_MIGRATE`. Set it to `false` to migrate only with `db migrate --write`. When a production start is about to apply migrations, it adds a line to the audit file with their names as `changes`; the actor is `start`, unless `LOCO_ACTOR` is set. Unlike a command, the app starts even if the line cannot be written, and logs an error.
-- **The scheduler runs its tasks with `--write`.** Adding a task to the schedule is the permission. A schedule that you name with `--config` is not the deployed one, so that needs `--write` itself. Every run has a line in the audit file, with the actor `scheduler` unless you set `LOCO_ACTOR` for the scheduler. The line of a shell job says `scheduler --name <job>`, with the shell command as `code`. A scheduled job is not run if its line cannot be written.
+- **The scheduler runs its tasks with `--write`.** Adding a task to the schedule is the permission. A scheduler that runs in another environment does not add the flag, so its tasks are refused on a database of production. A schedule that you name with `--config` is not the deployed one, so that needs `--write` itself. Every run has a line in the audit file, with the actor `scheduler` unless you set `LOCO_ACTOR` for the scheduler. The line of a shell job says `scheduler --name <job>`, with the shell command as `code`. A scheduled job is not run if its line cannot be written.
 - A command that connects to SQLite, such as `eval` or `task`, creates an empty database file if there is none. The `db` commands that need tables, such as `db status` and `db rollback`, end with an error instead.
 
 ## Reference

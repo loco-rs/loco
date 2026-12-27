@@ -23,4 +23,3 @@ async fn update(record: PostgresqlEnum, db: &Db) -> Result<PostgresqlEnum> {
 }
 
 fn main() {}
-// probe-expects: E0277

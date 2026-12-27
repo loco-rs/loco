@@ -11,8 +11,9 @@ area = "serialization"
 ruby = "test_initialize_takes_class"
 class = "ActiveRecord::Coders::YAMLColumnTest"
 kind = "def"
-status = "compile-fail"
-decision = "D255"
+status = "na(R11)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "coders__yaml_column__test_type_mismatch_on_different_classes_on_dump"

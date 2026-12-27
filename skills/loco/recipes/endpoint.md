@@ -59,8 +59,8 @@ pub async fn create(
         Ok(post) => format::render()
             .session(session.flash("notice", "Post created")?)?
             .redirect(&path(show, &post)?),
-        Err(ModelError::Validation(errors)) => format::render()
-            .session(session.flash_errors(&errors)?.flash_input(&params)?)?
+        Err(orm::Error::Validation(errors)) => format::render()
+            .session(session.flash_errors(&errors.into())?.flash_input(&params)?)?
             .redirect(&path(new, ())?),
         Err(e) => Err(e.into()),
     }
@@ -272,22 +272,31 @@ Route problems are found at boot, all of them in one error, each with its
 `file:line`: the same verb and path drawn twice, two patterns that match the
 same requests, a name taken twice, an axum 0.7 segment (`/:id`, `/*rest`), a
 constraint on a parameter the path lacks, a handler whose `Path<i64>`,
-`Path<(i64, String)>` or `Record<Post>` the path cannot fill. The fields of a
-`Path<Struct>` are not checked: a wrong one is a 500 at the first request. So is
-`path(posts::show, ..)` with the wrong number of values. A route that can never
-be reached, and a wildcard drawn before a narrower route, are logged as
-warnings. `cargo loco routes` and `cargo loco doctor` print the same report
-without booting.
+`Path<(i64, String)>` or `Record<Post>` the path cannot fill. This happens before
+`auto_migrate` touches the database. The fields of a `Path<Struct>` cannot be
+checked: with a wrong one every request answers 400. Nor can the values of
+`path(posts::show, ..)`: a wrong number of them is a 500 at the request that
+builds the link, so cover each `path(..)` with a request test.
+
+Logged as warnings: a route that is never reached, a route whose last `{param}`
+its handler does not read (name it `{_param}` if that is meant), and two routes
+that Rails would try in the other order. `cargo loco routes` and `cargo loco
+doctor` print the same report without booting.
 
 How a request finds its route:
 
 - `/x` and `/x/` are one route, drawn and requested. `/x//` is not.
-- The most specific route wins, not the first one drawn as in Rails:
-  `/posts/new` is reached after `/posts/{id}`.
+- The most specific route wins, not the first one drawn as in Rails: text over
+  `{param}` over `{*glob}`, at the first segment that differs. `/posts/new` is
+  reached after `/posts/{id}`.
+- If that path has no route for the verb, or its constraints refuse the request,
+  the next route that matches gets it, as in Rails: `post("/v/search")` does not
+  take `GET /v/search` from `get("/v/{id}")`.
 - `/files/{*rest}` next to `/files/{id}` is refused at boot. The slash at the end
   of a glob belongs to its value.
-- `Record<Post>` with an integer key reads `/posts/1-first-post` as post 1, so
-  links made with `to_param` work. `Path<i64>` does not: it answers 400.
+- `Record<Post>` with an integer key reads the number at the front, as Ruby's
+  `to_i`: `/posts/1-first-post` is post 1, so links made with `to_param` work.
+  `1_0` is post 10, and `1e3` post 1. `Path<i64>` does not: it answers 400.
 - An id that is not UTF-8 (`%FF`) answers 400.
 - `X-HTTP-Method-Override` is ignored; the `_method` form field works.
 
@@ -433,10 +442,15 @@ async fn go(Path(slug): Path<String>) -> Result<Response> {
 same body helpers:
 
 ```rust
-format::render()
-    .status(StatusCode::CREATED)
-    .header("x-request-id", &id)
-    .json(LinkView::new(&link))
+use crate::{models::link::Link, views::links::LinkView};
+
+async fn show(Path(id): Path<i64>) -> Result<Response> {
+    let link = Link::find(id).await?;
+    format::render()
+        .status(StatusCode::ACCEPTED)
+        .header("x-link-id", id.to_string())
+        .json(LinkView::new(&link))
+}
 ```
 
 Available on the builder: `.status()`, `.header()`, `.etag()`, `.cookies()`,
@@ -456,6 +470,9 @@ not add a websocket crate just to push HTML.
 ```rust
 use loco_rs::controller::turbo::{Broadcaster, TurboStream, TurboStreamRequest};
 
+use crate::{controllers::posts::PostParams, models::post::Post, views::posts::PostView};
+
+// `Post::create_from` is your own method on `impl Post`.
 #[debug_handler]
 async fn create(
     State(ctx): State<AppContext>,
@@ -578,7 +595,7 @@ your API contract says a conflict must be 400, say so explicitly — `?` will no
 
 ```rust
 let item = match Item::create_from(&params).await {
-    Err(ModelError::EntityAlreadyExists) => return bad_request("that name is taken"),
+    Err(orm::Error::UniqueViolation(_)) => return bad_request("that name is taken"),
     other => other?,
 };
 ```
@@ -791,8 +808,8 @@ is the default):
 The same shape answers a failed `#[validate(..)]` rule on a model's write,
 so input rules and model rules look alike to a client. A struct-level
 (`#[validate(schema(..))]`) failure is keyed `base`. A body that cannot be
-parsed at all is not a validation failure: it keeps axum's status and
-`{"error":"Bad Request"}`. In development the reason is in `debug.exception`.
+parsed at all is not a validation failure: it keeps axum's status, with
+`error` and no `errors`. In development the reason is in `debug.exception`.
 
 A rule without a `message` answers in Rails' words (`is too short (minimum is
 3 characters)`, `is invalid`); a custom rule without one, with its code.
@@ -807,6 +824,9 @@ An HTML handler should redirect back with the errors, not answer JSON. Take
 the extractor as a `Result` and flash the rejection (`auth` feature):
 
 ```rust
+use crate::{controllers::posts::{new, show, PostParams}, models::post::Post};
+
+// `Post::create_from` is your own method on `impl Post`.
 async fn create(
     session: Session,
     form: Result<Valid<Form<PostParams>>, Invalid>,

@@ -28,6 +28,8 @@ Verdicts, one per entry and database:
   tied          the same rows in another order, where an order was asked
   unplaced      Arel's fragment has no counterpart in loco-orm's statement
   not-captured  no test accepted a pair through the entry
+  undeclared    the pair is equal, but only with a stand-in or a changed schema that the entry does not name, or it
+                names one that is not needed. `runs_with` of the entry must be the list this script prints
 Only `same` and `same-type` prove an entry; any other verdict makes the exit status 1.
 """
 import argparse
@@ -750,7 +752,7 @@ SCHEMA = [
     ("sqlite", r"^arel__.*visit_datetime", ["UPDATE users SET created_at = created_at || ' 17:01:52'"], "the arel schema has a DATE where the test compares times"),
     ("postgres", r"^arel__.*_encloses_select", ["ALTER TABLE users ALTER COLUMN name TYPE BIGINT USING NULL"], "the test compares name with a number"),
     ("postgres", r"^arel__.*having_converts", ["ALTER TABLE users ADD COLUMN omg BOOLEAN", "ALTER TABLE users ADD COLUMN foo BOOLEAN"], "raw SQL used as a condition"),
-    (None, r"^arel__.*test_having_adds", ["ALTER TABLE users ADD COLUMN foo BIGINT"], "the stand-in groups by it"),
+    (None, r"^arel__.*test_having_adds", ["ALTER TABLE users ADD COLUMN foo BIGINT"], "the GROUP BY of the stand-in needs a column foo"),
     ("postgres", r"^arel__visitors__postgres__test_nodes_infix", ["ALTER TABLE products ADD COLUMN IF NOT EXISTS tags TEXT[]"], "the arel schema has no array"),
     ("postgres", r"test_association_enum_works_properly_with_nested_join", ["ALTER TABLE subscriptions ALTER COLUMN subscriber_id TYPE BIGINT USING NULL"], "the join compares a string with a number"),
     ("sqlite", r"test_association_enum_works_properly_with_nested_join", ["UPDATE subscriptions SET subscriber_id = (SELECT id FROM books LIMIT 1)"], "the join compares a string with a number"),
@@ -957,6 +959,16 @@ def insertable_users(db, several):
 RANK = ["unplaced", "differs", "rails-error", "loco-error", "both-error", "tied", "no-rows", "same-type", "same"]
 
 
+def runs_with(database, detail, texts):
+    """What this script changed to run the pair on `database`, as `runs_with` of the entry lists it."""
+    why = list(dict.fromkeys(detail.get("stand_ins") or []))
+    why += [detail["schema"]] if detail.get("schema") else []
+    why += [f"{t} has no column {c}" if c else f"there is no table {t}" for t, c in detail.get("added") or []]
+    if re.search(r"\bomg\s*\(", texts, re.I):
+        why.append("there is no function omg")
+    return [f"{database}: {w}" for w in why]
+
+
 def worker(todo, done, url):
     """Replays the (index, entry, database, pairs) of `todo` on databases of its own."""
     kinds, dbs = {"sqlite": Sqlite, "postgres": Postgres}, {}
@@ -1032,16 +1044,21 @@ def main():
         w.join()
     tally, bad = collections.defaultdict(collections.Counter), 0
     results.sort(key=lambda r: r[0])
+    for at, (n, e, d, verdict, note, detail) in enumerate(results):
+        if verdict in ("same", "same-type"):
+            needs = runs_with(d, detail, e["rails"] + e["loco"])
+            if needs != [w for w in e.get("runs_with", []) if w.startswith(f"{d}: ")]:
+                results[at] = (n, e, d, "undeclared", f"runs_with = {json.dumps(needs)}", detail)
     for _, e, d, verdict, note, _ in results:
         tally[d][verdict] += 1
         if verdict not in ("same", "same-type"):
             bad += 1
-            print(f"{verdict:12} {d:8} {e['file']}#{e['n']} {e['test']} {e['key']} [{e['reason']}] {note[:200]}")
+            print(f"{verdict:12} {d:8} {e['file']}#{e['n']} {e['test']} {e['key']} [{e['reason']}] {note[:400]}")
     if a.out:
         with open(a.out, "w") as h:
             for _, e, d, verdict, note, detail in results:
                 h.write(json.dumps({**e, "database": d, "verdict": verdict, "note": note, **detail}, default=str) + "\n")
-    proven = [r for r in results if r[3] in ("same", "same-type")]
+    proven = [r for r in results if r[3] in ("same", "same-type", "undeclared")]
     for key, text in (("by_condition", "proven condition by condition"), ("stand_ins", "run with a stand-in on both sides"), ("schema", "run on a changed column")):
         n = [r for r in proven if r[5].get(key)]
         print(f"{len(n)} {text}")

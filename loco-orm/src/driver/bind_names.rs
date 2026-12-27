@@ -249,19 +249,96 @@ pub fn hide_values(error: Error, sql: &str, binds: &[Bind]) -> Error {
         }
     }
     values.sort_unstable_by_key(|value| std::cmp::Reverse(value.len()));
+    let dialect = dialect_of(&error);
     let own_form = hides && quotes_in_its_own_form(&error);
-    let error = in_message(error, |message| {
+    let mut error = in_message(error, |message| {
         values.iter().fold(message, |m, value| without(&m, value))
     });
-    if !own_form {
+    if own_form {
+        let shown = super::literals::without_literals(sql, dialect);
+        error = in_message(error, |message| {
+            crate::error::without_quoted(&message, |quoted| {
+                quoted == MASK || shown.contains(quoted) || open.iter().any(|text| text == quoted)
+            })
+        });
+    }
+    if !super::literals::is_torn(sql, dialect) {
         return error;
     }
-    let shown = super::literals::without_literals(sql, dialect_of(&error));
-    in_message(error, |message| {
-        crate::error::without_quoted(&message, |quoted| {
-            quoted == MASK || shown.contains(quoted) || open.iter().any(|text| text == quoted)
-        })
-    })
+    let shown = super::literals::loggable(sql, dialect);
+    in_message(error, |message| without_pieces(&message, sql, &shown))
+}
+
+/// The words of the messages themselves: one says nothing of a value that holds it too.
+const WORDING: [&str; 34] = [
+    "a",
+    "already",
+    "ambiguous",
+    "an",
+    "at",
+    "by",
+    "clause",
+    "column",
+    "columns",
+    "does",
+    "end",
+    "error",
+    "exist",
+    "for",
+    "from",
+    "function",
+    "in",
+    "incomplete",
+    "input",
+    "invalid",
+    "is",
+    "near",
+    "no",
+    "not",
+    "of",
+    "or",
+    "quoted",
+    "relation",
+    "string",
+    "such",
+    "syntax",
+    "table",
+    "token",
+    "unterminated",
+];
+
+/// `message` without what it quotes from the part of `sql` that `shown` leaves out. The database names
+/// a piece of a torn value as a column, a table or a token, quoted or not.
+fn without_pieces(message: &str, sql: &str, shown: &str) -> String {
+    let (sql, shown) = (sql.to_lowercase(), shown.to_lowercase());
+    let mut message = message.to_owned();
+    if let (Some(open), Some(close)) = (message.find('"'), message.rfind('"'))
+        && open < close
+        && !shown.contains(&message[open + 1..close].to_lowercase())
+    {
+        message.replace_range(open + 1..close, MASK);
+    }
+    let in_word = |c: char| c.is_alphanumeric() || c == '_';
+    let has = |text: &str, word: &str| text.split(|c| !in_word(c)).any(|one| one == word);
+    let mut out = String::with_capacity(message.len());
+    for piece in message.split_inclusive(|c| !in_word(c)) {
+        let word = piece.trim_end_matches(|c| !in_word(c));
+        let low = word.to_lowercase();
+        // The server cuts a long name short.
+        let from_sql = has(&sql, &low) || (low.len() >= 8 && sql.contains(&low));
+        if from_sql
+            && !word.is_empty()
+            && !has(&shown, &low)
+            && !WORDING.contains(&low.as_str())
+            && word != "FILTERED"
+        {
+            out.push_str(MASK);
+            out.push_str(&piece[word.len()..]);
+        } else {
+            out.push_str(piece);
+        }
+    }
+    out
 }
 
 /// Whether the message is about a value, which the database writes as it reads it (`1.25e+300`, `{a,"b c"}`,
@@ -435,6 +512,34 @@ mod tests {
             .into_iter()
             .map(|name| name.as_deref().unwrap_or_default().to_owned())
             .collect()
+    }
+
+    #[test]
+    fn a_message_does_not_name_a_piece_of_a_value_with_a_quote_in_it() {
+        let sql = "SELECT nope FROM patients WHERE password = 'HEAD' OR Tail_x='\u{e9}+ ..END'z'";
+        let known = super::super::literals::without_literals(sql, Some(Dialect::Postgres));
+        for (message, shown) in [
+            (
+                "syntax error at or near \"\u{e9}+ ..END'z\"",
+                "syntax error at or near \"[FILTERED]\"",
+            ),
+            (
+                "column \"tail_x\" does not exist",
+                "column \"[FILTERED]\" does not exist",
+            ),
+            (
+                "column p.tail_x does not exist",
+                "column p.[FILTERED] does not exist",
+            ),
+            ("no such column: Tail_x", "no such column: [FILTERED]"),
+            (
+                "relation \"patients\" does not exist",
+                "relation \"patients\" does not exist",
+            ),
+            ("no such column: nope", "no such column: nope"),
+        ] {
+            assert_eq!(without_pieces(message, sql, &known), shown);
+        }
     }
 
     #[test]
