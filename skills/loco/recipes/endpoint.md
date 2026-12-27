@@ -59,8 +59,8 @@ pub async fn create(
         Ok(post) => format::render()
             .session(session.flash("notice", "Post created")?)?
             .redirect(&path(show, &post)?),
-        Err(ModelError::Validation(errors)) => format::render()
-            .session(session.flash_errors(&errors)?.flash_input(&params)?)?
+        Err(orm::Error::Validation(errors)) => format::render()
+            .session(session.flash_errors(&errors.into())?.flash_input(&params)?)?
             .redirect(&path(new, ())?),
         Err(e) => Err(e.into()),
     }
@@ -586,7 +586,7 @@ your API contract says a conflict must be 400, say so explicitly — `?` will no
 
 ```rust
 let item = match Item::create_from(&params).await {
-    Err(ModelError::EntityAlreadyExists) => return bad_request("that name is taken"),
+    Err(orm::Error::UniqueViolation(_)) => return bad_request("that name is taken"),
     other => other?,
 };
 ```

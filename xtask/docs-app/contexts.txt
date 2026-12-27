@@ -547,7 +547,7 @@ pub struct User {
     pub email_verified_at: Option<Timestamp>,
 }
 {{body user: User, name: String}}
-=== docs/extras/upgrades.md: pub async fn verified(self) -> ModelResult<Self>
+=== docs/extras/upgrades.md: pub async fn verified(self) -> orm::Result<Self>
 use chrono::Utc;
 #[model(crate = loco_rs::orm)]
 pub struct User {

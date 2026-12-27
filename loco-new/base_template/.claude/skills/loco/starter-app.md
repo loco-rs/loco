@@ -49,7 +49,9 @@ in this order, and stop asking as soon as the answers are determined:
 
 1. **What kind of app** — JSON API, server-rendered pages, React pages rendered by
    controllers (Inertia), or a React SPA over a JSON API?
-   That picks the template and pins `--assets`.
+   That picks the template and pins `--assets`. If they do not care: JSON API for
+   an app without pages, else server-rendered pages (Tera). Inertia for React pages
+   that no other client shares; the SPA when the API has other clients too.
 2. **Which database** — SQLite unless they say otherwise, or they mention
    deploying somewhere with a managed Postgres. `none` only if they explicitly
    want no persistence.

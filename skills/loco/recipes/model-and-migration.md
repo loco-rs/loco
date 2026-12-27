@@ -184,27 +184,32 @@ let post = post
     .await?;
 ```
 
-**Multi-statement invariants need a transaction.** A check-then-insert without
-one is a race, not a validation:
+**Writes that belong together go in a transaction.** All of them land, or none:
 
 ```rust
 impl Post {
-    pub async fn create_unique(title: &str, slug: &str, user_id: Id<User>) -> ModelResult<Self> {
+    pub async fn publish_with_comment(self, text: &str) -> orm::Result<Self> {
         transaction(async |_tx| {
-            if Self::find_by(Self::slug.eq(slug)).await?.is_some() {
-                return Err(ModelError::EntityAlreadyExists);
-            }
-            Ok(Self::new()
-                .set(Self::title, title)
-                .set(Self::slug, slug)
-                .set(Self::user_id, user_id)
+            let post = self
+                .change()
+                .set(Self::published_at, Some(orm::now()?))
+                .update()
+                .await?;
+            Comment::new()
+                .set(Comment::post_id, post.id)
+                .set(Comment::body, text)
                 .create()
-                .await?)
+                .await?;
+            Ok(post)
         })
         .await
     }
 }
 ```
+
+A look before an insert is not safe in a transaction either: two requests can both
+find nothing. `#[validate(uniqueness)]` gives the message, a unique index the
+guarantee; the loser of a race gets `orm::Error::UniqueViolation`, a `409`.
 
 `transaction(..)` (in the prelude) opens it on the database of the request,
 task or job that calls it. It scopes itself: every statement inside that names

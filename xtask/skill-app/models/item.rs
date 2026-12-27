@@ -10,10 +10,10 @@ pub struct Item {
 }
 
 impl Item {
-    pub async fn create_from(params: &PostParams) -> ModelResult<Self> {
-        Ok(Self::new()
+    pub async fn create_from(params: &PostParams) -> orm::Result<Self> {
+        Self::new()
             .set(Self::name, params.title.as_str())
             .create()
-            .await?)
+            .await
     }
 }

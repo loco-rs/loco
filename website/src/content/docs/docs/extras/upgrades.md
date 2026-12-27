@@ -537,8 +537,8 @@ txn.commit().await?;
 ```rust
 // after
 impl User {
-    pub async fn find_by_email(email: &str) -> ModelResult<Self> {
-        Ok(Self::find_by(Self::email.eq(email)).await.required()?)
+    pub async fn find_by_email(email: &str) -> orm::Result<Self> {
+        Self::find_by(Self::email.eq(email)).await.required()
     }
 }
 
@@ -564,8 +564,8 @@ user.into_active_model().verified(&ctx.db).await?;
 ```rust
 // after
 impl User {
-    pub async fn verified(self) -> ModelResult<Self> {
-        Ok(self.change().set(Self::email_verified_at, Some(Utc::now())).update().await?)
+    pub async fn verified(self) -> orm::Result<Self> {
+        self.change().set(Self::email_verified_at, Some(Utc::now())).update().await
     }
 }
 user.verified().await?;
@@ -575,8 +575,8 @@ user.verified().await?;
 chrono::{offset::Local, Duration};` becomes `use chrono::{Duration, Utc};`.
 
 `transaction` is in the prelude and runs on the database in scope, so a model
-method can call it too. The block may return `ModelResult`, and an error rolls it
-back. `db.begin()`, `commit()` and `rollback()` are still there, but each statement
+method can call it too. An error the block returns rolls it
+back. `ModelResult` still works; a method needs it only for an error of `ModelError`, such as `ModelError::msg(..)`. `db.begin()`, `commit()` and `rollback()` are still there, but each statement
 must then name the guard, `.update().on(&tx).await?`, or it fails.
 
 A query with a join, a sort and a sum:

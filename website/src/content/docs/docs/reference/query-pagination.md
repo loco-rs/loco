@@ -209,6 +209,8 @@ pub enum ModelError {
 pub type ModelResult<T, E = ModelError> = std::result::Result<T, E>;
 ```
 
+A model method that only calls the ORM returns `orm::Result`. Use `ModelResult` when it also has an error of `ModelError`, such as a text of your own (`ModelError::msg(..)`).
+
 `impl From<loco_orm::Error> for ModelError` files the ORM's `NotFound` under `EntityNotFound`, `UniqueViolation` under `EntityAlreadyExists` and `Validation` under `Validation`; every other ORM error becomes `Orm(..)`. So `?` on a loco-orm call inside a `ModelResult` function works and keeps the 404/409/422 mapping.
 
 `ModelError` is `#[non_exhaustive]`, like the crate-wide `Error`, so downstream matches require a wildcard arm. `Jwt` only exists when the `auth` feature is enabled.
