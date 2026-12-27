@@ -293,7 +293,7 @@ impl<'a> Scan<'a> {
                     self.hide_text(self.at, end);
                 }
                 b'"' => self.double_quoted(),
-                b'`' => {
+                b'`' if self.sqlite => {
                     let end = self.quoted(self.at + 1, b'`', false);
                     self.at = self.text_read(self.at, end, false);
                 }
@@ -341,13 +341,13 @@ impl<'a> Scan<'a> {
     fn comment(&self) -> usize {
         let mut depth = 0_usize;
         let mut at = self.at;
-        while at < self.sql.len() {
-            match (self.byte(at), self.byte(at + 1)) {
-                (Some(b'/'), Some(b'*')) if depth == 0 || !self.sqlite => {
+        while let Some(byte) = self.byte(at) {
+            match (byte, self.byte(at + 1)) {
+                (b'/', Some(b'*')) if depth == 0 || !self.sqlite => {
                     depth += 1;
                     at += 2;
                 }
-                (Some(b'*'), Some(b'/')) => {
+                (b'*', Some(b'/')) => {
                     depth -= 1;
                     at += 2;
                     if depth == 0 {
@@ -629,5 +629,93 @@ mod tests {
         let column = r#"UPDATE "p" SET "n" = "n" + 1"#;
         assert_eq!(sqlite(column), column);
         assert_eq!(pg(r#"SELECT 1 WHERE a = "b""#), r#"SELECT 1 WHERE a = "b""#);
+    }
+
+    #[test]
+    fn a_log_shows_the_literals_until_something_is_hidden() {
+        let sql = "SELECT 'x', 25";
+        assert_eq!(loggable(sql, Some(Dialect::Sqlite)), sql);
+        crate::error::TEST_MASK.set(Some(std::sync::Arc::new(|name| name == "token")));
+        for dialect in [Some(Dialect::Sqlite), Some(Dialect::Postgres), None] {
+            assert_eq!(loggable(sql, dialect), "SELECT '[FILTERED]', [FILTERED]");
+            assert_eq!(loggable("SELECT 1", dialect), "SELECT 1");
+        }
+    }
+
+    #[test]
+    fn several_plain_statements_are_known_at_once() {
+        let plain = Plain::default();
+        for sql in ["SELECT a", "SELECT b"] {
+            plain.shown(sql, Some(Dialect::Sqlite));
+        }
+        assert!(plain.holds("SELECT a", Some(Dialect::Sqlite)));
+        assert!(plain.holds("SELECT b", Some(Dialect::Sqlite)));
+    }
+
+    #[test]
+    fn a_number_ends_where_the_database_ends_it() {
+        for (sql, want) in [
+            (
+                "SELECT 12+34, 12-a",
+                "SELECT [FILTERED]+[FILTERED], [FILTERED]-a",
+            ),
+            ("SELECT 12e+34, 12E-34", "SELECT [FILTERED], [FILTERED]"),
+            ("SELECT 0x1e+56", "SELECT [FILTERED]+[FILTERED]"),
+            ("SELECT 12e+a", "SELECT [FILTERED]+a"),
+            (
+                "SELECT 80 / 25, 'x'",
+                "SELECT [FILTERED] / [FILTERED], '[FILTERED]'",
+            ),
+        ] {
+            assert_eq!(pg(sql), want);
+            assert_eq!(sqlite(sql), want);
+        }
+    }
+
+    #[test]
+    fn each_database_has_quotes_and_comments_of_its_own() {
+        assert_eq!(sqlite("SELECT `it's`, 'x'"), "SELECT `it's`, '[FILTERED]'");
+        assert_eq!(sqlite("SELECT `a``'`, 'x'"), "SELECT `a``'`, '[FILTERED]'");
+        assert_eq!(pg("SELECT a ` 'x', b"), "SELECT a ` '[FILTERED]', b");
+        assert_eq!(
+            sqlite("SELECT [25], [it's], 'x'"),
+            "SELECT [25], [it's], '[FILTERED]'"
+        );
+        assert_eq!(
+            pg("SELECT a[25], 'x'"),
+            "SELECT a[[FILTERED]], '[FILTERED]'"
+        );
+        assert_eq!(
+            sqlite("SELECT :12, @34, $56, ?78"),
+            "SELECT :12, @34, $56, ?78"
+        );
+        assert_eq!(
+            sqlite("SELECT /* a /* b */ 'x'"),
+            "SELECT /* a /* b */ '[FILTERED]'"
+        );
+        assert_eq!(pg("SELECT /* 'a"), "SELECT /* 'a");
+        assert_eq!(
+            pg(r"SELECT X'a\', 'b'"),
+            "SELECT '[FILTERED]', '[FILTERED]'"
+        );
+        assert_eq!(
+            sqlite(r"SELECT E'a\', 'b'"),
+            "SELECT '[FILTERED]', '[FILTERED]'"
+        );
+        assert_eq!(pg("SELECT b&'x'"), "SELECT b&'[FILTERED]'");
+        assert_eq!(
+            sqlite(r#"SELECT 1, ("b") FROM t"#),
+            r#"SELECT 1, ("b") FROM t"#
+        );
+    }
+
+    #[test]
+    fn a_dollar_quote_ends_at_its_own_mark() {
+        assert_eq!(pg("SELECT $$x$$, b"), "SELECT '[FILTERED]', b");
+        assert_eq!(pg("SELECT $$$$, b"), "SELECT '[FILTERED]', b");
+        assert_eq!(pg("SELECT $ab$ $a$ $$ $ab$, b"), "SELECT '[FILTERED]', b");
+        // A bind, and a quote that is not closed.
+        assert_eq!(pg("SELECT $1$ab$, b"), "SELECT $1'[FILTERED]'");
+        assert_eq!(sqlite("SELECT $a$, b, $a$"), "SELECT $a$, b, $a$");
     }
 }

@@ -19,7 +19,8 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
-use crate::error::{Error, Result, TimeoutSource};
+use crate::error::{Dialect, Error, Result, TimeoutSource};
+use crate::render::lex::{Kind, Lexer};
 
 /// One writer's turn, over when this is dropped.
 ///
@@ -221,19 +222,17 @@ fn is(word: &str, any: &[&str]) -> bool {
 
 /// Whether the statement after the common table expressions of a `WITH` writes.
 fn with_writes(sql: &str) -> bool {
-    let (mut depth, mut quote) = (0_usize, None);
+    let mut depth = 0_usize;
     let mut outside = String::new();
-    for c in sql.chars() {
-        match (quote, c) {
-            (Some(q), _) if c == q => quote = None,
-            (Some(_), _) => {}
-            (None, '\'' | '"' | '`') => quote = Some(c),
-            (None, '(') => {
+    for (kind, piece) in Lexer::new(sql, Dialect::Sqlite) {
+        match (kind, piece) {
+            (Kind::Comment | Kind::Text | Kind::Name, _) => outside.push(' '),
+            (_, "(") => {
                 depth += 1;
                 outside.push(' ');
             }
-            (None, ')') => depth = depth.saturating_sub(1),
-            _ if depth == 0 => outside.push(c),
+            (_, ")") => depth = depth.saturating_sub(1),
+            _ if depth == 0 => outside.push_str(piece),
             _ => {}
         }
     }

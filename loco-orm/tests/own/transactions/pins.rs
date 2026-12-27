@@ -128,6 +128,36 @@ async fn a_named_savepoint_needs_a_pinned_handle() {
     }
 }
 
+/// A name that is a keyword is still a name.
+#[tokio::test]
+async fn a_savepoint_may_be_named_by_a_keyword() {
+    for db in dbs("own_tx_pin_keyword").await {
+        for name in ["order", "user", "select", "TO", "savepoint"] {
+            let tx = db.begin().await.unwrap();
+            let kept = tx.savepoint(name).await.unwrap();
+            raw::execute("INSERT INTO rows_of (title) VALUES ('a')")
+                .run()
+                .on(&kept)
+                .await
+                .unwrap();
+            kept.release().await.unwrap();
+            let undone = tx.savepoint(name).await.unwrap();
+            raw::execute("DELETE FROM rows_of")
+                .run()
+                .on(&undone)
+                .await
+                .unwrap();
+            undone.rollback_to().await.unwrap();
+            undone.release().await.unwrap();
+            drop(tx.savepoint(name).await.unwrap());
+            let rows = raw::query::<(i64,)>("SELECT count(*) FROM rows_of");
+            assert_eq!(rows.one().on(&tx).await.unwrap(), (1,), "{name}");
+            tx.rollback().await.unwrap();
+        }
+        db.close().await;
+    }
+}
+
 /// Only a protected session refuses anything, and its database refuses what the guard lets pass.
 #[tokio::test]
 async fn a_read_only_session_cannot_write() {

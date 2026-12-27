@@ -331,6 +331,9 @@ mod tests {
 
     use super::*;
 
+    /// The random boundary between the parts of a mail, where it is named and where it stands.
+    const BOUNDARY: &str = r#"(boundary=\\"|--)[0-9A-Za-z_-]{40}"#;
+
     #[test]
     fn smtp_builds_for_each_tls_mode() {
         use crate::config::{MailerTls, SmtpMailer};
@@ -432,7 +435,7 @@ mod tests {
         assert!(sender.mail(&data).await.is_ok());
 
         with_settings!({filters => vec![
-            (r"[0-9A-Za-z]+{40}", "IDENTIFIER"),
+            (BOUNDARY, "${1}IDENTIFIER"),
             (r"\w+, \d{1,2} \w+ \d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}", "DATE")
         ]}, {
             assert_debug_snapshot!(stub.messages());
@@ -474,7 +477,7 @@ mod tests {
         assert!(sender.mail(&data).await.is_ok());
 
         with_settings!({filters => vec![
-            (r"[0-9A-Za-z]+{40}", "IDENTIFIER"),
+            (BOUNDARY, "${1}IDENTIFIER"),
             (r"\w+, \d{1,2} \w+ \d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}", "DATE")
         ]}, {
             assert_debug_snapshot!(stub.messages());
@@ -500,7 +503,7 @@ mod tests {
         };
         assert!(sender.mail_multi(&data).await.is_ok());
         with_settings!({filters => vec![
-            (r"[0-9A-Za-z]+{40}", "IDENTIFIER"),
+            (BOUNDARY, "${1}IDENTIFIER"),
             (r"\w+, \d{1,2} \w+ \d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}", "DATE")
         ]}, {
             assert_debug_snapshot!(stub.messages());
@@ -527,7 +530,7 @@ mod tests {
         };
         assert!(sender.mail_multi(&data).await.is_ok());
         with_settings!({filters => vec![
-            (r"[0-9A-Za-z]+{40}", "IDENTIFIER"),
+            (BOUNDARY, "${1}IDENTIFIER"),
             (r"\w+, \d{1,2} \w+ \d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}", "DATE")
         ]}, {
             assert_debug_snapshot!(stub.messages());
@@ -554,7 +557,7 @@ mod tests {
         };
         assert!(sender.mail_multi(&data).await.is_ok());
         with_settings!({filters => vec![
-            (r"[0-9A-Za-z]+{40}", "IDENTIFIER"),
+            (BOUNDARY, "${1}IDENTIFIER"),
             (r"\w+, \d{1,2} \w+ \d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}", "DATE")
         ]}, {
             assert_debug_snapshot!(stub.messages());

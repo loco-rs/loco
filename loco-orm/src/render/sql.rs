@@ -13,6 +13,7 @@ use crate::types::{Bind, Element, LogicalType};
 /// ([`SqlBuf`]) and the binds-only cache-hit path ([`BindsOnly`]).
 pub trait Sink {
     const WRITES_SQL: bool;
+    const DIALECT: Dialect;
     /// Keywords and punctuation, verbatim.
     fn push(&mut self, s: &str);
     fn push_char(&mut self, c: char);
@@ -208,6 +209,7 @@ impl<D: SqlDialect> SqlBuf<D> {
 
 impl<D: SqlDialect> Sink for SqlBuf<D> {
     const WRITES_SQL: bool = true;
+    const DIALECT: Dialect = D::DIALECT;
     fn arith_inline(&self) -> bool {
         self.arith
     }
@@ -260,7 +262,9 @@ impl<D: SqlDialect> SqlBuf<D> {
         if self.literals
             && let Some(literal) = exact_literal(&bind, D::DIALECT, cast.is_some())
         {
-            push_cast(&mut self.sql, cast, |sql| sql.push_str(&literal));
+            push_cast(&mut self.sql, cast, |sql| {
+                super::lex::push_literal(sql, &literal);
+            });
             return;
         }
         if self.repeats.again
@@ -440,6 +444,7 @@ impl<D: SqlDialect> Inline<D> {
 
 impl<D: SqlDialect> Sink for Inline<D> {
     const WRITES_SQL: bool = true;
+    const DIALECT: Dialect = D::DIALECT;
     fn push(&mut self, s: &str) {
         self.sql.push_str(s);
     }
@@ -455,7 +460,7 @@ impl<D: SqlDialect> Sink for Inline<D> {
                     return Ok(());
                 }
                 Bind::Decimal(v) => {
-                    self.sql.push_str(&v.normalize().to_string());
+                    super::lex::push_literal(&mut self.sql, &v.normalize().to_string());
                     return Ok(());
                 }
                 Bind::Timestamp(v) if v.timestamp_subsec_micros() == 0 => {
@@ -465,7 +470,7 @@ impl<D: SqlDialect> Sink for Inline<D> {
                 _ => {}
             }
         }
-        self.sql.push_str(&super::ddl::literal(&bind, D::DIALECT)?);
+        super::lex::push_literal(&mut self.sql, &super::ddl::literal(&bind, D::DIALECT)?);
         Ok(())
     }
     fn bind_u64_deferred(&mut self, n: u64) -> Result<()> {
@@ -486,6 +491,7 @@ pub struct BindsOnly(pub Vec<Bind>);
 #[cfg(test)]
 impl Sink for BindsOnly {
     const WRITES_SQL: bool = false;
+    const DIALECT: Dialect = Dialect::Postgres;
     fn push(&mut self, _: &str) {}
     fn push_char(&mut self, _: char) {}
     fn bind(&mut self, b: &Bind) -> Result<()> {

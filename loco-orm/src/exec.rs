@@ -5175,17 +5175,12 @@ enum Undo {
     Restart,
 }
 
-/// Drop the comments and blanks a statement starts with (`-- note`, `/* hint */`).
-fn without_leading_comments(mut sql: &str) -> &str {
-    loop {
-        sql = sql.trim_start();
-        if let Some(rest) = sql.strip_prefix("--") {
-            sql = rest.split_once('\n').map_or("", |(_, tail)| tail);
-        } else if let Some(rest) = sql.strip_prefix("/*") {
-            sql = rest.split_once("*/").map_or("", |(_, tail)| tail);
-        } else {
-            return sql;
-        }
+/// A savepoint's name as SQL: one that is a keyword (`order`) is quoted.
+fn savepoint_sql(name: &str) -> std::borrow::Cow<'_, str> {
+    if name.starts_with("loco_sp_") {
+        name.into()
+    } else {
+        crate::render::quote::bare_column(name).into()
     }
 }
 
@@ -5207,14 +5202,19 @@ pub(crate) fn writes(sql: &str) -> bool {
             .iter()
             .any(|k| word.eq_ignore_ascii_case(k))
     };
-    let mut words = without_leading_comments(sql)
-        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-        .filter(|w| !w.is_empty());
-    match words.next() {
-        Some(first) if first.eq_ignore_ascii_case("WITH") => words.any(is_write),
-        Some(first) => is_write(first),
-        None => false,
-    }
+    // The databases do not agree where a comment in a comment ends.
+    [Dialect::Postgres, Dialect::Sqlite]
+        .into_iter()
+        .any(|dialect| {
+            let mut words = crate::render::lex::after_comments(sql, dialect)
+                .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .filter(|w| !w.is_empty());
+            match words.next() {
+                Some(first) if first.eq_ignore_ascii_case("WITH") => words.any(is_write),
+                Some(first) => is_write(first),
+                None => false,
+            }
+        })
 }
 
 #[cfg(test)]
@@ -5688,8 +5688,7 @@ impl TxCore {
             .await
     }
 
-    /// A savepoint under a name the caller chose. The name is a plain identifier, so it
-    /// is written without quoting, and it stays out of the `loco_sp_` names the blocks use.
+    /// A savepoint under a name the caller chose. The name is a plain identifier, and it stays out of the `loco_sp_` names the blocks use.
     async fn begin_named(
         self: &Arc<Self>,
         name: &'static str,
@@ -5738,7 +5737,11 @@ impl TxCore {
             let Some(name) = next else {
                 return Ok(());
             };
-            Box::pin(self.traced_execute(tx, self.control(format!("SAVEPOINT {name}")))).await?;
+            Box::pin(self.traced_execute(
+                tx,
+                self.control(format!("SAVEPOINT {}", savepoint_sql(&name))),
+            ))
+            .await?;
             if let Some(block) = lock(&self.blocks).stack.iter_mut().find(|b| b.name == name) {
                 block.sent = true;
             }
@@ -5853,7 +5856,10 @@ impl TxCore {
         match self.undo_plan(name, tx.is_pending()) {
             Undo::Nothing => Ok(()),
             Undo::To(sp) => self
-                .traced_execute(&mut tx, self.control(format!("ROLLBACK TO SAVEPOINT {sp}")))
+                .traced_execute(
+                    &mut tx,
+                    self.control(format!("ROLLBACK TO SAVEPOINT {}", savepoint_sql(&sp))),
+                )
                 .await
                 .map(|_| ()),
             Undo::Restart => {
@@ -6764,7 +6770,7 @@ impl Savepoint<'_> {
             .rfind(|b| b.name == self.name)
             .is_some_and(|b| b.sent && !b.restart);
         if sent {
-            let sql = format!("RELEASE SAVEPOINT {}", self.name);
+            let sql = format!("RELEASE SAVEPOINT {}", savepoint_sql(&self.name));
             self.releasing = true;
             once(self.core.execute_from(plain(sql), true)).await?;
         }
@@ -6906,7 +6912,8 @@ impl Drop for Savepoint<'_> {
             match self.core.undo_plan(&self.name, pending) {
                 Undo::Nothing => {}
                 Undo::To(sp) => {
-                    lock(&self.core.pending).push(format!("ROLLBACK TO SAVEPOINT {sp}"));
+                    lock(&self.core.pending)
+                        .push(format!("ROLLBACK TO SAVEPOINT {}", savepoint_sql(&sp)));
                 }
                 Undo::Restart => {
                     let mut queue = lock(&self.core.pending);

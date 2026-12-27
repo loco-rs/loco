@@ -10,6 +10,7 @@ use super::bind_names::hide_values;
 use super::sqlite_decimal;
 use crate::ast::Statement;
 use crate::error::{hides_values_of, Dialect, Error, Result, Violation, MASK};
+use crate::render::lex::{self, Kind, Lexer};
 use crate::types::Bind;
 
 /// Refuse `statement` when it stores a value that would not read back. A value that is only
@@ -540,117 +541,50 @@ enum Token<'a> {
 
 /// The tokens of a statement; strings and comments are skipped.
 struct Tokens<'a> {
-    sql: &'a str,
-    at: usize,
+    pieces: Lexer<'a>,
     depth: usize,
-    /// Plain `?` marks seen so far.
-    marks: usize,
 }
 
 impl<'a> Tokens<'a> {
-    const fn new(sql: &'a str) -> Self {
+    fn new(sql: &'a str) -> Self {
         Self {
-            sql,
-            at: 0,
+            pieces: Lexer::of_either(sql),
             depth: 0,
-            marks: 0,
         }
     }
 
     /// Whether a `.` comes next: the name just read was a schema.
     fn dotted(&self) -> bool {
-        self.sql.as_bytes().get(self.at) == Some(&b'.')
-    }
-
-    fn take_while(&mut self, keep: impl Fn(u8) -> bool) -> &'a str {
-        let from = self.at;
-        let bytes = self.sql.as_bytes();
-        while bytes.get(self.at).is_some_and(|b| keep(*b)) {
-            self.at += 1;
-        }
-        self.sql.get(from..self.at).unwrap_or_default()
-    }
-
-    /// The text up to the closing `quote`, which is doubled inside; `at` is past the opening one.
-    fn quoted(&mut self, quote: u8) -> String {
-        let bytes = self.sql.as_bytes();
-        let from = self.at;
-        loop {
-            match bytes.get(self.at) {
-                None => break,
-                Some(b) if *b == quote => {
-                    if bytes.get(self.at + 1) != Some(&quote) {
-                        break;
-                    }
-                    self.at += 2;
-                }
-                Some(_) => self.at += 1,
-            }
-        }
-        let text = self.sql.get(from..self.at).unwrap_or_default();
-        self.at += 1;
-        let one = char::from(quote).to_string();
-        text.replace(&one.repeat(2), &one)
+        self.pieces.rest().starts_with('.')
     }
 
     fn next(&mut self) -> Option<Token<'a>> {
-        let bytes = self.sql.as_bytes();
         loop {
-            let byte = *bytes.get(self.at)?;
-            let next = bytes.get(self.at + 1).copied();
-            match byte {
-                b if b.is_ascii_whitespace() => self.at += 1,
-                b'-' if next == Some(b'-') => {
-                    self.take_while(|b| b != b'\n');
-                }
-                b'/' if next == Some(b'*') => {
-                    let rest = self.sql.get(self.at..).unwrap_or_default();
-                    self.at += rest.find("*/").map_or(rest.len(), |end| end + 2);
-                }
-                b'\'' => {
-                    self.at += 1;
-                    self.quoted(b'\'');
-                    return Some(Token::Other);
-                }
-                b'"' | b'`' => {
-                    self.at += 1;
-                    return Some(Token::Name(self.quoted(byte)));
-                }
-                b'$' | b'?' => {
-                    self.at += 1;
-                    let number = self.take_while(|b| b.is_ascii_digit());
-                    if let Ok(n) = number.parse::<usize>() {
-                        self.marks = self.marks.max(n);
-                        return Some(Token::Bind(n.saturating_sub(1)));
+            let (kind, piece) = self.pieces.next()?;
+            return Some(match kind {
+                Kind::Comment => continue,
+                Kind::Other if piece.trim_ascii().is_empty() => continue,
+                Kind::Name => Token::Name(lex::unquoted(piece)),
+                Kind::Word => Token::Word(piece),
+                Kind::Bind(n) => match n.checked_sub(1) {
+                    Some(at) if u16::try_from(at).is_ok() => Token::Bind(at),
+                    _ => Token::Other,
+                },
+                Kind::Text | Kind::Named => Token::Other,
+                Kind::Other => match piece {
+                    "(" => {
+                        self.depth += 1;
+                        Token::Open
                     }
-                    if byte == b'$' {
-                        return Some(Token::Other);
+                    ")" => {
+                        self.depth = self.depth.saturating_sub(1);
+                        Token::Close
                     }
-                    self.marks += 1;
-                    return Some(Token::Bind(self.marks - 1));
-                }
-                b if b.is_ascii_alphabetic() || b == b'_' || b >= 0x80 => {
-                    let word =
-                        self.take_while(|b| b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80);
-                    return Some(Token::Word(word));
-                }
-                _ => {
-                    self.at += 1;
-                    return Some(match byte {
-                        b'(' => {
-                            self.depth += 1;
-                            Token::Open
-                        }
-                        b')' => {
-                            self.depth = self.depth.saturating_sub(1);
-                            Token::Close
-                        }
-                        b',' => Token::Comma,
-                        b'=' => Token::Equals,
-                        _ => Token::Other,
-                    });
-                }
-            }
+                    "," => Token::Comma,
+                    "=" => Token::Equals,
+                    _ => Token::Other,
+                },
+            });
         }
     }
 }

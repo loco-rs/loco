@@ -206,7 +206,17 @@ pub(crate) fn without_secrets(text: &str) -> Option<String> {
     mask.and_then(|mask| mask(text))
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The mask of one test, in place of the one the process has.
+    pub(crate) static TEST_MASK: std::cell::RefCell<Option<ValueMask>> = const { std::cell::RefCell::new(None) };
+}
+
 fn value_mask() -> Option<ValueMask> {
+    #[cfg(test)]
+    if let Some(mask) = TEST_MASK.with_borrow(Clone::clone) {
+        return Some(mask);
+    }
     VALUE_MASK
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner)

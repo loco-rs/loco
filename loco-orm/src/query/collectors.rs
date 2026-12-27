@@ -5,6 +5,8 @@
 //! Rails' `SQLString`, `Bind`, `Composite` and `SubstituteBinds` give a caller of the visitor: one
 //! collector per kind of output, and a `retryable` flag a composite hands to each of its parts.
 
+use crate::render::lex::{push_literal, Kind, Lexer};
+
 /// Rails `Collectors::SQLString`: the statement text.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SqlString {
@@ -85,46 +87,20 @@ impl<A, B> Composite<A, B> {
     }
 }
 
-/// Rails `Collectors::SubstituteBinds`: the statement text with each placeholder (`?` or `$n`,
-/// outside quotes) replaced by what `quote` makes of its value. Rails delegates the quoting to the
-/// caller's quoter; so does this.
+/// Rails `Collectors::SubstituteBinds`: the statement text with each placeholder (`?`, or `$n` in a statement
+/// that has one; outside strings, quoted names and comments) replaced by what `quote` makes of its value. Rails
+/// delegates the quoting to the caller's quoter; so does this.
 #[must_use]
 pub fn substitute_binds<V>(sql: &str, binds: &[V], quote: impl Fn(&V) -> String) -> String {
     let mut out = String::with_capacity(sql.len());
-    let mut next = 0;
-    let mut chars = sql.chars().peekable();
-    let mut quoted: Option<char> = None;
-    while let Some(c) = chars.next() {
-        if let Some(q) = quoted {
-            out.push(c);
-            if c == q {
-                quoted = None;
-            }
-            continue;
-        }
-        match c {
-            '\'' | '"' => {
-                quoted = Some(c);
-                out.push(c);
-            }
-            '?' => {
-                if let Some(v) = binds.get(next) {
-                    out.push_str(&quote(v));
-                }
-                next += 1;
-            }
-            '$' if chars.peek().is_some_and(char::is_ascii_digit) => {
-                let mut n = String::new();
-                while let Some(d) = chars.peek().copied().filter(char::is_ascii_digit) {
-                    n.push(d);
-                    chars.next();
-                }
-                let index = n.parse::<usize>().unwrap_or(1).saturating_sub(1);
-                if let Some(v) = binds.get(index) {
-                    out.push_str(&quote(v));
+    for (kind, piece) in Lexer::of_either(sql) {
+        match kind {
+            Kind::Bind(n) => {
+                if let Some(v) = binds.get(n.wrapping_sub(1)) {
+                    push_literal(&mut out, &quote(v));
                 }
             }
-            _ => out.push(c),
+            _ => out.push_str(piece),
         }
     }
     out

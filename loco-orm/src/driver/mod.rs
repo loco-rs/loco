@@ -1734,6 +1734,10 @@ pub fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error 
                 sqlx::error::ErrorKind::ForeignKeyViolation => {
                     Error::ForeignKeyViolation(violation)
                 }
+                // `restrict_violation`: PostgreSQL 18's answer where `ON DELETE RESTRICT` stops a statement.
+                _ if dialect == Dialect::Postgres && code.as_deref() == Some("23001") => {
+                    Error::ForeignKeyViolation(violation)
+                }
                 sqlx::error::ErrorKind::NotNullViolation => Error::NotNullViolation(violation),
                 // The range and length checks `migrate` puts on SQLite columns.
                 sqlx::error::ErrorKind::CheckViolation

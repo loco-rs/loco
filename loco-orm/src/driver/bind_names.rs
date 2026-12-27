@@ -5,6 +5,7 @@ use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use crate::error::fx::FxHashMap;
 use crate::error::{hidden_list, hides_values_of, hiding_is_on, Dialect, Error, MASK};
+use crate::render::lex::{self, Kind, Lexer};
 use crate::types::{Bind, Value};
 
 /// The column of a bind (`None` where the SQL does not say) and whether its values are hidden.
@@ -88,83 +89,32 @@ impl Kept {
 enum Tok {
     Ident(Arc<str>),
     Word(String),
-    /// A bind, and its number when the SQL writes one (`$2`, `?2`).
-    Placeholder(Option<usize>),
+    /// A bind and its number, from 1.
+    Placeholder(usize),
     Open,
     Close,
     Comma,
     Other,
 }
 
-/// A quoted name starting at `i` (the quote is `chars[i]`): the identifier and where the scan goes on.
-fn quoted_ident(chars: &[char], i: usize) -> (Tok, usize) {
-    let quote = chars[i];
-    let mut j = i + 1;
-    let mut name = String::new();
-    while j < chars.len() && chars[j] != quote {
-        name.push(chars[j]);
-        j += 1;
-    }
-    (Tok::Ident(name.into()), j + 1)
-}
-
-/// A string literal starting at `i`: where the scan goes on after its closing quote.
-const fn skip_string(chars: &[char], i: usize) -> usize {
-    let mut j = i + 1;
-    while j < chars.len() && chars[j] != '\'' {
-        j += 1;
-    }
-    j + 1
-}
-
-/// A placeholder starting at `i` (`$1`, `?`, `?1`) and where the scan goes on after its digits.
-fn placeholder(chars: &[char], i: usize) -> (Tok, usize) {
-    let mut j = i + 1;
-    while chars.get(j).is_some_and(char::is_ascii_digit) {
-        j += 1;
-    }
-    let number = (j > i + 1)
-        .then(|| {
-            chars[i + 1..j].iter().try_fold(0_usize, |n, digit| {
-                n.checked_mul(10)?.checked_add(digit.to_digit(10)? as usize)
+fn tokenize(sql: &str) -> Vec<Tok> {
+    Lexer::of_either(sql)
+        .filter_map(|(kind, piece)| {
+            Some(match kind {
+                Kind::Comment => return None,
+                Kind::Name => Tok::Ident(lex::unquoted(piece).into()),
+                Kind::Word => Tok::Word(piece.to_ascii_uppercase()),
+                Kind::Bind(n) => Tok::Placeholder(n),
+                Kind::Text | Kind::Named => Tok::Other,
+                Kind::Other => match piece {
+                    "(" => Tok::Open,
+                    ")" => Tok::Close,
+                    "," => Tok::Comma,
+                    _ => Tok::Other,
+                },
             })
         })
-        .flatten();
-    (Tok::Placeholder(number), j)
-}
-
-/// A word starting at `i`, upper-cased, and where the scan goes on.
-fn word(chars: &[char], i: usize) -> (Tok, usize) {
-    let mut j = i;
-    let mut w = String::new();
-    while j < chars.len() && (chars[j].is_alphanumeric() || chars[j] == '_') {
-        w.push(chars[j]);
-        j += 1;
-    }
-    (Tok::Word(w.to_ascii_uppercase()), j)
-}
-
-fn tokenize(sql: &str) -> Vec<Tok> {
-    let chars: Vec<char> = sql.chars().collect();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        let (tok, next) = match c {
-            '"' | '`' => quoted_ident(&chars, i),
-            '\'' => (Tok::Other, skip_string(&chars, i)),
-            '?' => placeholder(&chars, i),
-            '$' if chars.get(i + 1).is_some_and(char::is_ascii_digit) => placeholder(&chars, i),
-            '(' => (Tok::Open, i + 1),
-            ')' => (Tok::Close, i + 1),
-            ',' => (Tok::Comma, i + 1),
-            c if c.is_alphanumeric() || c == '_' => word(&chars, i),
-            _ => (Tok::Other, i + 1),
-        };
-        out.push(tok);
-        i = next;
-    }
-    out
+        .collect()
 }
 
 /// The column each bind belongs to, in bind order: `"col" = ?`, `"col" IN (?, ?)`,
@@ -173,22 +123,35 @@ fn tokenize(sql: &str) -> Vec<Tok> {
 pub fn bind_names(sql: &str) -> Vec<Option<Arc<str>>> {
     let toks = tokenize(sql);
     let (values_at, insert_cols) = insert_columns(&toks);
-    // PostgreSQL numbers every bind; a bare `?` beside them is its jsonb operator.
-    let numbered = toks.iter().any(|t| matches!(t, Tok::Placeholder(Some(_))));
     let mut names: Vec<Option<Arc<str>>> = Vec::new();
-    let mut in_values = 0usize;
+    // Within `VALUES (..), (..)`: how deep in parentheses, and at which value of the row.
+    let mut row = None;
     for (i, t) in toks.iter().enumerate() {
+        if values_at == Some(i) {
+            row = Some((0_usize, 0_usize));
+            continue;
+        }
+        if let Some((depth, at)) = &mut row {
+            match t {
+                Tok::Open => {
+                    *depth += 1;
+                    if *depth == 1 {
+                        *at = 0;
+                    }
+                }
+                Tok::Close => *depth = depth.saturating_sub(1),
+                Tok::Comma if *depth == 1 => *at += 1,
+                // `ON CONFLICT ..` or `RETURNING ..`
+                Tok::Word(_) if *depth == 0 => row = None,
+                _ => {}
+            }
+        }
         let Tok::Placeholder(number) = t else {
             continue;
         };
-        let at = match number {
-            Some(number) => number.saturating_sub(1),
-            None if numbered => continue,
-            None => names.len(),
-        };
-        let name = if values_at.is_some_and(|v| i > v) && !insert_cols.is_empty() {
-            in_values += 1;
-            Some(insert_cols[(in_values - 1) % insert_cols.len()].clone())
+        let at = number.saturating_sub(1);
+        let name = if let Some((_, at)) = row.filter(|_| !insert_cols.is_empty()) {
+            insert_cols.get(at).cloned()
         } else {
             column_before(&toks[..i])
         };
@@ -217,14 +180,12 @@ fn insert_columns(toks: &[Tok]) -> (Option<usize>, Vec<Arc<str>>) {
         .iter()
         .position(|t| matches!(t, Tok::Word(w) if w == "VALUES"));
     if let Some(v) = values_at {
-        let mut in_list = false;
-        for t in &toks[..v] {
+        let list = toks[..v].iter().skip_while(|t| **t != Tok::Open);
+        for t in list.take_while(|t| **t != Tok::Close) {
             match t {
-                Tok::Open => in_list = true,
-                Tok::Close => in_list = false,
-                Tok::Ident(n) if in_list => insert_cols.push(n.clone()),
+                Tok::Ident(n) => insert_cols.push(n.clone()),
                 // A bare column of raw SQL.
-                Tok::Word(w) if in_list => insert_cols.push(w.to_ascii_lowercase().into()),
+                Tok::Word(w) => insert_cols.push(w.to_ascii_lowercase().into()),
                 _ => {}
             }
         }
@@ -272,24 +233,35 @@ fn column_before(before: &[Tok]) -> Option<Arc<str>> {
 /// "..."` quotes the value it was given. A bind whose column the SQL does not say counts as
 /// filtered, as in the log, and so does a literal of the SQL. Runs only for a statement that failed.
 pub fn hide_values(error: Error, sql: &str, binds: &[Bind]) -> Error {
-    if !hiding_is_on() || !quotes_a_value(&error) {
+    if !hiding_is_on() || message_of(&error).is_none() {
         return error;
     }
     let names = bind_names(sql);
     let mut values = super::literals::values(sql, dialect_of(&error));
+    let mut hides = !values.is_empty();
+    let mut open = Vec::new();
     for (i, bind) in binds.iter().enumerate() {
         let name = names.get(i).and_then(Option::as_deref);
-        if name.is_none_or(hides_values_of)
-            && let Some(value) = bind.to_value()
-        {
-            texts_of(&value, &mut values);
+        let hidden = name.is_none_or(hides_values_of);
+        if let Some(value) = bind.to_value() {
+            hides |= hidden && !matches!(value, Value::Null);
+            texts_of(&value, if hidden { &mut values } else { &mut open });
         }
     }
     values.sort_unstable_by_key(|value| std::cmp::Reverse(value.len()));
     let dialect = dialect_of(&error);
-    let error = in_message(error, |message| {
+    let own_form = hides && quotes_in_its_own_form(&error);
+    let mut error = in_message(error, |message| {
         values.iter().fold(message, |m, value| without(&m, value))
     });
+    if own_form {
+        let shown = super::literals::without_literals(sql, dialect);
+        error = in_message(error, |message| {
+            crate::error::without_quoted(&message, |quoted| {
+                quoted == MASK || shown.contains(quoted) || open.iter().any(|text| text == quoted)
+            })
+        });
+    }
     if !super::literals::is_torn(sql, dialect) {
         return error;
     }
@@ -369,6 +341,19 @@ fn without_pieces(message: &str, sql: &str, shown: &str) -> String {
     out
 }
 
+/// Whether the message is about a value, which the database writes as it reads it (`1.25e+300`, `{a,"b c"}`,
+/// `07:08:09.5`) and not as it was sent. The message of a violation quotes names, and a constraint's is worth keeping.
+fn quotes_in_its_own_form(error: &Error) -> bool {
+    match error {
+        // Class 22 of PostgreSQL, "data exception"; SQLite has one code for everything but a violation.
+        Error::Database(e) => {
+            e.dialect == Dialect::Sqlite || e.code.as_deref().is_some_and(|c| c.starts_with("22"))
+        }
+        Error::ValueOutOfRange { .. } | Error::ValueTooLong { .. } => true,
+        _ => false,
+    }
+}
+
 /// [`hide_values`] for one refused value of `column`.
 pub fn hide_value(error: Error, column: &str, bind: &Bind) -> Error {
     if !hides_values_of(column) {
@@ -386,7 +371,7 @@ pub fn hide_value(error: Error, column: &str, bind: &Bind) -> Error {
 /// [`hide_values`] for a driver that keeps no values: when a bind belongs to a filtered column,
 /// whatever the message quotes that is not part of the SQL itself.
 pub fn hide_quoted(error: Error, sql: &str) -> Error {
-    if !hiding_is_on() || !quotes_a_value(&error) {
+    if !hiding_is_on() || message_of(&error).is_none() {
         return error;
     }
     let error = hide_values(error, sql, &[]);
@@ -404,10 +389,6 @@ const fn dialect_of(error: &Error) -> Option<Dialect> {
         Error::Database(e) | Error::PreparedStatementCacheExpired(e) => Some(e.dialect),
         _ => None,
     }
-}
-
-const fn quotes_a_value(error: &Error) -> bool {
-    message_of(error).is_some()
 }
 
 const fn message_of(error: &Error) -> Option<&String> {
@@ -578,6 +559,20 @@ mod tests {
     }
 
     #[test]
+    fn a_comment_or_a_string_holds_no_bind_and_no_name() {
+        for sql in [
+            r#"/* a? "b" it's $1 */ SELECT 1 WHERE "title" = ? AND "password" = ?"#,
+            "SELECT 1 WHERE \"title\" = ? -- isn't it?\n AND \"password\" = ?",
+            r#"SELECT 1 WHERE "title" = ? AND "a" <> 'it''s?' AND "password" = ? /* c? */"#,
+            r#"/* $2 /* $1 */ it's */ SELECT 1 WHERE "title" = $1 AND "password" = $2"#,
+            r#"SELECT 1 WHERE "title" = $1 AND $$ it's $2 $$ <> "a" AND "password" = $2"#,
+            r#"SELECT 1 WHERE "title" = $1 AND E'\' $2' <> "a" AND "password" = $2"#,
+        ] {
+            assert_eq!(names(sql), ["title", "password"], "{sql}");
+        }
+    }
+
+    #[test]
     fn in_list_binds_share_the_column() {
         let sql = r#"SELECT "developers".* FROM "developers" WHERE "developers"."id" IN (?, ?, ?)"#;
         assert_eq!(names(sql), vec!["id", "id", "id"]);
@@ -600,6 +595,66 @@ mod tests {
             ["a", "b"]
         );
         assert_eq!(names("select * from t where a = ?1 or b = ?1"), ["a"]);
+    }
+
+    #[test]
+    fn an_insert_names_its_binds_by_their_place() {
+        let into = r#"INSERT INTO "t" ("name", "token", "at") VALUES"#;
+        for (rest, want) in [
+            ("('x', ?, now())", &["token"][..]),
+            (
+                "(?, DEFAULT, ?), (NULL, ?, ?)",
+                &["name", "at", "token", "at"],
+            ),
+            (
+                "(lower(?), coalesce(?, ?), ?)",
+                &["name", "token", "token", "at"],
+            ),
+            (
+                r#"(?, ?, ?) ON CONFLICT ("name") DO UPDATE SET "name" = ?, "token" = ? WHERE "t"."at" < ?"#,
+                &["name", "token", "at", "name", "token", "at"],
+            ),
+            (
+                "($3, $1, $2), ($3, $4, $2)",
+                &["token", "at", "name", "token"],
+            ),
+        ] {
+            assert_eq!(names(&format!("{into} {rest}")), want, "{rest}");
+        }
+    }
+
+    #[test]
+    fn a_bare_column_of_an_insert_names_its_bind() {
+        let sql = "insert into t (name, token) overriding system value values (?, ?)";
+        assert_eq!(names(sql), ["name", "token"]);
+        assert_eq!(names("select ?"), [""]);
+        assert_eq!(names(r#"SELECT "a" FROM t WHERE ?"#), [""]);
+        assert_eq!(
+            names("SELECT 1 FROM t WHERE a = ?2 AND b = ?"),
+            ["", "a", "b"]
+        );
+    }
+
+    #[test]
+    fn a_number_no_statement_has_room_for_is_no_bind() {
+        assert_eq!(names("SELECT 1 FROM t WHERE a = $65536").len(), 65536);
+        assert_eq!(names("SELECT 1 FROM t WHERE a = $1 AND b = $65537"), ["a"]);
+    }
+
+    /// Wherever the hidden one stands.
+    #[test]
+    fn a_bind_of_two_columns_goes_by_the_hidden_one() {
+        hide_tokens();
+        for sql in [
+            r#"UPDATE "t" SET "name" = $1, "token" = $1"#,
+            r#"UPDATE "t" SET "token" = $1, "name" = $1"#,
+            r#"INSERT INTO "t" ("name", "token") VALUES ($1, $1)"#,
+            r#"INSERT INTO "t" ("token", "name") VALUES ($1, $1), ($1, $1)"#,
+            r#"SELECT 1 FROM "t" WHERE "token" = ?1 OR "name" = ?1"#,
+        ] {
+            assert_eq!(names(sql), ["token"], "{sql}");
+        }
+        assert_eq!(names("SELECT 1 FROM t WHERE b = $1 OR a = $1"), ["b"]);
     }
 
     #[test]
@@ -671,5 +726,286 @@ mod tests {
         );
         assert_eq!(without("abcde abcd", "abcd"), "abcde [FILTERED]");
         assert_eq!(without("xlong-valuex", "long-value"), "x[FILTERED]x");
+    }
+
+    const SECRET: &str = "s3cret-1";
+
+    fn hide_tokens() {
+        crate::error::TEST_MASK.set(Some(Arc::new(|name| name == "token")));
+    }
+
+    fn database(dialect: Dialect, code: &str, message: &str) -> Error {
+        Error::Database(crate::error::DatabaseError {
+            code: Some(code.to_owned()),
+            message: message.to_owned(),
+            dialect,
+            statement: None,
+            connection_pool: None,
+            binds: None,
+        })
+    }
+
+    /// Every kind of error with a message.
+    fn errors(message: &str) -> Vec<Error> {
+        let violation = || {
+            Box::new(crate::error::Violation {
+                message: message.to_owned(),
+                ..Default::default()
+            })
+        };
+        let text = || message.to_owned();
+        let Error::Database(expired) = database(Dialect::Postgres, "0A000", message) else {
+            unreachable!()
+        };
+        vec![
+            Error::UniqueViolation(violation()),
+            Error::ForeignKeyViolation(violation()),
+            Error::NotNullViolation(violation()),
+            Error::CheckViolation(violation()),
+            Error::ExclusionViolation(violation()),
+            Error::PreparedStatementCacheExpired(expired),
+            database(Dialect::Postgres, "22P02", message),
+            database(Dialect::Sqlite, "1", message),
+            Error::ValueOutOfRange {
+                column: None,
+                message: text(),
+            },
+            Error::ValueTooLong {
+                column: None,
+                message: text(),
+            },
+            Error::UnstorableValue {
+                column: None,
+                message: text(),
+            },
+            Error::Configuration(text()),
+        ]
+    }
+
+    fn told(error: &Error) -> &str {
+        message_of(error).unwrap()
+    }
+
+    #[test]
+    fn every_error_loses_the_values_of_a_hidden_column() {
+        let sql = r#"UPDATE "t" SET "name" = $1, "token" = $2"#;
+        let text = |text: &str| Bind::Text(text.to_owned());
+        let binds = [text("Ann of Aran"), text(SECRET)];
+        let message = format!("no `Ann of Aran` with {SECRET}!");
+        let hidden = "no `Ann of Aran` with [FILTERED]!";
+        for error in errors(&message) {
+            assert_eq!(told(&hide_values(error, sql, &binds)), message);
+        }
+        // Nothing is hidden yet, not even where no column is known.
+        let unknown = [text(SECRET)];
+        for error in errors(&message) {
+            assert_eq!(told(&hide_values(error, "SELECT f($1)", &unknown)), message);
+        }
+        hide_tokens();
+        for error in errors(&message) {
+            assert_eq!(told(&hide_values(error, sql, &binds)), hidden);
+        }
+        for error in errors(&message) {
+            let one = hide_value(error, "token", &text(SECRET));
+            assert_eq!(told(&one), hidden);
+            assert_eq!(told(&hide_value(one, "name", &text("Ann of Aran"))), hidden);
+        }
+        // A bind that no column is known for, and a literal, count as hidden.
+        for error in errors(&message) {
+            let error = hide_values(error, "SELECT f($1)", &[text(SECRET)]);
+            assert!(!told(&error).contains(SECRET));
+        }
+        for error in errors(&message) {
+            let error = hide_values(error, &format!("SELECT '{SECRET}'"), &[]);
+            assert!(!told(&error).contains(SECRET));
+        }
+        // SQLite alone reads this as a value.
+        let sql_of = format!("SELECT 1 FROM t WHERE a = \"{SECRET}\"");
+        let plain = format!("no {SECRET}!");
+        for (dialect, want) in [
+            (Dialect::Sqlite, "no [FILTERED]!"),
+            (Dialect::Postgres, &plain),
+        ] {
+            let error = hide_values(database(dialect, "42703", &plain), &sql_of, &[]);
+            assert_eq!(told(&error), want);
+        }
+        // An error without a message is as it was.
+        let none = hide_values(Error::RolledBack, sql, &binds);
+        assert!(matches!(none, Error::RolledBack));
+    }
+
+    #[test]
+    fn a_longer_value_is_hidden_before_one_it_holds() {
+        hide_tokens();
+        let sql = r#"SELECT 1 FROM "t" WHERE "token" IN ($1, $2)"#;
+        let binds = ["secret", "secret-and-more"].map(|text| Bind::Text(text.to_owned()));
+        let error = Error::Configuration("is secret-and-more".to_owned());
+        assert_eq!(told(&hide_values(error, sql, &binds)), "is [FILTERED]");
+    }
+
+    /// The database writes a value it cannot read in a form of its own.
+    #[test]
+    fn a_value_in_the_form_of_the_database_is_hidden() {
+        hide_tokens();
+        let token = r#"SELECT 1 FROM "t" WHERE "token" = $1"#;
+        let both = r#"SELECT 1 FROM "t" WHERE "token" = $1 AND "name" = $2"#;
+        let float = [Bind::F64(1.25e300), Bind::Text("Ann".to_owned())];
+        let message = "cannot read \"1.25e+300\"";
+        let hidden = "cannot read \"[FILTERED]\"";
+        let (pg, lite) = (Dialect::Postgres, Dialect::Sqlite);
+        for (error, sql, binds, want) in [
+            (database(pg, "22P02", message), token, &float[..1], hidden),
+            (database(lite, "1", message), token, &float[..1], hidden),
+            (
+                Error::ValueOutOfRange {
+                    column: None,
+                    message: message.to_owned(),
+                },
+                token,
+                &float[..1],
+                hidden,
+            ),
+            (
+                Error::ValueTooLong {
+                    column: None,
+                    message: message.to_owned(),
+                },
+                token,
+                &float[..1],
+                hidden,
+            ),
+            (
+                database(pg, "22P02", message),
+                "SELECT 1.25e300",
+                &[][..],
+                hidden,
+            ),
+            (database(pg, "22P02", hidden), token, &float[..1], hidden),
+            // Not about a value.
+            (database(pg, "42703", message), token, &float[..1], message),
+            // Nothing is hidden.
+            (
+                database(pg, "22P02", message),
+                token,
+                &[Bind::Null(crate::types::LogicalType::Text)][..],
+                message,
+            ),
+            (
+                database(pg, "22P02", message),
+                "SELECT 1 FROM t WHERE name = $1",
+                &float[..1],
+                message,
+            ),
+            // The value of another column, and a name of the statement.
+            (
+                database(pg, "22P02", "cannot read \"Ann\""),
+                both,
+                &float[..],
+                "cannot read \"Ann\"",
+            ),
+            (
+                database(pg, "22P02", "cannot read \"token\""),
+                token,
+                &float[..1],
+                "cannot read \"token\"",
+            ),
+        ] {
+            assert_eq!(
+                told(&hide_values(error, sql, binds)),
+                want,
+                "{sql}, {binds:?}"
+            );
+        }
+    }
+
+    /// Without the values at hand, whatever is quoted and is no part of the SQL.
+    #[test]
+    fn a_quoted_text_is_hidden_where_a_bind_is() {
+        let error = || Error::Configuration("no 'x9' for 'name'".to_owned());
+        let sql = "SELECT 1 FROM t WHERE name <> ? AND token = ?";
+        assert_eq!(told(&hide_quoted(error(), sql)), "no 'x9' for 'name'");
+        assert_eq!(
+            told(&hide_quoted(error(), "SELECT f(?)")),
+            "no 'x9' for 'name'"
+        );
+        hide_tokens();
+        let hidden = hide_quoted(error(), sql);
+        assert_eq!(told(&hidden), "no '[FILTERED]'");
+        let open = hide_quoted(error(), "SELECT 1 FROM t WHERE name = ?");
+        assert_eq!(told(&open), "no 'x9' for 'name'");
+        assert!(matches!(
+            hide_quoted(Error::RolledBack, sql),
+            Error::RolledBack
+        ));
+    }
+
+    #[test]
+    fn every_kind_of_value_has_the_texts_a_message_may_have() {
+        let texts = |value: &Value| {
+            let mut out = Vec::new();
+            texts_of(value, &mut out);
+            out
+        };
+        let at = "2031-05-06T07:08:09.25"
+            .parse::<chrono::NaiveDateTime>()
+            .unwrap();
+        let json = serde_json::json!({"a": ["x1", 5, null, true], "b": {"c": "y2"}});
+        for (value, want) in [
+            (Value::Null, vec![]),
+            (Value::Bool(true), vec![]),
+            (Value::Bytes(vec![1]), vec![]),
+            (Value::Text("a b".into()), vec!["a b"]),
+            (Value::Numeric("1.50".into()), vec!["1.50"]),
+            (Value::I16(-7), vec!["-7"]),
+            (Value::I32(70_000), vec!["70000"]),
+            (Value::I64(7_000_000_000), vec!["7000000000"]),
+            (Value::F32(1.5), vec!["1.5"]),
+            (Value::F64(2.5), vec!["2.5"]),
+            (Value::Decimal("1.50".parse().unwrap()), vec!["1.50"]),
+            (
+                Value::Uuid(uuid::Uuid::nil()),
+                vec!["00000000-0000-0000-0000-000000000000"],
+            ),
+            (Value::Date(at.date()), vec!["2031-05-06"]),
+            (Value::Time(at.time()), vec!["07:08:09.250"]),
+            (Value::NaiveDateTime(at), vec!["2031-05-06 07:08:09.250000"]),
+            (
+                Value::Timestamp(at.and_utc()),
+                vec!["2031-05-06 07:08:09.250000"],
+            ),
+            (
+                Value::Json(json.clone()),
+                vec![&json.to_string(), "x1", "5", "y2"],
+            ),
+            (
+                Value::Array(vec![Value::I16(1), Value::Null, Value::Text("z".into())]),
+                vec!["1", "z"],
+            ),
+        ] {
+            assert_eq!(texts(&value), want, "{value:?}");
+        }
+    }
+
+    #[test]
+    fn how_a_value_stands_decides_by_its_length() {
+        for (message, value, want) in [
+            // Shorter than four: between quotes only.
+            ("'abc' abc 'abc abc'", "abc", "'[FILTERED]' abc 'abc abc'"),
+            ("`a` \"a\"", "a", "`[FILTERED]` \"[FILTERED]\""),
+            // From four: a word.
+            (
+                "abcd xabcd abcdx (abcd)",
+                "abcd",
+                "[FILTERED] xabcd abcdx ([FILTERED])",
+            ),
+            ("abcdefg xabcdefg", "abcdefg", "[FILTERED] xabcdefg"),
+            // From eight: anywhere.
+            ("xabcdefghx", "abcdefgh", "x[FILTERED]x"),
+            ("éééé xéééé", "éééé", "[FILTERED] xéééé"),
+            ("a '  ' b", "  ", "a '  ' b"),
+            ("a '' b", "", "a '' b"),
+        ] {
+            assert_eq!(without(message, value), want, "{message}");
+        }
     }
 }

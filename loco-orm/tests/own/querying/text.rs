@@ -7,7 +7,7 @@ fn sql<S: Send + Sync>(query: &Query<Item, S>) -> String {
     query.to_sql(Dialect::Sqlite).unwrap()
 }
 
-/// `?` inside a quoted text or name is a character, not a value to bind.
+/// `?` inside a quoted text, a name or a comment is a character, not a value to bind.
 #[tokio::test]
 async fn a_question_mark_in_quotes_takes_no_value() {
     for db in shops("own_qt_marks").await {
@@ -16,9 +16,21 @@ async fn a_question_mark_in_quotes_takes_no_value() {
             "name <> 'say \"why?' AND name = ?",
             "\"items\".\"name\" <> 'a' AND name = ?",
             "name <> 'it''s?' AND name = ?",
+            "/* why? it's */ name = ?",
+            "name <> 'a' -- isn't it?\n AND name = ?",
         ] {
             let found = Item::filter(raw::condition(text).bind("Tea".to_owned())).pluck(Item::name);
             assert_eq!(found.on(&db).await.unwrap(), ["Tea"], "{text}");
+        }
+        if db.dialect() == Dialect::Postgres {
+            for text in [
+                "/* a? /* b? */ c? */ name = ?",
+                "name <> $$why?$$ AND name <> $a$ it's? $$ $a$ AND name = ?",
+                r"name <> E'it\'s? ' AND name = ?",
+            ] {
+                let found = Item::filter(raw::condition(text).bind("Tea".to_owned()));
+                assert_eq!(found.count().on(&db).await.unwrap(), 1, "{text}");
+            }
         }
         run(&db, "ALTER TABLE items ADD COLUMN \"it's?\" text").await;
         let odd =
@@ -187,6 +199,26 @@ async fn a_json_key_is_found_by_its_name() {
                 let ids = Paper::filter(found).pluck(Paper::id).on(db).await.unwrap();
                 assert_eq!(ids, [Id::<Paper>::new(id)], "{key:?}");
             }
+        }
+    }
+}
+
+/// SQLite reads a pattern up to a NUL: what stands before it is not the pattern.
+#[tokio::test]
+async fn a_pattern_with_a_nul_matches_no_row() {
+    for db in shops("own_qt_nul").await {
+        if db.dialect() == Dialect::Postgres {
+            continue;
+        }
+        for text in ["\0", "a\0", "\0a", "%\0"] {
+            let any = format!("%{text}%");
+            let count = |cond| Item::filter(cond).count();
+            assert_eq!(count(Item::name.ilike(&any)).on(&db).await.unwrap(), 0);
+            assert_eq!(count(Item::name.like(&any)).on(&db).await.unwrap(), 0);
+            let literal = loco_orm::LikePattern::literal(text, '!');
+            assert_eq!(count(Item::name.ilike(literal)).on(&db).await.unwrap(), 0);
+            assert_eq!(count(Item::name.not_ilike(&any)).on(&db).await.unwrap(), 3);
+            assert_eq!(count(Item::name.not_like(&any)).on(&db).await.unwrap(), 3);
         }
     }
 }
