@@ -662,7 +662,7 @@ fn polymorphic_references_generate_morph_columns() {
     assert!(mig.contains("t.morph(\"commentable\");"), "{mig}");
     assert!(!mig.contains("references"), "{mig}");
 
-    generate(
+    let result = generate(
         &rrgen,
         Component::Model {
             name: "like".to_string(),
@@ -675,6 +675,7 @@ fn polymorphic_references_generate_morph_columns() {
         &app,
     )
     .expect("Generation failed");
+    let message = collect_messages(&result);
     let like = fs::read_to_string(tree_fs.root.join("src/models/like.rs")).unwrap();
     assert!(
         like.contains("// TODO: name the models `likeable` can belong to"),
@@ -683,6 +684,19 @@ fn polymorphic_references_generate_morph_columns() {
     assert!(
         like.contains("#[polymorphic()]\n    pub likeable: Likeable,"),
         "{like}"
+    );
+    // It does not compile like that, so the output names the line to edit.
+    let at = like
+        .lines()
+        .position(|line| line.trim() == "#[polymorphic()]")
+        .unwrap();
+    assert!(
+        message.contains(&format!(
+            "The app does not compile yet: `src/models/like.rs:{}` has to name the models \
+             `likeable` can belong to.",
+            at + 1
+        )),
+        "{message}"
     );
 
     let err = generate(

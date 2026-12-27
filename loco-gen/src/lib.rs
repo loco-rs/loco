@@ -142,7 +142,8 @@ pub enum Component {
         auth: bool,
     },
     Controller {
-        /// Name of the thing to generate
+        /// Name of the thing to generate, after its namespace if it has one:
+        /// `posts`, `admin/posts`
         name: String,
 
         /// Action names
@@ -168,7 +169,7 @@ pub enum Component {
     Mailer {
         /// Name of the thing to generate
         name: String,
-        /// The mails it sends: a method and two templates each
+        /// The mails it sends: a method, two templates and a test each
         actions: Vec<String>,
     },
     /// A notification type delivered to Slack, webhooks and email.
@@ -287,9 +288,7 @@ fn generate_component(
             render_template(rrgen, Path::new("scheduler"), &vars)?
         }
         Component::Job { name } => job::generate(rrgen, &name, appinfo)?,
-        Component::Mailer { name, actions } => {
-            mailer::generate(rrgen, &appinfo.working_dir, &name, &actions)?
-        }
+        Component::Mailer { name, actions } => mailer::generate(rrgen, appinfo, &name, &actions)?,
         Component::Notifier { name } => notifier::generate(rrgen, &name, appinfo)?,
         #[cfg(feature = "with-db")]
         Component::Authentication {} => authentication::generate(rrgen, appinfo)?,

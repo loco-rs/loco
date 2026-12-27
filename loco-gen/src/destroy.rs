@@ -277,10 +277,12 @@ pub fn destroy(
         }
     }
     let mut writes = BTreeMap::new();
-    let (parents, rest): (Vec<_>, Vec<_>) = record
+    // The deepest folder first: whether its list goes decides on its line in the one above.
+    let (mut parents, rest): (Vec<_>, Vec<_>) = record
         .changed
         .iter()
         .partition(|(file, _)| declared_list(file, "").is_some());
+    parents.sort_by_key(|(file, _)| std::cmp::Reverse(file.matches('/').count()));
     for (file, hunks) in rest {
         // The first mailer sets the mails up for all of them: that goes with the last one.
         let heir = others
@@ -312,22 +314,36 @@ pub fn destroy(
             *touched = true;
         }
     };
-    if !record.shared.is_empty() {
-        let files = Snapshot::take(root)?.files;
-        for (file, skeleton) in &record.shared {
-            let Some(now) = writes.get(file).or_else(|| files.get(file)) else {
-                continue;
-            };
-            let users = users_of(file, &files, &done.deleted);
-            if digest(now) == *skeleton && users.is_empty() {
-                writes.remove(file);
-                done.restored.retain(|restored| restored != file);
-                done.deleted.push(file.clone());
-            } else {
-                keep(file, &users, &|heir| {
-                    heir.shared.insert(file.clone(), skeleton.clone());
-                });
-            }
+    let files = if record.shared.is_empty() {
+        BTreeMap::new()
+    } else {
+        Snapshot::take(root)?.files
+    };
+    // What every run shares goes when nothing is left in it.
+    let settle = |file: &String,
+                  done: &mut Destroyed,
+                  writes: &mut BTreeMap<String, String>,
+                  keep: &mut dyn FnMut(&str, &[String], &dyn Fn(&mut Record))| {
+        let Some(skeleton) = record.shared.get(file) else {
+            return;
+        };
+        let Some(now) = writes.get(file).or_else(|| files.get(file)) else {
+            return;
+        };
+        let users = users_of(file, &files, &done.deleted);
+        if digest(now) == *skeleton && users.is_empty() {
+            writes.remove(file);
+            done.restored.retain(|restored| restored != file);
+            done.deleted.push(file.clone());
+        } else {
+            keep(file, &users, &|heir| {
+                heir.shared.insert(file.clone(), skeleton.clone());
+            });
+        }
+    };
+    for file in record.shared.keys() {
+        if !parents.iter().any(|(parent, _)| *parent == file) {
+            settle(file, &mut done, &mut writes, &mut keep);
         }
     }
     for (file, hunks) in parents {
@@ -349,6 +365,7 @@ pub fn destroy(
             }
         }
         take_out(root, file, &own, name, &mut done, &mut edited, &mut writes);
+        settle(file, &mut done, &mut writes, &mut keep);
     }
     if !edited.is_empty() && !force {
         return Err(DestroyError::Edited(edited));
@@ -635,16 +652,26 @@ fn declared(line: &str) -> Option<&str> {
 
 /// The list of the folder `module`, for a file that declares folders.
 fn declared_list(file: &str, module: &str) -> Option<String> {
-    match file {
-        "src/lib.rs" => Some(format!("src/{module}/mod.rs")),
-        "tests/mod.rs" => Some(format!("tests/{module}/mod.rs")),
-        _ => None,
-    }
+    let folder = match file {
+        "src/lib.rs" => "src",
+        "tests/mod.rs" => "tests",
+        // These have a folder for each namespace.
+        _ if file.starts_with("src/controllers/") || file.starts_with("tests/requests/") => {
+            file.strip_suffix("/mod.rs")?
+        }
+        _ => return None,
+    };
+    Some(format!("{folder}/{module}/mod.rs"))
 }
 
 /// Whether a line is about the thing called `name`.
 fn mentions(line: &str, name: Option<&str>) -> bool {
     let Some(name) = name else { return false };
+    // `admin/posts` is `admin::posts` in code.
+    let parts: Vec<String> = name.split('/').map(ToSnakeCase::to_snake_case).collect();
+    if parts.len() > 1 && line.contains(&parts.join("::")) {
+        return true;
+    }
     let snake = name.to_snake_case();
     let singular = snake.to_singular();
     let plural = snake.to_plural();

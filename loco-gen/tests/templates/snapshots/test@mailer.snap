@@ -1,0 +1,33 @@
+---
+source: loco-gen/tests/templates/mailer.rs
+expression: read(path)
+---
+use tester::{app::App, mailers::user_mailer::UserMailer};
+
+use loco_rs::testing::prelude::*;
+
+#[tokio::test]
+async fn welcome() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let mail = UserMailer::welcome("to@example.org").render(&app.app_context)?;
+
+    assert_eq!(mail.subject, "Welcome");
+    assert_eq!(mail.to, ["to@example.org"]);
+    for body in [mail.html, mail.text] {
+        assert!(body.is_some_and(|body| body.contains("Hi")));
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn password_reset() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let mail = UserMailer::password_reset("to@example.org").render(&app.app_context)?;
+
+    assert_eq!(mail.subject, "Password Reset");
+    assert_eq!(mail.to, ["to@example.org"]);
+    for body in [mail.html, mail.text] {
+        assert!(body.is_some_and(|body| body.contains("Hi")));
+    }
+    Ok(())
+}
