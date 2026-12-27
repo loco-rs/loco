@@ -7,6 +7,8 @@ use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::{check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
+
+use super::multidb_typed;
 use loco_orm_conformance::ser::Ser;
 
 const BASE: Base = Base("ActiveRecord::Base");
@@ -231,7 +233,14 @@ async fn connection_adapters__connection_handlers_multi_db__test_switching_conne
         .unwrap()
         .resolve("default_env", Some("postgres://localhost/foo"))
         .unwrap();
-    let reg = Registry::new().connect(BASE, ShardKey::DEFAULT, cx.db().clone());
+    // Nothing listens there: the pool is the test's own database, registered with the configuration of the URL.
+    let from = loco_orm::RoleConfig {
+        name: "primary".to_owned(),
+        database: url.database_name().map(str::to_owned),
+    };
+    let reg = Registry::new()
+        .connect(BASE, ShardKey::DEFAULT, cx.db().clone())
+        .with_config(BASE, ShardKey::DEFAULT, Role::Writing, from);
     let routed = reg.route(BASE, &Scope::new()).unwrap();
     check("L177", &Sym::new(role_name(routed.role())));
     check("L178", &(routed.role() == Role::Writing));
@@ -245,7 +254,11 @@ async fn connection_adapters__connection_handlers_multi_db__test_switching_conne
         &["refute_nil"],
         found(&reg, BASE, Role::Writing).is_some(),
     );
-    check("L184", &Hash(configuration_hash(&url, "postgresql")));
+    let used = DatabaseUrl {
+        database: routed.db_config(&reg).and_then(|config| config.database),
+        ..url
+    };
+    check("L184", &Hash(configuration_hash(&used, "postgresql")));
 }
 
 /// The handler is one object: two reads of the registry answer the pool it was given.
@@ -269,23 +282,27 @@ async fn connection_adapters__connection_handlers_multi_db__test_switching_conne
     if rails_skipped() {
         return;
     }
-    let cx = Cx::new(&[]).await;
-    let url = db("test/db/readonly.sqlite3");
-    let reg = Registry::new().connect(BASE, ShardKey::DEFAULT, cx.db().clone());
+    let _cx = Cx::new(&[]).await;
+    let url = multidb_typed::sqlite("test/db/readonly.sqlite3");
+    let configs = DatabaseConfigs::new().named("default_env", "primary", url);
+    let reg = multidb_typed::connects_to("config_hash", &configs, "primary", None).await;
     let routed = reg.route(BASE, &Scope::new()).unwrap();
     check("L196", &Sym::new(role_name(routed.role())));
     check("L197", &(routed.role() == Role::Writing));
     check_held(
         "L200",
         &["assert_equal"],
-        same_handler(&reg, cx.db()).is_some(),
+        same_handler(&reg, routed.db()).is_some(),
     );
     check_held(
         "L202",
         &["refute_nil"],
         found(&reg, BASE, Role::Writing).is_some(),
     );
-    check("L203", &Hash(configuration_hash(&url, "sqlite3")));
+    check(
+        "L203",
+        &Hash(multidb_typed::configuration_hash(&reg, &routed).await),
+    );
 }
 
 #[tokio::test]

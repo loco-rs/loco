@@ -12,11 +12,11 @@ async fn active_record__test_disconnect_all_closes_all_connections() {
     let cx = Cx::new(&[]).await;
     let db = cx.db().clone();
     let reg = Registry::new().connect(Base("ActiveRecord::Base"), ShardKey::DEFAULT, db.clone());
-    let connected = |db: &loco_orm::Db| db.pool_status().size > 0;
+    let connected = || reg.connected(Base("ActiveRecord::Base"), ShardKey::DEFAULT);
     drop(db.acquire().await.unwrap());
-    check("L11", &connected(&db));
+    check("L11", &connected());
     reg.disconnect_all().await;
-    check("L14", &!connected(&db));
+    check("L14", &!connected());
     drop(db.acquire().await.unwrap());
-    check("L17", &connected(&db));
+    check("L17", &connected());
 }

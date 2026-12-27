@@ -590,25 +590,23 @@ async fn fixtures__test_loads_the_associations_to_fixtures_with_set_model_class(
     fx.load().on(&tx).await.unwrap();
     let post: SetClassPost = fx.get("second_welcome").on(&tx).await.unwrap();
     let comment: SetClassComment = fx.get("second_greetings").on(&tx).await.unwrap();
-    // `post.comments`, `comment.post`: the rows as the whole `posts` / `comments` models read them.
-    let id = post.id.get();
-    let comments = Comment::query()
-        .filter(Comment::post_id.eq(i32::try_from(*id).unwrap()))
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let records: Vec<serde_json::Value> = comments
-        .iter()
-        .map(loco_orm_conformance::ser::Ser::ser)
-        .collect();
+    // `post.comments` and `comment.post` through the two associations, shown as the whole `comments` and `posts` models
+    // read those rows.
+    let comments = post.related(SetClassPost::comments).all().on(&tx).await;
+    let mut records = Vec::new();
+    for found in comments.unwrap() {
+        let whole = Comment::find(Id::new(*found.id.get()))
+            .on(&tx)
+            .await
+            .unwrap();
+        records.push(loco_orm_conformance::ser::Ser::ser(&whole));
+    }
     check(
         "L983",
         &json!({ "__relation": "Comment", "records": records }),
     );
-    let linked = Post::find(Id::new(*comment.post_id.get()))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L984", &linked);
+    let linked = comment.related(SetClassComment::post).first().on(&tx).await;
+    let linked = linked.unwrap().expect("a post");
+    let whole = Post::find(Id::new(*linked.id.get())).on(&tx).await.unwrap();
+    check("L984", &whole);
 }

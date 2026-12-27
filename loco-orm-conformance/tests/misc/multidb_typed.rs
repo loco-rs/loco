@@ -31,7 +31,7 @@ fn role_sym(role: Role) -> Sym {
 }
 
 /// `{ adapter: "sqlite3", database: database }`.
-fn sqlite(database: &str) -> DatabaseUrl {
+pub fn sqlite(database: &str) -> DatabaseUrl {
     DatabaseUrl {
         dialect: Some(loco_orm::Dialect::Sqlite),
         database: Some(database.to_owned()),
@@ -41,7 +41,7 @@ fn sqlite(database: &str) -> DatabaseUrl {
 
 /// `ActiveRecord::Base.connects_to database: { writing: .., reading: .. }`: a pool open on the file each configuration
 /// names, below a directory of the test's own, and the configuration each role was opened from.
-async fn connects_to(
+pub async fn connects_to(
     tag: &str,
     configs: &DatabaseConfigs,
     writing: &str,
@@ -81,7 +81,7 @@ async fn open_file(pool: &loco_orm::Routed) -> Option<String> {
 
 /// `pool.db_config.configuration_hash` of the pool a role routes to: its adapter, and the database its configuration
 /// names, which must be the one it is open on.
-async fn configuration_hash(reg: &Registry, pool: &loco_orm::Routed) -> serde_json::Value {
+pub async fn configuration_hash(reg: &Registry, pool: &loco_orm::Routed) -> serde_json::Value {
     let named = pool.db_config(reg).and_then(|c| c.database);
     let open = open_file(pool).await;
     let adapter = match pool.db().dialect() {
@@ -226,7 +226,8 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establishing
     let cx = Cx::isolated(&["people"]).await;
     let one = ShardKey("shard_one");
     let reg = Registry::new().connect(BASE, ShardKey::DEFAULT, cx.db().clone());
-    // `connected_to(role: :writing, shard: :shard_one) { establish_connection(db_config); Person.first }`
+    // `connected_to(role: :writing, shard: :shard_one) { establish_connection(db_config); Person.first }`. A `Scope` is not
+    // ambient: `connect` is told its shard. So that it takes the block's is not checked, only that the block finds it.
     let block = Scope::new().role(Role::Writing).shard(one);
     let reg = reg.connect(BASE, one, cx.db().clone());
     let routed = reg.route(BASE, &block).unwrap();

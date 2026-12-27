@@ -1,7 +1,9 @@
 //! `test_fixtures_test.rb`: transactional tests. Rails rolls a test's writes back at its end when
 //! `use_transactional_tests` is on for a database, and leaves them when it is off. In this harness
 //! the same is a choice of executor: the writes of a `Cx::tx()` transaction are rolled back when it
-//! is dropped (Rails' transactional test), the writes through `cx.db()` stay.
+//! is dropped (Rails' transactional test), the writes through `cx.db()` stay. There is no setting per database: a test
+//! opens the `Db` it wants pinned. So that `skip_transactional_tests_for_database` and its like pick the right one of
+//! the two is not checked, only what a test of either kind leaves behind.
 use loco_orm::raw;
 use loco_orm_conformance::oracle::check_passes;
 use loco_orm_conformance::prelude::*;
@@ -17,7 +19,7 @@ async fn first(db: &loco_orm::Db) -> Zine {
     Zine::first().on(db).await.unwrap().unwrap()
 }
 
-/// A `zines` row titled `Hello` (the fixture `going_out`), then `Zine.first.update!(title: "Goodbye")`
+/// The fixture `going_out`, a zine titled `Hello`, then `Zine.first.update!(title: "Goodbye")`
 /// in a test that is transactional or not; checks the two reads before the update, that the test
 /// passed, and the title afterwards (`keys`: the two reads, the verdict, the title).
 async fn run(transactional: bool, keys: [&str; 4]) {
@@ -27,16 +29,13 @@ async fn run(transactional: bool, keys: [&str; 4]) {
         .on(cx.db())
         .await
         .unwrap();
-    let going_out = Zine::new()
-        .set(Zine::id, Id::new(1))
-        .set(Zine::title, "Hello")
-        .create()
-        .on(cx.db())
-        .await
+    // `zines.yml`
+    let zines = loco_orm::fixtures::Fixtures::new()
+        .table::<Zine>("going_out:\n  title: Hello\n")
         .unwrap();
+    zines.load().on(cx.db()).await.unwrap();
     check(keys[0], &first(cx.db()).await.title);
-    // `zines(:going_out)`: the row by the fixture's key.
-    let named = Zine::find(going_out.id).on(cx.db()).await.unwrap();
+    let named: Zine = zines.get("going_out").on(cx.db()).await.unwrap();
     check(keys[1], &named.title);
     let update = first(cx.db())
         .await

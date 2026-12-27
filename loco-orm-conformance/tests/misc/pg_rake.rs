@@ -5,7 +5,7 @@
 //! writes down the database each connection opens and the statements it sends ([`Relay`]).
 use loco_orm::migrate::{DatabaseTasks, DbConfig};
 use loco_orm::structure::{self, IgnoreTable, StructureDump, StructureLoad};
-use loco_orm::{raw, CreateDatabase, Db};
+use loco_orm::{raw, CreateOptions, Db};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
@@ -290,24 +290,35 @@ async fn adapters__postgresql__postgresql_rake__test_creates_database_with_defau
     gone("enc").await;
 }
 
+/// Whether `DatabaseTasks.create` of a configuration with `options` sends `statement`. The server may refuse it, as
+/// one without the locale does.
+async fn sent_by_create(tag: &str, options: CreateOptions, statement: &str) -> bool {
+    let _ = Db::drop_database(&url(tag)).await;
+    let relay = Relay::new().await;
+    let config = DbConfig::primary(&relay.url(tag)).create_options(options);
+    let _ = DatabaseTasks::create_reported(&config).await;
+    gone(tag).await;
+    relay.saw(statement)
+}
+
 #[tokio::test]
 async fn adapters__postgresql__postgresql_rake__test_creates_database_with_given_encoding() {
     if rails_skipped() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let u = url("encgiven");
-    let _ = Db::drop_database(&u).await;
-    let opts = CreateDatabase::new()
-        .encoding("latin1")
-        .template("template0")
-        .collation("C")
-        .ctype("C");
-    Db::create_database_with(&u, &opts).await.unwrap();
-    let db = Db::connect(&u).await.unwrap();
-    check("L52", &(db.charset().await.unwrap() == "LATIN1"));
-    db.close().await;
-    gone("encgiven").await;
+    let options = CreateOptions {
+        encoding: Some("latin1".to_owned()),
+        ..CreateOptions::default()
+    };
+    let statement = format!(
+        "CREATE DATABASE \"{}\" WITH ENCODING='latin1'",
+        name("encgiven")
+    );
+    check(
+        "L52",
+        &sent_by_create("encgiven", options, &statement).await,
+    );
 }
 
 #[tokio::test]
@@ -317,32 +328,18 @@ async fn adapters__postgresql__postgresql_rake__test_creates_database_with_given
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let u = url("coll");
-    let _ = Db::drop_database(&u).await;
-    let opts = CreateDatabase::new()
-        .template("template0")
-        .collation("C")
-        .ctype("C");
-    Db::create_database_with(&u, &opts).await.unwrap();
-    let db = Db::connect(&u).await.unwrap();
-    // The server need not have the locale `ja_JP.UTF8`; every server has `C`.
-    let ctype: (String,) =
-        raw::query("SELECT datctype::text FROM pg_database WHERE datname = current_database()")
-            .one()
-            .on(&db)
-            .await
-            .unwrap();
-    let made = (
-        db.charset().await.unwrap(),
-        db.collation().await.unwrap(),
-        ctype.0,
+    let japanese = || Some("ja_JP.UTF8".to_owned());
+    let options = CreateOptions {
+        collation: japanese(),
+        ctype: japanese(),
+        ..CreateOptions::default()
+    };
+    // `template0` is the one template that may have another locale.
+    let statement = format!(
+        "CREATE DATABASE \"{}\" WITH ENCODING='UTF8' TEMPLATE=\"template0\" LC_COLLATE='ja_JP.UTF8' LC_CTYPE='ja_JP.UTF8'",
+        name("coll")
     );
-    check(
-        "L65",
-        &(made == ("UTF8".to_owned(), Some("C".to_owned()), "C".to_owned())),
-    );
-    db.close().await;
-    gone("coll").await;
+    check("L65", &sent_by_create("coll", options, &statement).await);
 }
 
 #[tokio::test]
@@ -501,8 +498,9 @@ async fn adapters__postgresql__postgresql_rake__test_establishes_connection_to_p
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // Rails drops and creates over one connection to `postgres`; loco-orm opens it once for each. The last
-    // connection is the application's.
+    // Rails drops and creates over one connection to `postgres`; loco-orm opens it once for each. Rails' task then
+    // connects the process to the database. This one connects nothing: the last connection is the one `purged` opens with
+    // the same configuration.
     let (_, relay) = purged("purge2").await;
     check(
         "L231",
@@ -542,8 +540,9 @@ async fn adapters__postgresql__postgresql_rake__test_establishes_connection() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // Rails drops and creates over one connection to `postgres`; loco-orm opens it once for each. The last
-    // connection is the application's.
+    // Rails drops and creates over one connection to `postgres`; loco-orm opens it once for each. Rails' task then
+    // connects the process to the database. This one connects nothing: the last connection is the one `purged` opens with
+    // the same configuration.
     let (_, relay) = purged("purge5").await;
     check(
         "L271",
@@ -613,6 +612,20 @@ async fn adapters__postgresql__postgresql_rake__test_structure_dump() {
     gone("dump").await;
 }
 
+/// `structure_dump` over a file that `pg_dump` is taken to have written, then the first `lines` lines of the file.
+async fn first_lines_dumped(tag: &str, raw_dump: &str, lines: usize) -> String {
+    let tool = Tool::new(tag, "pg_dump");
+    let file = scratch(tag).join("awesome-file.sql");
+    std::fs::write(&file, raw_dump).unwrap();
+    let options = StructureDump {
+        env: tool.env(),
+        ..StructureDump::default()
+    };
+    structure::dump(APP, &file, &options).await.unwrap();
+    let text = std::fs::read_to_string(&file).unwrap();
+    text.split_inclusive('\n').take(lines).collect()
+}
+
 #[tokio::test]
 async fn adapters__postgresql__postgresql_rake__test_structure_dump_header_comments_removed() {
     if rails_skipped() {
@@ -620,7 +633,7 @@ async fn adapters__postgresql__postgresql_rake__test_structure_dump_header_comme
     }
     let _cx = Cx::new(&[]).await;
     let raw_dump = "-- header comment\n\n-- more header comment\nstatement\n-- lower comment\n";
-    check("L361", &structure::clean_pg_dump(raw_dump));
+    check("L361", &first_lines_dumped("hdr", raw_dump, 2).await);
 }
 
 #[tokio::test]
@@ -631,7 +644,7 @@ async fn adapters__postgresql__postgresql_rake__test_structure_dump_header_comme
     }
     let _cx = Cx::new(&[]).await;
     let raw_dump = "\\restrict pbgv1pF8SxQK6cuT7hwDi21uDYr8wpxKJ3wlLa9Zk5EIO1xBiu84SJQU8fL22PT\n\n-- header comment\n\n-- more header comment\nstatement\n-- lower comment\n\\unrestrict pbgv1pF8SxQK6cuT7hwDi21uDYr8wpxKJ3wlLa9Zk5EIO1xBiu84SJQU8fL22PT\n\nother_statement\n";
-    check("L386", &structure::clean_pg_dump(raw_dump));
+    check("L386", &first_lines_dumped("restrict", raw_dump, 3).await);
 }
 
 /// Dump `tag`'s database with `options`; the text, or `None` when the tool failed.

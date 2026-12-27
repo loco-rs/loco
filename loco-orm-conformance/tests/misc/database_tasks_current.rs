@@ -60,6 +60,25 @@ fn ran_for(w: &World, report: &CreateReport, envs: &[&str]) -> bool {
     report.done == configs_of(w, envs) && report.warnings.is_empty()
 }
 
+/// `configs.connect(env)` opens the first database of `env`: a table made through it is in that file and no other.
+async fn connects_to(w: &World, env: &str) -> bool {
+    let db = w.configs.connect(env).await.unwrap();
+    loco_orm::raw::execute("CREATE TABLE mark (id INTEGER PRIMARY KEY)")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    db.close().await;
+    let marked = |file: &PathBuf| {
+        let bytes = std::fs::read(file).unwrap();
+        bytes.windows(17).any(|part| part == b"CREATE TABLE mark")
+    };
+    let there = w.files.iter().filter(|(_, file)| file.exists());
+    let found: Vec<_> = there.filter(|(_, file)| marked(file)).collect();
+    let first = w.files.iter().find(|(of, _)| *of == env);
+    found.len() == 1 && first == found.first().copied()
+}
+
 /// Rails' `production`: one or two databases on remote hosts. `.invalid` never resolves.
 fn remote(names: &[&str]) -> EnvConfigs {
     let dbs = names
@@ -176,16 +195,8 @@ async fn tasks__database_tasks__test_establishes_connection_for_the_given_enviro
     DatabaseTasks::create_current(&w.configs, "development", false)
         .await
         .unwrap();
-    // The connection for each environment's database opens.
-    let mut opened = true;
-    for (e, file) in &w.files {
-        if ["development", "test"].contains(e) {
-            opened &= Db::connect(&format!("sqlite://{}", file.display()))
-                .await
-                .is_ok();
-        }
-    }
-    check_held("L669", &["assert"], opened);
+    // Rails connects the process to `development` at the end. There is no such connection here: the caller opens it.
+    check_held("L669", &["assert"], connects_to(&w, "development").await);
 }
 
 #[tokio::test]
@@ -214,7 +225,15 @@ async fn tasks__database_tasks__test_creates_current_environment_database_with_u
     // Rails looks at no host here: only `create_all` leaves a remote database alone.
     let names = &["primary", "secondary"];
     let r = DatabaseTasks::create_current(&remote(names), "production", false).await;
-    check_held("L49", &["assert"], tried_remote(&r, names));
+    let tried = tried_remote(&r, names);
+    // The first host answers nothing, which ends the task: two files show that it goes on to the secondary.
+    let w = world("create_both", true);
+    let report = DatabaseTasks::create_current(&w.configs, "production", false)
+        .await
+        .unwrap();
+    let left: &[&str] = &["production"];
+    let both = ran_for(&w, &report, &["production"]) && existing(&w, left);
+    check_held("L49", &["assert"], tried && both);
 }
 
 #[tokio::test]
@@ -263,16 +282,8 @@ async fn tasks__database_tasks__test_establishes_connection_for_the_given_enviro
     DatabaseTasks::create_current(&w.configs, "development", false)
         .await
         .unwrap();
-    // The connection for each environment's database opens.
-    let mut opened = true;
-    for (e, file) in &w.files {
-        if ["development", "test"].contains(e) {
-            opened &= Db::connect(&format!("sqlite://{}", file.display()))
-                .await
-                .is_ok();
-        }
-    }
-    check_held("L772", &["assert"], opened);
+    // Rails connects the process to `development` at the end. There is no such connection here: the caller opens it.
+    check_held("L772", &["assert"], connects_to(&w, "development").await);
 }
 
 #[tokio::test]
@@ -434,7 +445,18 @@ async fn tasks__database_tasks__test_drops_current_environment_database_with_url
     // Rails looks at no host here: only `drop_all` leaves a remote database alone.
     let names = &["primary", "secondary"];
     let r = DatabaseTasks::drop_current(&remote(names), "production", false).await;
-    check_held("L49", &["assert"], tried_remote(&r, names));
+    let tried = tried_remote(&r, names);
+    // The first host answers nothing, which ends the task: two files show that it goes on to the secondary.
+    let w = world("drop_both", true);
+    DatabaseTasks::create_current(&w.configs, "production", false)
+        .await
+        .unwrap();
+    let report = DatabaseTasks::drop_current(&w.configs, "production", false)
+        .await
+        .unwrap();
+    let left: &[&str] = &[];
+    let both = ran_for(&w, &report, &["production"]) && existing(&w, left);
+    check_held("L49", &["assert"], tried && both);
 }
 
 #[tokio::test]
@@ -552,13 +574,8 @@ async fn tasks__database_tasks__test_purges_current_environment_database() {
         &["assert"],
         made_again(prod).await && untouched("development") && untouched("test"),
     );
-    check_held(
-        "L1290",
-        &["assert"],
-        Db::connect(&format!("sqlite://{}", prod.display()))
-            .await
-            .is_ok(),
-    );
+    // Rails connects the process to `production` at the end; here the caller does.
+    check_held("L1290", &["assert"], connects_to(&w, "production").await);
 }
 
 #[tokio::test]
@@ -704,11 +721,10 @@ async fn tasks__database_tasks__test_charset_current() {
     }
     let _cx = Cx::new(&[]).await;
     let w = world("charset_current", false);
-    let config = w.configs.for_env("production", Some("production/primary"))[0];
     let asked = Asked::default();
     DatabaseTasks::new("db")
         .register_task("sqlite", std::sync::Arc::new(asked.clone()))
-        .charset_with(config)
+        .charset_current(&w.configs, "production", Some("production/primary"))
         .await
         .unwrap();
     check_held(
@@ -725,11 +741,10 @@ async fn tasks__database_tasks__test_collation_current() {
     }
     let _cx = Cx::new(&[]).await;
     let w = world("collation_current", false);
-    let config = w.configs.for_env("production", Some("production/primary"))[0];
     let asked = Asked::default();
     DatabaseTasks::new("db")
         .register_task("sqlite", std::sync::Arc::new(asked.clone()))
-        .collation_with(config)
+        .collation_current(&w.configs, "production", Some("production/primary"))
         .await
         .unwrap();
     check_held(

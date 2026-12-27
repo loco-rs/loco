@@ -15,6 +15,7 @@ async fn fixtures__test_only_existing_connections_are_replaced() {
     let reg = Registry::new()
         .connect(BASE, ShardKey::DEFAULT, cx.db().clone())
         .connect_writing_only(BASE, ShardKey("two"), cx.db().clone());
+    reg.setup_shared_connection_pool().unwrap();
     let scope = Scope::new().connected_to(Role::Reading, ShardKey("two"));
     check_err("L1747", &reg.route(BASE, &scope).map(|_| ()));
 }
@@ -25,7 +26,7 @@ async fn fixtures__test_only_existing_connections_are_restored() {
         return;
     }
     let cx = Cx::new(&["dogs"]).await;
-    // After the shared pools are torn down only the writing connection is left.
+    // After the shared pools are torn down only the writing connection is left: here a registry that never had another.
     let reg = Registry::new().connect_writing_only(BASE, ShardKey::DEFAULT, cx.db().clone());
     let scope = Scope::new().role(Role::Reading);
     check_err("L1758", &reg.route(BASE, &scope).map(|_| ()));
@@ -52,6 +53,9 @@ async fn with_own_replica(cx: &Cx) -> loco_orm::Db {
 /// pool is torn down. Here the connection is identified by its pool.
 async fn same_then_different(shard: ShardKey, keys: [&str; 2]) {
     let cx = Cx::new(&["dogs"]).await;
+    // Rails' fixtures put the writing pool in the place of the others (`setup_shared_connection_pool`) and take it out
+    // again. A `Registry` is a value and is never changed under a test: the shared one and the one with a reading
+    // pool of its own are two, and going back from the first to the second is not checked.
     let shared = Registry::new().connect(BASE, shard, cx.db().clone());
     let pool = |reg: &Registry, role| {
         reg.route(BASE, &Scope::new().connected_to(role, shard))
