@@ -1,6 +1,6 @@
 //! What a write of a child does to a parent that is in memory: Rails' `target.increment!(count, touch: true)` runs its
 //! `after_touch`, so its own `touch` parent is touched; and its lock version moves with the row's.
-use loco_orm::{prelude::*, FixedClock, Graph, Shared};
+use loco_orm::{prelude::*, Callbacks, Chain, FixedClock, Graph, Op, Shared};
 
 use super::*;
 
@@ -52,6 +52,24 @@ pub struct Note {
     pub leaf_id: Option<Id<Leaf>>,
     #[validate(presence)]
     pub text: Option<String>,
+}
+
+/// A child whose last callback fails.
+#[model(table_name = "pr_leaves", callbacks)]
+#[belongs_to(top: Top, optional, touch)]
+#[belongs_to(mid: Mid, optional, touch)]
+pub struct Loud {
+    pub id: Id<Loud>,
+    pub top_id: Option<Id<Top>>,
+    pub mid_id: Option<Id<Mid>>,
+}
+
+impl Callbacks for Loud {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .after_save(|_| Err(Error::aborted::<Self>(Op::Create)))
+            .after_destroy(|_| Err(Error::aborted::<Self>(Op::Delete)));
+    }
 }
 
 async fn worlds(name: &str) -> Vec<Db> {
@@ -337,5 +355,56 @@ async fn a_rolled_back_savepoint_leaves_the_touch_of_the_transaction() {
         savepoint.rollback().await.unwrap();
         tx.commit().await.unwrap();
         assert_eq!(state(&db).await.0, 0);
+    }
+}
+
+/// A child written before its `after_save` or `after_destroy` failed is in the caller's transaction, and so is the touch
+/// of its parents.
+#[tokio::test]
+async fn a_failed_after_callback_leaves_the_touch_with_the_row() {
+    for db in worlds("own_pr_after").await {
+        for op in ["create", "update", "destroy"] {
+            for sql in [
+                "UPDATE pr_tops SET lock_version = 0",
+                "UPDATE pr_mids SET lock_version = 0, top_id = NULL",
+                "DELETE FROM pr_leaves",
+                "INSERT INTO pr_leaves (id, top_id, mid_id) VALUES (70, 1, 1)",
+            ] {
+                run(&db, sql).await;
+            }
+            let tx = db.begin().await.unwrap();
+            let stored = Loud::find(70).on(&tx).await.unwrap();
+            let (failed, rows) = match op {
+                "create" => (
+                    Loud::new()
+                        .set(Loud::top_id, Id::new(1))
+                        .set(Loud::mid_id, Id::new(1))
+                        .create()
+                        .on(&tx)
+                        .await
+                        .map(drop),
+                    2,
+                ),
+                "update" => (
+                    stored
+                        .change()
+                        .set(Loud::top_id, None)
+                        .update()
+                        .on(&tx)
+                        .await
+                        .map(drop),
+                    1,
+                ),
+                _ => (stored.destroy().on(&tx).await, 0),
+            };
+            assert!(
+                matches!(failed, Err(Error::Aborted { .. })),
+                "{op}: {failed:?}"
+            );
+            tx.commit().await.unwrap();
+            assert_eq!(Loud::count().on(&db).await.unwrap(), rows, "{op}");
+            let (top, _, mid) = state(&db).await;
+            assert_eq!((top, mid), (1, 1), "{op}");
+        }
     }
 }

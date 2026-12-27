@@ -6,10 +6,9 @@
 //! `WHERE <key> IN (<ids>)`, so what the caller added (`filter`, `order`, `limit`, `count`,
 //! `pluck`) applies to the target as on any query.
 
-use crate::ast::Node;
-use crate::ast::SelectAst;
+use crate::ast::{Func, Node, SelectAst};
 use crate::error::Result;
-use crate::exec::Executor;
+use crate::exec::{Dialect, Executor};
 use crate::load::in_keys;
 use crate::model::Model;
 use crate::types::Bind;
@@ -255,6 +254,25 @@ fn order_by_ids(ast: &mut SelectAst, key_cols: &[&'static str], ids: &[Bind], le
     ast.order.insert(at, by_id);
 }
 
+/// `SELECT DISTINCT a .. ORDER BY b` as `SELECT a .. GROUP BY a ORDER BY MIN(b)`: PostgreSQL orders a distinct list only
+/// by what is in it, and the order of the ids is not.
+fn group_distinct(ast: &mut SelectAst) {
+    let plain = ast.columns.iter().all(|c| matches!(c, Node::Column { .. }));
+    if !ast.distinct || !plain || !ast.group_by.is_empty() || !ast.set_ops.is_empty() {
+        return;
+    }
+    ast.distinct = false;
+    ast.group_by.clone_from(&ast.columns);
+    for order in &mut ast.order {
+        if ast.columns.contains(&order.expr) {
+            continue;
+        }
+        let first = if order.desc { Func::Max } else { Func::Min };
+        let expr = std::mem::replace(&mut order.expr, Node::Const(false));
+        order.expr = Node::Func(first, vec![expr]);
+    }
+}
+
 /// What a terminal does with the order, limit and offset of an ordered-link chain.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Window {
@@ -263,6 +281,8 @@ pub enum Window {
     /// The terminal counts, tests or plucks: the window stays in the statement, which bounds the
     /// result and does not depend on the order of the rows.
     Sql,
+    /// The terminal reads values (`pluck`): as `Sql`, and a distinct list is cut in the order of the ids.
+    List,
     /// A bulk write: as `Sql`, and with no window there is nothing to order.
     Write,
     /// A calculation: one value for all the rows, or for each group, in no order.
@@ -315,6 +335,9 @@ pub async fn resolve<E: Executor>(
         let listed = leading || (window != Window::Write && !ast.distinct);
         if window != Window::Value && listed {
             order_by_ids(ast, &last.key_cols, &ids, leading);
+        }
+        if window == Window::List && leading && db.dialect() == Dialect::Postgres {
+            group_distinct(ast);
         }
         return Ok(None);
     }

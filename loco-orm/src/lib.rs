@@ -523,6 +523,9 @@ pub mod guide_fixtures {}
 #[doc = include_str!("../docs/guide/encryption.md")]
 pub mod guide_encryption {}
 #[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/differences.md")]
+pub mod guide_differences {}
+#[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/associations-loading.md")]
 pub mod guide_associations_loading {}
 #[cfg(all(doctest, feature = "guide"))]
