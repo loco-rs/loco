@@ -1645,6 +1645,9 @@ fn key_as_written(index: &mut DbIndex, sql: &str) {
     let Some(key) = crate::reflect::index_text_parts(sql).0 else {
         return;
     };
+    if index.expressions.join(", ") == key {
+        return;
+    }
     index.columns.clear();
     index.desc.clear();
     index.order.clear();
