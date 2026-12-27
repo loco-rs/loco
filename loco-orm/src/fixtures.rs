@@ -2535,11 +2535,12 @@ fn render_insert(rows: &[Insert], dialect: Dialect) -> Result<Statement> {
                 (bind.clone(), None)
             };
             let n = binds.len() + 1;
-            let _ = match (dialect, cast) {
-                (Dialect::Sqlite, _) => write!(sql, "?"),
-                (Dialect::Postgres, Some(ty)) => write!(sql, "CAST(${n} AS {ty})"),
-                (Dialect::Postgres, None) => write!(sql, "${n}"),
-            };
+            crate::render::sql::push_cast(&mut sql, cast, |sql| match dialect {
+                Dialect::Sqlite => sql.push('?'),
+                Dialect::Postgres => {
+                    let _ = write!(sql, "${n}");
+                }
+            });
             binds.push(bind);
         }
         sql.push(')');

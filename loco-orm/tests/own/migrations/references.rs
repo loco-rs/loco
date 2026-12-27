@@ -264,7 +264,8 @@ async fn a_reference_takes_the_options_of_its_index_and_key() {
 /// beside a second one stops no removal. The way back makes the reference as it is given.
 #[tokio::test]
 async fn a_reference_is_removed_whatever_its_index() {
-    let removals: [(&str, fn(&mut Schema)); 8] = [
+    type Removal = (&'static str, fn(&mut Schema));
+    let removals: [Removal; 8] = [
         ("remove_reference", |s| {
             s.remove_reference("tickets", "order_id", "orders");
         }),

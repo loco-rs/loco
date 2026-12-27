@@ -303,7 +303,7 @@ pub fn within_limit<D: SqlDialect>(
 
 /// `value` under the cast its kind needs.
 #[inline]
-fn push_cast(sql: &mut String, cast: Option<&'static str>, value: impl FnOnce(&mut String)) {
+pub fn push_cast(sql: &mut String, cast: Option<&'static str>, value: impl FnOnce(&mut String)) {
     match cast {
         // `money` reads its text by `lc_monetary`; a number goes through `numeric`.
         Some("money") => {

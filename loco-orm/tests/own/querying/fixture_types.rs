@@ -129,6 +129,8 @@ async fn a_text_goes_into_a_column_of_any_type() {
         }
         let read = format!("SELECT \"a b\"::text FROM {table} WHERE \"a b\" IS NOT NULL");
         let (got,) = raw::query::<(String,)>(&read).one().on(db).await.unwrap();
+        // Other suites drop the extensions, and a column of one of their types would stop them.
+        run(db, &format!("DROP TABLE {table}")).await;
         // `bpchar` loses its blanks as a text.
         if got.trim_end() != want.trim_end() {
             wrong.push(format!("{ty}: {got}, not {want}"));
