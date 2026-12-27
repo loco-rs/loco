@@ -243,6 +243,8 @@ pub struct DbColumn {
     pub serial: bool,
     /// The catalog's own text of the default, before it is read into `default`.
     pub default_sql: Option<String>,
+    /// The base type of a domain (PostgreSQL); `sql_type` is then the domain's name.
+    pub(crate) domain_base: Option<String>,
 }
 
 impl DbColumn {
@@ -831,6 +833,7 @@ fn pg_declared_column(r: &Row, default: Option<&str>) -> Result<DbColumn> {
         let limit = b.limit.or_else(|| pg_limit(&base));
         (c.ty, c.limit, c.precision, c.scale) = (b.ty, limit, b.precision, b.scale);
         c.array = b.array;
+        c.domain_base = Some(base);
     }
     Ok(c)
 }
@@ -2866,6 +2869,7 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         identity: false,
         serial: false,
         default_sql: None,
+        domain_base: None,
     }
 }
 

@@ -188,10 +188,28 @@ pub struct Held {
 /// What a [`Held`] keeps: a thread-safe value, read back by its type.
 trait HeldValue: Send + Sync {
     fn as_any(&self) -> &dyn std::any::Any;
+    /// The value as its `Serialize` writes it, when it is known to have one.
+    #[cfg(feature = "fixtures")]
+    fn json(&self) -> Option<serde_json::Value> {
+        None
+    }
 }
-impl<T: Send + Sync + 'static> HeldValue for T {
+
+struct Plain<T>(T);
+impl<T: Send + Sync + 'static> HeldValue for Plain<T> {
     fn as_any(&self) -> &dyn std::any::Any {
-        self
+        &self.0
+    }
+}
+
+struct WithJson<T>(T);
+impl<T: serde::Serialize + Send + Sync + 'static> HeldValue for WithJson<T> {
+    fn as_any(&self) -> &dyn std::any::Any {
+        &self.0
+    }
+    #[cfg(feature = "fixtures")]
+    fn json(&self) -> Option<serde_json::Value> {
+        serde_json::to_value(&self.0).ok()
     }
 }
 
@@ -200,7 +218,7 @@ impl Held {
         Self {
             message,
             by_text: false,
-            value: std::sync::Arc::new(value),
+            value: std::sync::Arc::new(Plain(value)),
         }
     }
 
@@ -210,6 +228,24 @@ impl Held {
             by_text: true,
             ..Self::new(message, value)
         }
+    }
+
+    /// As [`by_text`](Self::by_text), of a value that JSON can hold.
+    pub(crate) fn by_text_with_json<V: serde::Serialize + Send + Sync + 'static>(
+        message: String,
+        value: V,
+    ) -> Self {
+        Self {
+            message,
+            by_text: true,
+            value: std::sync::Arc::new(WithJson(value)),
+        }
+    }
+
+    /// The value as its `Serialize` writes it, when it is known to have one.
+    #[cfg(feature = "fixtures")]
+    pub(crate) fn json(&self) -> Option<serde_json::Value> {
+        self.value.json()
     }
 
     /// Why the value cannot be written.

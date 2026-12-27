@@ -243,7 +243,8 @@ fn ways_of(bind: &Bind) -> Vec<Value> {
                 })
                 .collect()
         }
-        Bind::Pg(_, held) => std::iter::once(text(held.message().to_owned()))
+        Bind::Pg(_, held) => (held.json().as_ref().map(json).into_iter())
+            .chain(std::iter::once(text(held.message().to_owned())))
             .chain(serde_json::from_str(held.message()).ok().as_ref().map(json))
             .collect(),
         Bind::Row(items) => vec![Value::Sequence(

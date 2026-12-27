@@ -392,6 +392,25 @@ Builders: `years`, `months`, `days`, `hours`, `minutes`, `seconds`, `plus`, `Fro
 (time only). Migration column `t.interval("c")`. PostgreSQL only; `Error::Unsupported` on SQLite.
 Rails: `t.interval`.
 
+A `String` field does not fit an `interval` column: PostgreSQL refuses a text there. Use `PgInterval`, or
+`IntervalText` to keep the text.
+
+### In JSON and in a seed file
+
+The value types of `loco_orm::pg` have `Serialize` and `Deserialize`, so a model with one can derive them:
+
+| Type | Form |
+|---|---|
+| `PgInterval` | an ISO 8601 duration, `"P1Y2M3DT5.5S"` (Rails' JSON has the whole seconds, `to_i`) |
+| `PgRange`, `PgMultirange` | `"[1,5)"`, `"{[1,3),[5,7)}"` (Rails: `"1...5"`) |
+| `Infinitable` | the form of the value, `"infinity"` or `"-infinity"` (Rails: `null`) |
+| `PgNumeric`, `Money` | `"7.50"`; a `PgNumeric` also `"NaN"`, `"Infinity"`, `"-Infinity"` (Rails: `null`) |
+| `Point` | `{"x": 1.0, "y": 2.5}` |
+| `Oid`, `Hstore` | a number, a map |
+| the others | PostgreSQL's text: `"10.0.0.0/8"`, `"<(1,2),3>"`, `"0101"` |
+
+`Composite` and `CustomRange` have neither.
+
 ## 207. Schema-qualified enum types
 
 Enum DDL takes `"schema.type"` names everywhere a type name goes, as Rails does:

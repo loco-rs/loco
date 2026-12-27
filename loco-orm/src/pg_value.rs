@@ -19,6 +19,8 @@ use crate::exec::DefaultTimezone;
 use crate::once_map::OnceMap;
 use crate::types::{stored_text, Bind, Date, Decimal, Held, LogicalType, SqlType, Timestamp};
 
+mod json;
+
 /// The PostgreSQL type of a [`Bind::Pg`] value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -303,44 +305,10 @@ impl PgKind {
             Self::Array(inner) => inner.feature(),
         }
     }
-
-    /// Whether a reflected `information_schema` type name is this kind's column.
-    #[must_use]
-    pub fn reflects(self, ty: &str) -> bool {
-        let want = match self {
-            Self::Array(_) => "ARRAY",
-            Self::Date => "date",
-            Self::Timestamp => "timestamp without time zone",
-            Self::Timestamptz => "timestamp with time zone",
-            Self::Money => "money",
-            Self::Oid => "oid",
-            Self::Numeric => "numeric",
-            Self::Xml => "xml",
-            Self::Interval => "interval",
-            Self::Inet => "inet",
-            Self::Cidr => "cidr",
-            Self::MacAddr => "macaddr",
-            Self::Point => "point",
-            Self::Line => "line",
-            Self::LSeg => "lseg",
-            Self::Box => "box",
-            Self::Path => "path",
-            Self::Polygon => "polygon",
-            Self::Circle => "circle",
-            Self::Bits => return ty == "bit" || ty == "bit varying",
-            Self::HstoreArray | Self::IntervalArray => return ty == "array",
-            // Ranges and hstore are extension or non-base types.
-            Self::Composite(name) | Self::CustomMultirange(name) | Self::CustomRange(name) => {
-                return ty == "user-defined" || ty == name
-            }
-            _ => return ty == "user-defined" || ty == self.cast(),
-        };
-        ty == want
-    }
 }
 
-fn bind(kind: PgKind, text: String, value: impl Send + Sync + 'static) -> Bind {
-    Bind::Pg(kind, Held::by_text(text, value))
+fn bind(kind: PgKind, text: String, value: impl serde::Serialize + Send + Sync + 'static) -> Bind {
+    Bind::Pg(kind, Held::by_text_with_json(text, value))
 }
 
 fn typed<T: PgLiteral + Clone + 'static>(bind: &Bind, want: PgKind) -> Option<T> {
@@ -458,7 +426,8 @@ pub(crate) fn literal_bind(kind: PgKind, text: &str, zone: DefaultTimezone) -> O
             text.to_owned()
         }
     };
-    Some(bind(kind, shown, LiteralText(text.to_owned())))
+    let literal = LiteralText(text.to_owned());
+    Some(Bind::Pg(kind, Held::by_text(shown, literal)))
 }
 
 /// The elements of an array's text, none of them `NULL`.
@@ -681,7 +650,7 @@ macro_rules! pg_array {
 // ----- geometric types -------------------------------------------------------------------
 
 /// A `point`.
-#[derive(Clone, Copy, Debug, PartialEq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Point {
     /// The x coordinate.
     pub x: f64,
@@ -894,7 +863,18 @@ pg_type!(
 
 /// A `money` amount. PostgreSQL stores whole cents; the fractional digits are the database's
 /// `lc_monetary` (two for the usual locales).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub struct Money(pub Decimal);
 
 impl Money {
@@ -952,7 +932,9 @@ pg_type!(
 );
 
 /// An `oid`: PostgreSQL's unsigned 32-bit object identifier (Rails' `:oid`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct Oid(pub u32);
 
 pg_type!(
@@ -1195,52 +1177,28 @@ impl PgInterval {
             Some(_) => return None,
             None => (rest, ""),
         };
-        let (mut months, mut days, mut micros) = (0i64, 0i64, 0i64);
-        let mut num = String::new();
-        for c in date.chars() {
-            if c.is_ascii_digit() || (c == '-' && num.is_empty()) {
-                num.push(c);
-                continue;
-            }
-            let n: i64 = num.parse().ok()?;
-            num.clear();
-            match c {
-                'Y' => months += n * 12,
-                'M' => months += n,
-                'W' => days += n * 7,
-                'D' => days += n,
-                _ => return None,
-            }
-        }
-        if !num.is_empty() {
-            return None;
-        }
-        for c in time.chars() {
-            if c.is_ascii_digit() || c == '.' || (c == '-' && num.is_empty()) {
-                num.push(c);
-                continue;
-            }
-            let secs: f64 = num.parse().ok()?;
-            num.clear();
-            let unit = match c {
-                'H' => 3_600_000_000.0,
-                'M' => 60_000_000.0,
-                'S' => 1_000_000.0,
+        let (mut months, mut days, mut micros) = (0i32, 0i32, 0i64);
+        for (number, unit) in iso8601_parts(date)? {
+            let number: i32 = number.parse().ok()?;
+            let (total, size) = match unit {
+                'Y' => (&mut months, 12),
+                'M' => (&mut months, 1),
+                'W' => (&mut days, 7),
+                'D' => (&mut days, 1),
                 _ => return None,
             };
-            #[allow(clippy::cast_possible_truncation)]
-            {
-                micros += (secs * unit).round() as i64;
-            }
+            *total = total.checked_add(number.checked_mul(size)?)?;
         }
-        if !num.is_empty() {
-            return None;
+        for (number, unit) in iso8601_parts(time)? {
+            let unit = match unit {
+                'H' => 3_600_000_000,
+                'M' => 60_000_000,
+                'S' => 1_000_000,
+                _ => return None,
+            };
+            micros = micros.checked_add(scaled(number, unit)?)?;
         }
-        Some(Self::new(
-            i32::try_from(months).ok()?,
-            i32::try_from(days).ok()?,
-            micros,
-        ))
+        Some(Self::new(months, days, micros))
     }
 
     /// The microsecond part as a `chrono::Duration`.
@@ -1248,6 +1206,34 @@ impl PgInterval {
     pub const fn time(self) -> Duration {
         Duration::microseconds(self.micros)
     }
+}
+
+/// The parts of half an ISO 8601 duration (`1Y2M`), each a number and its unit.
+fn iso8601_parts(text: &str) -> Option<Vec<(&str, char)>> {
+    let mut rest = text;
+    let mut parts = Vec::new();
+    while !rest.is_empty() {
+        let at = rest.find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))?;
+        let unit = rest[at..].chars().next()?;
+        parts.push((&rest[..at], unit));
+        rest = &rest[at + unit.len_utf8()..];
+    }
+    Some(parts)
+}
+
+/// `number * unit` for a decimal number, rounded half away from zero.
+fn scaled(number: &str, unit: i128) -> Option<i64> {
+    let (sign, digits) = number.strip_prefix('-').map_or((1, number), |n| (-1, n));
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+    // What is past the 18th digit is no part of a microsecond.
+    let fraction = fraction.get(..18).unwrap_or(fraction);
+    let number = format!("{whole}{fraction}");
+    if !number.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let divisor = 10_i128.pow(u32::try_from(fraction.len()).ok()?);
+    let value = number.parse::<i128>().ok()?.checked_mul(unit)?;
+    i64::try_from(sign * (value.checked_add(divisor / 2)? / divisor)).ok()
 }
 
 impl From<Duration> for PgInterval {
@@ -1274,7 +1260,7 @@ pg_type!(
 /// A write sends the text for PostgreSQL to parse (`"33 years"`, `"1 day 02:00"`, ISO 8601), and
 /// a read gives the interval back as ISO 8601 (`"P33Y"`), as Rails does with `intervalstyle`
 /// set to `iso_8601`. A string PostgreSQL cannot parse is a database error.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct IntervalText(pub String);
 
 impl IntervalText {
@@ -1295,7 +1281,7 @@ pg_type!(
 );
 
 /// An `interval[]` column: a one-dimensional array of intervals, each possibly `NULL`.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct IntervalArray(pub Vec<Option<PgInterval>>);
 
 impl IntervalArray {
@@ -1664,7 +1650,7 @@ pg_type!(
 );
 
 /// An `hstore[]` column: a one-dimensional array of stores, each possibly `NULL`.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct HstoreArray(pub Vec<Option<Hstore>>);
 
 impl HstoreArray {
@@ -1695,7 +1681,18 @@ pg_type!(
 
 /// A `citext` value: text that PostgreSQL compares case-insensitively. The `citext` extension
 /// must be enabled (`enable_extension`). It reads back with the case it was written in.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub struct Citext(pub String);
 
 impl Citext {
@@ -1739,7 +1736,18 @@ pg_type!(
 /// A `tsvector` value (full-text search document), held in PostgreSQL's text form:
 /// `'text' 'vector'`, with positions and weights as `'cat':3A,5`. A value written as text is
 /// normalised by the server (lexemes sorted and de-duplicated), so a read returns that form.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub struct Tsvector(pub String);
 
 impl Tsvector {
@@ -1805,7 +1813,18 @@ pg_type!(
 /// A `tsquery` (full-text search query), held in PostgreSQL's text form. It is the type of
 /// `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery` and `websearch_to_tsquery`, which build
 /// one in the database; a `tsquery` column reads back as the server's text form.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[derive(
+    Clone,
+    Debug,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub struct TsQuery(pub String);
 
 impl TsQuery {
@@ -1994,7 +2013,7 @@ pg_type!(
 
 /// An `xml` value: the document text, as `xml_in` accepts and `xml_out` returns it. PostgreSQL
 /// checks that it is well formed on write.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Xml(pub String);
 
 impl Xml {
@@ -2105,7 +2124,8 @@ pub fn composite_text(fields: &[Option<String>]) -> String {
 impl<C: CompositeType> SqlType for Composite<C> {
     const LOGICAL: LogicalType = LogicalType::Pg(PgKind::Composite(C::NAME));
     fn to_bind(&self) -> Bind {
-        bind(PgKind::Composite(C::NAME), C::dump(&self.0), self.0.clone())
+        let held = Held::by_text(C::dump(&self.0), self.0.clone());
+        Bind::Pg(PgKind::Composite(C::NAME), held)
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
         let Some(bytes) = raw(row, index)? else {
