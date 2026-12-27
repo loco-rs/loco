@@ -113,6 +113,9 @@ pub enum DestroyError {
     /// These files are not as `generate` left them.
     #[error("edited since they were generated: {}", .0.join(", "))]
     Edited(Vec<String>),
+    /// A later run uses what this one made.
+    #[error("`{file}` is also what `generate {later}` works with, so that goes first")]
+    Needed { file: String, later: String },
     #[error(transparent)]
     Other(#[from] Error),
 }
@@ -136,6 +139,27 @@ impl Snapshot {
             root: root.to_path_buf(),
             files,
         })
+    }
+
+    /// Checks that the run can be recorded, before it writes anything.
+    ///
+    /// # Errors
+    ///
+    /// When the folder of the records cannot be written to, or the record of an earlier run cannot
+    /// be read.
+    pub fn can_record(&self, generator: &str, name: Option<&str>) -> Result<()> {
+        let probe = format!("{RECORDS}/.probe");
+        let written = fs::create_dir_all(self.root.join(RECORDS))
+            .and_then(|()| fs::write(self.root.join(&probe), ""))
+            .and_then(|()| fs::remove_file(self.root.join(&probe)));
+        remove_empty_dirs(&self.root, &probe);
+        written.map_err(|err| {
+            Error::Message(format!(
+                "cannot write to `{RECORDS}`, where `destroy` finds what to undo: {err}. Nothing \
+                 was generated"
+            ))
+        })?;
+        read_record(&record_path(&self.root, generator, name)).map(|_| ())
     }
 
     /// Records what changed since `self` as the work of `generator`.
@@ -226,6 +250,10 @@ pub fn destroy(
     force: bool,
 ) -> std::result::Result<Destroyed, DestroyError> {
     let (path, record) = find_record(root, generator, name)?;
+    let mut others = other_records(root, &path)?;
+    if let Some(needed) = needed_by_another(generator, &record, &others) {
+        return Err(needed);
+    }
 
     let mut done = Destroyed::default();
     let mut edited = Vec::new();
@@ -239,15 +267,33 @@ pub fn destroy(
         }
     }
     let mut writes = BTreeMap::new();
-    let (parents, others): (Vec<_>, Vec<_>) = record
+    let (parents, rest): (Vec<_>, Vec<_>) = record
         .changed
         .iter()
         .partition(|(file, _)| declared_list(file, "").is_some());
-    for (file, hunks) in others {
-        take_out(root, file, hunks, name, &mut done, &mut edited, &mut writes);
+    for (file, hunks) in rest {
+        // The first mailer sets the mails up for all of them: that goes with the last one.
+        let heir = others
+            .iter_mut()
+            .find(|(other, ..)| is_settings(file) && is_of(other, generator));
+        if let Some((_, heir, touched)) = heir {
+            let (own, common): (Vec<_>, Vec<_>) = hunks
+                .iter()
+                .cloned()
+                .partition(|hunk| hunk.added.iter().any(|line| mentions(line, name)));
+            if !common.is_empty() {
+                heir.changed
+                    .entry(file.clone())
+                    .or_default()
+                    .splice(0..0, common);
+                *touched = true;
+            }
+            take_out(root, file, &own, name, &mut done, &mut edited, &mut writes);
+        } else {
+            take_out(root, file, hunks, name, &mut done, &mut edited, &mut writes);
+        }
     }
 
-    let mut others = other_records(root, &path)?;
     let mut keep = |file: &str, users: &[String], hand_over: &dyn Fn(&mut Record)| {
         // Whichever run still needs it takes it along when it is undone.
         let heir = others.iter_mut().find(|(_, other, _)| {
@@ -300,6 +346,8 @@ pub fn destroy(
     if !edited.is_empty() && !force {
         return Err(DestroyError::Edited(edited));
     }
+    let types = exported_types(root, &done.deleted)?;
+    done.deleted.extend(types);
 
     for (file, content) in writes {
         fs::write(root.join(file), content)?;
@@ -316,6 +364,84 @@ pub fn destroy(
     fs::remove_file(&path)?;
     remove_empty_dirs(root, &format!("{RECORDS}/record"));
     Ok(done)
+}
+
+/// The providers of `generate oauth` share the controller and the table the first one made.
+fn needed_by_another(
+    generator: &str,
+    record: &Record,
+    others: &[(PathBuf, Record, bool)],
+) -> Option<DestroyError> {
+    const CONTROLLER: &str = "src/controllers/oauth.rs";
+    if generator != "oauth" || !record.created.contains_key(CONTROLLER) {
+        return None;
+    }
+    let later = others.iter().find_map(|(path, ..)| {
+        let file = path.file_stem()?.to_str()?;
+        Some(format!("oauth {}", file.strip_prefix("oauth_")?))
+    })?;
+    Some(DestroyError::Needed {
+        file: CONTROLLER.to_string(),
+        later,
+    })
+}
+
+/// Whether the record at `path` is of a run of `generator`.
+fn is_of(path: &Path, generator: &str) -> bool {
+    path.file_stem()
+        .and_then(|file| file.to_str())
+        .and_then(|file| file.strip_prefix(generator))
+        .is_some_and(|rest| rest.starts_with('_'))
+}
+
+/// Whether `file` has the settings and features of the whole app.
+fn is_settings(file: &str) -> bool {
+    file == "Cargo.toml" || file.starts_with("config/")
+}
+
+/// The TypeScript that `cargo test` exported from the views in `deleted`.
+fn exported_types(root: &Path, deleted: &[String]) -> Result<Vec<String>> {
+    const BINDINGS: &str = "frontend/src/bindings";
+    let views: Vec<&String> = deleted
+        .iter()
+        .filter(|file| file.starts_with("src/views/"))
+        .collect();
+    if views.is_empty() || !root.join(BINDINGS).is_dir() {
+        return Ok(Vec::new());
+    }
+    let named = |source: &str| -> Vec<String> {
+        source
+            .lines()
+            .filter_map(|line| {
+                let line = line.trim().strip_prefix("pub ")?;
+                line.strip_prefix("struct ")
+                    .or_else(|| line.strip_prefix("enum "))
+            })
+            .map(|rest| rest.chars().take_while(|c| c.is_alphanumeric()).collect())
+            .collect()
+    };
+    let mut kept = Vec::new();
+    let mut gone = Vec::new();
+    for (file, source) in Snapshot::take(root)?.files {
+        if views.contains(&&file) {
+            gone.extend(named(&source));
+        } else if file.starts_with("src/") && source.contains("ts_rs") {
+            kept.extend(named(&source));
+        }
+    }
+    Ok(gone
+        .into_iter()
+        .filter(|name| !kept.contains(name))
+        .map(|name| format!("{BINDINGS}/{name}.ts"))
+        .filter(|file| {
+            fs::read_to_string(root.join(file)).is_ok_and(|source| {
+                source
+                    .lines()
+                    .next()
+                    .is_some_and(|line| line.contains("generated by [ts-rs]"))
+            })
+        })
+        .collect())
 }
 
 /// Takes `hunks` out of `file`, into `writes`.
@@ -341,9 +467,10 @@ fn take_out(
         edited.push(file.to_string());
         done.left.push(file.to_string());
     }
-    let mut updated = lines.join("\n");
+    let newline = if now.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut updated = lines.join(newline);
     if now.ends_with('\n') && !updated.is_empty() {
-        updated.push('\n');
+        updated.push_str(newline);
     }
     if updated != now {
         done.restored.push(file.to_string());
@@ -374,7 +501,9 @@ fn users_of(file: &str, files: &BTreeMap<String, String>, deleted: &[String]) ->
     files
         .iter()
         .filter(|(user, content)| {
-            *user != file && !deleted.contains(user) && content.contains(view)
+            // Notes and tools may name a view; they do not render it.
+            let renders = !user.starts_with('.') && !user.ends_with(".md");
+            renders && *user != file && !deleted.contains(user) && content.contains(view)
         })
         .map(|(user, _)| user.clone())
         .collect()
@@ -413,18 +542,18 @@ fn read_tree(root: &Path, dir: &Path, files: &mut BTreeMap<String, String>) -> R
     Ok(())
 }
 
-/// The name as records spell it: `Post`, `posts` and `post` are one model,
-/// `User` and `UserMailer` one mailer.
+/// The name as records spell it: `Post`, `posts` and `post` are one model, `User` and `UserMailer`
+/// one mailer. The other generators take the name as it is: `sweep` and `sweeps` are two jobs.
 fn canonical(generator: &str, name: &str) -> String {
     let name = name.replace(['/', ':', '.'], "_").to_snake_case();
     let name = name
         .strip_suffix(&format!("_{generator}"))
         .unwrap_or(&name)
         .to_string();
-    if generator == "migration" {
-        name
-    } else {
+    if ["model", "scaffold"].contains(&generator) {
         name.to_singular()
+    } else {
+        name
     }
 }
 
@@ -528,6 +657,9 @@ fn undo(lines: &mut Vec<String>, hunk: &Hunk, name: Option<&str>) -> bool {
         lines.splice(start..end, hunk.removed.iter().cloned());
         return true;
     }
+    if undo_within_line(lines, hunk) {
+        return true;
+    }
     // A later run may have written among these lines, or `cargo fmt` sorted
     // them: take out the ones that are about this thing, one by one.
     let own: Vec<&String> = hunk
@@ -548,6 +680,48 @@ fn undo(lines: &mut Vec<String>, hunk: &Hunk, name: Option<&str>) -> bool {
         return false;
     }
     *lines = left;
+    true
+}
+
+/// Takes back what a run wrote into one line, such as a feature in a list, when later runs wrote
+/// into the same line.
+fn undo_within_line(lines: &mut [String], hunk: &Hunk) -> bool {
+    let ([before], [after]) = (&hunk.removed[..], &hunk.added[..]) else {
+        return false;
+    };
+    let Some((key, _)) = before.split_once('=') else {
+        return false;
+    };
+    let words = |line: &str| -> Vec<String> {
+        line.split('"')
+            .skip(1)
+            .step_by(2)
+            .map(ToString::to_string)
+            .collect()
+    };
+    let (old, new) = (words(before), words(after));
+    let added: Vec<String> = new.into_iter().filter(|word| !old.contains(word)).collect();
+    let Some(line) = lines.iter_mut().find(|line| {
+        line.split_once('=')
+            .is_some_and(|(other, _)| other.trim() == key.trim())
+    }) else {
+        return false;
+    };
+    let mut left = line.clone();
+    for word in &added {
+        let quoted = format!("\"{word}\"");
+        let Some(at) = [format!(", {quoted}"), format!("{quoted}, "), quoted]
+            .into_iter()
+            .find(|part| left.contains(part))
+        else {
+            return false;
+        };
+        left = left.replacen(&at, "", 1);
+    }
+    if added.is_empty() {
+        return false;
+    }
+    *line = left;
     true
 }
 
@@ -923,6 +1097,181 @@ mod tests {
         );
         destroy(root, "job", Some("mail"), false).unwrap();
         assert_eq!(read(root, "src/app.rs"), APP);
+    }
+
+    /// Every run sets up what the first of its kind needs, in one line of `Cargo.toml`.
+    fn generate_with_settings(root: &Path, generator: &str, name: &str) {
+        let before = Snapshot::take(root).unwrap();
+        write(
+            root,
+            &format!("src/{generator}_{name}.rs"),
+            "pub struct M;\n",
+        );
+        let cargo = read(root, "Cargo.toml");
+        if !cargo.contains(&format!("\"{generator}\"")) {
+            let cargo = cargo.replace("\"] }", &format!("\", \"{generator}\"] }}"));
+            write(root, "Cargo.toml", &cargo);
+            let yaml = read(root, "config/test.yaml");
+            write(
+                root,
+                "config/test.yaml",
+                &format!("{yaml}{generator}:\n  on: true\n"),
+            );
+        }
+        before.record(generator, Some(name), || {}).unwrap();
+    }
+
+    fn app_with_settings() -> tree_fs::Tree {
+        tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add(
+                "Cargo.toml",
+                "[dependencies]\nloco-rs = { features = [\"cli\"] }\n",
+            )
+            .add("config/test.yaml", "a: 1\n")
+            .create()
+            .unwrap()
+    }
+
+    #[test]
+    fn what_the_first_run_set_up_goes_with_the_last_of_its_kind() {
+        for order in [["ping", "pong"], ["pong", "ping"]] {
+            let tree = app_with_settings();
+            let root = &tree.root;
+            let before = Snapshot::take(root).unwrap().files;
+            generate_with_settings(root, "notifier", "ping");
+            generate_with_settings(root, "notifier", "pong");
+
+            destroy(root, "notifier", Some(order[0]), false).unwrap();
+            assert!(read(root, "Cargo.toml").contains("\"notifier\""));
+            assert!(read(root, "config/test.yaml").contains("notifier:"));
+            destroy(root, "notifier", Some(order[1]), false).unwrap();
+            assert_eq!(Snapshot::take(root).unwrap().files, before);
+        }
+    }
+
+    #[test]
+    fn a_line_several_runs_wrote_into_comes_back() {
+        for order in [["notifier", "oauth"], ["oauth", "notifier"]] {
+            let tree = app_with_settings();
+            let root = &tree.root;
+            let before = Snapshot::take(root).unwrap().files;
+            generate_with_settings(root, "notifier", "x");
+            generate_with_settings(root, "oauth", "x");
+            destroy(root, order[0], Some("x"), false).unwrap();
+            assert!(read(root, "Cargo.toml").contains(&format!("[\"cli\", \"{}\"]", order[1])));
+            destroy(root, order[1], Some("x"), false).unwrap();
+            assert_eq!(Snapshot::take(root).unwrap().files, before);
+        }
+    }
+
+    #[test]
+    fn the_provider_the_others_need_goes_last() {
+        let tree = app();
+        let root = &tree.root;
+        let before = Snapshot::take(root).unwrap();
+        write(root, "src/controllers/oauth.rs", "pub fn start() {}\n");
+        before.record("oauth", Some("github"), || {}).unwrap();
+        let before = Snapshot::take(root).unwrap();
+        write(root, "src/app.rs", &format!("{APP}// google\n"));
+        before.record("oauth", Some("google"), || {}).unwrap();
+
+        for force in [false, true] {
+            let error = destroy(root, "oauth", Some("github"), force).unwrap_err();
+            assert!(error.to_string().contains("oauth google"), "{error}");
+        }
+        destroy(root, "oauth", Some("google"), false).unwrap();
+        destroy(root, "oauth", Some("github"), false).unwrap();
+        assert!(!root.join("src/controllers").exists());
+    }
+
+    #[test]
+    fn two_jobs_that_differ_by_an_s_are_two() {
+        let tree = app();
+        let root = &tree.root;
+        generate_job(root, "sweep");
+        generate_job(root, "sweeps");
+        destroy(root, "job", Some("sweeps"), false).unwrap();
+        assert!(root.join("src/jobs/sweep_job.rs").exists());
+        assert!(!root.join("src/jobs/sweeps_job.rs").exists());
+    }
+
+    #[test]
+    fn windows_line_ends_stay() {
+        let tree = app();
+        let root = &tree.root;
+        let crlf = APP.replace('\n', "\r\n");
+        write(root, "src/app.rs", &crlf);
+        let before = Snapshot::take(root).unwrap();
+        write(root, "src/app.rs", &format!("{crlf}// line of a run\n"));
+        before.record("task", Some("run"), || {}).unwrap();
+        destroy(root, "task", Some("run"), false).unwrap();
+        assert_eq!(read(root, "src/app.rs"), crlf);
+    }
+
+    #[test]
+    fn a_note_about_a_layout_does_not_keep_it() {
+        let tree = app();
+        let root = &tree.root;
+        write(root, "src/lib.rs", "pub mod app;\n");
+        write(root, "NOTES.md", "Edit layouts/mailer.html.tera\n");
+        write(root, ".claude/skills/a.txt", "layouts/mailer.html.tera\n");
+        let before = Snapshot::take(root).unwrap().files;
+        generate_mailer(root, "digest");
+        destroy(root, "mailer", Some("digest"), false).unwrap();
+        assert_eq!(Snapshot::take(root).unwrap().files, before);
+    }
+
+    #[test]
+    fn the_types_exported_from_a_view_go_with_it() {
+        const TS: &str = "// This file was generated by [ts-rs](https://x). Do not edit.\n";
+        let tree = app();
+        let root = &tree.root;
+        write(root, "frontend/src/bindings/Pager.ts", TS);
+        let before = Snapshot::take(root).unwrap();
+        write(
+            root,
+            "src/views/posts.rs",
+            "use ts_rs::TS;\npub struct PostView {\n}\npub enum Mine {}\n",
+        );
+        before.record("scaffold", Some("post"), || {}).unwrap();
+        write(root, "frontend/src/bindings/PostView.ts", TS);
+        write(
+            root,
+            "frontend/src/bindings/Mine.ts",
+            "export type Mine = 1\n",
+        );
+
+        destroy(root, "scaffold", Some("post"), false).unwrap();
+        let left: Vec<String> = Snapshot::take(root)
+            .unwrap()
+            .files
+            .into_keys()
+            .filter(|file| file.starts_with("frontend"))
+            .collect();
+        assert_eq!(
+            left,
+            [
+                "frontend/src/bindings/Mine.ts",
+                "frontend/src/bindings/Pager.ts"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_run_that_cannot_be_recorded_does_not_start() {
+        let tree = app();
+        let root = &tree.root;
+        let before = Snapshot::take(root).unwrap();
+        before.can_record("job", Some("mail")).unwrap();
+        assert!(!root.join(".loco").exists());
+
+        write(root, ".loco", "a file\n");
+        let error = before.can_record("job", Some("mail")).unwrap_err();
+        assert!(
+            error.to_string().contains("Nothing was generated"),
+            "{error}"
+        );
     }
 
     #[test]
