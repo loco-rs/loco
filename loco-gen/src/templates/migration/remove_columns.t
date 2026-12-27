@@ -15,11 +15,17 @@ use loco_rs::orm::migrate::prelude::*;
 pub struct Migration;
 
 impl Change for Migration {
-    fn change(&self, s: &mut Schema) {
+    fn change(&self, {% if not (columns or references) %}_{% endif %}s: &mut Schema) {
         {%- for c in columns %}
         s.remove_column_with("{{plural_snake}}", "{{c.name}}", |c| {
             c.{{c.method}}({{c.args}}){{c.mods}};
         });
+        {%- endfor %}
+        {%- for r in references %}
+        {%- if r.unique %}
+        s.remove_index("{{plural_snake}}", ["{{r.fk}}"]).unique();
+        {%- endif %}
+        s.remove_reference("{{plural_snake}}", "{{r.fk}}", "{{r.table}}").foreign_key(true){% if r.nullable %}.null(){% endif %}{% if r.unique %}.index(false){% endif %};
         {%- endfor %}
     }
 }

@@ -23,7 +23,7 @@ pub fn vars(rrgen: &RRgen, columns: &[Column]) -> Value {
         let mut values = Vec::new();
         for col in columns {
             match value(rrgen, col, row) {
-                Some((key, value)) => values.push(json!({"key": key, "value": value})),
+                Some((key, value)) => values.push(json!({"key": yaml_key(key), "value": value})),
                 None if !col.nullable && !missing.contains(&col.name.as_str()) => {
                     missing.push(&col.name);
                 }
@@ -33,6 +33,15 @@ pub fn vars(rrgen: &RRgen, columns: &[Column]) -> Value {
         rows.push(json!({"label": label, "values": values}));
     }
     json!({"rows": rows, "missing": missing})
+}
+
+/// `null`, `true` and `false` are values to YAML, not names.
+fn yaml_key(key: String) -> String {
+    if ["null", "true", "false"].contains(&key.as_str()) {
+        format!("\"{key}\"")
+    } else {
+        key
+    }
 }
 
 /// The key and the YAML value of `col` in one row, or `None` when there is

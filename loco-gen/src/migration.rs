@@ -46,8 +46,8 @@ pub fn generate(
             render_template(rrgen, Path::new("migration/add_columns.t"), &vars)
         }
         infer::MigrationType::RemoveColumns { table } => {
-            let (columns, _references) = get_columns_and_references(fields)?;
-            let vars = json!({"name": name, "table": table, "ts": ts, "pkg_name": pkg_name, "columns": columns});
+            let (columns, references) = get_columns_and_references(fields)?;
+            let vars = json!({"name": name, "table": table, "ts": ts, "pkg_name": pkg_name, "columns": columns, "references": references});
             render_template(rrgen, Path::new("migration/remove_columns.t"), &vars)
         }
         infer::MigrationType::AddReference { table } => {
@@ -64,6 +64,11 @@ pub fn generate(
             let table = format!("{table_a}_{table_b}");
             let (columns, extra_references) = get_columns_and_references(fields)?;
             has_table(&table, &extra_references)?;
+            names::check_new_join_table(
+                &appinfo.working_dir,
+                &crate::inflect::table_name(&table_a),
+                &crate::inflect::table_name(&table_b),
+            )?;
 
             // The join table's own keys (`<a>_id`, `<b>_id`) come from
             // `create_join_table`; only extra references are written out.

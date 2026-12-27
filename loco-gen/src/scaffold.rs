@@ -764,6 +764,8 @@ fn build_api_context(
         "model_module": model_module,
         "pkg_name": appinfo.app_name,
         "with_tz": with_tz,
+        // Only the owner is set: there is nothing to read from what the client sends.
+        "params": if fields.iter().all(|f| f["owner"] == true) { "_params" } else { "params" },
         "auth": auth,
         "prelude_use": prelude_use,
         "fields": fields,

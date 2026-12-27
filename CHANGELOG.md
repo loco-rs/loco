@@ -251,6 +251,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `generate model` and `generate scaffold` write `tests/fixtures/<table>.yml` with two rows, as Rails does. HTML scaffolds have a partial for one record, `_post.html`, which the show page includes.
 - Fixtures: a reference to an unknown label is an error that names the row, the key and the label, and an unknown column is an error too. A PostgreSQL array column takes a list. `Fixtures::names` and `name` name the sets by their files. For a model declared `strict_loading_by_default`, `app.fixture` gives the type `<Model as loco_rs::orm::Model>::OfFixture`, which is not strict.
 - The message of `generate controller` lists the routes it drew and says where to change them.
+- `generate` stops before it writes a file when the result could not work: routes that `src/routes.rs` already draws, a mailer or a join table the app has, a model whose migration lacks its columns, a name a type or a method already has.
 - `cargo loco logs --file <PATH>` filters any log of JSON lines, and `--file -` standard input: `docker logs app 2>&1 | cargo loco logs --file -`. Without a log to read in production, the error says so.
 - New Inertia apps with a database have `AppInertia` in `src/inertia.rs`, one place for the props of every page that depend on the request, such as the signed-in user (Rails' `inertia_share`).
 - New apps have a `clippy.toml` and deny `unused_must_use` and `clippy::let_underscore_must_use`.
