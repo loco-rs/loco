@@ -3878,7 +3878,7 @@ Saved changes and inherited callbacks (guide §542): `Chain::after_create_change
 - the strict-row `reload` is emitted only for a model with a key.
 - a typed `store` over text is `AsText<Serialized<T>>` (the empty store is NULL, as Rails); `Key::text_serialized` is its per-key dirty-tracking key; guide §558.
 - `clear_changes()` on a changeset (guide §557): Rails `clear_changes_information`.
-- a `belongs_to` with `counter_cache` and `touch` touches the parent in the counter's own `UPDATE` and nothing else runs on it (no `after_touch`, no commit callbacks, no cascade); a parent touched through a child's `touch` runs `after_touch` before its commit callbacks.
+- a `belongs_to` with `counter_cache` and `touch` touches the parent in the counter's own `UPDATE` and runs no commit callbacks on it; its `after_touch` runs and its own `touch` parents are touched when the parent is in memory (a write through a collection whose relation has an inverse, a `Graph`), as in Rails, and not when it is known by its key alone; a parent touched through a child's `touch` runs `after_touch` before its commit callbacks.
 
 - strict loading has an off switch: `LooseMark` heads a load set and wins over any strict mark (`Record::strict_loading_off()`, loaded `strict_loading_off()`, `Query::strict_loading_off()`); `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` makes a row lazy-load with strict `has_many` rows (inherent `related`); guide §560.
 - `Query::with_seeded` is a no-op (the implicit polymorphic inverse seeds).

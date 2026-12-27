@@ -2140,11 +2140,12 @@ where
         // loops back on itself would not end; the three-deep `Node` chain is
         // `touch_later__test_touching_three_deep`.
         let later = format!("{}:{:?}", P::TABLE, key);
+        let name = watch::row_name(P::TABLE, &key);
         Box::pin(touch_rows_with::<P, E>(
             seen.unwrap_or_else(|| in_default_scope::<P>(key_filter::<P>(&key))),
             extra,
             Some(later),
-            None,
+            Some(name),
             db,
         ))
         .await?;
@@ -2205,7 +2206,7 @@ async fn touch_rows_with<P, E>(
     filter: Node,
     extra: &[&'static str],
     later: Option<String>,
-    counter: Option<(&'static str, Node)>,
+    name: Option<String>,
     db: &E,
 ) -> Result<()>
 where
@@ -2220,12 +2221,12 @@ where
     // stamped with the latest reading (Rails ORs the attributes of repeated `touch_later`s).
     let queued = !listens_for::<P>() && db.__in_block();
     let prior = match (&later, queued) {
-        (Some(key), true) => db.__take_later(key).unwrap_or_default(),
-        _ => Vec::new(),
+        (Some(key), true) => db.__take_later(key),
+        _ => None,
     };
-    // A counter moving in the same statement leads the `SET` list.
-    let mut sets: Vec<(&'static str, Node)> = counter.into_iter().collect();
-    let leading = sets.len();
+    let merged = prior.is_some();
+    let prior = prior.unwrap_or_default();
+    let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for c in P::UPDATED_AT.iter().chain(extra).chain(prior.iter()) {
         if !sets.iter().any(|(name, _)| name == c) {
             sets.push((
@@ -2235,7 +2236,7 @@ where
         }
     }
     if crate::facts::facts::<P>().readonly {
-        let stamped = sets.iter().map(|(name, _)| *name).skip(leading).collect();
+        let stamped = sets.iter().map(|(name, _)| *name).collect();
         refuse_touch(
             crate::facts::facts::<P>(),
             stamped,
@@ -2244,6 +2245,13 @@ where
         )
         .await?;
     }
+    let stamped: Vec<(&'static str, Bind)> = sets
+        .iter()
+        .filter_map(|(name, node)| match node {
+            Node::Bind(bind) => Some((*name, bind.clone())),
+            _ => None,
+        })
+        .collect();
     sets.extend(lock_moved(crate::facts::facts::<P>()));
     let listens = P::HOOKED || P::TOUCHES;
     let ast = UpdateAst {
@@ -2268,13 +2276,18 @@ where
                 .filter(|name| P::LOCK_VERSION != Some(*name))
                 .collect();
             if db.__later(key, columns, statement.clone()) {
+                if !merged {
+                    watch::moved_named(name.as_deref(), &stamped, true);
+                }
                 return Ok(());
             }
         }
         db.__execute(statement).await?;
+        watch::moved_named(name.as_deref(), &stamped, false);
         return Ok(());
     }
     let rows = db.__fetch(statement).await?;
+    watch::moved_named(name.as_deref(), &stamped, false);
     for row in Names::whole::<P>().rows(rows)? {
         let touched = P::__from_row(&row, 0)?;
         if P::HOOKED {
@@ -2356,7 +2369,8 @@ where
     let Some(key) = key else {
         return Ok(());
     };
-    count_where::<P, E>(column, key_filter::<P>(&key), delta, db).await
+    let name = watch::row_name(P::TABLE, &key);
+    count_where_touch::<P, E>(column, key_filter::<P>(&key), delta, None, Some(name), db).await
 }
 
 /// [`count_parent`] for a `belongs_to` with `primary_key = col`: the parent is the row whose
@@ -2386,7 +2400,7 @@ where
     P: Model,
     E: Executor,
 {
-    count_where_touch::<P, E>(column, filter, delta, None, db).await
+    count_where_touch::<P, E>(column, filter, delta, None, None, db).await
 }
 
 /// `count_parent` for a relation that also has `touch`: Rails sends ONE `UPDATE` for the
@@ -2407,7 +2421,16 @@ where
     let Some(key) = key else {
         return Ok(());
     };
-    count_where_touch::<P, E>(column, key_filter::<P>(&key), delta, Some(extra), db).await
+    let name = watch::row_name(P::TABLE, &key);
+    count_where_touch::<P, E>(
+        column,
+        key_filter::<P>(&key),
+        delta,
+        Some(extra),
+        Some(name),
+        db,
+    )
+    .await
 }
 
 /// [`count_parent_touch`] for a `belongs_to` with `primary_key = col`.
@@ -2429,14 +2452,16 @@ where
         return Ok(());
     };
     let filter = Node::column(P::TABLE, key_col).binary(BinOp::Eq, Node::Bind(key.to_bind()));
-    count_where_touch::<P, E>(column, filter, delta, Some(extra), db).await
+    count_where_touch::<P, E>(column, filter, delta, Some(extra), None, db).await
 }
 
+/// `name`: the row by its key, as [`watch`] calls it.
 async fn count_where_touch<P, E>(
     column: &'static str,
     filter: Node,
     delta: i64,
     touch: Option<&[&'static str]>,
+    name: Option<String>,
     db: &E,
 ) -> Result<()>
 where
@@ -2447,8 +2472,9 @@ where
     let mut stamp = false;
     if let Some(extra) = touch {
         let touchable = !(db.__no_touch(P::TABLE) || P::UPDATED_AT.is_empty() && extra.is_empty());
-        // Rails' counter update carries the stamps and the lock bump in its own `UPDATE`: nothing runs on the parent,
-        // not `after_touch`, not its commit callbacks, and its own `touch` parents are not touched.
+        // Rails' counter update carries the stamps and the lock bump in its own `UPDATE`. A parent in memory then runs its
+        // `after_touch` callbacks and touches its own `touch` parents (`increment!(.., touch:)`); on one known by its key
+        // alone nothing runs.
         if touchable {
             stamp = true;
             stamps = extra;
@@ -2488,14 +2514,35 @@ where
             }
         }
     }
+    let runs =
+        stamp && (P::HOOKED || P::TOUCHES) && name.as_deref().is_some_and(watch::holds_parent);
     let ast = UpdateAst {
         table: P::TABLE,
         sets,
         filter: Some(filter),
-        returning: Vec::new(),
+        returning: if runs {
+            column_names(crate::facts::facts::<P>())
+        } else {
+            Vec::new()
+        },
     };
-    db.__execute(crate::render::update(&ast, db.dialect())?)
-        .await?;
+    let statement = crate::render::update(&ast, db.dialect())?;
+    if !runs {
+        db.__execute(statement).await?;
+        watch::moved_named(name.as_deref(), &[], false);
+        return Ok(());
+    }
+    let rows = db.__fetch(statement).await?;
+    watch::moved_named(name.as_deref(), &[], false);
+    for row in Names::whole::<P>().rows(rows)? {
+        let touched = P::__from_row(&row, 0)?;
+        if let Some(chain) = P::__chain().filter(|_| P::HOOKED) {
+            chain.__touched(&touched)?;
+        }
+        if P::TOUCHES {
+            steps::touch_on(&touched, db).await?;
+        }
+    }
     Ok(())
 }
 

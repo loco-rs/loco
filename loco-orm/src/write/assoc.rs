@@ -1627,9 +1627,15 @@ where
         // that fails undoes the row, and the counter moves with it.
         if one_statement::<R::Target>() && R::AFTER_ADD.is_empty() && owner_counter::<R>().is_none()
         {
-            return run::<R, E>(self.owner, built, db).await;
+            return with_owner::<R, _>(self.owner, run::<R, E>(self.owner, built, db)).await;
         }
-        watch::one(async { in_tx!(db, run::<R, _>; self.owner, built) }).await
+        watch::one(async {
+            with_owner::<R, _>(self.owner, async {
+                in_tx!(db, run::<R, _>; self.owner, built)
+            })
+            .await
+        })
+        .await
     }
 
     /// Rails `author.books.insert_all!(rows)`: one bulk insert whose rows all carry this
@@ -1695,7 +1701,13 @@ where
             Ok(saved)
         }
         self.moves.note(1);
-        watch::one(async { in_tx!(db, run::<R, _>; self.owner, child, sets) }).await
+        watch::one(async {
+            with_owner::<R, _>(self.owner, async {
+                in_tx!(db, run::<R, _>; self.owner, child, sets)
+            })
+            .await
+        })
+        .await
     }
 
     /// Take `child` out of the collection as `dependent` says (Rails `collection.delete`):
@@ -1786,7 +1798,10 @@ where
         }
         let key = self.key();
         self.moves.note(children.len());
-        in_tx!(db, run::<R, _>; self.owner, &key, children)
+        with_owner::<R, _>(self.owner, async {
+            in_tx!(db, run::<R, _>; self.owner, &key, children)
+        })
+        .await
     }
 
     /// Take the children with these keys out of the collection (Rails `post.comments.delete(1, 2)`):
@@ -1893,7 +1908,12 @@ where
             None => self.moves.lose(),
         }
         watch::seen::<R::Target, _>(
-            async { in_tx!(db, run::<R, _>; self.owner, &key, keys, given, how) },
+            async {
+                with_owner::<R, _>(self.owner, async {
+                    in_tx!(db, run::<R, _>; self.owner, &key, keys, given, how)
+                })
+                .await
+            },
             |watch, records| records.iter_mut().for_each(|r| watch.refresh(r)),
         )
         .await
@@ -2101,7 +2121,7 @@ where
         let key = self.key();
         self.moves.lose();
         watch::seen::<R::Target, _>(
-            async { in_tx_nested!(db, run::<R, _>; self.owner, &key, children, &fresh, fresh_owner, read_back) },
+            async { with_owner::<R, _>(self.owner, async { in_tx_nested!(db, run::<R, _>; self.owner, &key, children, &fresh, fresh_owner, read_back) }).await },
             |watch, (_, records)| records.iter_mut().for_each(|r| watch.refresh(r)),
         )
         .await
@@ -2320,7 +2340,13 @@ where
             created
         }
         let key = self.key();
-        watch::one(async { in_tx!(db, run::<R, _>; self.owner, &key, values) }).await
+        watch::one(async {
+            with_owner::<R, _>(self.owner, async {
+                in_tx!(db, run::<R, _>; self.owner, &key, values)
+            })
+            .await
+        })
+        .await
     }
 
     /// Assign a new, unsaved target (`firm.account = Account.new(..)`): the current target leaves
@@ -2364,7 +2390,13 @@ where
         }
         let key = self.key();
         // Rails wraps the assignment in a transaction: a failed save restores the old target.
-        watch::one(async { in_tx_nested!(db, run::<R, _>; self.owner, &key, values) }).await
+        watch::one(async {
+            with_owner::<R, _>(self.owner, async {
+                in_tx_nested!(db, run::<R, _>; self.owner, &key, values)
+            })
+            .await
+        })
+        .await
     }
 
     /// Make `target` this owner's one (`firm.account = account`): the current target, when
@@ -2509,7 +2541,12 @@ where
         }
         let key = self.key();
         watch::seen::<R::Target, _>(
-            async { in_tx_nested!(db, run::<R, _>; self.owner, &key, target) },
+            async {
+                with_owner::<R, _>(self.owner, async {
+                    in_tx_nested!(db, run::<R, _>; self.owner, &key, target)
+                })
+                .await
+            },
             |watch, (record, _)| watch.refresh(record),
         )
         .await
@@ -5031,6 +5068,19 @@ where
         self.moves.lose();
         in_tx!(db, run::<R, _>; self.owner, &key, how)
     }
+}
+
+/// Run `write` with `owner` in memory as the parent of what it writes, when `R` has an inverse (Rails
+/// `set_inverse_instance`).
+async fn with_owner<R: Relation, T>(owner: &R::Source, write: impl Future<Output = T>) -> T {
+    super::watch::holding(false, async {
+        if let Some(key) = R::source_key(owner) {
+            let name = super::watch::row_name(<R::Source as Model>::TABLE, &key);
+            super::watch::hold_named(name, <R::Inv as crate::load::Inverse<R>>::declared());
+        }
+        write.await
+    })
+    .await
 }
 
 /// Rails' `delete_all(dependent)` takes `:nullify` and `:delete_all` and raises on anything else.
