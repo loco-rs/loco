@@ -124,7 +124,12 @@ pub fn create_storage_provider(config: &crate::config::Config) -> StorageResult<
         StorageConfig::Null => drivers::null::new(),
     };
 
-    Ok(Storage::single(driver))
+    let storage = Storage::single(driver);
+    #[cfg(all(feature = "console", loco_db))]
+    if let Some(held) = crate::console::held() {
+        return Ok(held.storage(storage));
+    }
+    Ok(storage)
 }
 
 impl Storage {

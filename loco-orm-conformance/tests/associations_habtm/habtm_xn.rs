@@ -517,12 +517,6 @@ async fn associations__has_and_belongs_to_many_associations__test_new_with_value
         .await
         .unwrap()
         .unwrap();
-    let david = Developer::filter(Developer::name.eq("David"))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
     // `project.developers << jamis; project.save!`: the hook adds David while the project is saved. The hook's own
     // statements run on the database in scope, here the test's transaction.
     let project = tx
@@ -544,6 +538,10 @@ async fn associations__has_and_belongs_to_many_associations__test_new_with_value
         .on(&tx)
         .await
         .unwrap();
-    check_held("L600", &["assert_includes"], developers.contains(&jamis));
-    check_held("L601", &["assert_includes"], developers.contains(&david));
+    let rows: Vec<_> = developers
+        .iter()
+        .map(loco_orm_conformance::ser::record)
+        .collect();
+    loco_orm_conformance::oracle::check_member("L600", &rows);
+    loco_orm_conformance::oracle::check_member("L601", &rows);
 }

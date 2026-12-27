@@ -38,6 +38,17 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// The mode of a command without a flag: read-only on production.
+    pub const fn by_default(production: bool) -> Self {
+        if production {
+            Self::ReadOnly
+        } else {
+            Self::ReadWrite
+        }
+    }
+}
+
+impl Mode {
     /// How the database is protected; `None` when it is not.
     pub(crate) const fn protection(self) -> Option<Protection> {
         match self {
@@ -49,10 +60,10 @@ impl Mode {
 
     /// Why this mode keeps the app's code from everything but reads. A sandbox
     /// outside production undoes only the database, as it always did.
-    fn contained(self, environment: &Environment) -> Option<&'static str> {
+    pub(super) fn contained(self, production: bool) -> Option<&'static str> {
         match self {
             Self::ReadOnly => Some("the session is read-only"),
-            Self::Sandbox if *environment == Environment::Production => {
+            Self::Sandbox if production => {
                 Some("a production sandbox is read-only outside the database")
             }
             _ => None,
@@ -119,7 +130,18 @@ impl Prepared {
                     line,
                 });
         });
-        let contained = mode.contained(&ctx.environment).map(Refusals::new);
+        let contained = match super::held() {
+            // What the app did while it started was refused too, and is not the session's.
+            Some(held) => {
+                for refusal in held.refusals().iter().flat_map(|r| r.take()) {
+                    crate::say::say_err!("while the app started, {refusal}");
+                }
+                held.refusals().cloned()
+            }
+            None => mode
+                .contained(ctx.environment == Environment::Production)
+                .map(Refusals::new),
+        };
         if let Some(refusals) = &contained {
             ctx = contain(ctx, refusals);
         } else if mode == Mode::Sandbox {

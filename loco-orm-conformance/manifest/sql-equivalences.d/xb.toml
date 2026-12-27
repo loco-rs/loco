@@ -39,22 +39,16 @@ test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_contain_a_single_
 key = "L18"
 dialect = "all"
 reason = "redundant-parentheses+explicit-asc"
+runs_with = ["sqlite: a select with no list is a syntax error on SQLite"]
 rails = '''( SELECT FROM "users" ORDER BY "users"."name" )'''
 loco = '''SELECT FROM "users" ORDER BY "users"."name" ASC'''
-
-[[equivalent]]
-test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_selectmanager_which_is_a_subquery"
-key = "L18"
-dialect = "all"
-reason = "redundant-parentheses"
-rails = '''( SELECT BAR FROM "foo" )'''
-loco = '''SELECT BAR FROM "foo"'''
 
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_nodes_with_bind_params"
 key = "L18"
 dialect = "all"
 reason = "bind-vs-literal"
+runs_with = ["postgres: a series from 4 to 2 is empty"]
 rails = "GENERATE_SERIES ( 4 , ? )"
 loco = "SELECT GENERATE_SERIES ( ? , ? )"
 
@@ -63,6 +57,7 @@ test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_sel
 key = "L18"
 dialect = "postgres"
 reason = "compound-member-wrap+bind-vs-literal+redundant-parentheses"
+runs_with = ["postgres: the test compares name with a number"]
 rails = '''( ( SELECT FROM "users" WHERE "users"."name" = 0 LIMIT 1 ) UNION ( SELECT FROM "users" WHERE "users"."name" = 1 LIMIT 1 ) )'''
 loco = '''SELECT * FROM ( SELECT FROM "users" WHERE ( "users"."name" = ? ) LIMIT ? ) AS "__set0" UNION ( SELECT * FROM ( SELECT FROM "users" WHERE ( "users"."name" = ? ) LIMIT ? ) AS "__set1" )'''
 
@@ -71,5 +66,6 @@ test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses_
 key = "L18"
 dialect = "postgres"
 reason = "compound-member-wrap+bind-vs-literal+redundant-parentheses"
+runs_with = ["postgres: the test compares name with a number"]
 rails = '''( ( SELECT FROM "users" WHERE "users"."name" = 0 LIMIT 1 ) UNION ALL ( SELECT FROM "users" WHERE "users"."name" = 1 LIMIT 1 ) )'''
 loco = '''SELECT * FROM ( SELECT FROM "users" WHERE ( "users"."name" = ? ) LIMIT ? ) AS "__set0" UNION ALL ( SELECT * FROM ( SELECT FROM "users" WHERE ( "users"."name" = ? ) LIMIT ? ) AS "__set1" )'''

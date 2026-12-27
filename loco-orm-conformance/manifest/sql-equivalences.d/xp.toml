@@ -29,6 +29,10 @@ test = "arel__nodes__sql_literal__test_equality_makes_an_equality_node"
 key = "L14"
 dialect = "all"
 reason = "redundant-parentheses+bind-vs-literal"
+runs_with = [
+  "sqlite: users has no column foo",
+  "postgres: users has no column foo",
+]
 rails = 'foo = 1'
 loco = 'SELECT "users"."id" FROM "users" WHERE (foo) = ?'
 
@@ -37,6 +41,10 @@ test = "arel__nodes__sql_literal__test_grouped_or_equality_makes_a_grouping_node
 key = "L14"
 dialect = "all"
 reason = "redundant-parentheses+bind-vs-literal"
+runs_with = [
+  "sqlite: users has no column foo",
+  "postgres: users has no column foo",
+]
 rails = '(foo = 1 OR foo = 2)'
 loco = 'SELECT "users"."id" FROM "users" WHERE ((foo) = ? OR (foo) = ?)'
 
@@ -45,6 +53,10 @@ test = "arel__nodes__sql_literal__test_grouped_and_equality_makes_a_grouping_nod
 key = "L14"
 dialect = "all"
 reason = "redundant-parentheses+bind-vs-literal"
+runs_with = [
+  "sqlite: users has no column foo",
+  "postgres: users has no column foo",
+]
 rails = '(foo = 1 AND foo = 2)'
 loco = 'SELECT "users"."id" FROM "users" WHERE (foo) = ? AND (foo) = ?'
 
@@ -53,6 +65,11 @@ test = "arel__select_manager__test_backwards_compatibility_group_takes_a_symbol"
 key = "L43"
 dialect = "all"
 reason = "redundant-parentheses"
+runs_with = [
+  "sqlite: a select with no list is a syntax error on SQLite",
+  "sqlite: users has no column foo",
+  "postgres: users has no column foo",
+]
 rails = 'SELECT FROM "users" GROUP BY foo'
 loco = 'SELECT FROM "users" GROUP BY (foo)'
 
@@ -61,6 +78,11 @@ test = "arel__select_manager__test_group_makes_strings_literals"
 key = "L724"
 dialect = "all"
 reason = "redundant-parentheses"
+runs_with = [
+  "sqlite: a select with no list is a syntax error on SQLite",
+  "sqlite: users has no column foo",
+  "postgres: users has no column foo",
+]
 rails = 'SELECT FROM "users" GROUP BY foo'
 loco = 'SELECT FROM "users" GROUP BY (foo)'
 
@@ -69,6 +91,13 @@ test = "arel__select_manager__test_backwards_compatibility_having_converts_strin
 key = "L109"
 dialect = "all"
 reason = "redundant-parentheses"
+runs_with = [
+  "sqlite: a select with no list is a syntax error on SQLite",
+  "sqlite: HAVING on a column needs a GROUP BY",
+  "sqlite: users has no column foo",
+  "postgres: HAVING on a column needs a GROUP BY",
+  "postgres: raw SQL used as a condition",
+]
 rails = 'SELECT FROM "users" HAVING foo'
 loco = 'SELECT FROM "users" HAVING (foo)'
 
@@ -77,6 +106,10 @@ test = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqllit
 key = "L134"
 dialect = "sqlite"
 reason = "redundant-parentheses"
+runs_with = [
+  "sqlite: a select with no list is a syntax error on SQLite",
+  "sqlite: raw SQL used as a condition",
+]
 rails = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON omg'
 loco = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON (omg)'
 
@@ -85,6 +118,7 @@ test = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqllit
 key = "L134"
 dialect = "postgres"
 reason = "explicit-as+redundant-parentheses"
+runs_with = ["postgres: raw SQL used as a condition"]
 rails = 'SELECT FROM "users" INNER JOIN "users" "users_2" ON omg'
 loco = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON (omg)'
 
@@ -93,6 +127,10 @@ test = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqllit
 key = "L142"
 dialect = "sqlite"
 reason = "redundant-parentheses"
+runs_with = [
+  "sqlite: a select with no list is a syntax error on SQLite",
+  "sqlite: raw SQL used as a condition",
+]
 rails = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON omg AND 123'
 loco = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON (omg) AND (123)'
 
@@ -101,6 +139,10 @@ test = "arel__select_manager__test_backwards_compatibility_on_converts_to_sqllit
 key = "L142"
 dialect = "postgres"
 reason = "explicit-as+redundant-parentheses"
+runs_with = [
+  "postgres: raw SQL used as a condition",
+  "postgres: PostgreSQL has no numbers as conditions",
+]
 rails = 'SELECT FROM "users" INNER JOIN "users" "users_2" ON omg AND 123'
 loco = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON (omg) AND (123)'
 
@@ -109,22 +151,19 @@ test = "arel__attributes__attribute__test_type_casting_does_not_type_cast_sqllit
 key = "L1157"
 dialect = "all"
 reason = "redundant-parentheses"
+runs_with = [
+  "sqlite: there is no table foo",
+  "postgres: there is no table foo",
+]
 rails = '"foo"."id" = (select 1)'
 loco = 'SELECT "foo"."id" FROM "foo" WHERE "foo"."id" = ((select 1))'
-
-[[equivalent]]
-test = "arel__insert_manager__test_insert_works_with_multiple_values"
-key = "L39"
-dialect = "sqlite"
-reason = "bind-vs-literal"
-rails = "INSERT INTO \"users\" (\"id\", \"name\") VALUES ('1', 'david'), ('2', 'kir'), ('3', DEFAULT)"
-loco = 'INSERT INTO "users" ("id", "name") VALUES (?, ?), (?, ?), (?, DEFAULT)'
 
 [[equivalent]]
 test = "arel__insert_manager__test_insert_works_with_multiple_single_values"
 key = "L74"
 dialect = "sqlite"
 reason = "bind-vs-literal"
+runs_with = ["sqlite: SQLite has no DEFAULT in VALUES"]
 rails = "INSERT INTO \"users\" (\"name\") VALUES ('david'), ('kir'), (DEFAULT)"
 loco = 'INSERT INTO "users" ("name") VALUES (?), (?), (DEFAULT)'
 
@@ -141,6 +180,12 @@ test = "arel__visitors__to_sql__test_the_to_sql_visitor_should_chain_predication
 key = "L18"
 dialect = "all"
 reason = "bind-vs-literal"
+runs_with = [
+  "sqlite: no function but COUNT takes a star",
+  "sqlite: there is no function omg",
+  "postgres: no function but COUNT takes a star",
+  "postgres: there is no function omg",
+]
 rails = "omg(*) = 2"
 loco = "SELECT \"users\".\"id\" FROM \"users\" WHERE omg(*) = ?"
 
@@ -597,6 +642,7 @@ test = "arel__factory_methods__test_coalesce"
 key = "L73"
 dialect = "all"
 reason = "bind-vs-literal"
+runs_with = ["postgres: COALESCE of a boolean and a number"]
 rails = "COALESCE ( \"users\" . \"active\" , 0 )"
 loco = "SELECT COALESCE ( \"users\" . \"active\" , ? ) FROM \"users\""
 
@@ -685,6 +731,7 @@ test = "arel__select_manager__test_backwards_compatibility_from_should_support_a
 key = "L98"
 dialect = "postgres"
 reason = "derived-alias-names+star-vs-columns+explicit-as"
+runs_with = ["postgres: the derived table has no column lol"]
 rails = "SELECT LOL FROM ( SELECT * FROM \"users\" ) OMG"
 loco = "SELECT \"omg\" . \"lol\" FROM ( SELECT \"users\" . \"id\" , \"users\" . \"name\" , \"users\" . \"bool\" , \"users\" . \"created_at\" , \"users\" . \"karma\" , \"users\" . \"income\" , \"users\" . \"first_name\" , \"users\" . \"last_name\" , \"users\" . \"age\" , \"users\" . \"nickname\" , \"users\" . \"active\" FROM \"users\" ) AS \"omg\""
 
@@ -693,6 +740,10 @@ test = "arel__visitors__postgres__test_encloses_lateral_queries_in_parens"
 key = "L15"
 dialect = "sqlite"
 reason = "unqualified-column+bind-vs-literal"
+runs_with = [
+  "sqlite: SQLite has no LATERAL",
+  "sqlite: SQLite has no ILIKE",
+]
 rails = "LATERAL (SELECT id FROM \"users\" WHERE \"users\".\"name\" ILIKE 'foo%')"
 loco = "SELECT \"users\".\"id\" FROM \"users\" INNER JOIN LATERAL (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" ILIKE $1) AS \"bar\" ON \"bar\".\"id\" = \"users\".\"id\""
 
@@ -701,5 +752,9 @@ test = "arel__visitors__postgres__test_produces_lateral_queries_with_alias"
 key = "L15"
 dialect = "sqlite"
 reason = "unqualified-column+bind-vs-literal+explicit-as"
+runs_with = [
+  "sqlite: SQLite has no LATERAL",
+  "sqlite: SQLite has no ILIKE",
+]
 rails = "LATERAL (SELECT id FROM \"users\" WHERE \"users\".\"name\" ILIKE 'foo%') bar"
 loco = "SELECT \"users\".\"id\" FROM \"users\" INNER JOIN LATERAL (SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"name\" ILIKE $1) AS \"bar\" ON \"bar\".\"id\" = \"users\".\"id\""

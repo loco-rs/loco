@@ -143,7 +143,7 @@ Source: `enum Commands` in `src/cli.rs`.
 
 The Rails spellings are accepted as well: `db:migrate` for `db migrate`, and so on for every command with a subcommand. `VERSION=` and `STEP=` work where Rails takes them: `db:migrate VERSION=20240101000001`, `db:migrate:up VERSION=..`, `db:rollback STEP=2`. `db:test:prepare`, `credentials:diff` and `routes --unused` do not exist: a test makes its own database, and a route to a missing handler does not compile.
 
-Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answer yes to every confirmation), `-e/--environment <ENV>` and `--write` (allow a command that writes to run in production).
+Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answer yes to every confirmation), `-e/--environment <ENV>` and `--write` (allow a command that writes to run in production, or on a database of production).
 
 Under `--json` stdout has the object and nothing else: progress, and what a task or a `runner` script prints, goes to stderr (on Unix). The exit status is 0 for success, 1 for a failure, 2 for arguments that cannot be used (an unknown flag, a name or a column type a generator refuses, a file of the wrong kind), 3 when the command needs a confirmation or refused a write, and 4 when what you named does not exist. Every failure has a `code` of its own, a `message` and a `hint` with the next step. A server that takes no connection is the error `database_unreachable`, `queue_unreachable` or `cache_unreachable`, with what to do in `hint`. A SQLite file that cannot be created, opened or written is `database_file_unusable`, which names the path. `db seed`, `task` and `eval` on a database no migration has run on fail with `database_not_prepared`. A listing that leaves something out says so: `more` counts the entries that `logs`, the jobs that `jobs list` and the rows that `eval` left out (they print 100 when `--limit` is not given, and all with 0). `cargo loco help <command> --json` describes the command's arguments and its object.
 
@@ -179,7 +179,7 @@ A command whose reader goes away (`cargo loco jobs list | head -1`) does its wor
 
 `drop`, `reset`, `truncate`, `seed --reset` and `schema load` first read the environment the database was last migrated in, and refuse a production database, one of another environment, and one that has migrations but no environment (run `cargo loco db migrate` on it once). `DISABLE_DATABASE_ENVIRONMENT_CHECK=1` turns this off, as in Rails.
 
-In production, a command that writes needs `--write` and `LOCO_ACTOR`. [Run a write command in production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production) lists what each command changes.
+In production, a command that writes needs `--write` and `LOCO_ACTOR`. So does one that reaches a database marked as production, whatever `-e` says. [Run a write command in production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production) lists what each command changes.
 
 ### 2.3 `jobs` subcommands
 
@@ -267,7 +267,7 @@ Options:
       --json                       Print one JSON object on stdout instead of text
   -y, --yes                        Answer yes to every confirmation instead of prompting
   -e, --environment <ENVIRONMENT>  Specify the environment [default: development]
-      --write                      Allow a command that writes to run in production
+      --write                      Allow a command that writes to run in production, or on a database of production
   -h, --help                       Print help
   -V, --version                    Print version
 ```

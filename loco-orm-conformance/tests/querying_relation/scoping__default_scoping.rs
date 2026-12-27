@@ -968,14 +968,12 @@ async fn scoping__default_scoping__test_unscoped_with_named_scope_should_not_hav
     let unscoped_poor = poor(CalledJamis::unscoped()).all().on(&tx).await.unwrap();
     // `developers(:david)`: a row the default scope leaves out.
     let david = Developer::find(Id::new(1)).on(&tx).await.unwrap();
-    check_held(
-        "L577",
-        &["assert_includes"],
-        david.name.as_deref() == Some("David")
-            && unscoped_poor
-                .iter()
-                .any(|d| d.id.into_inner() == david.id.into_inner() && d.name == david.name),
-    );
+    let rows: Vec<_> = unscoped_poor
+        .iter()
+        .filter(|d| d.id.into_inner() == david.id.into_inner())
+        .map(loco_orm_conformance::ser::record)
+        .collect();
+    loco_orm_conformance::oracle::check_member("L577", &rows);
     check("L581", &unscoped_poor.len());
     // `unscoped { poor }` is the unscoped query again.
     check(

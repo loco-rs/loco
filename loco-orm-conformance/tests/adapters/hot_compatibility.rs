@@ -3,8 +3,18 @@
 //! PostgreSQL a prepared `SELECT *` that outlives a `DDL` change is `cached plan must not change result type`,
 //! which clears the statement cache when the transaction rolls back.
 use loco_orm::Model as _;
-use loco_orm_conformance::oracle::{check_held, rails_skipped};
+use loco_orm_conformance::oracle::{check_held, check_sentence, rails_skipped};
 use loco_orm_conformance::prelude::*;
+
+/// The server's message of a `PreparedStatementCacheExpired`, with the severity libpq puts before it.
+fn expired<T: std::fmt::Debug>(result: &loco_orm::Result<T>) -> String {
+    match result {
+        Err(loco_orm::Error::PreparedStatementCacheExpired(cause)) => {
+            format!("ERROR:  {}", cause.message)
+        }
+        other => panic!("the plan did not expire: {other:?}"),
+    }
+}
 
 /// `Class.new(ActiveRecord::Base)` over `hot_compatibilities (foo, bar)`.
 #[model(table_name = "hot_compatibilities", select_star)]
@@ -137,15 +147,7 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a
     let failed = conn
         .transaction(async |tx| HotCompatibility::find(id).on(tx).await.map(|_| ()))
         .await;
-    check_held(
-        "L75",
-        &["assert_raises"],
-        failed.as_ref().err().is_some_and(|e| {
-            matches!(e, loco_orm::Error::PreparedStatementCacheExpired(_))
-                && e.to_string()
-                    .contains("cached plan must not change result type")
-        }),
-    );
+    check_sentence("L75", &expired(&failed));
     check_held(
         "L81",
         &["assert_empty"],
@@ -193,15 +195,7 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_n
             .await
         })
         .await;
-    check_held(
-        "L101",
-        &["assert_raises"],
-        failed.as_ref().err().is_some_and(|e| {
-            matches!(e, loco_orm::Error::PreparedStatementCacheExpired(_))
-                && e.to_string()
-                    .contains("cached plan must not change result type")
-        }),
-    );
+    check_sentence("L101", &expired(&failed));
     check_held(
         "L111",
         &["assert_empty"],
