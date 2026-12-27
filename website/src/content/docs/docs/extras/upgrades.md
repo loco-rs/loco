@@ -770,6 +770,11 @@ pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Pag
   now answers with `page: 1`. Loco's own envelope, which new apps use, is
   `Pager::from(page)`: `{"results": [..], "pagination": {..}}`. Keep your `Page`
   if clients read its JSON.
+- `orm::Page` is not `Serialize`. A handler that sent the `PageResponse` itself answered
+  `{"page": [..], "meta": {..}}`: to keep that, send a struct of your own with these two fields, filled from
+  `results` and `info` of `Pager::from(page)`.
+- A handler that sent a model itself needs a struct in `src/views/` with the same fields, or `Serialize` on
+  the model, which sends every column.
 - **A page has at most 100 rows.** A larger `page_size` is lowered to that without an error, so a client that
   asked for all rows at once now gets the first 100. Raise `server.max_page_size`, or take
   `Query<PaginationUpTo<1000>>` in that handler.
