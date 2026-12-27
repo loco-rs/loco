@@ -15,7 +15,7 @@ use loco_rs::orm::migrate::prelude::*;
 pub struct Migration;
 
 impl Change for Migration {
-    fn change(&self, s: &mut Schema) {
+    fn change(&self, {% if not (columns or references) %}_{% endif %}s: &mut Schema) {
         {%- for c in columns %}
         s.add_column("{{plural_snake}}", "{{c.name}}", |c| {
             c.{{c.method}}({{c.args}}){{c.mods}};

@@ -109,7 +109,7 @@ impl Facts {
 /// The future of a branch few models or relations take, boxed. A branch on a constant is not compiled where it
 /// is not taken, unless it awaits: the code after the `await` is an entry of the future of its own, and
 /// brings the awaited one along for every model.
-pub(crate) fn rare<'a, T>(
+pub fn rare<'a, T>(
     future: impl Future<Output = T> + Send + 'a,
 ) -> Pin<Box<dyn Future<Output = T> + Send + 'a>> {
     Box::pin(future)

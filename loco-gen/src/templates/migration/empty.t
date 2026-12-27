@@ -2,7 +2,7 @@
 {% set mig_name = name | snake_case -%}
 {% set module_name = "m" ~ mig_ts ~ "_" ~ mig_name -%}
 to: "src/migrations/{{module_name}}.rs"
-skip_glob: "src/migrations/*_{{mig_name}}.rs"
+skip_glob: "src/migrations/m????????_??????_{{mig_name}}.rs"
 message: "Empty migration `{{mig_name}}` created: the name `{{name}}` does not say what to change, so write it in `src/migrations/{{module_name}}.rs` before you run `cargo loco db migrate`. Names Loco understands: CreateMovies, AddNameToUsers, RemoveNameFromUsers, AddUserRefToPosts, RenameTitleToNameOnMovies, CreateJoinTableUsersAndGroups."
 injections:
 - into: "src/migrations/mod.rs"

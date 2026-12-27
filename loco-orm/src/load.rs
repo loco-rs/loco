@@ -1605,8 +1605,8 @@ fn push_hops(
     // The target keeps its own name; going back from it, a link's table that is taken by the
     // source, an earlier join or a later link is read under an alias, as Rails aliases the
     // `through` tables (`member_details_members_join`).
-    let mut names: Vec<&'static str> = hops.iter().map(|hop| hop.to_table).collect();
-    let mut target_taken = names.last().is_some_and(|last| used.contains(last));
+    let mut tables: Vec<&'static str> = hops.iter().map(|hop| hop.to_table).collect();
+    let mut target_taken = tables.last().is_some_and(|last| used.contains(last));
     // A join (not the source table) already reads the target's table: `joins` and `left_joins`
     // read this one under an alias, as Rails does (`follower_favorite_reference_jobs_friendships`).
     // The source table cannot be aliased (typed columns name it), nor can an eager load's.
@@ -1619,31 +1619,31 @@ fn push_hops(
         && (alias_target || target_alias.is_some())
         && (alias_target
             || target_alias.is_some()
-            || names.last().is_some_and(|last| *last != ast.table))
+            || tables.last().is_some_and(|last| *last != ast.table))
     {
-        if let Some(at) = names.len().checked_sub(1) {
+        if let Some(at) = tables.len().checked_sub(1) {
             // Rails' `alias_candidate`: `<relation plural>_<table the chain starts from>`
             // (`children_categories`), counted `_2`, `_3` when taken (`relation.rb` JoinDependency).
-            names[at] = target_alias.unwrap_or_else(|| {
+            tables[at] = target_alias.unwrap_or_else(|| {
                 rails_alias(&format!("{}_{}", plural(), hops[0].from_table), &used)
             });
         }
         target_taken = false;
     }
-    if let Some(last) = names.last() {
+    if let Some(last) = tables.last() {
         used.push(last);
     }
     for at in (skip..hops.len().saturating_sub(1)).rev() {
         if used.contains(&hops[at].to_table) {
             // An eager load names a chain link as Rails does, `<table>_<parent>_join`
             // (`developers_projects_projects_join`); the other joins keep `table_n`.
-            names[at] = if target_alias.is_some() || ast.alias == Some(hops[at].to_table) {
+            tables[at] = if target_alias.is_some() || ast.alias == Some(hops[at].to_table) {
                 chain_link_alias(hops[at].to_table, hops[0].from_table, &used)
             } else {
                 fresh_alias(hops[at].to_table, &used)
             };
         }
-        used.push(names[at]);
+        used.push(tables[at]);
     }
     let added = ast.joins.len();
     let mut from_name = resume;
@@ -1652,7 +1652,7 @@ fn push_hops(
         // aliased: typed columns name it by its own name.
         ast.pending = Some("a join to a table the query already reads needs an alias: `eager_load_as` or `join_alias`");
     }
-    for (hop_at, (hop, name)) in hops.iter().zip(names).enumerate().skip(skip) {
+    for (hop_at, (hop, name)) in hops.iter().zip(tables).enumerate().skip(skip) {
         if !hop.scope.group_by.is_empty() || hop.scope.having.is_some() {
             ast.pending = Some(GROUPED_SCOPE);
         }
@@ -5641,7 +5641,8 @@ fn walk_hops<'f>(
         if !scope.order.is_empty() {
             mine.sort_by_key(|(_, index, _)| *index);
         }
-        out.extend(mine.drain(..).map(|(_, _, target)| (owner, target)));
+        out.extend(mine.iter().map(|&(_, _, target)| (owner, target)));
+        mine.clear();
     }
     Ok((read, out))
 }
@@ -5664,6 +5665,10 @@ fn bind_at(binds: &[Bind], slots: &[usize]) -> Option<Bind> {
         Bind::Row(parts)
     })
 }
+
+/// Keys and where each is: the one kind of table a preload looks its keys up in, since every other
+/// kind is compiled for every key type.
+type Places<'a, K> = FxHashMap<&'a K, usize>;
 
 /// Whether `R` can be read hop by hop: its chain has more than one link. As a constant, so that the
 /// code of such a chain is not compiled for every plain relation.
@@ -6031,6 +6036,7 @@ where
     }
 
     /// Ask for stage 0 and the follow-up that asks for each next stage once the one before is read.
+    #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
     fn plan_hops(&self, parents: &[R::Source], plan: &mut Plan, nested: bool) {
         let mut hops = self.hops();
         apply_deleted(&mut hops, self.deleted);
@@ -6237,10 +6243,10 @@ where
         unique: &[R::Key],
         width: usize,
     ) -> Result<()> {
-        let wanted: FxHashSet<&R::Key> = unique.iter().collect();
+        let wanted: Places<'_, R::Key> = unique.iter().zip(0..).collect();
         for row in fetched.rows(&self.shape()) {
             let owner = <R::Key as SqlType>::decode(row, width)?;
-            if owner.as_ref().is_some_and(|key| wanted.contains(key)) {
+            if owner.as_ref().is_some_and(|key| wanted.contains_key(key)) {
                 rows.push((<R::Target as Model>::__found(row, 0)?, owner));
             }
         }
@@ -6248,14 +6254,15 @@ where
     }
 
     fn split_pool(&self, parents: &[R::Source]) -> Pooled<R> {
-        let mut seen = FxHashSet::with_capacity_and_hasher(parents.len(), <_>::default());
-        let mut unique: Vec<R::Key> = Vec::with_capacity(parents.len());
-        unique.extend(
-            parents
-                .iter()
-                .filter_map(R::source_key)
-                .filter(|k| seen.insert(k.clone())),
-        );
+        let mut keys: Vec<R::Key> = Vec::with_capacity(parents.len());
+        keys.extend(parents.iter().filter_map(R::source_key));
+        let mut seen = Places::with_capacity_and_hasher(keys.len(), <_>::default());
+        let mut unique: Vec<R::Key> = Vec::with_capacity(keys.len());
+        for (at, key) in keys.iter().enumerate() {
+            if seen.insert(key, at).is_none() {
+                unique.push(key.clone());
+            }
+        }
         let mut pooled: FxHashMap<R::Key, R::Target> = FxHashMap::default();
         if self.pool_applies() {
             // A pool row's key is read from every column of the link (`to_cols`), in key order,
@@ -6265,7 +6272,7 @@ where
                     let key = bind_at(&row.__binds(), &slots)
                         .and_then(|bind| <R::Key as SqlType>::from_bind(&bind));
                     if let Some(key) = key
-                        && seen.contains(&key)
+                        && seen.contains_key(&key)
                     {
                         pooled.insert(key, row.clone());
                     }
@@ -6454,25 +6461,26 @@ where
                 }
                 _ => self.nested.load(&targets, db).await?,
             };
-            let mut groups: FxHashMap<R::Key, Grouped<R, N>> =
-                FxHashMap::with_capacity_and_hasher(keys.len(), <_>::default());
-            // Each owner's rows start at the average size, so a group is not grown 4, 8, 16, ...
-            let average = (targets.len() / keys.len().max(1)).max(1);
-            for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
-                if let Some(key) = owner {
-                    groups
-                        .entry(key)
-                        .or_insert_with(|| Vec::with_capacity(average))
-                        .push((target, value));
-                }
-            }
-            // The last parent that holds a key takes its rows by move; only a key two parents
-            // share is cloned (every cloned row costs an allocation per `String` in it).
-            let mut last: FxHashMap<&R::Key, usize> =
-                FxHashMap::with_capacity_and_hasher(keys.len(), <_>::default());
+            // The rows of a key are kept at the last parent that holds it, which takes them by move;
+            // only a key two parents share is cloned (every cloned row costs an allocation per
+            // `String` in it).
+            let mut last = Places::with_capacity_and_hasher(keys.len(), <_>::default());
             for (at, key) in keys.iter().enumerate() {
                 if let Some(key) = key {
                     last.insert(key, at);
+                }
+            }
+            let mut groups: Vec<Grouped<R, N>> = Vec::new();
+            groups.resize_with(keys.len(), Vec::new);
+            // Each owner's rows start at the average size, so a group is not grown 4, 8, 16, ...
+            let average = (targets.len() / keys.len().max(1)).max(1);
+            for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
+                if let Some(&at) = owner.as_ref().and_then(|key| last.get(key)) {
+                    let group = &mut groups[at];
+                    if group.capacity() == 0 {
+                        group.reserve_exact(average);
+                    }
+                    group.push((target, value));
                 }
             }
             let mut out = Vec::with_capacity(keys.len());
@@ -6480,24 +6488,14 @@ where
                 // Each parent's rows carry a copy of that parent in the inverse slot
                 // (`inverse_of`), so reading it back needs no statement.
                 let items: Vec<Reached<R, N>> = match key {
-                    Some(key) if last.get(key) == Some(&at) => groups
-                        .remove(key)
-                        .map(|rows| {
-                            rows.into_iter()
-                                .map(|(target, nested)| reached::<R, N>(target, parent, nested))
-                                .collect()
-                        })
-                        .unwrap_or_default(),
-                    Some(key) => groups
-                        .get(key)
-                        .map(|rows| {
-                            rows.iter()
-                                .map(|(target, nested)| {
-                                    reached_ref::<R, N>(target, parent, nested.clone())
-                                })
-                                .collect()
-                        })
-                        .unwrap_or_default(),
+                    Some(key) if last[key] == at => std::mem::take(&mut groups[at])
+                        .into_iter()
+                        .map(|(target, nested)| reached::<R, N>(target, parent, nested))
+                        .collect(),
+                    Some(key) => groups[last[key]]
+                        .iter()
+                        .map(|(target, nested)| reached_ref::<R, N>(target, parent, nested.clone()))
+                        .collect(),
                     None => Vec::new(),
                 };
                 out.push(<R::Card as Cardinality>::collect(

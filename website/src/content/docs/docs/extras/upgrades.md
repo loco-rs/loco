@@ -1433,6 +1433,15 @@ server:
 
 `hosts: ["*"]` turns the check off, and the app logs a warning at start. Without a list, `server.host` has to be a public host: production does not start with `hosts: []`, nor with no list (or a blank `hosts:`) and a `server.host` such as `http://localhost`.
 
+**Development refuses unknown hosts too**, as Rails does. Without `server.hosts` it answers for `localhost`, names under `.localhost` and `.test`, every IP address, and the host in `server.host`. If you open the app by a container's name, through a tunnel or in a cloud IDE, you get a `403` page with the line to write in `config/development.yaml`:
+
+```yaml
+server:
+  hosts: [".localhost", ".test", "0.0.0.0/0", "::/0", web]
+```
+
+A list replaces the defaults, so this one repeats them. When the name changes each time, write `hosts: ["*"]`. The test environment and environments of your own accept any host until you set a list.
+
 **Every response has Rails' default security headers.** `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Permitted-Cross-Domain-Policies: none` and `X-XSS-Protection: 0` are sent in every environment. If other sites embed your pages in a frame, change that one header:
 
 ```yaml

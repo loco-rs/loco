@@ -1,7 +1,7 @@
 use loco_rs::app::Hooks;
 use loco_rs::{
     controller::RouteSet, describe::Models, jobs::Jobs, orm::migrate::Migrations, task::Tasks,
-}; // new
+};
 
 use crate::{
     jobs::notify_commenters_job::NotifyCommentersJob,
@@ -20,14 +20,12 @@ impl Hooks for App {
 
     fn routes(routes: &mut RouteSet) {
         routes::draw(routes)
-    } // new
-
-    // new
-    fn jobs(jobs: &mut Jobs) {
-        jobs.register::<NotifyCommentersJob>(); // new
     }
 
-    // new: what `cargo loco console` and `describe` see
+    fn jobs(jobs: &mut Jobs) {
+        jobs.register::<NotifyCommentersJob>();
+    }
+
     fn models(models: &mut Models) {
         models
             .register::<User>()
@@ -35,7 +33,6 @@ impl Hooks for App {
             .register::<Comment>();
     }
 
-    // new
     fn tasks(tasks: &mut Tasks) {
         tasks.register(PublishPost);
     }

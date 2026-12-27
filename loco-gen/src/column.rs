@@ -564,6 +564,16 @@ fn array_inner_from_name(name: &str) -> Result<ScalarType> {
 /// bottom-of-the-stack module and must not depend upward on `model`.
 const IGNORE_FIELDS: &[&str] = &["created_at", "updated_at", "create_at", "update_at"];
 
+/// The values of an enum as the database and the JSON hold them: `in-review` is `in_review`.
+fn spelled_as_stored(mut column: Column) -> Column {
+    if let ColumnKind::Scalar(ScalarType::Enum { values }) = &mut column.kind {
+        for value in values {
+            *value = heck::ToSnakeCase::to_snake_case(value.as_str());
+        }
+    }
+    column
+}
+
 /// Parse raw `(field_name, spec)` scaffold fields into `Column`s, skipping
 /// the auto-managed timestamp fields (`created_at`, `updated_at`).
 ///
@@ -582,7 +592,7 @@ pub fn columns_from_fields(fields: &[(String, String)]) -> Result<Vec<Column>> {
                 );
                 None
             } else {
-                Some(parse_column(name, spec))
+                Some(parse_column(name, spec).map(spelled_as_stored))
             }
         })
         .collect()

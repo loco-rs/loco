@@ -438,7 +438,7 @@ impl Entry {
         self.sent.store(sent, Ordering::Relaxed);
     }
 
-    async fn savepoint(&mut self) -> Result<()> {
+    async fn savepoint(&self) -> Result<()> {
         let out = self
             .control(format!("SAVEPOINT {}", self.name()).into(), true, true)
             .await;

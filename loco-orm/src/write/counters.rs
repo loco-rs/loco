@@ -199,6 +199,9 @@ where
         db,
     )
     .await
+    .inspect(|_| {
+        super::watch::moved_named(Some(&super::watch::row_name(M::TABLE, key)), &[], false);
+    })
 }
 
 /// The count columns of `owner` after the records of a graph `moved` them, as `(column, value)`.

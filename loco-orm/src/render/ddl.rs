@@ -1230,7 +1230,7 @@ fn pg_only(op: &'static str, dialect: Dialect) -> Result<()> {
     if dialect == Dialect::Postgres {
         Ok(())
     } else {
-        // `migrate` turns these into a table rebuild on SQLite (§10.6).
+        // `migrate` turns these into a table rebuild on SQLite.
         Err(unsupported(op, dialect))
     }
 }

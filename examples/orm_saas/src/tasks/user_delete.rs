@@ -9,7 +9,7 @@ impl Task for UserDelete {
             detail: "Delete a user by pid. Asks first unless --yes is given.\nUsage:\ncargo loco task user:delete pid:01H0... --yes".to_string(),
         }
     }
-    async fn run(&self, _app_context: &AppContext, vars: &task::Vars) -> Result<()> {
+    async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
         let Ok(input) = vars.cli_arg("pid") else {
             return Err(Error::string("pid is mandatory"));
         };

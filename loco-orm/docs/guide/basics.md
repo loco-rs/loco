@@ -704,7 +704,8 @@ Book::upsert(new_book())
 Book::upsert(new_book()).on_conflict(Book::isbn).ignore().run().on(db).await?;
 
 // Many rows on the pool (a list that needs several statements opens its own
-// transaction); equal isbns collapse into the last row, which takes the
+// transaction). A second row with an isbn updates what the first one wrote; with
+// `update_all_columns()` equal isbns collapse into the last row, which takes the
 // position of its last occurrence (insert order, and new ids, follow it).
 Book::upsert_all([new_book(), new_book()])
     .on_conflict(Book::isbn)

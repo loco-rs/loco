@@ -212,7 +212,7 @@ pub fn __listening() -> bool {
 }
 
 /// A statement hook was registered, or a deprecated association is about to be used.
-pub(crate) fn track_sources() {
+pub fn track_sources() {
     LISTENING.store(true, Ordering::Relaxed);
 }
 

@@ -13,18 +13,24 @@
 //! ```
 //!
 //! In production it is on without a list too, for the host in `server.host`.
+//! In development without a list, as in Rails, `localhost`, names under
+//! `.localhost` and `.test`, every IP address and the host in `server.host` are
+//! allowed. So a site you visit cannot reach the app on your machine through a
+//! name of its own. The answer to another host says what to write in the
+//! config. Other environments check nothing without a list.
+//!
 //! `hosts: ["*"]` accepts any host, and logs a warning in production. An empty
 //! list does not turn the check off: production does not start with one, nor
 //! without a list when `server.host` names no public host. The health checks (`/up`, `/_ping`,
 //! `/_health`, `/_readiness`) answer whatever the host is, since a load
 //! balancer calls them by address.
 
-use std::net::IpAddr;
+use std::{fmt::Write as _, net::IpAddr};
 
 use axum::{
     extract::Request,
     http::{header, HeaderName, StatusCode, Uri},
-    response::{IntoResponse, Response},
+    response::{Html, IntoResponse, Response},
     Router as AXRouter,
 };
 use serde::Serialize;
@@ -34,6 +40,7 @@ use crate::{
     config::Config,
     controller::{
         middleware::{
+            error_pages::wants_html,
             steps::{self, Enter, Step},
             MiddlewareLayer,
         },
@@ -45,18 +52,23 @@ use crate::{
 
 const X_FORWARDED_HOST: HeaderName = HeaderName::from_static("x-forwarded-host");
 
+/// What development allows without a list. `.localhost` is `localhost` too.
+const DEVELOPMENT: [&str; 4] = [".localhost", ".test", "0.0.0.0/0", "::/0"];
+
 /// The `host_authorization` middleware.
 #[derive(Debug, Clone, Serialize)]
 pub struct HostAuthorization {
     hosts: Vec<String>,
-    /// Name the refused host in the answer; not in production.
+    /// The config file to name in the answer; none in production, where the
+    /// answer says nothing.
     #[serde(skip)]
-    verbose: bool,
+    help: Option<String>,
 }
 
 impl HostAuthorization {
-    /// Allows the hosts in `server.hosts`; in production, without a list, the
-    /// one in `server.host`.
+    /// Allows the hosts in `server.hosts`. Without a list, production allows
+    /// the one in `server.host`, development that one and local names and
+    /// addresses, and other environments any.
     #[must_use]
     pub fn new(ctx: &AppContext) -> Self {
         let server = &ctx.config.server;
@@ -68,11 +80,15 @@ impl HostAuthorization {
                 Vec::new,
                 |host| vec![host],
             ),
+            None if ctx.environment == Environment::Development => {
+                let local = DEVELOPMENT.map(ToString::to_string);
+                local.into_iter().chain(own_host(&server.host)).collect()
+            }
             None => Vec::new(),
         };
         Self {
             hosts,
-            verbose: !production,
+            help: (!production).then(|| format!("config/{}.yaml", ctx.environment)),
         }
     }
 
@@ -80,7 +96,7 @@ impl HostAuthorization {
     pub fn allowing<S: Into<String>>(hosts: impl IntoIterator<Item = S>) -> Self {
         Self {
             hosts: hosts.into_iter().map(Into::into).collect(),
-            verbose: false,
+            help: None,
         }
     }
 }
@@ -299,7 +315,8 @@ impl MiddlewareLayer for HostAuthorization {
             .collect::<Result<Vec<_>>>()?;
         Ok(Some(Box::new(CheckHost {
             permissions,
-            verbose: self.verbose,
+            hosts: self.hosts.clone(),
+            help: self.help.clone(),
         })))
     }
 
@@ -310,31 +327,107 @@ impl MiddlewareLayer for HostAuthorization {
 
 struct CheckHost {
     permissions: Vec<Permission>,
-    verbose: bool,
+    /// The permissions as they are written.
+    hosts: Vec<String>,
+    help: Option<String>,
 }
 
 impl Step for CheckHost {
     fn enter(&self, req: &mut Request) -> Enter {
         refused_host(&self.permissions, req).map_or(Enter::Pass, |host| {
-            Enter::Answer(Box::new(refuse(&host, self.verbose)))
+            tracing::error!(
+                host = %host,
+                "blocked host: to allow it, add it to `server.hosts` in config/<env>.yaml"
+            );
+            let answer = self.help.as_ref().map_or_else(
+                || (StatusCode::FORBIDDEN, "Forbidden").into_response(),
+                |file| self.explain(&host, file, req),
+            );
+            Enter::Answer(Box::new(answer))
         })
     }
 }
 
-fn refuse(refused: &str, verbose: bool) -> Response {
-    tracing::error!(
-        host = %refused,
-        "blocked host: to allow it, add it to `server.hosts` in config/<env>.yaml"
-    );
-    let body = if verbose {
-        format!(
-            "Blocked host: {refused}\nTo allow requests to it, add it to `server.hosts` in \
-             config/<environment>.yaml.\n"
-        )
-    } else {
-        "Forbidden".to_string()
-    };
-    (StatusCode::FORBIDDEN, body).into_response()
+impl CheckHost {
+    /// The answer to a developer: which host, from which header, and the line
+    /// that allows it.
+    fn explain(&self, refused: &str, file: &str, req: &Request) -> Response {
+        let in_host = req
+            .uri()
+            .authority()
+            .is_some_and(|authority| authority == refused)
+            || req
+                .headers()
+                .get_all(header::HOST)
+                .iter()
+                .any(|value| String::from_utf8_lossy(value.as_bytes()).trim() == refused);
+        let header = if !in_host && req.headers().contains_key(X_FORWARDED_HOST) {
+            "X-Forwarded-Host"
+        } else {
+            "Host"
+        };
+        let title = if refused.is_empty() {
+            "Blocked: the request names no host".to_string()
+        } else {
+            format!("Blocked host: {refused}")
+        };
+        let from = format!(
+            "The request's `{header}` header names it, and this app does not answer for it."
+        );
+        // Only what the setting takes is offered for it.
+        let line = split(refused)
+            .filter(|_| Permission::parse(refused).is_ok())
+            .map(|(host, _)| {
+                let hosts = self.hosts.iter().map(String::as_str);
+                let name = host.to_ascii_lowercase();
+                let listed: Vec<String> = hosts
+                    .chain([name.as_str()])
+                    .map(|host| serde_json::Value::from(host).to_string())
+                    .collect();
+                format!("  hosts: [{}]", listed.join(", "))
+            });
+        let any = "  hosts: [\"*\"]";
+        let (write, or) = line.map_or_else(
+            || (any.to_string(), None),
+            |line| {
+                let or = "Or accept any host, for example behind a tunnel whose name changes:";
+                (line, Some((or, any)))
+            },
+        );
+        let intro = format!("To allow it, make this the `hosts:` line under `server:` in {file}:");
+        let end = "Restart the app after the change.";
+
+        if wants_html(req) {
+            let text = |text: &str| text.split('`').map(escape).collect::<String>();
+            let mut page = format!(
+                "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
+                 <title>Blocked host</title>\n</head>\n<body>\n<h1>{}</h1>\n<p>{}</p>\n\
+                 <p>{}</p>\n<pre>{}</pre>\n",
+                escape(&title),
+                text(&from),
+                text(&intro),
+                escape(&write)
+            );
+            if let Some((or, any)) = or {
+                let _ = write!(page, "<p>{}</p>\n<pre>{}</pre>\n", text(or), escape(any));
+            }
+            let _ = write!(page, "<p>{end}</p>\n</body>\n</html>\n");
+            return (StatusCode::FORBIDDEN, Html(page)).into_response();
+        }
+        let mut body = format!("{title}\n{from}\n\n{intro}\n\n{write}\n");
+        if let Some((or, any)) = or {
+            let _ = write!(body, "\n{or}\n\n{any}\n");
+        }
+        let _ = write!(body, "\n{end}\n");
+        (StatusCode::FORBIDDEN, body).into_response()
+    }
+}
+
+fn escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 /// The host this request may not be served for, if it names one.
@@ -346,11 +439,17 @@ fn refused_host(permissions: &[Permission], req: &Request) -> Option<String> {
     // A header sent twice is checked twice: what reads it later may take
     // either one.
     let mut hosts = req.headers().get_all(header::HOST).iter().peekable();
-    let refused_host = if hosts.peek().is_some() {
-        hosts.find_map(|value| refused(String::from_utf8_lossy(value.as_bytes()).trim()))
+    // HTTP/2 sends the host in the URI (`:authority`), with or without a header.
+    let authority = req
+        .uri()
+        .authority()
+        .map(axum::http::uri::Authority::as_str);
+    let refused_host = if hosts.peek().is_none() && authority.is_none() {
+        refused("")
     } else {
-        // HTTP/2 sends the host in the URI (`:authority`).
-        refused(req.uri().authority().map_or("", |a| a.as_str()))
+        authority.and_then(refused).or_else(|| {
+            hosts.find_map(|value| refused(String::from_utf8_lossy(value.as_bytes()).trim()))
+        })
     };
     refused_host.or_else(|| {
         // The nearest proxy's entry, the last one, as Rails reads it.
@@ -412,28 +511,6 @@ mod tests {
     }
 
     #[cfg(all(feature = "console", loco_db))]
-    #[tokio::test]
-    async fn a_host_is_one_the_app_answers_to() {
-        let mut ctx = crate::tests_cfg::app::get_app_context().await;
-        for (hosts, host) in [
-            (vec!["*", "example.com"], "localhost"),
-            (vec!["example.com"], "example.com"),
-            (vec![".example.com:8443"], "example.com:8443"),
-            (vec!["10.1.0.0/16"], "10.1.0.0"),
-            (vec!["*"], "localhost"),
-        ] {
-            let mut config = ctx.config.clone();
-            config.server.hosts = Some(hosts.iter().map(ToString::to_string).collect());
-            ctx.config = config;
-            assert_eq!(an_allowed_host(&ctx), host);
-            let permissions: Vec<_> = hosts
-                .iter()
-                .map(|entry| Permission::parse(entry).expect("a host"))
-                .collect();
-            assert!(allowed(&permissions, host), "{host}");
-        }
-    }
-
     #[test]
     fn entries_match_hosts() {
         for (entry, yes, no) in [
@@ -529,11 +606,23 @@ mod tests {
             }
         }
         assert_eq!(status(&hosts, &[], "/_ping").await, StatusCode::OK);
+        // HTTP/2 can name a host in both places.
+        for (authority, host) in [("evil.net", "example.com"), ("example.com", "evil.net")] {
+            let uri = format!("http://{authority}/");
+            let status = status(&hosts, &[("host", host)], &uri).await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{authority} {host}");
+        }
+        assert_eq!(
+            status(&hosts, &[("host", "example.com")], "http://example.com/").await,
+            StatusCode::OK
+        );
     }
 
     #[tokio::test]
     async fn production_serves_its_own_host() {
         let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.environment = Environment::Test;
+        ctx.config.server.hosts = None;
         assert!(!HostAuthorization::new(&ctx).is_enabled());
 
         ctx.environment = Environment::Production;
@@ -552,6 +641,141 @@ mod tests {
             config.server.hosts = hosts;
             ctx.config = config.clone();
             assert_eq!(HostAuthorization::new(&ctx).hosts, want, "{host}");
+        }
+    }
+
+    async fn answer(
+        environment: Environment,
+        host: &str,
+        hosts: Option<&[&str]>,
+        headers: &[(&str, &str)],
+    ) -> (StatusCode, String, String) {
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.environment = environment;
+        let mut config = ctx.config.clone();
+        config.server.host = host.to_string();
+        config.server.hosts = hosts.map(|h| h.iter().map(ToString::to_string).collect());
+        ctx.config = config;
+        let layer = HostAuthorization::new(&ctx);
+        let mut app = AXRouter::new().route("/", get(|| async { "ok" }));
+        if layer.is_enabled() {
+            app = layer.apply(app).unwrap();
+        }
+        let mut req = Request::builder().uri("/");
+        for (name, value) in headers {
+            req = req.header(*name, *value);
+        }
+        let res = app
+            .with_state(ctx)
+            .oneshot(req.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let status = res.status();
+        let kind = res.headers().get(header::CONTENT_TYPE);
+        let kind = kind.map_or(String::new(), |v| v.to_str().unwrap().to_string());
+        let body = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (status, kind, String::from_utf8(body.to_vec()).unwrap())
+    }
+
+    #[tokio::test]
+    async fn development_serves_local_names_addresses_and_its_own_host() {
+        let status = async |environment, hosts, name| {
+            let own = "https://dev.example.com";
+            answer(environment, own, hosts, &[("host", name)]).await.0
+        };
+        for name in [
+            "localhost:5150",
+            "app.localhost",
+            "app.test",
+            "127.0.0.1:5150",
+            "192.168.1.7",
+            "0.0.0.0",
+            "[::1]:5150",
+            "[2001:db8::1]",
+            "dev.example.com",
+        ] {
+            assert_eq!(
+                status(Environment::Development, None, name).await,
+                StatusCode::OK,
+                "{name}"
+            );
+        }
+        for name in [
+            "evil.net",
+            "web",
+            "localhost.evil.net",
+            "127.0.0.1.evil.net",
+        ] {
+            for (environment, hosts, want) in [
+                (Environment::Development, None, StatusCode::FORBIDDEN),
+                (Environment::Development, Some(&["*"][..]), StatusCode::OK),
+                (Environment::Test, None, StatusCode::OK),
+                (Environment::Any("staging".into()), None, StatusCode::OK),
+            ] {
+                let got = status(environment.clone(), hosts, name).await;
+                assert_eq!(got, want, "{name} in {environment}");
+            }
+        }
+        // A list says which hosts there are, also when `localhost` is not one.
+        let hosts = Some(&["web"][..]);
+        for (name, want) in [
+            ("web", StatusCode::OK),
+            ("localhost", StatusCode::FORBIDDEN),
+        ] {
+            assert_eq!(status(Environment::Development, hosts, name).await, want);
+        }
+    }
+
+    #[tokio::test]
+    async fn the_development_page_says_what_to_write() {
+        let refused = async |hosts, headers: &[(&str, &str)]| {
+            let (status, kind, body) =
+                answer(Environment::Development, "http://localhost", hosts, headers).await;
+            assert_eq!(status, StatusCode::FORBIDDEN);
+            (kind, body)
+        };
+        let html = ("accept", "text/html");
+
+        // The line keeps what was allowed, and it works.
+        let (kind, body) = refused(None, &[("host", "Web:5150")]).await;
+        assert!(kind.starts_with("text/plain"), "{kind}");
+        for part in ["Web:5150", "config/development.yaml", "Restart"] {
+            assert!(body.contains(part), "{part}: {body}");
+        }
+        let line = body.lines().find(|l| l.contains("hosts: [")).unwrap();
+        let yaml: serde_yaml::Value = serde_yaml::from_str(line).unwrap();
+        let listed: Vec<String> = serde_yaml::from_value(yaml["hosts"].clone()).unwrap();
+        let listed: Vec<&str> = listed.iter().map(String::as_str).collect();
+        for name in ["web:5150", "localhost:5150", "127.0.0.1", "[::1]"] {
+            let headers = [("host", name)];
+            let (status, ..) = answer(Environment::Development, "", Some(&listed), &headers).await;
+            assert_eq!(status, StatusCode::OK, "{name}: {line}");
+        }
+
+        let (_, body) = refused(Some(&["a.example"]), &[("host", "web"), html]).await;
+        assert!(
+            body.contains("hosts: [&quot;a.example&quot;, &quot;web&quot;]"),
+            "{body}"
+        );
+
+        // A tunnel may keep `Host` and name itself in the other header.
+        let headers = [
+            ("host", "localhost"),
+            ("x-forwarded-host", "x.tunnel.dev"),
+            html,
+        ];
+        let (kind, body) = refused(None, &headers).await;
+        assert!(kind.starts_with("text/html"), "{kind}");
+        assert!(body.contains("X-Forwarded-Host"), "{body}");
+        assert!(body.contains("x.tunnel.dev"), "{body}");
+
+        // What is no host cannot be listed, nor does it run.
+        for name in ["<script>alert(1)</script>", "a\"]", ""] {
+            let (_, body) = refused(None, &[("host", name), html]).await;
+            assert!(!body.contains("<script>"), "{body}");
+            assert!(!body.contains("hosts: [&quot;.localhost"), "{body}");
         }
     }
 

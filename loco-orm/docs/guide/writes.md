@@ -113,7 +113,8 @@ a `NewRow` — and gives an `InsertMany`:
 | `.on_conflict_ignore()` | rows that would break a unique constraint are skipped (`ON CONFLICT DO NOTHING`) instead of failing the statement; they are not counted and not returned |
 
 Every row sets the same columns as the first one, as in Rails; another list is
-`Error::Configuration` ("All objects being inserted must have the same keys"). The columns
+`Error::Configuration` ("All objects being inserted must have the same keys"). A row starts with
+the values of the model's default scope, and a type of a shared table writes its type. The columns
 the rows do not set are left to the database default, and `created_at` and
 `updated_at` are filled in as `create` does. Hooks do not run. The `#[validate]` rules that need no
 query do (Rails runs none); `.skip_validation()` on a shape leaves them out. No rows means no
@@ -154,7 +155,8 @@ let copied = Item::insert_select(
 The selected types must be the columns' types exactly, `Option` for a nullable column; a
 select that does not fit does not compile. An expression is fine when its type fits
 (`upper(Draft::name)`, `Draft::qty + 100`). The managed timestamps the columns do not
-name (`created_at`, `updated_at`) are set to the clock's now, as `create` does; columns the
+name (`created_at`, `updated_at`) are set to the clock's now, as `create` does, and a type of a shared
+table (`sti(..)`) writes its own discriminator; other columns the
 statement does not name keep their database defaults. `run` returns the number of rows
 inserted, and a select that can return nothing sends nothing. Hooks and validations do
 not run. `.on_conflict_ignore()` skips the rows that hit a unique
@@ -166,7 +168,9 @@ Rails' `post.comments.build(..); post.save` has no counterpart that hides state 
 parent. Here the caller attaches what is to be saved to a `Graph`: `has_one`, `has_many` and
 `belongs_to` are checked against the relation's kind. A save runs in one transaction (a pool
 opens it): the `belongs_to` targets first, their key going into the record's write, then the
-record, then the children with its key. Only what was attached is touched; nothing is loaded.
+record, then the children with its key. Only what was attached is touched; nothing is loaded. Parents
+and children are each saved in the order they were attached (Rails goes by the order in which the relations are declared). The
+record a save answers holds the counts and the lock version its children moved.
 
 A relation's `autosave` says how much of an attachment is saved: written without it, only new
 records (a create shape or a nested `Graph`); `autosave`, also the changes of a stored record
@@ -178,7 +182,8 @@ any relation with `autosave`).
 is filed on the record: `errors.on_assoc(Captain::ship, Ship::name)` with `autosave`
 (`on_assoc_at(rel, i, col)` after `.index_errors()`), `errors.on_relation(rel)` (`is invalid`), `errors.of_child(rel, i)` (what the record at place `i` itself failed on)
 without it. A record queued with `Destroy` is not validated. `.skip_validation()` is
-`save(validate: false)`.
+`save(validate: false)`: the owner and what it autosaves are written without their rules, and a new record of a
+relation without `autosave` keeps its own (it can skip them itself).
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
