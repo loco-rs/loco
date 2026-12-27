@@ -374,10 +374,10 @@ async fn transactions__test_connection_removed_from_pool_when_thread_killed_in_b
     }));
     // Until the database has begun the transaction and the block, not polled again, does not know.
     loop {
-        if let Some(lock) = &lock {
-            if !lock.take().await {
-                panic!("the file is locked before the `BEGIN`");
-            }
+        if let Some(lock) = &lock
+            && !lock.take().await
+        {
+            panic!("the file is locked before the `BEGIN`");
         }
         let polled =
             std::future::poll_fn(|context| std::task::Poll::Ready(block.as_mut().poll(context)))

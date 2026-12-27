@@ -241,6 +241,8 @@ pub struct ForeignKeyGiven {
     pub name: bool,
     pub primary_key: bool,
     pub validate: bool,
+    /// Its table alone (`Migration[8.0]`): the only key to that table is meant, on any column.
+    pub table_alone: bool,
 }
 
 /// A foreign key.

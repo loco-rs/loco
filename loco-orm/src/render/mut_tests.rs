@@ -264,11 +264,12 @@ fn source(join: bool, filter: bool) -> SelectAst {
 }
 
 #[test]
-fn insert_select_ignore_ends_a_sqlite_join_with_where_1() {
+fn insert_select_ignore_ends_a_sqlite_from_with_where_1() {
     let run = |j, f, d| text(insert_select_ignore("t", &["x", "y"], &source(j, f), d).unwrap());
     assert!(run(true, false, Dialect::Sqlite).ends_with(" WHERE 1 ON CONFLICT DO NOTHING"));
     assert!(!run(true, true, Dialect::Sqlite).contains("WHERE 1 "));
-    assert!(!run(false, false, Dialect::Sqlite).contains("WHERE 1"));
+    assert!(run(false, false, Dialect::Sqlite).ends_with(" WHERE 1 ON CONFLICT DO NOTHING"));
+    assert!(!run(false, true, Dialect::Sqlite).contains("WHERE 1 "));
     assert!(!run(true, false, Dialect::Postgres).contains("WHERE 1"));
     assert!(run(false, false, Dialect::Postgres).ends_with(" ON CONFLICT DO NOTHING"));
     let plain =

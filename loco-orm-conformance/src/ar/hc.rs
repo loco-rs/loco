@@ -24,9 +24,7 @@ pub struct Pirate {
     pub id: Id<Pirate>,
     #[validate(presence)]
     pub catchphrase: Option<String>,
-    #[timestamp(none)]
     pub created_on: Option<NaiveDateTime>,
-    #[timestamp(none)]
     pub updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(Pirate);

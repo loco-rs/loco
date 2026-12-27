@@ -51,7 +51,6 @@ crate::ser_model!(Minivan);
 pub struct Person {
     pub id: Id<Person>,
     pub first_name: String,
-    #[column(max_len = 1)]
     pub gender: Option<String>,
     #[lock_version]
     pub lock_version: i32,
@@ -190,7 +189,6 @@ macro_rules! topic_with_callbacks {
         #[model(table_name = "topics", callbacks)]
         pub struct $name {
             pub id: Id<$name>,
-            #[column(max_len = 250)]
             pub title: Option<String>,
             pub author_name: Option<String>,
             pub content: Option<String>,
@@ -852,7 +850,6 @@ pub mod assoc {
                 pub id: Id<Person>,
                 pub first_name: String,
                 pub primary_contact_id: Option<i64>,
-                #[column(max_len = 1)]
                 pub gender: Option<String>,
                 pub number1_fan_id: Option<i64>,
                 #[column(default)]
@@ -1139,7 +1136,6 @@ impl crate::ser::Ser for ValidDeveloper {
 #[model(table_name = "topics", callbacks)]
 pub struct HookedTopic {
     pub id: Id<HookedTopic>,
-    #[column(max_len = 250)]
     #[validate(presence)]
     pub title: Option<String>,
     pub author_name: Option<String>,
