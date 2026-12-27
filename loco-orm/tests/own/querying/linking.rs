@@ -1,0 +1,89 @@
+//! Several targets linked at once, and the relation of a record that is not saved.
+use super::*;
+
+#[model(table_name = "lk_posts")]
+#[belongs_to(author: Author)]
+#[has_many(taggings: Tagging)]
+#[has_many(tags: Tag, through = taggings)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub author_id: Option<Id<Author>>,
+}
+
+#[model(table_name = "lk_authors")]
+pub struct Author {
+    pub id: Id<Author>,
+}
+
+#[model(table_name = "lk_tags")]
+pub struct Tag {
+    pub id: Id<Tag>,
+}
+
+#[model(table_name = "lk_taggings")]
+#[belongs_to(post: Post)]
+#[belongs_to(tag: Tag)]
+pub struct Tagging {
+    pub id: Id<Tagging>,
+    pub post_id: Id<Post>,
+    pub tag_id: Id<Tag>,
+}
+
+async fn blog(name: &str) -> Vec<Db> {
+    let mut out = Vec::new();
+    for options in targets(name).await {
+        let db = Db::connect_with(options).await.unwrap();
+        let key = if db.dialect() == Dialect::Postgres {
+            "bigserial PRIMARY KEY"
+        } else {
+            "INTEGER PRIMARY KEY"
+        };
+        for sql in [
+            &format!("CREATE TABLE lk_posts (id {key}, author_id bigint)"),
+            &format!("CREATE TABLE lk_authors (id {key})"),
+            &format!("CREATE TABLE lk_tags (id {key})"),
+            &format!(
+                "CREATE TABLE lk_taggings (id {key}, post_id bigint NOT NULL, tag_id bigint NOT NULL CHECK (tag_id < 3))"
+            ),
+            "INSERT INTO lk_posts (author_id) VALUES (NULL)",
+            "INSERT INTO lk_authors (id) VALUES (1), (2)",
+            "INSERT INTO lk_tags (id) VALUES (1), (2), (3)",
+        ] {
+            run(&db, sql).await;
+        }
+        out.push(db);
+    }
+    out
+}
+
+/// Rails `post.tags.concat(a, b)`: a join row each, all or none.
+#[tokio::test]
+async fn push_all_links_every_target_or_none() {
+    for db in blog("own_lk_push").await {
+        let db = &db;
+        let post = Post::find(1).on(db).await.unwrap();
+        let tags = Tag::query().order(Tag::id).all().on(db).await.unwrap();
+        let proxy = post.assoc(Post::tags);
+        let refused = proxy.push_all(&tags).on(db).await;
+        assert!(refused.is_err(), "{refused:?}");
+        assert_eq!(Tagging::count().on(db).await.unwrap(), 0);
+        let joined = proxy.push_all(&tags[..2]).on(db).await.unwrap();
+        let linked: Vec<_> = joined.iter().map(|join| join.tag_id).collect();
+        assert_eq!(linked, [tags[0].id, tags[1].id]);
+        assert!(proxy.push_all(&[]).on(db).await.unwrap().is_empty());
+        assert_eq!(proxy.load().on(db).await.unwrap().len(), 2);
+    }
+}
+
+/// `post = Post.new(author: a); post.author = b; post.author`: the later value.
+#[tokio::test]
+async fn an_unsaved_record_reads_the_later_of_two_values() {
+    for db in blog("own_lk_twice").await {
+        let db = &db;
+        let post = Post::new()
+            .set(Post::author_id, Id::new(1))
+            .set(Post::author_id, Id::new(2));
+        let author = post.related(Post::author).first().on(db).await.unwrap();
+        assert_eq!(author.map(|a| a.id), Some(Id::new(2)));
+    }
+}

@@ -14,7 +14,8 @@ async fn comments_of_post_4(key: &str, text: &str) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let read = RComment::query()
-        .eager_load(RComment::post)
+        .includes(RComment::post)
+        .references(RComment::post)
         .filter(condition(text).bind(4_i64))
         .all()
         .on(&tx)

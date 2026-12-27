@@ -12,7 +12,7 @@ ruby = "test_may_not_delete_a_lesson_with_students"
 class = "HabtmDestroyOrderTest"
 kind = "test"
 status = "port"
-decision = "D218"
+decision = "D6256"
 tags = ["hb:was:deferred(habtm)"]
 
 [[test]]

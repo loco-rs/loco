@@ -2480,7 +2480,8 @@ table's own literal default, else NULL. The table's default is read as the colum
 type, whatever that is (a date, `jsonb`, an array, a range); a time without an offset is a wall time in the pool's
 `default_timezone`; a default the database computes (`now()`) is not known before the insert, so it is NULL. As in
 Rails, two unsaved records are equal when both have the same key set; one without a key equals only itself and its
-clones. The table defaults are read once per table per `Db`, cached, and
+clones. A new record compares with a stored one too: `projects.iter().any(|project| new == **project)` is Rails'
+`projects.include?(Project.new)`. The table defaults are read once per table per `Db`, cached, and
 kept out of statement hooks and logs; a migration clears the cache.
 
 **Translated names.** `Messages` takes the I18n names Rails reads from `activerecord.attributes.*`:
@@ -3786,13 +3787,13 @@ A `has_many :posts do def recent .. end` block is a trait implemented for the pr
 
 ## 556. `reload` keeps strict loading
 
-A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload()`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `includes(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level mode are in [section 560](#560-turning-strict-loading-off-and-strict_loading_mode).
+A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload()`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `includes(..)` is gone after a reload. Rails preloads it again for a strict record; here `find(record.id)` with the same `includes(..)` reads both. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level mode are in [section 560](#560-turning-strict-loading-off-and-strict_loading_mode).
 
 ## 560. Turning strict loading off, and `strict_loading_mode`
 
 `record.strict_loading_off()` is Rails' `strict_loading!(false)`: it answers the loaded form with strictness switched off, whose `related(..)` lazy-loads like a plain record's, also for a model declared `strict_loading_by_default` and for a record that was `.strict_loading()`. What was preloaded with `includes(..)` stays readable. `Book::query().strict_loading_off()` is the relation's `strict_loading(false)`: its rows are not strict (after `.strict_loading()` too; what the query preloads keeps the marks it had). `is_strict_loading()` answers `false` on both.
 
-The class-level mode is `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` (Rails `strict_loading_mode = :n_plus_one_only`; `"all"` is the default). A row of such a model reads any association lazily, the rows a lazily read `has_many` returns come back strict (so the N+1 one level down is the violation), and `is_strict_loading()` is `true`; the model's own `related(..)`, `related_unscoped(..)` and `related_through(..)` are the `n_plus_one_only` ones (the inherent methods shadow those of `Record`).
+The class-level mode is `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` (Rails `strict_loading_mode = :n_plus_one_only`; `"all"` is the default). Without `strict_loading_by_default` the reads are the same, and `is_strict_loading()` is `false`. An unsaved record (`Book::new().unsaved(&db)`) answers `is_strict_loading()` and the two mode predicates for its model. A row of such a model reads any association lazily, the rows a lazily read `has_many` returns come back strict (so the N+1 one level down is the violation), and `is_strict_loading()` is `true`; the model's own `related(..)`, `related_unscoped(..)` and `related_through(..)` are the `n_plus_one_only` ones (the inherent methods shadow those of `Record`).
 
 ## 567. `counter_cache` with `touch` touches in the counter's `UPDATE`
 

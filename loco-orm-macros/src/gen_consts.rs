@@ -880,10 +880,19 @@ impl Generator<'_> {
         });
         let normalize_impl = (!normalize_fns.is_empty())
             .then(|| quote! { impl #model { #(#normalize_fns)* } #(#normalize_cmp)* });
-        // `strict_loading_by_default` with `strict_loading_mode = "n_plus_one_only"`: a plain
+        // `strict_loading_mode = "n_plus_one_only"`: a plain
         // record lazy-loads, and the rows a `has_many` reads come back strict (`NPlusOneRecord`).
         // The inherent methods shadow `Record`'s, so the mode applies to `row.related(..)` of the model.
         let n_plus_one_impl = self.n_plus_one.then(|| {
+            // Without `strict_loading_by_default` the record answers as any other does.
+            let marked = self.n_plus_one_strict.then(|| quote! {
+                /// Rails `strict_loading?`: a row of this model is strict-loading (`n_plus_one_only`).
+                #[must_use]
+                #[inline]
+                pub const fn is_strict_loading(&self) -> bool {
+                    true
+                }
+            });
             quote! {
                 impl #model {
                     /// The mode's `related`: reads any association; a collection's rows come back strict, a single row in the mode.
@@ -920,12 +929,7 @@ impl Generator<'_> {
                         #krate::__private::related_through_of::<#krate::__private::ModeNPlusOneDeclared, _, _>(self, relation, false)
                     }
 
-                    /// Rails `strict_loading?`: a row of this model is strict-loading (`n_plus_one_only`).
-                    #[must_use]
-                    #[inline]
-                    pub const fn is_strict_loading(&self) -> bool {
-                        true
-                    }
+                    #marked
 
                     /// Rails `strict_loading_all?`: the mode of this model is `n_plus_one_only`.
                     #[must_use]

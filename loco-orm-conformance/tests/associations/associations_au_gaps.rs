@@ -102,8 +102,8 @@ async fn associations__callbacks__test_dont_add_if_before_callback_raises_except
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_destroy_associations_destroys_multiple_associations(
 ) {
-    // `george.destroy_associations`: the join rows of every habtm go, the pirates and treasures
-    // stay: `clear` of each relation.
+    // `george.destroy_associations`, the part of `destroy` that empties every habtm: the join rows go, the pirates
+    // and treasures stay. Here `destroy` is the call that does it, and it takes the parrot along (D6257).
     let cx = Cx::new(&["parrots", "pirates", "parrots_pirates", "treasures"]).await;
     let tx = cx.tx().await;
     let george = CbParrot::find(380_982_691).on(&tx).await.expect("george");
@@ -137,18 +137,7 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
         CbPirate::query().count().on(&tx).await.expect("count"),
         CbTreasure::query().count().on(&tx).await.expect("count"),
     );
-    george
-        .assoc(CbParrot::pirates)
-        .clear()
-        .on(&tx)
-        .await
-        .expect("clear");
-    george
-        .assoc(CbParrot::treasures)
-        .clear()
-        .on(&tx)
-        .await
-        .expect("clear");
+    george.clone().destroy().on(&tx).await.expect("destroyed");
     let after = (
         CbPirate::query().count().on(&tx).await.expect("count"),
         CbTreasure::query().count().on(&tx).await.expect("count"),
@@ -272,7 +261,16 @@ async fn associations__has_one_associations__test_save_of_record_with_loaded_has
             .expect("firm with account")
             .expect("a firm");
         let first = plain.change().update().on(tx).await;
-        let second = loaded.into_model().change().update().on(tx).await;
+        // The loaded account is saved with its firm.
+        let account = loaded.account().cloned();
+        let firm = loaded.into_model();
+        let second = match &account {
+            Some(account) => {
+                let graph = Graph::of(&firm).has_one(AuLoadedFirm::account, Graph::of(account));
+                graph.save().on(tx).await
+            }
+            None => firm.change().update().on(tx).await,
+        };
         match (first, second) {
             (Ok(_), Ok(_)) => true,
             (Err(error), _) | (_, Err(error)) => panic!("save failed: {error}"),
@@ -324,6 +322,8 @@ async fn associations__has_one_associations__test_has_one_autosave_with_primary_
     check("L769", &found);
 }
 
+/// A record that was read with its associations is saved without them: what goes along is attached to a `Graph`, and a
+/// `has_one .. through` has nothing of its own to write (D6257).
 #[tokio::test]
 async fn associations__has_one_through_associations__test_save_of_record_with_loaded_has_one_through(
 ) {
@@ -451,11 +451,13 @@ async fn associations__belongs_to_associations__test_assigning_an_association_do
     check(
         "L1686",
         &post
-            .related(f1::Post::comments)
-            .count()
+            .assoc(f1::Post::comments)
+            .collection()
+            .load()
             .on(&tx)
             .await
-            .expect("count"),
+            .expect("comments")
+            .len(),
     );
     check(
         "L1687",
@@ -473,5 +475,6 @@ async fn associations__belongs_to_associations__test_assigning_an_association_do
         .await
         .expect("last")
         .expect("a comment");
-    check("L1688", &last.post_id);
+    let of = last.related(f1::Comment::post).first().on(&tx).await;
+    check("L1688", &of.expect("post").map(|post| post.id));
 }

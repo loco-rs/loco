@@ -13,7 +13,7 @@ use loco_orm::load::RelationInfo;
 use loco_orm::{AssociationUse, DeprecatedAssociations, DeprecationMode};
 use loco_orm_conformance::ar::assoc::z1::*;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{check_held, check_match, check_relation_sql};
+use loco_orm_conformance::oracle::{check_held, check_match, check_relation_sql, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::Sql;
 use serde_json::{json, Value};
@@ -120,6 +120,9 @@ async fn associations__deprecation__test_report_raises_an_error_in_raise_mode_2(
     check_match("L199", &message, LOCATION);
 }
 
+/// Why the backtrace of a notification is not compared (D6256).
+const NO_FRAMES: &str = "a hook runs inside the call that used the association, so it can capture the frames itself; the report has only the location";
+
 /// `{"__reflection": kind, "name": .., "active_record": "DATS::Model"}`.
 struct Reflection(String, String, String);
 
@@ -178,8 +181,9 @@ async fn associations__deprecation__test_report_publishes_an_active_support_noti
     let at = seen[0].location.unwrap();
     check_held("L243", &["assert_equal"], at.file() == file!());
     check_held("L244", &["assert_equal"], at.line() == READ_LINE);
-    // The message names the line. `payload[:backtrace]` (L246, L247) has no counterpart: a hook runs in the
-    // call and can capture its own.
+    // `payload[:backtrace]`: the report carries the line of the use, not the frames above it.
+    unchecked("L246", &["assert_equal"], NO_FRAMES);
+    unchecked("L247", &["assert_equal"], NO_FRAMES);
     check_match("L38", &messages.lock().unwrap()[0], WARNING);
 }
 

@@ -4,6 +4,17 @@
 use loco_orm_conformance::oracle::{check_held, check_relation_sql, known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
+/// `assert_no_queries { .. }` at `key`: reading what was loaded sends no statement.
+async fn no_queries<T>(key: &str, read: impl FnOnce() -> T) -> T {
+    let (value, sql) = capture(async { read() }).await;
+    loco_orm_conformance::oracle::check_held(
+        key,
+        &["assert_no_queries"],
+        sql.statements.is_empty(),
+    );
+    value
+}
+
 #[tokio::test]
 async fn associations__belongs_to_associations__test_should_reload_association_on_model_with_query_constraints_when_foreign_key_changes(
 ) {
@@ -116,8 +127,9 @@ async fn associations__eager__test_preconfigured_includes_with_habtm() {
         .await
         .unwrap();
     let one = posts.iter().find(|p| *p.id.get() == 1).unwrap();
-    check("L1127/0:assert_equal", &posts.len());
-    check("L1127/2:assert_equal", &one.categories().len());
+    let sizes = no_queries("L1127", || [posts.len(), one.categories().len()]).await;
+    check("L1127/0:assert_equal", &sizes[0]);
+    check("L1127/2:assert_equal", &sizes[1]);
 }
 
 #[tokio::test]
@@ -139,9 +151,13 @@ async fn associations__eager__test_preconfigured_includes_with_has_many_and_habt
         .await
         .unwrap();
     let one = posts.iter().find(|p| *p.id.get() == 1).unwrap();
-    check("L1136/0:assert_equal", &posts.len());
-    check("L1136/2:assert_equal", &one.comments().len());
-    check("L1136/4:assert_equal", &one.categories().len());
+    let sizes = no_queries("L1136", || {
+        [posts.len(), one.comments().len(), one.categories().len()]
+    })
+    .await;
+    check("L1136/0:assert_equal", &sizes[0]);
+    check("L1136/2:assert_equal", &sizes[1]);
+    check("L1136/4:assert_equal", &sizes[2]);
 }
 
 #[tokio::test]
@@ -399,14 +415,13 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
     check("L517", &tags_size(&tx).await);
     check("L518", &tags_size(&tx).await);
 
-    for name in ["abc", "def"] {
-        let t = Tag::new()
-            .set(Tag::name, name)
-            .create()
-            .on(&tx)
-            .await
-            .unwrap();
-        post.assoc(Post::tags).push(&t).on(&tx).await.unwrap();
+    // `concat(a, b)`
+    let abc = Tag::new().set(Tag::name, "abc").create();
+    let def = Tag::new().set(Tag::name, "def").create();
+    let two = [abc.on(&tx).await.unwrap(), def.on(&tx).await.unwrap()];
+    let linked = post.assoc(Post::tags).push_all(&two).on(&tx).await.unwrap();
+    if linked.len() != 2 {
+        panic!("{linked:?}");
     }
     let all = post
         .related(Post::tags)
@@ -438,15 +453,11 @@ async fn associations__join_model__test_adding_to_has_many_through_should_return
     let tx = cx.tx().await;
     let post = Post::find(2).on(&tx).await.unwrap();
     let general = Tag::find(1).on(&tx).await.unwrap();
-    post.assoc(Post::tags).push(&general).on(&tx).await.unwrap();
-    // `tags == tags.push(general)`: the collection answers itself, now holding General twice.
-    let all = post
-        .related(Post::tags)
-        .order(Tag::id)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
+    let tags = post.assoc(Post::tags).load().on(&tx).await.unwrap();
+    // `push` answers the join row of the tag it added, not the collection: the collection is what was held and that tag.
+    let joined = post.assoc(Post::tags).push(&general).on(&tx).await.unwrap();
+    let mut all = tags.into_vec();
+    all.push(Tag::find(joined.tag_id.unwrap()).on(&tx).await.unwrap());
     check("L555", &crate::common::relation("Tag", &Ok(all)));
 }
 

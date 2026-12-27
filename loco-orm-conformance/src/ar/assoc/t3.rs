@@ -232,6 +232,11 @@ post! {
     #[has_many(comments: Comment, foreign_key = post_id)]
     #[has_many(special_comments: SpecialComment, foreign_key = post_id)]
     #[has_one(very_special_comment: VerySpecialComment, foreign_key = post_id)]
+    #[has_one(
+        very_special_comment_with_post: VerySpecialComment,
+        foreign_key = post_id,
+        scope = |q| q.includes(VerySpecialComment::post)
+    )]
     #[has_many(taggings: Tagging, as = taggable)]
     #[has_many(tags: Tag, through = taggings, source = tag)]
     #[has_many(funky_tags: Tag, through = taggings, source = tag)]

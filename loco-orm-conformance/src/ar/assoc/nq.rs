@@ -59,7 +59,12 @@ crate::ser_model!(NqArticle);
 #[model(table_name = "authors")]
 #[has_many(posts: NqPost, foreign_key = author_id)]
 #[has_many(author_favorites: NqAuthorFavorite, foreign_key = author_id)]
-#[has_many(comments_with_include: NqComment, through = posts, source = comments)]
+#[has_many(
+    comments_with_include: NqComment,
+    through = posts,
+    source = comments,
+    scope = |q| q.includes(NqComment::post)
+)]
 pub struct NqAuthor {
     pub id: Id<NqAuthor>,
     pub name: String,

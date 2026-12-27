@@ -9,7 +9,8 @@ pub struct Paperback {
 }
 
 async fn write(db: &Db) -> Result<()> {
-    let _ = Paperback::new();
+    // What `Model::new()` returns. (Calling `new` itself lists every trait with a `new` of the crates in the build.)
+    let _: Option<<Paperback as loco_orm::model::Writable>::New> = None;
     Paperback::query().all_rows().delete_all(db).await?;
     Paperback::filter(Paperback::status.eq(2)).change();
     Ok(())

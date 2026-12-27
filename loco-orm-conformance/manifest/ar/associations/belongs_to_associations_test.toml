@@ -469,7 +469,7 @@ ruby = "test_failing_create!"
 class = "BelongsToAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D218"
+decision = "D6261"
 tags = ["was:na(R18)", "hb:was:gap(association-state)"]
 
 [[test]]
@@ -1661,6 +1661,7 @@ ruby = "test_association_with_query_constraints_assigns_id_on_replacement"
 class = "BelongsToAssociationsTest"
 kind = "test"
 status = "port"
+decision = "D6257"
 tags = ["t1e:was:port"]
 
 [[test]]

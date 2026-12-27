@@ -3,7 +3,6 @@
 //! records the value of the *negation*, so a non-deprecated reflection checks `!info.deprecated`.
 use loco_orm::load::RelationInfo;
 use loco_orm_conformance::ar::assoc::z1::*;
-use loco_orm_conformance::ar::dt::DtShComment;
 use loco_orm_conformance::oracle::{check_passes, check_relation_sql};
 use loco_orm_conformance::prelude::*;
 
@@ -166,6 +165,7 @@ async fn reflection__test_scope_chain_of_polymorphic_association_does_not_leak_i
         .on(&tx)
         .await
         .unwrap();
+    let (_, expected) = capture(hotel.related(Hotel::recipes).all().on(&tx)).await;
     // The polymorphic `employable` scope of `drink_designers` is read first; the `recipes`
     // chain must not carry its `employable_type` condition.
     let hotel = hotel.reload().on(&tx).await.unwrap();
@@ -176,6 +176,9 @@ async fn reflection__test_scope_chain_of_polymorphic_association_does_not_leak_i
         .await
         .unwrap();
     let (_, sql) = capture(hotel.related(Hotel::recipes).all().on(&tx)).await;
+    if sql.statements != expected.statements {
+        panic!("{:?} became {:?}", expected.statements, sql.statements);
+    }
     // Rails compares two `capture_sql` lists; the recorded list is the SQL of the loaded `recipes`.
     check_relation_sql("L431", &sql);
 }
@@ -217,6 +220,7 @@ async fn reflection__test_includes_accepts_symbols() {
         .await
         .unwrap();
     let through = included.related(Hotel::chefs).all().on(&tx).await.unwrap();
+    // Rails recorded the SQL of the unread `chefs`, not the rows, so the port compares the two lists itself.
     // The include reads the departments and their chefs, one statement each.
     check(
         "L613",
@@ -226,6 +230,17 @@ async fn reflection__test_includes_accepts_symbols() {
 
 // ---- unit DT (D235): query constraints ------------------------------------------------------------
 
+/// `Sharded::Comment`: `belongs_to :blog` without a key. The key of `belongs_to :blog_post` is written out: a composite
+/// target does not name its columns to the model that points at it.
+#[model(table_name = "sharded_comments", primary_key = (blog_id, id))]
+#[belongs_to(blog: loco_orm_conformance::ar::dt::DtShBlog)]
+#[belongs_to(blog_post: loco_orm_conformance::ar::cr::ShBlogPost, foreign_key = (blog_id, blog_post_id))]
+pub struct ShardedComment {
+    pub blog_id: i32,
+    pub id: i64,
+    pub blog_post_id: Option<i64>,
+}
+
 /// `Sharded::Comment.reflect_on_association(:blog).foreign_key` is the column, the composite
 /// `:blog_post` the columns in key order (`RelationInfo::foreign_key_columns`).
 #[tokio::test]
@@ -233,8 +248,8 @@ async fn reflection__test_belongs_to_reflection_with_query_constraints_infers_co
 {
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
-    let blog = RelationInfo::foreign_key_columns(DtShComment::blog);
-    let blog_post = RelationInfo::foreign_key_columns(DtShComment::blog_post);
+    let blog = RelationInfo::foreign_key_columns(ShardedComment::blog);
+    let blog_post = RelationInfo::foreign_key_columns(ShardedComment::blog_post);
     // One column, not a key of several.
     let only = match blog.as_slice() {
         [column] => Some(column.name()),
@@ -267,7 +282,7 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
         "L391",
         &hotel
             .related(DtHotel::mocktail_designers)
-            .count()
+            .size()
             .on(&tx)
             .await
             .unwrap(),
@@ -309,7 +324,7 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
         "L398",
         &hotel
             .related(DtHotel::mocktail_designers)
-            .count()
+            .size()
             .on(&tx)
             .await
             .unwrap(),
@@ -499,5 +514,8 @@ async fn reflection__test_reflect_on_all_autosave_associations() {
     // received.length` (the recorded value is the autosave count), `assert_equal expected, received`.
     check("L269", &Described(received.clone()));
     check("L270", &received.len());
+    if all.len() == received.len() {
+        panic!("every association autosaves");
+    }
     check("L271", &Described(received));
 }

@@ -36,6 +36,7 @@ mod inverse;
 mod joined;
 mod keyed;
 mod leaving;
+mod linking;
 mod listed;
 mod long;
 mod morphs;

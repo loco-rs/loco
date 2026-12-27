@@ -22,6 +22,13 @@ use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use std::sync::atomic::Ordering;
 
+/// `assert_no_queries { .. }` at `key`: reading what was loaded sends no statement.
+async fn no_queries<T>(key: &str, read: impl FnOnce() -> T) -> T {
+    let (value, sql) = capture(async { read() }).await;
+    check_held(key, &["assert_no_queries"], sql.statements.is_empty());
+    value
+}
+
 fn info<R: loco_orm::Relation>(r: R) -> RelationInfo {
     RelationInfo::describe(r)
 }
@@ -182,12 +189,25 @@ async fn reflection__test_collection_association() {
     check("L492", &!info(Ship::pirate).collection);
 }
 
+/// `Author`: `has_many :posts`, whose key is inferred.
+mod inferred {
+    use loco_orm_conformance::prelude::*;
+
+    #[model(table_name = "authors")]
+    #[has_many(posts: super::Post)]
+    pub struct Author {
+        pub id: Id<Author>,
+    }
+}
+
 #[tokio::test]
 async fn reflection__test_foreign_key() {
     let _cx = Cx::new(&[]).await;
     check(
         "L521",
-        &info(Author::posts).foreign_key.map(RelColumn::name),
+        &info(inferred::Author::posts)
+            .foreign_key
+            .map(RelColumn::name),
     );
     check(
         "L522",
@@ -398,7 +418,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     .await;
     check("L234", &sql.statements.len());
     let author = author.unwrap().unwrap();
-    let mut cats = author.post_categories().to_vec();
+    let mut cats = no_queries("L237", || author.post_categories().to_vec()).await;
     cats.sort_by_key(|c| c.id);
     check("L237/0:assert_equal", &cats.ser());
 }
@@ -456,7 +476,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_an
     .await;
     check("L263", &sql.statements.len());
     let category = category.unwrap().unwrap();
-    let mut comments = category.post_comments().to_vec();
+    let mut comments = no_queries("L266", || category.post_comments().to_vec()).await;
     comments.sort_by_key(|c| c.id);
     check("L266/0:assert_equal", &comments.ser());
 }
@@ -514,7 +534,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     .await;
     check("L291", &sql.statements.len());
     let author = author.unwrap().unwrap();
-    let mut comments = author.category_post_comments().to_vec();
+    let mut comments = no_queries("L294", || author.category_post_comments().to_vec()).await;
     comments.sort_by_key(|c| c.id);
     check("L294/0:assert_equal", &comments.ser());
 }
@@ -744,9 +764,11 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
         &post.related(HtPost::tags).count().on(&tx).await.unwrap(),
     );
     let all = [doomed, doomed2, quaked];
-    for tag in &all {
-        post.assoc(HtPost::tags).delete(tag).on(&tx).await.unwrap();
-    }
+    post.assoc(HtPost::tags)
+        .delete_ids(all.iter().map(|tag| tag.id))
+        .on(&tx)
+        .await
+        .unwrap();
     // `delete(*records)` answers the records it was given once none of them is linked any more.
     let remaining = tags_of(&post, &tx).await;
     let mut deleted = Vec::new();
@@ -828,9 +850,12 @@ async fn associations__eager__test_deep_including_through_habtm() {
     first.sort_by_key(|c| c.id);
     let mut second = posts[1].categories().to_vec();
     second.sort_by_key(|c| c.id);
-    check("L1377/0:assert_equal", &first[0].categorizations().len());
-    check("L1378/0:assert_equal", &first[1].categorizations().len());
-    check("L1379/0:assert_equal", &second[0].categorizations().len());
+    let n = no_queries("L1377", || first[0].categorizations().len()).await;
+    check("L1377/0:assert_equal", &n);
+    let n = no_queries("L1378", || first[1].categorizations().len()).await;
+    check("L1378/0:assert_equal", &n);
+    let n = no_queries("L1379", || second[0].categorizations().len()).await;
+    check("L1379/0:assert_equal", &n);
 }
 
 // ---- belongs_to_associations_test.rb: the RecordInvalid half of `create_account!` -----------------
@@ -854,9 +879,13 @@ async fn associations__belongs_to_associations__test_failing_create() {
         .on(&tx)
         .await;
     check_err("L484", &account);
-    // `client.account` is the unsaved draft the failed create leaves (L485, L486): it is the
-    // owner's pending `has_one` target, a new record.
+    // `client.account`: a record is a value and the failed `create` leaves nothing on it. The graph is what holds a new
+    // account; its save fails for the same account, and it still holds it.
     let graph = Graph::of(&client).has_one(a2::Firm::account, a2::Account::new());
+    let saved = graph.save_ref().on(&tx).await;
+    if !matches!(saved, Err(Error::Validation { .. })) {
+        panic!("the save of the client with an invalid account ended with {saved:?}");
+    }
     let targets = graph.targets(a2::Firm::account);
     let draft = targets.first().expect("the draft is attached");
     check("L486", &draft.new_record());
@@ -867,38 +896,36 @@ async fn associations__belongs_to_associations__test_failing_create() {
 
 #[tokio::test]
 async fn associations__has_many_associations__test_transaction_when_deleting_persisted() {
-    let cx = Cx::new(&["companies"]).await;
-    let tx = cx.tx().await;
-    let firm = RFirm::find(1).on(&tx).await.unwrap();
+    // On the pool, where a write opens its own transaction.
+    let cx = Cx::isolated(&["companies"]).await;
+    let db = cx.db();
+    let firm = RFirm::find(1).on(db).await.unwrap();
     let good = RClient::new()
         .set(RClient::name, "Good")
         .set(RClient::type_, "Client")
         .create()
-        .on(&tx)
+        .on(db)
         .await
         .unwrap();
     let bad = RClient::new()
         .set(RClient::name, "Bad")
         .set(RClient::type_, "Client")
         .create()
-        .on(&tx)
+        .on(db)
         .await
         .unwrap();
     firm.assoc(RFirm::clients_of_firm)
         .replace(&[good.clone(), bad.clone()])
-        .on(&tx)
+        .on(db)
         .await
         .unwrap();
     // `Client.new(name: "Bad", raise_on_destroy: true)`: this client's destroy raises.
     RAISING_RCLIENT.store(*bad.id.get(), Ordering::SeqCst);
-    // `destroy(good, bad)` is its own transaction (a savepoint inside the test's)
-    let destroyed: Result<Vec<RClient>> = tx
-        .transaction(async |inner| {
-            firm.assoc(RFirm::clients_of_firm)
-                .destroy_many(&[good, bad])
-                .on(inner)
-                .await
-        })
+    // `destroy(good, bad)` opens its own transaction: the good client is back when the bad one raises.
+    let destroyed: Result<Vec<RClient>> = firm
+        .assoc(RFirm::clients_of_firm)
+        .destroy_many(&[good, bad])
+        .on(db)
         .await;
     RAISING_RCLIENT.store(0, Ordering::SeqCst);
     let failure = destroyed.unwrap_err();
@@ -914,7 +941,7 @@ async fn associations__has_many_associations__test_transaction_when_deleting_per
     let clients = firm
         .related(RFirm::clients_of_firm)
         .all()
-        .on(&tx)
+        .on(db)
         .await
         .unwrap();
     check("L1589", &rel("Client", &clients));
@@ -927,15 +954,8 @@ async fn associations__join_model__test_has_many_through_collection_size_uses_co
 ) {
     let cx = Cx::new(&["categories", "categorizations"]).await;
     let tx = cx.tx().await;
-    let general = CountedCategory::find(cat::GENERAL).on(&tx).await.unwrap();
-    general
-        .change()
-        .set(CountedCategory::categorizations_count, Some(100))
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    let general = CountedCategory::find(cat::GENERAL).on(&tx).await.unwrap();
+    let mut general = CountedCategory::find(cat::GENERAL).on(&tx).await.unwrap();
+    general.categorizations_count = Some(100);
     let proxy = general.assoc(CountedCategory::categorizations);
     // The count is the column's: no statement is sent.
     let (size, sql) = capture(proxy.size().on(&tx)).await;

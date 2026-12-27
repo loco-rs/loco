@@ -1,0 +1,9 @@
+| D6250 | repair_ports | strict loading on a new record; `strict_loading_mode` alone; `==` of a new and a stored record | [D6250](../decisions/D6250.md) |
+| D6251 | repair_ports | `includes` with a reference in place of `eager_load`; three rows keep the alias | [D6251](../decisions/D6251.md) |
+| D6252 | repair_ports | an include in an association's scope is read, and named again for its accessor | [D6252](../decisions/D6252.md) |
+| D6253 | repair_ports | `reload` of a strict record forgets what was preloaded: known gap | [D6253](../decisions/D6253.md) |
+| D6255 | repair_ports | who names a table that is joined twice: Rails' names come from the call | [D6255](../decisions/D6255.md) |
+| D6256 | repair_ports | what the association ports leave out | [D6256](../decisions/D6256.md) |
+| D6257 | repair_ports | a whole call for what Rails does in parts | [D6257](../decisions/D6257.md) |
+| D6261 | repair_ports | what the ports of the through and reflection rows leave out | [D6261](../decisions/D6261.md) |
+| D6262 | repair_ports | an include in the scope of an association is not joined: known gap | [D6262](../decisions/D6262.md) |

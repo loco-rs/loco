@@ -82,7 +82,8 @@ async fn reflection__test_aggregation_reflection() {
         mapping: vec![(RelColumn::new("customers", "gps_location"), "gps_location")],
         allow_nil: true,
     };
-    // `Customer.reflect_on_all_aggregations`: the `composed_of` impls of the model.
+    // `Customer.reflect_on_all_aggregations`: a model has no list of its aggregates, so the port names the three, and
+    // looks one up by its type and not by its name.
     let all = [
         aggregate_of::<Customer, Address>(),
         aggregate_of::<Customer, Money>(),

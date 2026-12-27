@@ -243,7 +243,7 @@ ruby = "test_aggregation_reflection"
 class = "ReflectionTest"
 kind = "def"
 status = "port"
-decision = "D218"
+decision = "D6261"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)"]
 
 [[test]]
@@ -738,7 +738,7 @@ ruby = "test_belongs_to_reflection_with_query_constraints_infers_correct_foreign
 class = "ReflectionTest"
 kind = "def"
 status = "port"
-decision = "D235"
+decision = "D6261"
 tags = ["was:na(R10)", "dt:was:deferred(query-constraints)"]
 
 [[test]]

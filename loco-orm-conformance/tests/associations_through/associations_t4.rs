@@ -6,9 +6,7 @@ use loco_orm_conformance::ar::assoc::{en, f1, o1, t3, t4};
 use loco_orm_conformance::ar::rr::ReadonlyP;
 use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::prelude::*;
-
-/// Rails counts the `SAVEPOINT` / `RELEASE` pair around a write in a transaction (D170).
-const WRAP: usize = 2;
+use loco_orm_conformance::sql::capture_counted;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
 /// :owners, :pets, :toys, :jobs, :references, :companies, :members, :author_addresses,
@@ -43,7 +41,7 @@ const FIXTURES: &[&str] = &[
     "author_favorites",
 ];
 
-async fn thinking(tx: &Transaction<'_>) -> f1::Post {
+async fn thinking(tx: &impl Executor) -> f1::Post {
     f1::Post::query()
         .filter(f1::Post::title.eq("So I was thinking"))
         .first()
@@ -53,7 +51,7 @@ async fn thinking(tx: &Transaction<'_>) -> f1::Post {
         .unwrap()
 }
 
-async fn people_names(post: &f1::Post, tx: &Transaction<'_>) -> Vec<String> {
+async fn people_names(post: &f1::Post, tx: &impl Executor) -> Vec<String> {
     post.related(f1::Post::people)
         .order(f1::Person::id)
         .all()
@@ -499,35 +497,37 @@ async fn associations__has_many_through_associations__test_has_many_through_poly
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_associating_new() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    // On the pool, where a write opens its own transaction.
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
 
     // Rails' `setup` creates a dummy `Person` to force the column loads; the recorded ids follow it.
     HmtPerson::new()
         .set(HmtPerson::first_name, "gummy")
         .create()
-        .on(&tx)
+        .on(db)
         .await
         .unwrap();
-    let (thinking, sql) = capture(CPost::find(2).on(&tx)).await;
+    let (thinking, sql) = capture(CPost::find(2).on(db)).await;
     let thinking = thinking.unwrap();
     check("L329", &sql.statements.len());
     let (new_person, sql) =
         capture(async { HmtPerson::new().set(HmtPerson::first_name, "bob") }).await;
     check("L332", &sql.statements.len());
-    // The person and its join row.
-    let (person, sql) = capture(thinking.assoc(CPost::people).create(new_person).on(&tx)).await;
+    // `<< new_person`: the person and its join row, in a savepoint. `push` takes stored rows, `create` a new one.
+    let (person, sql, control) =
+        capture_counted(thinking.assoc(CPost::people).create(new_person).on(db)).await;
     let person = person.unwrap();
-    check("L338", &(sql.statements.len() + WRAP));
-    let (held, sql) = capture(thinking.assoc(CPost::people).contains(&person).on(&tx)).await;
+    check("L338", &(sql.statements.len() + control));
+    let (held, sql) = capture(thinking.assoc(CPost::people).contains(&person).on(db)).await;
     check("L342/2:assert", &held.unwrap());
     check("L342", &sql.statements.len());
-    let thinking = thinking.reload().on(&tx).await.unwrap();
+    let thinking = thinking.reload().on(db).await.unwrap();
     let people = thinking
         .related(CPost::people)
         .order(HmtPerson::id)
         .all()
-        .on(&tx)
+        .on(db)
         .await;
     check("L346", &relation("Person", &people));
 }
@@ -660,6 +660,8 @@ async fn associations__has_many_through_associations__test_both_parent_ids_set_w
 async fn associations__has_many_through_associations__test_association_callback_ordering() {
     // `post.people_with_callbacks << person` is `assoc(..).push`; a new record is `create` (which
     // fires `before_add` on the new values, `after_add` on the saved row) or `build_added` (D460).
+    // Rails gives `push` and `=` several people at once, new ones among them; here a new person is created
+    // on its own, and the built one is taken out by hand. The order of the callbacks is the same.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     f1::reset_pwc_log();
@@ -690,8 +692,8 @@ async fn associations__has_many_through_associations__test_association_callback_
 
     let david = f1::Person::find(2).on(&tx).await.unwrap();
     let bob = person("Bob").create().on(&tx).await.unwrap();
-    rel().push(&david).on(&tx).await.unwrap();
-    rel().push(&bob).on(&tx).await.unwrap();
+    let two = [david.clone(), bob];
+    rel().push_all(&two).on(&tx).await.unwrap();
     rel().create(person("Lary")).on(&tx).await.unwrap();
     check("L840", &last(6));
 
@@ -768,10 +770,11 @@ where
 
 #[tokio::test]
 async fn associations__has_many_through_associations__test_associate_new_by_building() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    // On the pool: the transaction of the save is one that Rails counts.
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
 
-    let (post, sql) = capture(f1::Post::find(2).on(&tx)).await;
+    let (post, sql) = capture(f1::Post::find(2).on(db)).await;
     let post = post.unwrap();
     check("L350", &sql.statements.len());
     let (mut people, sql) = capture(async {
@@ -784,32 +787,32 @@ async fn associations__has_many_through_associations__test_associate_new_by_buil
     check("L352", &sql.statements.len());
     // Reading the names loads the association once and keeps the built people.
     let ((bob, ted), sql) = Box::pin(capture(async {
-        people.load().on(&tx).await.unwrap();
+        people.load().on(db).await.unwrap();
         let bob = target_names(&people);
-        people.load().on(&tx).await.unwrap();
+        people.load().on(db).await.unwrap();
         (bob, target_names(&people))
     }))
     .await;
     check("L358/0:assert_operator", &bob);
     check("L358/3:assert_operator", &ted);
     check("L358", &sql.statements.len());
-    // The post, then each built person and its join row.
-    let (saved, sql) = Box::pin(capture(async {
-        let body = format!("{}-changed", post.body);
+    // `body += "-changed"; save`: the post, then each built person and its join row, in one transaction.
+    let body = format!("{}-changed", post.body);
+    let (saved, sql, control) = Box::pin(capture_counted(db.transaction(async |tx| {
         let post = post
             .change()
             .set(f1::Post::body, body)
             .update()
-            .on(&tx)
+            .on(tx)
             .await?;
-        people.save_built().on(&tx).await?;
+        people.save_built().on(tx).await?;
         Ok::<_, loco_orm::Error>(post)
-    }))
+    })))
     .await;
     saved.unwrap();
-    check("L366", &(sql.statements.len() + WRAP));
-    check("L371", &people_names(&thinking(&tx).await, &tx).await);
-    check("L372", &people_names(&thinking(&tx).await, &tx).await);
+    check("L366", &(sql.statements.len() + control));
+    check("L371", &people_names(&thinking(db).await, db).await);
+    check("L372", &people_names(&thinking(db).await, db).await);
 }
 
 #[tokio::test]
@@ -817,22 +820,19 @@ async fn associations__has_many_through_associations__test_build_then_save_with_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
 
-    // The person is saved, not the post: its `readers` hold the join row that `post.people.build` makes.
+    // `person = post.people.build(first_name: "Bob")`, then `person.save`: the collection holds the new person,
+    // and saving what it holds writes the person and its join row.
     let post = thinking(&tx).await;
-    let person = Graph::create(f1::Person::new().set(f1::Person::first_name, "Bob"))
-        .has_many(
-            f1::Person::readers,
-            f1::Reader::new().set(f1::Reader::post_id, post.id),
-        )
-        .save()
-        .on(&tx)
-        .await
-        .expect("saved");
+    let mut held = post.assoc(f1::Post::people).collection();
+    held.build(f1::Person::new().set(f1::Person::first_name, "Bob"));
+    held.load().on(&tx).await.unwrap();
+    held.save_built().on(&tx).await.unwrap();
+    let person = held.last().unwrap().id;
     let post = post.reload().on(&tx).await.unwrap();
     let (people, sql) = capture(post.related(f1::Post::people).all().on(&tx)).await;
     check_relation_sql("L381", &sql);
     let ids: Vec<_> = people.unwrap().iter().map(|row| row.id).collect();
-    check("L381/2:assert", &ids.contains(&person.id));
+    check("L381/2:assert", &ids.contains(&person));
 }
 
 /// `Person`: `has_one :reader`.
@@ -860,22 +860,19 @@ async fn associations__has_many_through_associations__test_build_then_save_with_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
 
-    // The person is saved, not the post: its `reader` is the join row that `post.single_people.build` makes.
+    // `person = post.single_people.build(first_name: "Bob")`, then `person.save`: the collection holds the new person,
+    // and saving what it holds writes the person and its join row.
     let post = thinking(&tx).await;
-    let person = Graph::create(HasOnePerson::new().set(HasOnePerson::first_name, "Bob"))
-        .has_one(
-            HasOnePerson::reader,
-            HasOneReader::new().set(HasOneReader::post_id, post.id),
-        )
-        .save()
-        .on(&tx)
-        .await
-        .expect("saved");
+    let mut held = post.assoc(f1::Post::single_people).collection();
+    held.build(f1::Person::new().set(f1::Person::first_name, "Bob"));
+    held.load().on(&tx).await.unwrap();
+    held.save_built().on(&tx).await.unwrap();
+    let person = held.last().unwrap().id;
     let post = post.reload().on(&tx).await.unwrap();
     let (people, sql) = capture(post.related(f1::Post::single_people).all().on(&tx)).await;
     check_relation_sql("L390", &sql);
-    let ids: Vec<i64> = people.unwrap().iter().map(|row| *row.id.get()).collect();
-    check("L390/2:assert", &ids.contains(person.id.get()));
+    let ids: Vec<_> = people.unwrap().iter().map(|row| row.id).collect();
+    check("L390/2:assert", &ids.contains(&person));
 }
 
 #[tokio::test]

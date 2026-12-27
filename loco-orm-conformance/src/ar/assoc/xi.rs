@@ -216,6 +216,7 @@ crate::ser_model!(GFirm);
 /// `Developer` with the `computer` whose `developer` column holds its key.
 #[model(table_name = "developers")]
 #[has_one(computer: GComputer, foreign_key = developer)]
+#[belongs_to(firm: GFirm, foreign_key = firm_id)]
 pub struct GDeveloper {
     pub id: Id<GDeveloper>,
     pub name: Option<String>,
@@ -225,6 +226,8 @@ crate::ser_model!(GDeveloper);
 
 /// `Computer`: `belongs_to :developer, foreign_key: "developer"`, `has_one :firm, through: :developer`.
 #[model(table_name = "computers", strict_loading_by_default)]
+#[belongs_to(owned_by: GDeveloper, foreign_key = developer)]
+#[has_one(firm: GFirm, through = owned_by, source = firm)]
 pub struct GComputer {
     pub id: Id<GComputer>,
     pub system: Option<String>,

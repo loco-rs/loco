@@ -3859,7 +3859,8 @@ fn unsaved_related_query<R: Relation>(owner: &[(&'static str, Bind)]) -> Query<R
     };
     let mut parts = Vec::new();
     for column in first.source_cols() {
-        match owner.iter().find(|(name, _)| *name == column) {
+        // A column set twice holds the later value.
+        match owner.iter().rev().find(|(name, _)| *name == column) {
             Some((_, bind)) if !matches!(bind, Bind::Null(_)) => parts.push(bind.clone()),
             _ => return unowned_related_query::<R>(&hops, owner),
         }
@@ -3912,7 +3913,7 @@ fn unowned_related_query<R: Relation>(
     let key_terms = items.into_iter().enumerate().map(|(at, item)| {
         match names
             .get(at)
-            .and_then(|n| owner.iter().find(|(name, _)| name == n))
+            .and_then(|n| owner.iter().rev().find(|(name, _)| name == n))
         {
             Some((_, bind)) if !matches!(bind, Bind::Null(_)) => {
                 item.binary(BinOp::Eq, Node::Bind(bind.clone()))

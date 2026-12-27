@@ -5,8 +5,8 @@
 //! `AttributeRegistration::type_for_attribute`.
 use loco_orm::attributes::{AttributeRegistration, Typed, ValueType};
 use loco_orm::reflect::Reflect;
-use loco_orm::types::{AttributeInput, StringAttr};
-use loco_orm::Column;
+use loco_orm::types::{AttributeInput, LogicalType, StringAttr};
+use loco_orm::{Column, Model as _};
 use loco_orm_conformance::ar::assoc::s2::rails_type;
 use loco_orm_conformance::ar::assoc::xq::YamlTopic as AliasedTopic;
 use loco_orm_conformance::ar::dj::CpkBook;
@@ -15,29 +15,14 @@ use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::oracle::{check_passes, known_gap, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 
-/// The name Rails gives the type of an attribute.
-trait TypeName {
-    const NAME: &'static str;
-}
-
-impl TypeName for String {
-    const NAME: &'static str = "string";
-}
-
-impl<M> TypeName for Id<M> {
-    const NAME: &'static str = "integer";
-}
-
-impl<T: TypeName> TypeName for Option<T> {
-    const NAME: &'static str = T::NAME;
-}
-
-/// `type_for_attribute(name).type`: the type the model declares for the attribute.
-fn type_of<C: Column>(_attribute: C) -> Sym
-where
-    C::Type: TypeName,
-{
-    Sym::new(C::Type::NAME)
+/// `type_for_attribute(name).type`: the type the model declares for the attribute's column, in Rails' name.
+fn type_of<C: Column>(_attribute: C) -> Option<Sym> {
+    let column = C::Model::COLUMNS.iter().find(|c| c.name == C::NAME)?;
+    Some(Sym::new(match column.logical {
+        LogicalType::Text => "string",
+        LogicalType::SmallInt | LogicalType::Integer | LogicalType::BigInt => "integer",
+        other => panic!("no name for {other:?}"),
+    }))
 }
 
 /// `fixtures :topics, :customers, :companies, :subscribers, :price_estimates`.

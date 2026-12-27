@@ -300,8 +300,9 @@ async fn associations__callbacks__test_has_many_callbacks_for_save_on_parent() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     setup_log();
-    // `Author.new` with a built post: both callbacks run at the attach, before anything is
-    // written; the log read after the save is the log Rails read after the build.
+    // Rails runs both callbacks at `build` and none at `save`. A graph runs them when its save starts, before
+    // anything is written, so one log is compared with both of Rails' logs, and when the callbacks run is not
+    // checked (D6256).
     let saved = Graph::create(CbAuthor::new().set(CbAuthor::name, "Jack"))
         .has_many(
             CbAuthor::posts_with_callbacks,
@@ -518,8 +519,8 @@ async fn associations__callbacks__test_has_and_belongs_to_many_does_not_fire_cal
 async fn associations__callbacks__test_has_and_belongs_to_many_callbacks_for_save_on_parent() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // loco has no build-time attach: the graph runs the callbacks once, at the save, so the log
-    // read after it is Rails' L191 log, and it is not extended by a second run (L194).
+    // Rails runs both callbacks at `build` and none at `save`. A graph runs them when its save starts, so one log is
+    // compared with both of Rails' logs, and when the callbacks run is not checked (D6256).
     let saved = Graph::create(CbProject::new().set(CbProject::name, "Callbacks"))
         .habtm(
             CbProject::developers_with_callbacks,

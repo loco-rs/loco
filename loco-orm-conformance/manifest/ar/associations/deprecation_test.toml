@@ -166,7 +166,7 @@ ruby = "test_report_publishes_an_Active_Support_notification_in_:notify_mode"
 class = "AssociationDeprecationTest::NotifyModeTest"
 kind = "test"
 status = "port"
-decision = "D131"
+decision = "D6256"
 tags = ["was:na(R13)"]
 
 [[test]]

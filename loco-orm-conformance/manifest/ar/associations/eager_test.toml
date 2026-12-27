@@ -193,6 +193,7 @@ ruby = "test_attribute_alias_in_where_references_association_name"
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D6251"
 
 [[test]]
 id = "associations__eager__test_calculate_with_string_in_from_and_eager_loading"
@@ -267,6 +268,7 @@ ruby = "test_finding_with_includes_on_has_many_association_with_same_include_inc
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D6252"
 
 [[test]]
 id = "associations__eager__test_finding_with_includes_on_has_one_association_with_same_include_includes_only_once"
@@ -276,6 +278,7 @@ ruby = "test_finding_with_includes_on_has_one_association_with_same_include_incl
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D6252"
 tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
@@ -286,6 +289,7 @@ ruby = "test_finding_with_includes_on_belongs_to_association_with_same_include_i
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D6252"
 
 [[test]]
 id = "associations__eager__test_finding_with_includes_on_null_belongs_to_association_with_same_include_includes_only_once"
@@ -295,6 +299,7 @@ ruby = "test_finding_with_includes_on_null_belongs_to_association_with_same_incl
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D6252"
 
 [[test]]
 id = "associations__eager__test_finding_with_includes_on_null_composite_belongs_to_association_includes_only_once"
@@ -699,7 +704,7 @@ ruby = "test_preloading_with_has_one_through_an_sti_with_after_initialize"
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
-decision = "D126"
+decision = "D6252"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -751,7 +756,7 @@ ruby = "test_eager_with_has_many_through_join_model_with_include"
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
-decision = "D689"
+decision = "D6252"
 tags = ["was:na(R17)"]
 
 [[test]]
@@ -1129,6 +1134,7 @@ ruby = "test_limited_eager_with_numeric_in_association"
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D6251"
 
 [[test]]
 id = "associations__eager__test_polymorphic_type_condition"
@@ -1200,6 +1206,7 @@ ruby = "test_preconfigured_includes_with_belongs_to"
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D6252"
 tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
@@ -1210,6 +1217,7 @@ ruby = "test_preconfigured_includes_with_has_one"
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D6252"
 tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
@@ -1230,6 +1238,7 @@ ruby = "test_preconfigured_includes_with_has_many"
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D6252"
 tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]
@@ -1419,6 +1428,7 @@ ruby = "test_include_has_many_using_primary_key"
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D6251"
 
 [[test]]
 id = "associations__eager__test_preload_has_one_using_primary_key"
@@ -1645,6 +1655,7 @@ ruby = "test_preloading_the_same_association_twice_works"
 class = "EagerAssociationTest"
 kind = "test"
 status = "port"
+decision = "D6252"
 tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
 
 [[test]]

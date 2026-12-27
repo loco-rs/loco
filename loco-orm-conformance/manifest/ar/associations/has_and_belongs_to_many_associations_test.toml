@@ -324,7 +324,7 @@ ruby = "test_destroy_associations_destroys_multiple_associations"
 class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D209"
+decision = "D6257"
 tags = ["au:was:deferred(association-callbacks)"]
 
 [[test]]
