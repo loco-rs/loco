@@ -104,8 +104,9 @@ pub fn generate(rrgen: &RRgen, appinfo: &AppInfo) -> Result<GenerateResults> {
             .to_string()
     });
     messages.push(
-        "Every route now needs a signed-in user. Open the public ones with \
-         `.allow_unauthenticated(|routes| ..)`."
+        "Every route now needs a signed-in user, `/` too: tests that request one without \
+         signing in now get a 401 or the sign-in page. Open the public ones with \
+         `routes.allow_unauthenticated(|routes| ..)`."
             .to_string(),
     );
     results.rrgen.extend(
