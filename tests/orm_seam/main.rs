@@ -1613,15 +1613,32 @@ async fn boot_test_loads_the_fixture_folder_and_finds_rows_by_label() {
     .await;
 }
 
+/// A port of ours, and on Linux the socket that keeps it while the door is closed: it never listens, so a
+/// connection is refused, and the kernel gives the port to nobody else.
+struct Port(u16, #[allow(dead_code)] Option<tokio::net::TcpSocket>);
+
+impl Port {
+    fn held() -> Self {
+        let socket = tokio::net::TcpSocket::new_v4().expect("a socket");
+        socket.set_reuseaddr(true).expect("an option");
+        socket
+            .bind("127.0.0.1:0".parse().expect("an address"))
+            .expect("bind");
+        let port = socket.local_addr().expect("an address").port();
+        // Elsewhere a second socket cannot use the port.
+        Self(port, cfg!(target_os = "linux").then_some(socket))
+    }
+}
+
 /// A port that leads to the PostgreSQL server until it is closed: the database, going down.
 struct Door {
-    port: u16,
+    port: Port,
     task: tokio::task::JoinHandle<()>,
 }
 
 impl Door {
     /// The door of `uri`'s server, and the URI that goes through it.
-    async fn open(uri: &str, port: u16) -> (Self, String) {
+    async fn open(uri: &str, port: Port) -> (Self, String) {
         let (login, tail) = uri.rsplit_once('@').expect("a login in the URI");
         let (server, database) = tail.split_once('/').expect("a database in the URI");
         let server = if server.contains(':') {
@@ -1629,10 +1646,9 @@ impl Door {
         } else {
             format!("{server}:5432")
         };
-        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port.0))
             .await
             .expect("bind");
-        let port = listener.local_addr().expect("an address").port();
         let task = tokio::spawn(async move {
             // Dropped with the task, which ends every connection.
             let mut open = tokio::task::JoinSet::new();
@@ -1645,11 +1661,11 @@ impl Door {
                 });
             }
         });
-        let through = format!("{login}@127.0.0.1:{port}/{database}");
+        let through = format!("{login}@127.0.0.1:{}/{database}", port.0);
         (Self { port, task }, through)
     }
 
-    async fn close(self) -> u16 {
+    async fn close(self) -> Port {
         self.task.abort();
         let _ = self.task.await;
         self.port
@@ -1665,7 +1681,7 @@ async fn a_database_that_is_down_fails_requests_at_once() {
         return;
     };
     let direct = test_db.uri.clone();
-    let (door, through) = Door::open(&direct, 0).await;
+    let (door, through) = Door::open(&direct, Port::held()).await;
     test_db.uri = through;
     let (ctx, server) = boot(&test_db).await;
     assert_eq!(
@@ -1706,7 +1722,7 @@ async fn an_app_starts_before_its_database() {
         return;
     };
     let direct = test_db.uri.clone();
-    let (door, through) = Door::open(&direct, 0).await;
+    let (door, through) = Door::open(&direct, Port::held()).await;
     let port = door.close().await;
     test_db.uri = through;
     let ((ctx, server), (door, _)) = tokio::join!(boot(&test_db), async {

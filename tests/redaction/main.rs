@@ -264,20 +264,30 @@ struct Site {
     uri: String,
     environment: &'static str,
     port: u16,
+    _held: Option<tokio::net::TcpSocket>,
+}
+
+/// A free port, and on Linux the socket that keeps it: it never listens, the server started on
+/// the port can, and the kernel gives it to nobody else.
+fn held_port() -> (u16, Option<tokio::net::TcpSocket>) {
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_reuseaddr(true).unwrap();
+    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = socket.local_addr().unwrap().port();
+    // Elsewhere a second socket cannot use the port.
+    (port, cfg!(target_os = "linux").then_some(socket))
 }
 
 impl Site {
     fn new(uri: &str, folder: PathBuf, environment: &'static str) -> Self {
         fs::create_dir_all(&folder).unwrap();
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .and_then(|l| l.local_addr())
-            .unwrap()
-            .port();
+        let (port, held) = held_port();
         let site = Self {
             folder,
             uri: uri.to_string(),
             environment,
             port,
+            _held: held,
         };
         fs::write(
             site.folder.join(format!("{environment}.yaml")),

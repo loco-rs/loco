@@ -32,10 +32,7 @@ pub async fn start() -> (String, TestRedis) {
         } else {
             bin
         };
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .and_then(|l| l.local_addr())
-            .expect("free port")
-            .port();
+        let port = loco_rs::testing::request::get_available_port().await;
         let child = std::process::Command::new(bin)
             .args(["--port", &port.to_string(), "--bind", "127.0.0.1"])
             .args(["--save", "", "--appendonly", "no"])
