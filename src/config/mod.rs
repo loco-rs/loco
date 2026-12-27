@@ -62,7 +62,11 @@ pub use webhooks::*;
 #[cfg(feature = "auth")]
 pub(crate) use production::session_secret_problem;
 pub(crate) use production::{problems, refuse_unsafe, DevelopmentSecrets};
+#[cfg(loco_db)]
+pub(crate) use sources::key_text;
 pub(crate) use sources::{redact, Sources};
+#[cfg(loco_db)]
+pub(crate) use strict::misspelled;
 
 use crate::{environment::Environment, scheduler, Error, Result};
 

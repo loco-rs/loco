@@ -20,7 +20,7 @@ const MIN_VARIETY: usize = 8;
 
 /// Words of a secret that somebody wrote, without case and punctuation.
 /// Random text does not contain them.
-const PLACEHOLDERS: [&str; 13] = [
+const PLACEHOLDERS: [&str; 19] = [
     "changeme",
     "changethis",
     "replaceme",
@@ -34,6 +34,12 @@ const PLACEHOLDERS: [&str; 13] = [
     "yoursecret",
     "supersecret",
     "password",
+    "example",
+    "replacewith",
+    "secretkey",
+    "sessionsecret",
+    "jwtsecret",
+    "thisisa",
 ];
 
 const GENERATE: &str = "Generate one with `openssl rand -hex 64`";
@@ -119,6 +125,9 @@ pub fn problems(config: &Config) -> Vec<String> {
         );
     }
 
+    #[cfg(loco_db)]
+    problems.extend(encryption_key_problems(config));
+
     let any_host = "write `hosts: [\"*\"]` to accept any host on purpose";
     match &config.server.hosts {
         Some(hosts) if hosts.iter().all(|host| host.trim().is_empty()) => problems.push(format!(
@@ -181,7 +190,12 @@ fn secret_problem(
     secret: Option<&str>,
     development: &DevelopmentSecrets,
 ) -> Option<String> {
-    let secret = secret.unwrap_or_default().trim();
+    weakness(secret.unwrap_or_default(), development).map(|problem| advice(key, variable, &problem))
+}
+
+/// Why `secret` is none, or `None` when it looks random.
+fn weakness(secret: &str, development: &DevelopmentSecrets) -> Option<String> {
+    let secret = secret.trim();
     let words: String = secret
         .chars()
         .filter(char::is_ascii_alphanumeric)
@@ -201,12 +215,54 @@ fn secret_problem(
         "is a placeholder or a development secret, not a random one".to_string()
     } else if secret.chars().count() < MIN_SECRET {
         format!("is shorter than {MIN_SECRET} characters")
-    } else if variety < MIN_VARIETY {
+    } else if variety < MIN_VARIETY || repeats(secret) {
         "repeats a few characters, so it is easy to guess".to_string()
     } else {
         return None;
     };
-    Some(advice(key, variable, &problem))
+    Some(problem)
+}
+
+/// Whether `secret` is one short text over and over.
+fn repeats(secret: &str) -> bool {
+    let text: Vec<char> = secret.chars().collect();
+    (1..MIN_SECRET.min(text.len() / 2 + 1))
+        .any(|period| text.iter().zip(&text[period..]).all(|(a, b)| a == b))
+}
+
+/// The keys of `#[encrypts]` columns that are no secret: those in the
+/// credentials, else `LOCO_MASTER_KEY`.
+#[cfg(loco_db)]
+fn encryption_key_problems(config: &Config) -> Vec<String> {
+    use crate::credentials::MASTER_KEY_VAR;
+
+    let mut problems = Vec::new();
+    let mut set = false;
+    for name in ["primary_key", "deterministic_key"] {
+        let name = format!("active_record_encryption.{name}");
+        // A value that is no key at all is refused where the keys are read.
+        for key in config.credentials.get_list(&name).unwrap_or_default() {
+            set = true;
+            problems.extend(weakness(&key, &config.development_secrets).map(|problem| {
+                format!(
+                    "The credential {name} {problem}. Generate one with `openssl rand -hex 32` \
+                     and set it with `cargo loco credentials edit`; to replace one in use, \
+                     rotate it."
+                )
+            }));
+        }
+    }
+    if !set {
+        let master = crate::env_vars::var(MASTER_KEY_VAR).filter(|key| !key.trim().is_empty());
+        problems.extend(
+            master
+                .and_then(|key| weakness(&key, &config.development_secrets))
+                .map(|problem| {
+                    format!("{MASTER_KEY_VAR} {problem}. Generate one with `openssl rand -hex 32`.")
+                }),
+        );
+    }
+    problems
 }
 
 fn advice(key: &str, variable: &str, problem: &str) -> String {
@@ -262,6 +318,11 @@ mod tests {
     #[case::long_placeholder("Please-CHANGE_ME-to-something-long-and-random")]
     #[case::short("kX3vQ9zR7mB2nL8wT5cY")]
     #[case::repeated("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    #[case::repeated_run("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")]
+    #[case::repeated_words("correcthorsebattery1correcthorsebattery1cor")]
+    #[case::example("example/session/value/1234567890/abcdefgh")]
+    #[case::replace_with("REPLACE/WITH/SESSION/VALUE/ABCDEFGH")]
+    #[case::named("thisisasecretkeythatnobodywillguess1")]
     fn a_secret_that_is_no_secret_is_refused(#[case] secret: &str) {
         for (config, key) in [
             (config(Some(secret), Some(RANDOM)), "auth.session.secret"),
@@ -366,6 +427,40 @@ mod tests {
         assert!(!problems(&config)
             .iter()
             .any(|problem| problem.contains("development or test config")));
+    }
+
+    #[rstest]
+    #[case::placeholder("primary_key: changeme-changeme-changeme-changeme", "primary_key")]
+    #[case::short("primary_key: kX3vQ9zR7mB2nL8wT5cY", "primary_key")]
+    #[case::one_of_a_list(
+        "primary_key: [RANDOM, example-key-example-key-example-key]",
+        "primary_key"
+    )]
+    #[case::deterministic(
+        "deterministic_key: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "deterministic_key"
+    )]
+    #[case::fine("primary_key: RANDOM", "")]
+    fn an_encryption_key_that_is_no_secret_is_refused(#[case] line: &str, #[case] key: &str) {
+        use std::fmt::Write as _;
+        let mut yaml = format!("active_record_encryption:\n  {line}\n");
+        for name in ["primary_key", "deterministic_key", "key_derivation_salt"] {
+            if !line.starts_with(name) {
+                writeln!(yaml, "  {name}: RANDOM").unwrap();
+            }
+        }
+        let mut config = config(Some(RANDOM), None);
+        config.credentials =
+            crate::credentials::Credentials::from_yaml(&yaml.replace("RANDOM", RANDOM)).unwrap();
+        let found = problems(&config);
+        if key.is_empty() {
+            assert_eq!(found, [""; 0]);
+            return;
+        }
+        assert_eq!(found.len(), 1, "{found:?}");
+        let name = format!("active_record_encryption.{key}");
+        assert!(found[0].contains(&name), "{found:?}");
+        assert!(found[0].contains("credentials edit"), "{found:?}");
     }
 
     #[rstest]
