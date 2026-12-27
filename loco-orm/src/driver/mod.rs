@@ -404,11 +404,39 @@ impl Synchronous {
     }
 }
 
+/// Refuse a PostgreSQL URL with an `@` after the place of its user and password.
+///
+/// # Errors
+/// `Error::Configuration`, which does not repeat the URL.
+pub fn refuse_misplaced_login(url: &str) -> Result<()> {
+    let after_scheme = url.split_once(':').map_or(url, |(_, rest)| rest);
+    let address = after_scheme.split('?').next().unwrap_or_default();
+    let wrong = match address.strip_prefix("//") {
+        None if address.contains('@') => "it needs `//` after `postgres:`",
+        Some(rest)
+            if rest
+                .split_once('/')
+                .is_some_and(|(_, path)| path.contains('@')) =>
+        {
+            "it has an `@` after the first `/`"
+        }
+        _ => return Ok(()),
+    };
+    Err(Error::Configuration(format!(
+        "malformed database URL: {wrong}. Write `postgres://user:password@host:5432/database`, with \
+         `@` as `%40`, `/` as `%2F` and `:` as `%3A` in a name or a password"
+    )))
+}
+
 /// The dialect a URL names.
+///
+/// A PostgreSQL URL whose user and password are not where they belong is refused: the driver would
+/// take them for the name of a database, which the server and its log repeat.
 pub fn dialect_of(url: &str) -> Result<Dialect> {
     if url.starts_with("sqlite:") {
         Ok(Dialect::Sqlite)
     } else if url.starts_with("postgres:") || url.starts_with("postgresql:") {
+        refuse_misplaced_login(url)?;
         Ok(Dialect::Postgres)
     } else if let Some((scheme, _)) = url.split_once("://")
         && scheme != "sqlite3"
@@ -2326,5 +2354,35 @@ mod by_code_tests {
         // Any other 1811 stays a plain database error.
         let e = by_code(Some("1811".into()), "RAISE() fired".into(), Dialect::Sqlite);
         assert_eq!(e.label(), "database");
+    }
+}
+
+#[cfg(test)]
+mod url_tests {
+    use super::*;
+
+    #[test]
+    fn a_login_in_the_place_of_the_database_is_refused() {
+        for url in [
+            "postgres:/app:PW@localhost/b",
+            "postgres:app:PW@localhost/b",
+            "postgresql:app:PW@localhost/b",
+            "postgres:///app:PW@localhost/b",
+            "postgres://app:12/PW@localhost/b",
+        ] {
+            let error = dialect_of(url).unwrap_err().to_string();
+            assert!(error.contains("postgres://user:password@host"), "{error}");
+            assert!(!error.contains("PW"), "{error}");
+        }
+        for url in [
+            "postgres://app:PW@localhost/b",
+            "postgres://app:P%40W@localhost/b%40c",
+            "postgres:///b?host=/run/postgresql&user=a@b",
+            "postgres:b",
+            "postgres://localhost",
+        ] {
+            assert_eq!(dialect_of(url).unwrap(), Dialect::Postgres, "{url}");
+        }
+        assert_eq!(dialect_of("sqlite:a@b.db").unwrap(), Dialect::Sqlite);
     }
 }
