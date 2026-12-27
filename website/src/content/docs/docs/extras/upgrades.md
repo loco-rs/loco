@@ -463,8 +463,8 @@ pub struct User {
 - `Column` types become: `DateTimeWithTimeZone` → `Timestamp`, `DateTime` →
   `chrono::NaiveDateTime`, `Date` → `chrono::NaiveDate`, `Time` →
   `chrono::NaiveTime`, `Json` → `serde_json::Value`, an `i64` key → `Id<User>`.
-  `Decimal`, `Uuid` and `Vec<String>` stay; the first two are in the prelude. `Interval` →
-  `loco_rs::orm::pg::PgInterval`, on a model without `Deserialize`, which `db::seed` then cannot load.
+  `Decimal`, `Uuid` and `Vec<String>` stay; the first two are in the prelude.
+- An `Interval` column is a `loco_rs::orm::pg::PgInterval`, on a model without `Deserialize`, which `db::seed` then cannot load.
 - A `Decimal` column with a scale says so: `#[column(decimal(10, 2))]`. Values are
   then rounded to it. On SQLite a value just written now prints with its scale, `168.00` where 1.x gave `168`.
 - An enum with `DeriveActiveEnum` becomes one of these, where `#[stored("..")]` is the old
@@ -1735,6 +1735,7 @@ where `ok_or(ModelError::EntityNotFound)` stood.
 | `.apply_if(v, ..)`, `.add_option(..)` | `.filter(v.map(\|v\| Post::views.eq(v)))`: `None` adds nothing |
 | `.order_by_asc(C)`, `.order_by_desc(C)`, `.order_by(C, Order::Desc)` | `.order(Post::created_at)`, `.order(Post::created_at.desc())`; `.asc().nulls_last()` |
 | `.limit(n)`, `.offset(n)`, `.distinct()`, `.having(c)`, `.group_by(C)` | the same, but `.group(Post::user_id)`, with `having` after it and before `select` |
+| several columns in one of these | a tuple: `.order((Post::user_id, Post::id.desc()))`, `.group((Post::user_id, Post::title))`, and `.update((Post::title, Post::views))` of an upsert |
 | `.select_only().column(C).into_tuple()` | `.select(Post::title)`, `.select((Post::id, Post::title))`; `.ids()` for the keys |
 | `C.sum()`, `.max()`, `.count()`, `Func::..`, `Expr::cust(..)` | `sql::sum(Post::views)`, `sql::max(..)`, `sql::count()`, `sql::lower(..)`; `raw::condition("..").bind(v)` |
 | `DerivePartialModel` + `.into_partial_model()` | `#[projection(Post, crate = loco_rs::orm)]` + `.select_as::<PostLine>()` |
