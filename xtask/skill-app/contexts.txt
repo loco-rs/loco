@@ -228,14 +228,6 @@ impl Link {
     }
 }
 {{snippet}}
-=== recipes/endpoint.md: "x-request-id"
-use crate::{models::link::Link, views::links::LinkView};
-fn body(link: Link, id: String) -> Result<Response> {
-{{snippet}}
-}
-=== recipes/endpoint.md: TurboStream::prepend
-use crate::{controllers::posts::PostParams, models::post::Post, views::posts::PostView};
-{{snippet}}
 === recipes/endpoint.md: Format(respond_to)
 use crate::{models::post::Post, views::posts::PostView};
 {{snippet}}
@@ -279,16 +271,6 @@ impl Attributes for CreatePost {
 === recipes/endpoint.md: unique_except
 use crate::{controllers::posts::CreatePost, models::post::Post};
 async fn body(ctx: AppContext, params: CreatePost, id: i64) -> Result<()> {
-{{snippet}}
-Ok(())
-}
-=== recipes/endpoint.md: invalid.flash(session)?
-use crate::{controllers::posts::{new, show, PostParams}, models::post::Post};
-{{snippet}}
-=== recipes/mailer.md: AccountMailer::welcome(&ctx
-use crate::{mailers::account_mailer::AccountMailer, models::user::User};
-struct Params { email: String, password: String }
-async fn body(ctx: AppContext, params: Params) -> Result<()> {
 {{snippet}}
 Ok(())
 }

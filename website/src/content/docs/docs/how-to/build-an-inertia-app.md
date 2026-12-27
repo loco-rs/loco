@@ -143,9 +143,21 @@ The input keeps its text after an error, because the component stays on the page
 
 When the model does the validation, flash its errors the same way. This is what the [scaffold](#8-generate-the-pages-of-a-model) writes:
 
-```rust no-syntax-check="match arm of a handler"
-Err(orm::Error::Validation(errors)) => {
-    (session.flash_errors(&errors.into())?, path(new, ())?)
+```rust
+use loco_rs::prelude::*;
+
+use crate::{controllers::posts::{new, show}, inertia::AppInertia, models::post::Post};
+
+pub async fn create(AppInertia(inertia): AppInertia, session: Session) -> Result<Response> {
+    let created = Post::new().set(Post::title, "").create().await;
+    let (session, to) = match created {
+        Ok(post) => (session.flash("notice", "Post was created.")?, path(show, &post)?),
+        Err(orm::Error::Validation(errors)) => {
+            (session.flash_errors(&errors.into())?, path(new, ())?)
+        }
+        Err(err) => return Err(err.into()),
+    };
+    inertia.session(session)?.redirect(&to)
 }
 ```
 

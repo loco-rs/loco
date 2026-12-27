@@ -221,9 +221,13 @@ The `Null` cache returns `CacheError::Unsupported` for all of these. An `InMem` 
 ## 9. Verify
 
 ```rust
+use loco_rs::testing::prelude::*;
+use myapp::app::App; // `myapp` is the name of your package
+
 #[tokio::test]
 async fn can_get_or_insert() {
-    let app_ctx = get_app_context().await; // your test AppContext
+    let app = boot_test::<App>().await.unwrap();
+    let app_ctx = &app.ctx;
     let key = "loco";
 
     assert_eq!(app_ctx.cache.get::<String>(key).await.unwrap(), None);

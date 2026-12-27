@@ -86,9 +86,25 @@ you edit one. A debug build reads them for every mail.
 
 From a controller — one line, after the model work:
 
-```rust no-syntax-check="fragment of a handler"
-let user = User::register(&params.email, &params.password).await?;
-AccountMailer::welcome(&ctx, &user)?.deliver_later(&ctx).await?;
+```rust
+use serde::Deserialize;
+
+use crate::{mailers::account_mailer::AccountMailer, models::user::User};
+
+#[derive(FilteredDebug, Deserialize)]
+pub struct RegisterParams {
+    pub email: String,
+    pub password: String,
+}
+
+pub async fn create(
+    State(ctx): State<AppContext>,
+    Json(params): Json<RegisterParams>,
+) -> Result<Response> {
+    let user = User::register(&params.email, &params.password).await?;
+    AccountMailer::welcome(&ctx, &user)?.deliver_later(&ctx).await?;
+    format::render().status(StatusCode::CREATED).empty()
+}
 ```
 
 `deliver_later` sends it from the queue, so a slow SMTP server does not hold up
