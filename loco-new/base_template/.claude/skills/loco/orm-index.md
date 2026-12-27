@@ -2025,6 +2025,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **schema_cache_path**`(self: Self, path: impl Trait) -> Self`
 - **schema_search_path**`(self: Self, schemas: &[&str]) -> Self`
 - **schema_search_path_sql**`(self: Self, path: &str) -> Self`
+- **session_pooler**`(self: Self, on: bool) -> Self`
 - **session_variable**`(self: Self, name: impl Trait, value: SessionValue) -> Self`
 - **shared_cache**`(self: Self, on: bool) -> Self`
 - **statement_cache_capacity**`(self: Self, n: usize) -> Self`
@@ -2604,7 +2605,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `FixtureFolder`
 
-- `fn` **get**`(self: &Self, label: &str) -> Run<impl Trait, AnyExec>` — The row labelled `label` (Rails' `posts(:hello)`): found by the `id` the row gives, else by…
+- `fn` **get**`(self: &Self, label: &str) -> Run<impl Trait, AnyExec>` — The row labelled `label` (Rails' `posts(:hello)`): found by the `id` the row gives, else by the key…
 - `fn` **labels**`(self: &Self, table: &str) -> Vec<&str>` — The labels of `table`, in file order
 - `fn` **load**`(self: &Self) -> Run<impl Trait, PrimaryOnly>` — Empty every table of the folder, then write its rows, and return how many were written
 - `fn` **read**`(dir: impl Trait) -> Result<Self>` — Read every `*.yml` under `dir`
@@ -4051,7 +4052,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `enum` **DbAction** — What a foreign key does when the referenced row changes
 - `struct` **DbCheck**` { name: Option<String>, table: String, expression: String, validated: bool }` — One `CHECK` constraint
-- `struct` **DbColumn**` { name: String, sql_type: String, ty: DbColumnType, array: bool, null: bool, default: Option<DbDefault>, limit: Option<u32>, precision: Option<u32>, scale: Option<u32>, primary_key: bool, auto_increment: bool, comment: Option<String>, collation: Option<String>, generated: Option<String>, generated_virtual: bool, identity: bool, serial: bool, default_sql: Option<String> }` — One column of a table or view, in table order
+- `struct` **DbColumn**` { name: String, sql_type: String, ty: DbColumnType, array: bool, null: bool, default: Option<DbDefault>, limit: Option<u32>, precision: Option<u32>, scale: Option<u32>, primary_key: bool, auto_increment: bool, comment: Option<String>, collation: Option<String>, generated: Option<String>, generated_virtual: bool, identity: bool, serial: bool, default_sql: Option<String>, domain_base: Option<String> }` — One column of a table or view, in table order
 - `enum` **DbColumnType** — A column's type, as the database reports it
 - `enum` **DbDefault** — A column default: a literal, or an expression the database evaluates
 - `struct` **DbEnum**` { name: String, values: Vec<String> }` — A PostgreSQL enum type

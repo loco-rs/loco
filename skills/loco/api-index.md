@@ -881,7 +881,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `enum` **CacheConfig** — Cache configurations for the application
 - `struct` **Config**` { logger: Logger, server: Server, database: Database, cache: CacheConfig, storage: StorageConfig, queue: Option<QueueConfig>, auth: Option<Auth>, workers: Workers, mailer: Option<Mailer>, notifications: Option<Notifications>, webhooks: BTreeMap<String, Webhook>, initializers: Option<Initializers>, settings: Option<Value>, scheduler: Option<Config>, shutdown_timeout: u64, errors: Errors }` — Main application configuration structure
 - `const` **DEV_SESSION_SECRET** — The secret every signed cookie is keyed off when `auth.session.secret` is
-- `struct` **Database**` { uri: String, replica_uri: Option<String>, enable_logging: bool, min_connections: u32, max_connections: u32, connect_timeout: u64, idle_timeout: u64, acquire_timeout: Option<u64>, client_timeout: Option<u64>, auto_migrate: bool, dangerously_truncate: bool, dangerously_recreate: bool, run_on_start: Option<String>, sqlite: SqliteConfig, strict_loading_by_default: bool, query_log_tags: bool, query_log_request_id: bool }` — Database configuration
+- `struct` **Database**` { uri: String, replica_uri: Option<String>, enable_logging: bool, min_connections: u32, max_connections: u32, connect_timeout: u64, idle_timeout: u64, acquire_timeout: Option<u64>, client_timeout: Option<u64>, session_pooler: bool, auto_migrate: bool, dangerously_truncate: bool, dangerously_recreate: bool, run_on_start: Option<String>, sqlite: SqliteConfig, strict_loading_by_default: bool, query_log_tags: bool, query_log_request_id: bool }` — Database configuration
 - `struct` **DatabaseCacheConfig** (needs feature `postgres` or `sqlite`)` { sweep_every: u64, sweep_batch: u64 }` — Settings of the database cache (`cache.kind: Database`). Both fields have
 - `struct` **EmailNotifications**` { to: Vec<String>, from: Option<String> }` — Default email destination
 - `struct` **Errors**` { validation_response: ValidationResponse, pages: bool, debug_page: Option<bool>, sinks: Vec<String> }` — How errors are turned into responses
@@ -904,7 +904,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **OAuthProviderConfig**` { strategy: Option<OAuthStrategy>, client_id: String, client_secret: String, scopes: Option<Vec<String>>, base_url: Option<String>, api_url: Option<String>, authorize_url: Option<String>, token_url: Option<String>, userinfo_url: Option<String>, emails_url: Option<String>, redirect_uri: Option<String>, authorize_params: BTreeMap<String, String>, pkce: Option<bool>, token_auth: Option<OAuthTokenAuth> }` — One OAuth provider. Every URL is overridable, for GitHub Enterprise,
 - `enum` **OAuthStrategy** — Which provider preset a configured provider uses
 - `enum` **OAuthTokenAuth** — How the client authenticates to the token endpoint
-- `struct` **PostgresQueueConfig**` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, process: WorkerProcessConfig, retention: Option<RetentionConfig>, enable_listen_notify: bool }`
+- `struct` **PostgresQueueConfig**` { uri: String, dangerously_flush: bool, enable_logging: bool, max_connections: u32, min_connections: u32, connect_timeout: u64, idle_timeout: u64, poll_interval_sec: u32, num_workers: u32, reaper: Option<ReaperConfig>, process: WorkerProcessConfig, retention: Option<RetentionConfig>, enable_listen_notify: bool, session_pooler: bool }`
 - `enum` **QueueConfig**
 - `struct` **ReaperConfig**` { age_minutes: i64, interval_seconds: u64 }` — Configuration for an opt-in visibility-timeout reaper
 - `struct` **RedisCacheConfig**` { uri: String, max_size: u32 }`
@@ -2745,7 +2745,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **deliveries** (needs feature `mailer`)`(self: &Self) -> Deliveries` — The mails sent so far (Rails' `ActionMailer::Base.deliveries`)
 - `fn` **enqueued_jobs**`(self: &Self) -> Vec<EnqueuedJob>` — Every job queued since boot (or the last
 - `fn` **enqueued_jobs_of**`(self: &Self) -> Vec<EnqueuedJob>` — The queued jobs of `J`, oldest first
-- `fn` **fixture** (needs feature `postgres` or `sqlite`)`(self: &Self, label: &str) -> Result<R> where R: FixtureRecord, R::Model: Keyed<Key = Id<R::Model>>` — The fixture labelled `label`, as this test sees it (Rails'
+- `fn` **fixture** (needs feature `postgres` or `sqlite`)`(self: &Self, label: &str) -> Result<R> where R: FixtureRecord, R::Model: Keyed` — The fixture labelled `label`, as this test sees it (Rails'
 - `fn` **perform_enqueued_jobs**`(self: &Self) -> Result<usize>` — Runs the jobs waiting on the queue, and the jobs they queue in turn,
 - `fn` **performed_jobs**`(self: &Self) -> Vec<EnqueuedJob>` — Every job run so far, oldest first
 - `fn` **run_task**`(self: &Self, name: &str, vars: &[(&str, &str)]) -> Result<()>` — Runs the task `name` with `vars` (`[("dry_run", "true")]`) as
