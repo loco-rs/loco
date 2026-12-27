@@ -464,7 +464,8 @@ pub struct User {
   `chrono::NaiveDateTime`, `Date` → `chrono::NaiveDate`, `Time` →
   `chrono::NaiveTime`, `Json` → `serde_json::Value`, an `i64` key → `Id<User>`.
   `Decimal`, `Uuid` and `Vec<String>` stay; the first two are in the prelude.
-- An `Interval` column is a `loco_rs::orm::pg::PgInterval`, on a model without `Deserialize`, which `db::seed` then cannot load.
+- An `Interval` column is a `loco_rs::orm::pg::PgInterval`. A `String`, as 1.x generated it, compiles but cannot be read or written;
+  `cargo loco doctor` names it.
 - A `Decimal` column with a scale says so: `#[column(decimal(10, 2))]`. Values are
   then rounded to it. On SQLite a value just written now prints with its scale, `168.00` where 1.x gave `168`.
 - An enum with `DeriveActiveEnum` becomes one of these, where `#[stored("..")]` is the old
