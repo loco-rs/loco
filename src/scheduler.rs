@@ -1167,7 +1167,7 @@ jobs:
         assert_eq!(scheduler.jobs.keys().collect::<Vec<_>>(), ["write_to_file"]);
     }
 
-    #[cfg(loco_db)]
+    #[cfg(all(loco_db, feature = "cli"))]
     #[test]
     fn the_json_list_has_every_setting_of_a_job() {
         let (scheduler, _config_tree) = setup_scheduler_config();
