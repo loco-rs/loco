@@ -64,6 +64,7 @@ use crate::ast::Statement;
 use crate::error::{Error, Result};
 use crate::exec::{atomically, Dialect, Erased, Executor, Primary};
 use crate::load::{foreign_key_columns, Relation};
+use crate::migrate::reflect::{DbColumn, Reflect};
 use crate::model::{ColumnInfo, Keyed, Model, Morph};
 use crate::render::quote::{ident, ident_list, text};
 use crate::types::{Bind, DbBoolEnum, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
@@ -517,11 +518,10 @@ impl Fixtures {
 
     /// Add the fixture file of the join table of a `has_and_belongs_to_many` `relation`, a table
     /// that has no model (Rails' `categories_posts.yml`): a map of label to a map of column to
-    /// value. The table is the one the relation names (`Post::cats` for `cats_posts`). Columns
-    /// are not checked against a model, so a scalar is written as its YAML type (integer, float,
-    /// boolean, string, null); a key made a label with [`join_source_ref`](Self::join_source_ref)
-    /// or [`join_target_ref`](Self::join_target_ref) is written as [`identify`]. `created_at` /
-    /// `updated_at` / `created_on` / `updated_on` columns the table has are filled with the load
+    /// value. The table is the one the relation names (`Post::cats` for `cats_posts`). A value
+    /// is written as the type its column has in the database; a key made a label with [`join_source_ref`](Self::join_source_ref)
+    /// or [`join_target_ref`](Self::join_target_ref) is written as [`identify`], or
+    /// [`identify_uuid`] in a uuid column. `created_at` / `updated_at` / `created_on` / `updated_on` columns the table has are filled with the load
     /// time unless the row gives them. The rows are written after every model table, and
     /// [`clear`](Self::clear) empties the table before the model tables.
     pub fn join_table<R: Relation>(mut self, relation: R, yaml: &str) -> Result<Self> {
@@ -1114,9 +1114,9 @@ impl Fixtures {
             }
         }
         for set in &self.joins {
-            let extra = join_timestamp_columns(db, set.table).await?;
+            let columns = db.schema().columns(set.table).await?;
             for row in &set.rows {
-                statements.push(set.insert(row, db.dialect(), now, &extra)?);
+                statements.push(set.insert(row, db.dialect(), now, &columns)?);
                 rows += 1;
             }
         }
@@ -1814,13 +1814,13 @@ fn scalar_text(value: &Yaml) -> Option<String> {
 }
 
 impl JoinSet {
-    /// One `INSERT` for the row; `stamps` are the timestamp columns the table has.
+    /// One `INSERT` for the row; `columns` are the table's as the database has them.
     fn insert(
         &self,
         row: &Row,
         dialect: Dialect,
         now: Timestamp,
-        stamps: &[String],
+        columns: &[DbColumn],
     ) -> Result<Statement> {
         let at = |detail: String| {
             Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
@@ -1832,45 +1832,25 @@ impl JoinSet {
                 let label =
                     scalar_text(value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
                 names.push((*column).to_string());
-                binds.push(Bind::I64(identify(&label)));
+                binds.push(match columns.iter().find(|c| c.name == *column) {
+                    Some(c) => folder::key_bind(c, &label),
+                    None => Bind::I64(identify(&label)),
+                });
                 continue;
             }
-            let bind = match value {
-                Yaml::Null => Bind::Null(LogicalType::Text),
-                Yaml::Bool(b) => Bind::Bool(*b),
-                Yaml::Number(n) => match (n.as_i64(), n.as_f64()) {
-                    (Some(i), _) => Bind::I64(i),
-                    (None, Some(f)) => Bind::F64(f),
-                    _ => return Err(at(format!("`{key}`: unreadable number"))),
-                },
-                Yaml::String(s) => Bind::Text(s.clone()),
-                _ => return Err(at(format!("`{key}` must be a scalar"))),
+            let Some(column) = columns.iter().find(|c| c.name == *key) else {
+                return Err(Error::Configuration(format!(
+                    "table \"{}\" has no columns named {key:?}.",
+                    self.table
+                )));
             };
+            let bind = bind_of(&folder::info(column), value);
+            binds.push(bind.map_err(|e| at(format!("`{key}`: {e}")))?);
             names.push(key.clone());
-            binds.push(bind);
         }
-        for column in stamps {
-            if !names.contains(column) {
-                names.push(column.clone());
-                binds.push(Bind::Timestamp(now));
-            }
-        }
+        folder::add_stamps(columns, now, &mut names, &mut binds);
         let cols = ident_list(&names);
-        let mut marks = Vec::with_capacity(binds.len());
-        let mut sent = Vec::with_capacity(binds.len());
-        for bind in binds {
-            // As in `render_insert`.
-            if matches!(bind, Bind::Null(_)) {
-                marks.push("NULL".to_owned());
-                continue;
-            }
-            sent.push(bind);
-            marks.push(match dialect {
-                Dialect::Postgres => format!("${}", sent.len()),
-                Dialect::Sqlite => "?".to_owned(),
-            });
-        }
-        let marks = marks.join(", ");
+        let (marks, sent) = folder::marks(columns, &names, binds, dialect);
         let sql = format!(
             "INSERT INTO {} ({cols}) VALUES ({marks})",
             ident(self.table)

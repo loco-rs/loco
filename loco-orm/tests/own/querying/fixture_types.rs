@@ -224,3 +224,64 @@ async fn a_native_enum_of_a_model_takes_its_text() {
     assert_eq!(high.before, Some(Priority::Low));
     assert_eq!(high.seen, [Priority::Low, Priority::High]);
 }
+
+#[model(table_name = "joined_posts")]
+#[has_and_belongs_to_many(tags: JoinedTag, join_table = "joined_posts_tags", foreign_key = "post_id", association_foreign_key = "tag_id")]
+pub struct JoinedPost {
+    pub id: Id<JoinedPost>,
+}
+
+#[model(table_name = "joined_tags")]
+pub struct JoinedTag {
+    pub id: Id<JoinedTag>,
+}
+
+const JOINED_FILE: &str = "\
+one: { post: hello, tag: rust, kind: high, kinds: [low, high], token: 7d444840-9dc0-11d1-b245-5ffdce74fad2, \
+seen_on: 2024-02-03, weight: 2, \"a b\": 10.0.0.1 }
+two: { post: hello, tag: orm, kind: null, kinds: null, token: null, seen_on: null, weight: null, \"a b\": null }
+";
+
+fn joined(yaml: &str) -> Fixtures {
+    Fixtures::new()
+        .table::<JoinedPost>("hello: {}\n")
+        .unwrap()
+        .table::<JoinedTag>("rust: {}\norm: {}\n")
+        .unwrap()
+        .join_table(JoinedPost::tags, yaml)
+        .unwrap()
+        .join_source_ref(JoinedPost::tags, "post")
+        .join_target_ref(JoinedPost::tags, "tag")
+}
+
+/// The columns a join table has beside its two keys, which no model describes.
+#[tokio::test]
+async fn a_join_table_takes_the_types_of_its_columns() {
+    let Some(db) = pg("own_fixture_joined").await else {
+        return;
+    };
+    for sql in [
+        "CREATE TYPE joined_kind AS ENUM ('low', 'high')",
+        "CREATE TABLE joined_posts (id bigserial PRIMARY KEY)",
+        "CREATE TABLE joined_tags (id bigserial PRIMARY KEY)",
+        "CREATE TABLE joined_posts_tags (post_id bigint, tag_id bigint, kind joined_kind, \
+         kinds joined_kind[], token uuid, seen_on date, weight numeric, \"a b\" inet, \
+         created_at timestamp)",
+    ] {
+        run(&db, sql).await;
+    }
+    joined(JOINED_FILE).load().on(&db).await.unwrap();
+    let read = "SELECT concat_ws(' ', kind, kinds, token, seen_on, weight, \"a b\", \
+                created_at IS NOT NULL) FROM joined_posts_tags ORDER BY kind";
+    let got = raw::query::<(String,)>(read).all().on(&db).await.unwrap();
+    let got: Vec<&str> = got.iter().map(|(row,)| row.as_str()).collect();
+    assert_eq!(
+        got,
+        [
+            "high {low,high} 7d444840-9dc0-11d1-b245-5ffdce74fad2 2024-02-03 2 10.0.0.1 t",
+            "t",
+        ]
+    );
+    let wrong = joined("one: { post: hello, tag: rust, kind: none }\n");
+    assert!(wrong.load().on(&db).await.is_err());
+}

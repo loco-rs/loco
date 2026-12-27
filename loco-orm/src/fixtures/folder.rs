@@ -339,35 +339,9 @@ fn insert(
         names.push(key.name.clone());
         binds.push(key_bind(key, &row.label));
     }
-    for stamp in STAMPS {
-        if column(stamp).is_some() && !names.iter().any(|n| n == stamp) {
-            names.push(stamp.to_string());
-            binds.push(match column(stamp).map(|c| c.ty) {
-                Some(DbColumnType::Moment) => Bind::NaiveDateTime(now.naive_utc()),
-                _ => Bind::Timestamp(now),
-            });
-        }
-    }
+    add_stamps(columns, now, &mut names, &mut binds);
     let cols = ident_list(&names);
-    let mut marks = Vec::with_capacity(binds.len());
-    let mut bound = Vec::with_capacity(binds.len());
-    for (name, bind) in names.iter().zip(binds) {
-        // A bound NULL has a type, which need not be the column's.
-        if matches!(bind, Bind::Null(_)) {
-            marks.push("NULL".to_owned());
-            continue;
-        }
-        let n = bound.len() + 1;
-        marks.push(match dialect {
-            Dialect::Postgres => match column(name).and_then(|c| cast_of(c, &bind)) {
-                Some(ty) => format!("CAST(${n} AS {ty})"),
-                None => format!("${n}"),
-            },
-            Dialect::Sqlite => "?".to_owned(),
-        });
-        bound.push(bind);
-    }
-    let marks = marks.join(", ");
+    let (marks, bound) = marks(columns, &names, binds, dialect);
     let sql = if names.is_empty() {
         format!("INSERT INTO {} DEFAULT VALUES", ident(&set.table))
     } else {
@@ -377,6 +351,56 @@ fn insert(
         )
     };
     Ok(Statement::new(sql, bound))
+}
+
+/// Give `names` and `binds` the stamp columns the row leaves out, as Rails does.
+pub(super) fn add_stamps(
+    columns: &[DbColumn],
+    now: Timestamp,
+    names: &mut Vec<String>,
+    binds: &mut Vec<Bind>,
+) {
+    for stamp in STAMPS {
+        let Some(column) = columns.iter().find(|c| c.name == stamp) else {
+            continue;
+        };
+        if !names.iter().any(|n| n == stamp) {
+            names.push(stamp.to_string());
+            binds.push(match column.ty {
+                DbColumnType::Moment => Bind::NaiveDateTime(now.naive_utc()),
+                _ => Bind::Timestamp(now),
+            });
+        }
+    }
+}
+
+/// The `VALUES` list for `binds`, each under the cast its column needs, and what is bound.
+pub(super) fn marks(
+    columns: &[DbColumn],
+    names: &[String],
+    binds: Vec<Bind>,
+    dialect: Dialect,
+) -> (String, Vec<Bind>) {
+    let mut marks = Vec::with_capacity(binds.len());
+    let mut bound = Vec::with_capacity(binds.len());
+    for (name, bind) in names.iter().zip(binds) {
+        // A bound NULL has a type, which need not be the column's.
+        if matches!(bind, Bind::Null(_)) {
+            marks.push("NULL".to_owned());
+            continue;
+        }
+        let n = bound.len() + 1;
+        let column = columns.iter().find(|c| c.name == *name);
+        marks.push(match dialect {
+            Dialect::Postgres => match column.and_then(|c| cast_of(c, &bind)) {
+                Some(ty) => format!("CAST(${n} AS {ty})"),
+                None => format!("${n}"),
+            },
+            Dialect::Sqlite => "?".to_owned(),
+        });
+        bound.push(bind);
+    }
+    (marks.join(", "), bound)
 }
 
 /// The type a text has to be cast to before PostgreSQL stores it in `column`: Rails sends a quoted
@@ -417,7 +441,7 @@ const fn is_generated_key(column: &DbColumn) -> bool {
 }
 
 /// The key of the row labelled `label`, as `column` stores it.
-fn key_bind(column: &DbColumn, label: &str) -> Bind {
+pub(super) fn key_bind(column: &DbColumn, label: &str) -> Bind {
     match column.ty {
         DbColumnType::Guid => Bind::Uuid(identify_uuid(label)),
         _ => Bind::I64(identify(label)),
@@ -446,7 +470,7 @@ const fn element(ty: DbColumnType) -> Element {
 }
 
 /// A live column as the typed binder sees one.
-const fn info(column: &DbColumn) -> ColumnInfo {
+pub(super) const fn info(column: &DbColumn) -> ColumnInfo {
     let logical = match column.ty {
         DbColumnType::Boolean => LogicalType::Bool,
         DbColumnType::SmallInt => LogicalType::SmallInt,
