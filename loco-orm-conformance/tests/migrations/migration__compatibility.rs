@@ -1380,8 +1380,7 @@ async fn migration__compatibility__test_remove_foreign_key_on_7_0() {
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
         s.compat(Compat::V7_0);
-        s.remove_foreign_key("sub_testings", "testings")
-            .column("testing_id");
+        s.remove_foreign_key_on("sub_testings", "testing_id");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));

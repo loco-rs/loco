@@ -34,7 +34,7 @@ pub const fn rails_type(ty: DbColumnType) -> &'static str {
 
 /// The options of `column_exists?(table, name, type, **options)`: each one that is set
 /// must equal the column's value (`Some(None)` is Rails' `limit: nil`).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Want {
     pub ty: Option<&'static str>,
     pub limit: Option<Option<u32>>,
@@ -44,24 +44,28 @@ pub struct Want {
     pub default: Option<Option<&'static str>>,
 }
 
-/// `connection.column_exists?(table, name, **want)`.
+/// `connection.column_exists?(table, name, **want)`: the ORM's own predicate for the options given.
 #[allow(
     clippy::missing_panics_doc,
     reason = "test-port helper that panics on a failed setup step by design; ports document the Rails row, not a # Panics contract"
 )]
 pub async fn column_exists(db: &impl Executor, table: &str, name: &str, want: &Want) -> bool {
-    let col = db
-        .schema()
-        .column(table, name)
-        .await
-        .unwrap_or_else(|e| panic!("reflect: {e}"));
-    let Some(c) = col else { return false };
-    want.ty.is_none_or(|t| rails_type(c.ty) == t)
-        && want.limit.is_none_or(|l| c.limit == l)
-        && want.precision.is_none_or(|p| c.precision == p)
-        && want.scale.is_none_or(|s| c.scale == s)
-        && want.null.is_none_or(|n| c.null == n)
-        && want.default.is_none_or(|d| c.default_text() == d)
+    let schema = db.schema();
+    if *want == Want::default() {
+        schema.column_exists(table, name).await
+    } else {
+        schema
+            .column_exists_with(table, name, |c| {
+                want.ty.is_none_or(|t| rails_type(c.ty) == t)
+                    && want.limit.is_none_or(|l| c.limit == l)
+                    && want.precision.is_none_or(|p| c.precision == p)
+                    && want.scale.is_none_or(|s| c.scale == s)
+                    && want.null.is_none_or(|n| c.null == n)
+                    && want.default.is_none_or(|d| c.default_text() == d)
+            })
+            .await
+    }
+    .unwrap_or_else(|e| panic!("column_exists: {e}"))
 }
 
 /// `connection.index_exists?(table, columns, name:, unique:)`: the ORM's own predicates, `index_exists` without

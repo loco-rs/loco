@@ -90,11 +90,10 @@ async fn migration__index__test_add_index() {
         s.add_index("testings", "key").unique();
         s.remove_index("testings", "key").unique();
         s.add_index("testings", "key").name("key_idx").unique();
-        s.remove_index("testings", "key").name("key_idx").unique();
+        s.remove_index_named("testings", "key_idx");
         s.add_index("testings", ["last_name", "first_name", "administrator"])
             .name("named_admin");
-        s.remove_index("testings", ["last_name", "first_name", "administrator"])
-            .name("named_admin");
+        s.remove_index_named("testings", "named_admin");
     })
     .await
     .unwrap_or_else(|e| panic!("add/remove_index: {e}"));

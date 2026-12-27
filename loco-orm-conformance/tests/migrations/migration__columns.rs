@@ -187,25 +187,9 @@ async fn index_names(m: &mut Mig, table: &str) -> Vec<String> {
 }
 
 /// `connection.primary_key(table)`.
-async fn primary_key(m: &mut Mig, table: &str) -> Option<String> {
-    match m.catalog() {
-        Catalog::Sqlite(c) => sqlx::query_scalar::<_, String>(
-            "SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk",
-        )
-        .bind(table)
-        .fetch_optional(c)
-        .await
-        .unwrap_or_else(|e| panic!("primary_key: {e}")),
-        Catalog::Postgres(c) => sqlx::query_scalar::<_, String>(
-            "SELECT a.attname::text FROM pg_index i JOIN pg_attribute a \
-             ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) \
-             WHERE i.indrelid = $1::regclass AND i.indisprimary",
-        )
-        .bind(table)
-        .fetch_optional(c)
-        .await
-        .unwrap_or_else(|e| panic!("primary_key: {e}")),
-    }
+async fn primary_key(m: &Mig, table: &str) -> Option<String> {
+    let key = m.db().schema().primary_key(table).await;
+    key.unwrap_or_else(|e| panic!("primary_key: {e}")).pop()
 }
 
 /// `TestModel.columns_hash[name].default_function` on SQLite: `DbColumn::default_function` knows
@@ -690,7 +674,7 @@ async fn migration__columns__test_removing_and_renaming_column_preserves_custom_
         s.rename_column("my_table", "col_one", "col_three");
     })
     .await;
-    check("L376", &primary_key(&mut m, "my_table").await);
+    check("L376", &primary_key(&m, "my_table").await);
 }
 
 #[tokio::test]
@@ -704,13 +688,14 @@ async fn migration__columns__test_column_with_index() {
     })
     .await;
     // `index_exists?("my_table", :item_number, name: :index_my_table_on_item_number)`.
-    let index = m
-        .db()
-        .schema()
-        .index_named("my_table", "index_my_table_on_item_number")
+    let schema = m.db().schema();
+    let exists = schema.index_exists_with("my_table", &["item_number"], |i| {
+        i.name == "index_my_table_on_item_number"
+    });
+    let exists = exists
         .await
-        .unwrap_or_else(|e| panic!("indexes: {e}"));
-    check("L386", &index.is_some_and(|i| i.columns == ["item_number"]));
+        .unwrap_or_else(|e| panic!("index_exists_with: {e}"));
+    check("L386", &exists);
 }
 
 #[tokio::test]

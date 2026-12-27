@@ -251,8 +251,7 @@ async fn migration__foreign_key__test_remove_foreign_key_by_column() {
     let mut m = Mig::new().await;
     for class in 0..CHANGE_CLASSES.len() {
         let after = changed(&mut m, class, |s| {
-            s.remove_foreign_key("astronauts", "rockets")
-                .column("rocket_id");
+            s.remove_foreign_key_on("astronauts", "rocket_id");
         })
         .await;
         check("L130", &columns(&after));
@@ -473,8 +472,7 @@ async fn migration__foreign_key__test_remove_foreign_key_by_column_2() {
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L436", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rockets")
-            .column("rocket_id");
+        s.remove_foreign_key_on("astronauts", "rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -492,8 +490,7 @@ async fn migration__foreign_key__test_remove_foreign_key_by_symbol_column() {
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L444", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rockets")
-            .column("rocket_id");
+        s.remove_foreign_key_on("astronauts", "rocket_id");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -682,9 +679,9 @@ async fn migration__foreign_key__test_remove_foreign_key_by_column_in_change_tab
     let mut m = Mig::new().await;
     for class in 0..CHANGE_CLASSES.len() {
         let after = changed(&mut m, class, |s| {
-            // `t.remove_foreign_key column: :rocket_id`: loco-orm names the referenced table too.
+            // `t.remove_foreign_key column: :rocket_id`
             s.change_table("astronauts", |t| {
-                t.remove_foreign_key("rockets").column("rocket_id");
+                t.remove_foreign_key_on("rocket_id");
             });
         })
         .await;
@@ -1638,8 +1635,7 @@ async fn migration__foreign_key__test_validate_foreign_key_by_column() {
     validate_by(
         None,
         |s| {
-            s.validate_foreign_key("astronauts", "rockets")
-                .column("rocket_id");
+            s.validate_foreign_key_on("astronauts", "rocket_id");
         },
         ["L515", "L518"],
     )
@@ -1655,8 +1651,7 @@ async fn migration__foreign_key__test_validate_foreign_key_by_symbol_column() {
     validate_by(
         None,
         |s| {
-            s.validate_foreign_key("astronauts", "rockets")
-                .column("rocket_id");
+            s.validate_foreign_key_on("astronauts", "rocket_id");
         },
         ["L523", "L526"],
     )
