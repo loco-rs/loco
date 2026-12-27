@@ -42,11 +42,12 @@ pub async fn new(config: &RedisCacheConfig) -> CacheResult<crate::cache::Cache> 
 /// milliseconds or an empty string for none.
 const INCREMENT: &str = r"
 local created = redis.call('EXISTS', KEYS[1]) == 0
-local value = redis.call('INCRBY', KEYS[1], ARGV[1])
+redis.call('INCRBY', KEYS[1], ARGV[1])
 if created and ARGV[2] ~= '' then
   redis.call('PEXPIRE', KEYS[1], ARGV[2])
 end
-return value
+-- As text: a number in Lua is rounded above 2^53.
+return redis.call('GET', KEYS[1])
 ";
 
 /// Compare-and-delete: remove the lock only while it still holds our token.
@@ -386,6 +387,9 @@ mod tests {
             hits += 1;
             assert_eq!(cache.increment("hits", 1, None).await.unwrap(), hits);
         }
+        // Past 2^53 a number in Lua is rounded.
+        let big = 9_007_199_254_740_993;
+        assert_eq!(cache.increment("big", big, None).await.unwrap(), big);
     }
 
     #[tokio::test]

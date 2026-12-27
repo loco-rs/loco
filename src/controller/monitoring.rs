@@ -467,6 +467,7 @@ mod tests {
             num_workers: 1,
             reaper: None,
             process: loco_rs::config::WorkerProcessConfig::default(),
+            retention: config::RedisRetentionConfig::default(),
         }));
 
         // Create Redis queue provider directly with failing Redis connection
@@ -479,6 +480,7 @@ mod tests {
                     num_workers: 1,
                     reaper: None,
                     process: loco_rs::config::WorkerProcessConfig::default(),
+                    retention: config::RedisRetentionConfig::default(),
                 },
                 std::time::Duration::from_secs(5),
             )

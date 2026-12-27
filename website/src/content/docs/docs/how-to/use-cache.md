@@ -93,6 +93,8 @@ ctx.cache
     .await?;
 ```
 
+On Redis the TTL of a value counts in whole seconds: a fraction is dropped, and less than one second becomes one second.
+
 ## 4. Cache the result of a computation with `get_or_insert`
 
 `get_or_insert` returns the cached value if present, otherwise runs the given future, stores the result, and returns it. `get_or_insert_with_expiry` does the same but attaches a TTL to the freshly-computed value.

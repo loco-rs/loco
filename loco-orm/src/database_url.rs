@@ -379,13 +379,20 @@ pub struct EnvConfig {
     pub(crate) from_url: bool,
 }
 
+#[allow(
+    clippy::missing_fields_in_debug,
+    reason = "where the configuration came from is not part of it"
+)]
 impl std::fmt::Debug for EnvConfig {
     /// Without the values of passwords.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let extra: Vec<(&str, String)> = (self.extra.iter())
-            .map(|(name, value)| match crate::exec::names_secret(name) {
-                true => (name.as_str(), "***".to_owned()),
-                false => (name.as_str(), value.to_string()),
+            .map(|(name, value)| {
+                if crate::exec::names_secret(name) {
+                    (name.as_str(), "***".to_owned())
+                } else {
+                    (name.as_str(), value.to_string())
+                }
             })
             .collect();
         f.debug_struct("EnvConfig")

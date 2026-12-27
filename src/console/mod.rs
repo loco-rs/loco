@@ -56,6 +56,12 @@ pub async fn console(
     limit: Option<usize>,
     audit: Option<Audit>,
 ) -> std::result::Result<(), CliError> {
+    if crate::cli::output::json_mode() && std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+        return Err(CliError::needs_confirmation(
+            "the console would prompt, and `--json` never does",
+        )
+        .hint("run `cargo loco eval '<expression>' --json`, or pipe the lines in"));
+    }
     let limit = limit.map(all_when_0);
     let prepared = Prepared::new(ctx, mode).await?;
     let binary = reload::Binary::current();

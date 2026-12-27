@@ -562,13 +562,15 @@ impl Registry {
                 role: role_name(role).to_owned(),
             }
         })?;
+        let prevent = prevent.unwrap_or(kind == Role::Reading);
         Ok(Routed {
+            refusing: refuses_writes(prevent, kind).then(|| db.refusing_writes()),
             db,
             base: named,
             shard,
             role,
             kind,
-            prevent: prevent.unwrap_or(kind == Role::Reading),
+            prevent,
         })
     }
 }
@@ -814,6 +816,9 @@ pub struct Routed {
     /// What it behaves as: `Writing`, `Reading` or a named role.
     kind: Role,
     prevent: bool,
+    /// `db` refusing writes, when this role or scope refuses them: a write of several statements
+    /// opens its own transaction on it.
+    refusing: Option<Db>,
 }
 
 impl Routed {
@@ -1220,10 +1225,10 @@ impl Executor for Routed {
         self.db.__hooks()
     }
     fn __pool(&self) -> Option<&Db> {
-        self.db.__pool()
+        self.refusing.as_ref().or_else(|| self.db.__pool())
     }
     fn __bulk_pool(&self) -> Option<&Db> {
-        self.db.__bulk_pool()
+        self.refusing.as_ref().or_else(|| self.db.__bulk_pool())
     }
     fn __no_touch(&self, table: &str) -> bool {
         self.db.__no_touch(table)

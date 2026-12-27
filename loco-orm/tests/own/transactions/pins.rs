@@ -514,3 +514,38 @@ async fn a_pin_can_be_ended_without_waiting() {
         db.close().await;
     }
 }
+
+/// A write given up after any number of polls, also while it waits for the connection, leaves the
+/// next statement working.
+#[tokio::test]
+async fn a_write_given_up_at_any_poll_leaves_the_pin_usable() {
+    for db in dbs("own_tx_pin_cut").await {
+        let pinned = db.pinned().await.unwrap();
+        for round in 0..300 {
+            let write = async {
+                Entry::new()
+                    .set(Entry::title, "cut")
+                    .create()
+                    .on(&pinned)
+                    .await
+            };
+            let mut write = Box::pin(write);
+            for _ in 0..=round % 7 {
+                let polled = std::future::poll_fn(|cx| {
+                    std::task::Poll::Ready(write.as_mut().poll(cx).is_ready())
+                });
+                if polled.await {
+                    break;
+                }
+                if round % 2 == 0 {
+                    tokio::task::yield_now().await;
+                }
+            }
+            drop(write);
+            let after = raw::execute("SELECT 1").run().on(&pinned).await;
+            assert!(after.is_ok(), "round {round}: {after:?}");
+        }
+        pinned.unpin().await.unwrap();
+        assert_eq!(count(&db, "rows_of").await, 0);
+    }
+}

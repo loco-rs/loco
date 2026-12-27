@@ -10,8 +10,8 @@
 #                  poll, and the runtime of the console's own blocking thread; encryption.rs, inspect.rs, exec/carry.rs and
 #                  render/sql.rs D4845: marks of one synchronous call, and a text buffer), lazy_static!, and a static /
 #                  OnceLock / LazyLock holding a pool, db or connection.
-#                  Exception D3824 (implements D3822), src/exec.rs only, those two declarations
-#                  exactly: `tokio::task_local! { static SCOPED: TaskScope; }` and
+#                  Exceptions D3824 (implements D3822) and D4846: the scope of the running task in exec/scoped.rs,
+#                  and in src/exec.rs exactly
 #                  `static DEFAULT: RwLock<Option<WeakDb>> = RwLock::new(None);`.
 # Everywhere (D142 S7: sea-query is gone): `sea_query`, Expr::cust*, Alias::new.
 set -euo pipefail
@@ -28,8 +28,8 @@ scan() {  # scan DIR...: print hits, comments (// ...) excluded
       | grep -vE '(^|/)(encryption_context|locale|zone|unprepared)\.rs:[0-9]+:.*task_local!' \
       | grep -vE '(^|/)src/(exec/carry|write/watch)\.rs:[0-9]+:tokio::task_local! \{$' \
       | grep -vE '(^|/)(write/shapes|write/probe|render/mod|src/exec/erased|src/exec/carry|src/console|src/encryption|src/inspect|render/sql)\.rs:[0-9]+:[[:space:]]*thread_local! \{$' \
-      `# D3822: Db::scope / process default (Weak, holds no pool)` \
-      | grep -vxE '([^:]*/)?src/exec\.rs:[0-9]+:tokio::task_local! \{ static SCOPED: TaskScope; \}' \
+      `# D4846: the scope of the task being polled` \
+      | grep -vE '(^|/)src/exec/scoped\.rs:[0-9]+:thread_local! \{$' \
       `# D3822: Db::scope / process default (Weak, holds no pool)` \
       | grep -vxE '([^:]*/)?src/exec\.rs:[0-9]+:static DEFAULT: RwLock<Option<WeakDb>> = RwLock::new\(None\);' || true
     grep -rnE --include='*.rs' "$SEA_QUERY" "$d" \

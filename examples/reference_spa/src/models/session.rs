@@ -1,13 +1,15 @@
-use loco_rs::{auth::jwt::JWT, prelude::*};
-use serde_json::Map;
+use loco_rs::prelude::*;
 
 use super::user::User;
 
-/// One client a user is signed in on. The JWT names this row, so deleting it ends the token.
+/// One browser or device a user is signed in on. List them with
+/// `Session::filter(Session::user_id.eq(user.id))`; `destroy` signs one out.
 #[model(crate = loco_rs::orm, timestamps)]
 #[belongs_to(user: User)]
 pub struct Session {
     pub id: Id<Session>,
+    /// What the client holds, signed. Random, so a deleted row's is never
+    /// anyone else's.
     #[column(secure_token(length = 36))]
     pub token: String,
     pub ip_address: Option<String>,
@@ -16,6 +18,10 @@ pub struct Session {
 
 impl Session {
     /// Signs `user` in from the client at `ip`.
+    ///
+    /// # Errors
+    ///
+    /// When the insert fails.
     pub async fn start(user: &User, ip: RemoteIP, user_agent: Option<&str>) -> orm::Result<Self> {
         let ip = match ip {
             RemoteIP::Forwarded(ip) | RemoteIP::Socket(ip) => Some(ip.to_string()),
@@ -30,15 +36,23 @@ impl Session {
     }
 
     /// Ends the session that holds `token`, if there is one.
+    ///
+    /// # Errors
+    ///
+    /// When the delete fails.
     pub async fn end(token: &str) -> orm::Result<u64> {
         Self::filter(Self::token.eq(token)).delete_all().await
     }
 
-    /// The JWT a client sends as `Authorization: Bearer <token>`.
-    pub fn jwt(&self, ctx: &AppContext) -> Result<String> {
-        let jwt = ctx.config.get_jwt_config()?;
-        JWT::new(&jwt.secret)
-            .generate_token(jwt.expiration, self.token.clone(), Map::new())
-            .map_err(Error::msg)
+    /// Deletes the sessions started more than `days` days ago and returns how
+    /// many. Nothing does this by itself: call it from a scheduled task. A
+    /// browser that still holds one has to sign in again.
+    ///
+    /// # Errors
+    ///
+    /// When the delete fails.
+    pub async fn purge_older_than(days: u16) -> orm::Result<u64> {
+        let oldest = loco_rs::clock::now() - chrono::Duration::days(days.into());
+        Self::filter(Self::created_at.lt(oldest)).delete_all().await
     }
 }

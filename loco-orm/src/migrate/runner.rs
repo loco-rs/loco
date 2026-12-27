@@ -261,6 +261,7 @@ pub struct Prepared {
 type Listener = Arc<dyn Fn(&Event) + Send + Sync>;
 
 /// Applies `Migrations` to one `Db`.
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct Migrator<'a> {
     db: &'a Db,
     migrations: Migrations,
@@ -522,7 +523,11 @@ impl Session {
                 ),
                 Vec::new(),
             )
-            .await?;
+            .await;
+        let rows = match rows {
+            Ok(rows) => rows,
+            Err(error) => return Err(self.foreign_ledger().await.unwrap_or(error)),
+        };
         let mut out = BTreeMap::new();
         for row in rows {
             let Some(version) = row.get_i64(0)? else {
@@ -544,6 +549,36 @@ impl Session {
             );
         }
         Ok(out)
+    }
+
+    /// The error that names the columns of the ledger, when they are not those of a ledger.
+    async fn foreign_ledger(&self) -> Option<Error> {
+        let sql = match self.dialect {
+            Dialect::Postgres => format!(
+                "SELECT attname::text FROM pg_attribute WHERE attrelid = to_regclass({}) \
+                 AND attnum > 0 AND NOT attisdropped ORDER BY attnum",
+                text(&quote(&self.table))
+            ),
+            Dialect::Sqlite => format!(
+                "SELECT name FROM pragma_table_info({}) ORDER BY cid",
+                text(&self.table)
+            ),
+        };
+        let rows = self.fetch(sql, Vec::new()).await.ok()?;
+        let columns: Vec<String> = rows
+            .iter()
+            .filter_map(|r| r.get_string(0).ok().flatten())
+            .collect();
+        let whole = [
+            "version",
+            "name",
+            "applied_at",
+            "dirty",
+            "completed_operations",
+        ]
+        .iter()
+        .all(|c| columns.iter().any(|have| have == c));
+        (!whole && !columns.is_empty()).then(|| super::ledger::foreign(&self.table, &columns))
     }
 
     async fn recorded(&self, version: i64) -> Result<bool> {
@@ -970,7 +1005,7 @@ impl<'a> Migrator<'a> {
     /// Create the ledger table unless it is there: PostgreSQL refuses `CREATE TABLE IF NOT
     /// EXISTS` to a role that may not create tables, whether or not there is one to create.
     async fn ensure_ledger(&self, session: &Session) -> Result<()> {
-        session.refuse_unimported().await?;
+        session.refuse_unimported(&self.metadata).await?;
         if !session.has_ledger().await? {
             session
                 .execute(ledger_ddl(&self.ledger, session.dialect))
@@ -1102,7 +1137,7 @@ impl<'a> Migrator<'a> {
         f: impl FnOnce(&BTreeMap<i64, Recorded>) -> Result<T>,
     ) -> Result<T> {
         Self::finish(self.reader().await?, async |s| {
-            s.refuse_unimported().await?;
+            s.refuse_unimported(&self.metadata).await?;
             f(&s.rows_if_any().await?)
         })
         .await
@@ -1912,7 +1947,8 @@ impl<'a> Migrator<'a> {
     }
 
     /// A table no migration created (or `execute()` changed) that SQLite has to rebuild, or
-    /// that an index, key or constraint is removed from, is read from the database.
+    /// that an index, key or constraint is removed from, is read from the database. So is what the
+    /// database has on a table SQLite rebuilds and the migrations do not name.
     async fn adopt_unknown_tables(
         s: &Session,
         ops: &[super::schema::Op],
@@ -1920,8 +1956,20 @@ impl<'a> Migrator<'a> {
     ) -> Result<()> {
         let steps = ops.iter().flat_map(|op| op.steps.iter());
         for (table, rebuilt) in catalog.unknown_tables(steps, s.dialect) {
-            if let Some(live) = super::live::read(Erased::new(&s.conn), &table, rebuilt).await? {
+            if let Some(live) =
+                super::live::read(Erased::new(&s.conn), &table, rebuilt, &[]).await?
+            {
                 catalog.adopt(live);
+            }
+        }
+        if s.dialect == Dialect::Sqlite {
+            let steps = ops.iter().flat_map(|op| op.steps.iter());
+            for table in catalog.known_rebuilds(steps) {
+                let known = catalog.index_names(&table);
+                let live = super::live::read(Erased::new(&s.conn), &table, true, &known).await?;
+                if let Some(live) = live {
+                    catalog.supplement(live)?;
+                }
             }
         }
         Ok(())

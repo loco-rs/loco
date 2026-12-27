@@ -421,15 +421,15 @@ pub trait Scheme: Send + Sync + 'static {
 static APP: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
 static MISSING: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
 
+/// What a value of an encrypted column is refused with before keys are set.
+pub(crate) const NO_KEYS: &str = "no encryption keys are set for `#[encrypts]` columns";
+
 /// The key provider of an application that set no keys: every use is a configuration error.
 struct NoKeys;
 
 impl NoKeys {
     fn error() -> EncryptionError {
-        EncryptionError::of(
-            ErrorKind::Configuration,
-            "no encryption keys are set for `#[encrypts]` columns",
-        )
+        EncryptionError::of(ErrorKind::Configuration, NO_KEYS)
     }
 }
 
@@ -987,15 +987,15 @@ pub trait EncryptedRecord: crate::model::Keyed + crate::model::Writable {
     /// else that of the value now. `None` when the column is not encrypted or holds NULL.
     #[must_use]
     fn ciphertext_for(&self, attribute: &str) -> Option<String> {
-        let column = Self::COLUMNS
-            .iter()
-            .find(|c| c.name == attribute && c.encryption.is_some())?;
         struct Reset(bool);
         impl Drop for Reset {
             fn drop(&mut self) {
                 AS_PERSISTED.set(self.0);
             }
         }
+        let column = Self::COLUMNS
+            .iter()
+            .find(|c| c.name == attribute && c.encryption.is_some())?;
         let _reset = Reset(AS_PERSISTED.replace(true));
         match crate::model::bind_of(self, column.name)? {
             Bind::Text(text) => Some(text),

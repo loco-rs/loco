@@ -1,7 +1,7 @@
-use loco_rs::orm::{Decimal, Timestamp};
-
-use crate::models::post::Post;
+use loco_rs::prelude::{Decimal, Timestamp};
 use ts_rs::TS;
+
+use crate::models::post::{self, Post};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, TS)]
 #[ts(export, export_to = "../frontend/src/bindings/")]
@@ -12,25 +12,22 @@ pub enum PostStatus {
     Archived,
 }
 
-impl From<String> for PostStatus {
-    fn from(value: String) -> Self {
-        match value.as_str() {
-            "published" => Self::Published,
-            "archived" => Self::Archived,
-            _ => Self::Draft,
+impl From<post::PostStatus> for PostStatus {
+    fn from(value: post::PostStatus) -> Self {
+        match value {
+            post::PostStatus::Draft => Self::Draft,
+            post::PostStatus::Published => Self::Published,
+            post::PostStatus::Archived => Self::Archived,
         }
     }
 }
 
-impl PostStatus {
-    /// Returns the `snake_case` string used to persist this status in the
-    /// `posts.status` column (kept in sync with the `serde` representation).
-    #[must_use]
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Draft => "draft",
-            Self::Published => "published",
-            Self::Archived => "archived",
+impl From<PostStatus> for post::PostStatus {
+    fn from(value: PostStatus) -> Self {
+        match value {
+            PostStatus::Draft => Self::Draft,
+            PostStatus::Published => Self::Published,
+            PostStatus::Archived => Self::Archived,
         }
     }
 }
@@ -49,6 +46,8 @@ pub struct PostView {
     pub published_at: Option<Timestamp>,
     #[ts(type = "string")]
     pub created_at: Timestamp,
+    #[ts(type = "string")]
+    pub updated_at: Timestamp,
 }
 
 impl PostView {
@@ -58,30 +57,11 @@ impl PostView {
             id: post.id.into_inner(),
             title: post.title.clone(),
             content: post.content.clone(),
-            status: PostStatus::from(post.status.clone()),
+            status: PostStatus::from(post.status),
             price: post.price,
             published_at: post.published_at,
             created_at: post.created_at,
+            updated_at: post.updated_at,
         }
     }
-}
-
-#[derive(serde::Serialize, serde::Deserialize, TS)]
-#[ts(export, export_to = "../frontend/src/bindings/")]
-pub struct CreatePost {
-    pub title: String,
-    pub content: String,
-    pub status: PostStatus,
-    #[ts(type = "string")]
-    pub price: Decimal,
-}
-
-#[derive(serde::Serialize, serde::Deserialize, TS)]
-#[ts(export, export_to = "../frontend/src/bindings/")]
-pub struct UpdatePost {
-    pub title: String,
-    pub content: String,
-    pub status: PostStatus,
-    #[ts(type = "string")]
-    pub price: Decimal,
 }

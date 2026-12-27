@@ -644,6 +644,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// The `#[transient]` attributes with `#[column(initial = f)]`, by name.
     #[doc(hidden)]
+    #[must_use]
     fn __transient_initial() -> Vec<(&'static str, Bind)> {
         Vec::new()
     }
@@ -2667,29 +2668,22 @@ pub(crate) const fn plain_bind(bind: &Bind) -> bool {
 
 /// `find` from the compile-time text: `None` when the key is not one plain bind or the text was
 /// refused, so the caller renders.
-fn static_find<M: Keyed>(
+fn static_find(
+    finder: &Finder,
     sql: &'static StaticSql,
-    key: &M::Key,
+    key_bind: &Bind,
     dialect: crate::error::Dialect,
 ) -> Result<Option<crate::ast::Statement>> {
-    let key_bind = normalize_key_bind::<M>(key.to_bind());
-    if !plain_bind(&key_bind) {
+    if !plain_bind(key_bind) {
         return Ok(None);
     }
+    let binds = || vec![key_bind.clone(), Bind::I64(1)];
     match sql.prepared(StaticKind::Find, dialect) {
-        Prepared::Ready(checked) => Ok(Some(checked.statement(vec![key_bind, Bind::I64(1)]))),
+        Prepared::Ready(checked) => Ok(Some(checked.statement(binds()))),
         Prepared::Refused => Ok(None),
         Prepared::Unchecked => {
-            let mut ast = Query::<M>::new().into_ast();
-            ast.and_filter(key_filter::<M>(key));
-            ast.limit = Some(1);
-            let statement = crate::render::select(&ast, dialect)?;
-            sql.check(
-                StaticKind::Find,
-                dialect,
-                &statement,
-                &[key_bind, Bind::I64(1)],
-            );
+            let statement = finder.render(key_bind.clone(), dialect)?;
+            sql.check(StaticKind::Find, dialect, &statement, &binds());
             Ok(Some(statement))
         }
     }
@@ -2717,54 +2711,94 @@ fn find_statement<M: Keyed>(
     key: &M::Key,
     dialect: crate::error::Dialect,
 ) -> Result<Option<crate::ast::Statement>> {
-    static CACHE: OnceMap<(std::any::TypeId, crate::error::Dialect), Option<Kept>> = OnceMap::new();
-    if M::SCOPED || M::STI {
+    if const { M::SCOPED || M::STI } {
         return Ok(None);
     }
-    if let Some(sql) = M::__static_sql()
-        && let Some(found) = static_find::<M>(sql, key, dialect)?
-    {
-        return Ok(Some(found));
-    }
-    // A NULL key component is `IS NULL`, a different shape from the cached `= ?`.
+    let finder = Finder {
+        model: crate::facts::facts::<M>(),
+        key_columns: M::KEY_COLUMNS,
+        start: start::<M>,
+    };
     let key_bind = key.to_bind();
-    if let Bind::Row(items) = &key_bind
-        && items.iter().any(|item| matches!(item, Bind::Null(_)))
-    {
-        return Ok(None);
+    // A NULL key component is `IS NULL`, a different shape from the cached `= ?`.
+    let nulls = matches!(&key_bind, Bind::Row(items)
+        if items.iter().any(|item| matches!(item, Bind::Null(_))));
+    finder.statement(normalize_key_bind::<M>(key_bind), nulls, dialect)
+}
+
+/// The query of every row of `M`.
+fn start<M: Model>() -> crate::ast::SelectAst {
+    Query::<M>::new().into_ast()
+}
+
+/// What `find` reads of a model.
+struct Finder {
+    model: &'static crate::facts::Facts,
+    key_columns: &'static [&'static str],
+    start: fn() -> crate::ast::SelectAst,
+}
+
+impl Finder {
+    /// The statement of the row whose key is `key`, a normalized one.
+    fn render(&self, key: Bind, dialect: crate::error::Dialect) -> Result<crate::ast::Statement> {
+        let mut ast = (self.start)();
+        ast.and_filter(key_condition(self.model.table, self.key_columns, key));
+        ast.limit = Some(1);
+        crate::render::select(&ast, dialect)
     }
-    let slot = (std::any::TypeId::of::<M>(), dialect);
-    let hit = CACHE.get(&slot);
-    if matches!(hit, Some(None)) {
-        return Ok(None);
+
+    fn statement(
+        &self,
+        key_bind: Bind,
+        nulls: bool,
+        dialect: crate::error::Dialect,
+    ) -> Result<Option<crate::ast::Statement>> {
+        static CACHE: OnceMap<(std::any::TypeId, crate::error::Dialect), Option<Kept>> =
+            OnceMap::new();
+        if let Some(sql) = (self.model.static_sql)()
+            && let Some(found) = static_find(self, sql, &key_bind, dialect)?
+        {
+            return Ok(Some(found));
+        }
+        if nulls {
+            return Ok(None);
+        }
+        let slot = (self.model.type_id, dialect);
+        let hit = CACHE.get(&slot);
+        if matches!(hit, Some(None)) {
+            return Ok(None);
+        }
+        let Some(Some((sql, kept))) = hit else {
+            let statement = self.render(key_bind.clone(), dialect)?;
+            let binds = key_binds(key_bind);
+            let n = binds.len();
+            let usable = statement.reports.is_empty()
+                && !statement.skip_cache
+                && statement.binds.len() > n
+                && statement.binds[..n] == binds[..];
+            CACHE.get_or_insert_with(slot, || {
+                usable.then(|| (statement.sql.clone(), statement.binds[n..].to_vec()))
+            });
+            return Ok(Some(statement));
+        };
+        let mut binds = key_binds(key_bind);
+        binds.extend_from_slice(kept);
+        Ok(Some(crate::ast::Statement {
+            label: Some(crate::ast::Label::new(
+                self.model.name,
+                crate::ast::StatementKind::Load,
+            )),
+            ..crate::ast::Statement::new(sql.kept(), binds)
+        }))
     }
-    let mut binds = match normalize_key_bind::<M>(key_bind) {
+}
+
+/// The binds of a key, one for each column.
+fn key_binds(key: Bind) -> Vec<Bind> {
+    match key {
         Bind::Row(items) => items,
         bind => vec![bind],
-    };
-    let n = binds.len();
-    let Some(Some((sql, kept))) = hit else {
-        let mut ast = Query::<M>::new().into_ast();
-        ast.and_filter(key_filter::<M>(key));
-        ast.limit = Some(1);
-        let statement = crate::render::select(&ast, dialect)?;
-        let usable = statement.reports.is_empty()
-            && !statement.skip_cache
-            && statement.binds.len() > n
-            && statement.binds[..n] == binds[..];
-        CACHE.get_or_insert_with(slot, || {
-            usable.then(|| (statement.sql.clone(), statement.binds[n..].to_vec()))
-        });
-        return Ok(Some(statement));
-    };
-    binds.extend_from_slice(kept);
-    Ok(Some(crate::ast::Statement {
-        label: Some(crate::ast::Label::new(
-            M::NAME,
-            crate::ast::StatementKind::Load,
-        )),
-        ..crate::ast::Statement::new(sql.kept(), binds)
-    }))
+    }
 }
 
 /// The statement `find_by` sends for a condition that is one column compared with one value, on
@@ -2773,6 +2807,22 @@ fn find_statement<M: Keyed>(
 /// single-table inheritance, soft delete, a join, another value kind), which renders as usual.
 fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
     condition: &C,
+    dialect: crate::error::Dialect,
+) -> Option<crate::ast::Statement> {
+    if const { M::SCOPED || M::STI || M::SOFT_DELETE.is_some() } {
+        return None;
+    }
+    let declare = crate::encryption::declare_encrypted_attributes::<M>;
+    let model = crate::facts::facts::<M>();
+    find_by_node(model, condition.plain_node()?, declare, start::<M>, dialect)
+}
+
+/// [`find_by_statement`] of a condition's node.
+fn find_by_node(
+    model: &'static crate::facts::Facts,
+    condition: &Node,
+    declare: fn(),
+    start: fn() -> crate::ast::SelectAst,
     dialect: crate::error::Dialect,
 ) -> Option<crate::ast::Statement> {
     use crate::ast::{Statement, StatementKind};
@@ -2784,10 +2834,7 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
         u8,
     );
     static CACHE: OnceMap<Key, Option<Kept>> = OnceMap::new();
-    if M::SCOPED || M::STI || M::SOFT_DELETE.is_some() {
-        return None;
-    }
-    let Node::Binary(left, op, right) = condition.plain_node()? else {
+    let Node::Binary(left, op, right) = condition else {
         return None;
     };
     let (Node::Column { table, column }, Node::Bind(bind)) = (&**left, &**right) else {
@@ -2799,12 +2846,12 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
         Bind::Text(_) => 2,
         _ => return None,
     };
-    if *table != M::TABLE {
+    if *table != model.table {
         return None;
     }
-    crate::encryption::declare_encrypted_attributes::<M>();
+    declare();
     let key = (
-        std::any::TypeId::of::<M>(),
+        model.type_id,
         dialect,
         *column,
         std::mem::discriminant(op),
@@ -2816,14 +2863,14 @@ fn find_by_statement<M: Model, C: IntoCond<M, I>, I>(
             binds.push(bind.clone());
             binds.extend_from_slice(kept);
             Some(Statement {
-                label: Some(crate::ast::Label::new(M::NAME, StatementKind::Load)),
+                label: Some(crate::ast::Label::new(model.name, StatementKind::Load)),
                 ..Statement::new(sql.kept(), binds)
             })
         }
         Some(None) => None,
         None => {
-            let mut ast = Query::<M>::new().into_ast();
-            ast.and_filter(condition.plain_node()?.clone());
+            let mut ast = start();
+            ast.and_filter(condition.clone());
             ast.limit = Some(1);
             let statement = crate::render::select(&ast, dialect).ok()?;
             let usable = statement.is_plain() && statement.binds.first() == Some(bind);
@@ -3756,7 +3803,7 @@ where
 #[loco_orm_macros::terminals]
 impl<T, M> NPlusOneRecord<T>
 where
-    T: std::ops::Deref<Target = M>,
+    T: std::ops::Deref<Target = M> + Sync,
     M: Record,
 {
     /// Rails `reload`: the row read again, in the mode, with nothing loaded.
@@ -3802,12 +3849,11 @@ where
     R: Relation<Source = M>,
 {
     let mut refused = refuses_lazy::<R>(strict);
-    let query = match R::source_key(model) {
-        Some(key) => shape(crate::query::related_query_of::<R>(model, &key)),
-        None => {
-            refused = refused && !reads_nothing::<R>();
-            Query::<R::Target>::new().none()
-        }
+    let query = if let Some(key) = R::source_key(model) {
+        shape(crate::query::related_query_of::<R>(model, &key))
+    } else {
+        refused = refused && !reads_nothing::<R>();
+        Query::<R::Target>::new().none()
     };
     X::rows::<R>(
         if refused {

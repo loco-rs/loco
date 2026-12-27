@@ -52,7 +52,7 @@ Add `on = create` or `on = update` to run a rule for one operation only, and `me
 
 ## 2. Read the errors
 
-A failed rule is an `orm::Error::Validation`, returned from the write before any SQL is sent:
+A failed rule is an `orm::Error::Validation`, and the row is not written:
 
 ```rust
 let result = Post::new()
@@ -122,9 +122,9 @@ The hooks and when they run:
 | `after_write` | async, after the statement, inside the same transaction | yes: an error rolls the transaction back |
 | `after_commit` | after the outermost transaction commits | no |
 | `after_commit_in` | async, at the same point; for jobs, mail and queries | no: the row stays, and the caller gets the error |
-| `after_rollback` | when the write was undone: an error, a panic, a request cut off, or the savepoint around it rolled back | no |
+| `after_rollback` | when the write was undone: an error, a panic, a request cut off, or the nested `tx.transaction(..)` block around it rolled back | no |
 
-Put checks that must hold for *every* row in `#[validate]`, and side effects and normalisation in callbacks. Send mail or enqueue jobs from `after_commit_in`, not `after_write`, so a rolled-back write does not announce itself. Bulk operations (`insert_all`, `update_all`, `delete_all`, `upsert_all`) skip callbacks, and `touch` runs only `after_commit` and `after_rollback`; see `loco-orm/docs/guide/basics.md` §7 and `callbacks-and-validations.md` for callback chains.
+Put checks that must hold for *every* row in `#[validate]`, and side effects and normalisation in callbacks. Send mail or enqueue jobs from `after_commit_in`, not `after_write`, so a rolled-back write does not announce itself. Bulk operations (`insert_all`, `update_all`, `delete_all`, `upsert_all`) skip callbacks, and `touch` runs only `after_commit`, `after_commit_in` and `after_rollback`; see `loco-orm/docs/guide/basics.md` §7 and `callbacks-and-validations.md` for callback chains.
 
 ### Queue a job from a callback
 

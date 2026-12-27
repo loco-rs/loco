@@ -588,9 +588,9 @@ fn prepare(mut statement: Statement, answer: Answer) -> Result<(Query, Kept)> {
             Bind::F64(v) => query.bind(v),
             Bind::Text(v) | Bind::Numeric(v) => query.bind(v),
             Bind::Bytes(v) => query.bind(v),
-            Bind::Timestamp(v) => query.bind(quoted_date(&v.naive_utc())),
-            Bind::NaiveDateTime(v) => query.bind(quoted_date(&v)),
-            Bind::Date(v) => query.bind(v.format(DATE_FORMAT).to_string()),
+            Bind::Timestamp(v) => query.bind(sortable(quoted_date(&v.naive_utc()))),
+            Bind::NaiveDateTime(v) => query.bind(sortable(quoted_date(&v))),
+            Bind::Date(v) => query.bind(sortable(v.format(DATE_FORMAT).to_string())),
             // Rails stores a time of day as a datetime on 2000-01-01 (`quoted_time`).
             Bind::Time(v) => query.bind(quoted_time(v)),
             Bind::Uuid(v) => query.bind(v.hyphenated().to_string()),
@@ -976,10 +976,26 @@ fn parse_naive_fast(value: &str) -> Option<NaiveDateTime> {
     )
 }
 
+/// The text of a date to compare with: chrono writes a year past 9999 as `+10000`, which is before
+/// every stored date. `:` comes right after `9`.
+fn sortable(mut date: String) -> String {
+    if date.starts_with('+') {
+        date.replace_range(..1, ":");
+    }
+    date
+}
+
+/// The date [`sortable`] wrote, when an expression hands it back.
+fn unsorted(date: &str) -> Cow<'_, str> {
+    date.strip_prefix(':')
+        .map_or(Cow::Borrowed(date), |rest| Cow::Owned(format!("+{rest}")))
+}
+
 fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {
     if let Some(fast) = parse_naive_fast(value) {
         return Ok(fast);
     }
+    let value = &*unsorted(value);
     NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S%.f")
         .or_else(|_| NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f"))
         // Rails writes a Date given to a datetime column as the bare date: midnight.
@@ -1025,7 +1041,7 @@ pub(super) fn get_naive_datetime(row: &SRow, index: usize) -> Result<Option<Naiv
 pub(super) fn get_date(row: &SRow, index: usize) -> Result<Option<Date>> {
     match get_string(row, index)? {
         None => Ok(None),
-        Some(value) => Date::parse_from_str(&value, DATE_FORMAT)
+        Some(value) => Date::parse_from_str(&unsorted(&value), DATE_FORMAT)
             .map(Some)
             .map_err(|e| fail(index, format!("`{value}` is not a date: {e}"))),
     }
@@ -1723,7 +1739,10 @@ impl ReadPool {
 }
 
 fn date_param(v: &NaiveDateTime) -> Param<'static> {
-    quoted_date_buf(v).map_or_else(|s| Param::Text(Cow::Owned(s)), |(b, n)| Param::Inline(b, n))
+    quoted_date_buf(v).map_or_else(
+        |s| Param::Text(Cow::Owned(sortable(s))),
+        |(b, n)| Param::Inline(b, n),
+    )
 }
 
 /// What a [`Statement`] needs to run on a read connection, or `None` to keep it on sqlx.
@@ -1742,7 +1761,7 @@ pub(super) fn direct_params(binds: &[Bind]) -> Option<Vec<Param<'_>>> {
             Bind::Bytes(v) => Param::Blob(v.as_slice()),
             Bind::Timestamp(v) => date_param(&v.naive_utc()),
             Bind::NaiveDateTime(v) => date_param(v),
-            Bind::Date(v) => Param::Text(Cow::Owned(v.format(DATE_FORMAT).to_string())),
+            Bind::Date(v) => Param::Text(Cow::Owned(sortable(v.format(DATE_FORMAT).to_string()))),
             Bind::Time(v) => Param::Text(Cow::Owned(quoted_time(*v))),
             Bind::Uuid(v) => Param::Text(Cow::Owned(v.hyphenated().to_string())),
             Bind::Decimal(v) => match sqlite_decimal::whole(v) {

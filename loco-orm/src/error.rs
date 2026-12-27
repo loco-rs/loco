@@ -1302,6 +1302,8 @@ pub enum Error {
         ledger: String,
         /// How many migrations `seaql_migrations` lists.
         count: usize,
+        /// Those the ledger does not record: all of them, or what 1.x applied after the import.
+        missing: Vec<String>,
     },
     /// The database has tables but the ledger records no migration, so
     /// [`Migrator::prepare`](crate::migrate::Migrator::prepare) cannot tell what ran on it.
@@ -1939,7 +1941,18 @@ impl fmt::Display for Error {
                 }
                 Ok(())
             }
-            Self::UnimportedMigrations { ledger, count } => write!(
+            Self::UnimportedMigrations {
+                ledger,
+                count,
+                missing,
+            } if missing.len() < *count => write!(
+                f,
+                "Loco 1.x migrated this database again after its records were carried over: \
+                 `{ledger}` does not record {}. Nothing was changed. \
+                 Run `cargo loco db migrations import` again to carry the rest over",
+                missing.join(", ")
+            ),
+            Self::UnimportedMigrations { ledger, count, .. } => write!(
                 f,
                 "this database was migrated by Loco 1.x: `seaql_migrations` lists {count} applied \
                  migration{} and `{ledger}` records none of them. Nothing was changed. \

@@ -23,7 +23,7 @@ Built-in channels:
 cargo loco generate notifier deploy_paused
 ```
 
-This creates `src/notifiers/deploy_paused.rs` (and `src/notifiers/mod.rs` plus `pub mod notifiers;` in `src/lib.rs` the first time), turns on the `notifications` feature of `loco-rs` in `Cargo.toml`, and adds a `notifications:` block to `config/*.yaml`. Without the generator, enable the feature yourself:
+This creates `src/notifiers/deploy_paused.rs` (and `src/notifiers/mod.rs` plus `pub mod notifiers;` in `src/lib.rs` the first time), turns on the `notifications` feature of `loco-rs` in `Cargo.toml`, and adds a `notifications:` block to `config/development.yaml`, `config/production.yaml` and `config/test.yaml`. Without the generator, enable the feature yourself:
 
 ```toml
 loco-rs = { version = "*", features = ["notifications"] }
@@ -94,7 +94,7 @@ async fn pause(
 }
 ```
 
-`deliver_later` returns a `Report` (`accepted`, `skipped`, `failed`), not a `Result`: a channel that cannot be rendered or enqueued is logged and counted, and never fails the request. `deliver_now` sends inline, skipping the queue and its retries, and returns an error if any channel failed. It is meant for tasks and scripts.
+`deliver_later` returns a `Report` (`accepted`, `skipped`, `failed`), not a `Result`: a channel that cannot be enqueued is logged and counted, and never fails the request. When rendering one channel fails, no channel is sent, and `failed` is 1. `deliver_now` sends inline, skipping the queue and its retries, and returns an error if any channel failed. An endpoint that refuses the notification with a `4xx` (other than `408` and `429`) is only logged, and counts as `accepted`. `deliver_now` is meant for tasks and scripts.
 
 ## 4. Configure the channels
 
@@ -120,9 +120,9 @@ notifications:
     allow: []            # hosts, IPs and CIDRs allowed anyway, e.g. [localhost, "10.20.0.0/16"]
 ```
 
-Every block is optional. A channel without a destination is **skipped with a warning**, not treated as an error: a default channel whose block is missing or whose URL is empty, or an explicit URL that is empty. So leaving `SLACK_WEBHOOK_URL` unset in development turns Slack off.
+Every block is optional. A channel without a destination is **skipped with a warning**, not treated as an error: a default channel whose block is missing or whose URL is empty, or an explicit URL that is empty. The generator writes `get_env(name="SLACK_WEBHOOK_URL", default="")`, so leaving the variable unset turns Slack off. Without the `default`, as above, the app does not start when it is unset.
 
-Destinations and secrets that come from config are read when the job runs, so the Slack URL and the webhook secret never get written to the queue table. URLs and secrets you pass explicitly (`slack_url`, `.signed(..)`) do go into the job payload. An explicit `webhook_url` never receives the configured secret. For URLs and secrets stored per record, use `slack_for` and `webhook_for`, below.
+Destinations and secrets that come from config are read when the job runs, so the Slack URL and the webhook secret never get written to the queue table. URLs, secrets and headers you pass explicitly (`slack_url`, `.signed(..)`, `.header(..)`) do go into the job payload. An explicit `webhook_url` never receives the configured secret. For URLs and secrets stored per record, use `slack_for` and `webhook_for`, below.
 
 ## Per-record destinations
 
@@ -212,7 +212,7 @@ Slack and webhook deliveries refuse to connect to loopback, private, link-local 
 
 The check is on the address the connection actually uses. A URL whose host is an IP is checked before sending. A host name is checked every time it resolves, so a name that resolves to a public address when saved and to `127.0.0.1` later (DNS rebinding) is still refused, and so is a redirect to a private address.
 
-Slack and webhook deliveries connect directly and ignore `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`, even for public hosts, because a proxy would look up the name out of the guard's reach. If your servers can only reach the internet through a proxy, deliveries will fail to connect; a warning is logged at startup when one of those variables is set. Either open direct outbound access for Slack and your webhook hosts, or set `allow_private: true`, which turns the guard off and uses the proxy again.
+Slack and webhook deliveries connect directly and ignore `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`, even for public hosts, because a proxy would look up the name out of the guard's reach. If your servers can only reach the internet through a proxy, deliveries will fail to connect; a warning is logged at the first delivery of a process when one of those variables is set. Either open direct outbound access for Slack and your webhook hosts, or set `allow_private: true`, which turns the guard off and uses the proxy again.
 
 A refused delivery cannot succeed on retry, so it is logged as a warning and dropped, never retried. When the delivery runs inline (`deliver_now`, `workers.mode: ForegroundBlocking`, or tests), it counts as `failed` in the `Report`, and `deliver_now` returns an error naming the channel. In development, when the receiver runs on your machine, allow it (`cargo loco generate notifier` adds this to `config/development.yaml` and `config/test.yaml`):
 
@@ -409,4 +409,4 @@ notifications:
     allow: [localhost, 127.0.0.1]
 ```
 
-Without it, deliveries to the test server are logged as refused and dropped, and the server sees nothing. With `workers.mode: ForegroundBlocking` (the test default), `deliver_later` runs the worker inline, so the request has already happened when it returns, and the `Report` reflects what was sent. Email deliveries then go through the mailer, where `mailer.stub: true` captures them as described in [Send an email](/docs/how-to/send-email#7-test-without-sending-real-email).
+Without it, deliveries to the test server are logged as refused and dropped, and the server sees nothing. With `workers.mode: ForegroundBlocking` (the test default), `deliver_later` runs the worker inline, so the request has already happened when it returns, and the `Report` counts what was sent and what failed. Email deliveries then go through the mailer, where `mailer.stub: true` captures them as described in [Send an email](/docs/how-to/send-email#7-test-without-sending-real-email).

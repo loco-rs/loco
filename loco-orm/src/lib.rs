@@ -540,5 +540,5 @@ pub mod guide_pg_types {}
 #[doc = include_str!("../docs/guide/connections-and-schema.md")]
 pub mod guide_connections_and_schema {}
 #[cfg(all(doctest, feature = "guide"))]
-#[doc = include_str!("../docs/guide/differential-tests.md")]
+#[doc = include_str!("../docs/differential-tests.md")]
 pub mod guide_differential_tests {}

@@ -307,9 +307,11 @@ impl<M: Model> Build<M> {
         // Rails `valid?` of a new record is in the context `:create`.
         errors.children_in(
             children,
-            context.or(Some(ValidationContext::context_name(
-                crate::validate::Context::Create,
-            ))),
+            context.or_else(|| {
+                Some(ValidationContext::context_name(
+                    crate::validate::Context::Create,
+                ))
+            }),
         );
         if errors.is_empty() {
             Ok(())

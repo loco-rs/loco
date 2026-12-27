@@ -101,6 +101,8 @@ transaction(async |tx| {
 .await?;
 ```
 
+`rollback_to` undoes the rows and nothing else: as in Rails, the `after_commit` of a write made before it still runs, and `after_rollback` does not. Where callbacks matter, use a `tx.transaction(..)` block.
+
 For a transaction that spans something a closure cannot (a stream, a test that always rolls back) take a guard instead: `db.begin().await?` returns a `Transaction` with `commit()` and `rollback()`; dropping it rolls back. A guard is not the scope, so run statements on it with `.on(&tx)`, or run a block of code in it with `tx.scope(async { .. }).await`. A statement that names no database while the guard is open fails at once, because it would run on another connection and survive the rollback; write `.on(&ctx.db)` where you mean that. More in `loco-orm/docs/guide/basics.md` §10.
 
 To write to a database that is not the app's, call `transaction` on it: `reports.transaction(async |tx| ..)`.
@@ -128,13 +130,23 @@ For a job-queue style claim — take one row nobody else holds — add `skip_loc
 ```rust
 async fn claim_next_draft() -> Result<Option<Post>> {
     transaction(async |_tx| {
-        Ok(Post::filter(Post::status.eq(PostStatus::Draft))
+        let draft = Post::filter(Post::status.eq(PostStatus::Draft))
             .order(Post::id)
             .limit(1)
             .lock()
             .skip_locked()
             .first()
-            .await?)
+            .await?;
+        let Some(draft) = draft else {
+            return Ok(None);
+        };
+        // Mark it before the commit: the lock ends there.
+        let claimed = draft
+            .change()
+            .set(Post::status, PostStatus::Published)
+            .update()
+            .await?;
+        Ok(Some(claimed))
     })
     .await
 }
@@ -215,7 +227,7 @@ From a handler `?` turns `Stale` into a **409 Conflict**; send the client the fr
 
 When a visitor closes the page or their connection drops, the server stops running the handler, at the `.await` it has reached. For the database this means:
 
-- **A query that is running** is cancelled on PostgreSQL. It does not go on using the server, and the next request does not wait for it. On SQLite a statement that has started runs to its end.
+- **A query that is running** is cancelled on PostgreSQL. It does not go on using the server, and the next request does not wait for it. On SQLite a write that has started runs to its end, and so may a read.
 - **A transaction that is open** is rolled back. None of its writes stay.
 - **A single write outside a transaction** may or may not have been applied, depending on how far it got.
 - **Everything after that `.await`** does not run.
@@ -228,7 +240,7 @@ So put writes that belong together in one transaction, and give work that must f
 $ cargo test
 ```
 
-**Result:** related writes commit or roll back together, queue-style claims never hand the same row to two workers, and a stale edit fails loudly instead of silently overwriting.
+**Result:** related writes commit or roll back together, a claim that marks its row never hands it to two workers, and a stale edit fails loudly instead of silently overwriting.
 
 ## Next
 

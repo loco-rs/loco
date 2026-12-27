@@ -1,0 +1,5 @@
+You can reset your password on
+{{ reset_url }}
+
+This link will expire in 15 minutes.
+

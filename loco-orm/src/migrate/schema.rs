@@ -1312,6 +1312,7 @@ fn exclusion_op(b: &ExclusionBuilder, add: bool, by_name: bool) -> Op {
 /// A reference column (`bigint`, NOT NULL) and its index; `foreign_key(true)` adds the
 /// foreign key to `<table>(id)` (Rails' default is none).
 #[derive(Clone, Debug)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct ReferenceBuilder {
     column: ColumnBuilder,
     fk: ForeignKeyBuilder,

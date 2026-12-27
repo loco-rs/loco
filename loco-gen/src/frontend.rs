@@ -26,7 +26,7 @@ const USES: [(&str, &str); 2] = [
 ];
 
 /// A file to write, and what to say about it.
-pub(crate) struct Missing {
+pub struct Missing {
     pub(crate) path: PathBuf,
     pub(crate) content: String,
     pub(crate) message: String,
@@ -38,7 +38,7 @@ pub(crate) struct Missing {
 ///
 /// When the API client has no `errors` and is not the one Loco 1.x wrote, so that it is for the
 /// app's author to change.
-pub(crate) fn missing(root: &Path, client: bool) -> Result<Vec<Missing>> {
+pub fn missing(root: &Path, client: bool) -> Result<Vec<Missing>> {
     let mut out = Vec::new();
     let pager = root.join(PAGER_PATH);
     if !pager.exists() {

@@ -2,7 +2,7 @@
 //! the statement is sent, so a write that fails leaves nothing behind; and a value the server
 //! refuses is reported with the column it was meant for.
 
-use chrono::Timelike as _;
+use chrono::{Datelike as _, Timelike as _};
 
 use super::bind_names::hide_value;
 #[cfg(feature = "postgres")]
@@ -56,7 +56,7 @@ impl Refusal {
     fn of_column(self, column: &str, table: &str) -> Error {
         // These messages quote the value.
         let shown = |message: String, hidden: &str| {
-            if hides_values_of(column) {
+            if hides_values_of(column) && !message.contains(crate::encryption::NO_KEYS) {
                 format!("{MASK} {hidden}")
             } else {
                 message
@@ -93,11 +93,20 @@ fn refusal(bind: &Bind, dialect: Dialect) -> Option<Refusal> {
         | Bind::I64(_)
         | Bind::Text(_)
         | Bind::Bytes(_)
-        | Bind::Uuid(_)
-        | Bind::Date(_) => None,
-        Bind::Timestamp(v) if v.timestamp_subsec_nanos() < 1_000_000_000 => None,
+        | Bind::Uuid(_) => None,
+        Bind::Date(v) if four_digits(v.year()) => None,
+        Bind::Timestamp(v)
+            if v.timestamp_subsec_nanos() < 1_000_000_000 && four_digits(v.year()) =>
+        {
+            None
+        }
         _ => refused(bind, dialect),
     }
+}
+
+/// The years a date of SQLite can have: it is a text, and those of other years sort wrongly.
+fn four_digits(year: i32) -> bool {
+    (0..=9999).contains(&year)
 }
 
 /// [`refusal`] of the kinds that have one.
@@ -115,6 +124,9 @@ fn refused(bind: &Bind, dialect: Dialect) -> Option<Refusal> {
         Bind::Time(v) if !sqlite && v.nanosecond() >= 1_000_000_000 => leap(v),
         Bind::Timestamp(v) if !sqlite && v.nanosecond() >= 1_000_000_000 => leap(v),
         Bind::NaiveDateTime(v) if !sqlite && v.nanosecond() >= 1_000_000_000 => leap(v),
+        Bind::Date(v) if sqlite && !four_digits(v.year()) => far(v),
+        Bind::Timestamp(v) if sqlite && !four_digits(v.year()) => far(v),
+        Bind::NaiveDateTime(v) if sqlite && !four_digits(v.year()) => far(v),
         // A JSON column of SQLite has numeric affinity: a document that is only a number is kept as
         // a number, and past 64 bits as a rounded one.
         Bind::Json(serde_json::Value::Number(v))
@@ -132,6 +144,10 @@ fn refused(bind: &Bind, dialect: Dialect) -> Option<Refusal> {
         other => return unencodable(other).map(|m| Refusal::Value(m.to_owned())),
     };
     Some(Refusal::Value(message))
+}
+
+fn far(v: &dyn std::fmt::Display) -> String {
+    format!("SQLite cannot compare {v}: it keeps a date as text, with a year of 0000 to 9999")
 }
 
 fn leap(v: &dyn std::fmt::Display) -> String {

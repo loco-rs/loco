@@ -15,7 +15,7 @@ Loco doesn't ship a built-in websocket abstraction. Because a Loco app compiles 
 
 For a worked example using [socketioxide](https://github.com/Totodore/socketioxide), see the [`loco-rs/chat-rooms`](https://github.com/loco-rs/chat-rooms) reference app. It shows a full chat-room implementation wired into a Loco router.
 
-If you need something other than socketioxide, look for any crate that integrates with `axum::Router` (raw `axum::extract::ws`, `socketioxide`, etc.) and mount it the same way you'd [add a controller](/docs/how-to/add-controller) — as routes on the app's `Router`.
+If you need something other than socketioxide, look for any crate that integrates with `axum::Router` (raw `axum::extract::ws`, which needs the `ws` feature of `axum` in your `Cargo.toml`, `socketioxide`, etc.) and mount it the same way you'd [add a controller](/docs/how-to/add-controller) — as routes on the app's `Router`.
 
 ## Limits
 

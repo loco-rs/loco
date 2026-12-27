@@ -63,6 +63,7 @@ mod long_lists;
 mod model_callbacks;
 mod model_names;
 mod morph_by_column;
+mod moved_futures;
 mod p1_direct_reads;
 mod p1_direct_reads_taint;
 mod pool_dropped;
