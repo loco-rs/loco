@@ -7,7 +7,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use loco_orm::{fixtures::rows::Rows, migrate::reflect::Reflect as _, Db, Keyed};
+use loco_orm::{fixtures::rows::Rows, migrate::reflect::Reflect as _, Db, Model};
 
 use crate::{errors::Error, Result};
 
@@ -19,10 +19,12 @@ use crate::{errors::Error, Result};
 /// }
 /// ```
 ///
-/// The rows are in the order of their key, without the default scope of `M`, and those that are
-/// soft-deleted are among them. A model of a single-table family writes the rows it reads:
-/// the base class those of every subtype, each with its type. The rows are read in batches, and
-/// the file is replaced when the last one is written, so a failure leaves the old file as it was.
+/// The rows are in the order of their key; those of a model without a key are in no fixed order, so
+/// two dumps of the same table may differ. They are read without the default scope of `M`, and
+/// those that are soft-deleted are among them. A model of a single-table family writes the rows it reads:
+/// the base class those of every subtype, each with its type. One statement reads
+/// them all as they are written, so memory does not grow with the table, and the file is replaced when
+/// the last one is written, so a failure leaves the old file as it was.
 ///
 /// `M` needs `Deserialize`, as it does for `seed`, and no `Serialize`: each row is written from its
 /// columns and read back before it goes in the file.
@@ -38,7 +40,7 @@ use crate::{errors::Error, Result};
 /// left out), or its `Deserialize` does not give the value back, as with `#[serde(skip)]`.
 pub async fn dump<M>(db: &Db, path: &Path) -> Result<()>
 where
-    M: Keyed + serde::de::DeserializeOwned,
+    M: Model + serde::de::DeserializeOwned,
 {
     nothing_is_left_out::<M>(db).await?;
     if let Some(folder) = path.parent() {
@@ -59,7 +61,7 @@ where
 }
 
 /// Refuse a table with values in a column that `M` does not declare: the file would lack them.
-async fn nothing_is_left_out<M: Keyed>(db: &Db) -> Result<()> {
+async fn nothing_is_left_out<M: Model>(db: &Db) -> Result<()> {
     let ignored = |name: &str| {
         M::IGNORED_COLUMNS
             && (M::IGNORED_COLUMN_NAMES.is_empty() || M::IGNORED_COLUMN_NAMES.contains(&name))

@@ -374,6 +374,25 @@ enum StreamSource<M> {
     Models(std::vec::IntoIter<M>),
 }
 
+impl<M: Model> Query<M> {
+    /// Every row the model reads in the order of its key, if it has one: soft-deleted rows too, and without
+    /// the default scope.
+    #[cfg(feature = "fixtures")]
+    pub(crate) fn whole_table() -> Self {
+        let mut query = Self::raw().lifted();
+        let keys = M::COLUMNS.iter().filter(|column| column.primary_key);
+        query.ast.order = keys
+            .map(|key| OrderAst {
+                expr: Node::column(M::TABLE, key.name),
+                desc: false,
+                nulls: None,
+                bare: false,
+            })
+            .collect();
+        query
+    }
+}
+
 impl<M: Model> RowStream<M> {
     /// The next record; `None` when the query has no more.
     pub async fn next(&mut self) -> Result<Option<M>> {
@@ -5711,25 +5730,26 @@ impl crate::exec::Db {
     /// After inserting rows with explicit keys: PostgreSQL `setval` of `M`'s key sequence
     /// to `MAX(key)` so the next default insert does not collide; SQLite does nothing
     /// (it numbers from `MAX(rowid)`), and neither happens for a key that is not one number.
-    pub async fn reset_key_sequence<M: Keyed>(&self) -> Result<()> {
+    pub async fn reset_key_sequence<M: Model>(&self) -> Result<()> {
         use crate::types::LogicalType::{BigInt, Integer, SmallInt};
-        let mut key = M::COLUMNS.iter().filter(|column| column.primary_key);
-        let numbered = matches!(
-            (key.next(), key.next()),
-            (Some(key), None) if matches!(key.logical, SmallInt | Integer | BigInt)
-        );
-        if self.dialect() != crate::error::Dialect::Postgres || !numbered {
+        if self.dialect() != crate::error::Dialect::Postgres {
             return Ok(());
         }
+        // Not `Keyed::KEY_COLUMN`: a model with a composite key that names it does not build.
+        let mut keys = M::COLUMNS.iter().filter(|column| column.primary_key);
+        let key = match (keys.next(), keys.next()) {
+            (Some(key), None) if matches!(key.logical, SmallInt | Integer | BigInt) => key.name,
+            _ => return Ok(()),
+        };
         let table = crate::render::ddl::quote_table(M::TABLE);
-        let column = crate::render::ddl::quote(M::KEY_COLUMN);
+        let column = crate::render::ddl::quote(key);
         let sql = format!(
             "SELECT setval(pg_get_serial_sequence($1, $2), COALESCE(MAX({column}), 1), \
              MAX({column}) IS NOT NULL) FROM {table}"
         );
         crate::raw::query::<(Option<i64>,)>(&sql)
             .bind(table.clone())
-            .bind(M::KEY_COLUMN.to_string())
+            .bind(key.to_owned())
             .__in_first(self)
             .await?;
         Ok(())
