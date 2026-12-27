@@ -5,7 +5,7 @@
 )]
 use loco_orm::types::Bind;
 use loco_orm::write::tracked::Tracked;
-use loco_orm::{to_json_list, Serializable, Spec};
+use loco_orm::Serializable;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::bind;
 use serde_json::Value;
@@ -88,15 +88,15 @@ async fn am__dirty__test_checking_if_an_attribute_has_changed_to_a_particular_va
     let _cx = Cx::active_model().await;
     let mut model = new_model();
     model.name = text("Ringo");
-    let change = model.attribute_change(DirtyModel::name);
-    let (from, to) = change.expect("the name changed");
-    let (nil, ringo, pete) = (None, text("Ringo"), text("Pete"));
-    check("L72", &(from == nil && to == ringo));
-    check("L73", &(from == pete && to == ringo));
-    check("L74", &(to == ringo));
-    check("L75", &(to == pete));
-    check("L76", &(from == nil));
-    check("L77", &(from == pete));
+    let from_nil = || model.attribute_changed_from(DirtyModel::name, None);
+    let from = |name: &str| model.attribute_changed_from(DirtyModel::name, name);
+    let to = |name: &str| model.attribute_changed_into(DirtyModel::name, name);
+    check("L72", &(from_nil() && to("Ringo")));
+    check("L73", &(from("Pete") && to("Ringo")));
+    check("L74", &to("Ringo"));
+    check("L75", &to("Pete"));
+    check("L76", &from_nil());
+    check("L77", &from("Pete"));
 }
 
 #[tokio::test]
@@ -196,15 +196,15 @@ async fn am__dirty__test_checking_if_an_attribute_was_previously_changed_to_a_pa
     let mut model = new_model();
     model.name = text("Ringo");
     model.changes_applied();
-    let change = model.attribute_previous_change(DirtyModel::name);
-    let (from, to) = change.expect("the name changed");
-    let (nil, ringo, pete) = (None, text("Ringo"), text("Pete"));
-    check("L157", &(from == nil && to == ringo));
-    check("L158", &(from == pete && to == ringo));
-    check("L159", &(to == ringo));
-    check("L160", &(to == pete));
-    check("L161", &(from == nil));
-    check("L162", &(from == pete));
+    let from_nil = || model.attribute_previously_changed_from(DirtyModel::name, None);
+    let from = |name: &str| model.attribute_previously_changed_from(DirtyModel::name, name);
+    let to = |name: &str| model.attribute_previously_changed_into(DirtyModel::name, name);
+    check("L157", &(from_nil() && to("Ringo")));
+    check("L158", &(from("Pete") && to("Ringo")));
+    check("L159", &to("Ringo"));
+    check("L160", &to("Pete"));
+    check("L161", &from_nil());
+    check("L162", &from("Pete"));
 }
 
 #[tokio::test]
@@ -320,10 +320,8 @@ async fn am__dirty__test_to_json_should_work_on_model_with_except_array_option()
     let _cx = Cx::active_model().await;
     let mut model = new_model();
     model.name = text("Dmitry");
-    let model = model.into_record();
-    let spec = Spec::new().except(DirtyModel::name);
-    let json = to_json_list(&[model], &spec, None).map(|list| list[1..list.len() - 1].to_owned());
-    check("L255", &json);
+    let json = Serializable::new(&*model).except(DirtyModel::name);
+    check("L255", &json.to_json());
 }
 
 #[tokio::test]

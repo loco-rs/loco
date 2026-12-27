@@ -230,10 +230,8 @@ async fn am__errors__test_adding_errors_using_conditionals_with_person_validate(
 #[tokio::test]
 async fn am__errors__test_add_creates_an_error_object_and_returns_it() {
     let _cx = Cx::active_model().await;
-    // `push` takes the failure the caller made; Rails' `add` makes it and hands it back.
     let mut errors = ValidationErrors::new();
-    let added = ValidationError::new(Person::name, ErrorKind::Blank);
-    errors.push(added.clone());
+    let added = errors.add_kind(Person::name, ErrorKind::Blank);
     check("L172", &Sym::new(added.attribute()));
     check("L173", &Sym::new(added.kind().code()));
     let first = errors.first().unwrap();
@@ -269,6 +267,7 @@ async fn am__errors__test_add_with_type_as_nil() {
 
 #[tokio::test]
 async fn am__errors__test_add_with_type_as_proc_which_evaluates_to_string() {
+    // The ORM takes a message, not a Proc: the port calls it (D6281).
     let _cx = Cx::active_model().await;
     let message = || "custom msg";
     let mut errors = ValidationErrors::new();
@@ -278,6 +277,7 @@ async fn am__errors__test_add_with_type_as_proc_which_evaluates_to_string() {
 
 #[tokio::test]
 async fn am__errors__test_add_type_being_proc_which_evaluates_to_symbol() {
+    // The ORM takes a kind, not a Proc: the port calls it (D6281).
     let _cx = Cx::active_model().await;
     let kind = || ErrorKind::Blank;
     let mut errors = ValidationErrors::new();
@@ -296,6 +296,7 @@ async fn am__errors__test_add_an_error_message_on_a_specific_attribute_with_a_de
 
 #[tokio::test]
 async fn am__errors__test_initialize_options_message_as_proc_which_evaluates_to_string() {
+    // The ORM takes a message, not a Proc: the port calls it (D6281).
     let _cx = Cx::active_model().await;
     let message = || "custom msg";
     let mut errors = ValidationErrors::new();
@@ -307,6 +308,7 @@ async fn am__errors__test_initialize_options_message_as_proc_which_evaluates_to_
 #[tokio::test]
 async fn am__errors__test_add_with_options_message_as_proc_which_evaluates_to_string_where_type_is_nil(
 ) {
+    // The ORM takes a message, not a Proc: the port calls it (D6281).
     let _cx = Cx::active_model().await;
     let message = || "custom msg";
     let mut errors = ValidationErrors::new();
@@ -390,6 +392,7 @@ async fn am__errors__test_added_returns_true_when_string_attribute_is_used_with_
 
 #[tokio::test]
 async fn am__errors__test_added_handles_proc_messages() {
+    // The ORM takes a message, not a Proc: the port calls it (D6281).
     let _cx = Cx::active_model().await;
     let message = || "cannot be blank";
     let mut errors = ValidationErrors::new();
@@ -555,6 +558,7 @@ async fn am__errors__test_of_kind_defaults_message_to_invalid() {
 
 #[tokio::test]
 async fn am__errors__test_of_kind_handles_proc_messages() {
+    // The ORM takes a message, not a Proc: the port calls it (D6281).
     let _cx = Cx::active_model().await;
     let message = || "cannot be blank";
     let mut errors = ValidationErrors::new();
@@ -926,6 +930,8 @@ async fn am__errors__test_copy_errors() {
 
 #[tokio::test]
 async fn am__errors__test_import_does_not_mutate_the_override_options_passed_in() {
+    // The overrides are given by value, so nothing could change the caller's; that is all Rails' test
+    // asks.
     let _cx = Cx::active_model().await;
     // `import` with `attribute:` and `type:` is `on_named` and `of_kind`.
     let original = ValidationError::new(Person::name, ErrorKind::Invalid);

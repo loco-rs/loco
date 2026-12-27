@@ -131,6 +131,8 @@ impl OwnFoo for WithOwnFoo {
 #[tokio::test]
 async fn am__attribute_methods__test_define_attribute_method_does_not_generate_attribute_method_if_already_defined_in_attribute_module(
 ) {
+    // A field generates no method, so nothing can replace the model's own `foo`. That is left of the test:
+    // there is no `define_attribute_method`.
     let _cx = Cx::active_model().await;
     let record = WithOwnFoo {
         foo: Some("value of foo".to_owned()),
@@ -146,7 +148,7 @@ struct WithFooOverSuper {
 
 impl OwnFoo for WithFooOverSuper {
     fn foo(&self) -> String {
-        self.foo.clone().unwrap()
+        send(self, "foo").as_str().unwrap().to_owned()
     }
 }
 
@@ -309,6 +311,7 @@ async fn am__attribute_methods__test_defined_attribute_doesn_t_expand_positional
 #[tokio::test]
 async fn am__attribute_methods__test_should_use_attribute_missing_to_dispatch_a_missing_attribute()
 {
+    // There is no `attribute_missing` to override: the match it would be given is asked for directly.
     let _cx = Cx::active_model().await;
     let methods = ModelWithAttributes2::build().methods(&Attrs::default());
     let found = methods.match_name("foo_test").unwrap();
@@ -364,12 +367,41 @@ async fn am__attribute_methods__test_alias_attribute_respects_user_defined_metho
     check("L403", &send(&instance, "nickname"));
 }
 
+#[db_enum]
+enum NamedKind {
+    #[stored("Child")]
+    Child,
+}
+
+/// The class with the attribute.
+#[model(sti(column = kind))]
+struct NamedParent {
+    id: Id<NamedParent>,
+    kind: Option<NamedKind>,
+    name: Option<String>,
+}
+
+/// Its subclass, which adds `alias_attribute :nickname, :name`.
+#[model(
+    table_name = "named_parents",
+    alias_attribute(nickname = "name"),
+    sti(column = kind, kinds = [NamedKind::Child], within = [NamedParent])
+)]
+struct NamedChild {
+    id: Id<NamedChild>,
+    kind: NamedKind,
+    name: Option<String>,
+}
+
 #[tokio::test]
 async fn am__attribute_methods__test_alias_attribute_respects_user_defined_method_in_parent_classes(
 ) {
     let _cx = Cx::active_model().await;
-    // The parent's attributes are the struct's own; the alias is declared on the struct.
-    let instance = Named::build("George");
+    let instance = NamedChild {
+        id: Id::new(1),
+        kind: NamedKind::Child,
+        name: Some("George".to_owned()),
+    };
     check("L423", &instance.name);
     check("L424", &send(&instance, "nickname"));
 }

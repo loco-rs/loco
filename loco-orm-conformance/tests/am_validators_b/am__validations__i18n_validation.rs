@@ -1,9 +1,10 @@
 //! `validations/i18n_validation_test.rb`. `I18n.backend.store_translations` is a `Messages` catalogue: a value,
 //! with a method per scope.
 
-use loco_orm::error::{ErrorKey, ErrorKind, ValidationErrors};
+use loco_orm::error::{ErrorKey, ErrorKind, ValidationError, ValidationErrors};
 use loco_orm::messages::Messages;
 use loco_orm_conformance::prelude::*;
+use serde_json::{json, Value};
 
 #[model(primary_key = none)]
 struct Person {
@@ -72,13 +73,21 @@ async fn am__validations__i18n_validation__test_errors_full_messages_doesnt_use_
     );
 }
 
+/// The person whose error on `gender` is taken in under a nested name.
+#[model(primary_key = none)]
+struct Nested {
+    gender: Option<String>,
+}
+
 #[tokio::test]
 async fn am__validations__i18n_validation__test_errors_full_messages_on_nested_error_uses_attribute_format(
 ) {
     let _cx = Cx::active_model().await;
     let messages = customized().path_name::<Person>("contacts.gender", "Gender");
+    let gender =
+        ValidationError::new(Nested::gender, ErrorKind::Custom).with_message("can't be blank");
     let mut errors = ValidationErrors::new();
-    errors.add_kind_named("person[0].contacts.gender", ErrorKind::Blank);
+    errors.push(gender.on_named("person[0].contacts.gender"));
     check("L72", &messages.full_messages::<Person>(&errors));
 }
 
@@ -220,12 +229,14 @@ async fn am__validations__i18n_validation__test_errors_full_messages_with_i18n_a
 }
 
 /// One of `COMMON_CASES`: the validation adds an error of `kind` to `attribute`, with the message
-/// `generate_message` makes for it. The trace's catalogue is empty, so only a message given is recorded.
+/// `generate_message` makes for it and the `options` it is called with. The trace's catalogue is empty, so
+/// only a message given is recorded.
 fn generates<C: Column>(
     key: &str,
     column: C,
     kind: &ErrorKind,
     message: Option<&str>,
+    options: &Value,
     result: &Result<(), ValidationErrors>,
 ) {
     if message.is_some() {
@@ -234,27 +245,37 @@ fn generates<C: Column>(
     let expected = Messages::new().generate_message(column, kind, message, None);
     let errors = result.as_ref().unwrap_err();
     let added: Vec<_> = errors.details().collect();
+    let given = Value::Object(errors.first().unwrap().options());
     check(
         key,
-        &(added == [(column.error_key(), kind, expected.as_str())]),
+        &(added == [(column.error_key(), kind, expected.as_str())] && given == *options),
     );
+}
+
+/// `options`, and the ones the case adds.
+fn merged(options: &Value, more: Value) -> Value {
+    let (mut options, Value::Object(more)) = (options.clone(), more) else {
+        panic!("a hash");
+    };
+    options.as_object_mut().unwrap().extend(more);
+    options
 }
 
 /// The five `COMMON_CASES` of a rule, in the order the trace has them.
 macro_rules! common_cases {
-    ($line:literal, $column:ident, $kind:expr, $ty:ident, $value:expr, $rule:ident($($option:tt)*)) => {
-        common_cases!(@case concat!("L", $line, "#0"), $column, $kind, $ty, $value, Some("custom"),
-            $rule($($option)* message = "custom"));
-        common_cases!(@case concat!("L", $line, "#1"), $column, $kind, $ty, $value, None,
+    ($line:literal, $column:ident, $kind:expr, $options:tt, $ty:ident, $value:expr, $rule:ident($($option:tt)*)) => {
+        common_cases!(@case concat!("L", $line, "#0"), $column, $kind, $options, json!({ "message": "custom" }),
+            $ty, $value, Some("custom"), $rule($($option)* message = "custom"));
+        common_cases!(@case concat!("L", $line, "#1"), $column, $kind, $options, json!({}), $ty, $value, None,
             $rule($($option)* when = |_| true));
-        common_cases!(@case concat!("L", $line, "#2"), $column, $kind, $ty, $value, None,
+        common_cases!(@case concat!("L", $line, "#2"), $column, $kind, $options, json!({}), $ty, $value, None,
             $rule($($option)*));
-        common_cases!(@case concat!("L", $line, "#3"), $column, $kind, $ty, $value, None,
-            $rule($($option)*), options(format = "jpg"));
-        common_cases!(@case concat!("L", $line, "#4"), $column, $kind, $ty, $value, None,
+        common_cases!(@case concat!("L", $line, "#3"), $column, $kind, $options, json!({ "format": "jpg" }),
+            $ty, $value, None, $rule($($option)*), options(format = "jpg"));
+        common_cases!(@case concat!("L", $line, "#4"), $column, $kind, $options, json!({}), $ty, $value, None,
             $rule($($option)* unless = |_| false));
     };
-    (@case $key:expr, $column:ident, $kind:expr, $ty:ident, $value:expr, $message:expr, $($rule:tt)*) => {{
+    (@case $key:expr, $column:ident, $kind:expr, $options:tt, $more:expr, $ty:ident, $value:expr, $message:expr, $($rule:tt)*) => {{
         mod case {
             use super::*;
             #[model(primary_key = none)]
@@ -268,7 +289,8 @@ macro_rules! common_cases {
                 let person = Person::new()
                     .set(Person::title, $value)
                     .set(Person::title_confirmation, "foo");
-                generates($key, Person::$column, &$kind, $message, &person.validate());
+                let options = merged(&json!($options), $more);
+                generates($key, Person::$column, &$kind, $message, &options, &person.validate());
             }
         }
         case::run();
@@ -285,6 +307,7 @@ async fn am__validations__i18n_validation__test_validates_confirmation_of_on_gen
         ErrorKind::Confirmation {
             attribute: "Title".into()
         },
+        { "attribute": "Title" },
         String,
         None::<String>,
         confirmation()
@@ -299,6 +322,7 @@ async fn am__validations__i18n_validation__test_validates_acceptance_of_on_gener
         206,
         title,
         ErrorKind::Accepted,
+        {},
         bool,
         None::<bool>,
         acceptance(allow_nil = false,)
@@ -312,6 +336,7 @@ async fn am__validations__i18n_validation__test_validates_presence_of_on_generat
         217,
         title,
         ErrorKind::Blank,
+        {},
         String,
         None::<String>,
         presence()
@@ -326,6 +351,7 @@ async fn am__validations__i18n_validation__test_validates_length_of_for_within_o
         228,
         title,
         ErrorKind::TooShort { count: 3 },
+        { "count": 3 },
         String,
         None::<String>,
         length(within = 3..=5,)
@@ -340,6 +366,7 @@ async fn am__validations__i18n_validation__test_validates_length_of_for_too_long
         240,
         title,
         ErrorKind::TooLong { count: 5 },
+        { "count": 5 },
         String,
         "this title is too long",
         length(within = 3..=5,)
@@ -354,6 +381,7 @@ async fn am__validations__i18n_validation__test_validates_length_of_for_is_on_ge
         251,
         title,
         ErrorKind::WrongLength { count: 5 },
+        { "count": 5 },
         String,
         None::<String>,
         length(is = 5,)
@@ -367,6 +395,7 @@ async fn am__validations__i18n_validation__test_validates_format_of_on_generated
         263,
         title,
         ErrorKind::Invalid,
+        { "value": "72x" },
         String,
         "72x",
         format(with = r"\A[1-9][0-9]*\z",)
@@ -380,6 +409,7 @@ async fn am__validations__i18n_validation__test_validates_inclusion_of_on_genera
         275,
         title,
         ErrorKind::Inclusion,
+        { "value": "z" },
         String,
         "z",
         inclusion(list = ["a", "b", "c"],)
@@ -394,6 +424,7 @@ async fn am__validations__i18n_validation__test_validates_inclusion_of_using_wit
         287,
         title,
         ErrorKind::Inclusion,
+        { "value": "z" },
         String,
         "z",
         inclusion(within = ["a", "b", "c"],)
@@ -407,6 +438,7 @@ async fn am__validations__i18n_validation__test_validates_exclusion_of_generated
         299,
         title,
         ErrorKind::Exclusion,
+        { "value": "a" },
         String,
         "a",
         exclusion(list = ["a", "b", "c"],)
@@ -421,6 +453,7 @@ async fn am__validations__i18n_validation__test_validates_exclusion_of_using_wit
         311,
         title,
         ErrorKind::Exclusion,
+        { "value": "a" },
         String,
         "a",
         exclusion(within = ["a", "b", "c"],)
@@ -436,6 +469,7 @@ async fn am__validations__i18n_validation__test_validates_numericality_of_genera
         ErrorKind::NotANumber {
             value: Some("a".into())
         },
+        { "value": "a" },
         String,
         "a",
         numericality()
@@ -450,6 +484,7 @@ async fn am__validations__i18n_validation__test_validates_numericality_of_for_on
         335,
         title,
         ErrorKind::NotAnInteger,
+        { "value": "0.0" },
         String,
         "0.0",
         numericality(only_integer,)
@@ -464,6 +499,7 @@ async fn am__validations__i18n_validation__test_validates_numericality_of_for_od
         347,
         title,
         ErrorKind::Odd,
+        { "value": 0 },
         i64,
         0,
         numericality(only_integer, odd,)
@@ -480,6 +516,7 @@ async fn am__validations__i18n_validation__test_validates_numericality_of_for_le
         ErrorKind::LessThan {
             count: 0.to_string()
         },
+        { "value": 1, "count": 0 },
         i64,
         1,
         numericality(only_integer, less_than = 0,)

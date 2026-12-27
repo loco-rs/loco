@@ -94,6 +94,7 @@ async fn am__callbacks__test_the_callback_chain_is_not_halted_when_around_or_aft
 #[tokio::test]
 async fn am__callbacks__test_the_callback_chain_is_not_halted_when_a_before_callback_returns_false()
 {
+    // A callback has no value to return but its error, so `before_create_returns: false` is not checked.
     let _cx = Cx::active_model().await;
     let mut model = Model::new();
     model.create();
@@ -171,6 +172,7 @@ fn create(violin: &ModelCallbacks<History>) -> History {
 
 #[tokio::test]
 async fn am__callbacks__test_after_create_callbacks_with_both_callbacks_declared_in_one_line() {
+    // `after` takes one callback, so Rails' one line is two calls, as in the test of two lines.
     let _cx = Cx::active_model().await;
     let mut violin1 = violin();
     violin1

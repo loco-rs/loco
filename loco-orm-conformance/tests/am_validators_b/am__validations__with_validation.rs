@@ -135,6 +135,8 @@ struct TopicWithMock {
 #[tokio::test]
 async fn am__validations__with_validation__test_passes_all_configuration_options_to_the_validator_class(
 ) {
+    // The validator's options are its fields: `foo` is looked at, `if:` belongs to the rule and `class:`
+    // is the type.
     let _cx = Cx::active_model().await;
     let topic = TopicWithMock::new().validate();
     check_errors("L88", &topic);
@@ -163,6 +165,8 @@ struct TopicInContext {
 
 #[tokio::test]
 async fn am__validations__with_validation__test_validates_with_preserves_standard_options() {
+    // Each validator is a value with fields of its own, so one cannot clear the options of the other:
+    // there is no hash they share.
     let _cx = Cx::active_model().await;
     let topic = TopicInContext::new()
         .context(TopicInContextContext::SpecificContext)
@@ -200,6 +204,8 @@ struct TopicInstance {
 #[tokio::test]
 async fn am__validations__with_validation__test_instance_validates_with_method_preserves_validator_options(
 ) {
+    // Each validator is a value with fields of its own, so one cannot clear the options of the other:
+    // there is no hash they share.
     let _cx = Cx::active_model().await;
     let topic = TopicInstance::new().validate();
     check("L115", &topic.as_ref().unwrap_err().base().to_vec());

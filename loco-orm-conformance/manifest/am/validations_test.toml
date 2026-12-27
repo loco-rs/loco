@@ -74,7 +74,8 @@ area = "activemodel"
 ruby = "test_errors_empty_after_errors_on_check"
 class = "ValidationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D6280"
 
 [[test]]
 id = "am__validations__test_validates_each"

@@ -5,6 +5,7 @@
 
 use crate::support::options;
 use loco_orm::error::{ErrorKind, ValidationError, ValidationErrors};
+use loco_orm::Build;
 use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
@@ -25,8 +26,19 @@ fn inner() -> ValidationError {
     ValidationError::new(Topic::title, ErrorKind::Named("not_enough"))
 }
 
-fn not_good_enough(author: &str) -> String {
+/// `message: Proc.new { |model, options| "not good enough for #{model.author_name}" }`. An error holds no
+/// record, so the caller hands the message over with the topic's text in it.
+fn not_good_enough(model: &Build<Topic>) -> String {
+    let author = model.attribute(Topic::author_name).unwrap();
     format!("not good enough for {author}")
+}
+
+/// `Reply.new(author_name: "Mark")`, whose errors take the topic's in.
+fn on_a_reply(inner: ValidationError) -> ValidationError {
+    let reply = Reply::new().set(Reply::author_name, "Mark");
+    let mut errors = reply.validate().err().unwrap_or_default();
+    errors.push(inner);
+    errors.first().unwrap()
 }
 
 /// The error as the reply's errors hold it.
@@ -65,14 +77,15 @@ async fn am__nested_error__test_initialize_with_overriding_attribute_and_type() 
 #[tokio::test]
 async fn am__nested_error__test_message() {
     let _cx = Cx::active_model().await;
-    // The message lambda reads the topic, not the reply; the caller calls it.
-    let error = nested(inner().with_message(not_good_enough("Bruce")));
+    let topic = Topic::new().set(Topic::author_name, "Bruce");
+    let error = on_a_reply(inner().with_message(not_good_enough(&topic)));
     check("L41", &error.message());
 }
 
 #[tokio::test]
 async fn am__nested_error__test_full_message() {
     let _cx = Cx::active_model().await;
-    let error = nested(inner().with_message(not_good_enough("Bruce")));
+    let topic = Topic::new().set(Topic::author_name, "Bruce");
+    let error = on_a_reply(inner().with_message(not_good_enough(&topic)));
     check("L52", &error.full_message());
 }

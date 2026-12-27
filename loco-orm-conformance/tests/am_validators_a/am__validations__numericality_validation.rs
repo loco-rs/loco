@@ -731,6 +731,8 @@ fn price(topic: &loco_orm::Build<Priced>) -> Option<String> {
 #[tokio::test]
 async fn am__validations__numericality_validation__test_validates_numericality_using_value_before_type_cast_if_possible(
 ) {
+    // A field's reader cannot be overridden: `price` is a function beside the model, which the rule could
+    // not read by mistake.
     let _cx = Cx::active_model().await;
     let topic = Priced::new().set(Priced::price, 50);
     check("L308", &price(&topic));
