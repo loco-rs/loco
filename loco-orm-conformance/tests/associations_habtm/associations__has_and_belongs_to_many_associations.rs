@@ -198,9 +198,9 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_single(
         .on(&tx)
         .await
         .unwrap();
-    projects.append(action_controller);
 
-    check("L192", &projects.size().on(&tx).await.unwrap());
+    let now = jamis.assoc(Developer::projects).size().on(&tx).await;
+    check("L192", &now.unwrap());
     check("L193", &projects.reload().on(&tx).await.unwrap().len());
     check("L194", &developers.reload().on(&tx).await.unwrap().len());
 }
@@ -227,10 +227,14 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_from_th
         .on(&tx)
         .await
         .unwrap();
-    developers.append(jamis);
 
     check("L212", &projects.reload().on(&tx).await.unwrap().len());
-    check("L213", &developers.size().on(&tx).await.unwrap());
+    let now = action_controller
+        .assoc(Project::developers)
+        .size()
+        .on(&tx)
+        .await;
+    check("L213", &now.unwrap());
     check("L214", &developers.reload().on(&tx).await.unwrap().len());
 }
 
@@ -266,9 +270,13 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_from_th
         &["assert_equal"],
         updated_at.is_some() && jamis_now.legacy_updated_at == updated_at,
     );
-    developers.append(jamis);
     check("L228", &projects.reload().on(&tx).await.unwrap().len());
-    check("L229", &developers.size().on(&tx).await.unwrap());
+    let now = action_controller
+        .assoc(Project::developers)
+        .size()
+        .on(&tx)
+        .await;
+    check("L229", &now.unwrap());
     check("L230", &developers.reload().on(&tx).await.unwrap().len());
 }
 
@@ -298,10 +306,8 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_multipl
         .on(&tx)
         .await
         .unwrap();
-    for project in pushed {
-        projects.append(project);
-    }
-    check("L238", &projects.size().on(&tx).await.unwrap());
+    let now = aredridel.assoc(Developer::projects).size().on(&tx).await;
+    check("L238", &now.unwrap());
     check("L239", &projects.reload().on(&tx).await.unwrap().len());
 }
 
@@ -332,10 +338,8 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_a_colle
         .on(&tx)
         .await
         .unwrap();
-    for project in list {
-        projects.append(project);
-    }
-    check("L247", &projects.size().on(&tx).await.unwrap());
+    let now = aredridel.assoc(Developer::projects).size().on(&tx).await;
+    check("L247", &now.unwrap());
     check("L248", &projects.reload().on(&tx).await.unwrap().len());
 }
 
@@ -561,9 +565,9 @@ async fn associations__has_and_belongs_to_many_associations__test_deleting() {
         .on(&tx)
         .await
         .unwrap();
-    projects.remove(&active_record);
 
-    check("L414", &projects.size().on(&tx).await.unwrap());
+    let left = david.assoc(Developer::projects).size().on(&tx).await;
+    check("L414", &left.unwrap());
     check("L415", &projects.reload().on(&tx).await.unwrap().len());
     check("L416", &developers.reload().on(&tx).await.unwrap().len());
 }
@@ -586,10 +590,8 @@ async fn associations__has_and_belongs_to_many_associations__test_deleting_array
         .on(&tx)
         .await
         .unwrap();
-    for project in &all {
-        projects.remove(project);
-    }
-    check("L423", &projects.size().on(&tx).await.unwrap());
+    let left = david.assoc(Developer::projects).size().on(&tx).await;
+    check("L423", &left.unwrap());
     check("L424", &projects.reload().on(&tx).await.unwrap().len());
 }
 
@@ -610,8 +612,8 @@ async fn associations__has_and_belongs_to_many_associations__test_deleting_all()
         .on(&tx)
         .await
         .unwrap();
-    projects.replace_in_memory(Vec::new());
-    check("L431", &projects.size().on(&tx).await.unwrap());
+    let left = david.assoc(Developer::projects).size().on(&tx).await;
+    check("L431", &left.unwrap());
     check("L432", &projects.reload().on(&tx).await.unwrap().len());
 }
 
@@ -750,7 +752,6 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_all() 
         .on(&tx)
         .await
         .unwrap();
-    projects.replace_in_memory(Vec::new());
     check(
         "L482",
         &(Project::query().count().on(&tx).await.unwrap() - before),
@@ -759,7 +760,10 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_all() 
     check("L487", &join_rows(&tx, 1, None).await);
     check(
         "L489",
-        &relation("Project", &Ok(projects.as_slice().to_vec())),
+        &relation(
+            "Project",
+            &david.related(Developer::projects).all().on(&tx).await,
+        ),
     );
     projects.reload().on(&tx).await.unwrap();
     check(
