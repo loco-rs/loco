@@ -497,30 +497,22 @@ fn binary_node(n: &Node, l: &Node, op: BinOp, r: &Node) -> DotNode {
     infix(infix_symbol(op).unwrap_or(""), node(l), node(r))
 }
 
+/// A join: its table and the condition it is made on.
+fn join(j: &crate::ast::JoinAst) -> DotNode {
+    let class = if j.left {
+        "Arel::Nodes::OuterJoin"
+    } else {
+        "Arel::Nodes::InnerJoin"
+    };
+    let on = DotNode::new("Arel::Nodes::On").edge("expr", node(&j.on));
+    binary(class, source(j.table, j.alias), on)
+}
+
 /// The graph of a `SELECT`: a `SelectStatement` over one `SelectCore`.
 pub fn select(ast: &SelectAst) -> DotNode {
     let from = DotNode::new("Arel::Nodes::JoinSource")
         .edge("left", source(ast.table, ast.alias))
-        .edge(
-            "right",
-            array(
-                ast.joins
-                    .iter()
-                    .map(|j| {
-                        DotNode::new(if j.left {
-                            "Arel::Nodes::OuterJoin"
-                        } else {
-                            "Arel::Nodes::InnerJoin"
-                        })
-                        .edge("left", source(j.table, j.alias))
-                        .edge(
-                            "right",
-                            DotNode::new("Arel::Nodes::On").edge("expr", node(&j.on)),
-                        )
-                    })
-                    .collect(),
-            ),
-        );
+        .edge("right", array(ast.joins.iter().map(join).collect()));
     let mut wheres = Vec::new();
     if let Some(f) = &ast.filter {
         wheres.push(node(f));
