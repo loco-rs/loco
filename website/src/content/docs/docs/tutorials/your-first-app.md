@@ -22,7 +22,7 @@ cargo install loco
 Run `loco new` with the app name and the database, background-worker, and asset flags spelled out explicitly. With all four supplied there is nothing left to ask, so the wizard skips every prompt — a fully deterministic, scriptable way to create an app:
 
 ```sh
-loco new --name hello_loco --db sqlite --bg async --assets none
+loco new hello_loco --db sqlite --bg async --assets none
 ```
 
 ```sh

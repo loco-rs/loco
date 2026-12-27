@@ -32,11 +32,11 @@ The three answers, with their CLI flag values:
 | `--bg` | `queue-sqlite` / `queue-postgres` (default, matching `--db`), `async` (default with `--db none`), `queue-redis`, `blocking` | `async` runs jobs in-process — no separate worker process. `queue-*` needs that backend reachable and a `cargo loco start --worker`. `blocking` **blocks the request** until the job finishes; it is for tests. |
 | `--assets` | `serverside` (default), `clientside`, `inertia`, `none` | `serverside` = Tera templates in `assets/`. `clientside` = a React SPA in `frontend/` over a JSON API. `inertia` = React pages in `frontend/` that controllers render, no JSON API. `none` = pure JSON API. |
 
-**Supplying all three flags skips every prompt.** Add `--name` and the run is
+**Supplying all three flags skips every prompt.** Add the name and the run is
 fully non-interactive, which is how you should always invoke it:
 
 ```sh
-loco new --name blog --db sqlite --bg async --assets none
+loco new blog --db sqlite --bg async --assets none
 ```
 
 `--embedded-assets` bakes static files into the binary. Serverside only — it is

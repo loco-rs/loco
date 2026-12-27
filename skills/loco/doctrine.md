@@ -176,6 +176,7 @@ possible and Loco took another one.
 | `config/routes.rb` | `src/routes.rs` | Choice: routes are Rust code, so they live with the rest of it |
 | `db/migrate/20240101000000_create_posts.rb` | `src/migrations/m20240101_000000_create_posts.rs` | Rust: migrations are compiled in, and a module name cannot start with a digit. The place is a choice |
 | `app/views/posts/show.html.erb` | `assets/views/posts/show.html` (Tera); `src/views/` holds the response structs | Choice |
+| `g controller Posts index` draws `get "posts/index"`; a JSON app has no `/api` | `index`, `show`, `create`, .. have the path of a resource, `GET /posts`; JSON is under `/api` and the plural | Choice: the routes are those a scaffold draws |
 | `lib/tasks/posts.rake`, `rails posts:publish` | `src/tasks/`, `cargo loco task posts:publish` | Choice |
 | `test/controllers`, `test/models` | `tests/requests`, `tests/models` | `tests/` is Cargo's default; `requests` is a choice (RSpec's name) |
 | `db/seeds.rb` | `Hooks::seed`, which loads `db/seeds/*.yaml` | Choice |
@@ -184,6 +185,8 @@ possible and Loco took another one.
 | **Wiring** | | |
 | Zeitwerk loads a file by its name | a `mod` line, and jobs and tasks listed in `src/app.rs`; the generators write both | Rust |
 | columns are read from the database at boot | columns are the fields of the `#[model]` struct; a migration that adds one needs the field too | Rust: fields are checked at compile time. Writing them by hand rather than generating them is a choice |
+| `class CreatePosts` in the migration | `struct Migration` in every migration | Choice: `migrations!` finds each by its module, so the file name is the one name there is to keep unique |
+| `config/locales/en.yml` | `assets/i18n/en-US/main.ftl` | Choice: messages are Fluent, which has plurals and genders per language and one folder for each, and they lie beside the templates that use them |
 | `db/schema.rb` is written after every migrate | `cargo loco db schema dump` writes `db/schema.rs` when you ask | Choice |
 | **Models** | | |
 | `User.find_by_email(..)` | `User::find_by(User::email.eq(..))`, or a finder you write | Rust: no `method_missing` |
@@ -204,10 +207,16 @@ possible and Loco took another one.
 | instance variables in a mailer | a struct of locals, passed to `Self::mail(..)` | Rust: no instance variables to copy |
 | **Commands** | | |
 | `rails db:migrate`, `rails server`, `rails g`, `rails d` | `cargo loco db migrate`, `start`, `generate`, `destroy`; the Rails spellings are accepted | Choice |
+| `rails dbconsole`, `rails db` | `cargo loco dbconsole`; in production it is read-only without `--write` | Choice: `db` is the group of `db` commands |
+| `rails test test/models` | `cargo loco test models::`, which is `cargo test` | Rust: a test is chosen by its name, not its file |
+| `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `SECRET_KEY_BASE` | the first two are read; `SESSION_SECRET` for the third, and `doctor` says so | Choice |
 | `db:setup` | `db prepare` (`db:setup` runs it) | Choice |
 | `db:migrate VERSION=x`, `db:migrate:up`, `:down`, `:reset` | `db migrate --to x`, `--up x`, `--down x`, `db reset --no-seed`; the Rails spellings are accepted | Choice |
 | `rails destroy` works the file names out again and deletes edited files too | `destroy` reads the record `generate` left in `.loco/generated/` and stops at a file you edited | Choice |
 | `string`, `integer`, `boolean`, `datetime`, .. | the same names, or Loco's `int`, `bool`, `tstz`, ..; `!` marks a column required, as in Rails 8 | Choice: Loco has more types to name |
+| `integer` in a generator is 4 bytes on PostgreSQL | a bigint, `i64` in the model; `small_int` for less, and `t.integer(..)` in a migration is 4 bytes | Choice: a counter does not run out, a sum in Rust needs no cast, and SQLite has one integer anyway |
+| a column in a migration takes `NULL` unless it says `null: false` | `t.string("title")` is `NOT NULL`; add `.null()`. A generated field is still optional without `!` | Choice: `String` and `Option<String>` are two types, and the plain one is the safe one |
+| `db:reset` loads `db/schema.rb` | `db reset` runs every migration again, then the seeds; `db schema load` loads the schema | Choice: `db/schema.rs` is written only when you ask, so the migrations are the truth |
 | `date_time` does not exist | Loco's `date_time` has no time zone; Rails' `datetime` becomes `tstz` | Choice |
 | generators `resource`, `helper`, `channel`, `mailbox`, `system_test`, `integration_test`, `jbuilder` | none | Choice: not built |
 

@@ -153,6 +153,9 @@ boots with an empty secret instead of refusing to. Leave the default off there.
   loaded wins, later loads are ignored.
 - A real process variable always beats a `.env` value, including for
   `LOCO_ENV`/`RAILS_ENV`/`NODE_ENV` themselves.
+- `RAILS_LOG_LEVEL` and `RAILS_MAX_THREADS` stand in for `LOG_LEVEL` and
+  `DB_MAX_CONNECTIONS` in a new app's config. `SECRET_KEY_BASE` is not read: set
+  `SESSION_SECRET`. `doctor` names a Rails variable that is set and not read.
 - `${VAR}` substitution inside a `.env` file does not cross files.
 - Only `Environment::Production` skips `.env` files by default;
   `Environment::Any("prod")` is not treated as production, so name it

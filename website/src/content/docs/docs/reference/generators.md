@@ -21,11 +21,11 @@ This page is the dictionary of generator kinds and of the field-type mini-langua
 | **authentication** | `cargo loco generate authentication` | `sqlite` or `postgres` | Sign-in with email and password, as Rails 8's generator: `User` and `Session` models, their migration, `sessions` and `passwords` controllers, `PasswordsMailer` and the job that sends its mail, request tests, and the wiring in `app.rs`, `routes.rs` and `config/`. See [Authentication](#authentication) |
 | **attachments** | `cargo loco generate attachments` | `sqlite` or `postgres` | The migration for the two tables of file attachments, and the routes that serve them. See [Attach files](/docs/how-to/attach-files) |
 | **oauth** | `cargo loco generate oauth <provider>` | none | See [Sign in with GitHub, Google or OAuth2](/docs/how-to/oauth-sign-in) |
-| **controller** | `cargo loco generate controller <name> [action ...] [--no-auth]` | none | Controller + routes + a request test only — no model/migration. An action it does not know is drawn as a `GET`; the message lists every route, to change in `src/routes.rs` |
-| **task** | `cargo loco generate task <name>` | none | One-off/CLI task stub with a test, registered in `Hooks::tasks`. |
+| **controller** | `cargo loco generate controller <name> [action ...] [--no-auth]` | none | Controller + routes + a request test only — no model/migration. `admin/posts` is a controller in the namespace `admin`. An action it does not know is drawn as a `GET`; the message lists every route, to change in `src/routes.rs`. See [What a controller writes](#what-a-controller-writes) |
+| **task** | `cargo loco generate task <name> [action ...]` | none | One-off/CLI task stub with a test, registered in `Hooks::tasks`. `posts publish` is the task `posts:publish`, and several actions are a task each. |
 | **scheduler** | `cargo loco generate scheduler` | none | Writes `config/scheduler.yaml`. |
 | **job** | `cargo loco generate job <name>` | none | `Job` in `src/jobs/` with a test, registered in `Hooks::jobs`. |
-| **mailer** | `cargo loco generate mailer <name> [mail ...]` | none | Mailer struct in `src/mailers/<name>_mailer.rs`, and `<mail>.html.tera` and `<mail>.text.tera` in `assets/views/<name>_mailer/` for each mail. `user` and `UserMailer` name the same mailer |
+| **mailer** | `cargo loco generate mailer <name> [mail ...]` | none | Mailer struct in `src/mailers/<name>_mailer.rs`, and `<mail>.html.tera` and `<mail>.text.tera` in `assets/views/<name>_mailer/` and a test in `tests/mailers/<name>_mailer.rs` for each mail. `user` and `UserMailer` name the same mailer |
 | **notifier** | `cargo loco generate notifier <name>` | none (the app needs the `notifications` feature, which it enables in `Cargo.toml`) | Notifier struct in `src/notifiers/<name>.rs`, registered in `src/notifiers/mod.rs`, plus a `notifications:` block in `config/*.yaml`. See [Send notifications](/docs/how-to/send-notifications). |
 | **data** | `cargo loco generate data <name>` | none | Data-loader struct + a `data/<name>/data.json` static file. |
 | **deployment** | `cargo loco generate deployment <docker\|nginx\|lambda>` | none | `kind` is a **positional** value, not a `--kind` flag (see [Deployment](#deployment)). |
@@ -88,7 +88,17 @@ There is no kind flag: `scaffold` looks at the app.
 | has a React SPA in `frontend/` | a JSON API under `/api`, typed React Query hooks and pages. See [Build a typed React SPA](/docs/how-to/build-a-spa) |
 | anything else | a JSON API under `/api`: `index`, `show`, `create`, `update` and `destroy` |
 
-`controller` writes empty actions.
+### What a controller writes
+
+`controller` looks at the app too, and writes the actions you name and no other:
+
+| The app | An action |
+|---|---|
+| renders HTML | answers at `/<name>/<action>` with the template `assets/views/<name>/<action>.html` |
+| is an Inertia app | answers at `/<name>/<action>` with the component `frontend/src/pages/<name>/<Action>.tsx` |
+| anything else | answers at `/api/<plural>/<action>` with an empty body |
+
+`index`, `show`, `create`, `update` and `destroy` have the verb and the path of a resource, and so has `edit` where there are pages. `create`, `update` and `destroy` have no page.
 
 ### Authentication on generated routes
 
@@ -256,7 +266,7 @@ A field typed `references` (not in the table above) generates `t.references("<na
 | `name:references?` | Nullable FK to the `names` table |
 | `name:references?:custom_id` | Nullable FK, explicit FK column name |
 | `name:references{to_table=users}` | Required FK `name_id` to the `users` table |
-| `name:references{polymorphic}` | `name_type` and `name_id` columns; name the models on the generated `#[polymorphic()]` field |
+| `name:references{polymorphic}` | `name_type` and `name_id` columns; name the models on the generated `#[polymorphic()]` field. The model does not compile before that, and the generator prints the line to edit |
 | `'name:morph{Post,Article}'` | The same, with the models filled in. Quote it: a shell expands `{a,b}` |
 
 A `scaffold` refuses the polymorphic ones, because a form cannot edit them: generate the model, and write the controller by hand.

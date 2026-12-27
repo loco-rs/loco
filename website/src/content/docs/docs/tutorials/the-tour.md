@@ -10,7 +10,7 @@ This tour moves faster than [Your First App](/docs/tutorials/your-first-app) and
 ## Set up
 
 ```sh
-loco new --name tour_app --db sqlite --bg async --assets none
+loco new tour_app --db sqlite --bg async --assets none
 cd tour_app
 ```
 
@@ -77,10 +77,10 @@ pub struct Comment {
 `posts` already has a full CRUD controller from its scaffold. `comments` only has a model so far — `scaffold` generates model *and* controller together, while `model` only builds the data layer. Reach for `controller` when you already have a model and just need a thin API on top:
 
 ```sh
-$ cargo loco generate controller comments --no-auth
+$ cargo loco generate controller comments index --no-auth
 ```
 
-With no action names given, this stubs a single `index` action returning an empty body — it has no idea about your model's columns. First write what a comment looks like on the wire, in `src/views/comments.rs`, and add `pub mod comments;` to `src/views/mod.rs`:
+This stubs the `index` action you name, returning an empty body — it has no idea about your model's columns. First write what a comment looks like on the wire, in `src/views/comments.rs`, and add `pub mod comments;` to `src/views/mod.rs`:
 
 ```rust
 use serde::Serialize;

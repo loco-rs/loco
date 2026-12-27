@@ -137,6 +137,8 @@ cargo loco task <name>                    # run a task
 cargo loco scheduler --list               # inspect scheduled jobs (needs `scheduler:` in config)
 cargo loco routes                         # every registered route
 cargo loco describe --json                # models, columns, associations, scopes, routes, jobs, tasks
+cargo loco test                           # `cargo test`, with any of its arguments
+cargo loco dbconsole                      # psql or sqlite3 on the app's database; read-only in production
 cargo loco eval 'Post::count()' --json    # one expression; the database refuses writes unless --write
 cargo loco console --sandbox              # a prompt over the models; rolled back on exit
 cargo loco runner script.rs               # full Rust with `ctx` and `db` in scope

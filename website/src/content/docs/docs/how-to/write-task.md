@@ -13,7 +13,7 @@ Goal: run an ad-hoc, CLI-invokable operation (data fix, report, one-time migrati
 cargo loco generate task user_report
 ```
 
-This creates `src/tasks/user_report.rs`, adds `pub mod user_report;` to `src/tasks/mod.rs`, registers it in `src/app.rs`, and writes a test in `tests/tasks/user_report.rs`:
+This creates `src/tasks/user_report.rs`, adds `pub mod user_report;` to `src/tasks/mod.rs`, registers it in `src/app.rs`, and writes a test in `tests/tasks/user_report.rs`. For a task in a namespace, `cargo loco generate task posts publish` writes `posts:publish`, as `generate task posts:publish` does.
 
 ```rust
 use loco_rs::{cli::output::say_args, prelude::*};

@@ -366,11 +366,12 @@ Generate a new controller with the given controller name, and test file
 
 With `--json`: `output` (array)
 
-## `cargo loco generate task <NAME>`
+## `cargo loco generate task <NAME> [ACTIONS]...`
 
 Generate a Task based on the given name
 
 - `<NAME>`: Name of the thing to generate
+- `[ACTIONS]...`: The tasks in the namespace of that name, eg. publish
 
 With `--json`: `output` (array)
 
@@ -396,7 +397,7 @@ With `--json`: `output` (array)
 
 ## `cargo loco generate mailer <NAME> [ACTIONS]...`
 
-Generate a mailer, with a method and two templates for each mail
+Generate a mailer, with a method, two templates and a test for each mail
 
 - `<NAME>`: Name of the thing to generate
 - `[ACTIONS]...`: The mails it sends, eg. welcome
@@ -534,6 +535,20 @@ Write the generated files of the `loco` agent skill: `cli.md` from this command 
 - `--check`: Write nothing; fail when a file is missing or out of date
 
 With `--json`: `written` (array)
+
+## `cargo loco dbconsole`
+
+Open the database's own prompt, `psql` or `sqlite3`, on the app's database. In production it is read-only unless `--write` is given
+
+- `-p, --include-password`: Give `psql` the password of the config, instead of letting it ask
+- `--mode <MODE>`: How `sqlite3` prints rows (one of `html`, `list`, `line`, `column`)
+- `--header`: Let `sqlite3` print the names of the columns
+
+## `cargo loco test [ARGS]...`
+
+Run the app's tests: `cargo test` with the arguments given
+
+- `[ARGS]...`: Passed to `cargo test` as they are
 
 ## `cargo loco watch`
 
@@ -732,11 +747,12 @@ Generate a new controller with the given controller name, and test file
 
 With `--json`: `output` (array)
 
-## `cargo loco generate task <NAME>`
+## `cargo loco generate task <NAME> [ACTIONS]...`
 
 Generate a Task based on the given name
 
 - `<NAME>`: Name of the thing to generate
+- `[ACTIONS]...`: The tasks in the namespace of that name, eg. publish
 
 With `--json`: `output` (array)
 
@@ -756,7 +772,7 @@ With `--json`: `output` (array)
 
 ## `cargo loco generate mailer <NAME> [ACTIONS]...`
 
-Generate a mailer, with a method and two templates for each mail
+Generate a mailer, with a method, two templates and a test for each mail
 
 - `<NAME>`: Name of the thing to generate
 - `[ACTIONS]...`: The mails it sends, eg. welcome
@@ -888,6 +904,12 @@ Write the generated files of the `loco` agent skill: `cli.md` from this command 
 - `--check`: Write nothing; fail when a file is missing or out of date
 
 With `--json`: `written` (array)
+
+## `cargo loco test [ARGS]...`
+
+Run the app's tests: `cargo test` with the arguments given
+
+- `[ARGS]...`: Passed to `cargo test` as they are
 
 ## `cargo loco watch`
 

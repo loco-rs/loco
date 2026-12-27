@@ -30,8 +30,9 @@ Source: `Commands::New` in `loco-new/src/bin/main.rs`.
 
 | Flag | Type | Default | Purpose |
 |---|---|---|---|
+| `[NAME]` | `PathBuf` | none — prompts | App name, as in `rails new blog`. It may have the folder before it: `apps/blog` |
 | `-p, --path <PATH>` | `PathBuf` | `.` | Local directory to generate into |
-| `-n, --name <NAME>` | `Option<String>` | none — prompts | App name |
+| `-n, --name <NAME>` | `Option<String>` | none | The app name as a flag; give one of the two |
 | `--db <DB>` | `wizard::DBOption` | none — prompts | DB provider: `sqlite` \| `postgres` \| `none` |
 | `--bg <BG>` | `wizard::BackgroundOption` | none — prompts | Background-worker mode: `async` \| `queue-redis` \| `queue-postgres` \| `queue-sqlite` \| `blocking` |
 | `--assets <ASSETS>` | `wizard::AssetsOption` | none — prompts | Asset serving: `serverside` \| `clientside` \| `inertia` \| `none` |
@@ -42,7 +43,7 @@ Source: `Commands::New` in `loco-new/src/bin/main.rs`.
 
 There is **no `-t/--template`** and **no `-v/--verbose`** flag. The `Template` enum exists internally and derives `ValueEnum`, but it is not wired to any CLI argument — template choice is interactive-only (§1.4).
 
-If `--db`, `--bg`, **and** `--assets` are all supplied, the wizard skips every prompt — including the embedded-assets confirmation. App name still prompts unless `--name` is also given, so adding `--name` on top makes the run fully non-interactive.
+If `--db`, `--bg`, **and** `--assets` are all supplied, the wizard skips every prompt — including the embedded-assets confirmation. App name still prompts unless it is given too, so `loco new <NAME>` with the three flags is fully non-interactive.
 
 ### 1.3 Interactive prompts (when flags are omitted)
 
@@ -134,6 +135,8 @@ Source: `enum Commands` in `src/cli.rs`.
 | `config show` | — | — | none | Print the merged configuration. Secrets, and values under `settings` that came from an environment variable or a credential, print as `[secret]` |
 | `credentials edit`, `credentials show`, `credentials fetch <NAME>` | — | — | see `--help` | Encrypted credentials |
 | `console` (`c`), `eval`, `runner` | — | `console` and a database feature | see `--help` | A prompt over the models, one expression, or a Rust script |
+| `dbconsole` | — | `sqlite` or `postgres` | `-p/--include-password`, `--mode html\|list\|line\|column`, `--header`, `--write` | Open `psql` or `sqlite3` on the app's database. See [The database's own prompt](#the-databases-own-prompt) |
+| `test` | — | debug build | any arguments | Run `cargo test` with them, and end with its status |
 | `describe` | — | — | none | Print the app's models, routes, jobs and tasks |
 | `skills` | — | — | `--check` | Write the generated files of the agent skill |
 | `version` | — | — | none | Print the app version |
@@ -142,6 +145,12 @@ Source: `enum Commands` in `src/cli.rs`.
 **Start-mode resolution** (`start_mode_from_flags` in `src/cli.rs`): `--all` or (`--server-and-worker` **and** `--scheduler`) → `All`; `--server-and-worker` alone → `ServerAndWorker`; `--worker[=tags]` (+ `--scheduler`) → `WorkerAndScheduler` / `WorkerOnly`; `--scheduler` alone → `ServerAndScheduler`; none of the above → `ServerOnly`.
 
 The Rails spellings are accepted as well: `db:migrate` for `db migrate`, and so on for every command with a subcommand. `VERSION=` and `STEP=` work where Rails takes them: `db:migrate VERSION=20240101000001`, `db:migrate:up VERSION=..`, `db:rollback STEP=2`. `db:test:prepare`, `credentials:diff` and `routes --unused` do not exist: a test makes its own database, and a route to a missing handler does not compile.
+
+#### The database's own prompt
+
+`cargo loco dbconsole` starts `psql` or `sqlite3`, which has to be installed, with the address of `database.uri`. `psql` asks for the password; `--include-password` gives it the one of the config, in the environment and never on the command line. `--mode` and `--header` are for `sqlite3`.
+
+In production the prompt is read-only, like the console, unless you pass `--write` and set `LOCO_ACTOR`, which records it in the audit file. On PostgreSQL that is the setting `default_transaction_read_only`: it stops a mistake, not somebody who turns it off. A PgBouncer that ignores the startup parameter `options` drops it, so connect past one. `rails db` is not short for it: `cargo loco db` is the group of `db` commands.
 
 Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answer yes to every confirmation), `-e/--environment <ENV>` and `--write` (allow a command that writes to run in production).
 
@@ -219,11 +228,11 @@ a 1.x-style worker does not record its queue, so that one goes to `default`.
 | `authentication` | `sqlite` or `postgres` | none | Sign-in by email and password with a password reset; see [Generators](/docs/reference/generators#authentication) |
 | `attachments` | `sqlite` or `postgres` | none | The tables of [file attachments](/docs/how-to/attach-files) and the routes that serve them |
 | `oauth` | — | `provider` | [Sign in with GitHub, Google or OAuth2](/docs/how-to/oauth-sign-in) |
-| `controller` | — | `name`, `--no-auth`, `actions...` | A controller with empty actions. In an app with authentication the routes need a signed-in user unless `--no-auth` |
-| `task` | — | `name` | |
+| `controller` | — | `name`, `--no-auth`, `actions...` | A controller with the actions named, and a page for each in an app that renders them. `admin/posts` is in a namespace. In an app with authentication the routes need a signed-in user unless `--no-auth` |
+| `task` | — | `name`, `actions...` | `posts publish` is the task `posts:publish` |
 | `scheduler` | — | none | Scaffolds a scheduler config template |
 | `job` | — | `name` | |
-| `mailer` | — | `name`, `mails...` | |
+| `mailer` | — | `name`, `mails...` | With a test for each mail |
 | `notifier` | — | `name` | One notification to Slack, webhooks and email |
 | `data` | — | `name` | Data loader |
 | `deployment` | — | `kind` = `docker` \| `nginx` \| `lambda` (`DeploymentKind`) | `docker` inspects static-assets config + `frontend/package.json`; `nginx` uses configured host/port; `lambda` writes an AWS Lambda entrypoint (`src/bin/lambda.rs`) + adds `lambda_http` |
@@ -259,6 +268,8 @@ Commands:
   config       Inspect the configuration
   describe     Describe the app: models, columns, associations, scopes, routes, jobs and tasks
   skills       Write the generated files of the `loco` agent skill: `cli.md` from this command line, `app.md` from what `describe` prints
+  dbconsole    Open the database's own prompt, `psql` or `sqlite3`, on the app's database. In production it is read-only unless `--write` is given
+  test         Run the app's tests: `cargo test` with the arguments given
   watch        Watch and restart the app [alias: w]
 
 Options:

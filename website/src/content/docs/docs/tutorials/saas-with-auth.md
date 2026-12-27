@@ -12,7 +12,7 @@ You should already be comfortable with the basics from [Your First App](/docs/tu
 ## 1. Generate the app
 
 ```sh
-loco new --name saas_app --db sqlite --bg async --assets none
+loco new saas_app --db sqlite --bg async --assets none
 cd saas_app
 ```
 

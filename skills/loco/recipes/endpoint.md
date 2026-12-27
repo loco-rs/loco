@@ -1,7 +1,9 @@
 # Recipe: controllers, routes, and responses
 
 ```sh
-cargo loco generate controller posts index show        # JSON controller + request test
+cargo loco generate controller posts index show        # the actions named, no other, + request test:
+                                                       # pages at /posts, or JSON under /api
+cargo loco generate controller admin/posts index       # src/controllers/admin/posts.rs at /admin/posts
 cargo loco generate scaffold post title:string!       # model + migration + CRUD controller, with
                                                        # HTML pages, Inertia pages or JSON (and React
                                                        # pages), whichever the app uses
@@ -19,10 +21,10 @@ There is no kind flag: the generators look at the app.
 ## Server-side HTML pages (Tera)
 
 In an app created with `--assets serverside`, `generate scaffold` writes the
-pages and all seven actions; read what it wrote before writing your own. For a
-single page, put the template at `assets/views/<name>/<file>.html` (the
-`ViewEngineInitializer` loads `assets/views/`), then render it from a handler
-that takes the `ViewEngine` extractor:
+pages and all seven actions; read what it wrote before writing your own. For
+single pages, `generate controller pages about contact` writes a handler, a route
+(`GET /pages/about`) and a template (`assets/views/pages/about.html`) for each.
+The handler takes the `ViewEngine` extractor:
 
 ```rust
 #[debug_handler]
@@ -30,9 +32,6 @@ pub async fn show(ViewEngine(v): ViewEngine<TeraView>) -> Result<Response> {
     format::render().view(&v, "posts/show.html", data!({ "title": "Hello" }))
 }
 ```
-
-Generate the route with `cargo loco generate controller <name> <action>` and
-swap the handler body, so the route is still drawn in `src/routes.rs`.
 
 Format text with the built-in Rails view helpers, not hand-written code. In a
 template they are filters: `{{ post.created_at | time_ago_in_words }} ago`,
