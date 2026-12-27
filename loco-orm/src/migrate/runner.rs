@@ -2139,7 +2139,7 @@ impl<'a> Migrator<'a> {
     ) -> Result<bool> {
         s.begin().await?;
         let body = async {
-            // A runner that waited for the lock finds the work done (§10.4).
+            // A runner that waited for the lock finds the work done.
             let recorded = s.recorded(entry.version).await?;
             if recorded != (direction == Direction::Down) {
                 return Ok(false);

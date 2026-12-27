@@ -208,7 +208,7 @@ mod controllers {
 }
 {{snippet}}
 === docs/tutorials/the-tour.md: pub async fn comments_for_post
-use crate::controllers::comments::CommentView;
+use crate::views::comments::CommentView;
 {{snippet}}
 === docs/tutorials/the-tour.md: async fn announces_a_post() [test]
 use myapp as tour_app;
@@ -264,15 +264,6 @@ struct User { password_hash: String }
 use loco_rs::controller::turbo::TurboStream;
 async fn body(post: Post, count: i64) -> Result<Response> {
 let id = post.id;
-{{snippet}}
-}
-=== docs/how-to/live-updates.md: async fn after_routes(
-use axum::{Extension, Router as AxumRouter};
-use loco_rs::controller::views::engines;
-struct ViewEngineInitializer;
-#[async_trait]
-impl Initializer for ViewEngineInitializer {
-    fn name(&self) -> String { "view-engine".to_string() }
 {{snippet}}
 }
 === docs/how-to/live-updates.md: .get::<engines::TeraView>()
