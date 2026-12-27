@@ -2174,6 +2174,7 @@ mod tests {
                     .unwrap();
             let (log, _logging) = crate::server::tests::Log::collect();
             let request = axum::http::Request::get("/block?token=secret")
+                .header("host", "localhost")
                 .body(axum::body::Body::empty())
                 .unwrap();
             tower::ServiceExt::oneshot(router, request).await.unwrap();

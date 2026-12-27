@@ -45,7 +45,8 @@ pub struct Server {
     /// The hosts the app answers for, Rails' `config.hosts`: `example.com`,
     /// `.example.com` for its subdomains too, `10.0.0.0/8`, or `*`. Another
     /// host gets `403`. Without a list, production answers for the host in
-    /// [`host`](Self::host). Production does not start with an empty list; `*`
+    /// [`host`](Self::host), and development for that one, local names and IP
+    /// addresses. Production does not start with an empty list; `*`
     /// is the way to accept any host.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hosts: Option<Vec<String>>,
