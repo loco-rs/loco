@@ -1645,6 +1645,7 @@ fn key_as_written(index: &mut DbIndex, sql: &str) {
     let Some(key) = crate::reflect::index_text_parts(sql).0 else {
         return;
     };
+    let key = on_one_line(&key);
     if index.expressions.join(", ") == key {
         return;
     }
@@ -1653,6 +1654,30 @@ fn key_as_written(index: &mut DbIndex, sql: &str) {
     index.order.clear();
     index.opclass.clear();
     index.expressions = vec![key];
+}
+
+/// `sql` with one space for the white space between two words, and none inside a parenthesis; what is
+/// in quotes stays.
+fn on_one_line(sql: &str) -> String {
+    let mut out = String::with_capacity(sql.len());
+    let mut quote: Option<char> = None;
+    let mut space = false;
+    for c in sql.trim().chars() {
+        if quote.is_none() && c.is_whitespace() {
+            space = true;
+            continue;
+        }
+        if std::mem::take(&mut space) && !out.ends_with('(') && c != ')' {
+            out.push(' ');
+        }
+        match quote {
+            Some(q) if c == q => quote = None,
+            None if matches!(c, '\'' | '"') => quote = Some(c),
+            _ => {}
+        }
+        out.push(c);
+    }
+    out
 }
 
 /// `sql` without what is in quotes, and with a space for every kind of white space.
