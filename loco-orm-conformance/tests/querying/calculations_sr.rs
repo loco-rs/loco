@@ -3,7 +3,9 @@
 
 use loco_orm::__private::{arithmetic, Arith};
 use loco_orm::raw;
+use loco_orm::sql::raw_expr;
 use loco_orm_conformance::ar::{assoc, Account};
+use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{Company, Post, Topic};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -126,14 +128,25 @@ async fn calculations__test_should_count_with_manual_distinct_select_and_distinc
 async fn calculations__test_should_count_manual_select_with_group_with_count_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `count(:all)` drops the select list.
+    // `count(:all)` drops the select list. A grouped query here is either selected from or counted, so the
+    // select has its own statement, whose rows are the keys of the counts.
+    let selected = Account::query()
+        .group(Account::firm_id)
+        .select(Account::firm_id)
+        .distinct()
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     let actual = Account::query()
         .group(Account::firm_id)
         .count()
         .on(&tx)
         .await
-        .map(grouped::map);
-    check("L683", &actual);
+        .unwrap();
+    let keys = selected.iter().filter(|firm| actual.contains_key(*firm));
+    let same = (keys.count(), selected.len()) == (actual.len(), actual.len());
+    check("L683", &same.then(|| grouped::map(actual)));
 }
 
 #[tokio::test]
@@ -191,20 +204,22 @@ async fn calculations__test_should_order_by_calculation() {
 async fn calculations__test_pluck_with_selection_clause() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut distinct = Account::query()
-        .select(Account::credit_limit)
-        .distinct()
-        .all()
-        .on(&tx)
-        .await;
-    if let Ok(v) = distinct.as_mut() {
-        v.sort();
+    for (line, text) in [
+        ("L1036", "DISTINCT credit_limit"),
+        ("L1037", "DISTINCT accounts.credit_limit"),
+        ("L1038", "DISTINCT(credit_limit)"),
+    ] {
+        let mut limits = Account::query()
+            .select(raw_expr::<i32>(text))
+            .all()
+            .on(&tx)
+            .await
+            .unwrap();
+        limits.sort_unstable();
+        check(line, &limits);
     }
-    check("L1036", &distinct);
-    check("L1037", &distinct);
-    check("L1038", &distinct);
     let total = Account::query()
-        .select(sum_distinct(Account::credit_limit))
+        .select(raw_expr::<i64>("SUM(DISTINCT(credit_limit))"))
         .all()
         .on(&tx)
         .await;
@@ -233,7 +248,8 @@ async fn calculations__test_pluck_with_multiple_columns_and_selection_clause() {
     let tx = cx.tx().await;
     let rows = Account::query()
         .order(Account::id)
-        .select((Account::id, Account::credit_limit))
+        // `pluck("id, credit_limit")`: a raw text is one column.
+        .select((raw_expr::<i64>("id"), raw_expr::<i32>("credit_limit")))
         .all()
         .on(&tx)
         .await;
@@ -246,7 +262,8 @@ async fn calculations__test_pluck_with_line_endings() {
     let tx = cx.tx().await;
     let rows = Account::query()
         .order(Account::id)
-        .select((Account::id, Account::credit_limit))
+        // `pluck("id, credit_limit\n")`: a raw text is one column, and the line ending is in the statement.
+        .select((raw_expr::<i64>("id"), raw_expr::<i32>("credit_limit\n")))
         .all()
         .on(&tx)
         .await;
@@ -260,8 +277,8 @@ async fn calculations__test_pluck_functions_with_alias() {
     let rows = Topic::query()
         .order(Topic::id)
         .select((
-            coalesce(Topic::id, Id::<Topic>::new(0)),
-            coalesce(Topic::title, "untitled"),
+            raw_expr::<i64>("COALESCE(id, 0) id"),
+            raw_expr::<String>("COALESCE(title, 'untitled') title"),
         ))
         .all()
         .on(&tx)
@@ -332,7 +349,21 @@ async fn calculations__test_should_calculate_grouped_by_function() {
 
 #[tokio::test]
 async fn calculations__test_should_calculate_grouped_by_function_with_table_alias() {
-    grouped_by_upper_type(["L595", "L596", "L597", "L598"]).await;
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    // `group("UPPER(companies.#{QUOTED_TYPE})")`
+    let upper_type = || raw_expr::<String>(r#"UPPER(companies."type")"#);
+    let c = Company::query()
+        .group(upper_type())
+        .select((upper_type(), count()))
+        .all()
+        .on(&tx)
+        .await
+        .map(grouped::map);
+    check("L595", &at!(c, "nil"));
+    check("L596", &at!(c, "DEPENDENTFIRM"));
+    check("L597", &at!(c, "CLIENT"));
+    check("L598", &at!(c, "FIRM"));
 }
 
 #[tokio::test]
@@ -356,11 +387,16 @@ async fn calculations__test_distinct_count_with_group_by_and_order_and_limit() {
 async fn calculations__test_should_group_by_summed_field_through_association_and_having() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `companies(:rails_core).companies` is the companies whose `client_of` is the firm (id 6).
-    let c = Company::filter(Company::client_of.eq(6))
-        .group(Company::name)
-        .having(sum(Company::id.raw()).gt(7))
-        .select((Company::name, sum(Company::id.raw())))
+    let rails_core = assoc::Company::find(Id::new(fixtures::companies::RAILS_CORE))
+        .on(&tx)
+        .await
+        .unwrap();
+    // `companies(:rails_core).companies.group(:name).having("sum(id) > 7").sum(:id)`
+    let c = rails_core
+        .related(assoc::Company::companies)
+        .group(assoc::Company::name)
+        .having(raw::condition("sum(id) > 7"))
+        .select((assoc::Company::name, sum(assoc::Company::id.raw())))
         .all()
         .on(&tx)
         .await
@@ -383,14 +419,24 @@ async fn calculations__test_should_count_manual_select_with_include() {
     check("L669", &n);
 }
 
+/// The alias Rails gives `count("posts"."id")`.
+#[model(primary_key = none)]
+pub struct CountPostsId {
+    pub count_posts_id: i64,
+}
+
 #[tokio::test]
 async fn calculations__test_group_by_with_quoted_count_and_order_by_alias() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     let c = Post::query()
         .group(Post::type_)
-        .select((Post::type_, count_of(Post::id)))
-        .order(count_of(Post::id).asc())
+        .select((
+            Post::type_,
+            count_of(Post::id).as_(CountPostsId::count_posts_id),
+        ))
+        // `.order("count_posts_id")`: the alias of the count.
+        .order(raw_expr::<i64>("count_posts_id"))
         .all()
         .on(&tx)
         .await

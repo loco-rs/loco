@@ -839,6 +839,11 @@ impl<'a> Generator<'a> {
         self.key.is_some() || !self.composite.is_empty()
     }
 
+    /// Whether the columns of `query_constraints` order the rows in place of the key (Rails `query_constraints_list`).
+    pub(crate) const fn constraints_order(&self) -> bool {
+        self.implicit.is_empty() && !self.constraints.is_empty()
+    }
+
     /// `Model::__static_sql`: written for a model with one key column, plain columns, no
     /// single-table inheritance, no soft delete, no `select_star` and no `query_constraints`; the others keep the
     /// trait's default and render every statement.

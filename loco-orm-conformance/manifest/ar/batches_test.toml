@@ -600,7 +600,7 @@ ruby = "test_in_batches_when_loaded_iterates_using_custom_column"
 class = "EachTest"
 kind = "def"
 status = "port"
-decision = "D130"
+decision = "D6267"
 tags = ["was:na(R01)"]
 
 [[test]]

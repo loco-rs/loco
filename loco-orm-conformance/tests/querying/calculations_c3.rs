@@ -188,8 +188,9 @@ async fn calculations__test_count_with_eager_loading_and_custom_order() {
 async fn calculations__test_count_with_eager_loading_and_custom_select_and_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // Rails ignores `select(:type)` and `order("comments.id")` when it counts an eager load: a
-    // typed `select` ends the eager load, so the query is the eager load itself.
+    // Rails drops `select(:type)` and `order("comments.id")` when it counts an eager load. Here a typed
+    // `select` says what the rows are and ends the eager load, so the count is asked of the eager load; a
+    // `select` in front of the count is left out.
     for occurrence in 0..2 {
         let (n, sql) = capture(
             Post::query()
@@ -359,19 +360,21 @@ async fn calculations__test_should_count_field_of_root_table_with_conflicting_gr
 async fn calculations__test_async_pluck_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `relation = Topic.order(:id).load`: the plucked ids come from the loaded rows, and the
-    // async pluck is a promise of the same ids.
+    // `relation = Topic.order(:id).load`: `pluck` reads the loaded rows, and `async_pluck` sends its own
+    // statement whether or not the relation is loaded (the recorded one of L915).
     let relation = Topic::query().order(Topic::id.asc());
     let loaded = relation.clone().load().on(&tx).await.unwrap();
-    let mut promise = relation
-        .select(Topic::id)
-        .load_async()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L915#0", &promise.is_async());
-    check("L915#1", &loaded.pluck(Topic::id));
-    check("L915#1", promise.get().await.unwrap());
+    let (plucked, none) = capture(async { loaded.pluck(Topic::id) }).await;
+    let (promised, sql) = capture(async {
+        let mut promise = relation.select(Topic::id).load_async().on(&tx).await?;
+        Ok::<_, loco_orm::Error>((promise.is_async(), promise.get().await.cloned()))
+    })
+    .await;
+    let (is_async, ids) = promised.unwrap();
+    check("L915#0", &(is_async && none.statements.is_empty()));
+    check("L915#1", &plucked);
+    check("L915#1", &ids.unwrap());
+    check_sql("L915#1", &sql);
 }
 
 #[tokio::test]
@@ -521,14 +524,11 @@ async fn calculations__test_ids_on_relation() {
 async fn calculations__test_ids_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `loaded_companies.ids` on a loaded relation is a read of the loaded rows (D178): the
-    // value is what Rails asserts inside `assert_queries_count(0)`. Rails sorts both sides, so
-    // the sorted ids are the asserted value.
-    let loaded = Company::query().all().on(&tx).await.unwrap();
-    check(
-        "L1112#0/0:assert_equal",
-        &sorted(loaded.iter().map(|c| c.id).collect()),
-    );
+    // `loaded_companies.ids` is a pluck of the key from the loaded rows. Rails sorts both sides.
+    let loaded = Company::query().load().on(&tx).await.unwrap();
+    let (ids, sql) = capture(async { loaded.pluck(Company::id) }).await;
+    check("L1112", &sql.statements.len());
+    check("L1112#0/0:assert_equal", &sorted(ids.unwrap()));
 }
 
 #[tokio::test]
@@ -537,14 +537,13 @@ async fn calculations__test_ids_on_loaded_relation_with_scope() {
     let tx = cx.tx().await;
     let scoped = [Id::<Company>::new(1), Id::new(2)];
     let loaded = Company::filter(Company::id.in_list(scoped))
-        .all()
+        .load()
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L1121#0/0:assert_equal",
-        &sorted(loaded.iter().map(|c| c.id).collect()),
-    );
+    let (ids, sql) = capture(async { loaded.pluck(Company::id) }).await;
+    check("L1121", &sql.statements.len());
+    check("L1121#0/0:assert_equal", &sorted(ids.unwrap()));
 }
 
 #[tokio::test]
@@ -707,18 +706,18 @@ async fn calculations__test_ids_on_loaded_relation_with_includes_and_table_scope
         .on(&tx)
         .await
         .unwrap();
-    // Reading the loaded rows' ids sends no statement (D178); the value is what Rails asserts.
     let loaded = Company::query()
         .eager_load(Company::contracts)
         .filter(Contract::id.eq(contract.id))
-        .all()
+        .load()
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L1196#0/0:assert_equal",
-        &loaded.iter().map(|c| c.id).collect::<Vec<_>>(),
-    );
+    // The rows carry their contracts, and `pluck` is for plain rows: the ids are read from the records.
+    let (ids, sql) =
+        capture(async { loaded.records().iter().map(|c| c.id).collect::<Vec<_>>() }).await;
+    check("L1196", &sql.statements.len());
+    check("L1196#0/0:assert_equal", &ids);
 }
 
 #[tokio::test]
@@ -848,7 +847,8 @@ fn counted_for(counts: &[(Option<Company>, i64)], company: &Company) -> Option<i
 async fn calculations__test_should_group_by_summed_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `group(:firm).sum`: the sums by foreign key, looked up by the firm's key.
+    // `group(:firm).sum`: `group_by_relation` answers counts only, so the sums are by foreign key and are
+    // looked up by the key of the firm; that the hash is keyed by records is left out.
     let c = Account::query()
         .group(Account::firm_id)
         .sum(Account::credit_limit)
@@ -1049,13 +1049,21 @@ async fn calculations__test_async_pluck_none_relation() {
 async fn calculations__test_ids_async_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `loaded_companies.ids` reads the loaded rows; `async_ids` is a promise of the same ids.
+    // `loaded_companies.ids` reads the loaded rows; `async_ids` sends its own statement whether or not the
+    // relation is loaded (the recorded one of L1128).
     let companies = Company::query().order(Company::id.asc());
     let loaded = companies.clone().load().on(&tx).await.unwrap();
-    let mut promise = companies.ids_async().on(&tx).await.unwrap();
-    check("L1128#0", &promise.is_async());
-    check("L1128#1", &loaded.pluck(Company::id));
-    check("L1128#1", promise.get().await.unwrap());
+    let (ids, none) = capture(async { loaded.pluck(Company::id) }).await;
+    let (promised, sql) = capture(async {
+        let mut promise = companies.ids_async().on(&tx).await?;
+        Ok::<_, loco_orm::Error>((promise.is_async(), promise.get().await.cloned()))
+    })
+    .await;
+    let (is_async, asked) = promised.unwrap();
+    check("L1128#0", &(is_async && none.statements.is_empty()));
+    check("L1128#1", &ids);
+    check("L1128#1", &asked.unwrap());
+    check_sql("L1128#1", &sql);
 }
 
 // `topics` read a second time as Rails' own join alias for `Topic.joins(:replies)`.
@@ -1104,6 +1112,7 @@ async fn calculations__test_pluck_with_qualified_name_on_loaded() {
     check("L1318", &pluck().await);
     let loaded = topics.clone().load().on(&tx).await.unwrap();
     check_held("L1322", &["assert_predicate"], loaded.loaded());
+    // Rails plucks a column of a joined table with a statement, loaded or not.
     check("L1323", &pluck().await);
 }
 

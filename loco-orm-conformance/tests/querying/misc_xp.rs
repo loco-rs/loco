@@ -45,31 +45,26 @@ async fn null_relation__test_null_relation_where_values_hash() {
 async fn base__test_quoting_arrays() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    // `topics(:first).replies`: the replies of topic 1.
-    let replies: Vec<i64> = Topic::filter(Topic::parent_id.eq(1))
-        .all()
-        .on(&tx)
-        .await
-        .unwrap()
-        .iter()
-        .map(|t| *t.id.get())
-        .collect();
-    let reply = || Topic::filter(Topic::type_.eq("Reply"));
+    use loco_orm_conformance::ar::assoc::t3::{Reply, Topic};
+    let first = Topic::find(Id::new(1)).on(&tx).await.unwrap();
+    let replies = first.related(Topic::replies).all().on(&tx).await.unwrap();
+    let ids: Vec<i64> = replies.iter().map(|t| *t.id.get()).collect();
     // `Reply.all.merge!(where: ["id IN (?)", ids])`
-    let found = reply()
-        .filter(condition("id IN (?)").bind_list(replies.clone()))
+    let found = Reply::query()
+        .filter(condition("id IN (?)").bind_list(ids))
         .all()
         .on(&tx)
         .await
         .unwrap();
-    check("L1256", &i64::try_from(found.len()).unwrap());
-    let none = reply()
+    check("L1256", &replies.len());
+    check("L1256#0", &found.len());
+    let none = Reply::query()
         .filter(condition("id IN (?)").bind_list(Vec::<i64>::new()))
         .all()
         .on(&tx)
         .await
         .unwrap();
-    check("L1259", &i64::try_from(none.len()).unwrap());
+    check("L1259", &none.len());
 }
 
 /// `Book` (`book.rb`): `belongs_to :author`.

@@ -13,9 +13,10 @@ use loco_orm_conformance::prelude::*;
 async fn relation__where__test_where_with_strong_parameters() {
     let cx = Cx::new(&["authors", "author_addresses"]).await;
     let tx = cx.tx().await;
+    let author = Author::find(Id::new(1)).on(&tx).await.unwrap();
     // `Author.where(params.permit!).first` with `name: author.name`
     let first = Author::query()
-        .filter(Author::name.eq("David"))
+        .filter(Author::name.eq(author.name.clone()))
         .order(Author::id)
         .first()
         .on(&tx)

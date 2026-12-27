@@ -1076,6 +1076,12 @@ impl<M: Keyed + Clone> LoadedBatches<'_, M> {
 }
 
 impl<T: Keyed> crate::query::Loaded<T> {
+    /// The key of every loaded row, in row order (Rails `ids` on a loaded relation); no statement.
+    #[must_use]
+    pub fn ids(&self) -> Vec<T::Key> {
+        self.records().iter().map(Keyed::key).collect()
+    }
+
     /// Slice the loaded rows into batches with no statement (Rails: `in_batches` on a loaded
     /// relation). `None` when the rows are not loaded.
     #[must_use]

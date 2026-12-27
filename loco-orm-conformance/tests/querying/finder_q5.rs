@@ -469,6 +469,7 @@ mod conditions {
             .on(&tx)
             .await
             .unwrap();
+        // `where(id: [p1, p2])` and `where(id: [p1, p2.id])`: a list holds keys, never records.
         let ids = || two.iter().map(|p| p.id).collect::<Vec<_>>();
         for line in ["L1501", "L1502"] {
             let found = Post::filter(Post::id.in_list(ids()))

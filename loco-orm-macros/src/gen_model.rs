@@ -525,9 +525,8 @@ impl Generator<'_> {
             let columns = self.composite.iter().map(|f| &f.column);
             quote!(const COMPOSITE_ORDER: &'static [&'static str] = &[#(#columns),*];)
         });
-        let ordered =
-            (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
-                .then(|| quote!(impl #p::Ordered for #model {}));
+        let ordered = (self.has_key() || !self.implicit.is_empty() || self.constraints_order())
+            .then(|| quote!(impl #p::Ordered for #model {}));
         let keyed = self.key.map(|key| {
             let key_ident = &key.ident;
             let key_ty = &key.ty;
@@ -1129,12 +1128,18 @@ impl Generator<'_> {
             Ok(cols) => cols,
             Err(e) => return e.to_compile_error(),
         };
+        // `query_constraints` order the rows in place of the key, as in Rails.
+        let implicit_names = if self.constraints_order() {
+            self.constraints.iter().map(|f| f.column.clone()).collect()
+        } else {
+            implicit_names
+        };
         let implicit_order = (!implicit_names.is_empty()).then(
             || quote!(const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];),
         );
         let switches: Tokens = [
             (
-                self.implicit_only,
+                self.implicit_only || self.constraints_order(),
                 quote!(
                     const IMPLICIT_ORDER_ONLY: bool = true;
                 ),

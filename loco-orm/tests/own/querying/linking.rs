@@ -29,6 +29,13 @@ pub struct Tagging {
     pub tag_id: Id<Tag>,
 }
 
+/// Rows without a key, addressed by the post.
+#[model(table_name = "lk_taggings", primary_key = none, query_constraints = (post_id, tag_id))]
+pub struct Mark {
+    pub post_id: Id<Post>,
+    pub tag_id: Id<Tag>,
+}
+
 async fn blog(name: &str) -> Vec<Db> {
     let mut out = Vec::new();
     for options in targets(name).await {
@@ -85,5 +92,28 @@ async fn an_unsaved_record_reads_the_later_of_two_values() {
             .set(Post::author_id, Id::new(2));
         let author = post.related(Post::author).first().on(db).await.unwrap();
         assert_eq!(author.map(|a| a.id), Some(Id::new(2)));
+    }
+}
+
+/// Rails `relation.load.sole` and `.ids`; and `last` of a model that only names `query_constraints`.
+#[tokio::test]
+async fn loaded_rows_and_rows_without_a_key() {
+    for db in blog("own_lk_loaded").await {
+        let db = &db;
+        let tags = Tag::query().order(Tag::id).load().on(db).await.unwrap();
+        assert_eq!(tags.ids(), [Id::new(1), Id::new(2), Id::new(3)]);
+        assert!(matches!(tags.sole(), Err(Error::MultipleRows { .. })));
+        let none = Tagging::query().load().on(db).await.unwrap();
+        assert!(matches!(none.sole(), Err(Error::NotFound { .. })));
+        let post = Post::query().load().on(db).await.unwrap();
+        assert_eq!(post.sole().unwrap().id, Id::new(1));
+
+        let tags = [tags.records()[1].clone(), tags.records()[0].clone()];
+        let proxy = post.sole().unwrap().assoc(Post::tags);
+        proxy.push_all(&tags).on(db).await.unwrap();
+        let last = Mark::query().last().on(db).await.unwrap().unwrap();
+        assert_eq!(last.tag_id, Id::new(2));
+        let first = Mark::query().first().on(db).await.unwrap().unwrap();
+        assert_eq!(first.tag_id, Id::new(1));
     }
 }

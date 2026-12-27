@@ -4,6 +4,8 @@
 //! dialect; `pluck(Arel.sql("DISTINCT name"))` is a select of `sql::raw_expr`.
 
 use loco_orm::sql::{count, raw_expr, sum};
+/// `accounts` without the long column, whose name differs between the databases.
+use loco_orm_conformance::ar::Account as ShortAccount;
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{Account, Company};
 use loco_orm_conformance::oracle::unchecked;
@@ -34,9 +36,14 @@ async fn calculations__test_should_count_with_group_by_qualified_name_on_loaded(
         "a query holds no rows, so it is never loaded",
     );
     check("L62", &counts().await.map(grouped::map));
-    // `accounts.load` reads one row per group; `accounts.count` is a read of its own either way.
-    let loaded = accounts().select(Account::id).all().on(&tx).await.unwrap();
-    check_held("L66", &["assert_predicate"], loaded.len() == 6);
+    // `accounts.load` reads one row per group. A grouped query is not read as records, so the ungrouped rows are
+    // loaded (`id` is the key, a group each); `accounts.count` is a read of its own either way.
+    let loaded = ShortAccount::query().load().on(&tx).await.unwrap();
+    check_held(
+        "L66",
+        &["assert_predicate"],
+        loaded.loaded() && loaded.size() == 6,
+    );
     check("L67", &counts().await.map(grouped::map));
 }
 
@@ -134,7 +141,8 @@ async fn calculations__test_pluck_loaded_relation_sql_fragment() {
         .on(&tx)
         .await
         .unwrap();
-    // A SQL fragment cannot be read from the loaded rows: one statement.
+    // Rails sends a statement for a fragment, loaded or not; here the loaded rows are asked for columns only, so
+    // the fragment is asked of the query.
     let (names, sql) = capture(distinct_names!().all().on(&tx)).await;
     let names = names.unwrap();
     let want = ["37signals", "Apex", "Ex Nihilo"];
@@ -153,6 +161,8 @@ async fn calculations__test_pick_loaded_relation_sql_fragment() {
         .on(&tx)
         .await
         .unwrap();
+    // Rails sends a statement for a fragment, loaded or not; here the loaded rows are asked for columns only, so
+    // the fragment is asked of the query.
     let (name, sql) = capture(distinct_names!().first().on(&tx)).await;
     let held = name.unwrap().flatten().as_deref() == Some("37signals");
     check("L1463", &counted(&sql, held));

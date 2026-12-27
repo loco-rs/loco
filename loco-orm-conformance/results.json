@@ -1,10 +1,10 @@
 {
- "rows": 9965,
+ "rows": 9969,
  "sqlite": {
   "counts": {
-   "passed": 8966,
-   "rails_skipped": 975,
-   "gap": 24,
+   "passed": 8962,
+   "rails_skipped": 977,
+   "gap": 30,
    "pg18": 0,
    "failed": 0,
    "missing": 0
@@ -50,25 +50,37 @@
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled",
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled"
    ],
+   "keyless-callbacks": [
+    "transactions__test_transaction_rollback_with_primarykeyless_tables"
+   ],
    "private-field-constant": [
     "am__attribute_methods__test_should_not_interfere_with_respond_to_if_the_attribute_has_a_private_protected_method"
    ],
+   "reload-forgets-preloads": [
+    "strict_loading__test_strict_loading_has_one_reload",
+    "strict_loading__test_strict_loading_with_has_many_singular_association_and_reload"
+   ],
    "rows-to-xml": [
     "relations__test_to_xml"
+   ],
+   "scope-includes-reference": [
+    "associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes"
    ],
    "sqlite-real-decimal-readback": [
     "migration__test_add_table_with_decimals"
    ],
    "touch-reads-the-record": [
+    "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent",
+    "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_removed_parent",
     "associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
    ]
   }
  },
  "postgres": {
   "counts": {
-   "passed": 9693,
+   "passed": 9691,
    "rails_skipped": 239,
-   "gap": 26,
+   "gap": 32,
    "pg18": 7,
    "failed": 0,
    "missing": 0
@@ -107,6 +119,9 @@
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled",
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled"
    ],
+   "keyless-callbacks": [
+    "transactions__test_transaction_rollback_with_primarykeyless_tables"
+   ],
    "private-field-constant": [
     "am__attribute_methods__test_should_not_interfere_with_respond_to_if_the_attribute_has_a_private_protected_method"
    ],
@@ -117,13 +132,22 @@
     "adapters__postgresql__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters",
     "adapters__postgresql__bind_parameter__test_where_with_rational_for_string_column_using_bind_parameters"
    ],
+   "reload-forgets-preloads": [
+    "strict_loading__test_strict_loading_has_one_reload",
+    "strict_loading__test_strict_loading_with_has_many_singular_association_and_reload"
+   ],
    "rows-to-xml": [
     "relations__test_to_xml"
+   ],
+   "scope-includes-reference": [
+    "associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes"
    ],
    "statement-name-in-event": [
     "adapters__postgresql__connection__test_statement_key_is_logged"
    ],
    "touch-reads-the-record": [
+    "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent",
+    "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_removed_parent",
     "associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
    ]
   }

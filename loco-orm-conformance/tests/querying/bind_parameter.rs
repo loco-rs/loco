@@ -41,8 +41,8 @@ fn listen(cx: &Cx) -> Seen {
 )]
 async fn bind_parameter__test_binds_are_logged() {
     // `exec_query("select * from topics where id = ?", "SQL", [QueryAttribute("id", 1)])`, then
-    // `assert_equal binds, message[:binds]`: the oracle keeps each bind as `[name, value]`; the
-    // event's binds are the typed values, in order, and the bind's name is the column it feeds.
+    // `assert_equal binds, message[:binds]`: the oracle keeps each bind as `[name, value]`. A bind of raw SQL
+    // has no name here, so the event holds the typed values only: "id" is the test's own.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let seen = listen(&cx);
@@ -263,9 +263,7 @@ async fn bind_parameter__test_statement_cache_with_find_by() {
     let (missing, reply_sql) =
         capture(MiSillyReply::find_by(MiSillyReply::id.eq(Id::new(2))).on(&tx)).await;
     // `find_by!`: the record, or `RecordNotFound`.
-    let missing =
-        missing.and_then(|row| row.ok_or_else(|| loco_orm::Error::not_found("SillyReply")));
-    check_err("L80", &missing);
+    check_err("L80", &missing.required());
 
     check_held(
         "L83",

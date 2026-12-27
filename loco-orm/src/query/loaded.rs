@@ -210,6 +210,21 @@ impl<M: crate::model::Writable + crate::model::Keyed, S> Query<M, S, ()> {
 /// Reads of a loaded relation by column (Rails `loaded.pluck(:name)` / `pick`): the rows are
 /// in hand, so no statement is sent. An aliased attribute is a second const of the column.
 impl<M: Model> Loaded<M> {
+    /// The one loaded row (Rails `sole` on a loaded relation); no statement.
+    ///
+    /// # Errors
+    /// `NotFound` for no rows, `MultipleRows` for more than one.
+    pub fn sole(&self) -> crate::error::Result<&M> {
+        match self.records() {
+            [one] => Ok(one),
+            [] => Err(crate::error::Error::not_found(M::NAME)),
+            _ => Err(crate::error::Error::MultipleRows {
+                model: M::NAME,
+                query: crate::error::Asked::default(),
+            }),
+        }
+    }
+
     /// The value of `column` in every loaded row, in row order (Rails `pluck` on a loaded
     /// relation reads the records, not the table).
     ///

@@ -1,7 +1,7 @@
 //! Unit XC (sprint): `where(posts: {})`, `from` with another table's name.
 
 use loco_orm::raw;
-use loco_orm_conformance::ar::assoc::f1::Edge;
+use loco_orm_conformance::ar::assoc::f1::{Edge, Vertex};
 use loco_orm_conformance::ar::assoc::{Company, Post};
 use loco_orm_conformance::ar::Account;
 use loco_orm_conformance::prelude::*;
@@ -22,7 +22,8 @@ fn check_holds(key: &str, held: bool) {
     );
 }
 
-/// `where(posts: {})`: an empty nested hash is `1=0` (Rails writes `WHERE (1=0)`), so nothing matches.
+/// `where(posts: {})`: an empty nested hash is `1=0` (Rails writes `WHERE (1=0)`), so nothing matches. Conditions
+/// are not nested under a table here; an empty list of them is the nearest.
 #[tokio::test]
 async fn relation__where__test_where_with_table_name_and_empty_hash() {
     let cx = Cx::new(&["posts"]).await;
@@ -36,7 +37,12 @@ async fn relation__where__test_where_with_table_name_and_empty_hash() {
 async fn relation__where__test_where_with_empty_hash_and_no_foreign_key() {
     let cx = Cx::new(&["edges"]).await;
     let tx = cx.tx().await;
-    let n = Edge::filter(Cond::<Edge>::any_of([])).count().on(&tx).await;
+    // The association names no records: no key of a sink.
+    let none: [Id<Vertex>; 0] = [];
+    let n = Edge::filter(Edge::sink_id.in_list(none))
+        .count()
+        .on(&tx)
+        .await;
     check("L393", &n);
 }
 
@@ -69,6 +75,7 @@ async fn associations__has_many_associations__test_find_should_append_to_associa
 /// the reorder replaces the association's order, and the statement is valid SQL.
 #[tokio::test]
 async fn associations__has_many_associations__test_should_generate_valid_sql() {
+    use loco_orm_conformance::ar::assoc::k1::Post as SortedPost;
     use loco_orm_conformance::ar::assoc::xc::XcAuthor;
     let cx = Cx::new(&[
         "authors",
@@ -86,8 +93,9 @@ async fn associations__has_many_associations__test_should_generate_valid_sql() {
     let last = david
         .related(XcAuthor::posts_with_comments_sorted_by_comment_id)
         .filter(raw::condition("comments.id > 0"))
-        .reorder(loco_orm::sql::raw_expr::<i64>(
-            "posts.legacy_comments_count DESC, posts.tags_count DESC",
+        .reorder((
+            SortedPost::legacy_comments_count.desc(),
+            SortedPost::tags_count.desc(),
         ))
         .last()
         .on(&tx)

@@ -1,6 +1,7 @@
 //! `calculations_test.rb`.
 
 use loco_orm::raw;
+use loco_orm_conformance::ar::assoc::q3::AliasedTopic;
 use loco_orm_conformance::ar::{assoc, Account, Minivan};
 use loco_orm_conformance::models::{Book, Company, NumericData, Post, Topic};
 use loco_orm_conformance::oracle::unchecked;
@@ -946,20 +947,20 @@ async fn calculations__test_pick_one() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `heading` is an alias of `title`.
-    let first = Topic::query()
-        .order(Topic::id)
-        .pick(Topic::title)
+    let first = AliasedTopic::query()
+        .order(AliasedTopic::id)
+        .pick(AliasedTopic::heading)
         .on(&tx)
         .await;
     check("L1420", &first);
     // `where(id: 9999999999999999999)` (the second `assert_nil`): the literal does not fit an `i64` id,
     // which is a compile error.
-    let (none, sql) = capture(Topic::none().pick(Topic::title).on(&tx)).await;
+    let (none, sql) = capture(AliasedTopic::none().pick(AliasedTopic::heading).on(&tx)).await;
     check("L1421", &sql.statements.len());
     check("L1421#0/0:assert_nil", &none);
-    let promise = Topic::query()
-        .order(Topic::id)
-        .select(Topic::title)
+    let promise = AliasedTopic::query()
+        .order(AliasedTopic::id)
+        .select(AliasedTopic::heading)
         .first_async()
         .on(&tx);
     check_async("L1426", promise.await).await;
@@ -1041,11 +1042,7 @@ async fn calculations__test_pick_delegate_to_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Minivan.pick` is `Minivan.all.pick`: the query is the relation.
-    let pick = Minivan::query()
-        .select(Minivan::color)
-        .first()
-        .on(&tx)
-        .await;
+    let pick = Minivan::query().pick(Minivan::color).on(&tx).await;
     check("L1441", &pick);
 }
 
@@ -1593,33 +1590,27 @@ async fn calculations__test_should_calculate_grouped_by_function_with_table_alia
     check("L598", &get(Some("FIRM")));
 }
 
-/// `Model.from("table")` over the model's own table: the typed form is `from_query` over a
-/// query of the same model (D181), so the calculation reads through a derived table named
-/// as the model's table. The plain calculation is the Rails expectation; the `from` one is
-/// checked against it at the oracle's assertion line.
+/// `Model.from("table")` over the model's own table. The plain calculation is the Rails expectation; the `from`
+/// one is checked against it at the oracle's assertion line.
 #[tokio::test]
 async fn calculations__test_count_with_from_option() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let derived = Company::query()
-        .from_query(Company::query())
+    let counted = Company::query().from_raw("companies").count().on(&tx).await;
+    check("L804", &counted);
+    let counted = Account::filter(Account::credit_limit.eq(50))
+        .from_raw("accounts")
         .count()
         .on(&tx)
         .await;
-    check("L804", &derived);
-    let derived = Account::filter(Account::credit_limit.eq(50))
-        .from_query(Account::query())
-        .count()
-        .on(&tx)
-        .await;
-    check("L805", &derived);
-    let derived = Company::filter(Company::type_.eq("Firm"))
-        .from_query(Company::query())
+    check("L805", &counted);
+    let counted = Company::filter(Company::type_.eq("Firm"))
+        .from_raw("companies")
         .select(count_of(Company::type_))
         .one()
         .on(&tx)
         .await;
-    check("L807", &derived);
+    check("L807", &counted);
 }
 
 #[tokio::test]
@@ -1627,14 +1618,14 @@ async fn calculations__test_sum_with_from_option() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let all = Account::query()
-        .from_query(Account::query())
+        .from_raw("accounts")
         .select(sum(Account::credit_limit))
         .one()
         .on(&tx)
         .await;
     check("L812", &all);
     let some = Account::filter(Account::credit_limit.gt(50))
-        .from_query(Account::query())
+        .from_raw("accounts")
         .select(sum(Account::credit_limit))
         .one()
         .on(&tx)
@@ -1647,14 +1638,14 @@ async fn calculations__test_average_with_from_option() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let all = Account::query()
-        .from_query(Account::query())
+        .from_raw("accounts")
         .select(avg(Account::credit_limit))
         .one()
         .on(&tx)
         .await;
     check("L818", &all);
     let some = Account::filter(Account::credit_limit.gt(50))
-        .from_query(Account::query())
+        .from_raw("accounts")
         .select(avg(Account::credit_limit))
         .one()
         .on(&tx)
@@ -1667,14 +1658,14 @@ async fn calculations__test_minimum_with_from_option() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let all = Account::query()
-        .from_query(Account::query())
+        .from_raw("accounts")
         .select(min(Account::credit_limit))
         .one()
         .on(&tx)
         .await;
     check("L824", &all);
     let some = Account::filter(Account::credit_limit.gt(50))
-        .from_query(Account::query())
+        .from_raw("accounts")
         .select(min(Account::credit_limit))
         .one()
         .on(&tx)
@@ -1687,14 +1678,14 @@ async fn calculations__test_maximum_with_from_option() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let all = Account::query()
-        .from_query(Account::query())
+        .from_raw("accounts")
         .select(max(Account::credit_limit))
         .one()
         .on(&tx)
         .await;
     check("L830", &all);
     let some = Account::filter(Account::credit_limit.gt(50))
-        .from_query(Account::query())
+        .from_raw("accounts")
         .select(max(Account::credit_limit))
         .one()
         .on(&tx)

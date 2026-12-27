@@ -87,8 +87,10 @@ async fn relation__test_relation_with_annotation_filters_sql_comment_delimiters(
 async fn relation__test_relation_with_annotation_includes_comment_in_count_query() {
     let cx = Cx::new(FIXTURES_POSTS).await;
     let tx = cx.tx().await;
+    let all_count = Post::query().all().on(&tx).await.unwrap().len();
     let (count, sql) = capture(Post::query().annotate("foo").count().on(&tx)).await;
     queries_match("L372", 3, &sql, r"/\* foo \*/");
+    check("L372/0:assert_equal", &all_count);
     check(
         "L372/0:assert_equal",
         &count.unwrap_or_else(|e| panic!("count: {e}")),
@@ -99,6 +101,7 @@ async fn relation__test_relation_with_annotation_includes_comment_in_count_query
 async fn relation__test_relation_with_annotation_includes_comment_in_update_all_query() {
     let cx = Cx::new(FIXTURES_POSTS).await;
     let tx = cx.tx().await;
+    let all_count = Post::query().all().on(&tx).await.unwrap().len();
     let (updated, sql) = capture(
         Post::query()
             .all_rows()
@@ -110,6 +113,7 @@ async fn relation__test_relation_with_annotation_includes_comment_in_update_all_
     )
     .await;
     queries_match("L380", 3, &sql, r"/\* foo \*/");
+    check("L380/0:assert_equal", &all_count);
     check(
         "L380/0:assert_equal",
         &updated.unwrap_or_else(|e| panic!("update_all: {e}")),
@@ -120,6 +124,7 @@ async fn relation__test_relation_with_annotation_includes_comment_in_update_all_
 async fn relation__test_relation_with_annotation_includes_comment_in_delete_all_query() {
     let cx = Cx::new(FIXTURES_POSTS).await;
     let tx = cx.tx().await;
+    let all_count = Post::query().all().on(&tx).await.unwrap().len();
     let (deleted, sql) = capture(
         Post::query()
             .all_rows()
@@ -129,6 +134,7 @@ async fn relation__test_relation_with_annotation_includes_comment_in_delete_all_
     )
     .await;
     queries_match("L388", 3, &sql, r"/\* foo \*/");
+    check("L388/0:assert_equal", &all_count);
     check(
         "L388/0:assert_equal",
         &deleted.unwrap_or_else(|e| panic!("delete_all: {e}")),

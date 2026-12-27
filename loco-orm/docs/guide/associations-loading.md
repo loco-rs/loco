@@ -3119,7 +3119,7 @@ forces range batches (`key > a AND key <= b`) on a constrained query, or `false`
 one; `touch_all` is one `UPDATE` of the timestamp columns per batch, answering the rows written. `Loaded::in_batches` is the
 same walk over rows already in memory (`LoadedBatches`): no executor is taken, so no statement can be sent.
 
-**Loaded rows.** `Loaded::into_records` consumes the handle and answers its rows; `one_of`, `many_of` and `none_of` are
+**Loaded rows.** `Loaded::into_records` consumes the handle and answers its rows; `sole` answers the one row or the error of a query, `ids` the keys, `pluck` and `pick` a column; `one_of`, `many_of` and `none_of` are
 Rails' `one? { }`, `many? { }` and `none? { }`. `Loading::is_background` says whether a query runs in the background
 rather than on first read, and `Query::exists_async` starts asking whether any row matches (`async_exists?`).
 

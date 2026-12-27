@@ -2,6 +2,7 @@
 //! eager-load rows, and the raw-connection reads of the remainder.
 
 use loco_orm::raw;
+use loco_orm::ReadAsAttribute as _;
 use loco_orm_conformance::ar::assoc::ea::AuthorAddressesAuthors;
 use loco_orm_conformance::ar::assoc::en::EnCompany;
 use loco_orm_conformance::ar::assoc::i2::{Car, Tire};
@@ -424,7 +425,8 @@ async fn finder__test_with_limiting_with_custom_select() {
     let cx = Cx::new(J1_POSTS).await;
     let tx = cx.tx().await;
     // `includes: :author`, `select: 'posts.*, authors.id as "author_id"'`, a limit and an order: the
-    // posts with their authors from one statement, each with the author's key beside it.
+    // posts with their authors from one statement. The selected value is beside each post, not in the place of
+    // its own `author_id`.
     let rows = j1::Post::query()
         .eager_load(j1::Post::author)
         .order(j1::Post::id.asc())
@@ -530,8 +532,9 @@ async fn finder__test_find_some_message_with_custom_primary_key() {
 
 #[tokio::test]
 async fn finder__test_custom_select_takes_precedence_over_original_value() {
-    // `Post.select("UPPER(title) AS title")`, also under `preload(:comments)` and
-    // `eager_load(:comments)`: a typed projection reads the computed value in each case.
+    // `Post.select("UPPER(title) AS title")`: the record's `title` is the computed value. A record that is read
+    // in part carries no associations, so under `preload(:comments)` and `eager_load(:comments)` the
+    // value is a projection of its own, not the `title` of a post.
     let cx = Cx::new(J1_POSTS).await;
     let tx = cx.tx().await;
     let posts = || {
@@ -539,7 +542,15 @@ async fn finder__test_custom_select_takes_precedence_over_original_value() {
             .select(upper(j1::Post::title))
             .order(j1::Post::id.asc())
     };
-    check("L1888", &posts().first().on(&tx).await.unwrap());
+    let first = j1::Post::query()
+        .select_partial(upper(j1::Post::title).read_as(j1::Post::title))
+        .order(j1::Post::id.asc())
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1888", &first.get(j1::Post::title));
     check(
         "L1889",
         &posts()

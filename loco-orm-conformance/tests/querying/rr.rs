@@ -11,13 +11,16 @@ use loco_orm_conformance::prelude::*;
 
 /// `EnsureRoundTripTypeCasting`: `cast` turns "value from user" into "cast value", `serialize`
 /// writes "type cast for database", `deserialize` reads it back as "type cast from database"; any
-/// other value raises (a panic here).
+/// other value raises (a panic here, an error in `load`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoundTripValue(pub String);
 
 impl RoundTripValue {
-    fn cast(_value: &str) -> Self {
-        Self("cast value".to_owned())
+    fn cast(value: &str) -> Self {
+        match value {
+            "value from user" => Self("cast value".to_owned()),
+            other => panic!("cast of {other:?}"),
+        }
     }
 }
 
@@ -28,11 +31,19 @@ impl Codec for RoundTrip {
     // `attribute :body, EnsureRoundTripTypeCasting.new` is a plain attribute type, not `serialize`:
     // a value equal to `load(nil)` is not written as NULL.
     const NULL_FOR_DEFAULT: bool = false;
-    fn dump(_value: &RoundTripValue) -> Option<String> {
-        Some("type cast for database".to_owned())
+    fn dump(value: &RoundTripValue) -> Option<String> {
+        match value.0.as_str() {
+            "cast value" => Some("type cast for database".to_owned()),
+            other => panic!("serialize of {other:?}"),
+        }
     }
-    fn load(_text: Option<&str>) -> Result<RoundTripValue, String> {
-        Ok(RoundTripValue("type cast from database".to_owned()))
+    fn load(text: Option<&str>) -> Result<RoundTripValue, String> {
+        match text {
+            Some("type cast for database") => {
+                Ok(RoundTripValue("type cast from database".to_owned()))
+            }
+            other => Err(format!("deserialize of {other:?}")),
+        }
     }
 }
 
@@ -137,7 +148,8 @@ async fn relation__test_update_all_goes_through_normal_type_casting() {
     let tx = cx.tx().await;
     // `UpdateAllTestModel.update_all(body: "value from user", type: nil)`, then
     // `UpdateAllTestModel.first.body`: the value goes through `cast` ("cast value"), `serialize`
-    // ("type cast for database") on the way in and `deserialize` on the way out.
+    // ("type cast for database") on the way in and `deserialize` on the way out. An assignment is typed, so the
+    // test makes the cast that Rails' `update_all` makes.
     UpdateAllTestModel::query()
         .all_rows()
         .change()

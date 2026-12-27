@@ -4,6 +4,8 @@ use loco_orm::raw::condition;
 use loco_orm_conformance::ar::assoc;
 use loco_orm_conformance::ar::assoc::q3::AliasedTopic;
 use loco_orm_conformance::ar::assoc::t3::Topic as ST;
+use loco_orm_conformance::ar::hm::HmTopic;
+use loco_orm_conformance::ar::js::RepliesTopics;
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
@@ -381,11 +383,10 @@ async fn finder__test_skip_query_cache_for_exists_with_a_limited_eager_load() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    // `eager_load(:replies).limit(1)` joins the children and limits the parents: an outer join. `replies` is
-    // a join of the table with itself, which needs an alias; `posts` / `comments` is the same shape.
+    // `eager_load(:replies).limit(1)` joins the table with itself.
     let eager = || {
-        assoc::q2::Post::query()
-            .eager_load(assoc::q2::Post::comments)
+        HmTopic::query()
+            .eager_load_as::<RepliesTopics, _, _>(HmTopic::replies)
             .limit(1)
     };
     let (_, sql) = Box::pin(capture(async {

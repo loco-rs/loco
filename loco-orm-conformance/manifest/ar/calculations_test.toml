@@ -40,7 +40,7 @@ ruby = "test_should_count_with_group_by_qualified_name_on_loaded"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D3504"
+decision = "D6267"
 tags = ["d3504:was:na(R03)", "t1e:was:port"]
 
 [[test]]
@@ -1308,7 +1308,7 @@ ruby = "test_async_pluck_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D6267"
 tags = ["was:na(R13)", "t1f:was:deferred(async-load)"]
 
 [[test]]
@@ -1482,6 +1482,7 @@ ruby = "test_pluck_with_selection_clause"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
+decision = "D6269"
 tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
@@ -1558,7 +1559,7 @@ ruby = "test_ids_for_a_composite_primary_key_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D6267"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1587,7 +1588,7 @@ ruby = "test_ids_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D6267"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1598,7 +1599,7 @@ ruby = "test_ids_on_loaded_relation_with_scope"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D6267"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1609,7 +1610,7 @@ ruby = "test_ids_async_on_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D235"
+decision = "D6267"
 tags = ["was:na(R13)", "dt:was:deferred(async-load)"]
 
 [[test]]
@@ -1703,7 +1704,7 @@ ruby = "test_ids_on_loaded_relation_with_includes_and_table_scope"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D6267"
 tags = ["was:na(R01)", "t1e:was:port", "t1f:was:deferred(eager-load-join)"]
 
 [[test]]
@@ -1836,6 +1837,7 @@ ruby = "test_pluck_with_multiple_columns_and_selection_clause"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
+decision = "D6269"
 tags = ["d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
@@ -1846,6 +1848,7 @@ ruby = "test_pluck_with_line_endings"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
+decision = "D6269"
 tags = ["d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
@@ -1883,7 +1886,7 @@ ruby = "test_pluck_with_qualified_name_on_loaded"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D846"
+decision = "D6267"
 tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
@@ -1905,6 +1908,7 @@ ruby = "test_pluck_functions_with_alias"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
+decision = "D6269"
 tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
@@ -1954,7 +1958,7 @@ ruby = "test_pluck_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D6267"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1965,7 +1969,7 @@ ruby = "test_pluck_loaded_relation_multiple_columns"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D6267"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1976,7 +1980,7 @@ ruby = "test_pluck_loaded_relation_sql_fragment"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D3504"
+decision = "D6267"
 tags = ["d3504:was:na(R03)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -2024,7 +2028,7 @@ ruby = "test_pick_loaded_relation"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D6267"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -2035,7 +2039,7 @@ ruby = "test_pick_loaded_relation_multiple_columns"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D6267"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -2046,7 +2050,7 @@ ruby = "test_pick_loaded_relation_sql_fragment"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D3504"
+decision = "D6267"
 tags = ["d3504:was:na(R03)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -2195,6 +2199,7 @@ ruby = "test_select_avg_with_group_by_as_virtual_attribute_with_ar"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
+decision = "D6269"
 tags = ["t1e:was:port", "t1f:was:deferred(virtual-attributes)"]
 
 [[test]]
@@ -2215,6 +2220,7 @@ ruby = "test_select_avg_with_joins_and_group_by_as_virtual_attribute_with_ar"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
+decision = "D6269"
 tags = ["t1e:was:port", "t1f:was:deferred(virtual-attributes)"]
 
 [[test]]

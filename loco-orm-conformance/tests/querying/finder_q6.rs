@@ -763,7 +763,8 @@ async fn finder__test_find_by_association_subquery() {
             .filter(Company::id.eq(first_firm.id))
             .select(Company::id)
     };
-    // `firm.account`, and `Account.find_by(firm: Firm.where(id: firm))`.
+    // `firm.account`, and `Account.find_by(firm: Firm.where(id: firm))`: an association takes a record, not a
+    // query, so the subquery is given to its key as below.
     let own = first_firm
         .related(Company::account)
         .take()
@@ -855,13 +856,13 @@ async fn finder__test_sole_record_exceeded_record_accessor() {
 
 #[tokio::test]
 async fn finder__test_sole_on_loaded_relation() {
-    // `Topic.where("title = 'The First Topic'").load`, then `topics(:first)`: the block's two
-    // statements; `relation.sole` runs on the loaded rows and cannot send one (D178).
+    // `Topic.where("title = 'The First Topic'").load`, then `topics(:first)`: the two statements before the
+    // block.
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let (rows, sql) = Box::pin(capture(async {
         let loaded = Topic::filter(Topic::title.eq("The First Topic"))
-            .all()
+            .load()
             .on(&tx)
             .await?;
         let first = Topic::find(Id::<Topic>::new(fixtures::topics::FIRST))
@@ -871,15 +872,9 @@ async fn finder__test_sole_on_loaded_relation() {
     }))
     .await;
     let (relation, expected) = rows.unwrap();
-    let sole = match relation.as_slice() {
-        [one] => Some(one),
-        _ => None,
-    };
-    check_held(
-        "L847/0:assert_equal",
-        &["assert_equal"],
-        sole == Some(&expected),
-    );
+    let (sole, none) = capture(async { relation.sole().unwrap() }).await;
+    check("L847", &none.statements.len());
+    check_held("L847/0:assert_equal", &["assert_equal"], *sole == expected);
     check_sql("L847", &sql);
 }
 

@@ -582,7 +582,7 @@ class = "FinderTest"
 kind = "def"
 status = "port"
 dialects = ["sqlite"]
-decision = "D3510"
+decision = "D6267"
 tags = ["t1e:was:port", "d3510:was:na(R03)"]
 
 [[test]]
@@ -895,6 +895,7 @@ ruby = "test_find_by_association_subquery"
 class = "FinderTest"
 kind = "def"
 status = "port"
+decision = "D6270"
 
 [[test]]
 id = "finder__test_find_by_and_where_consistency_with_active_record_instance"
@@ -995,7 +996,7 @@ ruby = "test_sole_on_loaded_relation"
 class = "FinderTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D6267"
 tags = ["was:na(R01)"]
 
 [[test]]
@@ -1775,6 +1776,7 @@ ruby = "test_hash_condition_find_with_array"
 class = "FinderTest"
 kind = "def"
 status = "port"
+decision = "D6270"
 
 [[test]]
 id = "finder__test_hash_condition_find_with_nil"
@@ -2264,6 +2266,7 @@ ruby = "test_find_by_records"
 class = "FinderTest"
 kind = "def"
 status = "port"
+decision = "D6270"
 tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
@@ -2339,6 +2342,7 @@ ruby = "test_with_limiting_with_custom_select"
 class = "FinderTest"
 kind = "def"
 status = "port"
+decision = "D6269"
 tags = ["t1e:was:port", "t1f:was:deferred(eager-load-join)"]
 
 [[test]]
@@ -2349,6 +2353,7 @@ ruby = "test_custom_select_takes_precedence_over_original_value"
 class = "FinderTest"
 kind = "def"
 status = "port"
+decision = "D6269"
 tags = ["t1e:was:port", "t1f:was:deferred(virtual-attributes)"]
 
 [[test]]

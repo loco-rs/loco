@@ -2213,8 +2213,8 @@ impl Error {
 }
 
 /// A model whose unordered `first`, `last`, `first_n`, `last_n`, `nth` and `nth_last` have an
-/// order to fall back on: a key (single or composite) or an `implicit_order_column`. A model with
-/// neither (`primary_key = none`, a view without `#[primary_key]`) is not `Ordered`: Rails raises
+/// order to fall back on: a key (single or composite), an `implicit_order_column`, or `query_constraints`. A model with
+/// none of them (`primary_key = none`, a view without `#[primary_key]`) is not `Ordered`: Rails raises
 /// `MissingRequiredOrderError` on `Edge.all.first`, here the call does not compile. Such a
 /// model is read with `Query::first_in_order` / `last_in_order`, which take the order.
 /// Implemented by `#[model]`.

@@ -6,6 +6,7 @@
 
 use loco_orm::migrate::{Direction, Migrations, Migrator, Schema};
 use loco_orm::raw;
+use loco_orm::sql::raw_expr;
 use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 use loco_orm::{ConnectOptions, QueryCacheSetting};
 use loco_orm_conformance::ar::assoc::q2;
@@ -178,90 +179,78 @@ async fn query_cache__test_exists_queries_with_cache() {
     check("L417", &queries(&sql));
 }
 
+/// `Post.lease_connection.<method>(Post.all)` twice through the cache: the two results and the statements sent.
+async fn post_all_twice(cx: &Cx, tx: &Transaction<'_>) -> ([raw::ResultSet; 2], Sql) {
+    let cache = Cached::new(tx);
+    let text = Post::query().to_sql_inline(cx.db().dialect()).unwrap();
+    let select = || raw::select_all(&text).run().on(&cache);
+    let (results, sql) = Box::pin(capture(async {
+        let first = select().await?;
+        Ok::<_, loco_orm::Error>([first, select().await?])
+    }))
+    .await;
+    (results.unwrap(), sql)
+}
+
+/// The statements sent, when both results say the same and it is something.
+fn sent_for<T: PartialEq>(
+    sql: &Sql,
+    results: &[raw::ResultSet; 2],
+    of: impl Fn(&raw::ResultSet) -> Option<T>,
+) -> Option<usize> {
+    let [first, second] = results.each_ref().map(of);
+    (first.is_some() && first == second).then(|| queries(sql))
+}
+
 #[tokio::test]
 async fn query_cache__test_select_all_with_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let cache = Cached::new(&tx);
-    // `select_all(Post.all)`: the typed read of the whole relation.
-    let (_, sql) = Box::pin(capture(async {
-        let _ = Post::query().all().on(&cache).await;
-        Post::query().all().on(&cache).await
-    }))
-    .await;
-    check("L423", &queries(&sql));
+    let (results, sql) = post_all_twice(&cx, &tx).await;
+    check("L423", &sent_for(&sql, &results, |r| Some(r.rows().len())));
 }
 
 #[tokio::test]
 async fn query_cache__test_select_one_with_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let cache = Cached::new(&tx);
-    // `select_one`: the first row of the relation, twice.
-    let (_, sql) = Box::pin(capture(async {
-        let _ = Post::query().limit(1).all().on(&cache).await;
-        Post::query().limit(1).all().on(&cache).await
-    }))
-    .await;
-    check("L431", &queries(&sql));
+    let (results, sql) = post_all_twice(&cx, &tx).await;
+    // `select_one` is the first row of the result.
+    let one = |r: &raw::ResultSet| r.first().map(|row| format!("{row:?}"));
+    check("L431", &sent_for(&sql, &results, one));
 }
 
 #[tokio::test]
 async fn query_cache__test_select_value_with_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let cache = Cached::new(&tx);
-    // `select_value`: one column of the first row.
-    let (_, sql) = capture(async {
-        let _ = Post::query()
-            .select(Post::title)
-            .limit(1)
-            .all()
-            .on(&cache)
-            .await;
-        Post::query()
-            .select(Post::title)
-            .limit(1)
-            .all()
-            .on(&cache)
-            .await
-    })
-    .await;
-    check("L439", &queries(&sql));
+    let (results, sql) = post_all_twice(&cx, &tx).await;
+    // `select_value` is the first column of the first row.
+    let value = |r: &raw::ResultSet| Some(format!("{:?}", r.rows().first()?.first()?));
+    check("L439", &sent_for(&sql, &results, value));
 }
 
 #[tokio::test]
 async fn query_cache__test_select_values_with_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let cache = Cached::new(&tx);
-    let (_, sql) = capture(async {
-        let _ = Post::query().select(Post::title).all().on(&cache).await;
-        Post::query().select(Post::title).all().on(&cache).await
-    })
-    .await;
-    check("L447", &queries(&sql));
+    let (results, sql) = post_all_twice(&cx, &tx).await;
+    // `select_values` is the first column of every row.
+    let values = |r: &raw::ResultSet| {
+        let first = |row: &Vec<_>| Some(format!("{:?}", row.first()?));
+        r.rows().iter().map(first).collect::<Option<Vec<_>>>()
+    };
+    check("L447", &sent_for(&sql, &results, values));
 }
 
 #[tokio::test]
 async fn query_cache__test_select_rows_with_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let cache = Cached::new(&tx);
-    let (_, sql) = capture(async {
-        let _ = Post::query()
-            .select((Post::id, Post::title))
-            .all()
-            .on(&cache)
-            .await;
-        Post::query()
-            .select((Post::id, Post::title))
-            .all()
-            .on(&cache)
-            .await
-    })
-    .await;
-    check("L455", &queries(&sql));
+    let (results, sql) = post_all_twice(&cx, &tx).await;
+    // `select_rows` is the rows without their column names.
+    let rows = |r: &raw::ResultSet| Some(format!("{:?}", r.rows()));
+    check("L455", &sent_for(&sql, &results, rows));
 }
 
 #[tokio::test]
@@ -585,9 +574,11 @@ async fn query_cache__test_insert_all() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let now = tx.now().naive_utc();
+    // `Task.insert({..})` is the call with one row, named as such.
     let one = clears_during(
         &cache,
         Task::insert_all([Task::new().set(Task::starting, now)])
+            .insert()
             .on_conflict_ignore()
             .run()
             .on(&cache),
@@ -613,9 +604,7 @@ async fn query_cache__test_insert_all_bang() {
     let now = tx.now().naive_utc();
     let one = clears_during(
         &cache,
-        Task::insert_all([Task::new().set(Task::starting, now)])
-            .run()
-            .on(&cache),
+        Task::new().set(Task::starting, now).insert().on(&cache),
     )
     .await;
     check("L1060", &one);
@@ -732,18 +721,14 @@ async fn query_cache__test_cache_passing_a_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    // `post.categories.select(:post_id)` through the cache.
     let post = q2::Post::query().first().on(&cache).await.unwrap().unwrap();
-    let read = cache
-        .cached(async |c| {
-            post.related(q2::Post::categories)
-                .select(q2::Category::id)
-                .all()
-                .on(c)
-                .await
-        })
-        .await;
-    check("L380", &read.is_ok());
+    // `post.categories.select(:post_id)`: `post_id` is a column of the join table.
+    let query = post
+        .related(q2::Post::categories)
+        .select(raw_expr::<i64>("post_id"));
+    let query = query.to_sql_inline(cx.db().dialect()).unwrap();
+    let result = raw::select_all(&query).run().on(&cache).await.unwrap();
+    check("L380", &(result.columns() == ["post_id"]));
 }
 
 #[tokio::test]
@@ -754,7 +739,7 @@ async fn query_cache__test_cache_gets_cleared_after_migration() {
     Post::query().find(1).on(&cache).await.unwrap();
     let (_, warm) = capture(async { Post::query().find(1).on(&cache).await.unwrap() }).await;
     // `change_column :posts, :title, :string, limit: 80`. A `Migrator` runs on the database, and the
-    // cache is this handle: the statements of the migration are sent through it.
+    // cache is this handle: the statements the migration would send are sent through it.
     let migrations = Migrations::new()
         .add(1, "create_posts", Step::new(create_posts))
         .add(
@@ -829,8 +814,8 @@ async fn query_cache__test_payload_with_open_transaction() {
         let _ = Task::query().count().on(&cache).await;
     }
     let hits = seen.lock().unwrap().clone();
-    // `assert_same expected_transaction, payload[:transaction]`: the event came from the cache
-    // over the open transaction.
+    // `assert_same expected_transaction, payload[:transaction]`: a hit says that a transaction is open and does
+    // not hand it over; that it is this one is left out.
     check_held("L1177", &["assert_same"], hits.iter().all(|&open| open));
     check("L1190", &!hits.is_empty());
 }
@@ -845,12 +830,7 @@ async fn query_cache__test_exec_query_clear_cache() {
     // the cache goes.
     let _ = Post::query().first().on(&cache).await;
     check("L64", &size(&cache));
-    raw::select_all("SELECT 1")
-        .dirties_cache()
-        .run()
-        .on(&cache)
-        .await
-        .unwrap();
+    raw::exec_query("SELECT 1").run().on(&cache).await.unwrap();
     check("L67", &size(&cache));
     assert_off_after(cache, &tx).await;
 }
@@ -1103,14 +1083,15 @@ async fn query_cache__test_cache_enabled_during_call() {
 #[tokio::test]
 async fn query_cache__test_query_cache_is_enabled_on_connections_established_after_middleware_runs()
 {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // Before the middleware nothing is cached; inside it two reads are one statement; after it, two again.
-    check("L657", &Box::pin(reads_cached(&tx)).await);
-    let cache = Cached::new(&tx);
+    let cx = Cx::isolated_file(FIXTURES).await;
+    // `clear_active_connections!`: a pool that has no connection yet.
+    let db = cx.pool_with(|options| options.lazy_pool(true)).await;
+    check("L657", &(db.pool_status().size > 0));
+    // The cache is on before the first connection is made, and holds for the reads on it.
+    let cache = Cached::new(&db);
     check("L660", &Box::pin(reads_cached(&cache)).await);
     cache.clear();
-    check("L662", &!Box::pin(reads_cached(&tx)).await);
+    check("L662", &!Box::pin(reads_cached(&db)).await);
 }
 
 #[tokio::test]

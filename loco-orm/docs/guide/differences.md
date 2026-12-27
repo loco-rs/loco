@@ -19,6 +19,7 @@ Reading:
 - An `includes(..)` in the scope of an association reads the rows, and the records have an accessor for them only when the query names the include too.
 - A condition on a table that the scope of an association `includes` is an error: the include is a read of its own there. Use `left_joins` in the scope.
 - `joins_sql` text is written after all typed joins, and a typed join cannot name a table that only a text brings in.
+- A selected expression named like a column does not replace it on the record. It is read beside the record, or in a partial record (`select_partial(expr.read_as(..))`), which carries no associations.
 
 Writing a row:
 

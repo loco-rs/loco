@@ -30,6 +30,21 @@ fn clause<M: loco_orm::__private::Model, S>(q: &Query<M, S>, cx: &Cx) -> Value {
     json!({ "__where_clause": rails_spelling(&text) })
 }
 
+/// `assert_equal expected_where_clause, relation.where_clause`: the two clauses are one, and a condition.
+/// `!` and `invert_where` write `NOT (..)` around a comparison where Rails turns the operator.
+#[track_caller]
+fn same_clause(key: &str, relation: &Query<WcPost>, expected: &Query<WcPost>, cx: &Cx) {
+    let text = clause(relation, cx);
+    let negates = text["__where_clause"]
+        .as_str()
+        .is_some_and(|w| w.contains("NOT"));
+    check_held(
+        key,
+        &["assert_equal"],
+        negates && text == clause(expected, cx),
+    );
+}
+
 /// Rails' spelling of a `WHERE` text: `!=`, and PostgreSQL's `IS [NOT] DISTINCT FROM` comparison without the
 /// parentheses loco-orm adds.
 fn rails_spelling(text: &str) -> String {
@@ -48,6 +63,10 @@ async fn relation__where_chain__test_not_inverts_where_clause() {
         "L209",
         &clause(&WcPost::filter(WcPost::title.ne("hello")), &cx),
     );
+    // `where.not(title:)` against `where(title:).where_clause.invert`: both negate the condition.
+    let inverted = WcPost::filter(WcPost::title.eq("hello")).invert_where();
+    let relation = WcPost::filter(!WcPost::title.eq("hello"));
+    same_clause("L209#0", &relation, &inverted, &cx);
 }
 
 #[tokio::test]
@@ -56,6 +75,10 @@ async fn relation__where_chain__test_not_eq_with_preceding_where() {
     // `Post.where(title: "hello").where.not(title: "world")`
     let q = WcPost::filter(WcPost::title.eq("hello")).filter(WcPost::title.ne("world"));
     check("L230", &clause(&q, &cx));
+    let relation = WcPost::filter(WcPost::title.eq("hello")).filter(!WcPost::title.eq("world"));
+    let inverted = WcPost::filter(WcPost::title.eq("world")).invert_where();
+    let inverted = WcPost::filter(WcPost::title.eq("hello")).and(inverted);
+    same_clause("L230#0", &relation, &inverted, &cx);
 }
 
 #[tokio::test]
@@ -64,6 +87,11 @@ async fn relation__where_chain__test_not_eq_with_succeeding_where() {
     // `Post.where.not(title: "hello").where(title: "world")`
     let q = WcPost::filter(WcPost::title.ne("hello")).filter(WcPost::title.eq("world"));
     check("L239", &clause(&q, &cx));
+    let relation = WcPost::filter(!WcPost::title.eq("hello")).filter(WcPost::title.eq("world"));
+    let inverted = WcPost::filter(WcPost::title.eq("hello"))
+        .invert_where()
+        .filter(WcPost::title.eq("world"));
+    same_clause("L239#0", &relation, &inverted, &cx);
 }
 
 #[tokio::test]
@@ -73,6 +101,12 @@ async fn relation__where_chain__test_chaining_multiple() {
     let q = WcPost::filter(WcPost::author_id.not_in_list([1_i64, 2]))
         .filter(WcPost::title.ne("ruby on rails"));
     check("L248", &clause(&q, &cx));
+    let relation = WcPost::filter(!WcPost::author_id.in_list([1_i64, 2]))
+        .filter(!WcPost::title.eq("ruby on rails"));
+    let inverted = WcPost::filter(WcPost::author_id.in_list([1_i64, 2]))
+        .invert_where()
+        .filter(!WcPost::title.eq("ruby on rails"));
+    same_clause("L248#0", &relation, &inverted, &cx);
 }
 
 #[tokio::test]
@@ -447,6 +481,7 @@ async fn relation__where_clause__test_ast_groups_its_predicates_with_and() {
     let ids = || WcWide::filter(WcWide::id.in_list([Id::new(1), Id::new(2), Id::new(3)]));
     let name = || WcWide::filter(WcWide::name.is_null());
     let all = ids().merge(name());
+    // A condition has a text and no tree to read, so the names of the nodes are the test's own.
     let mut and = node("Arel::Nodes::And", &inline_text(&all, &cx));
     and["children"] = json!([
         node("Arel::Nodes::In", &inline_text(&ids(), &cx)),

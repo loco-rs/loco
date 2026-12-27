@@ -8,3 +8,7 @@
 | D6257 | repair_ports | a whole call for what Rails does in parts | [D6257](../decisions/D6257.md) |
 | D6261 | repair_ports | what the ports of the through and reflection rows leave out | [D6261](../decisions/D6261.md) |
 | D6262 | repair_ports | an include in the scope of an association is not joined: known gap | [D6262](../decisions/D6262.md) |
+| D6267 | repair_ports | a loaded relation answers what `query::Loaded` can answer | [D6267](../decisions/D6267.md) |
+| D6268 | repair_ports | `where.not` is checked twice, by its text and by its other spelling | [D6268](../decisions/D6268.md) |
+| D6269 | repair_ports | a value that Rails puts on the record is read beside it | [D6269](../decisions/D6269.md) |
+| D6270 | repair_ports | records in place of keys, and conditions with no counterpart | [D6270](../decisions/D6270.md) |

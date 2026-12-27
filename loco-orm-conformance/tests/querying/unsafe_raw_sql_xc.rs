@@ -87,14 +87,17 @@ async fn unsafe_raw_sql__test_order_allows_valid_arguments_with_collate() {
         loco_orm::Dialect::Postgres => "C",
         _ => "binary",
     };
-    check(
-        "L180",
-        &ordered_by(
-            &tx,
-            &format!("author_id, title COLLATE \"{collation}\" DESC"),
-        )
-        .await,
-    );
+    let title = format!("title COLLATE \"{collation}\" DESC");
+    let ids_expected = ordered_by(&tx, &format!("author_id, {title}")).await;
+    // `Post.order(["author_id", ..])`: two terms.
+    let ids = Post::query()
+        .order((raw_expr::<i64>("author_id"), raw_expr::<String>(&title)))
+        .select(Post::id)
+        .all()
+        .on(&tx)
+        .await;
+    check("L180", &ids_expected);
+    check("L180#0", &ids);
 }
 
 #[tokio::test]
@@ -191,7 +194,8 @@ pluck_row!(
 );
 
 /// `sanitize_test.rb`: `Binary.disallow_raw_sql!([Arel.sql("field(id, ?)")])` raises nothing: the raw text is the
-/// explicit `raw_expr` opt-in, and the query is not refused.
+/// explicit `raw_expr` opt-in, and the query is not refused. There is no check to call by itself: text that is not
+/// `raw_expr` does not compile.
 #[tokio::test]
 async fn sanitize__test_disallow_raw_sql_with_unknown_attribute_sql_literal() {
     let _cx = Cx::new(FIXTURES).await;

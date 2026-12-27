@@ -28,7 +28,7 @@ async fn finder__test_find_with_group_and_sanitized_having_method() {
     // `Developer.group(:salary).having("sum(salary) > ?", 10000).select("salary")`
     let salaries: Vec<Option<i32>> = Developer::query()
         .group(Developer::salary)
-        .having(sum(Developer::salary).gt(10_000))
+        .having(condition("sum(salary) > ?").bind(10_000_i64))
         .select(Developer::salary)
         .all()
         .on(&tx)
@@ -234,7 +234,8 @@ async fn finder__test_include_on_unloaded_relation_with_having_referencing_alias
     }
     let tx = cx.tx().await;
     // `Author.select("COUNT(*) as total_posts", "authors.*").joins(:posts).group(:id)
-    // .having("total_posts > 2").include?(author)`: the select alias is the projection's field.
+    // .having("total_posts > 2").include?(author)`: the select alias is the projection's field. For a relation
+    // with a `having`, `include?` loads the rows and looks among them, and so does the port.
     let totals = RAuthor::query()
         .joins(RAuthor::posts)
         .group(RAuthor::id)

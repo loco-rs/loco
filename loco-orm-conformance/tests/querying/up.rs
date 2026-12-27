@@ -5,6 +5,7 @@
 async fn relations__test_find_all_using_where_with_relation_with_no_selects_and_composite_primary_key_raises(
 ) {
     use loco_orm_conformance::ar::cr::CrOrder;
+    use loco_orm_conformance::oracle::unchecked;
     let cx = Cx::new(&["cpk_orders"]).await;
     let tx = cx.tx().await;
     // `cpk_groceries_order_1`: `Cpk::Order.where(id: subquery.select(:id))`. A subquery that
@@ -22,6 +23,9 @@ async fn relations__test_find_all_using_where_with_relation_with_no_selects_and_
         .await
         .unwrap();
     check("L970", &rows);
+    let why = "a subquery without a `select` does not compile (probe `ck_subquery_no_select`)";
+    unchecked("L974", &["assert_raises"], why);
+    unchecked("L978", &["assert_equal"], why);
 }
 
 // ---- real ports (D212) ---------------------------------------------------------------------------
