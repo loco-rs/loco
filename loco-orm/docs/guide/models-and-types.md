@@ -1217,7 +1217,7 @@ assert_eq!(login.attribute_for_inspect(Login::password), "[FILTERED]");
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Plain>(&db).await?; run(&db).await }
 # use loco_orm::filter;
-# #[model(table_name = "at_plain", filter_attributes)]
+# #[model(table_name = "at_plain")]
 # pub struct Plain { pub id: Id<Plain>, pub name: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
 # let plain = Plain::new().set(Plain::name, "ab").create().on(db).await?;
@@ -1501,9 +1501,8 @@ assert_eq!(topic.plain, None);
 The JSON text `null` an old writer stored and an empty blob read the same way. Only absence defaults: a document of
 another type is `Error::Decode`, and so is a blob that is not JSON.
 
-A document is written as the document. In a `Serialized<T>` column `None` and the default document (`{}`, `[]`) are both
-written as NULL, as in Rails, so `where(settings: nil)` finds both. A `SerializedBlob<T>` column writes the empty document
-as its bytes (`[]`), where Rails writes NULL.
+A document is written as the document. `None` and the default document (`{}`, `[]`) are both written as NULL, as in Rails, so
+`where(settings: nil)` finds both.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1534,8 +1533,7 @@ assert_eq!(nulls, [cleared]);
 # Ok(()) }
 ```
 
-Assigning `None` or the default document to a `Serialized<T>` read from NULL is no change, as in Rails. For a
-`SerializedBlob<T>`, `None` is a change. The document type needs `Default`; one without does not compile.
+Assigning `None` or the default document to a column read from NULL is no change, as in Rails. The document type needs `Default`; one without does not compile.
 
 ## 146. Precision and the attributes API
 

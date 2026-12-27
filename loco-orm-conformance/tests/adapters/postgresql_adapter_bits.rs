@@ -74,10 +74,10 @@ async fn adapters__postgresql__connection__test_prepare_false_with_binds() {
 #[model(table_name = "defaults")]
 pub struct CaseDefault {
     pub id: Id<CaseDefault>,
-    #[column(char(1), default)]
+    #[column(default)]
     #[validate(uniqueness(case_insensitive))]
     pub char1: Option<String>,
-    #[column(max_len = 50, default)]
+    #[column(default)]
     #[validate(uniqueness(case_insensitive))]
     pub char2: Option<String>,
     #[column(default)]

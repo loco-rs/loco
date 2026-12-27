@@ -1370,8 +1370,7 @@ them is `Error::ValueOutOfRange`, not NULL. `InfinitableZoned::cast` takes the w
 ## 502. Money casts, network dirty tracking
 
 `Money::cast("$12.345.678,12")` is Rails' money string cast: either decimal mark, `$`, a leading `-` or
-parentheses for a negative amount, a plain number, and zero for anything else (Rails reads the number a text starts
-with: `"12abc"` is 12 there and 0 here). It runs in linear time, so a hostile
+parentheses for a negative amount. In any other text it is the number the text starts with (`"12abc"` is 12), or zero. It runs in linear time, so a hostile
 `"$,,,,,.11!"` costs nothing. `Cidr`/`Inet`/`MacAddr` parse once, so re-assigning the same address in another
 spelling or case is not a change, while a changed prefix is.
 

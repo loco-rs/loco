@@ -416,10 +416,13 @@ fn scan_exponent(bytes: &[u8], i: usize, out: &mut String) {
 }
 
 /// Ruby's `String#to_d`: leading whitespace, a sign, digits with single `_` between digits, an
-/// optional fraction and exponent; whatever follows is ignored, and no number at all is `0`.
-fn string_to_d(text: &str) -> rust_decimal::Decimal {
+/// optional fraction and exponent; whatever follows is ignored, and no number at all is `0`. A number
+/// past what a `Decimal` holds is its limit.
+pub(crate) fn string_to_d(text: &str) -> rust_decimal::Decimal {
     use std::str::FromStr;
-    let bytes = text.trim_start().as_bytes();
+    let bytes = text
+        .trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r'])
+        .as_bytes();
     let mut i = 0;
     let mut out = String::new();
     if let Some(sign @ (b'+' | b'-')) = bytes.first() {
@@ -443,7 +446,11 @@ fn string_to_d(text: &str) -> rust_decimal::Decimal {
     scan_exponent(bytes, i, &mut out);
     rust_decimal::Decimal::from_str(&out)
         .or_else(|_| rust_decimal::Decimal::from_scientific(&out))
-        .unwrap_or(rust_decimal::Decimal::ZERO)
+        .unwrap_or_else(|_| match out.parse::<f64>() {
+            Ok(n) if n >= 1.0 => rust_decimal::Decimal::MAX,
+            Ok(n) if n <= -1.0 => rust_decimal::Decimal::MIN,
+            _ => rust_decimal::Decimal::ZERO,
+        })
 }
 
 /// `value.to_d(digits)`: rounded half away from zero to `digits` significant digits.

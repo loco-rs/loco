@@ -8,7 +8,7 @@ use super::schema::{Op, Schema};
 use super::Change;
 
 /// The two blocks of `Schema::reversible`.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Reversible {
     up: Schema,
     down: Schema,
@@ -96,7 +96,10 @@ impl Schema {
     /// # }
     /// ```
     pub fn reversible(&mut self, f: impl FnOnce(&mut Reversible)) {
-        let mut dir = Reversible::default();
+        let mut dir = Reversible {
+            up: self.inner(),
+            down: self.inner(),
+        };
         f(&mut dir);
         let up = self.absorb(&dir.up);
         let down = self.absorb(&dir.down);
@@ -117,15 +120,14 @@ impl Schema {
     }
 
     /// Rails' `transaction { .. }` inside `change`: the operations are recorded in order, and
-    /// reverted they are inverted in reverse order like any others. `Migration[6.1]` and older do
+    /// reverted they are inverted in reverse order like any others. `Migration[5.2]` and older do
     /// not invert the block: going down it replays the same operations (`invert_transaction`
     /// returns the block as it is), so an `execute` inside it does not make the migration irreversible.
     pub fn transaction(&mut self, f: impl FnOnce(&mut Self)) {
-        let mut inner = Self::with_probe(self.probe.clone());
-        inner.compat = self.compat;
+        let mut inner = self.inner();
         f(&mut inner);
         for mut op in self.absorb(&inner) {
-            if self.compat <= super::Compat::V6_1 {
+            if self.compat <= super::Compat::V5_2 {
                 op.irreversible = false;
                 op.inverse = Some((op.recorded.clone(), op.steps.clone()));
             }
@@ -136,8 +138,7 @@ impl Schema {
     /// Rails' `up_only { .. }`: operations that run going up and are skipped going
     /// down (a backfill of a column the same migration adds).
     pub fn up_only(&mut self, f: impl FnOnce(&mut Self)) {
-        let mut inner = Self::with_probe(self.probe.clone());
-        inner.compat = self.compat;
+        let mut inner = self.inner();
         f(&mut inner);
         let up = self.absorb(&inner);
         let up_rec = recorded(&up);
@@ -159,7 +160,7 @@ impl Schema {
     /// `down` has an operation with no inverse (a hand-written `down` such as
     /// `drop_table(name)`) is recorded as one `Reversible` of its `down` and `up`.
     pub fn revert_migration<M: Change + ?Sized>(&mut self, migration: &M) {
-        let mut inner = Self::with_probe(self.probe.clone());
+        let mut inner = self.inner();
         inner.compat = migration.compat();
         migration.down(&mut inner);
         let down = self.absorb(&inner);
@@ -172,7 +173,7 @@ impl Schema {
             }
             return;
         }
-        let mut inner = Self::with_probe(self.probe.clone());
+        let mut inner = self.inner();
         inner.compat = migration.compat();
         migration.up(&mut inner);
         let up = self.absorb(&inner);

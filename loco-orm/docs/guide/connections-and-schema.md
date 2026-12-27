@@ -1367,7 +1367,8 @@ SQLite has no row locks or serializable conflicts; a busy database is `LockTimeo
 
 `extract(DatePart::Month, Loan::due_on)` runs on both dialects. PostgreSQL gets `EXTRACT(MONTH FROM x)`. SQLite has no
 `EXTRACT`, so it gets `CAST(strftime('%m', x) AS INTEGER)`; `Year`, `Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`
-(`%w`, Sunday 0, as PostgreSQL's `dow`), `DayOfYear` (`%j`) and `Epoch` (`%s`) map the same way, and `Date` is `date(x)`.
+(`%w`, Sunday 0, as PostgreSQL's `dow`), `DayOfYear` (`%j`) and `Epoch` (`%s`) map the same way. The calendar date is not a
+field: it is `date(x)`, on both dialects (`DatePart::Date`, Arel's `extract("date")`, is deprecated, because PostgreSQL refuses it).
 The value stays `Option<i64>` (NULL in, NULL out).
 
 `Model::find(key).on(db)` answers `NotFound` as an error; when absence is expected, `Model::find_by(cond, db)` answers an `Option`.

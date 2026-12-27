@@ -168,7 +168,6 @@ impl RLion {
 #[model(table_name = "topics")]
 pub struct RTopic {
     pub id: Id<RTopic>,
-    #[column(max_len = 250)]
     pub title: Option<String>,
     pub author_name: Option<String>,
     pub author_email_address: Option<String>,

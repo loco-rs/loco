@@ -158,9 +158,7 @@ name (`created_at`, `updated_at`) are set to the clock's now, as `create` does; 
 statement does not name keep their database defaults. `run` returns the number of rows
 inserted, and a select that can return nothing sends nothing. Hooks and validations do
 not run. `.on_conflict_ignore()` skips the rows that hit a unique
-constraint (`ON CONFLICT DO NOTHING`), and `run` counts the ones that went in. On SQLite the select
-then needs a condition, a group, an order or a limit of its own: right after a bare `FROM t`, SQLite reads `ON` as a
-join's and refuses the statement.
+constraint (`ON CONFLICT DO NOTHING`), and `run` counts the ones that went in.
 
 ## 51. Autosave: saving a record with what it owns
 
@@ -1155,7 +1153,7 @@ There is no run-time setter and a subclass does not inherit a prefix; an explici
 
 `loco_orm::after_all_commit(&[&outer, &inner], f)` is Rails' `ActiveRecord.after_all_transactions_commit`: the blocks (a `Transaction` or `Savepoint`, of any `Db`) are named because there is no ambient connection to ask; `f` runs once every one has committed, is dropped if any rolls back, and runs at once for an empty list.
 
-A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_save_in`; it gets an executor that can write, and an `Err` stops the save. On a pool the rows the hook wrote go back with it; for a `create` inside a transaction of yours they stay until you roll it back:
+A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_save_in`; it gets an executor that can write, and an `Err` stops the save. On a pool the rows the hook wrote go back with it. Inside a transaction of yours they stay until you roll it back, as in Rails, unless it was begun with `joinable(false)`:
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};

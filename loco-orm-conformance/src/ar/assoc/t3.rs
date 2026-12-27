@@ -26,7 +26,6 @@ macro_rules! topic {
         $(#[$m])*
         pub struct $name {
             pub id: Id<$name>,
-            #[column(max_len = 250)]
             pub title: Option<String>,
             pub author_name: Option<String>,
             pub author_email_address: Option<String>,

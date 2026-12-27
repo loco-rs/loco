@@ -1070,6 +1070,343 @@ mod tests {
         assert!(out.contains("my_reexport :: orm :: raw :: FromRow"));
     }
 
+    /// What `#[model(args)]` makes of `item`, or its error.
+    fn made(args: &str, item: &str) -> std::result::Result<String, String> {
+        let args: Tokens = args.parse().unwrap();
+        let item: Tokens = item.parse().unwrap();
+        model_impl(args, item)
+            .map(|out| out.to_string())
+            .map_err(|error| error.to_string())
+    }
+
+    /// An option that changes nothing in what is generated does nothing: it must be refused.
+    #[test]
+    fn every_option_does_something_or_is_refused() {
+        let used = |what: &str, without: (&str, &str), with: (&str, &str)| {
+            let base = made(without.0, without.1).unwrap_or_else(|e| panic!("{what}: {e}"));
+            if let Ok(out) = made(with.0, with.1) {
+                assert_ne!(base, out, "{what} is accepted and does nothing");
+            }
+        };
+        let item = "#[belongs_to(owner: Owner)] pub struct Post { pub id: Id<Post>, \
+            pub shop_id: Id<Shop>, pub title: String, pub kind: Kind, pub created_at: Timestamp }";
+        for option in [
+            "table_name = \"x\"",
+            "database = \"x\"",
+            "table_prefix = \"x\"",
+            "table_suffix = \"x\"",
+            "singular",
+            "view",
+            "sti(column = kind)",
+            "sti(column = kind, kinds = [Kind::A])",
+            "callbacks",
+            "inspect",
+            "wire",
+            "enumerate_columns",
+            "select_star",
+            "alias_attribute(name = \"title\")",
+            "cache_versioning",
+            "collection_cache_versioning",
+            "cache_timestamp_format = number",
+            "ignored_columns",
+            "ignored_columns = [\"x\"]",
+            "cache_key = \"x\"",
+            "param_delimiter = \"_\"",
+            "model_name = \"X\"",
+            "to_param = title",
+            "crate = x::y",
+            "params",
+            "join_hooks",
+            "destroy_async_batch_size = 10",
+            "strict_loading_mode = \"n_plus_one_only\"",
+            "strict_loading_by_default",
+            "lock_optimistically = false",
+            "filter_attributes",
+            "filter_attributes = [X]",
+            "default_scope = f",
+            "default_scope_all_queries = f",
+            "default_load = [owner]",
+            "default_eager_load = [owner]",
+            "timestamps",
+            "record_timestamps = false",
+            "implicit_order_column = [title]",
+            "implicit_order_column = [title, none]",
+            "primary_key = none",
+            "primary_key = (shop_id, id)",
+            "query_constraints = (shop_id, id)",
+            "contexts = [publish]",
+            "validate = f",
+            "validate(with = f, on = create)",
+        ] {
+            used(option, ("", item), (option, item));
+        }
+        for (base, option) in [
+            ("primary_key = none", "join_hooks"),
+            (
+                "strict_loading_by_default",
+                "strict_loading_mode = \"n_plus_one_only\"",
+            ),
+            ("table_name = \"x\"", "table_prefix = \"y\""),
+            ("table_name = \"x\"", "table_suffix = \"y\""),
+            ("table_name = \"x\"", "singular"),
+            ("table_name = \"x\"", "table_name = \"x\""),
+        ] {
+            let item = "pub struct Post { pub post_id: Id<Post>, pub title: String }";
+            let keyed = item.replace("post_id", "id");
+            let item = if base == "primary_key = none" {
+                item
+            } else {
+                &keyed
+            };
+            used(option, (base, item), (&format!("{base}, {option}"), item));
+        }
+        let field = |attrs: &str, ty: &str| {
+            format!("pub struct Post {{ pub id: Id<Post>, {attrs} pub f: {ty} }}")
+        };
+        for ty in ["Option<String>", "Decimal", "Option<Timestamp>"] {
+            for option in [
+                "#[column(default)]",
+                "#[column(default_function)]",
+                "#[column(stored(a, b))]",
+                "#[column(readonly)]",
+                "#[column(generated)]",
+                "#[column(generate)]",
+                "#[column(generate = f)]",
+                "#[column(normalize = f)]",
+                "#[column(apply_to_nil)]",
+                "#[column(secure_password)]",
+                "#[column(secure_token)]",
+                "#[column(initial = f)]",
+                "#[column(precision = 3)]",
+                "#[column(name = \"g\")]",
+                "#[column(char = 3)]",
+                "#[column(char(3))]",
+                "#[column(max_len = 3)]",
+                "#[column(decimal(5, 2))]",
+                "#[column(decimal(5))]",
+                "#[transient]",
+                "#[transient(decimal)]",
+                "#[timestamp(created)]",
+                "#[timestamp(none)]",
+                "#[lock_version]",
+                "#[soft_delete]",
+                "#[param(skip)]",
+                "#[param(anything)]",
+            ] {
+                used(
+                    option,
+                    ("params", &field("", ty)),
+                    ("params", &field(option, ty)),
+                );
+            }
+        }
+        for (ty, base, option) in [
+            (
+                "Option<String>",
+                "#[column(normalize = f)]",
+                "#[column(normalize = f, apply_to_nil)]",
+            ),
+            (
+                "String",
+                "#[column(secure_password)]",
+                "#[column(secure_password(cost = 5))]",
+            ),
+            (
+                "String",
+                "#[column(secure_token)]",
+                "#[column(secure_token(initialize))]",
+            ),
+            (
+                "String",
+                "#[column(name = \"a\")]",
+                "#[column(name = \"b\", name = \"a\")]",
+            ),
+            (
+                "String",
+                "#[column(default)]",
+                "#[column(default)] #[column(default)]",
+            ),
+            ("i32", "#[lock_version]", "#[lock_version(x)]"),
+            ("Option<Timestamp>", "#[soft_delete]", "#[soft_delete(x)]"),
+            ("String", "#[transient]", "#[transient = 3]"),
+            (
+                "String",
+                "#[transient]",
+                "#[transient] #[column(initial = f)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, touch)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, no_from)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, scope = f)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, id_text)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, required)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, dependent = delete)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, foreign_type = x)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B, counter_cache = x)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B)] #[column(default)]",
+            ),
+            (
+                "Morph",
+                "#[polymorphic(A, B)]",
+                "#[polymorphic(A, B)] #[column(readonly)]",
+            ),
+        ] {
+            used(
+                option,
+                ("params", &field(base, ty)),
+                ("params", &field(option, ty)),
+            );
+        }
+        for option in [
+            "default",
+            "default_function",
+            "stored(a)",
+            "readonly",
+            "generated",
+            "generate = f",
+            "normalize = f",
+            "secure_token",
+            "precision = 3",
+            "char = 3",
+            "decimal(5, 2)",
+        ] {
+            let option = format!("#[transient] #[column({option})]");
+            assert!(made("", &field(&option, "String")).is_err(), "{option}");
+        }
+        let auto = "pub struct Post { #[primary_key(auto)] pub no: Id<Post> }";
+        assert!(made("", auto).is_err());
+        for kind in [
+            "belongs_to(others: Other",
+            "has_one(others: Other",
+            "has_many(others: Other",
+            "has_and_belongs_to_many(others: Other",
+            "has_many(others: Other, through = links",
+            "has_one(others: Other, through = links",
+            "has_many(others: Other, as = owner",
+        ] {
+            let relation = |option: &str| {
+                format!(
+                    "#[has_many(links: Link)] #[{kind}{option})] pub struct Post {{ \
+                     pub id: Id<Post>, pub others_id: Id<Other>, pub x: i64, pub y: i64 }}"
+                )
+            };
+            for option in [
+                "disable_joins",
+                "default = f",
+                "optional",
+                "required",
+                "strict_loading",
+                "strict_loading = false",
+                "readonly",
+                "deprecated",
+                "touch",
+                "touch = x",
+                "foreign_key = x",
+                "primary_key = x",
+                "scope = f",
+                "scope_with = f",
+                "scope_on = f",
+                "source = x",
+                "source_type = X",
+                "foreign_type = x",
+                "dependent = delete",
+                "dependent = nullify",
+                "dependent = destroy_async",
+                "autosave",
+                "validate",
+                "validate = false",
+                "presence",
+                "size(min = 1)",
+                "nested",
+                "before_add = f",
+                "after_remove = f",
+                "counter_cache",
+                "counter_cache = x",
+                "inverse_of = x",
+            ] {
+                let with = relation(&format!(", {option}"));
+                used(
+                    &format!("{kind}, {option})"),
+                    ("params", &relation("")),
+                    ("params", &with),
+                );
+            }
+            for option in ["allow_destroy", "index_errors", "reject_empty", "limit = 3"] {
+                let with = relation(&format!(", nested({option})"));
+                let without = relation(", nested");
+                if made("params", &without).is_ok() {
+                    used(
+                        &format!("{kind}, nested({option}))"),
+                        ("params", &without),
+                        ("params", &with),
+                    );
+                }
+            }
+        }
+    }
+
+    /// Where an option would do nothing, the error names what does.
+    #[test]
+    fn a_refused_option_says_what_to_write() {
+        for (args, item, says) in [
+            ("", "pub struct A1 { pub id: Id<A1>, #[column(max_len = 3)] pub f: String }", "limit(n)"),
+            ("", "pub struct A1 { pub id: Id<A1>, #[column(char(8))] pub f: String }", "`char = 8`"),
+            ("", "pub struct A1 { pub id: Id<A1>, #[timestamp(none)] pub f: Timestamp }", "needs no"),
+            ("", "pub struct A1 { pub id: Id<A1>, #[column(apply_to_nil)] pub f: String }", "normalize"),
+            ("join_hooks", "pub struct A1 { pub id: Id<A1> }", "`callbacks`"),
+            ("singular, table_name = \"x\"", "pub struct A1 { pub id: Id<A1> }", "as written"),
+            ("", "#[has_one(b: B1, nested(limit = 2))] pub struct A1 { pub id: Id<A1> }", "takes one"),
+            ("", "#[has_many(b: B1, as = c, inverse_of = d)] pub struct A1 { pub id: Id<A1> }", "`as`"),
+            ("", "#[belongs_to(b: B1, optional)] pub struct A1 { pub id: Id<A1>, pub b_id: Id<B1> }", "Option"),
+            ("", "pub struct A1 { pub id: Id<A1>, #[validate(length(minimum = 1, too_long = \"x\"))] pub f: String }", "does not have"),
+            ("", "pub struct A1 { pub id: Id<A1>, #[validate(length(maximum = 1, too_long = \"x\", message = \"y\"))] pub f: String }", "`message`"),
+        ] {
+            let error = made(args, item).unwrap_err();
+            assert!(error.contains(says), "{item}: {error}");
+        }
+    }
+
+    /// `belongs_to(.., default = f)` fills the key the relation has, named or not.
+    #[test]
+    fn a_default_parent_fills_the_key_of_any_name() {
+        let out = expand("", "#[belongs_to(owner: Owner, default = first_owner)] pub struct Post { pub id: Id<Post> }");
+        assert!(out.contains("first_owner (& * __d"), "{out}");
+    }
+
     #[test]
     fn hooks_keyword_names_callbacks() {
         let args: Tokens = "hooks".parse().unwrap();

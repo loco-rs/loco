@@ -3,7 +3,7 @@ use std::future::Future;
 use std::time::Duration;
 
 use loco_orm::prelude::*;
-use loco_orm::{raw, ConnectOptions, Db, Error, Role};
+use loco_orm::{raw, ConnectOptions, Db, Error, Role, TxOptions};
 
 use super::connections::Line;
 use super::{count, dbs, run, statements, targets, File};
@@ -68,29 +68,32 @@ async fn a_pool_with_no_connection_names_itself() {
     }
 }
 
-/// The savepoint of an update goes out with its first statement: an update of nothing sends none.
+/// The savepoint an update has in a transaction it does not join goes out with its first statement: an update of
+/// nothing sends none.
 #[tokio::test]
 async fn an_update_of_nothing_sends_nothing() {
     for db in dbs("own_rf_noop").await {
-        let tx = db.begin().await.unwrap();
-        let line = Line::new().set(Line::title, "a").create().on(&tx).await;
-        let line = line.unwrap();
-        let log = statements(&db);
-        let line = line.change().set(Line::title, "a").update().on(&tx).await;
-        let line = line.unwrap();
-        assert_eq!(log.all(), [""; 0]);
-        line.change()
-            .set(Line::title, "b")
-            .update()
-            .on(&tx)
-            .await
-            .unwrap();
-        let sent = log.all();
-        assert_eq!(sent.len(), 3, "{sent:?}");
-        assert!(sent[0].starts_with("SAVEPOINT") && sent[1].starts_with("UPDATE"));
-        assert!(sent[2].starts_with("RELEASE"));
-        tx.commit().await.unwrap();
-        assert_eq!(count(&db, "rows_of WHERE title = 'b'").await, 1);
+        for joinable in [true, false] {
+            let options = TxOptions::new().joinable(joinable);
+            let tx = db.begin_with(options).await.unwrap();
+            let line = Line::new().set(Line::title, "a").create().on(&tx).await;
+            let line = line.unwrap();
+            let log = statements(&db);
+            let line = line.change().set(Line::title, "a").update().on(&tx).await;
+            let line = line.unwrap();
+            assert_eq!(log.all(), [""; 0]);
+            let renamed = line.change().set(Line::title, "b").update();
+            renamed.on(&tx).await.unwrap();
+            let sent = log.all();
+            let words: Vec<_> = sent.iter().filter_map(|s| s.split(' ').next()).collect();
+            if joinable {
+                assert_eq!(words, ["UPDATE"]);
+            } else {
+                assert_eq!(words, ["SAVEPOINT", "UPDATE", "RELEASE"]);
+            }
+            tx.commit().await.unwrap();
+        }
+        assert_eq!(count(&db, "rows_of WHERE title = 'b'").await, 2);
         db.close().await;
     }
 }

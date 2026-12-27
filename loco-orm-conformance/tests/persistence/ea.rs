@@ -260,7 +260,6 @@ async fn dirty__test_nullable_float_not_marked_as_changed_if_new_value_is_blank(
 #[model(table_name = "topics")]
 struct EdinburghTopic {
     id: Id<EdinburghTopic>,
-    #[timestamp(none)]
     written_on: Option<Attr<ZonedAttr>>,
 }
 
