@@ -42,9 +42,9 @@ pub struct Default {
     pub fixed_time: Option<NaiveDateTime>,
     #[column(default)]
     pub fixed_time_with_time_zone: Option<Timestamp>,
-    #[column(char(1), default)]
+    #[column(default)]
     pub char1: Option<String>,
-    #[column(max_len = 50, default)]
+    #[column(default)]
     pub char2: Option<String>,
     #[column(default)]
     pub char3: Option<String>,

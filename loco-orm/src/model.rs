@@ -968,7 +968,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[must_use]
     fn sti_name() -> String {
         match Self::__sti_default() {
-            Some((_, Bind::Text(text))) => text,
+            Some((_, Bind::Text(text) | Bind::Enum(_, text))) => text,
             _ => Self::NAME.to_owned(),
         }
     }

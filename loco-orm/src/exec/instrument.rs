@@ -1338,6 +1338,11 @@ impl Pending {
         })
     }
 
+    /// A statement whose rows were handed over one at a time: how many, and what ended it.
+    pub fn streamed(self, rows: u64, error: Option<&Error>) -> Option<Error> {
+        self.emit(error.map_or(Outcome::Returned(rows), Outcome::Failed))
+    }
+
     pub fn executed(self, result: &Result<u64>) -> Option<Error> {
         self.emit(match result {
             Ok(n) => Outcome::Affected(*n),
@@ -1372,6 +1377,22 @@ pub fn fetched_first<T>(pending: Option<Pending>, result: Result<Option<T>>) -> 
     match error {
         Some(error) if result.is_ok() => Err(error),
         _ => result,
+    }
+}
+
+/// Report `pending`, if any, when `result`, a stream and how long it waited for its connection, ends.
+pub fn streaming(
+    pending: Option<Pending>,
+    result: Result<(crate::driver::RowCursor, Duration)>,
+) -> Result<crate::driver::RowCursor> {
+    match result {
+        Ok((rows, waited)) => Ok(rows.tell(pending.map(|p| p.with_lock_wait(waited)))),
+        Err(error) => {
+            if let Some(pending) = pending {
+                pending.streamed(0, Some(&error));
+            }
+            Err(error)
+        }
     }
 }
 

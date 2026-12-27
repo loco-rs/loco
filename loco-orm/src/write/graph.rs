@@ -1732,15 +1732,12 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         PrimaryOnly<MultiStatement>,
     > {
         let at = std::panic::Location::caller();
+        let graph = Box::new(self);
         Run::__lazy(move || async move {
-            if crate::exec::__listening() {
-                Box::pin(crate::exec::__source(at, async move {
-                    self.in_scope().await.map(Saved::into_record)
-                }))
+            graph
+                .in_scope_from(at)
                 .await
-            } else {
-                self.in_scope().await.map(Saved::into_record)
-            }
+                .map(|saved| saved.into_record())
         })
     }
 
@@ -1752,27 +1749,42 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         self.__in_save_saved(db).await.map(Saved::into_record)
     }
 
+    // The graph is boxed from here on. By value it is in every future below, each of which a debug build
+    // copies more than once, and so again for every record attached to an attached one: a few levels outgrew
+    // the 2 MB stack of a worker thread.
+    async fn in_scope_from(
+        self: Box<Self>,
+        at: &'static std::panic::Location<'static>,
+    ) -> Result<Saved<M>> {
+        let saving = Box::pin(self.in_scope());
+        if crate::exec::__listening() {
+            Box::pin(crate::exec::__source(at, saving)).await
+        } else {
+            saving.await
+        }
+    }
+
     /// The executor in scope: a pool opens a transaction, an open transaction a savepoint.
-    async fn in_scope(self) -> Result<Saved<M>> {
+    async fn in_scope(self: Box<Self>) -> Result<Saved<M>> {
         let cur = crate::exec::Current::get()?;
         if let Some(db) = cur.__as_db() {
-            return self.__in_save_saved(db).await;
+            return self.saved_in(db).await;
         }
         // An open transaction: its own (lazy) savepoint block, so a save that writes nothing
         // sends nothing (Rails `assert_no_queries { ship.save! }`).
         match cur.__tx_ref() {
             Some(crate::exec::TxRef::Tx(tx)) => {
                 cur.__dirty_cache();
-                return self.__in_save_saved(tx).await;
+                return self.saved_in(tx).await;
             }
             Some(crate::exec::TxRef::Savepoint(sp)) => {
                 cur.__dirty_cache();
-                return self.__in_save_saved(sp).await;
+                return self.saved_in(sp).await;
             }
             None => {}
         }
         if let Some(sp) = cur.__savepoint().await? {
-            let saved = self.__in_save_saved(&sp).await;
+            let saved = self.saved_in(&sp).await;
             if saved.is_ok() {
                 sp.commit().await?;
             } else {
@@ -1781,7 +1793,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             return saved;
         }
         match cur.__bulk_pool() {
-            Some(db) => self.__in_save_saved(db).await,
+            Some(db) => self.saved_in(db).await,
             None => Err(Error::Configuration(
                 "saving a graph needs a database or a transaction".into(),
             )),
@@ -1817,21 +1829,19 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         PrimaryOnly<MultiStatement>,
     > {
         let at = std::panic::Location::caller();
-        Run::__lazy(move || async move {
-            if crate::exec::__listening() {
-                Box::pin(crate::exec::__source(
-                    at,
-                    async move { self.in_scope().await },
-                ))
-                .await
-            } else {
-                self.in_scope().await
-            }
-        })
+        let graph = Box::new(self);
+        Run::__lazy(move || graph.in_scope_from(at))
     }
 
     #[doc(hidden)]
-    pub async fn __in_save_saved<E>(mut self, db: &E) -> Result<Saved<M>>
+    pub async fn __in_save_saved<E>(self, db: &E) -> Result<Saved<M>>
+    where
+        E: Executor + Suits<MultiStatement> + crate::exec::Transact,
+    {
+        Box::new(self).saved_in(db).await
+    }
+
+    async fn saved_in<E>(mut self: Box<Self>, db: &E) -> Result<Saved<M>>
     where
         E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
@@ -1857,12 +1867,14 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     #[doc(hidden)]
     pub async fn __save_in<E: Executor>(self, db: &E) -> Result<M> {
         self.kids.__precheck()?;
-        Box::pin(self.checked(db)).await.map(Saved::into_record)
+        Box::pin(Box::new(self).checked(db))
+            .await
+            .map(Saved::into_record)
     }
 
     /// Validate the owner and what is attached (reading what the attached records need), then
     /// write. Nothing is written before every failure is known.
-    async fn checked<E: Executor>(mut self, db: &E) -> Result<Saved<M>> {
+    async fn checked<E: Executor>(mut self: Box<Self>, db: &E) -> Result<Saved<M>> {
         let skip = self.skip;
         let deferred = self.sizes_deferred();
         let mut errors = match self.check(!deferred) {
@@ -1885,20 +1897,9 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         self.persist_saved(Vec::new(), skip, db).await
     }
 
-    async fn persist_with<E: Executor>(
-        self,
-        inject: Vec<(&'static str, Bind)>,
-        skip: bool,
-        db: &E,
-    ) -> Result<M> {
-        self.persist_saved(inject, skip, db)
-            .await
-            .map(Saved::into_record)
-    }
-
     #[allow(clippy::similar_names, reason = "names kept as written")]
     async fn persist_saved<E: Executor>(
-        self,
+        self: Box<Self>,
         inject: Vec<(&'static str, Bind)>,
         skip: bool,
         db: &E,
@@ -1909,7 +1910,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             skip: own,
             siblings,
             ..
-        } = self;
+        } = *self;
         let skip = skip || own;
         let mut extra = inject;
         let fresh = matches!(root, Root::New(_));
@@ -2163,7 +2164,7 @@ where
             (_, MODE_OFF) | (Root::Existing(_), MODE_NEW) => return Ok(None),
             _ => {}
         }
-        let mut this = self;
+        let mut this = Box::new(self);
         // A stored record attached to another graph with nothing changed is not validated again
         // (Rails `association_valid?` skips a record that is not `changed_for_autosave?`).
         if let Root::Existing(changes) = &mut this.root
@@ -2180,7 +2181,10 @@ where
         {
             *changes = changes.clone().skip_validation();
         }
-        this.persist_with(inject, skip, db).await.map(Some)
+        // Its own allocation: the graph this record is attached to does not hold this one's futures.
+        Box::pin(this.persist_saved(inject, skip, db))
+            .await
+            .map(|saved| Some(saved.into_record()))
     }
 }
 

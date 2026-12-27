@@ -1176,9 +1176,8 @@ the scope. Code in
 another module imports `BookScopes` to chain (`Book::available()` alone needs nothing).
 Apps write `#[scopes(crate = loco_rs::orm)]`, as with `#[model]`.
 
-`Query<Book>` is a query that loads nothing. A model with `default_load`, or one that is
-`strict_loading_by_default`, starts its queries from its own load list, and its scopes take and return
-`Query<Book, Book, <Book as Model>::DefaultLoads>`; a type alias keeps that short.
+In a `#[scope]`, `Query<Book>` is the query `Book::query()` answers: with the relations the model loads by default
+(`default_load`), and strict when the model is `strict_loading_by_default`.
 
 `default_scope` and `unscoped`: see [section 50](#50-default-scope-unscoped-and-unscope).
 
@@ -3345,6 +3344,8 @@ while let Some(note) = rows.next().await? {
 
 - On a `Db` or `Replica` the stream owns one pooled connection until it is drained or dropped; it reads a few rows
   ahead (on PostgreSQL at most 16). Dropping the stream half read ends the statement and returns the connection.
+- `on_statement` hears of the statement when it ends: at the last row, at an error, or when the stream is dropped, with the
+  rows handed over until then.
 - With a pool of one connection, a second pool call while the stream is open (and the read-ahead is full) fails
   `Error::PoolTimeout`; it does not hang. A second `stream` fails at the call.
 - On a `Transaction` or `Savepoint` one connection cannot serve two statements, so the rows are read first and then

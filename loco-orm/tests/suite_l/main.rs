@@ -79,6 +79,7 @@ mod runtime_attributes;
 mod runtime_ended;
 mod scope_aliases;
 mod scope_joins;
+mod scopes_of_loading_models;
 mod sqlite_open_race;
 mod sqlite_slow;
 mod sqlite_stream;
