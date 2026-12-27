@@ -197,6 +197,16 @@ impl Snapshot {
                     let formatted = fs::read_to_string(self.root.join(file))?;
                     record.created.insert(file.clone(), digest(&formatted));
                 }
+                // `cargo fmt` drops the empty lines a file starts with.
+                Some(before) if before.trim().is_empty() && !before.is_empty() => {
+                    if before != after {
+                        let own = |text: &str| text.lines().map(ToString::to_string).collect();
+                        record.changed.entry(file.clone()).or_default().push(Hunk {
+                            removed: own(before),
+                            added: own(after.trim_start()),
+                        });
+                    }
+                }
                 Some(before) if before != after => {
                     record
                         .changed
@@ -1219,7 +1229,8 @@ mod tests {
         write(root, "src/data/mod.rs", "\n");
         let before = Snapshot::take(root).unwrap();
         write(root, "src/data/mod.rs", "\npub mod cities;\n");
-        before.record("data", Some("cities"), || {}).unwrap();
+        let formatted = || write(root, "src/data/mod.rs", "pub mod cities;\n");
+        before.record("data", Some("cities"), formatted).unwrap();
         destroy(root, "data", Some("cities"), false).unwrap();
         assert_eq!(read(root, "src/data/mod.rs"), "\n");
     }
