@@ -9,5 +9,7 @@ error[E0599]: no method named `select_partial` found for struct `Query<Book, Boo
 help: there is a method `select_as` with a similar name, but with different arguments
   --> src/query.rs
    |
-   |     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | /     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T>
+   | |     where
+   | |         L: LoadSet<M>,
+   | |______________________^

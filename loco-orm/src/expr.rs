@@ -794,6 +794,7 @@ impl<X, M: 'static, K: SqlType> Value<X, Id<M, K>> for &Id<M, K> {
 }
 
 /// A record stands for its key (Rails `find_by_id([author])`, `where(id: [author])`).
+#[diagnostic::do_not_recommend]
 impl<X, M: crate::model::Keyed> Value<X, M::Key> for &M {
     fn into_bind(self) -> Bind {
         self.key().to_bind()

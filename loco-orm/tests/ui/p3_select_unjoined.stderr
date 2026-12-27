@@ -48,8 +48,8 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
 note: required by a bound in `Query::<M, S, L>::select`
  --> src/query.rs
   |
-  |     pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
+  |     pub fn select<P, I>(mut self, projection: P) -> Select<S, P::Output>
   |            ------ required by a bound in this associated function
-  |     where
+...
   |         P: Projection<S, I>,
   |            ^^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::select`
