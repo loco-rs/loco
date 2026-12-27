@@ -921,7 +921,7 @@ impl<S: Scheme> SqlType for Encrypted<S> {
         stored_forms: |plain| Self::stored_forms(plain),
         unique_forms: |plain| Self::unique_forms(plain),
         extends_queries: || S::encryptor().extend_queries,
-        sealed: |stored| Encrypted::<S>::encrypted(stored),
+        sealed: |stored| Self::encrypted(stored),
     });
     fn to_bind(&self) -> Bind {
         if let Some(text) = &self.2 {

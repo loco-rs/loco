@@ -72,13 +72,6 @@ macro_rules! replies {
     }};
 }
 
-/// `reply.errors.count` after the owner was validated.
-macro_rules! count {
-    ($reply:expr) => {
-        $reply.validate().err().map_or(0, |e| e.len())
-    };
-}
-
 #[tokio::test]
 async fn validations__association_validation__test_validates_associated_many() {
     let cx = Cx::new(&[]).await;

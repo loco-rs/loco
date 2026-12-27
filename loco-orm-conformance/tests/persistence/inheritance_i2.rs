@@ -541,7 +541,7 @@ pub enum DefaultedAny {
 fn defaulted(company: &loco_orm::write::Built<DefaultedCompany>) -> (Value, Value) {
     let kind = company.read(DefaultedCompany::type_);
     let kind = kind.map(|k| loco_orm::__private::DbEnum::as_db(&k));
-    let class = kind.as_deref().unwrap_or("Company");
+    let class = kind.unwrap_or("Company");
     (json!(kind), json!({ "__class": class }))
 }
 
