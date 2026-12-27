@@ -14,4 +14,3 @@ fn build() {
 }
 
 fn main() {}
-// probe-expects: E0599

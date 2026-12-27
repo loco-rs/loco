@@ -10,4 +10,3 @@ async fn probe(db: &Db) {
 }
 
 fn main() {}
-// probe-expects: E0061

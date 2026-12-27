@@ -10,4 +10,3 @@ fn assign(face: &mut Face, human: &Human, interest: &Interest) {
 }
 
 fn main() {}
-// probe-expects: E0599

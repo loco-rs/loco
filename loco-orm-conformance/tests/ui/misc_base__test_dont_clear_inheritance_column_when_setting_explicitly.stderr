@@ -1,5 +1,7 @@
-error[E0599]: no associated function or constant named `set_inheritance_column` found for struct `loco_orm_conformance::models::Topic` in the current scope
- --> tests/ui/misc_base__test_dont_clear_inheritance_column_when_setting_explicitly.rs:8:12
+error[E0070]: invalid left-hand side of assignment
+ --> tests/ui/misc_base__test_dont_clear_inheritance_column_when_setting_explicitly.rs:7:46
   |
-8 |     Topic::set_inheritance_column("my_type");
-  |            ^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `loco_orm_conformance::models::Topic`
+7 |     <FunnyJoke as Model>::INHERITANCE_COLUMN = "my_type";
+  |     ---------------------------------------- ^
+  |     |
+  |     cannot assign to this expression

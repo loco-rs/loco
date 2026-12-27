@@ -1,10 +1,11 @@
-// table_test.rb:57 `table.join(nil)` is a no-op in Arel. A join takes the relation it joins and there is no "nothing" to
-// pass in its place: a join with no argument does not compile (its error names the missing argument, which
-// does not change when relations are added).
-
+// table_test.rb:57 `table.join(nil)` changes nothing. A join takes a relation of the model, and `None` is not one.
 use loco_orm::prelude::*;
-use loco_orm_conformance::arel::User;
+
+#[model(table_name = "users")]
+pub struct User {
+    pub id: Id<User>,
+}
 
 fn main() {
-    let _ = User::query().joins();
+    let _ = User::query().joins(None);
 }

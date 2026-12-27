@@ -1,15 +1,15 @@
-error[E0061]: this method takes 1 argument but 0 arguments were supplied
- --> tests/ui/arel__select_manager__test_outer_join_noops_on_nil.rs:9:27
-  |
-9 |     let _ = User::query().left_joins();
-  |                           ^^^^^^^^^^-- argument #1 is missing
-  |
-note: method defined here
- --> $WORKSPACE/loco-orm/src/query.rs
-  |
-  |     pub fn left_joins<J, I>(mut self, relation: J) -> Query<M, J::Outer, L>
-  |            ^^^^^^^^^^
-help: provide the argument
-  |
-9 |     let _ = User::query().left_joins(/* relation */);
-  |                                      ++++++++++++++
+error[E0277]: `Option<_>` is not a relation
+  --> tests/ui/arel__select_manager__test_outer_join_noops_on_nil.rs:10:27
+   |
+10 |     let _ = User::query().left_joins(None);
+   |                           ^^^^^^^^^^ not a relation constant
+   |
+   = help: the trait `Relation` is not implemented for `Option<_>`
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the trait `loco_orm::query::JoinArg<S, ()>` is implemented for `()`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   | impl<S> JoinArg<S, ()> for () {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `Option<_>` to implement `loco_orm::query::JoinArg<User, loco_orm::query::JoinRel<_>>`

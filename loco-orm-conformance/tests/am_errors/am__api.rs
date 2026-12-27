@@ -86,3 +86,13 @@ async fn am__api__test_mixin_initializer_when_args_exist() {
     let object = BasicModel::with_default(BasicModel::new().set(BasicModel::hello, "world"));
     check("L71", &object.get(BasicModel::hello));
 }
+
+#[tokio::test]
+async fn am__api__test_mixin_initializer_when_args_dont_exist() {
+    let _cx = Cx::active_model().await;
+    // `SimpleModel.new(hello: "world")`, with the attributes given by name.
+    let class = AttributeRegistration::new();
+    class.default_value("attr", "default value");
+    let assigned = class.default_attributes().assign([("hello", "world")]);
+    check_err("L75", &assigned);
+}

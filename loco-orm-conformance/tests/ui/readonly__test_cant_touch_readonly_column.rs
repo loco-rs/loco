@@ -16,4 +16,3 @@ async fn touch(person: &Person, db: &Db) -> Result<Person> {
 }
 
 fn main() {}
-// probe-expects: E0277

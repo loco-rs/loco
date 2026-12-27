@@ -9,4 +9,3 @@ fn main() {
         t.unknown("color");
     });
 }
-// probe-expects: E0599
