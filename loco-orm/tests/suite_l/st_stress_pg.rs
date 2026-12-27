@@ -497,9 +497,15 @@ async fn cancelled_work_leaves_pool_clean() {
         )
         .await;
     assert_eq!(timed.unwrap_err().label(), "statement_timeout");
-    let cut = tokio::time::timeout(std::time::Duration::from_millis(100), async {
+    let cut_pid = std::sync::atomic::AtomicI32::new(0);
+    let cut = tokio::time::timeout(std::time::Duration::from_millis(500), async {
         db.transaction(async |tx| -> Result<()> {
-            raw::query::<(i64,)>("SELECT 1 FROM pg_sleep(2)")
+            let (pid,) = raw::query::<(i32,)>("SELECT pg_backend_pid()")
+                .one()
+                .on(tx)
+                .await?;
+            cut_pid.store(pid, std::sync::atomic::Ordering::Relaxed);
+            raw::query::<(i64,)>("SELECT 1 FROM pg_sleep(20)")
                 .one()
                 .on(tx)
                 .await?;
@@ -509,30 +515,84 @@ async fn cancelled_work_leaves_pool_clean() {
     })
     .await;
     assert!(cut.is_err());
-    // every connection of the pool answers, outside any transaction, with the pool's default timeout
+    let cut_pid = cut_pid.into_inner();
+    assert_ne!(cut_pid, 0, "cut off before its statement ran");
+    // every connection of the pool answers, with the pool's default timeout, and none of them is
+    // the one whose statement was cut off
     let probes = (0..9).map(|_| {
         let db = db.clone();
         async move {
-            raw::query::<(bool, String)>(
-                "SELECT pg_current_xact_id_if_assigned() IS NULL AND now() = statement_timestamp() OR true, current_setting('statement_timeout')",
+            raw::query::<(i32, String)>(
+                "SELECT pg_backend_pid(), current_setting('statement_timeout')",
             )
-            .one().on(&db)
+            .one()
+            .on(&db)
             .await
         }
     });
     for r in futures::future::join_all(probes).await {
-        let (_, timeout) = r.unwrap();
+        let (pid, timeout) = r.unwrap();
         assert_eq!(
             timeout, "30s",
             "a per-transaction timeout leaked to the pool (30 s is the pool default)"
         );
+        assert_ne!(
+            pid, cut_pid,
+            "a connection left inside a transaction was handed out"
+        );
     }
-    let open: i64 = raw::query::<(i64,)>(
-        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND state LIKE 'idle in transaction%'",
-    )
-    .one().on(&db)
-    .await
-    .unwrap()
-    .0;
-    assert_eq!(open, 0, "a dropped transaction stayed open");
+    // The cut-off connection is closed in the background: the server shows it inside its aborted
+    // transaction between the cancel and the close. No other connection may be in one at all.
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    loop {
+        let open: Vec<i32> = raw::query::<(i32,)>(
+            "SELECT pid FROM pg_stat_activity WHERE datname = current_database() \
+             AND (state LIKE 'idle in transaction%' OR query LIKE '%pg_sleep(20)%') \
+             AND pid <> pg_backend_pid()",
+        )
+        .all()
+        .on(&db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|(pid,)| pid)
+        .collect();
+        if open.is_empty() {
+            break;
+        }
+        assert_eq!(open, [cut_pid], "a dropped transaction stayed open");
+        assert!(
+            std::time::Instant::now() < until,
+            "the cut-off connection was never closed"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+}
+
+/// A transaction whose `ROLLBACK` the server refuses is still open on its connection: nobody gets that connection again.
+#[tokio::test]
+async fn a_refused_rollback_closes_its_connection() {
+    let Some(url) = pg_url() else { return };
+    let (proxy, through) = crate::faultproxy::Proxy::start(&url).await;
+    let db = Db::connect_with(ConnectOptions::new(&through).max_connections(1))
+        .await
+        .unwrap();
+    let pid = async |on: &loco_orm::Transaction| {
+        raw::query::<(i32,)>("SELECT pg_backend_pid()")
+            .one()
+            .on(on)
+            .await
+            .unwrap()
+            .0
+    };
+    let tx = db.begin().await.unwrap();
+    let left = pid(&tx).await;
+    proxy.mode(crate::faultproxy::Mode::Garble {
+        pattern: b"ROLLBACK",
+        with: b"ROLLBACX",
+    });
+    drop(tx);
+    // The pool has one place, so this waits for the end of the rollback.
+    let tx = db.begin().await.unwrap();
+    assert_ne!(pid(&tx).await, left);
 }
