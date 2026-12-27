@@ -167,7 +167,9 @@ pub struct User {
   unknown address. Sign in with it, not with a finder and `authenticate`.
 - Its conditions must name a record: `Cond::always()`, `Cond::all_of([])` or an
   `Option` that is `None` is an `Error::Configuration`, never the first user.
-- Set it like a column: `.set(User::password, "..")`.
+- Set it like a column: `.set(User::password, "..")`. That ends no session, as
+  in Rails: in a "change password" action call `user.sign_out_everywhere()`
+  after it. The generated `reset_password` does so by itself.
 - `user.authenticate("..")`, `User::authenticate_by(User::email.eq(..), "..")`,
   `user.password_reset_token()` and `User::find_by_password_reset_token(token)`.
   A reset token lasts 15 minutes and ends when the password changes.

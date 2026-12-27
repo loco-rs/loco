@@ -260,6 +260,16 @@ async fn an_unknown_commit_runs_neither_callback() {
         r.proxy.pass();
         r.through.finish_callbacks().await;
         assert!(ran.lock().unwrap().is_empty(), "forward: {forward}");
+        if forward {
+            // The client is cut off before the server is done with the COMMIT it got.
+            let applied = async {
+                while count(&r.direct, "kp_commit6").await == 0 {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            };
+            let applied = tokio::time::timeout(BOUND, applied).await;
+            applied.expect("the forwarded COMMIT was not applied");
+        }
         raw::execute("DELETE FROM kp_commit6")
             .run()
             .on(&r.direct)
@@ -320,14 +330,14 @@ async fn cut_mid_autocommit_write_is_unknown() {
 /// A read cut mid result: typed, retryable, then the pool serves again.
 #[tokio::test]
 async fn cut_mid_read_is_typed_and_retryable() {
-    let Some(r) = rig("kp_commit6").await else {
+    let Some(r) = rig("kp_read").await else {
         return;
     };
     r.proxy.mode(Mode::CutOn {
         pattern: b"SELECT count",
         forward: true,
     });
-    let err = raw::query::<(i64,)>("SELECT count(*) FROM kp_commit6")
+    let err = raw::query::<(i64,)>("SELECT count(*) FROM kp_read")
         .one()
         .on(&r.through)
         .await
@@ -338,7 +348,7 @@ async fn cut_mid_read_is_typed_and_retryable() {
     );
     r.proxy.pass();
     recovered(&r.through, &r.direct, &r.tag).await;
-    raw::execute("DROP TABLE kp_commit6")
+    raw::execute("DROP TABLE kp_read")
         .run()
         .on(&r.direct)
         .await

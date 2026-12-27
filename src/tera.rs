@@ -130,7 +130,7 @@ fn credential(kwargs: Kwargs, _state: &State<'_>) -> TeraResult<Value> {
 }
 
 /// Template name used for the throwaway instance in [`render_string`].
-const INLINE_TEMPLATE: &str = "__loco_inline";
+pub const INLINE_TEMPLATE: &str = "__loco_inline";
 
 /// `get_env(name="VAR", default="fallback")`.
 ///

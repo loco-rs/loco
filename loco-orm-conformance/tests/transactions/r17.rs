@@ -1,9 +1,10 @@
-//! D3017: `transactions_test.rb` rows that were `na(R17)` and observe the state of a record
-//! after a rolled-back transaction. A typed draft is consumed by `create` and a saved record is
-//! an immutable value, so Rails' restored `new_record?` / `persisted?` / `id` are read from the
-//! database: no row was kept (or the old row is still there), exactly what the restore guarantees.
+//! `transactions_test.rb` rows that observe the state of a record after a rolled-back transaction.
+//! The value a write returns, its `Saved`, knows whether the write still stands (D6200). Two saves of
+//! one record are two values, taken together with `and_then`. A create that fails returns no value
+//! at all: those rows ask the draft they still hold (D6201).
 
-use loco_orm::raw;
+use loco_orm::write::PartialRow;
+use loco_orm::{raw, CompositeKey, Saved};
 use loco_orm_conformance::ar::tx::{arm, Plan, TxTopic};
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::oracle::{check_held, check_passes};
@@ -26,22 +27,54 @@ pub struct ValidatedMovie {
     pub name: Option<String>,
 }
 
-/// `Topic.transaction { write; raise ActiveRecord::Rollback }`.
+/// `topic_without_callbacks`: a second class on the same table.
+#[model(table_name = "topics")]
+pub struct PlainTopic {
+    pub id: Id<PlainTopic>,
+    pub title: Option<String>,
+}
+
+/// `Topic.transaction { write; raise ActiveRecord::Rollback }`, and what the write returned.
 async fn rollback_after<T: Send>(
     tx: &Transaction<'_>,
     write: impl AsyncFnOnce(&Savepoint<'_>) -> Result<T>,
-) {
+) -> T {
     tx.transaction(async |sp| {
-        write(sp).await?;
+        let written = write(sp).await?;
         sp.set_rollback_only();
-        Ok::<_, Error>(())
+        Ok::<_, Error>(written)
     })
     .await
-    .unwrap();
+    .unwrap()
 }
 
-async fn count(tx: &Transaction<'_>) -> usize {
-    Topic::query().all().on(tx).await.unwrap().len()
+/// `topic = Topic.new; topic.save!; topic.save!`: one record, saved twice.
+async fn saved_twice(db: &impl Primary) -> Result<Saved<Topic>> {
+    let topic = Topic::new().create_saved().on(db).await?;
+    saved_again(topic, db).await
+}
+
+/// `topic.save!` of a record in hand.
+async fn saved_again(topic: Saved<Topic>, db: &impl Primary) -> Result<Saved<Topic>> {
+    let again = topic
+        .dup()
+        .into_record()
+        .change()
+        .update_saved()
+        .on(db)
+        .await?;
+    Ok(topic.and_then(again))
+}
+
+/// `record.persisted?` of a draft whose create failed: the draft took a key, or the create answered a
+/// record after all (D6201).
+async fn stored<M: Keyed>(
+    draft: impl PartialRow<M>,
+    saved: &Result<Saved<M>>,
+    tx: &impl Primary,
+) -> bool {
+    let draft = draft.new_record(tx).await.unwrap();
+    draft.primary_key_values_present() || saved.as_ref().is_ok_and(Saved::persisted)
 }
 
 #[tokio::test]
@@ -61,109 +94,82 @@ async fn transactions__test_transaction_does_not_apply_default_scope() {
 async fn transactions__test_persisted_in_a_model_with_custom_primary_key_after_failed_save() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let saved = ValidatedMovie::new().create().on(&tx).await;
+    let movie = ValidatedMovie::new();
+    let saved = movie.clone().create_saved().on(&tx).await;
     let rows = ValidatedMovie::query().count().on(&tx).await.unwrap();
-    // The failed save wrote no row.
-    check(
-        "L401",
-        &(matches!(saved, Err(Error::Validation(_))) && rows == 0),
-    );
+    check_passes("L401", !stored(movie, &saved, &tx).await && rows == 0);
 }
 
 #[tokio::test]
 async fn transactions__test_raising_exception_in_nested_transaction_restore_state_in_save() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let before = count(&tx).await;
+    let before = TxTopic::query().count().on(&tx).await.unwrap();
     // `def topic.after_save_for_transaction; raise "Make the transaction rollback"; end`.
     arm(Plan {
         raise_after_save: Some("Make the transaction rollback"),
         ..Plan::default()
     });
-    let raised: Result<()> = tx
-        .transaction(async |sp| {
-            TxTopic::new().create().on(sp).await?;
-            Ok(())
-        })
+    let topic = TxTopic::new();
+    let raised = tx
+        .transaction(async |sp| topic.clone().create_saved().on(sp).await)
         .await;
     arm(Plan::default());
-    check_err("L640", &raised);
-    // `assert_predicate topic, :new_record?`: the insert was rolled back, no row was kept.
-    check("L644", &(count(&tx).await == before));
+    let after = TxTopic::query().count().on(&tx).await.unwrap();
+    let unsaved = !stored(topic, &raised, &tx).await && after == before;
+    check_err("L640", &raised.map(drop));
+    check("L644", &unsaved);
 }
 
 #[tokio::test]
 async fn transactions__test_restore_active_record_state_for_all_records_in_a_transaction() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = Topic::find(Id::new(1)).on(&tx).await.unwrap();
-    let second = Topic::find(Id::new(2)).on(&tx).await.unwrap();
-    let _before = count(&tx).await;
-    let mut ids = Vec::new();
-    tx.transaction(async |sp| {
-        let mut saved = Vec::new();
-        for title in ["test_1", "test_2", "test_3"] {
-            saved.push(Topic::new().set(Topic::title, title).create().on(sp).await);
-        }
-        check("L1106", &saved[0].is_ok());
-        check("L1107", &saved[1].is_ok());
-        check("L1108", &saved[2].is_ok());
-        let saved: Vec<Topic> = saved.into_iter().map(|t| t.unwrap()).collect();
-        first.clone().change().update().on(sp).await.unwrap();
-        second.clone().destroy().on(sp).await.unwrap();
-        check("L1111", &Topic::find(saved[0].id).on(sp).await.is_ok());
-        check_held("L1112", &["refute_nil"], *saved[0].id.get() > 0);
-        check("L1113", &Topic::find(saved[1].id).on(sp).await.is_ok());
-        check_held("L1114", &["refute_nil"], *saved[1].id.get() > 0);
-        check("L1115", &Topic::find(saved[2].id).on(sp).await.is_ok());
-        check_held("L1116", &["refute_nil"], *saved[2].id.get() > 0);
-        check("L1117", &Topic::find(first.id).on(sp).await.is_ok());
-        check("L1118", &first.id);
-        check("L1119", &Topic::find(second.id).on(sp).await.is_err());
-        ids = saved.iter().map(|t| t.id).collect();
-        sp.set_rollback_only();
-        Ok::<_, Error>(())
+    let first = TxTopic::find(1).on(&tx).await.unwrap();
+    let second = TxTopic::find(2).on(&tx).await.unwrap();
+    let (one, two, three, first, second) = rollback_after(&tx, async |sp| {
+        let one = TxTopic::new().set(TxTopic::title, "test_1");
+        let one = one.create_saved().on(sp).await;
+        check("L1106", &one.is_ok());
+        let two = TxTopic::new().set(TxTopic::title, "test_2");
+        let two = two.create_saved().on(sp).await;
+        check("L1107", &two.is_ok());
+        let three = PlainTopic::new().set(PlainTopic::title, "test_3");
+        let three = three.create_saved().on(sp).await;
+        check("L1108", &three.is_ok());
+        let (one, two, three) = (one?, two?, three?);
+        let first = first.change().update_saved().on(sp).await?;
+        let second = second.destroy_saved().on(sp).await?;
+        check("L1111", &one.persisted());
+        check_held("L1112", &["refute_nil"], one.current_key().is_some());
+        check("L1113", &two.persisted());
+        check_held("L1114", &["refute_nil"], two.current_key().is_some());
+        check("L1115", &three.persisted());
+        check_held("L1116", &["refute_nil"], three.current_key().is_some());
+        check("L1117", &first.persisted());
+        check("L1118", &first.current_key());
+        check("L1119", &second.destroyed());
+        Ok((one, two, three, first, second))
     })
-    .await
-    .unwrap();
-    // After the rollback the three drafts left no row and no key, the first row is still there
-    // and the destroyed second one is back.
-    check("L1123", &Topic::find(ids[0]).on(&tx).await.is_ok());
-    check(
-        "L1124",
-        &Topic::find(ids[0]).on(&tx).await.ok().map(|t| t.id),
-    );
-    check("L1125", &Topic::find(ids[1]).on(&tx).await.is_ok());
-    check(
-        "L1126",
-        &Topic::find(ids[1]).on(&tx).await.ok().map(|t| t.id),
-    );
-    check("L1127", &Topic::find(ids[2]).on(&tx).await.is_ok());
-    check(
-        "L1128",
-        &Topic::find(ids[2]).on(&tx).await.ok().map(|t| t.id),
-    );
-    check("L1129", &Topic::find(first.id).on(&tx).await.is_ok());
-    check("L1130", &first.id);
-    check("L1131", &Topic::find(second.id).on(&tx).await.is_err());
+    .await;
+    check("L1123", &one.persisted());
+    check("L1124", &one.current_key());
+    check("L1125", &two.persisted());
+    check("L1126", &two.current_key());
+    check("L1127", &three.persisted());
+    check("L1128", &three.current_key());
+    check("L1129", &first.persisted());
+    check("L1130", &first.current_key());
+    check("L1131", &second.destroyed());
 }
 
 #[tokio::test]
 async fn transactions__test_restore_new_record_after_double_save() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let before = count(&tx).await;
-    rollback_after(&tx, async |sp| {
-        let topic = Topic::new().create().on(sp).await?;
-        topic.change().update().on(sp).await
-    })
-    .await;
-    let after = Topic::query().all().on(&tx).await.unwrap();
-    check(
-        "L1158",
-        &(after.len() > before).then(|| after.last().map(|t| t.id)),
-    );
-    check("L1159", &(after.len() == before));
+    let topic = rollback_after(&tx, async |sp| saved_twice(sp).await).await;
+    check("L1158", &topic.current_key());
+    check("L1159", &topic.new_record());
 }
 
 #[tokio::test]
@@ -171,38 +177,24 @@ async fn transactions__test_dont_restore_new_record_in_subsequent_transaction() 
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = tx
-        .transaction(async |sp| {
-            let topic = Topic::new().create().on(sp).await?;
-            topic.change().update().on(sp).await
-        })
+        .transaction(async |sp| saved_twice(sp).await)
         .await
         .unwrap();
-    rollback_after(&tx, async |sp| topic.clone().change().update().on(sp).await).await;
-    // The record was committed by the first block: the rolled-back second one does not undo it.
-    check("L1175", &Topic::find(topic.id).on(&tx).await.is_ok());
-    check("L1176", &Topic::find(topic.id).on(&tx).await.is_ok());
+    let topic = rollback_after(&tx, async |sp| saved_again(topic, sp).await).await;
+    check("L1175", &topic.persisted());
+    check("L1176", &!topic.new_record());
 }
 
 #[tokio::test]
 async fn transactions__test_restore_previously_new_record_after_double_save() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let created = Topic::new().create_saved().on(&tx).await.unwrap();
-    let mut in_block = None;
-    rollback_after(&tx, async |sp| {
-        let first = (*created).clone().change().update_saved().on(sp).await?;
-        let second = first.into_record().change().update_saved().on(sp).await?;
-        in_block = Some(second.saved_change_to_attribute(Topic::id));
-        Ok(())
+    let topic = Topic::new().create_saved().on(&tx).await.unwrap();
+    let topic = rollback_after(&tx, async |sp| {
+        saved_again(saved_again(topic, sp).await?, sp).await
     })
     .await;
-    // `previously_new_record?` is "the last write changed the key". The two saves in the block
-    // are not a create; after the rollback the last write that counts is the create again.
-    let kept = Topic::find(created.id).on(&tx).await.is_ok();
-    check(
-        "L1188",
-        &(created.saved_change_to_attribute(Topic::id) && in_block == Some(false) && kept),
-    );
+    check("L1188", &topic.previously_new_record());
 }
 
 #[tokio::test]
@@ -212,30 +204,20 @@ async fn transactions__test_restore_composite_id_after_rollback() {
     let book = CpkBook::new()
         .set(CpkBook::author_id, 1)
         .set(CpkBook::id, 2)
-        .create()
+        .create_saved()
         .on(&tx)
         .await
         .unwrap();
-    let mut in_block = None;
-    rollback_after(&tx, async |sp| {
-        let moved = book
-            .clone()
-            .change()
-            .rekey((42, 42))
-            .update()
-            .on(sp)
-            .await?;
-        in_block = Some((moved.author_id, moved.id));
-        Ok(())
+    let moved = rollback_after(&tx, async |sp| {
+        let change = book.dup().into_record().change().rekey((42, 42));
+        change.update_saved().on(sp).await
     })
     .await;
-    let kept = CpkBook::query().all().on(&tx).await.unwrap();
-    let key: Vec<i32> = kept
-        .iter()
-        .find(|b| b.title == book.title && in_block == Some((42, 42)))
-        .map(|b| vec![b.author_id, b.id])
-        .unwrap_or_default();
-    check("L1199", &key);
+    let key = book.and_then(moved).current_key();
+    check(
+        "L1199",
+        &key.map(|CompositeKey((author, id))| vec![author, id]),
+    );
 }
 
 #[tokio::test]

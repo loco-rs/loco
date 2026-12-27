@@ -8,5 +8,3 @@ fn main() {
         t.remove("name").if_exists();
     });
 }
-
-// probe-expects: E0599

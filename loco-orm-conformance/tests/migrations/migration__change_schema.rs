@@ -10,8 +10,8 @@ use loco_orm::raw;
 use loco_orm_conformance::catalog::Column;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::check_holds;
 use loco_orm_conformance::oracle::Dialect;
+use loco_orm_conformance::oracle::{check_holds, check_sentence};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -534,11 +534,7 @@ async fn migration__change_schema__test_create_table_raises_when_redefining_prim
         .await;
     check_err("L173", &r);
     // The advice after the first sentence is Rails' `{ id: false }`, or loco-orm's own calls.
-    check_held(
-        "L179",
-        &["assert_equal"],
-        refusal(r).starts_with("you can't redefine the primary key column 'id' on 'testings'. "),
-    );
+    check_sentence("L179", &refusal(r));
 }
 
 #[tokio::test]
@@ -555,12 +551,7 @@ async fn migration__change_schema__test_create_table_raises_when_redefining_cust
         })
         .await;
     check_err("L183", &r);
-    check_held(
-        "L189",
-        &["assert_equal"],
-        refusal(r)
-            .starts_with("you can't redefine the primary key column 'testing_id' on 'testings'. "),
-    );
+    check_sentence("L189", &refusal(r));
 }
 
 /// The text of the `Error::Configuration` (Rails' `ArgumentError`) in `r`, without the

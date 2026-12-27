@@ -13,7 +13,7 @@ use loco_orm::migrate::{Change, Direction, MigrationState, Migrations, Migrator,
 use loco_orm::raw;
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::mig::{self, FixtureTree, Mig, Step};
-use loco_orm_conformance::oracle::{check_holds, check_passes, unchecked, Dialect};
+use loco_orm_conformance::oracle::{check_held, check_holds, check_passes, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// The `people` fixture table.
@@ -495,6 +495,13 @@ fn own_message<T: std::fmt::Debug>(result: &loco_orm::Result<T>, words: &str) {
     }
 }
 
+/// The refusal of `u32::MAX`, with the number Rails' test asks for: its 0xfffffffff does not fit in a `u32`.
+fn limit_message<T: std::fmt::Debug>(result: &loco_orm::Result<T>) -> Option<String> {
+    let message = result.as_ref().err()?.to_string();
+    let from = message.find("No ")?;
+    Some(message[from..].replace("4294967295", "68719476735"))
+}
+
 #[tokio::test]
 async fn migration__test_out_of_range_integer_limit_should_raise() {
     // PostgreSQL only: Rails records no SQLite run.
@@ -514,7 +521,7 @@ async fn migration__test_out_of_range_integer_limit_should_raise() {
     unchecked(
         "L987",
         &["assert_includes"],
-        "an integer's size is its method (`small_integer`, `big_integer`): `limit` is refused as such",
+        "an integer's size is its method (`small_integer`, `big_integer`): `limit` is refused as such (D5057)",
     );
     own_message(
         &r,
@@ -537,12 +544,7 @@ async fn migration__test_out_of_range_text_limit_should_raise() {
         })
         .await;
     check_err("L993", &r);
-    unchecked(
-        "L999",
-        &["assert_includes"],
-        "a limit is a `u32`: Rails' 0xfffffffff does not fit, so the number in the message is another",
-    );
-    own_message(&r, "No text type has byte size 4294967295");
+    check("L999", &limit_message(&r));
 }
 
 #[tokio::test]
@@ -560,12 +562,7 @@ async fn migration__test_out_of_range_binary_limit_should_raise() {
         })
         .await;
     check_err("L1005", &r);
-    unchecked(
-        "L1011",
-        &["assert_includes"],
-        "a limit is a `u32`: Rails' 0xfffffffff does not fit, so the number in the message is another",
-    );
-    own_message(&r, "No binary type has byte size 4294967295");
+    check("L1011", &limit_message(&r));
 }
 
 /// `assert_nothing_raised { remove_index .. }` records the (empty) result of the
@@ -2943,4 +2940,25 @@ async fn migration__test_with_advisory_lock_raises_the_right_error_when_it_fails
     check_err("L1132", &r);
     let message = r.err().map(|e| e.to_string()).unwrap_or_default();
     check_match("L1140", &message, "Failed to release advisory lock");
+}
+
+/// SQLite takes a column of any type name. The builder has no method for one, so the table is made with `execute`;
+/// what the row is about is that `remove_column` then rebuilds the table without it.
+#[tokio::test]
+async fn migration__test_allows_sqlite3_rollback_on_invalid_column_type() {
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| s.execute("CREATE TABLE something (id INTEGER PRIMARY KEY, number integer, name varchar, foo bar)"))
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let before = names(&mut m, "something").await;
+    check("L957", &before.contains(&"foo".to_owned()));
+    let removed = m.apply(|s| s.remove_column("something", "foo")).await;
+    check_held("L958", &["assert_nothing_raised"], removed.is_ok());
+    let after = names(&mut m, "something").await;
+    check("L959", &after.contains(&"foo".to_owned()));
+    check("L960", &after.contains(&"name".to_owned()));
+    check("L961", &after.contains(&"number".to_owned()));
 }

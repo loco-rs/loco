@@ -532,6 +532,7 @@ pub fn install(parameters: Option<&[String]>) {
         static LISTENING: std::sync::Once = std::sync::Once::new();
         LISTENING.call_once(|| {
             loco_orm::exec::set_bind_mask(Some(Arc::new(|name| current().matches(name))));
+            loco_orm::exec::set_text_mask(Some(crate::instrumentation::scrub::statement));
             loco_orm::encryption::on_encrypted_attribute_declared(declared);
         });
     }
@@ -718,8 +719,11 @@ impl<W: Write> Write for FilteredWriter<W> {
         let line =
             std::str::from_utf8(data).map_or_else(|_| String::from_utf8_lossy(data), Cow::Borrowed);
         let filter = current();
-        let clean =
-            crate::instrumentation::scrub::line(filter.scan(&line, self.listed), self.record);
+        let clean = crate::instrumentation::scrub::line(
+            &line,
+            |line| filter.scan(line, self.listed),
+            self.record,
+        );
         self.writer.write_all(clean.as_bytes())
     }
 

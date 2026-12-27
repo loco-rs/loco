@@ -340,7 +340,7 @@ db.transaction_with(
 - **Inside a transaction** a block cannot change the level: `tx.transaction_with(isolation(x), ..)`
   is `Error::TransactionIsolation` unless `x` is the level the transaction already has.
   `tx.isolation()` / `savepoint.isolation()` answer `Option<Isolation>`.
-- **A default level** lives on a handle, never in ambient state: `ConnectOptions::default_isolation`,
+- **A default level for one pool** lives on a handle: `ConnectOptions::default_isolation`,
   or `db.with_default_isolation(level)?`, a clone of the pool that begins every transaction
   at `level` unless the options name another. A transaction has no method that sets one, so
   "a default set inside an open transaction" does not compile.
@@ -350,6 +350,12 @@ db.transaction_with(
   `TxOptions::lock_for_share()` reads it `FOR SHARE` (`record.with_lock("FOR SHARE")`) and `lock_nowait()` fails with
   `Error::LockTimeout` in place of waiting for a held row; SQLite has no row locks. Where writes are
   prevented (`preventing_writes`, a reading role) a locking read is `Error::ReadOnly`, as in Rails.
+- **A default level for every pool** is `with_transaction_isolation_level(level, async { .. })`, Rails'
+  `ActiveRecord.with_transaction_isolation_level`: each transaction begun in the block, and each write
+  outside one, runs at `level` unless its options name another, and
+  `default_transaction_isolation_level()` answers it there. In a transaction that was already open, a
+  write or a nested block is `Error::TransactionIsolation`. A task spawned in the block does not have the level, and a
+  connection held with `db.acquire()` begins its transactions without one.
 - **Joinable** (`TxOptions::new().joinable(false)`, Rails `joinable: false`): `tx.is_joinable()` /
   `sp.is_joinable()` answer `true` unless the transaction or block was begun with `joinable(false)`
   (a harness's fixture transaction is not joinable either). A `transaction(..)` or
@@ -736,6 +742,29 @@ let dirty = saved.rolled_back(topic);                  // topic.changes["title"]
 let retried = dirty.update_saved().on(&db).await?;          // topic.save; topic.saved_changes
 # Ok(()) }
 ```
+
+**The state after a rollback.** Rails puts the record back: a create that was rolled back leaves a new record
+without an id. A record here is a plain value and keeps the id it was given; the `Saved` knows better.
+`create_saved`, `update_saved`, `touch_saved` and `destroy_saved` answer one, and `new_record()`, `persisted()`,
+`destroyed()`, `previously_new_record()` and `current_key()` say what Rails' methods do, whichever block around the write
+was rolled back. They read no row. For two writes of one record, ask `first.and_then(second)`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# fn main() {}
+# async fn run(db: Db) -> Result<()> {
+let saved = db.transaction(async |tx| {
+    let saved = Topic::new().set(Topic::title, "Ruby on Rails").create_saved().on(tx).await?;
+    assert!(saved.persisted());
+    tx.set_rollback_only();
+    Ok::<_, Error>(saved)
+}).await?;
+assert!(saved.new_record() && saved.current_key().is_none());    // topic.new_record?, topic.id
+# Ok(()) }
+```
+
+A create that fails answers the error and no `Saved`; the draft it was called on (cloned before) is as it was.
 
 **A new record's changes.** `Topic::new().set(Topic::title, "x")` answers `changes()`, `will_save_change_to(col)` and
 `attribute_change(col)` (`(None, Some("x"))`: a new record's `was` is NULL).

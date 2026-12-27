@@ -14,4 +14,3 @@ fn main() {
         t.string("first_name").index().nema("test");
     });
 }
-// probe-expects: E0599

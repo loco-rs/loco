@@ -1,5 +1,5 @@
 use std::{
-    fs::File,
+    fs::OpenOptions,
     io::Write,
     path::{Path, PathBuf},
     sync::Arc,
@@ -1463,6 +1463,8 @@ impl Queue {
     /// numeric payloads when `serde_json/arbitrary_precision` is enabled. The
     /// `.yaml` extension is retained for compatibility with existing tooling.
     ///
+    /// The file has the arguments of the jobs as they are, so only its owner can read it.
+    ///
     /// # Errors
     /// - If the specified path cannot be created, an error will be returned.
     /// - If the job retrieval or JSON serialization fails, an error will be returned.
@@ -1488,7 +1490,14 @@ impl Queue {
         let jobs = self.get_jobs(status, age_days).await?;
 
         let data = serde_json::to_vec_pretty(&jobs)?;
-        let mut file = File::create(&dump_file)?;
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut file = options.open(&dump_file)?;
+        // One of the same second is written over, and keeps the mode it has.
+        #[cfg(unix)]
+        file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
         file.write_all(&data)?;
 
         tracing::info!(file = %dump_file.display(), "Jobs successfully dumped to file");
@@ -1733,6 +1742,13 @@ mod tests {
             .await
             .expect("dump jobs");
 
+        // It has the arguments in clear.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&dump_file).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
         assert_debug_snapshot!(std::fs::read_to_string(dump_file).unwrap());
     }
 

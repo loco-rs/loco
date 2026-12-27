@@ -35,11 +35,11 @@ cargo loco middleware --config
 ```
  1. powered_by             {"ident":"loco.rs"}
  2. method_override        {"enable":true}
- 3. fallback               {"enable":true,"code":404,"file":null,"not_found":null}
- 4. error_pages            {"pages":true}
- 5. request_id             {"enable":true}
- 6. logger                 {"config":{"enable":true},"environment":"development"}
- 7. secure_headers         {"enable":true,"preset":"rails","overrides":null}
+ 3. secure_headers         {"enable":true,"preset":"rails","overrides":null}
+ 4. fallback               {"enable":true,"code":404,"file":null,"not_found":null}
+ 5. error_pages            {"pages":true}
+ 6. request_id             {"enable":true}
+ 7. logger                 {"config":{"enable":true},"environment":"development"}
  8. compression            {"enable":true}
  9. remote_ip              {"enable":true,"source":"RightmostXForwardedFor"}
 10. etag                   {"enable":true}

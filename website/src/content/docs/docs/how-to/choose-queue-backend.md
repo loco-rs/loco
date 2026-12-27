@@ -131,6 +131,7 @@ cargo loco jobs requeue --from-age 60 # move jobs "processing" for over 60 minut
 ```
 
 - `requeue` also takes jobs that a live worker is running, which then run a second time. Without `--from-age` it takes every `processing` job. On Redis the minutes count from when the job was queued.
+- `dump` writes the arguments as they were given, in a file only its owner can read; see [secrets in arguments](/docs/how-to/add-worker#secrets-in-arguments).
 - `import` does not look at the status of a job: completed and cancelled ones run again, and a delayed one starts at once. Dump with `--status queued` to leave the finished ones out. On Redis all of them go to the `default` queue.
 
 In production the ones that change the queue [need `--write` and `LOCO_ACTOR`](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production). See the full flag list in the [CLI reference](/docs/reference/cli#23-jobs-subcommands).
@@ -141,7 +142,7 @@ A worker process that is killed (`SIGKILL`, out of memory, a lost server) leaves
 
 Every worker process writes a heartbeat to the queue's own database once a minute. When a process has written none for 5 minutes it counts as dead, and its jobs go back to `queued`. The age of a job plays no part: a job may run for hours, also one that never yields, and is left alone as long as its process is alive. A worker that starts looks for dead processes too, so with a single worker the jobs come back at the first check after both the restart and the 5 minutes.
 
-**A job can run twice.** A worker can die after a job did its work and before the queue recorded it, and a worker that was cut off from the database for longer than the threshold may still be running a job that another one has taken. Write jobs so that a second run does no harm: check whether the work is done, use `find_or_create_by`, or give the payment provider an idempotency key.
+**A job can run twice.** A worker can die after a job did its work and before the queue recorded it, and a worker that was cut off from the database for longer than the threshold may still be running a job that another one has taken. Write jobs so that a second run does no harm: check whether the work is done, use `find_or_create_by` on a column with a unique index, or give the payment provider an idempotency key.
 
 A job that kills its worker each time (one that runs out of memory, for example) is not tried forever. After 3 recoveries in a row the next death marks it `failed`, with an error that says so in `cargo loco jobs show <ID>`. An error returned by the job does not count here; for those see [retries](/docs/how-to/add-worker#retries).
 

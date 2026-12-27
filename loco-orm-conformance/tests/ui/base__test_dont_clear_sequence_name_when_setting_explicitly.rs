@@ -1,12 +1,8 @@
-// base_test.rb:1317 `k.sequence_name = "black_jokes_seq"` names a sequence of its own: a model has no such setting. The sequence
-// is the one the database made for the key.
+// base_test.rb:1317 `k.sequence_name = "black_jokes_seq"`, and the name stays when `k.table_name` changes. A model's table is a
+// constant of its type, so it cannot change while the program runs, and nothing can lose a name with it.
+use loco_orm::Model;
+use loco_orm_conformance::models::FunnyJoke;
 
-use loco_orm::prelude::*;
-
-#[model(table_name = "funny_jokes", sequence_name = "black_jokes_seq")]
-pub struct Joke {
-    pub id: Id<Joke>,
-    pub name: Option<String>,
+fn main() {
+    <FunnyJoke as Model>::TABLE = "cold_jokes";
 }
-
-fn main() {}

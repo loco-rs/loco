@@ -9,5 +9,3 @@ fn bad() -> DeprecatedAssociations {
 }
 
 fn main() {}
-
-// probe-expects: E0599

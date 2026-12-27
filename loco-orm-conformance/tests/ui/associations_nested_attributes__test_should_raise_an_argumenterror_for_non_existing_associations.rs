@@ -12,4 +12,3 @@ async fn update(pirate: Pirate, db: &Db) -> Result<()> {
 }
 
 fn main() {}
-// probe-expects: E0599

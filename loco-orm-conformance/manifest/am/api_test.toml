@@ -65,4 +65,6 @@ area = "activemodel"
 ruby = "test_mixin_initializer_when_args_dont_exist"
 class = "APITest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D5102"
+tags = ["was:compile-fail"]

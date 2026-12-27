@@ -14,4 +14,3 @@ fn main() {
     let company: Company = todo!();
     let _ = company.extra_size;
 }
-// probe-expects: E0609

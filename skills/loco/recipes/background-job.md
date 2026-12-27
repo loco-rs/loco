@@ -81,7 +81,8 @@ impl Job for ResizeJob {
 ```
 
 Keep `Json` arguments to ids and small values; a struct copied into the queue
-goes stale.
+goes stale. Never pass a password or a token: the queue and `cargo loco jobs
+dump` keep the arguments in clear. Pass the record or its id.
 
 Register every job in `src/app.rs` (the generator does this for you):
 
@@ -280,7 +281,7 @@ after 5 minutes without a heartbeat. This is always on, for all three backends;
 there is no heartbeat code to write and no `reaper` to set. The job starts again
 from the beginning, although it may have done part or all of its work. **Write
 `perform` so that a second run does no harm**: look first whether the work is
-done, use `find_or_create_by`, pass an idempotency key to a payment provider.
+done, use `find_or_create_by` on a column with a unique index, pass an idempotency key to a payment provider.
 
 A long job on a live worker is never taken over. A job whose worker dies 4 times
 in a row is marked `failed`.

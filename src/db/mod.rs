@@ -34,6 +34,7 @@ pub(crate) use owner::mark_queue_database;
 #[cfg(feature = "cli")]
 pub(crate) use owner::{production_database, Belongs};
 
+pub(crate) use runs::explain_queue_refusal;
 pub use runs::MigrationFailed;
 pub(crate) use runs::{repair, rollback, show_status, Runs};
 pub use selector::SelectDatabase;

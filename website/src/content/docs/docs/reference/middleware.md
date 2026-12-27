@@ -72,6 +72,8 @@ Listed from the innermost to the outermost.
 |---|---|---|
 | `body_limit` | `DefaultBodyLimitKind` (`"<size>"` e.g. `"5mb"` or `"1.5 GiB"`, case-insensitive, `KB` = 1000 and `KiB` = 1024 bytes, a bare number is bytes; or `"disable"`) | `2mb` (2,000,000 bytes) |
 
+The answer to a body over the limit, `413`, is sent at once. The server then reads and throws away what the client still sends, for at most 30 seconds, or 5 without any data. If it closed the connection at once, the client's data would meet a closed connection, and a client that sends all of its body before it reads would get "connection reset" instead of the `413`.
+
 ### 2. `cors`
 
 - **Config key:** `cors` · **Struct:** `cors::Cors`
@@ -197,20 +199,7 @@ This limits the app, not the client: how long the server waits for headers, a bo
 
 > `spa` always reads from disk, also under the `embedded-assets` feature.
 
-### 10. `secure_headers`
-
-- **Config key:** `secure_headers` · **Struct:** `secure_headers::SecureHeader { enable, preset, overrides }`
-- **Default:** **enabled** in every environment, with the `rails` preset: the default headers of a Rails app. A block that does not name a `preset` uses `github`. Set `enable: false` to send none.
-- **Purpose:** injects a preset bundle of security headers, individually overridable. A header the handler set itself is kept. `rails` sends `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `X-Permitted-Cross-Domain-Policies: none`, `Referrer-Policy: strict-origin-when-cross-origin` and `X-XSS-Protection: 0`; `github` adds a Content-Security-Policy, HSTS and `X-Download-Options`.
-- **Knobs:**
-
-| Name | Type | Default |
-|---|---|---|
-| `enable` | `bool` | `true` |
-| `preset` | `String` | `"github"` — other presets: `rails`, `owasp`, `empty` (`secure_headers.json`) |
-| `overrides` | `Option<BTreeMap<String, String>>` | `None`. Names in any case; a misspelling of a known security header does not load |
-
-### 11. `forgery_protection`
+### 10. `forgery_protection`
 
 - **Config key:** `forgery_protection` · **Struct:** `forgery_protection::ForgeryProtection { enable, mode, exempt, trusted_origins, field, header, cookie }` → `forgery_protection::Middleware` (`forgery_protection.rs`)
 - **Default:** **enabled** when `auth.session` is configured, because only a cookie is sent along by another site; otherwise disabled. A written block is on unless it says `enable: false`.
@@ -238,7 +227,7 @@ extractor (in the prelude) and call `.masked()`. The cookie is only set on a
 response that rendered the token. See
 [Protect forms from forgery](/docs/how-to/forgery-protection/).
 
-### 12. `logger`
+### 11. `logger`
 
 - **Config key:** `logger` · **Struct:** `logger::Config { enable }` → `logger::Middleware` via `logger::new(config, &env)`
 - **Default:** **enabled**.
@@ -249,7 +238,7 @@ response that rendered the token. See
 |---|---|---|
 | `enable` | `bool` | `true` (framework default when key absent) |
 
-### 13. `request_id`
+### 12. `request_id`
 
 - **Config key:** `request_id` · **Struct:** `request_id::RequestId { enable }`
 - **Default:** **enabled**.
@@ -260,7 +249,7 @@ response that rendered the token. See
 |---|---|---|
 | `enable` | `bool` | `true` (framework default when key absent) |
 
-### 14. `fallback`
+### 13. `fallback`
 
 - **Config key:** `fallback` · **Struct:** `fallback::Fallback { enable, code, file, not_found }`
 - **Default:** enabled **only when `environment != Production`**.
@@ -275,6 +264,20 @@ response that rendered the token. See
 | `not_found` | `Option<String>` | `None` — a plain-text message served as the fallback body |
 
 If neither `file` nor `not_found` is set, the bundled `fallback.html` is served.
+
+### 14. `secure_headers`
+
+- **Config key:** `secure_headers` · **Struct:** `secure_headers::SecureHeader { enable, preset, overrides }`
+- **Default:** **enabled** in every environment, with the `rails` preset: the default headers of a Rails app. A block that does not name a `preset` uses `github`. Set `enable: false` to send none.
+- **Purpose:** injects a preset bundle of security headers, individually overridable. A header the handler set itself is kept. `rails` sends `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `X-Permitted-Cross-Domain-Policies: none`, `Referrer-Policy: strict-origin-when-cross-origin` and `X-XSS-Protection: 0`; `github` adds a Content-Security-Policy, HSTS and `X-Download-Options`. The `config/production.yaml` of a new app adds HSTS to `rails`; see [Deploy](/docs/how-to/deploy#security-headers).
+- **Place in the stack:** between `fallback` and `respond_to`, so the page for an unknown route and a refused form post have the headers too.
+- **Knobs:**
+
+| Name | Type | Default |
+|---|---|---|
+| `enable` | `bool` | `true` |
+| `preset` | `String` | `"github"` — other presets: `rails`, `owasp`, `empty` (`secure_headers.json`) |
+| `overrides` | `Option<BTreeMap<String, String>>` | `None`. Names in any case; a misspelling of a known security header does not load |
 
 ### 15. `respond_to`
 
@@ -319,7 +322,7 @@ If neither `file` nor `not_found` is set, the bundled `fallback.html` is served.
 ### `content_security_policy`
 
 - **Config key:** `server.csp` (not under `middlewares`)
-- **Place in the stack:** between `spa` and `secure_headers`.
+- **Place in the stack:** between `spa` and `forgery_protection`.
 - **Default:** off.
 - **Purpose:** sends `Content-Security-Policy` with a fresh nonce per request. It runs inside `secure_headers`, whose preset policy yields to it; a response that sets the header itself keeps its own.
 - **Knobs:** `default_src`, `script_src`, `style_src`, `img_src`, `font_src`, `connect_src`, `media_src`, `object_src`, `frame_src`, `child_src`, `worker_src`, `manifest_src`, `base_uri`, `form_action`, `frame_ancestors` (lists of sources; `self`, `none`, `https`, `data` and the other keywords are written without quotes or colons), `upgrade_insecure_requests`, `report_uri`, `report_only`, and `nonce_directives` (default `[script_src]`; only directives the policy sets get the nonce).

@@ -57,7 +57,7 @@ jobs:
         run: cargo doc --no-deps --all-features --workspace --exclude 'loco-orm-bench*' --exclude 'loco-orm-conformance*' --exclude loco-orm-corpus --exclude loco-orm-fault
         env:
           RUSTDOCFLAGS: >-
-            -D rustdoc::broken_intra_doc_links
+            -D rustdoc::broken_intra_doc_links -D rustdoc::private_intra_doc_links
             -D rustdoc::invalid_html_tags
             -D rustdoc::bare_urls
       # A link to an item behind a feature the default set leaves out is dead
@@ -65,13 +65,13 @@ jobs:
       - name: Run cargo doc with the default features
         run: cargo doc --no-deps -p loco-rs -p loco-orm
         env:
-          RUSTDOCFLAGS: -D rustdoc::broken_intra_doc_links
+          RUSTDOCFLAGS: -D rustdoc::broken_intra_doc_links -D rustdoc::private_intra_doc_links
 
       # `cargo doc` leaves it out: its pages would overwrite those of `loco-rs`.
       - name: Check the links of loco-core
         run: cargo rustdoc -p loco-core --all-features
         env:
-          RUSTDOCFLAGS: -D rustdoc::broken_intra_doc_links -D rustdoc::invalid_html_tags -D rustdoc::bare_urls
+          RUSTDOCFLAGS: -D rustdoc::broken_intra_doc_links -D rustdoc::private_intra_doc_links -D rustdoc::invalid_html_tags -D rustdoc::bare_urls
 
   # Nothing below depends on `style`. A lint or formatting complaint must never
   # hide test results from a contributor: when `style` gated these jobs, a

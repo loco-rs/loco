@@ -1751,7 +1751,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     where
         E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
-        self.__in_save_saved(db).await.map(Saved::into_record)
+        Box::new(self).saved_in(db).await.map(Saved::into_record)
     }
 
     // The graph is boxed from here on. By value it is in every future below, each of which a debug build
@@ -1835,7 +1835,10 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     > {
         let at = std::panic::Location::caller();
         let graph = Box::new(self);
-        Run::__lazy(move || graph.in_scope_from(at))
+        Run::__lazy(move || async move {
+            let saved = graph.in_scope_from(at).await?;
+            Ok(saved.on(&crate::exec::Current::get()?))
+        })
     }
 
     #[doc(hidden)]
@@ -1843,7 +1846,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     where
         E: Executor + Suits<MultiStatement> + crate::exec::Transact,
     {
-        Box::new(self).saved_in(db).await
+        Ok(Box::new(self).saved_in(db).await?.on(db))
     }
 
     async fn saved_in<E>(mut self: Box<Self>, db: &E) -> Result<Saved<M>>
@@ -1993,7 +1996,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                     .attached()
                     .update_in_with(db, &mut hook, true)
                     .await?;
-                Saved::new(record, changed)
+                Saved::new(record, changed, super::dirty::Wrote::Updated)
             }
         };
         super::watch::hold::<M>(&saved, false);

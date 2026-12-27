@@ -15,4 +15,3 @@ fn compare(error: &ValidationError, person: &Person) -> bool {
 }
 
 fn main() {}
-// probe-expects: E0277

@@ -22,4 +22,3 @@ async fn each(db: &Db) -> Result<()> {
 }
 
 fn main() {}
-// probe-expects: E0599

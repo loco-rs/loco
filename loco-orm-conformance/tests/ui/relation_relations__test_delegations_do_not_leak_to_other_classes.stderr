@@ -1,5 +1,10 @@
 error[E0599]: no method named `by_lifo` found for struct `loco_orm::Query<M, S, L>` in the current scope
-  --> tests/ui/relation_relations__test_delegations_do_not_leak_to_other_classes.rs:25:19
+  --> tests/ui/relation_relations__test_delegations_do_not_leak_to_other_classes.rs:29:19
    |
-25 |     Post::query().by_lifo()
+29 |     Post::query().by_lifo()
    |                   ^^^^^^^ method not found in `loco_orm::Query<Post>`
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following traits define an item `by_lifo`, perhaps you need to implement one of them:
+           candidate #1: `TopicScopes`
+           candidate #2: `__scope_by_lifo`

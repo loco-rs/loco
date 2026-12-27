@@ -14,4 +14,3 @@ async fn bad(topic: Topic, other: Topic, db: &Db) -> Result<Topic> {
 }
 
 fn main() {}
-// probe-expects: E0277

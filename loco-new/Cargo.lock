@@ -581,9 +581,7 @@ name = "loco-gen"
 version = "2.0.0"
 dependencies = [
  "chrono",
- "clap",
  "colored",
- "duct",
  "glob",
  "heck",
  "include_dir",

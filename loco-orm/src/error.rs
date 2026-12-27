@@ -183,6 +183,29 @@ pub(crate) fn hidden_list() -> u64 {
     HIDDEN_LIST.load(std::sync::atomic::Ordering::SeqCst)
 }
 
+/// Takes the values known to be secret out of a text; `None` when it holds none.
+type TextMask = fn(&str) -> Option<String>;
+
+static TEXT_MASK: std::sync::RwLock<Option<TextMask>> = std::sync::RwLock::new(None);
+
+/// Install what knows secret values as they are, such as those of the running request. A statement
+/// goes through it before its literals are looked for: a value with a quote in it, written into raw
+/// SQL, would otherwise end its literal early.
+#[doc(hidden)]
+pub fn set_text_mask(mask: Option<TextMask>) {
+    *TEXT_MASK
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = mask;
+}
+
+/// `text` without the values known to be secret; `None` when it holds none.
+pub(crate) fn without_secrets(text: &str) -> Option<String> {
+    let mask = *TEXT_MASK
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    mask.and_then(|mask| mask(text))
+}
+
 fn value_mask() -> Option<ValueMask> {
     VALUE_MASK
         .read()
@@ -1466,7 +1489,8 @@ impl Error {
     /// read what it matched. It has the conditions, joins and order of the query, and not its
     /// `includes`. `None` for another error, another model, and a query with no model (raw SQL).
     ///
-    /// ```
+    #[cfg_attr(feature = "guide", doc = "```")]
+    #[cfg_attr(not(feature = "guide"), doc = "```ignore")]
     /// # use loco_orm::{guide::bookstore::*, prelude::*};
     /// # async fn run(db: &Db) -> Result<()> {
     /// let found = Customer::filter(Customer::last_name.eq("Lewis")).sole().on(db).await;

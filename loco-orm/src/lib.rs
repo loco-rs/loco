@@ -56,6 +56,7 @@ mod driver;
 #[doc(hidden)]
 pub mod __pooler {
     pub use crate::driver::pooler::{route, Route, DIRECT};
+    pub use crate::driver::refuse_misplaced_login;
 }
 mod hidden;
 mod json_document;
@@ -250,8 +251,10 @@ pub use exec::{
     TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
 };
 pub use exec::{
-    disable_prepared_statements, now, set_disable_prepared_statements, transaction,
-    transaction_with, AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions,
+    default_transaction_isolation_level, disable_prepared_statements, now,
+    set_disable_prepared_statements, transaction, transaction_with,
+    with_transaction_isolation_level, AsDbError, CreateOptions, Isolation, RawConnection, Retry,
+    TxOptions,
 };
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsyncDestroyer, DestroyJob};

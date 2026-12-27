@@ -11,4 +11,3 @@ pub struct User {
 }
 
 fn main() {}
-// probe-expects: E0425
