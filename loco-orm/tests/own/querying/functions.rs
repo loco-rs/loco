@@ -404,3 +404,22 @@ async fn a_condition_inside_a_total() {
         assert_eq!(read.one().on(&db).await.unwrap(), (Some(-1), Some(1)));
     }
 }
+
+/// Rails' `Duration.build`: a number of seconds has its years, months and days.
+#[test]
+fn a_number_of_seconds_is_an_interval_of_parts() {
+    use loco_orm::pg::PgInterval;
+    let text = |seconds: f64| PgInterval::from_seconds(seconds).map(PgInterval::iso8601);
+    for (seconds, iso) in [
+        (2_208_986_640.0, "P70Y"),
+        (36_000.0, "PT10H"),
+        (2_629_746.0 + 86_400.0 + 1.25, "P1M1DT1.25S"),
+        (-90_000.0, "P-1DT-1H"),
+        (0.0, "PT0S"),
+    ] {
+        assert_eq!(text(seconds).as_deref(), Some(iso), "{seconds}");
+    }
+    for none in [f64::NAN, f64::INFINITY, 1e18] {
+        assert_eq!(text(none), None, "{none}");
+    }
+}

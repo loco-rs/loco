@@ -389,7 +389,7 @@ Span::query().filter(Span::len.gt(PgInterval::days(1))).all().on(db).await?;
 ```
 
 Builders: `years`, `months`, `days`, `hours`, `minutes`, `seconds`, `plus`, `From<chrono::Duration>`
-(time only). Migration column `t.interval("c")`. PostgreSQL only; `Error::Unsupported` on SQLite.
+(time only), and `from_seconds(70.0 * 31_556_952.0)`, which has the parts Rails gives a number of seconds (`P70Y`). Migration column `t.interval("c")`. PostgreSQL only; `Error::Unsupported` on SQLite.
 Rails: `t.interval`.
 
 A `String` field does not fit an `interval` column: PostgreSQL refuses a text there. Use `PgInterval`, or
