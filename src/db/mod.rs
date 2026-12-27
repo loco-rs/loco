@@ -1047,14 +1047,15 @@ where
 /// The rows are read through `M`'s own
 /// `Deserialize`, inserted whole (keys and timestamps as written) with one
 /// `M::insert_all(rows).run().on(db)`, then the key sequence moves past the largest key on
-/// PostgreSQL, so a later default insert does not collide.
+/// PostgreSQL, so a later default insert does not collide. The key may be a UUID, a text or several
+/// columns, and `M` may have none.
 ///
 /// # Errors
 ///
 /// When the file cannot be read or parsed, or the insert fails.
 pub async fn seed<M>(db: &Db, path: &Path) -> Result<()>
 where
-    M: Writable + loco_orm::Keyed + serde::de::DeserializeOwned + loco_orm::write::NewRow<M>,
+    M: Writable + serde::de::DeserializeOwned + loco_orm::write::NewRow<M>,
     Db: loco_orm::Writes<M>,
     loco_orm::Current: loco_orm::Writes<M>,
 {
