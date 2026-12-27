@@ -988,14 +988,27 @@ async fn migration__command_recorder__test_invert_drop_table_with_multiple_table
     let _cx = Cx::new(&[]).await;
     let r = mig::check_reversible(|s| s.drop_tables_if_exists(["musics", "artists"]));
     check_err("L181", &r);
+    let text = r.err().map_or_else(String::new, |e| e.to_string());
+    check_held(
+        "L181#0",
+        &["assert_raises"],
+        text.contains("drop_table is only reversible if given"),
+    );
 }
 
 #[tokio::test]
 async fn migration__command_recorder__test_invert_drop_table_with_multiple_tables_and_options() {
     let _cx = Cx::new(&[]).await;
-    // `id: false` is an option of the definition; `if_exists` is the one a drop itself takes.
+    // `id: false` is left out: it describes one table, which `drop_table_with` takes. A drop of several
+    // has only `if_exists`.
     let r = mig::check_reversible(|s| s.drop_tables_if_exists(["musics", "artists"]));
     check_err("L187", &r);
+    let text = r.err().map_or_else(String::new, |e| e.to_string());
+    check_held(
+        "L187#0",
+        &["assert_raises"],
+        text.contains("drop_table is only reversible if given"),
+    );
 }
 
 #[tokio::test]
@@ -1014,6 +1027,8 @@ async fn migration__command_recorder__test_invert_drop_virtual_table_without_val
         return;
     }
     let _cx = Cx::new(&[]).await;
+    // `:fts5` is left out: the module without its values does not compile, `drop_virtual_table_with`
+    // takes both and `drop_virtual_table` neither.
     let r = mig::check_reversible(|s| s.drop_virtual_table("searchables"));
     check_err("L642", &r);
 }

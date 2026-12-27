@@ -1,10 +1,11 @@
 //! `migration/index_test.rb`.
 //!
 //! Setup (`index_test.rb:15`): `testings` with `foo`, `bar`, `first_name`,
-//! `last_name`, `key` and `administrator`. `connection.index_exists?` is a raw
-//! catalog read. loco-orm's `remove_index` takes the index's definition (columns,
-//! and the name when it was given one) rather than Rails' `column:` / `name:`.
+//! `last_name`, `key` and `administrator`. `connection.index_exists?` is asked of `db.schema()`
+//! (`ar::assoc::s2`); in the older ports it is a raw catalog read.
 use crate::catx;
+use loco_orm::reflect::{IndexMatch, Reflect};
+use loco_orm_conformance::ar::assoc::s2::index_exists;
 use loco_orm_conformance::mig::{self, Mig};
 use loco_orm_conformance::oracle::{check_holds, check_passes, Dialect};
 use loco_orm_conformance::prelude::*;
@@ -27,6 +28,16 @@ async fn setup() -> Mig {
     m
 }
 
+/// `connection.index_exists?("testings", "last_name", nulls_not_distinct: true)`.
+async fn nulls_not_distinct(m: &Mig) -> bool {
+    let wanted = IndexMatch::on("last_name").nulls_not_distinct(true);
+    m.db()
+        .schema()
+        .has_index("testings", &wanted)
+        .await
+        .unwrap_or_else(|e| panic!("index_exists: {e}"))
+}
+
 #[tokio::test]
 async fn migration__index__test_add_index() {
     let mut m = setup().await;
@@ -37,7 +48,7 @@ async fn migration__index__test_add_index() {
     .unwrap_or_else(|e| panic!("add_index: {e}"));
     check(
         "L238",
-        &m.catalog().index_exists("testings", &["last_name"]).await,
+        &index_exists(m.db(), "testings", &["last_name"], None, None).await,
     );
     m.apply(|s| {
         s.remove_index("testings", "last_name");
@@ -46,7 +57,7 @@ async fn migration__index__test_add_index() {
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
     check(
         "L240",
-        &m.catalog().index_exists("testings", &["last_name"]).await,
+        &index_exists(m.db(), "testings", &["last_name"], None, None).await,
     );
 
     // The rest of the Rails test only has to run without raising. `length:` is
@@ -90,11 +101,10 @@ async fn migration__index__test_add_index() {
         s.add_index("testings", "key").unique();
         s.remove_index("testings", "key").unique();
         s.add_index("testings", "key").name("key_idx").unique();
-        s.remove_index("testings", "key").name("key_idx").unique();
+        s.remove_index_named("testings", "key_idx");
         s.add_index("testings", ["last_name", "first_name", "administrator"])
             .name("named_admin");
-        s.remove_index("testings", ["last_name", "first_name", "administrator"])
-            .name("named_admin");
+        s.remove_index_named("testings", "named_admin");
     })
     .await
     .unwrap_or_else(|e| panic!("add/remove_index: {e}"));
@@ -201,7 +211,8 @@ async fn migration__index__test_add_index_fallback_to_short_name() {
 
 #[tokio::test]
 async fn migration__index__test_internal_index_with_name_matching_database_limit() {
-    // `internal: true` only lifts Rails' reserved-name check; the name and its length are what is asserted.
+    // `internal: true` has no counterpart: it says the framework made the index, and since Rails 7.1
+    // it changes nothing on these two databases. What is left is a name of the greatest length.
     let mut m = setup().await;
     let good = "x".repeat(name_length(&m));
     let name = good.clone();
@@ -213,7 +224,7 @@ async fn migration__index__test_internal_index_with_name_matching_database_limit
     let exists = name_exists(&mut m, &good).await;
     check("L166", &exists);
     m.apply(move |s| {
-        s.remove_index("testings", "foo").name(&good);
+        s.remove_index_named("testings", &good);
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
@@ -400,7 +411,7 @@ async fn migration__index__test_add_index_with_nulls_not_distinct_assert_exists_
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    let same = catx::nulls_not_distinct(&mut m, "testings", "last_name").await == Some(true);
+    let same = nulls_not_distinct(&m).await;
     check("L328", &same);
 }
 
@@ -416,7 +427,7 @@ async fn migration__index__test_add_index_with_nulls_not_distinct_assert_exists_
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    let same = catx::nulls_not_distinct(&mut m, "testings", "last_name").await == Some(true);
+    let same = nulls_not_distinct(&m).await;
     check("L335", &same);
 }
 
@@ -512,8 +523,6 @@ async fn migration__index__test_remove_nonexistent_index() {
 }
 
 // ---- `index_exists?` (D120): `db.schema().indexes(..)` -------------------------------
-
-use loco_orm_conformance::ar::assoc::s2::index_exists;
 
 #[tokio::test]
 async fn migration__index__test_index_exists() {

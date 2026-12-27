@@ -5,6 +5,7 @@
 use chrono::{Days, Months};
 use loco_orm::raw;
 use loco_orm::reflect::{DbColumn, Reflect};
+use loco_orm::NewRow;
 use loco_orm::{Date, Decimal, NaiveDateTime};
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::Dialect;
@@ -75,14 +76,12 @@ async fn migration__column_attributes__test_add_column_newline_default() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_column: {e}"));
-    // `TestModel.new.command`: a record that sets nothing gets the column default, which loco-orm
-    // reads from the stored row.
+    // `TestModel.new.command`.
     let row = WithCommand::new()
-        .create()
-        .on(m.db())
+        .unsaved(m.db())
         .await
         .unwrap_or_else(|e| panic!("TestModel: {e}"));
-    check("L17", &row.command);
+    check("L17", &row.get(WithCommand::command));
 }
 
 #[tokio::test]

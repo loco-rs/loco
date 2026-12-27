@@ -1299,12 +1299,20 @@ async fn migration__test_rename_table_with_prefix_and_suffix() {
     check("L887", &renamed.and_then(|t| t.content));
 }
 
+/// `Model.table_exists?`.
+async fn table_exists<M: Model>(m: &Mig) -> bool {
+    let exists = m.db().schema().table_exists_of::<M>().await;
+    exists.unwrap_or_else(|e| panic!("table_exists?: {e}"))
+}
+
 #[tokio::test]
 async fn migration__test_add_drop_table_with_prefix_and_suffix() {
-    let mut m = Mig::new().await;
+    let m = Mig::new().await;
+    // `Reminder` is the model of `reminders` before the affixes are set, and of
+    // `prefix_reminders_suffix` after.
     check(
         "L894",
-        &!m.catalog().table_exists("prefix_reminders_suffix").await,
+        &!table_exists::<pm_reminder_plain::Reminder>(&m).await,
     );
     let migrations = Migrations::new()
         .table_names(&TableNames::new("prefix_", "_suffix"))
@@ -1315,10 +1323,7 @@ async fn migration__test_add_drop_table_with_prefix_and_suffix() {
         .up()
         .await
         .unwrap_or_else(|e| panic!("WeNeedReminders.up: {e}"));
-    check(
-        "L900",
-        &m.catalog().table_exists("prefix_reminders_suffix").await,
-    );
+    check("L900", &table_exists::<Reminder>(&m).await);
     let at = chrono::NaiveDate::from_ymd_opt(2026, 12, 2)
         .unwrap_or_else(|| panic!("date"))
         .and_hms_opt(17, 9, 20)
@@ -1365,7 +1370,7 @@ fn reminders() -> Step {
 
 use loco_orm::migrate::TableBuilder;
 use loco_orm::reflect::{DbColumn, DbIndex, Reflect};
-use loco_orm_conformance::ar::assoc::s2::rails_type;
+use loco_orm_conformance::ar::assoc::s2::{index_exists, rails_type};
 use loco_orm_conformance::mig::Sym;
 
 /// `BulkAlterTableMigrationsTest#setup`: `create_table(:delete_me)`.
@@ -2246,20 +2251,14 @@ async fn migration__test_add_and_remove_index() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    let exists = m
-        .catalog()
-        .index_exists("my_schema.values", &["value"])
-        .await;
+    let exists = index_exists(m.db(), "my_schema.values", &["value"], None, None).await;
     check("L1232", &exists);
     m.apply(|s| {
         s.remove_index("my_schema.values", "value");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
-    let exists = m
-        .catalog()
-        .index_exists("my_schema.values", &["value"])
-        .await;
+    let exists = index_exists(m.db(), "my_schema.values", &["value"], None, None).await;
     check("L1235", &exists);
     // `ensure connection.drop_schema("my_schema")`.
     m.apply(|s| s.drop_schema("my_schema"))
@@ -2496,7 +2495,7 @@ async fn migration__test_copied_migrations_at_timestamp_boundary_are_valid() {
     check("L1947", &pending);
 }
 
-/// `proper_table_name(name)` through `TableNames`; the model-class form
+/// `proper_table_name(name)` through `TableNames`, where a symbol is the same string; the model-class form
 /// (`proper_table_name(reminder_class)`) reads the model's own `table_name_prefix` and
 /// `table_name_suffix`, which `#[model(table_prefix, table_suffix)]` bakes into `Model::TABLE`.
 #[tokio::test]
@@ -2646,11 +2645,15 @@ fn integer(d: Option<loco_orm::Decimal>) -> Option<i64> {
     d.and_then(|d| d.to_string().parse().ok())
 }
 
-/// The class Rails reads a `decimal` column's value as, derived from the column the database
-/// reports back: scale 0 is an `Integer`, anything else (or no scale) a `BigDecimal`.
-fn decimal_class(column: Option<&DbColumn>) -> serde_json::Value {
-    let scale0 = column.and_then(|c| c.scale) == Some(0);
-    serde_json::json!({ "__class": if scale0 { "Integer" } else { "BigDecimal" } })
+/// The class Rails gives the value of a `decimal` column: `Integer` for one read without digits after
+/// the point, else `BigDecimal`. The field is a `Decimal` for both.
+fn decimal_class(value: Option<loco_orm::Decimal>) -> serde_json::Value {
+    let class = match value.map(|d| d.scale()) {
+        Some(0) => "Integer",
+        Some(_) => "BigDecimal",
+        None => "NilClass",
+    };
+    serde_json::json!({ "__class": class })
 }
 
 /// `BigNumber`'s attributes as the oracle serialises the record: scale-0 decimals as integers.
@@ -2727,23 +2730,15 @@ async fn migration__test_add_table_with_decimals() {
     check("L505", &integer(b.world_population));
     check("L506", &integer(b.my_house_population));
 
-    let cols = m
-        .db()
-        .schema()
-        .columns("big_numbers")
-        .await
-        .unwrap_or_else(|e| panic!("columns: {e}"));
-    let col = |name: &str| cols.iter().find(|c| c.name == name);
-    check("L509", &decimal_class(col("world_population")));
+    check("L509", &decimal_class(b.world_population));
     check("L510", &integer(b.world_population));
-    check("L511", &decimal_class(col("my_house_population")));
+    check("L511", &decimal_class(b.my_house_population));
     check("L512", &integer(b.my_house_population));
-    check("L513", &decimal_class(col("bank_balance")));
+    check("L513", &decimal_class(b.bank_balance));
     check("L514", &b.bank_balance);
-    check("L515", &decimal_class(col("big_bank_balance")));
+    check("L515", &decimal_class(b.big_bank_balance));
     check("L516", &b.big_bank_balance);
-    // `value_of_e`'s kind is the column's.
-    let e_class = decimal_class(col("value_of_e"));
+    let e_class = decimal_class(b.value_of_e);
     check(
         if m.dialect() == Dialect::Sqlite {
             "L531"

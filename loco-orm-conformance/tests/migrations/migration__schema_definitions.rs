@@ -9,6 +9,7 @@
 //! assertion reads that spec; no database statement is issued for the definition.
 //! `test_build_change_column_*` (L81, L93) are Rails-skipped on SQLite.
 use loco_orm::migrate::{DefaultValue, RecordedOp, Schema};
+use loco_orm::reflect::Reflect;
 use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
@@ -143,19 +144,30 @@ async fn migration__schema_definitions__test_build_change_column_default_definit
     if rails_skipped() {
         return;
     }
-    let _cx = Cx::new(&[]).await;
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("test", |t| {
+            t.string("foo").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let change =
+        |s: &mut Schema| s.change_column_default("test", "foo", DefaultValue::none(), "new");
     let mut s = Schema::new();
-    s.change_column_default("test", "foo", DefaultValue::none(), "new");
-    match only(&s) {
-        RecordedOp::ChangeDefault { column, to, .. } => {
-            let default = if to == DefaultValue::from("new") {
-                "new"
-            } else {
-                "other"
-            };
-            check("L99", &default);
-            check("L102", &column);
-        }
-        other => panic!("expected change_default, got {other:?}"),
-    }
+    change(&mut s);
+    let RecordedOp::ChangeDefault { column, .. } = only(&s) else {
+        panic!("expected change_default");
+    };
+    check("L102", &column);
+    // A recorded default does not show its value, so it is read from the column that got it.
+    m.apply(change)
+        .await
+        .unwrap_or_else(|e| panic!("change_column_default: {e}"));
+    let changed = m.db().schema().column("test", "foo").await;
+    let changed = changed.unwrap_or_else(|e| panic!("column: {e}"));
+    check(
+        "L99",
+        &changed.and_then(|c| c.default_text().map(str::to_owned)),
+    );
 }

@@ -4,7 +4,8 @@
 //! the `CheckPending` middleware are `Migrator::check_pending`: `Ok` when nothing is
 //! pending, `Error::PendingMigrations` (Rails `PendingMigrationError`) otherwise.
 //! Rails' message is "Migrations are pending." with its `bin/rails db:migrate` advice and the
-//! paths of the files; loco-orm's says "migrations are pending" and lists the versions.
+//! paths of the files; loco-orm's says "migrations are pending" and lists version and name, as in
+//! the name of a file.
 use loco_orm::migrate::{Migrations, Migrator};
 use loco_orm_conformance::mig::{Mig, Step};
 use loco_orm_conformance::oracle::Dialect;
@@ -30,16 +31,16 @@ async fn assert_no_pending_migrations(m: &Mig, migrations: &Migrations) {
 }
 
 /// `assert_includes error.message, ..`: that migrations are pending (L100), and each of them
-/// (L102), here by version.
-fn check_message(error: &loco_orm::Result<()>, versions: &[i64]) {
+/// (L102).
+fn check_message(error: &loco_orm::Result<()>, files: &[&str]) {
     let message = error
         .as_ref()
         .err()
         .map(ToString::to_string)
         .unwrap_or_default();
     check_match("L100", &message, "^migrations are pending");
-    for version in versions {
-        check_match("L102", &message, &format!(r"\b{version}\b"));
+    for file in files {
+        check_match("L102", &message, &format!(r"\b{file}\b"));
     }
 }
 
@@ -51,7 +52,7 @@ async fn assert_pending_migrations(m: &Mig, migrations: &Migrations) {
         check_err("L92", &migrator.check_pending().await);
         let error = migrator.check_pending().await;
         check_err("L96", &error);
-        check_message(&error, &[1]);
+        check_message(&error, &["1_create_foo"]);
     }
 }
 
@@ -131,7 +132,7 @@ async fn migration__pending_migrations__test_with_multiple_database() {
         check_err("L92", &check_all_pending(&all).await);
         let error = check_all_pending(&all).await;
         check_err("L96", &error);
-        check_message(&error, &[1, 2]);
+        check_message(&error, &["1_create_bar", "2_create_foo"]);
     }
     // `establish_connection(:secondary); run_migrations`: the primary is still pending.
     Migrator::new(secondary.db(), foo.clone())

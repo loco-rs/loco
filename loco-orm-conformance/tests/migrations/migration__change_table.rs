@@ -10,6 +10,7 @@ use loco_orm::migrate::{
     ColumnSpec, ColumnType, DefaultValue, Deferral, Direction, Migrations, Migrator, RecordedOp,
     Schema, TableBuilder,
 };
+use loco_orm::reflect::IndexMatch;
 use loco_orm_conformance::mig::{self, Mock, Step};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -667,50 +668,63 @@ async fn delete_me(unique: bool) -> loco_orm_conformance::mig::Mig {
     m
 }
 
-/// `t.index_exists?(:bar)` inside `change_table`: the question is asked of the catalog, which
-/// holds the index the table was built with (the mock's recorded call has the same answer, L13).
+/// What `ask` answers inside `change_table("delete_me", ..)`. The body is recorded more than once: the
+/// last answer counts.
+async fn asked(
+    m: &mut loco_orm_conformance::mig::Mig,
+    ask: fn(&mut TableBuilder) -> bool,
+) -> Option<bool> {
+    let answer = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let log = answer.clone();
+    m.apply(move |s| {
+        s.change_table("delete_me", |t| *log.lock().unwrap() = Some(ask(t)));
+    })
+    .await
+    .unwrap_or_else(|e| panic!("change_table: {e}"));
+    let answer = *answer.lock().unwrap();
+    answer
+}
+
+/// `t.index_exists?(:bar)`. Rails' mock answers `nil` and the test asserts that it was asked (L13);
+/// here the answer is the database's, which has the index.
 #[tokio::test]
 async fn migration__change_table__test_index_exists() {
     let mut m = delete_me(false).await;
-    check(
-        "L13",
-        &m.catalog().index_exists("delete_me", &["bar"]).await,
-    );
+    check("L13", &asked(&mut m, |t| t.index_exists("bar")).await);
+    let other = asked(&mut m, |t| t.index_exists("id")).await;
+    check_held("L13#0", &["assert"], other == Some(false));
 }
 
 /// `t.index_exists?(:bar, unique: true)`: an index on `bar` that is unique.
 #[tokio::test]
 async fn migration__change_table__test_index_exists_with_options() {
+    let unique = |t: &mut TableBuilder| t.has_index(&IndexMatch::on("bar").unique(true));
     let mut m = delete_me(true).await;
-    let indexes = m.catalog().indexes("delete_me").await;
-    check(
-        "L13",
-        &indexes.iter().any(|i| i.columns == ["bar"] && i.unique),
-    );
+    check("L13", &asked(&mut m, unique).await);
+    m.apply(|s| {
+        s.remove_index("delete_me", "bar");
+        s.add_index("delete_me", "bar");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    let plain = asked(&mut m, unique).await;
+    check_held("L13#0", &["assert"], plain == Some(false));
 }
 
 /// `t.check_constraint_exists?(name: "price_check")` is false on a table with no such check.
 #[tokio::test]
 async fn migration__change_table__test_check_constraint_exists() {
+    let ask = |t: &mut TableBuilder| t.check_constraint_exists("price_check");
     let mut m = delete_me(false).await;
-    let exists = m
-        .db()
-        .schema()
-        .check_constraint_name_exists("delete_me", "price_check")
-        .await
-        .unwrap_or_else(|e| panic!("check_constraint_name_exists: {e}"));
-    // Once the check exists, the catalog answers yes: a "no" to everything would not pass.
+    // `assert_not`: Rails' mock answers nil.
+    let exists = asked(&mut m, ask).await;
+    check("L362", &exists.filter(|yes| *yes));
+    // Once the check exists the answer is yes: a "no" to everything would not pass.
     m.apply(|s| s.add_check_constraint("delete_me", "price_check", "bar > 0"))
         .await
         .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
-    let now = m
-        .db()
-        .schema()
-        .check_constraint_name_exists("delete_me", "price_check")
-        .await
-        .unwrap_or_else(|e| panic!("check_constraint_name_exists: {e}"));
-    // `assert_not`: Rails' mock answers nil; the catalog answers "no such check".
-    check("L362", &(exists || !now).then_some(true));
+    let now = asked(&mut m, ask).await;
+    check_held("L362#0", &["refute"], now == Some(true));
 }
 
 // ---- `unique_constraint` / `exclusion_constraint` in `change_table` (D229) -------------

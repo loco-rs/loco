@@ -7,10 +7,12 @@
 //! `SchemaDumper.dump` is the real dump of one small table. The schema file is migration
 //! source, so Rails' `schema.rb` is `schema.rs`.
 use loco_orm::migrate::{
-    AdapterTask, DatabaseTasks, DbConfig, DumpOptions, InternalMetadata, MigrateOptions,
-    Migrations, SchemaFile, SchemaFormat, SchemaMigration, TaskFuture,
+    AdapterTask, DatabaseTasks, DbConfig, DumpOptions, EnvConfigs, InternalMetadata,
+    MigrateOptions, Migrations, SchemaFile, SchemaFormat, SchemaMigration, TaskFuture,
 };
+use loco_orm::reflect::Reflect;
 use loco_orm::{ConnectOptions, Db, Error};
+use loco_orm_conformance::db::Cluster;
 use loco_orm_conformance::mig::{Mig, Step};
 use loco_orm_conformance::oracle::{
     known_gap, rails_skipped, unchecked, use_class, use_test, Dialect,
@@ -338,6 +340,18 @@ async fn tasks__database_tasks__test_migrate_raise_error_on_invalid_version_form
     }
 }
 
+#[model(table_name = "courses")]
+struct Course {
+    id: Id<Course>,
+    name: String,
+}
+
+#[model(table_name = "colleges")]
+struct College {
+    id: Id<College>,
+    name: String,
+}
+
 #[tokio::test]
 async fn tasks__database_tasks__test_truncate_tables() {
     for (class, prefix, suffix) in [
@@ -345,82 +359,70 @@ async fn tasks__database_tasks__test_truncate_tables() {
         ("DatabaseTasksTruncateAllWithPrefixTest", "p_", ""),
         ("DatabaseTasksTruncateAllWithSuffixTest", "", "_s"),
     ] {
-        let mut m = Mig::new().await;
+        let m = Mig::new().await;
         if !(prefix.is_empty() && suffix.is_empty()) {
             use_class(class);
         }
         // `Course` and `College` live in Rails' second database, and its name affixes aren't theirs.
-        m.apply(|s| {
-            s.create_table("colleges", |t| {
-                t.id();
-                t.string("name");
-            });
-            s.create_table("courses", |t| {
-                t.id();
-                t.string("name");
-            });
-        })
-        .await
-        .unwrap_or_else(|e| panic!("migrate: {e}"));
-        let ledger = SchemaMigration::new().named_with(prefix, suffix);
-        if prefix.is_empty() && suffix.is_empty() {
-            // The runner's own ledger, which `apply` filled: one row, as Rails leaves in it.
-            for sql in [
-                "DELETE FROM schema_migrations",
-                "INSERT INTO schema_migrations (version, name, applied_at) \
-                 VALUES (1, 'one', CURRENT_TIMESTAMP)",
-            ] {
-                m.execute(sql).await.unwrap_or_else(|e| panic!("{e}"));
-            }
-        } else {
-            ledger
-                .create_table(m.db())
-                .await
-                .unwrap_or_else(|e| panic!("create_table: {e}"));
-            ledger
-                .create_version(m.db(), "1")
-                .await
-                .unwrap_or_else(|e| panic!("create_version: {e}"));
+        for sql in [
+            "CREATE TABLE colleges (id integer PRIMARY KEY, name text NOT NULL)",
+            "CREATE TABLE courses (id integer PRIMARY KEY, name text NOT NULL)",
+            "INSERT INTO colleges (id, name) VALUES (1, 'Ruby')",
+            "INSERT INTO courses (id, name) VALUES (1, 'A'), (2, 'B')",
+        ] {
+            m.execute(sql).await.unwrap_or_else(|e| panic!("{e}"));
         }
+        // Rails stores one row in each, named after its table.
+        let ledger = SchemaMigration::new().named_with(prefix, suffix);
+        ledger
+            .create_table(m.db())
+            .await
+            .unwrap_or_else(|e| panic!("create_table: {e}"));
+        ledger
+            .create_version(m.db(), ledger.name())
+            .await
+            .unwrap_or_else(|e| panic!("create_version: {e}"));
         let metadata = InternalMetadata::new().named_with(prefix, suffix);
         metadata
             .create_table(m.db())
             .await
             .unwrap_or_else(|e| panic!("create_table: {e}"));
-        // Rails stores one row in each, named after its table.
-        let (ledger, metadata_table) = (ledger.name().to_owned(), metadata.name().to_owned());
-        for sql in [
-            format!("DELETE FROM {metadata_table}"),
-            "INSERT INTO colleges (name) VALUES ('Ruby')".to_owned(),
-            "INSERT INTO courses (name) VALUES ('A')".to_owned(),
-            "INSERT INTO courses (name) VALUES ('B')".to_owned(),
-        ] {
-            m.execute(&sql).await.unwrap_or_else(|e| panic!("{e}"));
-        }
         metadata
-            .set(m.db(), &metadata_table, "")
+            .set(m.db(), metadata.name(), "")
             .await
             .unwrap_or_else(|e| panic!("set: {e}"));
-        let db = m.db().clone();
-        let count = async |table: &str| -> i64 {
-            loco_orm::raw::query::<(i64,)>(&format!("SELECT COUNT(*) FROM {table}"))
-                .one()
-                .on(&db)
-                .await
-                .unwrap_or_else(|e| panic!("count: {e}"))
-                .0
+        let versions = async || {
+            let versions = ledger.versions(m.db()).await;
+            versions.unwrap_or_else(|e| panic!("versions: {e}")).len()
         };
-        check("L1344", &count(&ledger).await);
-        check("L1345", &count(&metadata_table).await);
-        check("L1346", &count("courses").await);
-        check("L1347", &count("colleges").await);
-        DatabaseTasks::truncate_all(m.db())
+        let entries = async || {
+            let entry = metadata.get(m.db(), metadata.name()).await;
+            usize::from(entry.unwrap_or_else(|e| panic!("get: {e}")).is_some())
+        };
+        let courses = async || {
+            let count = Course::query().count().on(m.db()).await;
+            count.unwrap_or_else(|e| panic!("Course.count: {e}"))
+        };
+        let colleges = async || {
+            let count = College::query().count().on(m.db()).await;
+            count.unwrap_or_else(|e| panic!("College.count: {e}"))
+        };
+        check("L1344", &versions().await);
+        check("L1345", &entries().await);
+        check("L1346", &courses().await);
+        check("L1347", &colleges().await);
+        // `truncate_all("development")` with the database as the one of that environment.
+        let config = DbConfig::primary(m.url())
+            .ledger_table(ledger.name())
+            .internal_metadata_table(metadata.name());
+        let configs = EnvConfigs::new().env("development", vec![config]);
+        DatabaseTasks::truncate_current(&configs, "development")
             .await
             .unwrap_or_else(|e| panic!("truncate_all: {e}"));
-        check("L1359", &count(&ledger).await);
-        check("L1360", &count(&metadata_table).await);
-        check("L1361", &count("courses").await);
-        check("L1362", &count("colleges").await);
+        check("L1359", &versions().await);
+        check("L1360", &entries().await);
+        check("L1361", &courses().await);
+        check("L1362", &colleges().await);
     }
 }
 
@@ -714,12 +716,17 @@ async fn tasks__database_tasks__test_with_multiple_databases() {
     let tasks = DatabaseTasks::new(tmp("multiple_databases"));
     check("L207", &tasks.protected_environment_names().to_vec());
     // Not protected: no error from either database (nothing is recorded: `assert not raises`).
-    for m in [&primary, &secondary] {
-        tasks
-            .check_protected_environments(m.db(), "default_env")
-            .await
-            .unwrap_or_else(|e| panic!("check_protected_environments: {e}"));
-    }
+    let configs = EnvConfigs::new().env(
+        "default_env",
+        vec![
+            DbConfig::primary(primary.url()),
+            DbConfig::named("secondary", secondary.url()),
+        ],
+    );
+    tasks
+        .check_protected_databases(&configs, "default_env")
+        .await
+        .unwrap_or_else(|e| panic!("check_protected_environments: {e}"));
     // `schema_migration.create_version("1")` on the secondary, then the environment is protected.
     secondary
         .apply(|s| {
@@ -730,8 +737,7 @@ async fn tasks__database_tasks__test_with_multiple_databases() {
         .await
         .unwrap_or_else(|e| panic!("apply: {e}"));
     let tasks = tasks.protected_environments(&["default_env"]);
-    // The primary has no migrations, so the secondary refuses. Rails asks about an environment and looks at
-    // each of its databases, as `drop_current_checked` does; here each is asked by itself.
+    // The primary has no migrations and lets the task through, so it is the secondary that refuses.
     tasks
         .check_protected_environments(primary.db(), "default_env")
         .await
@@ -739,7 +745,7 @@ async fn tasks__database_tasks__test_with_multiple_databases() {
     check_err(
         "L219",
         &tasks
-            .check_protected_environments(secondary.db(), "default_env")
+            .check_protected_databases(&configs, "default_env")
             .await,
     );
 }
@@ -961,8 +967,8 @@ async fn tasks__database_tasks__test_register_task() {
 #[tokio::test]
 async fn tasks__database_tasks__test_register_task_precedence() {
     let _cx = Cx::new(&[]).await;
-    // `custom_sqlite` also matches the built-in SQLite task, which has no `structure_dump` (Rails'
-    // `custom_mysql` matches the built-in `/mysql/`): the registered one wins. So does the later of two.
+    // `custom_sqlite` also matches the built-in SQLite task (Rails' `custom_mysql` matches the built-in
+    // `/mysql/`): the registered one wins. So does the later of two.
     let (tasks, earlier) = recording("custom");
     let later = Recording::default();
     let tasks = tasks.register_task("custom_sqlite", std::sync::Arc::new(later.clone()));
@@ -1000,11 +1006,85 @@ fn only(mock: &Recording, other: &Recording, call: &str) -> Option<usize> {
     other.calls().is_empty().then_some(calls)
 }
 
+/// `DatabaseTasks` with nothing registered, on a database of this run's adapter that does not exist
+/// yet. Rails puts its mock in the place of the built-in task's class; a built-in task here has no
+/// such seam, so what is seen is what it did.
+struct BuiltIn {
+    tasks: DatabaseTasks,
+    config: DbConfig,
+    file: String,
+}
+
+impl BuiltIn {
+    /// `None` unless `scheme` is this run's.
+    async fn new(cx: &Cx, scheme: &str) -> Option<Self> {
+        let name = format!("loco_orm_builtin_{}", std::process::id());
+        let url = match cx.dialect() {
+            Dialect::Sqlite => {
+                format!("sqlite://{}.db", std::env::temp_dir().join(&name).display())
+            }
+            Dialect::Postgres => {
+                let server = Cluster::Main.url();
+                let (server, _) = server.rsplit_once('/').unwrap_or_default();
+                format!("{server}/{name}")
+            }
+        };
+        if !url.starts_with(scheme) {
+            return None;
+        }
+        let built_in = Self {
+            tasks: DatabaseTasks::new("db"),
+            config: DbConfig::primary(&url),
+            file: tmp("structure.sql").display().to_string(),
+        };
+        let _ = built_in.tasks.drop_with(&built_in.config).await;
+        Some(built_in)
+    }
+
+    async fn create(&self) {
+        let created = self.tasks.create_with(&self.config).await;
+        created.unwrap_or_else(|e| panic!("create: {e}"));
+    }
+
+    async fn drop(&self) {
+        let dropped = self.tasks.drop_with(&self.config).await;
+        dropped.unwrap_or_else(|e| panic!("drop: {e}"));
+        let _ = std::fs::remove_file(&self.file);
+    }
+
+    /// Make the table `kept`.
+    async fn fill(&self) {
+        let db = self.open().await.unwrap_or_else(|e| panic!("connect: {e}"));
+        let made = loco_orm::raw::execute("CREATE TABLE kept (id INTEGER PRIMARY KEY)");
+        made.run()
+            .on(&db)
+            .await
+            .unwrap_or_else(|e| panic!("create table: {e}"));
+        db.close().await;
+    }
+
+    async fn open(&self) -> loco_orm::Result<Db> {
+        Db::connect_with(ConnectOptions::new(self.config.url.clone()).max_connections(1)).await
+    }
+
+    /// Whether the table `kept` is there; `None` without a database.
+    async fn kept(&self) -> Option<bool> {
+        // Opening a SQLite file that is not there makes it.
+        if self.config.sqlite_path().is_some_and(|path| !path.exists()) {
+            return None;
+        }
+        let db = self.open().await.ok()?;
+        let kept = db.schema().table_exists("kept").await;
+        db.close().await;
+        Some(kept.unwrap_or_else(|e| panic!("table_exists: {e}")))
+    }
+}
+
 /// `ADAPTERS_TASKS.each { |k, v| define_method("test_#{k}_create") .. }`: the task registered
-/// for the adapter gets the call once.
+/// for the adapter gets the call once, and with none registered the built-in one does it.
 #[tokio::test]
 async fn tasks__database_tasks__test_k_create() {
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
     for (scheme, rails) in SCHEMES {
         use_test(&format!("test_{rails}_create"));
         let (tasks, mock, other) = recording_for(scheme);
@@ -1013,12 +1093,18 @@ async fn tasks__database_tasks__test_k_create() {
             .await
             .unwrap_or_else(|e| panic!("create: {e}"));
         check("L312", &only(&mock, &other, "create"));
+        if let Some(built_in) = BuiltIn::new(&cx, scheme).await {
+            built_in.create().await;
+            let done = built_in.kept().await == Some(false);
+            built_in.drop().await;
+            check_held("L312#0", &["assert_equal"], done);
+        }
     }
 }
 
 #[tokio::test]
 async fn tasks__database_tasks__test_k_drop() {
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
     for (scheme, rails) in SCHEMES {
         use_test(&format!("test_{rails}_drop"));
         let (tasks, mock, other) = recording_for(scheme);
@@ -1027,12 +1113,19 @@ async fn tasks__database_tasks__test_k_drop() {
             .await
             .unwrap_or_else(|e| panic!("drop: {e}"));
         check("L791", &only(&mock, &other, "drop"));
+        if let Some(built_in) = BuiltIn::new(&cx, scheme).await {
+            built_in.create().await;
+            let there = built_in.kept().await == Some(false);
+            built_in.drop().await;
+            let done = there && built_in.kept().await.is_none();
+            check_held("L791#0", &["assert_equal"], done);
+        }
     }
 }
 
 #[tokio::test]
 async fn tasks__database_tasks__test_k_purge() {
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
     for (scheme, rails) in SCHEMES {
         use_test(&format!("test_{rails}_purge"));
         let (tasks, mock, other) = recording_for(scheme);
@@ -1041,12 +1134,22 @@ async fn tasks__database_tasks__test_k_purge() {
             .await
             .unwrap_or_else(|e| panic!("purge: {e}"));
         check("L1266", &only(&mock, &other, "purge"));
+        if let Some(built_in) = BuiltIn::new(&cx, scheme).await {
+            built_in.create().await;
+            built_in.fill().await;
+            let filled = built_in.kept().await == Some(true);
+            let purged = built_in.tasks.purge_with(&built_in.config).await;
+            purged.unwrap_or_else(|e| panic!("purge: {e}"));
+            let done = filled && built_in.kept().await == Some(false);
+            built_in.drop().await;
+            check_held("L1266#0", &["assert_equal"], done);
+        }
     }
 }
 
 #[tokio::test]
 async fn tasks__database_tasks__test_k_charset() {
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
     for (scheme, rails) in SCHEMES {
         use_test(&format!("test_{rails}_charset"));
         let (tasks, mock, other) = recording_for(scheme);
@@ -1055,12 +1158,20 @@ async fn tasks__database_tasks__test_k_charset() {
             .await
             .unwrap_or_else(|e| panic!("charset: {e}"));
         check("L1483", &only(&mock, &other, "charset"));
+        if let Some(built_in) = BuiltIn::new(&cx, scheme).await {
+            built_in.create().await;
+            let charset = built_in.tasks.charset_with(&built_in.config).await;
+            let charset = charset.unwrap_or_else(|e| panic!("charset: {e}"));
+            let done = ["UTF-8", "UTF8"].contains(&charset.as_str());
+            built_in.drop().await;
+            check_held("L1483#0", &["assert_equal"], done);
+        }
     }
 }
 
 #[tokio::test]
 async fn tasks__database_tasks__test_k_collation() {
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
     for (scheme, rails) in SCHEMES {
         use_test(&format!("test_{rails}_collation"));
         let (tasks, mock, other) = recording_for(scheme);
@@ -1069,12 +1180,21 @@ async fn tasks__database_tasks__test_k_collation() {
             .await
             .unwrap_or_else(|e| panic!("collation: {e}"));
         check("L1516", &only(&mock, &other, "collation"));
+        if let Some(built_in) = BuiltIn::new(&cx, scheme).await {
+            built_in.create().await;
+            let collation = built_in.tasks.collation_with(&built_in.config).await;
+            let collation = collation.unwrap_or_else(|e| panic!("collation: {e}"));
+            // SQLite has none for a whole database.
+            let done = collation.is_some() == (cx.dialect() == Dialect::Postgres);
+            built_in.drop().await;
+            check_held("L1516#0", &["assert_equal"], done);
+        }
     }
 }
 
 #[tokio::test]
 async fn tasks__database_tasks__test_k_structure_dump() {
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
     for (scheme, rails) in SCHEMES {
         use_test(&format!("test_{rails}_structure_dump"));
         let (tasks, mock, other) = recording_for(scheme);
@@ -1091,12 +1211,26 @@ async fn tasks__database_tasks__test_k_structure_dump() {
             &(mock.calls() == ["structure_dump(awesome-file.sql, None)"]
                 && other.calls().is_empty()),
         );
+        if let Some(built_in) = BuiltIn::new(&cx, scheme).await {
+            built_in.create().await;
+            built_in.fill().await;
+            let dumped = built_in
+                .tasks
+                .structure_dump(&built_in.config, &built_in.file, None);
+            dumped
+                .await
+                .unwrap_or_else(|e| panic!("structure_dump: {e}"));
+            let text = std::fs::read_to_string(&built_in.file).unwrap_or_default();
+            let done = text.contains("CREATE TABLE") && text.contains("kept");
+            built_in.drop().await;
+            check_held("L1657#0", &["assert"], done);
+        }
     }
 }
 
 #[tokio::test]
 async fn tasks__database_tasks__test_k_structure_load() {
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
     for (scheme, rails) in SCHEMES {
         use_test(&format!("test_{rails}_structure_load"));
         let (tasks, mock, other) = recording_for(scheme);
@@ -1113,6 +1247,23 @@ async fn tasks__database_tasks__test_k_structure_load() {
             &(mock.calls() == ["structure_load(awesome-file.sql, None)"]
                 && other.calls().is_empty()),
         );
+        if let Some(built_in) = BuiltIn::new(&cx, scheme).await {
+            built_in.create().await;
+            std::fs::write(
+                &built_in.file,
+                "CREATE TABLE kept (id INTEGER PRIMARY KEY);\n",
+            )
+            .unwrap_or_else(|e| panic!("write: {e}"));
+            let loaded = built_in
+                .tasks
+                .structure_load(&built_in.config, &built_in.file, None);
+            loaded
+                .await
+                .unwrap_or_else(|e| panic!("structure_load: {e}"));
+            let done = built_in.kept().await == Some(true);
+            built_in.drop().await;
+            check_held("L1674#0", &["assert"], done);
+        }
     }
 }
 

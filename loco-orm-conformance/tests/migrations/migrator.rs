@@ -614,10 +614,10 @@ async fn migrator__test_migrations_status_with_schema_define_in_subdirectories()
     let migrations = Migrations::from_dir(tree.path("valid_with_subdirectories"))
         .unwrap_or_else(|e| panic!("from_dir: {e}"));
     let migrator = Migrator::new(m.db(), migrations);
-    // `Schema.define(version: 3) {}` records version 3 and the ones below it, which are all; a
-    // loaded schema that names no version does the same.
+    // `Schema.define(version: 3) {}` records version 3 and the files below it; a schema here lists
+    // the versions it holds.
     migrator
-        .load_schema(|_| {})
+        .load_schema(|s| s.versions([1, 2, 3]))
         .await
         .unwrap_or_else(|e| panic!("load_schema: {e}"));
     let status = migrator.status().await;
