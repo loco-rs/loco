@@ -201,7 +201,8 @@ impl<M: Model> std::fmt::Debug for Partial<M> {
     }
 }
 
-/// A column, or a tuple of columns, of the model `M`: what [`Query::select_partial`] takes.
+/// A column of the model `M`, an expression read as one ([`ReadAs`]), or a tuple of them: what
+/// [`Query::select_partial`] takes.
 #[doc(hidden)]
 pub trait PartialColumns<M: Model> {
     #[doc(hidden)]
@@ -288,44 +289,31 @@ impl<M: Model, X: crate::expr::IntoExpr, C: Column<Model = M, Type = X::Type>> P
 }
 
 macro_rules! partial_columns {
-    ($(($c:ident, $v:ident)),+) => {
-        impl<M: Model, $($c: Column<Model = M>),+> PartialColumns<M> for ($($c,)+) {
+    ($($c:ident . $at:tt),+) => {
+        impl<M: Model, $($c: PartialColumns<M>),+> PartialColumns<M> for ($($c,)+) {
             fn nodes(self, out: &mut Vec<Node>) {
-                $(out.push(node::<$c>());)+
+                $(self.$at.nodes(out);)+
             }
-            fn decode(row: &Row, index: &mut usize, out: &mut Vec<(&'static str, Option<Bind>)>) -> Result<()> {
-                $(one::<$c>(row, index, out)?;)+
+            fn decode(
+                row: &Row,
+                index: &mut usize,
+                out: &mut Vec<(&'static str, Option<Bind>)>,
+            ) -> Result<()> {
+                $($c::decode(row, index, out)?;)+
                 Ok(())
             }
         }
     };
 }
 
-partial_columns!((C1, v1));
-partial_columns!((C1, v1), (C2, v2));
-partial_columns!((C1, v1), (C2, v2), (C3, v3));
-partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4));
-partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5));
-partial_columns!((C1, v1), (C2, v2), (C3, v3), (C4, v4), (C5, v5), (C6, v6));
-partial_columns!(
-    (C1, v1),
-    (C2, v2),
-    (C3, v3),
-    (C4, v4),
-    (C5, v5),
-    (C6, v6),
-    (C7, v7)
-);
-partial_columns!(
-    (C1, v1),
-    (C2, v2),
-    (C3, v3),
-    (C4, v4),
-    (C5, v5),
-    (C6, v6),
-    (C7, v7),
-    (C8, v8)
-);
+partial_columns!(A.0);
+partial_columns!(A.0, B.1);
+partial_columns!(A.0, B.1, C.2);
+partial_columns!(A.0, B.1, C.2, D.3);
+partial_columns!(A.0, B.1, C.2, D.3, E.4);
+partial_columns!(A.0, B.1, C.2, D.3, E.4, F.5);
+partial_columns!(A.0, B.1, C.2, D.3, E.4, F.5, G.6);
+partial_columns!(A.0, B.1, C.2, D.3, E.4, F.5, G.6, H.7);
 
 fn decode_partial<M: Model, P: PartialColumns<M>>(
     row: &Row,
@@ -345,7 +333,8 @@ fn decode_partial<M: Model, P: PartialColumns<M>>(
 
 impl<M: Model, S> Query<M, S, ()> {
     /// Rails `select(:id, :body)` read as records: a [`Partial`] per row, carrying only the
-    /// named columns of `M`. A column of another model, an expression or a name does not
+    /// named columns of `M`. An expression is read as one of them,
+    /// `upper(Post::title).read_as(Post::title)`; a column of another model or a name does not
     /// compile; use [`select`](Self::select) for a typed tuple.
     pub fn select_partial<P>(self, columns: P) -> Select<S, Partial<M>>
     where

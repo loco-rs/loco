@@ -521,13 +521,18 @@ impl Generator<'_> {
                 }
             }
         });
-        let composite_order = (!self.composite.is_empty()).then(|| {
-            let columns = self.composite.iter().map(|f| &f.column);
+        // Rails `query_constraints_list || primary_key`: what `first` and `last` order by.
+        let order_key = if self.constraints.is_empty() {
+            &self.composite
+        } else {
+            &self.constraints
+        };
+        let composite_order = (!order_key.is_empty()).then(|| {
+            let columns = order_key.iter().map(|f| &f.column);
             quote!(const COMPOSITE_ORDER: &'static [&'static str] = &[#(#columns),*];)
         });
-        let ordered =
-            (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
-                .then(|| quote!(impl #p::Ordered for #model {}));
+        let ordered = (self.key.is_some() || !order_key.is_empty() || !self.implicit.is_empty())
+            .then(|| quote!(impl #p::Ordered for #model {}));
         let keyed = self.key.map(|key| {
             let key_ident = &key.ident;
             let key_ty = &key.ty;

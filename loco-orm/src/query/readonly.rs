@@ -71,7 +71,7 @@ pub trait LazyReads {
     fn __strict(&self) -> bool;
 }
 
-impl<M: crate::model::Keyed> LazyReads for M {
+impl<M: Model> LazyReads for M {
     type Model = M;
     type Mode = M::StrictMode;
     fn __model(&self) -> &M {

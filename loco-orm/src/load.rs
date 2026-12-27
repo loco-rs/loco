@@ -6879,6 +6879,35 @@ pub trait RelationOps: Relation {
         Ok(Cond::from_node(eq_sets(hop.from_table, sets)))
     }
 
+    /// Source rows whose link points at a row of `targets` (Rails `where(author: Author.where(..))`):
+    /// the link column `IN (SELECT ..)` of the target's `primary_key` column. A relation of one
+    /// link only, as [`is`](RelationOps::is).
+    fn in_query<S, L>(
+        self,
+        targets: crate::query::Query<Self::Target, S, L>,
+    ) -> Result<Cond<Self::Source>>
+    where
+        L: LoadSet<Self::Target>,
+    {
+        let hops = Self::hops();
+        let [hop] = hops.as_slice() else {
+            return Err(Error::Configuration(format!(
+                "`{}::in_query` needs a relation of one link; `through` chains have more",
+                Self::NAME
+            )));
+        };
+        let mut query = targets.resolved().into_ast();
+        query.columns = match hop.to_node(<Self::Target as Model>::TABLE) {
+            Node::Row(parts) => parts,
+            one => vec![one],
+        };
+        Ok(Cond::from_node(crate::query::compose::in_query_node(
+            hop.source_node(hop.from_table),
+            query,
+            false,
+        )))
+    }
+
     /// Source rows that have no related row. As Rails'
     /// `where.missing`, a `LEFT OUTER JOIN` along the whole chain with the last table's
     /// key `IS NULL`: a row is reported when any link on some path dead-ends, so an owner with

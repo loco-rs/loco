@@ -202,9 +202,9 @@ assert_eq!(Address::compose(&row), Some(home));                // `note.address`
 
 **`implicit_order_column` is a model option.** `first`, `last`, `nth`, `nth_last` and `paginate`
 order a query that has no order by these columns, then by the key, as Rails does. A trailing `none`
-leaves the key out (Rails' `["author_name", nil]`), which is also how a composite
-`query_constraints` list orders: name its columns (Rails takes them from the list itself). `reverse_order`
-turns the same order round when the query has none; `find_by` has no order, as in Rails. A keyless table (`primary_key = none`) can order by one.
+leaves the key out (Rails' `["author_name", nil]`). A model with `query_constraints` orders by those columns
+in place of the key. `reverse_order`
+turns the same order round when the query has none; `find_by` has no order, as in Rails. A keyless table (`primary_key = none`) can order by either.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};

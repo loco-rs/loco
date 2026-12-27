@@ -50,6 +50,21 @@ pub enum BinOp {
     Pg(&'static str),
 }
 
+impl BinOp {
+    /// The comparison that holds where this one does not, a NULL aside.
+    const fn opposite(self) -> Option<Self> {
+        Some(match self {
+            Self::Eq => Self::Ne,
+            Self::Ne => Self::Eq,
+            Self::Gt => Self::Le,
+            Self::Le => Self::Gt,
+            Self::Lt => Self::Ge,
+            Self::Ge => Self::Lt,
+            _ => return None,
+        })
+    }
+}
+
 /// A SQL function Loco renders itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Func {
@@ -808,7 +823,8 @@ impl Node {
         }
     }
 
-    /// `NOT a`, folding constants.
+    /// `NOT a`: a constant is folded, and a condition whose operator has an opposite takes it (Rails `invert`:
+    /// `!title.eq("x")` is `title <> 'x'`), which means the same for every row, one with a NULL included.
     #[must_use]
     pub fn negate(self) -> Self {
         match self {
@@ -817,11 +833,22 @@ impl Node {
                 expr,
                 list,
                 negated,
-            } if list.is_empty() => Self::In {
+            } => Self::In {
                 expr,
                 list,
                 negated: !negated,
             },
+            Self::IsNull(expr) => Self::IsNotNull(expr),
+            Self::IsNotNull(expr) => Self::IsNull(expr),
+            // The other side is a value or a column: `a = ANY(list)` is not turned by `<>`.
+            Self::Binary(left, op, right)
+                if matches!(*right, Self::Bind(_) | Self::Column { .. }) =>
+            {
+                match op.opposite() {
+                    Some(op) => Self::Binary(left, op, right),
+                    None => Self::Binary(left, op, right).not(),
+                }
+            }
             other => other.not(),
         }
     }

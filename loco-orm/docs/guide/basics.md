@@ -1453,7 +1453,7 @@ the method syntax. You call their methods and seldom write their names:
 |---|---|
 | `Model`, `Keyed`, `Writable`, `Record` | `Book::query()`, `Book::find(..)`, `Book::new()`, `book.change()`; `Keyed` is "has a primary key" |
 | `Column`, `Compare`, `Text` | `Book::title.eq(..)`, `.like(..)`, `.asc()` on columns and expressions |
-| `RelationOps` | `Author::books.any(..)`, `.missing()`, `.exists()` on relation constants |
+| `RelationOps` | `Author::books.any(..)`, `.missing()`, `.exists()`, `Book::author.in_query(..)` on relation constants |
 | `Required` | `.required()` on an `Option<_>` or a `Result<Option<_>>` |
 | `Transact`, `Executor`, `Primary`, `InTransaction` | the executor bounds of [section 11](#11-connecting) |
 
@@ -2206,7 +2206,7 @@ database error that may be retried: `as_db_error` answers that error, if any. Th
 
 **Events.** A transaction event carries a `TransactionKind` (a real transaction or a savepoint) and, when it ends, a
 `TransactionOutcome`. A `TransactionHandle` is a cheap, cloneable view of one transaction's state that outlives it. A read
-answered from the cache reports a `CacheHit`, whose `in_transaction` says whether a transaction was open. Statements reach the
+answered from the cache reports a `CacheHit`, whose `in_transaction` says whether a transaction was open and `transaction_uuid` which one. Statements reach the
 explain subscriber as an `ExplainPayload` (`name`, `sql`, `binds`, `failed`); a `StatementEvent` has the `Operation`
 ([section 11](#watching-statements)). `ExplainRegistry::is_collecting` says whether statements are being collected, and `pretty_plan` writes a PostgreSQL
 plan as Rails' `ExplainPrettyPrinter` does. A result set turned into records reports an `InstantiationEvent` (the model and

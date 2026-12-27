@@ -5,11 +5,11 @@
 //! a [`Loaded`] handle, where `size`, `is_empty`, `many`, `none` and `exactly_one` read the rows
 //! and send nothing (Rails: a loaded relation's `size` is `records.size`).
 
-use crate::error::Result;
+use crate::error::{Asked, Error, Result};
 use crate::exec::Executor;
 use crate::load::LoadSet;
-use crate::model::{Column, Model};
-use crate::query::{count_rows, count_to_two, Counting, Query};
+use crate::model::{Column, Keyed, Model};
+use crate::query::{count_rows, count_to_two, Counting, LazyReads, Query};
 use crate::types::Nullability;
 
 #[loco_orm_macros::terminals]
@@ -208,47 +208,94 @@ impl<M: crate::model::Writable + crate::model::Keyed, S> Query<M, S, ()> {
 }
 
 /// Reads of a loaded relation by column (Rails `loaded.pluck(:name)` / `pick`): the rows are
-/// in hand, so no statement is sent. An aliased attribute is a second const of the column.
-impl<M: Model> Loaded<M> {
-    /// The value of `column` in every loaded row, in row order (Rails `pluck` on a loaded
-    /// relation reads the records, not the table).
+/// in hand, so no statement is sent. An aliased attribute is a second const of the column. The rows
+/// may carry relations (`includes`, `eager_load`).
+impl<T: LazyReads> Loaded<T> {
+    /// The value of a column, or of a tuple of columns, in every loaded row, in row order (Rails
+    /// `pluck` on a loaded relation reads the records, not the table).
     ///
     /// # Errors
     /// `Decode` when a row holds NULL in a column typed NOT NULL.
-    pub fn pluck<C: Column<Model = M>>(
-        &self,
-        column: C,
-    ) -> crate::error::Result<Vec<<C::Null as Nullability>::Wrap<C::Type>>> {
+    pub fn pluck<C: RecordValues<T::Model>>(&self, columns: C) -> Result<Vec<C::Values>> {
         self.records()
             .iter()
-            .map(|row| read::<M, C>(row, column))
+            .map(|row| columns.read(row.__model()))
             .collect()
     }
 
-    /// The value of `column` in the first loaded row (Rails `pick`); `None` for no rows.
+    /// The value of a column, or of a tuple of columns, in the first loaded row (Rails `pick`);
+    /// `None` for no rows.
     ///
     /// # Errors
     /// `Decode` when the row holds NULL in a column typed NOT NULL.
-    pub fn pick<C: Column<Model = M>>(
-        &self,
-        column: C,
-    ) -> crate::error::Result<Option<<C::Null as Nullability>::Wrap<C::Type>>> {
+    pub fn pick<C: RecordValues<T::Model>>(&self, columns: C) -> Result<Option<C::Values>> {
         self.records()
             .first()
-            .map(|row| read::<M, C>(row, column))
+            .map(|row| columns.read(row.__model()))
             .transpose()
+    }
+
+    /// The key of every loaded row, in row order (Rails `ids` on a loaded relation).
+    #[must_use]
+    pub fn ids(&self) -> Vec<<T::Model as Keyed>::Key>
+    where
+        T::Model: Keyed,
+    {
+        self.records().iter().map(|r| r.__model().key()).collect()
+    }
+
+    /// The only loaded row (Rails `sole` on a loaded relation).
+    ///
+    /// # Errors
+    /// `NotFound` when there is no row, `MultipleRows` when there are several.
+    pub fn sole(&self) -> Result<&T> {
+        match self.records() {
+            [only] => Ok(only),
+            [] => Err(Error::not_found(T::Model::NAME)),
+            _ => Err(Error::MultipleRows {
+                model: T::Model::NAME,
+                query: Asked::default(),
+            }),
+        }
     }
 }
 
-fn read<M: Model, C: Column<Model = M>>(
-    row: &M,
-    column: C,
-) -> crate::error::Result<<C::Null as Nullability>::Wrap<C::Type>> {
-    <C::Null as Nullability>::wrap(crate::write::dirty::attribute::<M, C>(row, column)).ok_or_else(
-        || crate::error::Error::Decode {
-            model: M::NAME,
-            column: C::NAME.to_owned(),
-            message: "NULL in a column typed NOT NULL".to_owned(),
-        },
-    )
+/// A column of `M`, or a tuple of them, read from a record: what [`Loaded::pluck`] takes.
+#[doc(hidden)]
+pub trait RecordValues<M: Model>: Copy {
+    /// What is read: the column's own type, `Option` for a nullable one; a tuple for a tuple.
+    type Values;
+    #[doc(hidden)]
+    fn read(self, row: &M) -> Result<Self::Values>;
 }
+
+impl<M: Model, C: Column<Model = M>> RecordValues<M> for C {
+    type Values = <C::Null as Nullability>::Wrap<C::Type>;
+    fn read(self, row: &M) -> Result<Self::Values> {
+        <C::Null as Nullability>::wrap(crate::write::dirty::attribute::<M, C>(row, self))
+            .ok_or_else(|| Error::Decode {
+                model: M::NAME,
+                column: C::NAME.to_owned(),
+                message: "NULL in a column typed NOT NULL".to_owned(),
+            })
+    }
+}
+
+macro_rules! record_values {
+    ($($c:ident . $at:tt),+) => {
+        impl<M: Model, $($c: RecordValues<M>),+> RecordValues<M> for ($($c,)+) {
+            type Values = ($($c::Values,)+);
+            fn read(self, row: &M) -> Result<Self::Values> {
+                Ok(($(self.$at.read(row)?,)+))
+            }
+        }
+    };
+}
+
+record_values!(A.0, B.1);
+record_values!(A.0, B.1, C.2);
+record_values!(A.0, B.1, C.2, D.3);
+record_values!(A.0, B.1, C.2, D.3, E.4);
+record_values!(A.0, B.1, C.2, D.3, E.4, F.5);
+record_values!(A.0, B.1, C.2, D.3, E.4, F.5, G.6);
+record_values!(A.0, B.1, C.2, D.3, E.4, F.5, G.6, H.7);

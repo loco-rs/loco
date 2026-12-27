@@ -70,6 +70,7 @@ pub struct CacheHit<'a> {
     sql: &'a str,
     binds: &'a [Bind],
     in_transaction: bool,
+    transaction_uuid: Option<String>,
 }
 
 impl std::fmt::Debug for CacheHit<'_> {
@@ -98,6 +99,13 @@ impl CacheHit<'_> {
     #[must_use]
     pub const fn in_transaction(&self) -> bool {
         self.in_transaction
+    }
+
+    /// The uuid of that transaction, as [`Executor::transaction_uuid`] answers it (Rails'
+    /// `payload[:transaction].uuid`); `None` over a pool.
+    #[must_use]
+    pub fn transaction_uuid(&self) -> Option<&str> {
+        self.transaction_uuid.as_deref()
     }
 }
 
@@ -357,6 +365,7 @@ impl<'a, E: Executor> Cached<'a, E> {
             sql: &statement.sql,
             binds: &statement.binds,
             in_transaction: self.inner.__in_transaction(),
+            transaction_uuid: self.inner.transaction_uuid(),
         };
         for hook in hooks {
             hook(&hit);
