@@ -1674,9 +1674,9 @@ impl Catalog {
     /// Add what the database has on a table and the migrations do not name (a column, index or
     /// key made by hand, or forgotten when an app was ported): a rebuild would leave it out, with its
     /// data. Rails copies the table the database has.
-    pub(super) fn supplement(&mut self, live: super::live::Live) -> Result<()> {
+    pub(super) fn supplement(&mut self, live: super::live::Live) {
         let Some(table) = self.tables.get_mut(&live.def.name) else {
-            return Ok(());
+            return;
         };
         let created = crate::render::ddl::render(
             &DdlOp::CreateTable {
@@ -1732,7 +1732,6 @@ impl Catalog {
                 table.indexes.push(index);
             }
         }
-        Ok(())
     }
 
     /// The tables with a column of the enum `name`.
@@ -2069,6 +2068,7 @@ mod tests {
         ] {
             assert_eq!(rename_column_text(text, "a", "b"), renamed);
         }
-        assert_eq!(column_uses(r#""q""x" > 1"#, r#"q"x"#), [0..6]);
+        let uses = column_uses(r#""q""x" > 1"#, r#"q"x"#);
+        assert_eq!(uses, std::slice::from_ref(&(0..6)));
     }
 }

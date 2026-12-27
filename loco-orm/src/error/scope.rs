@@ -109,7 +109,7 @@ fn raised_in(trace: &str, libraries: &[&str]) -> Option<String> {
 /// `src/posts.rs:12:in app::posts::create`. A build without line tables has the names only; `called_at` is the
 /// line of the innermost one.
 #[cold]
-pub(crate) fn app_frames(called_at: Option<&std::panic::Location<'_>>) -> Vec<String> {
+pub fn app_frames(called_at: Option<&std::panic::Location<'_>>) -> Vec<String> {
     let trace = Backtrace::force_capture().to_string();
     let mut frames = frames(&trace, &[]);
     if let (Some(first), Some(called)) = (frames.first_mut(), called_at)
