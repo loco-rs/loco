@@ -241,7 +241,7 @@ Lists jobs, newest first
 - `--status <STATUS>`: Only jobs in these statuses, comma separated (one of `queued`, `processing`, `completed`, `failed`, `cancelled`)
 - `--limit <LIMIT>`: At most this many jobs, 0 for all (default `100`)
 
-With `--json`: `jobs` (array), `truncated` (boolean)
+With `--json`: `jobs` (array), `more` (number)
 
 ## `cargo loco jobs show <ID>`
 
