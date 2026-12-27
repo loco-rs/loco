@@ -6,4 +6,3 @@ fn case() -> loco_orm::__private::Node {
 }
 
 fn main() {}
-// probe-expects: E0433

@@ -30,6 +30,7 @@ mod selector;
 pub use clock::OrmClock;
 pub use dump::dump;
 
+pub(crate) use runs::explain_queue_refusal;
 pub use runs::MigrationFailed;
 pub(crate) use runs::{repair, rollback, show_status, Runs};
 pub use selector::SelectDatabase;

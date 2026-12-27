@@ -154,3 +154,15 @@ async fn base__test_scoped_can_take_a_values_hash() {
         .select_values();
     check("L1716", &values);
 }
+
+/// `k = Class.new(Joke); k.table_name = :cold_jokes`: a class that names its table.
+#[model(table_name = "cold_jokes")]
+pub struct ColdJoke {
+    pub id: Id<ColdJoke>,
+}
+
+#[tokio::test]
+async fn base__test_set_table_name_symbol_converted_to_string() {
+    let _cx = Cx::new(&[]).await;
+    check("L1343", &<ColdJoke as Model>::TABLE);
+}

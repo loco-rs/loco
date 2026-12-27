@@ -12,4 +12,3 @@ fn main() {
         .set(User::id, Id::<User>::new(1))
         .set(User::name, Some("hello".to_owned()));
 }
-// probe-expects: E0599

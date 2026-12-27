@@ -269,6 +269,8 @@ pub phone: Option<String>,
 
 The record reads and writes plain text; the row holds ciphertext. A `deterministic` column can be queried by equality (`User::find_by(User::phone.eq("555-abc"))`); the default encrypts the same text differently each time. `downcase` lowercases the value.
 
+As in Rails, a stored value is not tied to its row or column. Someone who can write to the database, without having the key, can copy one user's encrypted value into another row, and it decrypts there. Changing a byte of it is detected. Encryption protects what is read from the database, not what is written to it.
+
 The keys are read from the encrypted credentials (`cargo loco credentials edit`), as in Rails:
 
 ```yaml

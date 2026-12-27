@@ -929,8 +929,9 @@ area = "attributes"
 ruby = "test_serializable?_with_large_number_label"
 class = "EnumTest"
 kind = "test"
-status = "compile-fail"
-decision = "D254"
+status = "port"
+decision = "D5102"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "enum__test_enum_logs_a_warning_if_auto_generated_negative_scopes_would_clash_with_other_enum_names"

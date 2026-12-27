@@ -1690,7 +1690,7 @@ async fn coders__yaml_column__test_type_mismatch_on_different_classes() {
     unchecked(
         "L35",
         &["assert_equal"],
-        "Rails' message names Ruby classes (\"supposed to be a Array, but was a String\")",
+        "Rails' message names Ruby classes (\"supposed to be a Array, but was a String\") (D5057)",
     );
     let message = read.unwrap_err().to_string();
     let names_both = message.starts_with("cannot decode TagsTopic.content: ")

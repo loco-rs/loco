@@ -124,19 +124,18 @@ pub(crate) fn defaults<T: serde::de::DeserializeOwned>() -> T {
 /// The built-in middleware as a [`MiddlewareStack`], outermost first, each
 /// layer configured from `config/<env>.yaml`. The app edits it in
 /// [`Hooks::middleware`](crate::app::Hooks::middleware).
-#[allow(clippy::unnecessary_lazy_evaluations)]
-// One flat list, a layer per entry: splitting it would hide the order.
-#[allow(clippy::too_many_lines)]
 #[must_use]
 pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
-    // Shortened reference to middlewares
-    let middlewares = &ctx.config.server.middlewares;
+    let middlewares = ctx
+        .config
+        .server
+        .middlewares
+        .in_force(&ctx.config, &ctx.environment);
 
     // Built innermost first with `unshift`: each layer goes outside the ones
     // before it, which is the order of the `Vec` this replaced.
     let mut stack = MiddlewareStack::new();
-    // Limit Payload middleware with a default if none
-    stack.unshift(middlewares.limit_payload.clone().unwrap_or_default());
+    stack.unshift(middlewares.limit_payload);
     // Writes server-side session changes before the response is sent; only
     // active with `auth.session.store: database | redis`.
     #[cfg(feature = "auth")]
@@ -145,126 +144,40 @@ pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
     // once a page could have shown it; active when `auth.session` is set.
     #[cfg(feature = "auth")]
     stack.unshift(flash::FlashMessages::new(ctx));
-    // CORS middleware with a default if none
-    stack.unshift(middlewares.cors.clone().unwrap_or_else(|| cors::Cors {
-        enable: false,
-        ..Default::default()
-    }));
-    // Catch Panic middleware with a default if none
-    stack.unshift(
-        middlewares
-            .catch_panic
-            .clone()
-            .unwrap_or_else(|| catch_panic::CatchPanic { enable: true }),
-    );
-    // Etag middleware with a default if none
-    stack.unshift(
-        middlewares
-            .etag
-            .clone()
-            .unwrap_or_else(|| etag::Etag { enable: true }),
-    );
-    // Remote IP middleware with a default if none
-    stack.unshift(
-        middlewares
-            .remote_ip
-            .clone()
-            .unwrap_or_else(|| remote_ip::RemoteIpMiddleware {
-                enable: false,
-                ..Default::default()
-            }),
-    );
-    // Compression middleware with a default if none
-    stack.unshift(
-        middlewares
-            .compression
-            .clone()
-            .unwrap_or_else(|| compression::Compression { enable: false }),
-    );
-    // Timeout Request middleware with a default if none
-    stack.unshift(
-        middlewares
-            .timeout_request
-            .clone()
-            .unwrap_or_else(|| timeout::TimeOut {
-                enable: false,
-                ..Default::default()
-            }),
-    );
-    // Static Assets middleware with a default if none
-    stack.unshift(middlewares.static_assets.clone().unwrap_or_else(|| {
-        static_assets::StaticAssets {
-            enable: false,
-            ..Default::default()
-        }
-    }));
-    // SPA middleware with a default if none
-    stack.unshift(middlewares.spa.clone().unwrap_or_else(|| spa::Spa {
-        enable: false,
-        ..Default::default()
-    }));
+    stack.unshift(middlewares.cors);
+    stack.unshift(middlewares.catch_panic);
+    stack.unshift(middlewares.etag);
+    stack.unshift(middlewares.remote_ip);
+    stack.unshift(middlewares.compression);
+    stack.unshift(middlewares.timeout_request);
+    stack.unshift(middlewares.static_assets);
+    stack.unshift(middlewares.spa);
     // The CSP header with its nonce, `server.csp`. Inside `secure_headers`,
     // whose preset policy yields to it.
     stack.unshift(content_security_policy::Middleware::new(
         ctx.config.server.csp.clone(),
     ));
-    // Forgery protection (CSRF). Without a block, on for an app that signs in
-    // with a cookie: only a cookie is sent along by another site.
-    let forgery = middlewares.forgery_protection.clone().unwrap_or_else(|| {
-        let auth = ctx.config.auth.as_ref();
-        forgery_protection::ForgeryProtection {
-            enable: auth.is_some_and(|auth| auth.session.is_some()),
-            ..Default::default()
-        }
-    });
-    stack.unshift(forgery_protection::Middleware::new(forgery, ctx));
-    // Logger middleware with default logger configuration
-    stack.unshift(logger::new(
-        &middlewares
-            .logger
-            .clone()
-            .unwrap_or_else(|| logger::Config { enable: true }),
-        &ctx.environment,
+    stack.unshift(forgery_protection::Middleware::new(
+        middlewares.forgery_protection,
+        ctx,
     ));
-    // Request ID middleware with a default if none
-    stack.unshift(
-        middlewares
-            .request_id
-            .clone()
-            .unwrap_or_else(|| request_id::RequestId { enable: true }),
-    );
+    stack.unshift(logger::new(&middlewares.logger, &ctx.environment));
+    stack.unshift(middlewares.request_id);
     // HTML error pages for browsers (`views/errors/<status>.html`), unless
     // `errors.pages: false`. Just inside `fallback`, so an unmatched route
     // still gets the fallback page.
     stack.unshift(error_pages::ErrorPages::new(ctx));
-    // Fallback middleware with a default if none
-    stack.unshift(
-        middlewares
-            .fallback
-            .clone()
-            .unwrap_or_else(|| fallback::Fallback {
-                enable: ctx.environment != Environment::Production,
-                ..Default::default()
-            }),
-    );
-    // Secure Headers middleware, with the headers Rails sends if none. Outside
-    // `fallback` and `forgery_protection`, so that their answers have them too.
-    stack.unshift(middlewares.secure_headers.clone().unwrap_or_else(|| {
-        secure_headers::SecureHeader {
-            preset: "rails".to_string(),
-            ..Default::default()
-        }
-    }));
+    stack.unshift(middlewares.fallback);
+    // Outside `fallback` and `forgery_protection`, so that their answers have
+    // the headers too.
+    stack.unshift(middlewares.secure_headers);
     // Respond-to middleware: `.json` paths and a JSON prefix. It wraps the
     // finished app, so it must stay after `fallback` and `static`.
-    stack.unshift(respond_to::new(
-        &middlewares.respond_to.clone().unwrap_or_default(),
-        ctx,
-    ));
+    stack.unshift(respond_to::new(&middlewares.respond_to, ctx));
     // `PATCH` and `DELETE` from an HTML form (`_method`). It changes what is
     // routed, so it wraps the finished app too.
     stack.unshift(method_override::MethodOverride::new(
-        middlewares.method_override.clone().unwrap_or_default(),
+        middlewares.method_override,
         ctx,
     ));
     // Refuses a `Host` the app does not serve, before anything else reads the
@@ -351,6 +264,99 @@ pub struct Config {
     /// / `Origin` or by authenticity token.
     #[serde(default, deserialize_with = "forgery_protection::written")]
     pub forgery_protection: Option<forgery_protection::ForgeryProtection>,
+}
+
+/// [`Config`] with the default of every block that is not written.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct InForce {
+    compression: compression::Compression,
+    etag: etag::Etag,
+    limit_payload: limit_payload::LimitPayload,
+    logger: logger::Config,
+    catch_panic: catch_panic::CatchPanic,
+    timeout_request: timeout::TimeOut,
+    cors: cors::Cors,
+    #[serde(rename = "static")]
+    static_assets: static_assets::StaticAssets,
+    spa: spa::Spa,
+    secure_headers: secure_headers::SecureHeader,
+    remote_ip: remote_ip::RemoteIpMiddleware,
+    fallback: fallback::Fallback,
+    request_id: request_id::RequestId,
+    method_override: method_override::Config,
+    respond_to: respond_to::Config,
+    forgery_protection: forgery_protection::ForgeryProtection,
+}
+
+impl Config {
+    /// What each middleware does in an app with `config` in `environment`.
+    pub(crate) fn in_force(
+        &self,
+        config: &crate::config::Config,
+        environment: &Environment,
+    ) -> InForce {
+        let written = self.clone();
+        InForce {
+            compression: written
+                .compression
+                .unwrap_or(compression::Compression { enable: false }),
+            etag: written.etag.unwrap_or(etag::Etag { enable: true }),
+            limit_payload: written.limit_payload.unwrap_or_default(),
+            logger: written.logger.unwrap_or(logger::Config { enable: true }),
+            catch_panic: written
+                .catch_panic
+                .unwrap_or(catch_panic::CatchPanic { enable: true }),
+            timeout_request: written.timeout_request.unwrap_or_else(|| timeout::TimeOut {
+                enable: false,
+                ..Default::default()
+            }),
+            cors: written.cors.unwrap_or_else(|| cors::Cors {
+                enable: false,
+                ..Default::default()
+            }),
+            static_assets: written
+                .static_assets
+                .unwrap_or_else(|| static_assets::StaticAssets {
+                    enable: false,
+                    ..Default::default()
+                }),
+            spa: written.spa.unwrap_or_else(|| spa::Spa {
+                enable: false,
+                ..Default::default()
+            }),
+            // The headers Rails sends.
+            secure_headers: written.secure_headers.unwrap_or_else(|| {
+                secure_headers::SecureHeader {
+                    preset: "rails".to_string(),
+                    ..Default::default()
+                }
+            }),
+            remote_ip: written
+                .remote_ip
+                .unwrap_or_else(|| remote_ip::RemoteIpMiddleware {
+                    enable: false,
+                    ..Default::default()
+                }),
+            fallback: written.fallback.unwrap_or_else(|| fallback::Fallback {
+                enable: *environment != Environment::Production,
+                ..Default::default()
+            }),
+            request_id: written
+                .request_id
+                .unwrap_or(request_id::RequestId { enable: true }),
+            method_override: written.method_override.unwrap_or_default(),
+            respond_to: written.respond_to.unwrap_or_default(),
+            // CSRF: on for an app that signs in with a cookie, as only a cookie is sent along by
+            // another site.
+            forgery_protection: written.forgery_protection.unwrap_or_else(|| {
+                let auth = config.auth.as_ref();
+                forgery_protection::ForgeryProtection {
+                    enable: auth.is_some_and(|auth| auth.session.is_some()),
+                    ..Default::default()
+                }
+            }),
+        }
+    }
 }
 
 #[cfg(test)]

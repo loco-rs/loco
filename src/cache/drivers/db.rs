@@ -162,11 +162,23 @@ impl Database {
         {
             return Ok(());
         }
-        // On PostgreSQL the second of two processes that create the table at the same moment
-        // gets a unique violation from the catalog. The table is there by then.
-        match self.create_table().await {
-            Err(loco_orm::Error::UniqueViolation(_)) => self.create_table().await?,
-            created => created?,
+        // On PostgreSQL the second of two processes that create the table, or then its index, at
+        // the same moment gets a unique violation from the catalog. The other one's is there by
+        // then, so each try gets further.
+        let mut tries = 0;
+        while let Err(err) = self.create_table().await {
+            tries += 1;
+            // `duplicate_table`, or `duplicate_object` for the table's row type.
+            let made_by_another = match &err {
+                loco_orm::Error::UniqueViolation(_) => true,
+                loco_orm::Error::Database(error) => {
+                    matches!(error.code.as_deref(), Some("42P07" | "42710"))
+                }
+                _ => false,
+            };
+            if tries == 5 || !made_by_another {
+                return Err(err.into());
+            }
         }
         if !own::in_block_on(&self.db) {
             self.ready.store(true, Ordering::Release);
@@ -982,6 +994,32 @@ mod tests {
     async fn sqlite_one_connection_pool_joins_the_block() {
         let (db, _tree) = sqlite_pool("pool_one", 1).await;
         one_connection_pool_joins_the_block(db).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn postgres_first_use_by_many_tasks_at_once() {
+        let (db, _guard) = postgres_pool(16).await;
+        for round in 0..40 {
+            raw::execute(&format!("DROP TABLE IF EXISTS {TABLE}"))
+                .run()
+                .on(&db)
+                .await
+                .unwrap();
+            let start = std::sync::Arc::new(tokio::sync::Barrier::new(16));
+            let tasks = (0..16).map(|n| {
+                let (db, start) = (db.clone(), start.clone());
+                tokio::spawn(async move {
+                    // One driver each, as in processes that start together.
+                    let cache = Database::new(db, 0, 0);
+                    start.wait().await;
+                    cache.insert(&format!("k{n}"), "v").await
+                })
+            });
+            for task in tasks.collect::<Vec<_>>() {
+                let stored = task.await.unwrap();
+                assert!(stored.is_ok(), "round {round}: {stored:?}");
+            }
+        }
     }
 
     #[tokio::test]

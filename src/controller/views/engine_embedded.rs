@@ -1,6 +1,6 @@
 use crate::{controller::views::ViewRenderer, Result};
 use serde::Serialize;
-use std::{collections::BTreeMap, sync::Arc};
+use std::{collections::BTreeMap, path::Path, sync::Arc};
 
 pub static DEFAULT_ASSET_FOLDER: &str = "assets";
 
@@ -24,6 +24,17 @@ pub(crate) fn embedded_templates_under(prefix: &str) -> Vec<(String, &'static st
         .into_iter()
         .filter(|(key, _)| key.starts_with(prefix))
         .collect()
+}
+
+/// The templates of pages. As in the engine that reads from disk, a mail's
+/// (`reset.html.tera`) are not among them: the mailer renders those.
+fn pages(mut templates: BTreeMap<String, &'static str>) -> BTreeMap<String, &'static str> {
+    templates.retain(|name, _| {
+        let extension = Path::new(name).extension();
+        extension
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm"))
+    });
+    templates
 }
 
 #[derive(Clone, Debug)]
@@ -123,8 +134,7 @@ impl TeraView {
     ///
     /// Returns an error if adding a template fails
     fn load_templates_into_tera(tera: &mut tera::Tera) -> Result<()> {
-        let templates_map = get_embedded_templates();
-        let templates: BTreeMap<_, _> = templates_map.into_iter().collect();
+        let templates = pages(get_embedded_templates());
         Self::log_template_info(&templates);
         Self::add_templates_to_tera(tera, templates)
     }
@@ -211,6 +221,20 @@ impl ViewRenderer for TeraView {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A mail's template can use what the page engine does not have.
+    #[test]
+    fn a_mail_template_is_not_a_page() {
+        let names = [
+            "home.html",
+            "old.htm",
+            "a_mailer/b.html.tera",
+            "a_mailer/b.text.tera",
+        ];
+        let templates = names.map(|name| (name.to_string(), "{{ x }}"));
+        let pages = pages(BTreeMap::from(templates));
+        assert_eq!(pages.keys().collect::<Vec<_>>(), ["home.html", "old.htm"]);
+    }
 
     #[test]
     fn a_clone_shares_the_templates() {

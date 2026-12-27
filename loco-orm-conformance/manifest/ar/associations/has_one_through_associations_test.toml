@@ -264,9 +264,9 @@ area = "associations"
 ruby = "test_uninitialized_has_one_through_should_return_nil_for_unsaved_record"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+status = "port"
+decision = "D5102"
+tags = ["was:na(R01)", "t1e:was:port", "was:compile-fail"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_assigning_association_correctly_assigns_target"

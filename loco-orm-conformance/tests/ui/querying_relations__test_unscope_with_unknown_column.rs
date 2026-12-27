@@ -19,4 +19,3 @@ async fn bad(db: &Db) -> Result<Vec<Comment>> {
 }
 
 fn main() {}
-// probe-expects: E0599

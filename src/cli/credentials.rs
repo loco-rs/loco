@@ -454,7 +454,7 @@ fn ignore_key(key: &Path) {
 /// `config show`: the merged configuration, secrets masked.
 pub fn config_show(config: &Config, env: &Environment) -> Result<Reply, CliError> {
     let masked = config
-        .masked_json()
+        .masked_in_force(env)
         .map_err(|e| CliError::new("config_error", e.to_string()))?;
     let text = serde_yaml::to_string(&masked).unwrap_or_default();
     Ok(Reply {

@@ -22,4 +22,3 @@ async fn malformed(db: &Db) -> Result<Option<Topic>> {
 }
 
 fn main() {}
-// probe-expects: E0599

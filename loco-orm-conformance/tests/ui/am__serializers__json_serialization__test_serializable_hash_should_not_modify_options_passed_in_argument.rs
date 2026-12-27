@@ -15,4 +15,3 @@ fn probe(options: &Serializable<'_, Contact, Contact>) {
 }
 
 fn main() {}
-// probe-expects: E0507

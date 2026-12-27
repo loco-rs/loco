@@ -14,4 +14,3 @@ fn read() -> Option<String> {
 }
 
 fn main() {}
-// probe-expects: E0599

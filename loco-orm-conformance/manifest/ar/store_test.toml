@@ -31,8 +31,9 @@ area = "attributes"
 ruby = "test_reading_store_attributes_with_indifferent_access"
 class = "StoreTest"
 kind = "test"
-status = "compile-fail"
-decision = "D254"
+status = "port"
+decision = "D5102"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "store__test_writing_store_attributes_does_not_update_unchanged_value"
@@ -295,8 +296,9 @@ area = "attributes"
 ruby = "test_preserve_store_attributes_data_in_HashWithIndifferentAccess_format_without_any_conversion"
 class = "StoreTest"
 kind = "test"
-status = "compile-fail"
-decision = "D254"
+status = "port"
+decision = "D5102"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "store__test_serialize_stored_nested_attributes"
@@ -325,8 +327,9 @@ area = "attributes"
 ruby = "test_convert_store_attributes_from_Hash_to_HashWithIndifferentAccess_saving_the_data_and_access_attributes_indifferently"
 class = "StoreTest"
 kind = "def"
-status = "compile-fail"
-decision = "D254"
+status = "port"
+decision = "D5102"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "store__test_convert_store_attributes_from_any_format_other_than_hash_or_hashwithindifferentaccess_losing_the_data"

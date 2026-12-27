@@ -8,4 +8,3 @@ async fn connect() {
 }
 
 fn main() {}
-// probe-expects: E0308

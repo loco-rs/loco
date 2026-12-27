@@ -6,4 +6,3 @@ use loco_orm_conformance::prelude::*;
 fn main() {
     let _ = Post::query().group(Post::title).regroup(Post::bar);
 }
-// probe-expects: E0599

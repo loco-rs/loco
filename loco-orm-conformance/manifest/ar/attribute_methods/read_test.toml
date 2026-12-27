@@ -11,8 +11,9 @@ area = "attributes"
 ruby = "test_define_attribute_methods"
 class = "ActiveRecord::AttributeMethods::ReadTest"
 kind = "def"
-status = "compile-fail"
-decision = "D254"
+status = "na(R11)"
+decision = "D5101"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "attribute_methods__read__test_attribute_methods_generated"
@@ -21,5 +22,6 @@ area = "attributes"
 ruby = "test_attribute_methods_generated?"
 class = "ActiveRecord::AttributeMethods::ReadTest"
 kind = "def"
-status = "compile-fail"
-decision = "D254"
+status = "na(R11)"
+decision = "D5101"
+tags = ["was:compile-fail"]

@@ -11,4 +11,3 @@ fn main() {
         c.text().liimit(true);
     });
 }
-// probe-expects: E0599
