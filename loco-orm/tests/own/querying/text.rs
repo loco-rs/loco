@@ -7,7 +7,7 @@ fn sql<S: Send + Sync>(query: &Query<Item, S>) -> String {
     query.to_sql(Dialect::Sqlite).unwrap()
 }
 
-/// `?` inside a quoted text or name is a character, not a value to bind.
+/// `?` inside a quoted text, a name or a comment is a character, not a value to bind.
 #[tokio::test]
 async fn a_question_mark_in_quotes_takes_no_value() {
     for db in shops("own_qt_marks").await {
@@ -16,9 +16,21 @@ async fn a_question_mark_in_quotes_takes_no_value() {
             "name <> 'say \"why?' AND name = ?",
             "\"items\".\"name\" <> 'a' AND name = ?",
             "name <> 'it''s?' AND name = ?",
+            "/* why? it's */ name = ?",
+            "name <> 'a' -- isn't it?\n AND name = ?",
         ] {
             let found = Item::filter(raw::condition(text).bind("Tea".to_owned())).pluck(Item::name);
             assert_eq!(found.on(&db).await.unwrap(), ["Tea"], "{text}");
+        }
+        if db.dialect() == Dialect::Postgres {
+            for text in [
+                "/* a? /* b? */ c? */ name = ?",
+                "name <> $$why?$$ AND name <> $a$ it's? $$ $a$ AND name = ?",
+                r"name <> E'it\'s? ' AND name = ?",
+            ] {
+                let found = Item::filter(raw::condition(text).bind("Tea".to_owned()));
+                assert_eq!(found.count().on(&db).await.unwrap(), 1, "{text}");
+            }
         }
         run(&db, "ALTER TABLE items ADD COLUMN \"it's?\" text").await;
         let odd =

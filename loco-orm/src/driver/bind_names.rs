@@ -5,6 +5,7 @@ use std::sync::{Arc, LazyLock, PoisonError, RwLock};
 
 use crate::error::fx::FxHashMap;
 use crate::error::{hidden_list, hides_values_of, hiding_is_on, Dialect, Error, MASK};
+use crate::render::lex::{self, Kind, Lexer};
 use crate::types::{Bind, Value};
 
 /// The column of a bind (`None` where the SQL does not say) and whether its values are hidden.
@@ -96,75 +97,24 @@ enum Tok {
     Other,
 }
 
-/// A quoted name starting at `i` (the quote is `chars[i]`): the identifier and where the scan goes on.
-fn quoted_ident(chars: &[char], i: usize) -> (Tok, usize) {
-    let quote = chars[i];
-    let mut j = i + 1;
-    let mut name = String::new();
-    while j < chars.len() && chars[j] != quote {
-        name.push(chars[j]);
-        j += 1;
-    }
-    (Tok::Ident(name.into()), j + 1)
-}
-
-/// A string literal starting at `i`: where the scan goes on after its closing quote.
-const fn skip_string(chars: &[char], i: usize) -> usize {
-    let mut j = i + 1;
-    while j < chars.len() && chars[j] != '\'' {
-        j += 1;
-    }
-    j + 1
-}
-
-/// A placeholder starting at `i` (`$1`, `?`, `?1`) and where the scan goes on after its digits.
-fn placeholder(chars: &[char], i: usize) -> (Tok, usize) {
-    let mut j = i + 1;
-    while chars.get(j).is_some_and(char::is_ascii_digit) {
-        j += 1;
-    }
-    let number = (j > i + 1)
-        .then(|| {
-            chars[i + 1..j].iter().try_fold(0_usize, |n, digit| {
-                n.checked_mul(10)?.checked_add(digit.to_digit(10)? as usize)
+fn tokenize(sql: &str) -> Vec<Tok> {
+    Lexer::of_either(sql)
+        .filter_map(|(kind, piece)| {
+            Some(match kind {
+                Kind::Comment => return None,
+                Kind::Name => Tok::Ident(lex::unquoted(piece).into()),
+                Kind::Word => Tok::Word(piece.to_ascii_uppercase()),
+                Kind::Bind(n) => Tok::Placeholder((piece.len() > 1).then_some(n)),
+                Kind::Text | Kind::Named => Tok::Other,
+                Kind::Other => match piece {
+                    "(" => Tok::Open,
+                    ")" => Tok::Close,
+                    "," => Tok::Comma,
+                    _ => Tok::Other,
+                },
             })
         })
-        .flatten();
-    (Tok::Placeholder(number), j)
-}
-
-/// A word starting at `i`, upper-cased, and where the scan goes on.
-fn word(chars: &[char], i: usize) -> (Tok, usize) {
-    let mut j = i;
-    let mut w = String::new();
-    while j < chars.len() && (chars[j].is_alphanumeric() || chars[j] == '_') {
-        w.push(chars[j]);
-        j += 1;
-    }
-    (Tok::Word(w.to_ascii_uppercase()), j)
-}
-
-fn tokenize(sql: &str) -> Vec<Tok> {
-    let chars: Vec<char> = sql.chars().collect();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        let (tok, next) = match c {
-            '"' | '`' => quoted_ident(&chars, i),
-            '\'' => (Tok::Other, skip_string(&chars, i)),
-            '?' => placeholder(&chars, i),
-            '$' if chars.get(i + 1).is_some_and(char::is_ascii_digit) => placeholder(&chars, i),
-            '(' => (Tok::Open, i + 1),
-            ')' => (Tok::Close, i + 1),
-            ',' => (Tok::Comma, i + 1),
-            c if c.is_alphanumeric() || c == '_' => word(&chars, i),
-            _ => (Tok::Other, i + 1),
-        };
-        out.push(tok);
-        i = next;
-    }
-    out
+        .collect()
 }
 
 /// The column each bind belongs to, in bind order: `"col" = ?`, `"col" IN (?, ?)`,
@@ -469,6 +419,20 @@ mod tests {
             ["auth_token", "age"]
         );
         assert_eq!(names("select cast(? as text)"), [""]);
+    }
+
+    #[test]
+    fn a_comment_or_a_string_holds_no_bind_and_no_name() {
+        for sql in [
+            r#"/* a? "b" it's $1 */ SELECT 1 WHERE "title" = ? AND "password" = ?"#,
+            "SELECT 1 WHERE \"title\" = ? -- isn't it?\n AND \"password\" = ?",
+            r#"SELECT 1 WHERE "title" = ? AND "a" <> 'it''s?' AND "password" = ? /* c? */"#,
+            r#"/* $2 /* $1 */ it's */ SELECT 1 WHERE "title" = $1 AND "password" = $2"#,
+            r#"SELECT 1 WHERE "title" = $1 AND $$ it's $2 $$ <> "a" AND "password" = $2"#,
+            r#"SELECT 1 WHERE "title" = $1 AND E'\' $2' <> "a" AND "password" = $2"#,
+        ] {
+            assert_eq!(names(sql), ["title", "password"], "{sql}");
+        }
     }
 
     #[test]

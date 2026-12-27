@@ -29,6 +29,8 @@ pub struct Lexer<'a> {
     sqlite: bool,
     /// The highest number a bind has so far: a bare `?` takes the next one.
     binds: usize,
+    /// Only `?` is a bind, on both databases: the text of a raw fragment.
+    marks: bool,
 }
 
 const fn starts_word(b: u8) -> bool {
@@ -46,7 +48,34 @@ impl<'a> Lexer<'a> {
             at: 0,
             sqlite: matches!(dialect, Dialect::Sqlite),
             binds: 0,
+            marks: false,
         }
+    }
+
+    /// The pieces of a raw fragment, where each `?` is a bind and nothing else is.
+    pub const fn fragment(sql: &'a str, dialect: Dialect) -> Self {
+        let mut lexer = Self::new(sql, dialect);
+        lexer.marks = true;
+        lexer
+    }
+
+    /// The pieces of a statement whose database is not known: a `$1` is PostgreSQL's.
+    pub fn of_either(sql: &'a str) -> Self {
+        let numbered = sql.contains('$')
+            && Self::new(sql, Dialect::Postgres).any(|(kind, _)| matches!(kind, Kind::Bind(_)));
+        Self::new(
+            sql,
+            if numbered {
+                Dialect::Postgres
+            } else {
+                Dialect::Sqlite
+            },
+        )
+    }
+
+    /// What has not been read yet.
+    pub fn rest(&self) -> &'a str {
+        &self.sql[self.at..]
     }
 
     fn byte(&self, at: usize) -> Option<u8> {
@@ -141,6 +170,9 @@ impl<'a> Lexer<'a> {
 
     /// The bind at `at`, a `?` or a `$`, that has digits after it.
     fn numbered(&mut self, at: usize) -> Option<(Kind, usize)> {
+        if self.marks {
+            return None;
+        }
         let end = self.run(at + 1, |b| b.is_ascii_digit());
         let digits = self.sql.get(at + 1..end).filter(|d| !d.is_empty())?;
         // One too large to be a number is past every bind.
@@ -190,11 +222,12 @@ impl<'a> Lexer<'a> {
             b'"' => (Kind::Name, self.quoted(at + 1, b, false)),
             b'`' if self.sqlite => (Kind::Name, self.quoted(at + 1, b, false)),
             b'[' if self.sqlite => (Kind::Name, self.past(at + 1, "]")),
-            b'?' if self.sqlite => self.numbered(at).unwrap_or_else(|| {
+            b'?' if self.sqlite || self.marks => self.numbered(at).unwrap_or_else(|| {
                 self.binds = self.binds.saturating_add(1);
                 (Kind::Bind(self.binds), at + 1)
             }),
             b'$' if !self.sqlite => self.dollar(at),
+            b'$' | b':' | b'@' | b'#' if self.marks => (Kind::Other, at + 1),
             // The driver takes the number of a `$1` too.
             b'$' => self.numbered(at).unwrap_or_else(|| self.named(at)),
             b':' | b'@' | b'#' if self.sqlite => self.named(at),
@@ -226,6 +259,46 @@ impl<'a> Iterator for Lexer<'a> {
         }
         Some((kind, &self.sql[at..self.at]))
     }
+}
+
+/// `sql` without the comments, blanks and `(` it starts with.
+pub fn after_comments(sql: &str, dialect: Dialect) -> &str {
+    let mut lexer = Lexer::new(sql, dialect);
+    let mut rest = sql;
+    while let Some((kind, piece)) = lexer.next() {
+        let skipped = kind == Kind::Comment
+            || piece == "("
+            || piece.bytes().all(|b| b.is_ascii_whitespace() || b == 0x0b);
+        if !skipped {
+            break;
+        }
+        rest = lexer.rest();
+    }
+    rest
+}
+
+/// The name in a quoted `piece`: `"a""b"` is `a"b`.
+pub fn unquoted(piece: &str) -> String {
+    let Some(quote) = piece.chars().next() else {
+        return String::new();
+    };
+    let close = if quote == '[' { ']' } else { quote };
+    let name = &piece[1..];
+    let name = name.strip_suffix(close).unwrap_or(name);
+    if quote == '[' {
+        return name.to_owned();
+    }
+    let one = quote.to_string();
+    name.replace(&one.repeat(2), &one)
+}
+
+/// Add a `literal` where the text in `out` ends: `5 -?` with -2 is not `5 --2`.
+pub fn push_literal(out: &mut String, literal: &str) {
+    let operator = |b: u8| b"+-*/<>=~!@#%^&|`?".contains(&b);
+    if literal.starts_with('-') && out.bytes().next_back().is_some_and(operator) {
+        out.push(' ');
+    }
+    out.push_str(literal);
 }
 
 /// Add a `value` to the finished text in `out`, apart from what stands before it: `5 -$1` with -2 is not

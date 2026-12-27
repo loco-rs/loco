@@ -169,3 +169,126 @@ async fn a_value_does_not_join_what_stands_beside_it() {
         assert_eq!(found, [(7,)]);
     }
 }
+
+/// Pieces of SQL that end, open or name something.
+const PIECES: [&str; 26] = [
+    "'", "''", "\"", "\\", "*/", "/*", "--", "\n", "\r", "$1", "$2", "$$", "$a$", "?", "?1", ":a",
+    ";", "%", "_", "!", "E'", "U&'", " OR 1=1 ", ")", "é", "a",
+];
+
+struct Texts(u64);
+
+impl Texts {
+    fn below(&mut self, n: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        usize::try_from(self.0 % n as u64).unwrap()
+    }
+    fn text(&mut self) -> String {
+        let pieces = 1 + self.below(6);
+        (0..pieces)
+            .map(|_| PIECES[self.below(PIECES.len())])
+            .collect()
+    }
+}
+
+/// Any text, in any place of a statement that takes a value, beside any comment, is that value.
+#[tokio::test]
+async fn any_text_in_any_place_is_a_value() {
+    const TAG: TagName = TagName::new("request_id");
+    for (nth, db) in sessions("own_qu_any").await.into_iter().enumerate() {
+        let mut texts = Texts(0x9e37_79b9_7f4a_7c15);
+        for round in 0..150 {
+            let (text, other, note, hint) =
+                (texts.text(), texts.text(), texts.text(), texts.text());
+            let what =
+                format!("database {nth}, round {round}: {text:?} {other:?} {note:?} {hint:?}");
+            db.set_query_logs(
+                QueryLogs::new()
+                    .prepend(round % 2 == 0)
+                    .tag(Tag::fixed(TAG, texts.text())),
+            );
+            run(&db, "DELETE FROM own_unprepared").await;
+            for (id, title) in [(1, &text), (2, &other), (3, &"plain".to_owned())] {
+                let new = Entry::new()
+                    .set(Entry::id, Id::new(id))
+                    .set(Entry::title, title.as_str());
+                new.set(Entry::rank, -id)
+                    .create()
+                    .on(&db)
+                    .await
+                    .expect(&what);
+            }
+            let rows = [text.as_str(), other.as_str(), "plain"];
+            let fold = |s: &str| s.to_ascii_lowercase();
+            let raw_text = "/* ? it's */ title = ? -- isn't it?\n AND rank <> 5 -?";
+            let raw_text = raw::condition(raw_text).bind(text.clone()).bind(-9_i64);
+            let is = |row: &str| row == text;
+            let conditions: Vec<(&str, Query<Entry>, Box<dyn Fn(&str) -> bool + '_>)> = vec![
+                ("eq", Entry::filter(Entry::title.eq(&text)), Box::new(is)),
+                (
+                    "ne",
+                    Entry::filter(Entry::title.ne(&text)),
+                    Box::new(|row| row != text),
+                ),
+                (
+                    "in",
+                    Entry::filter(Entry::title.in_list([text.clone(), "plain".to_owned()])),
+                    Box::new(|row| row == text || row == "plain"),
+                ),
+                (
+                    "contains",
+                    Entry::filter(Entry::title.contains(&text)),
+                    Box::new(|row| row.contains(&text)),
+                ),
+                (
+                    "starts",
+                    Entry::filter(Entry::title.starts_with(&text)),
+                    Box::new(|row| row.starts_with(&text)),
+                ),
+                (
+                    "ends",
+                    Entry::filter(Entry::title.ends_with(&text)),
+                    Box::new(|row| row.ends_with(&text)),
+                ),
+                (
+                    "ilike",
+                    Entry::filter(Entry::title.ilike(loco_orm::LikePattern::literal(&text, '!'))),
+                    Box::new(|row| fold(row) == fold(&text)),
+                ),
+                ("raw", Entry::filter(raw_text), Box::new(is)),
+            ];
+            let (note, hint): (&'static str, &'static str) = (note.leak(), hint.leak());
+            for (name, query, matches) in conditions {
+                let want: Vec<i64> = (1..)
+                    .zip(rows)
+                    .filter(|(_, r)| matches(r))
+                    .map(|(id, _)| id)
+                    .collect();
+                let query = query
+                    .annotate(note)
+                    .optimizer_hints(hint)
+                    .order(Entry::id.asc());
+                let found = query.limit(9).pluck(Entry::rank).on(&db).await;
+                let found: Vec<i64> = found.expect(&what).into_iter().map(|rank| -rank).collect();
+                assert_eq!(found, want, "{name}, {what}");
+            }
+            let one = Entry::filter(Entry::id.eq(Id::new(3))).annotate(note);
+            let set = one
+                .change()
+                .set(Entry::title, text.as_str())
+                .update_all()
+                .on(&db)
+                .await;
+            assert_eq!(set.expect(&what), 1, "{what}");
+            let gone = Entry::filter(Entry::title.eq(&text))
+                .annotate(note)
+                .delete_all()
+                .on(&db)
+                .await;
+            let left = usize::from(other != text);
+            assert_eq!(gone.expect(&what), 3 - left as u64, "{what}");
+        }
+    }
+}

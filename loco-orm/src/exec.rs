@@ -5103,20 +5103,6 @@ fn savepoint_sql(name: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
-/// Drop the comments and blanks a statement starts with (`-- note`, `/* hint */`).
-fn without_leading_comments(mut sql: &str) -> &str {
-    loop {
-        sql = sql.trim_start();
-        if let Some(rest) = sql.strip_prefix("--") {
-            sql = rest.split_once('\n').map_or("", |(_, tail)| tail);
-        } else if let Some(rest) = sql.strip_prefix("/*") {
-            sql = rest.split_once("*/").map_or("", |(_, tail)| tail);
-        } else {
-            return sql;
-        }
-    }
-}
-
 /// Whether a statement writes: `INSERT`, `UPDATE`, `DELETE`, `REPLACE`, `MERGE`, also behind
 /// leading comments and as the body of a `WITH ..` (CTE) statement. A restartable parent may
 /// have run reads only, and a handle with a default isolation level wraps writes in a
@@ -5135,14 +5121,19 @@ pub(crate) fn writes(sql: &str) -> bool {
             .iter()
             .any(|k| word.eq_ignore_ascii_case(k))
     };
-    let mut words = without_leading_comments(sql)
-        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-        .filter(|w| !w.is_empty());
-    match words.next() {
-        Some(first) if first.eq_ignore_ascii_case("WITH") => words.any(is_write),
-        Some(first) => is_write(first),
-        None => false,
-    }
+    // The databases do not agree where a comment in a comment ends.
+    [Dialect::Postgres, Dialect::Sqlite]
+        .into_iter()
+        .any(|dialect| {
+            let mut words = crate::render::lex::after_comments(sql, dialect)
+                .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .filter(|w| !w.is_empty());
+            match words.next() {
+                Some(first) if first.eq_ignore_ascii_case("WITH") => words.any(is_write),
+                Some(first) => is_write(first),
+                None => false,
+            }
+        })
 }
 
 #[cfg(test)]

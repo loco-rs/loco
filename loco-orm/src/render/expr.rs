@@ -1956,7 +1956,7 @@ pub fn sanitize_fragment(text: &str, binds: &[Bind], dialect: Dialect) -> Result
     }
 }
 
-/// Write a raw fragment: each `?` outside a quoted string takes the next bind.
+/// Write a raw fragment: each `?` outside a string, a quoted name or a comment takes the next bind.
 fn fragment<S: Sink>(text: &str, binds: &[Bind], out: &mut S) -> R {
     fragment_with(text, binds, out, true)
 }
@@ -1968,35 +1968,32 @@ pub fn fragment_bare<S: Sink>(text: &str, binds: &[Bind], out: &mut S) -> R {
 
 fn fragment_with<S: Sink>(text: &str, binds: &[Bind], out: &mut S, wrap: bool) -> R {
     let mut next = binds.iter();
-    let mut quote: Option<char> = None;
-    let mut chunk = String::from(if wrap { "(" } else { "" });
-    for c in text.chars() {
-        match (quote, c) {
-            (None, '\'' | '"') => {
-                quote = Some(c);
-                chunk.push(c);
-            }
-            (Some(q), c) if c == q => {
-                quote = None;
-                chunk.push(c);
-            }
-            (None, '?') => {
-                out.push(&chunk);
-                chunk.clear();
-                let bind = next
-                    .next()
-                    .ok_or_else(|| Error::Configuration(format!("too few binds for `{text}`")))?;
-                out.bind(bind)?;
-            }
-            _ => chunk.push(c),
+    if wrap {
+        out.push_char('(');
+    }
+    let mut lexer = super::lex::Lexer::fragment(text, S::DIALECT);
+    // Where what is not written yet starts.
+    let mut from = 0;
+    loop {
+        let at = text.len() - lexer.rest().len();
+        let Some((kind, piece)) = lexer.next() else {
+            break;
+        };
+        if matches!(kind, super::lex::Kind::Bind(_)) {
+            out.push(&text[from..at]);
+            from = at + piece.len();
+            let bind = next
+                .next()
+                .ok_or_else(|| Error::Configuration(format!("too few binds for `{text}`")))?;
+            out.bind(bind)?;
         }
     }
     if next.next().is_some() {
         return Err(Error::Configuration(format!("too many binds for `{text}`")));
     }
+    out.push(&text[from..]);
     if wrap {
-        chunk.push(')');
+        out.push_char(')');
     }
-    out.push(&chunk);
     Ok(())
 }

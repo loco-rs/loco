@@ -294,18 +294,8 @@ impl<E: Executor> Primary for AsPrimary<'_, E> {}
 
 /// The first word of a statement after whitespace, `(`, `-- ..` and `/* .. */` comments
 /// (Rails' `build_read_query_regexp`). Linear: a long run of leading comments costs one pass.
-fn leading_keyword(sql: &str) -> &str {
-    let mut rest = sql;
-    loop {
-        rest = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '(');
-        if let Some(after) = rest.strip_prefix("--") {
-            rest = after.split_once('\n').map_or("", |(_, tail)| tail);
-        } else if let Some(after) = rest.strip_prefix("/*") {
-            rest = after.split_once("*/").map_or("", |(_, tail)| tail);
-        } else {
-            break;
-        }
-    }
+fn leading_keyword(sql: &str, dialect: Dialect) -> &str {
+    let rest = crate::render::lex::after_comments(sql, dialect);
     let end = rest
         .find(|c: char| !c.is_ascii_alphabetic())
         .unwrap_or(rest.len());
@@ -316,7 +306,7 @@ fn leading_keyword(sql: &str) -> &str {
 /// or a `BEGIN`.
 #[cfg(feature = "sqlite")]
 pub fn counts_changes(sql: &str) -> bool {
-    let word = leading_keyword(sql);
+    let word = leading_keyword(sql, Dialect::Sqlite);
     ["insert", "update", "delete", "replace", "with"]
         .iter()
         .any(|change| word.eq_ignore_ascii_case(change))
@@ -343,8 +333,13 @@ pub fn is_read_statement(sql: &str) -> bool {
         "fetch",
         "move",
     ];
-    let word = leading_keyword(sql);
-    READS.iter().any(|read| word.eq_ignore_ascii_case(read))
+    // The databases do not agree where a comment in a comment ends: it reads for both.
+    [Dialect::Postgres, Dialect::Sqlite]
+        .into_iter()
+        .all(|dialect| {
+            let word = leading_keyword(sql, dialect);
+            READS.iter().any(|read| word.eq_ignore_ascii_case(read))
+        })
 }
 
 /// `ActiveRecord::Base.while_preventing_writes { .. }` as a value: every statement that
