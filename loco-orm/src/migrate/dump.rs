@@ -411,6 +411,7 @@ impl Db {
         else {
             let mut dump = dump_on(Erased::new(self), options, &own, None).await?;
             dump.settle_keys();
+            dump.settle_spelling();
             dump.name_unlogged();
             return Ok(dump);
         };
@@ -479,6 +480,7 @@ impl Db {
             dump.not_dumped = self.schema().not_dumped(&names, &[]).await?;
         }
         dump.settle_keys();
+        dump.settle_spelling();
         dump.name_unlogged();
         dump.tables.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(dump)
@@ -1940,6 +1942,39 @@ impl SchemaDump {
                 .filter(|name| self.unlogged.contains(name))
                 .map(|name| format!("UNLOGGED of table {name}")),
         );
+    }
+
+    /// Write a list of `varchar` values in one way, whether this database ran the migrations or loaded a dump.
+    fn settle_spelling(&mut self) {
+        if self.dialect != Dialect::Postgres {
+            return;
+        }
+        let settle = |sql: &mut String| {
+            if let Some(settled) = super::spelling::settled(sql) {
+                *sql = settled;
+            }
+        };
+        for table in &mut self.tables {
+            let columns = table.columns.iter_mut();
+            columns
+                .filter_map(|c| c.generated.as_mut())
+                .for_each(settle);
+            table
+                .checks
+                .iter_mut()
+                .for_each(|c| settle(&mut c.expression));
+            for index in &mut table.indexes {
+                let text = index.expressions.iter_mut();
+                text.chain(&mut index.where_clause).for_each(settle);
+            }
+            for exclusion in &mut table.exclusions {
+                settle(&mut exclusion.expression);
+                exclusion.where_clause.iter_mut().for_each(settle);
+            }
+        }
+        self.views.iter_mut().for_each(|v| settle(&mut v.sql));
+        let domains = self.objects.iter_mut().filter(|o| o.kind == "domain");
+        domains.for_each(|o| settle(&mut o.sql));
     }
 
     /// Key the objects by name, not by the number this database gave them, and keep only the

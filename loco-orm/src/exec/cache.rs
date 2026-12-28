@@ -424,7 +424,7 @@ impl<'a, E: Executor> Cached<'a, E> {
     {
         let turned_on = !self.enabled;
         let view = self.view(true, true);
-        let out = crate::exec::scoped(&view, f(&view)).await;
+        let out = crate::exec::scoped(&view, async { f(&view).await }).await;
         if turned_on {
             self.state.clear();
         }
@@ -439,7 +439,7 @@ impl<'a, E: Executor> Cached<'a, E> {
         F: AsyncFnOnce(&Cached<'_, E::__At<'_>>) -> T,
     {
         let view = self.view(false, true);
-        crate::exec::scoped(&view, f(&view)).await
+        crate::exec::scoped(&view, async { f(&view).await }).await
     }
 
     /// [`uncached`](Self::uncached) whose writes leave the cache alone (Rails'
@@ -450,7 +450,7 @@ impl<'a, E: Executor> Cached<'a, E> {
         F: AsyncFnOnce(&Cached<'_, E::__At<'_>>) -> T,
     {
         let view = self.view(false, false);
-        crate::exec::scoped(&view, f(&view)).await
+        crate::exec::scoped(&view, async { f(&view).await }).await
     }
 
     /// A write is about to go out.
@@ -743,7 +743,7 @@ macro_rules! cached_transact {
             .inner
             .transaction(async |tx| {
                 let view = Cached { inner: By::Ref(tx), state, enabled, dirties };
-                crate::exec::scoped(&view, $f(&view)).await
+                crate::exec::scoped(&view, async { $f(&view).await }).await
             })
             .await;
         if out.is_err() {

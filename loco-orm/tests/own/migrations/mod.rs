@@ -17,6 +17,7 @@ mod arrays;
 mod builders;
 mod cached;
 mod calls;
+mod checked;
 mod compat;
 mod conditional;
 mod data;
@@ -37,6 +38,7 @@ mod small;
 mod spelling;
 mod stopped;
 mod tasks;
+mod together;
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Applied;

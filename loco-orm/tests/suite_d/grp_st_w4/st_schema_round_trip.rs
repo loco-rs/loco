@@ -501,17 +501,12 @@ async fn dump(db: &Db) -> String {
     dump.render()
 }
 
-/// PostgreSQL rewrites `status IN ('draft', 'published')` of a varchar once more when it reads its
-/// own text back: it casts each value, not the array. The meaning is the same.
+/// PostgreSQL keeps `status IN ('draft', 'published')` of a varchar as an array that it casts; the dump casts each value,
+/// which reads back as it is written. The meaning is the same.
 fn casts_each(text: &str) -> String {
-    // The catalog lines have the plain text, the dump the pretty one.
     text.replace(
         "(ARRAY['draft'::character varying, 'published'::character varying])::text[]",
-        "ARRAY[('draft'::character varying)::text, ('published'::character varying)::text]",
-    )
-    .replace(
-        "ARRAY['draft'::character varying, 'published'::character varying]::text[]",
-        "ARRAY['draft'::character varying::text, 'published'::character varying::text]",
+        "ARRAY['draft'::text, 'published'::text]",
     )
 }
 
@@ -553,11 +548,7 @@ async fn round_trip(from: Db, to: Db, schema: fn(&mut Schema), file: &str, commi
         missing.is_empty() && added.is_empty(),
         "not loaded: {missing:#?}\nloaded instead: {added:#?}"
     );
-    assert_eq!(
-        casts_each(&dump(&to).await),
-        casts_each(&text),
-        "the loaded database dumps the same"
-    );
+    assert_eq!(dump(&to).await, text, "the loaded database dumps the same");
 
     // What a catalog shows only as text: the constraints hold.
     for db in [&from, &to] {

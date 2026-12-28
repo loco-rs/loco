@@ -13,6 +13,7 @@
 #[path = "../support.rs"]
 mod support;
 
+mod array_values;
 mod based;
 mod binds;
 mod blank;
@@ -37,6 +38,7 @@ mod joined;
 mod keyed;
 mod leaving;
 mod listed;
+mod literal_values;
 mod long;
 mod masked;
 mod morphs;
@@ -45,6 +47,7 @@ mod owned;
 mod pg_json;
 mod quoted;
 mod ranges;
+mod refused_values;
 mod removed;
 mod repeated;
 mod retry;

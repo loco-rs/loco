@@ -402,3 +402,75 @@ async fn a_ledger_with_other_columns_is_named() {
         assert!(text.to_string().contains("has the columns id"), "{text}");
     }
 }
+
+/// Two migrators may share one of their tables; every pair of names is known, each once.
+#[tokio::test]
+async fn migrators_that_share_a_table_are_both_known() {
+    let pairs: [(_, _, fn(&mut Schema)); 6] = [
+        ("ledger", "facts", |s| {
+            s.execute("CREATE TABLE t1 (id integer)")
+        }),
+        ("ledger", "more_facts", |s| {
+            s.execute("CREATE TABLE t2 (id integer)")
+        }),
+        ("other_ledger", "facts", |s| {
+            s.execute("CREATE TABLE t3 (id integer)")
+        }),
+        ("ledger", "facts", |s| {
+            s.execute("CREATE TABLE t4 (id integer)")
+        }),
+        // One of the two default names.
+        ("schema_migrations", "default_facts", |s| {
+            s.execute("CREATE TABLE t5 (id integer)")
+        }),
+        ("default_ledger", "ar_internal_metadata", |s| {
+            s.execute("CREATE TABLE t6 (id integer)")
+        }),
+    ];
+    for db in dbs("own_mg_ledger_shared").await {
+        for (n, (ledger, metadata, make)) in (1_i64..).zip(pairs) {
+            let one = Migrations::new().add(n, "one", F(make));
+            Migrator::new(&db, one)
+                .ledger_table(ledger)
+                .internal_metadata(InternalMetadata::new().table(metadata))
+                .environment("test")
+                .up()
+                .await
+                .unwrap();
+        }
+        for table in ["t1", "t2", "t3", "t4", "t5", "t6"] {
+            run(&db, &format!("INSERT INTO {table} VALUES (1)")).await;
+        }
+        let mut emptied = DatabaseTasks::truncate_all(&db).await.unwrap();
+        emptied.sort();
+        assert_eq!(emptied, ["t1", "t2", "t3", "t4", "t5", "t6"]);
+        let all = [
+            "facts",
+            "more_facts",
+            "default_facts",
+            "ar_internal_metadata",
+        ];
+        for metadata in all {
+            let kept = environment(&db, metadata).await;
+            assert_eq!(kept.as_deref(), Some("test"), "{metadata}");
+        }
+        // The environment in each is asked.
+        let tasks = DatabaseTasks::new("db");
+        for metadata in all {
+            let store = async |value| {
+                let set =
+                    format!("UPDATE {metadata} SET value = '{value}' WHERE key = 'environment'");
+                run(&db, &set).await;
+            };
+            let asked = tasks.check_protected_environments(&db, "test").await;
+            assert!(asked.is_ok(), "{metadata}: {asked:?}");
+            store("production").await;
+            let refused = tasks.check_protected_environments(&db, "test").await;
+            assert!(
+                matches!(refused, Err(Error::ProtectedEnvironment { .. })),
+                "{metadata}: {refused:?}"
+            );
+            store("test").await;
+        }
+    }
+}

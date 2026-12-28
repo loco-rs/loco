@@ -633,10 +633,10 @@ fn prec_table_matches_written_parenthesisation() {
 #[test]
 fn needs_parens_pins_the_written_rules() {
     use Prec::*;
-    // Atoms never; Custom and Unary always.
+    // Atoms never; Custom always.
     assert!(!needs_parens(Atom, Op::Add, Side::Left));
     assert!(needs_parens(Custom, Op::Add, Side::Left));
-    assert!(needs_parens(Unary, Op::And, Side::Right));
+    assert!(needs_parens(Custom, Op::And, Side::Right));
     // Arithmetic under a comparison or a logical: dropped; under bit ops: kept.
     assert!(!needs_parens(Binary(Op::Add), Op::Eq, Side::Left));
     assert!(needs_parens(Binary(Op::Add), Op::BitAnd, Side::Left));
@@ -1024,5 +1024,88 @@ fn raw_sql_is_a_function_argument_as_written() {
         assert_eq!(where_of(d, call).unwrap(), "omg(*, a + b)");
         let sum = Node::Func(Func::Lower, vec![raw("a || b")]);
         assert_eq!(where_of(d, sum).unwrap(), "LOWER(a || b)");
+    }
+}
+
+/// A list of composite keys is row by row up to `LONG_ROW_LIST`, and `VALUES` past it; a list of
+/// single values never is.
+#[test]
+fn a_long_list_of_rows_is_written_as_values() {
+    let list = |rows: usize, row: &dyn Fn(i64) -> Node, inner: Node, negated| Node::In {
+        expr: Box::new(inner),
+        list: (0..rows as i64).map(row).collect(),
+        negated,
+    };
+    let int = |n| Node::Bind(Bind::I64(n));
+    let pair = |n| Node::Row(vec![int(n), int(-n)]);
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        for negated in [false, true] {
+            let op = if negated { "NOT IN" } else { "IN" };
+            for (rows, values) in [
+                (1, ""),
+                (2, ""),
+                (LONG_ROW_LIST, ""),
+                (LONG_ROW_LIST + 1, "VALUES "),
+            ] {
+                let both = Node::Row(vec![col("a"), col("b")]);
+                let got = where_of(d, list(rows, &pair, both, negated)).unwrap();
+                let start = format!(r#"("t"."a", "t"."b") {op} ({values}(@, @)"#);
+                assert!(got.starts_with(&start), "{rows}: {}", &got[..60]);
+                assert_eq!(got.matches("VALUES").count(), values.len() / 7, "{rows}");
+                assert_eq!(got.matches("), (").count(), rows - 1);
+
+                let got = where_of(d, list(rows, &int, col("a"), negated)).unwrap();
+                assert!(got.starts_with(&format!(r#""t"."a" {op} ("#)), "{rows}");
+                assert!(!got.contains("VALUES"), "{rows}");
+            }
+        }
+    }
+}
+
+/// `NOT a = b` reads as `NOT (a = b)`: a `NOT` that is an operand is wrapped, on every side.
+#[test]
+fn a_not_inside_another_expression_is_wrapped() {
+    let b = |n: Node| Box::new(n);
+    let not = || Node::Not(b(col("a")));
+    let binary = |l, op, r| Node::Binary(b(l), op, b(r));
+    for (node, want) in [
+        (not(), r#"NOT "t"."a""#),
+        (Node::Not(b(not())), r#"NOT (NOT "t"."a")"#),
+        (
+            binary(not(), BinOp::Eq, col("b")),
+            r#"(NOT "t"."a") = "t"."b""#,
+        ),
+        (
+            binary(col("b"), BinOp::Eq, not()),
+            r#""t"."b" = (NOT "t"."a")"#,
+        ),
+        (
+            binary(not(), BinOp::And, not()),
+            r#"(NOT "t"."a") AND (NOT "t"."a")"#,
+        ),
+        (
+            binary(not(), BinOp::Or, col("b")),
+            r#"(NOT "t"."a") OR "t"."b""#,
+        ),
+        (Node::IsNull(b(not())), r#"(NOT "t"."a") IS NULL"#),
+        (Node::IsNotNull(b(not())), r#"(NOT "t"."a") IS NOT NULL"#),
+        (
+            Node::In {
+                expr: b(not()),
+                list: vec![col("b")],
+                negated: true,
+            },
+            r#"(NOT "t"."a") NOT IN ("t"."b")"#,
+        ),
+        (
+            Node::Not(b(binary(col("a"), BinOp::And, col("b")))),
+            r#"NOT ("t"."a" AND "t"."b")"#,
+        ),
+        (
+            Node::Not(b(binary(col("a"), BinOp::Eq, col("b")))),
+            r#"NOT "t"."a" = "t"."b""#,
+        ),
+    ] {
+        pinned(node, want, want);
     }
 }

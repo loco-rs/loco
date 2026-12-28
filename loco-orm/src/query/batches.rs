@@ -679,7 +679,7 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
         let mut batches = 0;
         while let Some(batch) = walk.next(db).await? {
             batches += 1;
-            crate::exec::in_caller(each(batch)).await?;
+            crate::exec::in_caller(|| each(batch)).await?;
         }
         Ok(batches)
     }
@@ -729,7 +729,7 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
         let mut n = 0;
         while let Some(batch) = walk.next(db).await? {
             for row in batch.rows.unwrap_or_default() {
-                crate::exec::in_caller(each(row)).await?;
+                crate::exec::in_caller(|| each(row)).await?;
                 n += 1;
             }
         }

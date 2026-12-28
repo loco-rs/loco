@@ -5,9 +5,10 @@
 use std::cell::RefCell;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Arc;
 use std::task::{ready, Context, Poll};
 
-use super::TaskScope;
+use super::{DynExec, TaskScope};
 
 thread_local! {
     static HERE: RefCell<Option<TaskScope>> = const { RefCell::new(None) };
@@ -24,7 +25,21 @@ impl Scopes {
     /// `future` polled, and dropped, in `scope`.
     pub(super) const fn scope<F: Future>(&self, scope: TaskScope, future: F) -> Scoped<F> {
         Scoped {
-            scope: Some(scope),
+            scope: Entry::Made(Some(scope)),
+            future: Some(future),
+        }
+    }
+
+    /// `future` in the scope `make` gives for `exec`, asked when the future is first polled: the scope around it is
+    /// the one it is awaited in, which need not be the one it is built in.
+    pub(super) const fn enter<F: Future>(
+        &self,
+        exec: Option<Arc<dyn DynExec>>,
+        make: fn(Option<Arc<dyn DynExec>>) -> TaskScope,
+        future: F,
+    ) -> Scoped<F> {
+        Scoped {
+            scope: Entry::New(exec, make),
             future: Some(future),
         }
     }
@@ -64,11 +79,35 @@ fn swap(slot: &mut Option<TaskScope>) {
     let _ = HERE.try_with(|here| std::mem::swap(&mut *here.borrow_mut(), slot));
 }
 
+/// The scope of a [`Scoped`].
+enum Entry {
+    /// Not entered yet.
+    New(
+        Option<Arc<dyn DynExec>>,
+        fn(Option<Arc<dyn DynExec>>) -> TaskScope,
+    ),
+    Made(Option<TaskScope>),
+}
+
+impl Entry {
+    /// Entered until the answer is dropped.
+    #[inline]
+    fn inside(&mut self) -> Inside<'_> {
+        if let Self::New(exec, make) = self {
+            *self = Self::Made(Some(make(exec.take())));
+        }
+        match self {
+            Self::Made(scope) => Inside::of(scope),
+            Self::New(..) => finished(),
+        }
+    }
+}
+
 pin_project_lite::pin_project! {
     /// A future in the scope it was given ([`Scopes::scope`]).
     #[doc(hidden)]
     pub struct Scoped<F> {
-        scope: Option<TaskScope>,
+        scope: Entry,
         #[pin]
         future: Option<F>,
     }
@@ -77,7 +116,7 @@ pin_project_lite::pin_project! {
         fn drop(this: Pin<&mut Self>) {
             let mut this = this.project();
             if this.future.is_some() {
-                let _inside = Inside::of(this.scope);
+                let _inside = this.scope.inside();
                 this.future.set(None);
             }
         }
@@ -92,7 +131,7 @@ impl<F: Future> Future for Scoped<F> {
         let Some(future) = this.future.as_mut().as_pin_mut() else {
             finished()
         };
-        let _inside = Inside::of(this.scope);
+        let _inside = this.scope.inside();
         let output = ready!(future.poll(cx));
         // Its captures are dropped in the scope too.
         this.future.set(None);

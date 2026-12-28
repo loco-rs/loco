@@ -309,6 +309,41 @@ pub(crate) async fn fetch_as<T, E: Executor>(
     })
 }
 
+/// The values of `columns` in each row of `ast`, read by the type each has in the database (Rails `pluck`).
+#[cfg(feature = "console")]
+pub(crate) async fn pluck_columns<E: Executor>(
+    mut ast: SelectAst,
+    model: &'static crate::facts::Facts,
+    columns: Vec<&'static crate::model::ColumnInfo>,
+    db: &E,
+) -> Result<Vec<Vec<Bind>>> {
+    ast.refined();
+    stash_reverse_fallback(model, &mut ast);
+    // A scope's own columns come first in the row.
+    let skip = if std::mem::take(&mut ast.narrowed) {
+        ast.columns.len()
+    } else {
+        ast.columns.clear();
+        0
+    };
+    let wanted = columns.iter().map(|c| Node::column(model.table, c.name));
+    ast.columns.extend(wanted);
+    let select = Select::<(), Vec<Bind>> {
+        ast,
+        decode: std::sync::Arc::new(move |row: &Row, _: &mut usize| {
+            let read = |(at, column): (usize, &&'static crate::model::ColumnInfo)| {
+                column
+                    .logical
+                    .read(row, skip + at)
+                    .map_err(|e| e.in_column(model.name, column.name))
+            };
+            columns.iter().enumerate().map(read).collect()
+        }),
+        _marker: PhantomData,
+    };
+    select.read(false, db).await
+}
+
 fn narrowed_list() -> Error {
     Error::Configuration(
         "the query's scope narrows its select list, so it cannot read whole records: read it with `select(..)` or `reselect(..)`"
@@ -3497,7 +3532,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         let mut batches = 0;
         while let Some(rows) = walk.next(db).await? {
             batches += 1;
-            crate::exec::in_caller(each(rows)).await?;
+            crate::exec::in_caller(|| each(rows)).await?;
         }
         Ok(batches)
     }
@@ -3521,7 +3556,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         let mut n = 0;
         while let Some(rows) = walk.next(db).await? {
             // One scope for the whole batch, not one per row.
-            crate::exec::in_caller(async {
+            crate::exec::in_caller(|| async {
                 for row in rows {
                     each(row).await?;
                     n += 1;

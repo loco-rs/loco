@@ -5,7 +5,7 @@
 
 use loco_orm_macros::boxed;
 
-use crate::error::{Dialect, Result};
+use crate::error::{Dialect, Error, Result};
 use crate::exec::{AsPrimary, Erased, Executor, Primary};
 use crate::raw;
 use crate::render::ddl::quote;
@@ -164,21 +164,9 @@ impl InternalMetadata {
         let dialect = db.dialect();
         let table = quote(&self.table);
         let now = chrono::Utc::now().naive_utc();
-        match self.get_on(db, key).await? {
-            Some(current) if current == value => Ok(()),
-            Some(_) => raw::execute(&format!(
-                "UPDATE {table} SET value = {}, updated_at = {} WHERE key = {}",
-                super::runner::placeholder(dialect, 1),
-                super::runner::placeholder(dialect, 2),
-                super::runner::placeholder(dialect, 3)
-            ))
-            .bind(value.to_owned())
-            .bind(now)
-            .bind(key.to_owned())
-            .__in_run(&AsPrimary::over(&db))
-            .await
-            .map(|_| ()),
-            None => raw::execute(&format!(
+        let mut held = self.get_on(db, key).await?;
+        if held.is_none() {
+            let added = raw::execute(&format!(
                 "INSERT INTO {table} (key, value, created_at, updated_at) VALUES ({}, {}, {}, {})",
                 super::runner::placeholder(dialect, 1),
                 super::runner::placeholder(dialect, 2),
@@ -190,9 +178,30 @@ impl InternalMetadata {
             .bind(now)
             .bind(now)
             .__in_run(&AsPrimary::over(&db))
-            .await
-            .map(|_| ()),
+            .await;
+            match added {
+                // SQLite has no lock for a whole run: another one has added it meanwhile.
+                Err(Error::UniqueViolation(_)) if dialect == Dialect::Sqlite => {
+                    held = self.get_on(db, key).await?;
+                }
+                added => return added.map(|_| ()),
+            }
         }
+        if held.as_deref() == Some(value) {
+            return Ok(());
+        }
+        raw::execute(&format!(
+            "UPDATE {table} SET value = {}, updated_at = {} WHERE key = {}",
+            super::runner::placeholder(dialect, 1),
+            super::runner::placeholder(dialect, 2),
+            super::runner::placeholder(dialect, 3)
+        ))
+        .bind(value.to_owned())
+        .bind(now)
+        .bind(key.to_owned())
+        .__in_run(&AsPrimary::over(&db))
+        .await
+        .map(|_| ())
     }
 
     /// When `key` was last written (`updated_at`).

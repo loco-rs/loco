@@ -36,6 +36,40 @@ async fn a_composite_key_binds_its_parts_in_order() {
     }
 }
 
+/// A list of pairs is written in another form past 2000 of them, and finds the same rows.
+#[tokio::test]
+async fn a_list_of_pairs_of_any_length_finds_its_rows() {
+    for options in targets("own_qk_pairs").await {
+        let db = Db::connect_with(options).await.unwrap();
+        run(&db, "CREATE TABLE places (row_no bigint, col_no bigint, name text NOT NULL, PRIMARY KEY (row_no, col_no))").await;
+        run(
+            &db,
+            "INSERT INTO places VALUES (1, 2, 'a'), (2, 1, 'b'), (3, 4, 'c'), (4, 3, 'd')",
+        )
+        .await;
+        for length in [2, 2_000, 2_001] {
+            let pairs = || {
+                [(1, 2), (4, 3)]
+                    .into_iter()
+                    .chain((5..length + 3).map(|n| (n, n)))
+            };
+            assert_eq!(i64::try_from(pairs().count()).unwrap(), length);
+            let sent = support::statements(&db);
+            let key = || (Place::row_no, Place::col_no);
+            for (cond, want) in [
+                (key().in_list(pairs()), ["a", "d"]),
+                (key().not_in_list(pairs()), ["b", "c"]),
+            ] {
+                let names = Place::filter(cond).order(Place::name).pluck(Place::name);
+                assert_eq!(names.on(&db).await.unwrap(), want, "{length}");
+                let sql = sent.all().pop().unwrap();
+                assert_eq!(sql.contains("IN (VALUES ("), length > 2_000, "{length}");
+            }
+        }
+        db.close().await;
+    }
+}
+
 #[db_enum(native = "own_mood")]
 pub enum Mood {
     #[stored("sad")]

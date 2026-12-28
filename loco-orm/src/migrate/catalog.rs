@@ -427,6 +427,8 @@ fn read_table(op: &DdlOp, dialect: Dialect) -> Option<(&String, bool)> {
     }
     let table = match op {
         DdlOp::RemoveIndex(index) => &index.table,
+        // SQLite makes the index again under its new name.
+        DdlOp::RenameIndexTo { table, .. } if dialect == Dialect::Sqlite => table,
         DdlOp::RemoveConstraint { table, .. } => {
             return Some((table, dialect == Dialect::Sqlite));
         }
@@ -1390,6 +1392,12 @@ impl Catalog {
                 format!("Table '{table}' has no index named '{from}'"),
             ));
         };
+        if !index.columns.is_empty() && index.expression.is_some() {
+            return Some(Err(Error::Unsupported {
+                feature: "renaming a SQLite index on columns and expressions",
+                dialect: Dialect::Sqlite,
+            }));
+        }
         if t.indexes.iter().any(|i| i.name == *to) {
             return Some(missing(
                 false,
@@ -1647,7 +1655,21 @@ impl Catalog {
         steps: impl Iterator<Item = &'a DdlOp>,
         dialect: Dialect,
     ) -> BTreeMap<String, bool> {
-        let mut out = read_tables(steps, dialect);
+        let mut out = BTreeMap::new();
+        for step in steps {
+            // An enum that gets a value rebuilds the tables that use it.
+            if let DdlOp::AddEnumValue { name, .. } = step
+                && dialect == Dialect::Sqlite
+            {
+                out.extend(
+                    self.users_of_enum(name)
+                        .map(|(table, _)| (table.clone(), true)),
+                );
+            }
+            for (table, rebuilt) in read_tables(std::iter::once(step), dialect) {
+                *out.entry(table).or_default() |= rebuilt;
+            }
+        }
         out.retain(|table, _| self.replayed(table).is_none());
         out
     }
@@ -1684,26 +1706,7 @@ impl Catalog {
             // Its check lists the values, which the table is kept without.
             fill_type(&mut column.ty, &self.enums)?;
         }
-        let created = crate::render::ddl::render(
-            &DdlOp::CreateTable {
-                def: described,
-                indexes: Vec::new(),
-                cond: crate::ast::ddl::Presence::default(),
-            },
-            Dialect::Sqlite,
-        )
-        .unwrap_or_default()
-        .concat();
-        let bare = |sql: &str| {
-            sql.chars()
-                .filter(|c| !c.is_whitespace() && !matches!(c, '"' | '`' | '[' | ']' | '(' | ')'))
-                .collect::<String>()
-                .to_lowercase()
-        };
-        let mut known: Vec<String> = super::reflect::sqlite_checks(&created, &live.def.name)
-            .iter()
-            .map(|check| bare(&check.expression))
-            .collect();
+        let mut known = sqlite_checks_of(described);
         let same = |a: &[String], b: &[String]| {
             a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.eq_ignore_ascii_case(b))
         };
@@ -1763,8 +1766,29 @@ impl Catalog {
         self.live_dependents = true;
     }
 
-    /// Record a table read from the live database as what the catalog knows of it.
-    pub(super) fn adopt(&mut self, live: super::live::Live) {
+    /// Record a table read from the live database as what the catalog knows of it. SQLite has an enum as text with
+    /// a CHECK: a column the migrations made as one stays one, with the check that is its own.
+    pub(super) fn adopt(&mut self, mut live: super::live::Live) {
+        let made = self.tables.get(&live.def.name);
+        for column in &mut live.def.columns {
+            let Some(old) = made.and_then(|made| made.def.column(&column.name)) else {
+                continue;
+            };
+            let mut described = old.clone();
+            if !is_enum(&old.ty) || fill_type(&mut described.ty, &self.enums).is_err() {
+                continue;
+            }
+            let own = sqlite_checks_of(TableDef {
+                name: live.def.name.clone(),
+                columns: vec![described],
+                ..TableDef::default()
+            });
+            let checks = &mut live.def.checks;
+            if let Some(at) = checks.iter().position(|c| own.contains(&bare(&c.sql))) {
+                checks.remove(at);
+                column.ty = old.ty.clone();
+            }
+        }
         self.tables.insert(
             live.def.name.clone(),
             Table {
@@ -1889,6 +1913,40 @@ fn rename_enum_type(ty: &mut ColType, from: &str, to: &str) {
         ColType::Array(inner) => rename_enum_type(inner, from, to),
         _ => {}
     }
+}
+
+const fn is_enum(ty: &ColType) -> bool {
+    matches!(
+        ty,
+        ColType::EnumText(_) | ColType::EnumInt(_) | ColType::EnumNative { .. }
+    )
+}
+
+/// The checks `def` has on SQLite, those of its enum columns too, each as [`bare`] text.
+fn sqlite_checks_of(def: TableDef) -> Vec<String> {
+    let name = def.name.clone();
+    let created = crate::render::ddl::render(
+        &DdlOp::CreateTable {
+            def,
+            indexes: Vec::new(),
+            cond: crate::ast::ddl::Presence::default(),
+        },
+        Dialect::Sqlite,
+    )
+    .unwrap_or_default()
+    .concat();
+    super::reflect::sqlite_checks(&created, &name)
+        .iter()
+        .map(|check| bare(&check.expression))
+        .collect()
+}
+
+/// An expression without what a database may add to it or leave out.
+fn bare(sql: &str) -> String {
+    sql.chars()
+        .filter(|c| !c.is_whitespace() && !matches!(c, '"' | '`' | '[' | ']' | '(' | ')'))
+        .collect::<String>()
+        .to_lowercase()
 }
 
 fn fill_type(ty: &mut ColType, enums: &BTreeMap<String, Vec<String>>) -> Result<()> {

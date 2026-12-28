@@ -141,7 +141,8 @@ pub async fn with_encryption_context<F: IntoFuture>(
     ctx: EncryptionContext,
     future: F,
 ) -> F::Output {
-    CURRENT.scope(merged(&ctx), future.into_future()).await
+    // What the statement does before its first await is in the context too.
+    CURRENT.scope(merged(&ctx), async { future.await }).await
 }
 
 /// [`with_encryption_context`] for synchronous code.

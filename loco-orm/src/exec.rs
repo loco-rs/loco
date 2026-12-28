@@ -976,6 +976,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// This executor in a form a statement's scope holds for its whole run ([`Run::on`]).
     #[doc(hidden)]
     fn __share(&self) -> erased::Slotted;
+    /// [`__share`](Self::__share) for a scope that is entered later: a database stays itself, and joins the
+    /// transaction block that is open on it then.
+    #[doc(hidden)]
+    fn __handle(&self) -> erased::Slotted {
+        self.__share()
+    }
     /// This executor's type for any lifetime, when it is a handle on a transaction: what a
     /// block over it names, so that the block's future is `Send`.
     #[doc(hidden)]
@@ -1176,7 +1182,7 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     {
         async move {
             let cache = Cached::over(self.__at());
-            let out = scoped(&cache, f(&cache)).await;
+            let out = scoped(&cache, async { f(&cache).await }).await;
             cache.clear();
             out
         }
@@ -1669,52 +1675,47 @@ fn scope_now() -> TaskScope {
 }
 
 /// `fut` with `exec` as the executor in scope, the caller kept.
-pub(crate) fn enter_scope<F: Future>(exec: Option<Arc<dyn DynExec>>, fut: F) -> scoped::Scoped<F> {
+pub(crate) const fn enter_scope<F: Future>(
+    exec: Option<Arc<dyn DynExec>>,
+    fut: F,
+) -> scoped::Scoped<F> {
+    SCOPED.enter(exec, block_scope, fut)
+}
+
+/// The scope of a block on `exec`, inside the one now.
+fn block_scope(exec: Option<Arc<dyn DynExec>>) -> TaskScope {
+    let exec = exec.map(joined);
     let TaskScope {
         caller,
         over,
         caches,
         ..
     } = scope_now();
-    let begun = begun::Begun::default();
     let caches = caches.with(exec.as_ref().and_then(|exec| exec.dyn_cache()));
-    SCOPED.scope(
-        TaskScope {
-            exec,
-            begun,
-            caller,
-            caches,
-            over,
-        },
-        fut,
-    )
+    TaskScope {
+        exec,
+        begun: begun::Begun::default(),
+        caller,
+        caches,
+        over,
+    }
+}
+
+/// `exec`, or the transaction block open now when `exec` is the database it is open on (Rails).
+fn joined(exec: Arc<dyn DynExec>) -> Arc<dyn DynExec> {
+    let open = exec.dyn_as_db().and_then(Db::open_block_here);
+    open.unwrap_or(exec)
 }
 
 /// `f` run synchronously with `exec` as the executor in scope, the caller kept.
 fn enter_scope_sync<R>(exec: Arc<dyn DynExec>, f: impl FnOnce() -> R) -> R {
-    let TaskScope {
-        caller,
-        over,
-        caches,
-        ..
-    } = scope_now();
-    let caches = caches.with(exec.dyn_cache());
-    SCOPED.sync_scope(
-        TaskScope {
-            exec: Some(exec),
-            begun: begun::Begun::default(),
-            caller,
-            caches,
-            over,
-        },
-        f,
-    )
+    SCOPED.sync_scope(block_scope(Some(exec)), f)
 }
 
 /// `fut` with `on` as the executor in scope ([`Current`]): a block handed a handle runs its
 /// unnamed statements on that handle, guards and cache included.
 pub(crate) fn scoped<E: Executor, F: Future>(on: &E, fut: F) -> scoped::Scoped<F> {
-    enter_scope(Some(on.__share().0), fut)
+    enter_scope(Some(on.__handle().0), fut)
 }
 
 /// The scope in effect now, to hand to a [`Run::on`] statement's callbacks.
@@ -1724,11 +1725,12 @@ pub(crate) fn caller_scope() -> Option<Arc<dyn DynExec>> {
 
 /// `fut` run as `.on(&e)`'s statement: in `exec`'s scope, its callbacks ([`in_caller`]) in the
 /// scope the caller had.
-pub(crate) fn on_scope<F: Future>(exec: Arc<dyn DynExec>, fut: F) -> scoped::Scoped<F> {
-    SCOPED.scope(statement_scope(exec), fut)
+pub(crate) const fn on_scope<F: Future>(exec: Arc<dyn DynExec>, fut: F) -> scoped::Scoped<F> {
+    SCOPED.enter(Some(exec), statement_scope, fut)
 }
 
-fn statement_scope(exec: Arc<dyn DynExec>) -> TaskScope {
+fn statement_scope(exec: Option<Arc<dyn DynExec>>) -> TaskScope {
+    let exec = exec.map(joined);
     let TaskScope {
         exec: from,
         begun,
@@ -1737,7 +1739,7 @@ fn statement_scope(exec: Arc<dyn DynExec>) -> TaskScope {
         ..
     } = scope_now();
     TaskScope {
-        exec: Some(exec),
+        exec,
         begun: begun::Begun::default(),
         caller: Some(Caller { exec: from, begun }),
         caches,
@@ -1745,9 +1747,9 @@ fn statement_scope(exec: Arc<dyn DynExec>) -> TaskScope {
     }
 }
 
-/// A user callback of a statement: run in its caller's scope, not in the executor `.on(&e)`
+/// The user callback of a statement that `make` calls: run in its caller's scope, not in the executor `.on(&e)`
 /// named for the statement (a write in the callback without `.on` goes where the caller's do).
-pub(crate) async fn in_caller<F: Future>(fut: F) -> F::Output {
+pub(crate) async fn in_caller<F: Future>(make: impl FnOnce() -> F) -> F::Output {
     let now = scope_now();
     match now.caller {
         Some(Caller { exec, begun }) => {
@@ -1758,9 +1760,9 @@ pub(crate) async fn in_caller<F: Future>(fut: F) -> F::Output {
                 caches: now.caches,
                 over: now.exec,
             };
-            SCOPED.scope(scope, fut).await
+            SCOPED.scope(scope, async move { make().await }).await
         }
-        None => fut.await,
+        None => make().await,
     }
 }
 
@@ -1959,7 +1961,7 @@ where
         tx.shared()
     };
     let current = Current(Slot::Shared(Arc::clone(&scope)));
-    enter_scope(Some(scope), f(&current)).await
+    enter_scope(Some(scope), async { f(&current).await }).await
 }
 
 /// `f` as one block of `db` (Rails `transaction(requires_new: true)`): in a transaction of its own,
@@ -2804,7 +2806,7 @@ impl Db {
     /// It takes a call as it is too: `db.scope(Post::count())`.
     #[inline(always)]
     pub fn scope<F: IntoFuture>(&self, fut: F) -> impl Future<Output = F::Output> + use<F> {
-        enter_scope(Some(self.__share().0), fut.into_future())
+        enter_scope(Some(self.slot()), fut.into_future())
     }
 
     /// [`Db::scope`] for the future `make` returns, built in place inside the scope, so a large
@@ -2814,7 +2816,7 @@ impl Db {
         &self,
         make: impl FnOnce() -> F,
     ) -> impl Future<Output = F::Output> {
-        enter_scope(Some(self.__share().0), async move { make().await })
+        enter_scope(Some(self.slot()), async move { make().await })
     }
 
     /// The scope of [`Db::scope`], to enter at each poll of a future: a caller with many futures
@@ -2832,7 +2834,7 @@ impl Db {
     /// [`Db::scope`] for synchronous code: `f` runs with this database as the one statements
     /// use when none is named ([`Current`]); inside a transaction block open on it, the block.
     pub fn sync_scope<R>(&self, f: impl FnOnce() -> R) -> R {
-        enter_scope_sync(self.__share().0, f)
+        enter_scope_sync(self.slot(), f)
     }
 
     /// The executor of a transaction block open around this call on this database: a
@@ -3512,7 +3514,7 @@ impl Db {
             return join_open(&open, &TxOptions::new(), f).await;
         }
         let tx = self.begin_planned(&TxOptions::new(), true).await?;
-        let out = Box::pin(enter_scope(Some(tx.shared()), f(&tx))).await;
+        let out = Box::pin(enter_scope(Some(tx.shared()), async { f(&tx).await })).await;
         self.end_block(tx, out.is_ok(), true).await?;
         out
     }
@@ -3594,7 +3596,8 @@ impl Db {
             let outcome: Result<T, Er> = async {
                 let tx = self.begin_planned(&options, true).await?;
                 let block = f.clone();
-                let out = Box::pin(enter_scope(Some(tx.shared()), block(&tx))).await;
+                let out =
+                    Box::pin(enter_scope(Some(tx.shared()), async { block(&tx).await })).await;
                 self.end_block(tx, out.is_ok(), false).await?;
                 out
             }
@@ -3849,6 +3852,9 @@ impl Executor for Db {
     fn __share(&self) -> erased::Slotted {
         // `.on(&db)` inside a transaction block open on the same database joins that block.
         erased::Slotted(self.open_block_here().unwrap_or_else(|| self.slot()))
+    }
+    fn __handle(&self) -> erased::Slotted {
+        erased::Slotted(self.slot())
     }
     fn dialect(&self) -> Dialect {
         self.inner.dialect
@@ -5937,7 +5943,7 @@ impl TxCore {
         let savepoint = self
             .open_block(format!("loco_sp_{n}"), Opens::OrRestarts, depth, joinable)
             .await?;
-        let out = Box::pin(scoped(&savepoint, f(&savepoint))).await;
+        let out = Box::pin(scoped(&savepoint, async { f(&savepoint).await })).await;
         end_savepoint(savepoint, out.is_ok()).await?;
         out
     }
@@ -7028,6 +7034,77 @@ fn end_savepoint(savepoint: Savepoint<'_>, ok: bool) -> BoxFuture<'_> {
             savepoint.commit().await
         }
     })
+}
+
+/// What an executor that only reads is asked, however the rows are read: nothing that writes or locks is sent.
+#[cfg(all(test, feature = "sqlite"))]
+#[allow(clippy::unwrap_used, clippy::panic, reason = "test code")]
+mod read_only {
+    use std::sync::{Arc, Mutex};
+
+    use super::{Db, Erased, Executor, Role, Statement};
+    use crate::error::Error;
+
+    /// `on` refuses `statement` through every way to send one.
+    async fn refused(on: Erased<'_>, statement: Statement, name: &str) {
+        let of = || statement.clone();
+        let answers = [
+            on.__fetch(of()).await.map(drop),
+            on.__fetch_first(of()).await.map(drop),
+            on.__stream(of()).await.map(drop),
+            on.__execute(of()).await.map(drop),
+        ];
+        for (answer, way) in answers
+            .into_iter()
+            .zip(["fetch", "first", "stream", "execute"])
+        {
+            let sql = &*of().sql;
+            assert!(
+                matches!(answer, Err(Error::ReadOnly { .. })),
+                "{name}, {way}, {sql}: {answer:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_replica_sends_no_write_and_no_lock() {
+        let db = Db::connect("sqlite::memory:").await.unwrap();
+        let of = |sql: &str| Statement::new(sql.to_owned(), Vec::new());
+        db.__execute(of("CREATE TABLE a (id integer)"))
+            .await
+            .unwrap();
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let log = Arc::clone(&sent);
+        db.on_statement(move |event| log.lock().unwrap().push(event.sql().to_owned()));
+        // SQLite has no `FOR UPDATE`: the statement says that it locks, as for PostgreSQL.
+        let lock = Statement {
+            locked: true,
+            ..of("SELECT id FROM a")
+        };
+        let (replica, reading) = (db.replica(), db.connected_to(Role::Reading));
+        let guard = super::guard::PreventWrites::over(&db);
+        let read_only: [(&str, Erased<'_>); 3] = [
+            ("replica", Erased::new(&replica)),
+            ("role", Erased::new(&reading)),
+            ("guard", Erased::new(&guard)),
+        ];
+        for (name, on) in read_only {
+            refused(on, of("INSERT INTO a VALUES (1) RETURNING id"), name).await;
+            refused(on, lock.clone(), name).await;
+            assert_eq!(*sent.lock().unwrap(), Vec::<String>::new(), "{name}");
+            // A read goes out, each way that gives rows.
+            on.__fetch(of("SELECT 1")).await.unwrap();
+            assert!(on.__fetch_first(of("SELECT 1")).await.unwrap().is_some());
+            let mut rows = on.__stream(of("SELECT 1")).await.unwrap();
+            assert!(rows.next().await.unwrap().is_some());
+            drop(rows);
+            assert_eq!(
+                std::mem::take(&mut *sent.lock().unwrap()).len(),
+                3,
+                "{name}"
+            );
+        }
+    }
 }
 
 #[cfg(test)]

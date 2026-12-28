@@ -46,3 +46,40 @@ fn a_header_holds_a_float_or_nothing() {
         }
     }
 }
+
+/// Rails `sanitize_sql_array(["?", true])`: `TRUE` on SQLite too, where a column's boolean is `1`; a decimal is its plain
+/// number and a time has no fraction of zero.
+#[test]
+fn a_sanitized_value_is_quoted_as_rails_quotes_it() {
+    use loco_orm::{raw::condition, Dialect};
+    let at = |micros: u32| chrono::DateTime::from_timestamp(1_700_000_000, micros * 1_000).unwrap();
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        let zone = if d == Dialect::Postgres { "+00" } else { "" };
+        for (cond, want) in [
+            (condition("a = ?").bind(true), "a = TRUE".to_owned()),
+            (condition("a = ?").bind(false), "a = FALSE".to_owned()),
+            (
+                condition("a IN (?)").bind_list([true, false]),
+                "a IN (TRUE,FALSE)".to_owned(),
+            ),
+            (
+                condition("a = :a").bind_named("a", false),
+                "a = FALSE".to_owned(),
+            ),
+            (
+                condition("?").bind(loco_orm::Decimal::new(-1250, 2)),
+                "-12.5".to_owned(),
+            ),
+            (
+                condition("?").bind(at(0)),
+                "'2023-11-14 22:13:20'".to_owned(),
+            ),
+            (
+                condition("?").bind(at(1)),
+                format!("'2023-11-14 22:13:20.000001{zone}'"),
+            ),
+        ] {
+            assert_eq!(cond.sanitized(d).unwrap(), want, "{d:?}");
+        }
+    }
+}

@@ -130,6 +130,63 @@ pub enum Element {
     Enum(&'static str, &'static str),
 }
 
+#[cfg(feature = "console")]
+impl LogicalType {
+    /// Whether [`read`](Self::read) knows how to read this type.
+    pub(crate) const fn is_readable(self) -> bool {
+        !matches!(self, Self::Pg(_) | Self::Array(Element::Enum(..)))
+    }
+
+    /// The value of a column of this type, whatever type its field has.
+    pub(crate) fn read(self, row: &Row, at: usize) -> Result<Bind> {
+        fn one<T: SqlType>(row: &Row, at: usize) -> Result<Option<Bind>> {
+            Ok(T::decode(row, at)?.map(SqlType::into_bind))
+        }
+        let value = match self {
+            Self::Bool => one::<bool>(row, at),
+            Self::SmallInt => one::<i16>(row, at),
+            Self::Integer => one::<i32>(row, at),
+            Self::BigInt => one::<i64>(row, at),
+            Self::Real => one::<f32>(row, at),
+            Self::Double => one::<f64>(row, at),
+            Self::Decimal => one::<Decimal>(row, at),
+            Self::Text | Self::Enum(_) => one::<String>(row, at),
+            Self::Bytes => one::<Vec<u8>>(row, at),
+            Self::Timestamp => one::<Timestamp>(row, at),
+            Self::NaiveDateTime => one::<NaiveDateTime>(row, at),
+            Self::Date => one::<Date>(row, at),
+            Self::Time => one::<Time>(row, at),
+            Self::Uuid => one::<Uuid>(row, at),
+            Self::Json => one::<serde_json::Value>(row, at),
+            Self::Array(element) => match element {
+                Element::Bool => one::<Vec<Option<bool>>>(row, at),
+                Element::SmallInt => one::<Vec<Option<i16>>>(row, at),
+                Element::Integer => one::<Vec<Option<i32>>>(row, at),
+                Element::BigInt => one::<Vec<Option<i64>>>(row, at),
+                Element::Real => one::<Vec<Option<f32>>>(row, at),
+                Element::Double => one::<Vec<Option<f64>>>(row, at),
+                Element::Date => one::<Vec<Option<Date>>>(row, at),
+                Element::Time => one::<Vec<Option<Time>>>(row, at),
+                Element::Bytes => one::<Vec<Option<Vec<u8>>>>(row, at),
+                Element::Text => one::<Vec<Option<String>>>(row, at),
+                Element::Uuid => one::<Vec<Option<Uuid>>>(row, at),
+                Element::NaiveDateTime => one::<Vec<Option<NaiveDateTime>>>(row, at),
+                Element::Timestamp => one::<Vec<Option<Timestamp>>>(row, at),
+                Element::Decimal => one::<Vec<Option<Decimal>>>(row, at),
+                Element::Json => one::<Vec<Option<serde_json::Value>>>(row, at),
+                Element::Enum(..) => Err(unreadable(self, at)),
+            },
+            Self::Pg(_) => Err(unreadable(self, at)),
+        };
+        Ok(value?.unwrap_or(Bind::Null(self)))
+    }
+}
+
+#[cfg(feature = "console")]
+fn unreadable(ty: LogicalType, at: usize) -> Error {
+    Error::decode(at, format!("a `{}` is read through its model", ty.name()))
+}
+
 /// A value sent to the database with a statement.
 #[derive(SharedClone, Debug, PartialEq)]
 #[non_exhaustive]

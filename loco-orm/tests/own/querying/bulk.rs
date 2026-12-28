@@ -234,3 +234,58 @@ async fn an_upsert_that_cannot_read_its_row_back_writes_nothing() {
         assert_eq!(rows(&db).await[0], row("pen", None, 2, None));
     }
 }
+
+/// Upserts goods by their `mood`, which has a unique index or not.
+async fn by_mood<E: loco_orm::Primary>(on: &E) -> Result<u64> {
+    let row = Good::new().set(Good::sku, "saw").set(Good::mood, "new");
+    Good::upsert(row)
+        .on_conflict(Good::mood)
+        .update(Good::qty)
+        .run()
+        .on(on)
+        .await
+}
+
+async fn is_not_a_target<E: loco_orm::Primary>(on: &E, what: &str) {
+    // The refusal is not remembered as a success.
+    for _ in 0..2 {
+        let out = by_mood(on).await;
+        assert!(
+            matches!(&out, Err(Error::Configuration(m)) if m == "No unique index found for mood"),
+            "{what}: {out:?}"
+        );
+    }
+}
+
+/// Rails `ArgumentError` "No unique index found for ..", on every kind of handle, before the upsert is sent; once the index
+/// is there the upsert goes out, and the schema is read for it once.
+#[tokio::test]
+async fn an_upsert_on_columns_without_a_unique_index_is_refused() {
+    for db in worlds("own_bk_target").await {
+        let log = support::statements(&db);
+        is_not_a_target(&db, "database").await;
+        is_not_a_target(&db.no_touching::<Good>(), "guard").await;
+        is_not_a_target(&db.suppress::<Tool>(), "guard").await;
+        let tx = db.begin().await.unwrap();
+        is_not_a_target(&tx, "transaction").await;
+        let point = tx.begin_savepoint().await.unwrap();
+        is_not_a_target(&point, "savepoint").await;
+        point.release().await.unwrap();
+        tx.rollback().await.unwrap();
+        assert_eq!(log.count("INSERT"), 0);
+
+        // A plain index is not one, nor is a unique one of more columns.
+        run(&db, "CREATE INDEX plain ON bk_goods (mood)").await;
+        run(&db, "CREATE UNIQUE INDEX two ON bk_goods (mood, sku)").await;
+        is_not_a_target(&db, "other indexes").await;
+
+        run(&db, "UPDATE bk_goods SET mood = 'new' WHERE sku = 'saw'").await;
+        run(&db, "CREATE UNIQUE INDEX one ON bk_goods (mood)").await;
+        by_mood(&db).await.unwrap();
+        let before = log.all().len();
+        by_mood(&db).await.unwrap();
+        assert_eq!(log.all().len(), before + 1, "{:?}", &log.all()[before..]);
+        assert_eq!(Good::query().count().on(&db).await.unwrap(), 2);
+        db.close().await;
+    }
+}

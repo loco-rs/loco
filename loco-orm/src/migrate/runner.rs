@@ -315,8 +315,26 @@ impl Change for SchemaBody {
     }
 }
 
+/// What became of an attempt to run a migration.
+enum Ran {
+    Done,
+    /// Another run made it first.
+    Already,
+    /// Another run changed the database since the migration was planned.
+    Moved,
+}
+
+/// A migration as it will run.
+struct Plan {
+    planned: Vec<Planned>,
+    /// SQLite, which has no lock for a whole run: what was recorded when this was planned.
+    seen: Option<BTreeMap<i64, Recorded>>,
+    /// Foreign keys are off meanwhile, and checked at the end.
+    fk_off: bool,
+}
+
 /// One row of `schema_migrations`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Recorded {
     name: String,
     applied_at: Option<Timestamp>,
@@ -587,6 +605,14 @@ impl Session {
         .iter()
         .all(|c| columns.iter().any(|have| have == c));
         (!whole && !columns.is_empty()).then(|| super::ledger::foreign(&self.table, &columns))
+    }
+
+    /// Whether another run has recorded something since `seen` was read. On PostgreSQL there is no other run.
+    async fn moved(&self, seen: Option<&BTreeMap<i64, Recorded>>) -> Result<bool> {
+        match seen {
+            Some(seen) => Ok(self.rows().await? != *seen),
+            None => Ok(false),
+        }
     }
 
     async fn recorded(&self, version: i64) -> Result<bool> {
@@ -1924,30 +1950,51 @@ impl<'a> Migrator<'a> {
         direction: Direction,
         stopped: &AtomicBool,
     ) -> Result<Option<Applied>> {
-        let dialect = s.dialect;
-        let (planned, transactional) = self.planned(s, entry, direction).await?;
-        let fk_off = dialect == Dialect::Sqlite && planned.iter().any(|p| !p.rebuilds.is_empty());
-        let started = Instant::now();
-        self.emit(&Event::MigrationStarted {
-            version: entry.version,
-            name: entry.name.clone(),
-            direction,
-        });
-        if fk_off {
-            s.foreign_keys_off().await?;
-        }
-        let dirty = (!transactional).then_some(stopped);
-        let ran = self
-            .run_planned(s, entry, direction, &planned, fk_off, dirty)
-            .await;
-        if fk_off {
-            Self::restore_foreign_keys(s, ran.is_ok()).await?;
-        }
-        // Rails clears the schema cache after a migration: what an index check read is stale.
-        self.db.clear_schema_cache();
-        if !ran? {
-            return Ok(None);
-        }
+        let started = loop {
+            let seen = if s.dialect == Dialect::Sqlite {
+                let rows = self.settled(s).await?;
+                if rows.contains_key(&entry.version) == (direction == Direction::Up) {
+                    return Ok(None);
+                }
+                Some(rows)
+            } else {
+                None
+            };
+            let (planned, transactional) = match self.planned(s, entry, direction).await {
+                Ok(planned) => planned,
+                Err(error) => {
+                    if s.moved(seen.as_ref()).await? {
+                        continue;
+                    }
+                    return Err(error);
+                }
+            };
+            let fk_off = seen.is_some() && planned.iter().any(|p| !p.rebuilds.is_empty());
+            let started = Instant::now();
+            if fk_off {
+                s.foreign_keys_off().await?;
+            }
+            let plan = Plan {
+                planned,
+                seen,
+                fk_off,
+            };
+            let ran = if transactional {
+                self.run_transactional(s, entry, direction, &plan).await
+            } else {
+                self.run_dirty(s, entry, direction, &plan, stopped).await
+            };
+            if fk_off {
+                Self::restore_foreign_keys(s, ran.is_ok()).await?;
+            }
+            // Rails clears the schema cache after a migration: what an index check read is stale.
+            self.db.clear_schema_cache();
+            match ran? {
+                Ran::Done => break started,
+                Ran::Already => return Ok(None),
+                Ran::Moved => {}
+            }
+        };
         let applied = Applied {
             version: entry.version,
             name: entry.name.clone(),
@@ -1958,24 +2005,26 @@ impl<'a> Migrator<'a> {
         Ok(Some(applied))
     }
 
-    /// Run the planned statements, in one transaction unless `dirty` is there to say that the
-    /// migration has stopped half way.
-    async fn run_planned(
-        &self,
-        s: &Session,
-        entry: &Entry,
-        direction: Direction,
-        planned: &[Planned],
-        fk_off: bool,
-        dirty: Option<&AtomicBool>,
-    ) -> Result<bool> {
-        if let Some(stopped) = dirty {
-            self.run_dirty(s, entry, direction, planned, fk_off, stopped)
-                .await
-        } else {
-            self.run_transactional(s, entry, direction, planned, fk_off)
-                .await
+    /// What is recorded, once no migration is half way: this run found none when it began, so another process is in
+    /// one now. One that stays so for the lock timeout has stopped.
+    async fn settled(&self, s: &Session) -> Result<BTreeMap<i64, Recorded>> {
+        let started = Instant::now();
+        loop {
+            let rows = s.rows().await?;
+            let half_way = dirty_error(&rows);
+            if half_way.is_ok() || started.elapsed() >= self.lock_timeout {
+                return half_way.map(|()| rows);
+            }
+            tokio::time::sleep(POLL.min(self.lock_timeout)).await;
         }
+    }
+
+    fn emit_started(&self, entry: &Entry, direction: Direction) {
+        self.emit(&Event::MigrationStarted {
+            version: entry.version,
+            name: entry.name.clone(),
+            direction,
+        });
     }
 
     /// Going down, the catalog before `entry` (`None` when it cannot be built); going up, `None`.
@@ -2182,17 +2231,20 @@ impl<'a> Migrator<'a> {
         s: &Session,
         entry: &Entry,
         direction: Direction,
-        planned: &[Planned],
-        fk_check: bool,
-    ) -> Result<bool> {
+        plan: &Plan,
+    ) -> Result<Ran> {
         s.begin().await?;
         let body = async {
-            // A runner that waited for the lock finds the work done.
+            // A runner that waited for the lock finds the work done, or a database that is not the planned one.
             let recorded = s.recorded(entry.version).await?;
             if recorded != (direction == Direction::Down) {
-                return Ok(false);
+                return Ok(Ran::Already);
             }
-            self.run_ops(s, entry, planned, false).await?;
+            if s.moved(plan.seen.as_ref()).await? {
+                return Ok(Ran::Moved);
+            }
+            self.emit_started(entry, direction);
+            self.run_ops(s, entry, &plan.planned, false).await?;
             match direction {
                 Direction::Up => {
                     s.insert_row(entry, self.db.now().naive_utc(), false)
@@ -2200,10 +2252,10 @@ impl<'a> Migrator<'a> {
                 }
                 Direction::Down => s.delete_row(entry.version).await?,
             }
-            if fk_check {
+            if plan.fk_off {
                 s.foreign_key_check().await?;
             }
-            Ok(true)
+            Ok(Ran::Done)
         };
         match body.await {
             Ok(done) => {
@@ -2222,38 +2274,62 @@ impl<'a> Migrator<'a> {
         s: &Session,
         entry: &Entry,
         direction: Direction,
-        planned: &[Planned],
-        fk_check: bool,
+        plan: &Plan,
         stopped: &AtomicBool,
-    ) -> Result<bool> {
-        match direction {
-            Direction::Up => {
-                if s.recorded(entry.version).await? {
-                    return Ok(false);
-                }
-                s.insert_row(entry, self.db.now().naive_utc(), true).await?;
-            }
-            Direction::Down => {
-                if !s.recorded(entry.version).await? {
-                    return Ok(false);
-                }
-                s.set_progress(entry.version, 0, true).await?;
+    ) -> Result<Ran> {
+        // PostgreSQL's advisory lock keeps every other run away.
+        let claim = plan.seen.is_some();
+        if claim {
+            s.begin().await?;
+        }
+        let claimed = self.record_half_way(s, entry, direction, plan).await;
+        if claim {
+            if matches!(claimed, Ok(Ran::Done)) {
+                s.execute("COMMIT").await?;
+            } else {
+                s.rollback().await;
             }
         }
+        let claimed = claimed?;
+        if !matches!(claimed, Ran::Done) {
+            return Ok(claimed);
+        }
+        self.emit_started(entry, direction);
         stopped.store(true, Ordering::Relaxed);
-        self.run_ops(s, entry, planned, true).await?;
-        if fk_check {
+        self.run_ops(s, entry, &plan.planned, true).await?;
+        if plan.fk_off {
             s.foreign_key_check().await?;
         }
         match direction {
             Direction::Up => {
-                s.set_progress(entry.version, count(planned.len()), false)
+                s.set_progress(entry.version, count(plan.planned.len()), false)
                     .await?;
             }
             Direction::Down => s.delete_row(entry.version).await?,
         }
         stopped.store(false, Ordering::Relaxed);
-        Ok(true)
+        Ok(Ran::Done)
+    }
+
+    /// Record that `entry` has begun, unless another run was first.
+    async fn record_half_way(
+        &self,
+        s: &Session,
+        entry: &Entry,
+        direction: Direction,
+        plan: &Plan,
+    ) -> Result<Ran> {
+        if s.recorded(entry.version).await? != (direction == Direction::Down) {
+            return Ok(Ran::Already);
+        }
+        if s.moved(plan.seen.as_ref()).await? {
+            return Ok(Ran::Moved);
+        }
+        match direction {
+            Direction::Up => s.insert_row(entry, self.db.now().naive_utc(), true).await?,
+            Direction::Down => s.set_progress(entry.version, 0, true).await?,
+        }
+        Ok(Ran::Done)
     }
 
     async fn drop_everything(&self, s: &Session) -> Result<()> {

@@ -276,7 +276,9 @@ mod pg_only {
 
 #[tokio::test]
 async fn the_check_accepts_what_postgresql_writes_and_reads() {
-    let Some(db) = common::pg("own_fits").await else {
+    // Two runs may share the database.
+    let schema = format!("own_fits_{}", std::process::id());
+    let Some(db) = common::pg(&schema).await else {
         return;
     };
     for sql in [
@@ -291,7 +293,7 @@ async fn the_check_accepts_what_postgresql_writes_and_reads() {
     ] {
         run(&db, sql).await;
     }
-    let mut path = "own_fits".to_owned();
+    let mut path = schema.clone();
     for name in ["citext", "hstore", "ltree"] {
         let sql = format!("CREATE EXTENSION IF NOT EXISTS {name} SCHEMA public");
         // Refused when another test makes it at the same time; then it is there.
@@ -314,6 +316,7 @@ async fn the_check_accepts_what_postgresql_writes_and_reads() {
         pg_only::check(&db, column, &mut report).await;
         db.close().await;
     }
+    run(&db, &format!("DROP SCHEMA {schema} CASCADE")).await;
     report.finish(COLUMNS.len() * 52);
 }
 

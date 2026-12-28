@@ -212,8 +212,17 @@ impl Rejected {
         if self.code.is_empty() {
             return error;
         }
-        let column = self.column(statement, cfg).await;
-        let message = self.message;
+        let mut columns = self.columns(statement, cfg).await;
+        let mut message = self.message;
+        // The server does not say which of several it means: all that can be meant are named.
+        let column = if let [_] = columns.as_slice() {
+            columns.pop()
+        } else {
+            if !columns.is_empty() {
+                message = format!("{message} (one of `{}`)", columns.join("`, `"));
+            }
+            None
+        };
         let error = match self.code.as_str() {
             "22001" => Error::ValueTooLong { column, message },
             "22003" | "22008" => Error::ValueOutOfRange { column, message },
@@ -226,7 +235,8 @@ impl Rejected {
         hide_values(error, &statement.sql, &statement.binds)
     }
 
-    async fn column(&self, statement: &Statement, cfg: &super::PgOpts) -> Option<String> {
+    /// The columns the refused value can be for.
+    async fn columns(&self, statement: &Statement, cfg: &super::PgOpts) -> Vec<String> {
         // `COPY t, line 1, column name: "abcdef"`: the server names it itself.
         if let Some((_, rest)) = self
             .context
@@ -234,7 +244,7 @@ impl Rejected {
             .and_then(|c| c.split_once(", column "))
         {
             let name = rest.split_once(": ").map_or(rest, |(name, _)| name);
-            return Some(name.to_owned());
+            return vec![name.to_owned()];
         }
         let target = Target::of(&statement.sql);
         let mut found: Vec<&str> = Vec::new();
@@ -246,18 +256,19 @@ impl Rejected {
                 found.push(column);
             }
         }
-        match found.as_slice() {
-            [] => None,
-            [one] => Some((*one).to_owned()),
-            many => {
-                let look = columns_of_type(&cfg.url, &target.table, many, self.column_type()?);
-                let named = tokio::time::timeout(std::time::Duration::from_secs(2), look).await;
-                match named.ok()?.ok()?.as_slice() {
-                    [one] => Some(one.clone()),
-                    _ => None,
-                }
+        if found.len() > 1
+            && let Some(kind) = self.column_type()
+        {
+            let look = columns_of_type(&cfg.url, &target.table, &found, kind);
+            let named = tokio::time::timeout(std::time::Duration::from_secs(2), look).await;
+            if let Ok(Ok(mut named)) = named
+                && !named.is_empty()
+            {
+                named.sort_by_key(|name| found.iter().position(|f| f == name));
+                return named;
             }
         }
+        found.into_iter().map(ToOwned::to_owned).collect()
     }
 
     /// Whether `bind` can be the value the server refused.

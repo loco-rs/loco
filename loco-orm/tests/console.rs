@@ -677,3 +677,128 @@ fn a_model_adds_few_functions_to_the_console() {
         .count();
     assert!((1..=130).contains(&functions), "{functions} functions");
 }
+
+#[db_enum(text)]
+pub enum Shade {
+    Light,
+    Dark,
+}
+
+/// A column of each kind that both databases have.
+#[model]
+pub struct Sample {
+    id: Id<Sample>,
+    label: Option<String>,
+    shade: Shade,
+    live: bool,
+    amount: Decimal,
+    ratio: f64,
+    small: i16,
+    day: Date,
+    moment: Timestamp,
+    token: Uuid,
+    data: Json<serde_json::Value>,
+    bytes: Vec<u8>,
+}
+
+/// Types only the model can read, beside one that anything can.
+#[model]
+pub struct Zone {
+    id: Id<Zone>,
+    label: String,
+    span: loco_orm::pg::PgInterval,
+    tags: Vec<String>,
+}
+
+/// `pluck` selects the columns it is asked for, and answers what the record shows for them.
+#[test]
+fn a_pluck_selects_its_columns() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let mut engine = console::engine();
+    Sample::register(&mut engine);
+    Zone::register(&mut engine);
+    let dbs = [
+        Some(runtime.block_on(common::sqlite())),
+        runtime.block_on(common::pg("console_pluck")),
+    ];
+    for db in dbs.into_iter().flatten() {
+        let postgres = db.dialect() == loco_orm::Dialect::Postgres;
+        let table = if postgres {
+            "(id BIGSERIAL PRIMARY KEY, label TEXT, shade TEXT NOT NULL, live BOOLEAN NOT NULL, amount NUMERIC NOT NULL, \
+             ratio DOUBLE PRECISION NOT NULL, small SMALLINT NOT NULL, day DATE NOT NULL, moment TIMESTAMPTZ NOT NULL, \
+             token UUID NOT NULL, data JSONB NOT NULL, bytes BYTEA NOT NULL)"
+        } else {
+            "(id INTEGER PRIMARY KEY, label TEXT, shade TEXT NOT NULL, live BOOLEAN NOT NULL, amount DECIMAL NOT NULL, \
+             ratio DOUBLE NOT NULL, small SMALLINT NOT NULL, day DATE NOT NULL, moment TIMESTAMP NOT NULL, \
+             token UUID NOT NULL, data JSON NOT NULL, bytes BLOB NOT NULL)"
+        };
+        let mut sql = vec![format!("CREATE TABLE samples {table}")];
+        if postgres {
+            sql.push(
+                "CREATE TABLE zones (id BIGSERIAL PRIMARY KEY, label TEXT NOT NULL, span INTERVAL NOT NULL, \
+                 tags TEXT[] NOT NULL)"
+                    .to_owned(),
+            );
+            sql.push(
+                "INSERT INTO zones (label, span, tags) VALUES ('a', '1 day', '{x,y}')".to_owned(),
+            );
+        }
+        runtime.block_on(async {
+            for sql in &sql {
+                raw::execute(sql).run().on(&db).await.unwrap();
+            }
+            Sample::new()
+                .set(Sample::shade, Shade::Dark)
+                .set(Sample::live, true)
+                .set(Sample::amount, "1.50".parse::<Decimal>().unwrap())
+                .set(Sample::ratio, 0.1)
+                .set(Sample::small, 3)
+                .set(Sample::day, "2024-02-29".parse::<Date>().unwrap())
+                .set(
+                    Sample::moment,
+                    "2024-02-29T10:11:12.123456Z".parse::<Timestamp>().unwrap(),
+                )
+                .set(Sample::token, Uuid::from_u128(7))
+                .set(Sample::data, Json(serde_json::json!({"a": [1, null]})))
+                .set(Sample::bytes, vec![0, 255])
+                .create()
+                .on(&db)
+                .await
+                .unwrap();
+        });
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let log = sent.clone();
+        db.on_statement(move |event| log.lock().unwrap().push(event.sql().to_string()));
+        let console = ConsoleRuntime::new(runtime.handle().clone(), db);
+        console.enter(|| {
+            check(&engine, r#"Sample::pluck("label") == [()]"#);
+            check(
+                &engine,
+                r#"Sample::order("id").pluck(["id", "shade"]) == [[1, "dark"]]"#,
+            );
+        });
+        let sent = std::mem::take(&mut *sent.lock().unwrap());
+        assert_eq!(sent[0], r#"SELECT "samples"."label" FROM "samples""#);
+        assert!(
+            sent[1]
+                .starts_with(r#"SELECT "samples"."id", "samples"."shade" FROM "samples" ORDER BY"#),
+            "{sent:?}"
+        );
+        console.enter(|| {
+            for column in Sample::COLUMNS {
+                let name = column.name;
+                check(
+                    &engine,
+                    &format!(
+                        "let plucked = Sample::pluck(\"{name}\")[0]; let shown = Sample::first().{name}; \
+                         type_of(plucked) == type_of(shown) && `${{plucked}}` == `${{shown}}`"
+                    ),
+                );
+            }
+            if postgres {
+                check(&engine, r#"Zone::pluck("tags") == [["x", "y"]]"#);
+                check(&engine, r#"Zone::pluck(["label", "span"]) == [["a", Zone::first().span]]"#);
+            }
+        });
+    }
+}

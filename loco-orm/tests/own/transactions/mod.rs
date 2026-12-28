@@ -18,6 +18,7 @@ mod blocks;
 mod callbacks;
 mod carried;
 mod connections;
+mod entered;
 mod fixtures;
 mod guarded;
 mod handles;

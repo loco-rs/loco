@@ -1,6 +1,6 @@
 //! A write that runs in a savepoint of its own keeps the guards of the executor it was given.
 use loco_orm::prelude::*;
-use loco_orm::{Db, Op, Primary, TxOptions};
+use loco_orm::{Db, InTransaction, Op, Primary, TxOptions};
 
 use super::{dbs, run, statements};
 
@@ -156,5 +156,77 @@ async fn a_write_of_several_statements_is_refused_where_writes_are() {
             .on(&db)
             .await
             .unwrap();
+    }
+}
+
+/// `no_touching` on clubs and `suppress` on notes hold on `on`; a suppressed write is not sent, so nothing refuses it.
+async fn both_hold<E: Primary>(on: &E, what: &str) {
+    assert!(on.no_touching_for::<Club>(), "{what}");
+    let note = Note::new().set(Note::body, "never").create().on(on).await;
+    assert!(
+        matches!(note, Err(Error::Suppressed { .. })),
+        "{what}: {note:?}"
+    );
+}
+
+async fn guards_around<E: Primary>(on: &E, what: &str) {
+    let quiet = on.no_touching::<Club>();
+    let both = quiet.suppress::<Note>();
+    both_hold(&both, what).await;
+    let reading = both.preventing_writes();
+    both_hold(&reading, &format!("{what}, preventing writes")).await;
+    let more = both.no_touching::<Member>();
+    both_hold(&more, &format!("{what}, no touching of another")).await;
+    let more = both.suppress::<Member>();
+    both_hold(&more, &format!("{what}, suppress of another")).await;
+    let twice = reading.preventing_writes();
+    both_hold(&twice, &format!("{what}, preventing writes twice")).await;
+
+    // A guard adds only what it is for.
+    let only = on.preventing_writes();
+    assert!(!only.no_touching_for::<Club>(), "{what}");
+    let note = Note::new().set(Note::body, "never").create().on(&only);
+    assert!(matches!(note.await, Err(Error::ReadOnly { .. })), "{what}");
+    let only = on.suppress::<Club>();
+    assert!(!only.no_touching_for::<Club>(), "{what}");
+}
+
+/// A touch that `no_touching` leaves out is no write to refuse; any other is.
+async fn touches<E: InTransaction + Primary>(on: &E, club: &Club) {
+    club.touch()
+        .on(&on.no_touching::<Club>().preventing_writes())
+        .await
+        .unwrap();
+    club.touch()
+        .on(&on.no_touching_all().preventing_writes())
+        .await
+        .unwrap();
+    let refused = club.touch().on(&on.preventing_writes()).await;
+    assert!(matches!(refused, Err(Error::ReadOnly { .. })));
+}
+
+/// A guard over another keeps it, on every kind of handle.
+#[tokio::test]
+async fn a_guard_over_a_guard_keeps_it() {
+    for db in dbs("own_guard_stack").await {
+        tables(&db).await;
+        let club = Club::new().create().on(&db).await.unwrap();
+        let log = statements(&db);
+        guards_around(&db, "database").await;
+        let tx = db.begin().await.unwrap();
+        guards_around(&tx, "transaction").await;
+        touches(&tx, &club).await;
+        let point = tx.begin_savepoint().await.unwrap();
+        guards_around(&point, "savepoint").await;
+        touches(&point, &club).await;
+        point.release().await.unwrap();
+        tx.commit().await.unwrap();
+        assert_eq!(
+            log.count("UPDATE") + log.count("INSERT"),
+            0,
+            "{:?}",
+            log.all()
+        );
+        db.close().await;
     }
 }
