@@ -246,6 +246,7 @@ async fn stored(title: &str, tx: &Transaction<'_>) -> bool {
 
 #[tokio::test]
 async fn persistence__test_build_through_factory_with_block() {
+    // `persisted?`: a draft does not say so itself (D6282), so the table is asked.
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let topic = Topic::new()
@@ -258,6 +259,7 @@ async fn persistence__test_build_through_factory_with_block() {
 
 #[tokio::test]
 async fn persistence__test_build_many_through_factory_with_block() {
+    // `persisted?`: a draft does not say so itself (D6282), so the table is asked.
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     // `Topic.build([{ "title" => "first" }, { "title" => "second" }]) { |t| t.author_name = "David" }`

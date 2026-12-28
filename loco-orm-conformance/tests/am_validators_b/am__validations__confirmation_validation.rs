@@ -145,6 +145,8 @@ impl OwnConfirmation for Own {
 #[tokio::test]
 async fn am__validations__confirmation_validation__test_does_not_override_confirmation_reader_if_present(
 ) {
+    // The rule defines no reader, so nothing could replace the model's own. That is all that is left of
+    // the test.
     let _cx = Cx::active_model().await;
     let model = Own {
         title: None,
@@ -156,6 +158,8 @@ async fn am__validations__confirmation_validation__test_does_not_override_confir
 #[tokio::test]
 async fn am__validations__confirmation_validation__test_does_not_override_confirmation_writer_if_present(
 ) {
+    // The rule defines no writer, so nothing could replace the model's own. That is all that is left of
+    // the test.
     let _cx = Cx::active_model().await;
     let mut model = Own {
         title: None,

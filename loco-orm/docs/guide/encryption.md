@@ -450,6 +450,7 @@ An `Option<Encrypted<S>>` field is an encrypted column (Rails `encrypts`). The m
 Person::encrypted_attributes();                 // ["email", "note"]
 Person::deterministic_encrypted_attributes();   // ["email"]
 person.ciphertext_for("email");                 // Some(stored text) for the current value
+person.encrypted_attribute("email");            // whether the row holds it as ciphertext, not clear text
 person.encrypt().on(db).await?;                     // Rails `encrypt`: rewrite the row's encrypted columns as ciphertext
 person.decrypt().on(db).await?;                     // Rails `decrypt`: rewrite them as plaintext
 # Ok(()) }
@@ -459,6 +460,7 @@ person.decrypt().on(db).await?;                     // Rails `decrypt`: rewrite 
 `update_columns`), and can be repeated. `decrypt` leaves plaintext in the column, so reading the row
 back needs `support_unencrypted_data: true`, as in Rails. `ciphertext_for` is the
 ciphertext the row holds while the value is as it was read, and that of the value now once it changed.
+A record not yet stored has it too: `Person::new().set(Person::email, ..).ciphertext_for(Person::email)` is what `create()` will write.
 `EncryptedRecord` is in the prelude.
 
 **Binary columns.** `Option<EncryptedBytes<S>>` on a `bytea`/`blob` column encrypts raw bytes (the
@@ -667,6 +669,11 @@ a legacy row stored as `dune` is found by `"DUNE"`, a legacy row stored as `Arra
 let rows = Member::filter(Member::email.in_list(Encrypted::<EmailFolded>::candidates("DUNE"))).all().on(&db).await?;
 # Ok(()) }
 ```
+
+With `extend_queries: true` in the `EncryptionConfig` (or `Encryptor::extend_queries(true)`) a plain `eq` and
+`in_list` on a deterministic column look for those forms by themselves, as Rails' `config.active_record.encryption.extend_queries`
+does: `Member::email.eq("DUNE")` is `email IN (..)`. `find_or_create_by` and `first_or_create` still take the value from the
+condition. `ne` and `not_in_list` compare with the current ciphertext only, as `where.not` does. It is off by default.
 
 ## 314. The encryption plumbing: byte codecs, scopes in sync code, key providers
 

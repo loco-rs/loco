@@ -205,6 +205,8 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_objec
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_uniqueness_with_polymorphic_object_scope(
 ) {
+    // `a.essays.create`: the two columns of `writer` are set by hand; the rule and its scope are what is
+    // checked.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `scope: :writer` on a polymorphic belongs_to is `writer_id` and `writer_type`.
@@ -637,6 +639,8 @@ async fn validations__uniqueness_validation__test_changing_non_unique_attribute_
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_uniqueness_on_custom_relation_primary_key() {
+    // A rule stands on a field, not on a relation: the error is filed under the key, where Rails has
+    // `errors[:keyboard]`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `validates_uniqueness_of :keyboard` is the key of the keyboard it names (`name`).
@@ -1047,7 +1051,7 @@ async fn validations__uniqueness_validation__test_validate_straight_inheritance_
         .await;
     check("L487", &w1.is_ok());
 
-    // The rule of the base class.
+    // The rule of the base class, which each model states itself: that it is inherited is not checked (D6283).
     let w2 = wiz!(IneptWizard, "Rincewind", "Quirm")
         .validate_with()
         .on(&tx)
@@ -1431,10 +1435,7 @@ async fn validations__uniqueness_validation__test_uniqueness_on_relation() {
         .await
         .unwrap();
     let t = QlTopicWithEvent::new()
-        .set(
-            QlTopicWithEvent::parent_id,
-            i32::try_from(*e1.id.get()).unwrap(),
-        )
+        .set(QlTopicWithEvent::event, &e1)
         .create()
         .on(db)
         .await
@@ -1451,10 +1452,7 @@ async fn validations__uniqueness_validation__test_uniqueness_on_relation() {
     check("L777", &sql.statements.len());
     let (_, sql) = Box::pin(capture(async {
         t.change()
-            .set(
-                QlTopicWithEvent::parent_id,
-                i32::try_from(*e2.id.get()).unwrap(),
-            )
+            .set(QlTopicWithEvent::event, &e2)
             .validate_with()
             .on(db)
             .await
@@ -1525,6 +1523,7 @@ async fn validations__uniqueness_validation__test_expression_index() {
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_case_sensitive_uniqueness_with_attribute_passed_as_integer(
 ) {
+    // A `String` column takes no integer: the cast is the caller's `to_string`, and is not checked.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.create!("title" => 101)`: the title is `"101"`.

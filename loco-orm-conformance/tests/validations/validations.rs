@@ -4,12 +4,24 @@
 //! `#[validate]` rules fail answers `Error::Validation` and sends no statement.
 //! `save(validate: false)` is `.skip_validation()` on the create shape.
 
+use loco_orm::attributes::{Attribute, Typed};
 use loco_orm::error::ValidationErrors;
+use loco_orm::types::{AttributeInput, IntegerAttr};
 use loco_orm::Build;
 use loco_orm_conformance::ar::assoc::v1::{ContextReply, ContextReplyContext};
 use loco_orm_conformance::ar::WrongReply;
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
+use std::sync::Arc;
+
+/// What was given to an attribute, as Rails recorded it.
+fn input(given: &AttributeInput) -> serde_json::Value {
+    match given {
+        AttributeInput::Int(number) => serde_json::json!(number),
+        AttributeInput::Text(text) => serde_json::json!(text),
+        other => panic!("{other:?} was not given"),
+    }
+}
 
 const FIXTURES: &[&str] = &["topics", "developers"];
 
@@ -270,20 +282,21 @@ async fn validations__test_validators() {
 
 #[tokio::test]
 async fn validations__test_throw_away_typing() {
-    use loco_orm::types::cast::{self, Casted};
     use loco_orm_conformance::ar::ValidDeveloper;
     let _cx = Cx::new(FIXTURES).await;
-    // `Developer.new("name" => "David", "salary" => "100,000")`: the salary is the text read as
-    // a number (`100`), which the salary range refuses.
-    let salary = Casted::from_user("100,000", |text| {
-        cast::integer(text).and_then(|n| i32::try_from(n).ok())
-    });
+    // `Developer.new("name" => "David", "salary" => "100,000")`: the text is cast by the attribute, and the
+    // salary range refuses the number.
+    let salary = Arc::new(Typed::<IntegerAttr<i32>>::new());
+    let salary = Attribute::from_user("salary", "100,000", salary);
+    let AttributeInput::Int(number) = *salary.value().unwrap() else {
+        panic!("an integer");
+    };
     let d = ValidDeveloper::new()
         .set(ValidDeveloper::name, "David")
-        .set(ValidDeveloper::salary, *salary.value());
+        .set(ValidDeveloper::salary, i32::try_from(number).unwrap());
     check("L142", &d.validate().is_err());
     check("L143", &d.attribute(ValidDeveloper::salary));
-    check("L144", salary.before_type_cast());
+    check("L144", &input(salary.value_before_type_cast()));
 }
 
 #[tokio::test]
@@ -340,22 +353,25 @@ impl XbPriceEstimate {
 
 #[tokio::test]
 async fn validations__test_numericality_validator_wont_be_affected_by_custom_getter() {
-    use loco_orm::types::cast::Casted;
     let cx = Cx::new(&["price_estimates"]).await;
     let tx = cx.tx().await;
-    // `PriceEstimate.new(price: 50)`: the user's `50`, kept with the text it came from.
-    let typed = Casted::from_user("50", |s| s.parse::<i32>().ok());
-    let draft = XbPriceEstimate::new().set(XbPriceEstimate::price, *typed.value());
+    // `PriceEstimate.new(price: 50)`. A record holds the value alone; where it came from is known to the
+    // attribute the application casts it with.
+    let given = Attribute::from_user("price", 50, Arc::new(Typed::<IntegerAttr<i32>>::new()));
+    let AttributeInput::Int(price) = *given.value().unwrap() else {
+        panic!("an integer");
+    };
+    let draft = XbPriceEstimate::new().set(XbPriceEstimate::price, i32::try_from(price).unwrap());
     let price = draft.attribute(XbPriceEstimate::price);
     check("L206", &XbPriceEstimate::price_formatted(price));
-    check("L207", &typed.before_type_cast().parse::<i64>().ok());
+    check("L207", &input(given.value_before_type_cast()));
     check("L208", &price);
-    check("L210", &typed.came_from_user());
+    check("L210", &given.came_from_user());
     check("L211", &draft.validate().is_ok());
     let saved = draft.create().on(&tx).await.unwrap();
-    // After the save the value comes from the database.
-    let stored = Casted::from_database(saved.price.unwrap_or_default().to_string(), saved.price);
-    check("L215", &!stored.came_from_user());
+    // A save forgets the assignment.
+    let given = given.forgetting_assignment().unwrap();
+    check("L215", &!given.came_from_user());
     check("L216", &saved.valid().on(&tx).await.is_ok());
 }
 
@@ -369,6 +385,7 @@ pub struct WibbleTopic {
 
 #[tokio::test]
 async fn validations__test_numericality_validation_with_mutation() {
+    // The topic is a stored one with the text in its title: a draft hands out no value to change in place.
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let first = WibbleTopic::first().on(&tx).await.unwrap().unwrap();

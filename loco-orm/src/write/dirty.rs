@@ -18,6 +18,16 @@ use crate::exec::Within;
 use crate::model::{Column, Model};
 use crate::types::{Bind, SqlType};
 
+/// Whether `side`, the value of the column `C` before or after a change, is `value`.
+pub(crate) fn is_value<C, V, W>(side: Option<&Bind>, value: V) -> bool
+where
+    C: Column,
+    V: crate::expr::Assign<C, W>,
+{
+    let facts = crate::facts::facts::<C::Model>();
+    side.is_some_and(|side| crate::write::same_value(facts, C::NAME, side, &value.assign_bind()))
+}
+
 /// One column of model `M`, as a changeset or a save reports it. Compare it with a
 /// column constant through [`ColumnRef::is`].
 pub struct ColumnRef<M> {
@@ -545,6 +555,30 @@ impl<M: Model> Saved<M> {
     #[must_use]
     pub fn saved_change_to_attribute<C: Column<Model = M>>(&self, _column: C) -> bool {
         self.changes.iter().any(|c| c.column.name == C::NAME)
+    }
+
+    /// Whether the write changed the column and it held `value` before (Rails
+    /// `saved_change_to_attribute?(:title, from: value)`).
+    #[must_use]
+    pub fn saved_change_from<C, V, W>(&self, _column: C, value: V) -> bool
+    where
+        C: Column<Model = M>,
+        V: crate::expr::Assign<C, W>,
+    {
+        let change = self.changes.iter().find(|c| c.column.name == C::NAME);
+        is_value::<C, V, W>(change.map(|c| &c.was), value)
+    }
+
+    /// Whether the write changed the column and it holds `value` now (Rails
+    /// `saved_change_to_attribute?(:title, to: value)`).
+    #[must_use]
+    pub fn saved_change_into<C, V, W>(&self, _column: C, value: V) -> bool
+    where
+        C: Column<Model = M>,
+        V: crate::expr::Assign<C, W>,
+    {
+        let change = self.changes.iter().find(|c| c.column.name == C::NAME);
+        is_value::<C, V, W>(change.and_then(|c| c.now.as_ref()), value)
     }
 
     /// The old and new value the write gave the column (Rails `saved_change_to_attribute`):

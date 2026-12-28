@@ -86,15 +86,15 @@ async fn am__attributes_dirty__test_checking_if_an_attribute_has_changed_to_a_pa
     let _cx = Cx::active_model().await;
     let mut model = new_model();
     model.name = text("Ringo");
-    let change = model.attribute_change(DirtyModel::name);
-    let (from, to) = change.expect("the name changed");
-    let (nil, ringo, pete) = (None, text("Ringo"), text("Pete"));
-    check("L45", &(from == nil && to == ringo));
-    check("L46", &(from == pete && to == ringo));
-    check("L47", &(to == ringo));
-    check("L48", &(to == pete));
-    check("L49", &(from == nil));
-    check("L50", &(from == pete));
+    let from_nil = || model.attribute_changed_from(DirtyModel::name, None);
+    let from = |name: &str| model.attribute_changed_from(DirtyModel::name, name);
+    let to = |name: &str| model.attribute_changed_into(DirtyModel::name, name);
+    check("L45", &(from_nil() && to("Ringo")));
+    check("L46", &(from("Pete") && to("Ringo")));
+    check("L47", &to("Ringo"));
+    check("L48", &to("Pete"));
+    check("L49", &from_nil());
+    check("L50", &from("Pete"));
 }
 
 #[tokio::test]

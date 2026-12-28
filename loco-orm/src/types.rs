@@ -547,6 +547,31 @@ pub struct EncryptedColumn {
     /// the current ciphertext reports the same row twice.
     #[doc(hidden)]
     pub unique_forms: fn(&str) -> Vec<String>,
+    /// Whether a query of a value matches all of `stored_forms` (`extend_queries`).
+    #[doc(hidden)]
+    pub extends_queries: fn() -> bool,
+    /// Whether a stored text is an encrypted message.
+    #[doc(hidden)]
+    pub sealed: fn(&str) -> bool,
+}
+
+impl EncryptedColumn {
+    /// The forms a query for the ciphertext `bind` looks for, itself first; `None` when it looks for that one only.
+    pub(crate) fn query_forms(&self, bind: &Bind) -> Option<Vec<Bind>> {
+        let Bind::Text(sealed) = bind else {
+            return None;
+        };
+        if !self.deterministic || !(self.extends_queries)() {
+            return None;
+        }
+        let mut forms = vec![sealed.clone()];
+        for form in (self.stored_forms)(&(self.open)(sealed)?) {
+            if !forms.contains(&form) {
+                forms.push(form);
+            }
+        }
+        (forms.len() > 1).then(|| forms.into_iter().map(Bind::Text).collect())
+    }
 }
 
 impl PartialEq for EncryptedColumn {

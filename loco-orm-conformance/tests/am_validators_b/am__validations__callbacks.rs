@@ -253,6 +253,8 @@ impl Callbacks for DogValidatorWithIfCondition {
 
 #[tokio::test]
 async fn am__validations__callbacks__test_if_condition_is_respected_for_before_validation() {
+    // A callback takes no `if:`: the condition is an `if` inside each one, so this shows that they run,
+    // not that the ORM asks a condition.
     let _cx = Cx::active_model().await;
     let _ = DogValidatorWithIfCondition::new().validate();
     check("L96", &history());
@@ -321,7 +323,9 @@ async fn am__validations__callbacks__test_on_multiple_condition_is_respected_for
 async fn am__validations__callbacks__test_on_multiple_condition_is_respected_for_validation_without_context(
 ) {
     let _cx = Cx::active_model().await;
-    let _ = DogValidatorWithOnMultipleCondition::new().validate();
+    let _ = DogValidatorWithOnMultipleCondition::new()
+        .context(loco_orm::validate::Context::None)
+        .validate();
     check("L150", &history());
 }
 

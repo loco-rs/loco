@@ -1,10 +1,11 @@
 //! `secure_password_test.rb`.
 
+use base64::Engine as _;
 use loco_orm::error::ValidationErrors;
 use loco_orm::password;
 use loco_orm::write::Build;
-use loco_orm::{ResetsPassword, SecurePassword as _};
-use loco_orm_conformance::oracle::{check_pair_equal, unchecked};
+use loco_orm::{raw, MessageVerifiers, ResetsPassword, SecurePassword as _};
+use loco_orm_conformance::oracle::{check_held, check_pair_equal, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// `models/user.rb`.
@@ -479,6 +480,8 @@ async fn am__secure_password__test_setting_a_nil_password_should_clear_an_existi
 
 #[tokio::test]
 async fn am__secure_password__test_override_secure_password_attribute() {
+    // There is no writer of the model to override: the count is kept by a function around `set`, and a
+    // plain `set` is not counted.
     let _setup = Setup::new().await;
     // Rust has no `super` into a generated writer: the counting one is a function around it.
     let user = User::new();
@@ -583,31 +586,56 @@ async fn am__secure_password__test_password_digest_cost_can_be_set_to_bcrypt_min
     check("L335", &new_digest_cost());
 }
 
-/// What the test's stub of `generate_token_for` answers: the purpose and life it was given.
-fn stub_token<C: ResetsPassword>(_: C) -> String {
-    format!("{}-token-{}", C::RESET_NAME, C::RESET_EXPIRES_IN)
+/// What Rails' stub of `generate_token_for` answers, read from a real token: its purpose, and the
+/// lifetime that is a part of it.
+fn purpose_of(token: &str) -> String {
+    let message = token.split("--").next().unwrap();
+    let message = base64::prelude::BASE64_URL_SAFE_NO_PAD
+        .decode(message.trim_end_matches('='))
+        .unwrap();
+    let message: serde_json::Value = serde_json::from_slice(&message).unwrap();
+    let purpose = message["_rails"]["pur"].as_str().unwrap();
+    let mut parts = purpose.split('\n').skip(1);
+    let (name, seconds) = (parts.next().unwrap(), parts.next().unwrap());
+    format!("{name}-token-{seconds}")
 }
 
 #[tokio::test]
 async fn am__secure_password__test_password_reset_token() {
     let _setup = Setup::new().await;
+    MessageVerifiers::new("secret").unwrap().install();
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    raw::execute("CREATE TABLE pilots (id INTEGER PRIMARY KEY, password_digest TEXT)")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    let pilot = Pilot::new().set(Pilot::password, "secret");
+    let pilot = pilot.create().on(&db).await.unwrap();
+    let token = pilot.password_reset_token().unwrap();
     unchecked("L339", &["refute"], "Rails' test asks `nil`, not a person");
-    check("L340", &stub_token(Pilot::password_digest));
-    let why = "the test's stub finder answers a string; a finder here answers a record";
-    unchecked("L342", &["assert_equal"], why);
-    unchecked("L343", &["assert_equal"], why);
+    check("L340", &purpose_of(&token));
+    // Rails' stub finder answers a text with the purpose and the token; here the finders look for the row.
+    let found = Pilot::find_by_password_reset_token(&token).on(&db).await;
+    let is_pilot = found.unwrap().is_some_and(|found| found.id == pilot.id);
+    check_held("L342", &["assert_equal"], is_pilot);
+    let found = Pilot::find_by_password_reset_token_or_fail(&token)
+        .on(&db)
+        .await;
+    check_held("L343", &["assert_equal"], found.unwrap().id == pilot.id);
 }
 
 #[tokio::test]
 async fn am__secure_password__test_password_reset_token_duration() {
     let _setup = Setup::new().await;
-    check("L347", &stub_token(SlowPilot::password_digest));
+    MessageVerifiers::new("secret").unwrap().install();
     let pilot = SlowPilot {
         id: Id::new(1),
-        password_digest: None,
+        password_digest: Some(password::digest_for_tests("secret", 4)),
         password: None,
         password_confirmation: None,
         password_challenge: None,
     };
+    check("L347", &purpose_of(&pilot.password_reset_token().unwrap()));
     check("L348", &pilot.password_reset_token_expires_in());
 }

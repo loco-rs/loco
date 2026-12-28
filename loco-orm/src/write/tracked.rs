@@ -11,10 +11,12 @@
 
 use std::ops::{Deref, DerefMut};
 
-use crate::model::{Column, Model};
+use crate::expr::Assign;
+use crate::model::{Column, Keyed, Model, Writable};
 use crate::types::{Bind, SqlType};
 use crate::write::build::SetKey;
-use crate::write::dirty::Change;
+use crate::write::dirty::{is_value, Change};
+use crate::write::OneRow;
 
 /// The current value of every attribute of `record` by name: the columns in `COLUMNS` order,
 /// then the `#[transient]` attributes.
@@ -96,10 +98,14 @@ fn attribute_name<C: Column>() -> &'static str {
 
 /// The typed values of `C` in a list of changes; `None` when it is not in the list.
 fn typed_change<C: Column>(changes: &[Pair]) -> Change<C::Type> {
+    change_of::<C>(changes).map(|(_, was, now)| (C::Type::from_bind(was), C::Type::from_bind(now)))
+}
+
+/// The change of `C` in a list of changes.
+fn change_of<C: Column>(changes: &[Pair]) -> Option<&Pair> {
     changes
         .iter()
         .find(|(name, _, _)| *name == attribute_name::<C>())
-        .map(|(_, was, now)| (C::Type::from_bind(was), C::Type::from_bind(now)))
 }
 
 /// A record and the values it had when it was wrapped (Rails `ActiveModel::Dirty`).
@@ -109,6 +115,8 @@ pub struct Tracked<M: Model> {
     original: Vec<(&'static str, Bind)>,
     /// The values as they were last loaded, assigned or normalized: one that differs was changed in place.
     assigned: Vec<(&'static str, Bind)>,
+    /// What [`set`](Self::set) was given for an attribute, before its `normalize` function.
+    given: Vec<(&'static str, Bind)>,
     /// The attributes [`will_change`](Self::will_change) marked.
     forced: Vec<&'static str>,
     /// What the last [`changes_applied`](Self::changes_applied) applied.
@@ -124,6 +132,7 @@ impl<M: Model + Clone> Tracked<M> {
             original_record: record.clone(),
             record,
             assigned: original.clone(),
+            given: Vec::new(),
             original,
             forced: Vec::new(),
             previous: Vec::new(),
@@ -216,6 +225,12 @@ impl<M: Model + Clone> Tracked<M> {
         let sets: Vec<(&'static str, Bind)> = sets
             .into_iter()
             .map(|(name, bind)| {
+                self.given
+                    .retain(|(n, _)| *n != name.strip_prefix('~').unwrap_or(name));
+                if M::NORMALIZES {
+                    let plain = name.strip_prefix('~').unwrap_or(name);
+                    self.given.push((plain, bind.clone()));
+                }
                 let bind = M::__normalize(name, bind);
                 (name.strip_prefix('~').unwrap_or(name), bind)
             })
@@ -244,6 +259,29 @@ impl<M: Model + Clone> Tracked<M> {
     #[must_use]
     pub fn attribute_changed<C: Column<Model = M>>(&self, _column: C) -> bool {
         self.changed_names().contains(&attribute_name::<C>())
+    }
+
+    /// Rails `title_changed?(from: value)`: the attribute changed and was `value` before.
+    /// For both sides, ask this and [`attribute_changed_into`](Self::attribute_changed_into).
+    #[must_use]
+    pub fn attribute_changed_from<C, V, W>(&self, _column: C, value: V) -> bool
+    where
+        C: Column<Model = M>,
+        V: Assign<C, W>,
+    {
+        let changes = self.changes();
+        is_value::<C, V, W>(change_of::<C>(&changes).map(|(_, was, _)| was), value)
+    }
+
+    /// Rails `title_changed?(to: value)`: the attribute changed and became `value`.
+    #[must_use]
+    pub fn attribute_changed_into<C, V, W>(&self, _column: C, value: V) -> bool
+    where
+        C: Column<Model = M>,
+        V: Assign<C, W>,
+    {
+        let changes = self.changes();
+        is_value::<C, V, W>(change_of::<C>(&changes).map(|(.., now)| now), value)
     }
 
     /// Rails `title_change`: the original and the present value of a changed attribute, `None` for an unchanged one.
@@ -279,6 +317,29 @@ impl<M: Model + Clone> Tracked<M> {
         self.previous
             .iter()
             .any(|(name, ..)| *name == attribute_name::<C>())
+    }
+
+    /// Rails `title_previously_changed?(from: value)`: the attribute changed in the last [`changes_applied`](Self::changes_applied) and was `value` before.
+    /// For both sides, ask this and [`attribute_previously_changed_into`](Self::attribute_previously_changed_into).
+    #[must_use]
+    pub fn attribute_previously_changed_from<C, V, W>(&self, _column: C, value: V) -> bool
+    where
+        C: Column<Model = M>,
+        V: Assign<C, W>,
+    {
+        let changes = &self.previous;
+        is_value::<C, V, W>(change_of::<C>(changes).map(|(_, was, _)| was), value)
+    }
+
+    /// Rails `title_previously_changed?(to: value)`: the attribute changed in the last [`changes_applied`](Self::changes_applied) and became `value`.
+    #[must_use]
+    pub fn attribute_previously_changed_into<C, V, W>(&self, _column: C, value: V) -> bool
+    where
+        C: Column<Model = M>,
+        V: Assign<C, W>,
+    {
+        let changes = &self.previous;
+        is_value::<C, V, W>(change_of::<C>(changes).map(|(.., now)| now), value)
     }
 
     /// Rails `title_previous_change`: the values before and after the last
@@ -326,6 +387,7 @@ impl<M: Model + Clone> Tracked<M> {
 
     fn settle(&mut self) {
         self.forced.clear();
+        self.given.clear();
         self.original = values(&self.record);
         self.assigned.clone_from(&self.original);
         self.original_record = self.record.clone();
@@ -335,6 +397,7 @@ impl<M: Model + Clone> Tracked<M> {
     pub fn restore<C: Column<Model = M>>(&mut self, _column: C) {
         let name = attribute_name::<C>();
         self.forced.retain(|forced| *forced != name);
+        self.given.retain(|(given, _)| *given != name);
         if let Some(was) = self.original.iter().find(|(n, _)| *n == name) {
             self.record = self.record.__with_binds(std::slice::from_ref(was));
         }
@@ -344,8 +407,51 @@ impl<M: Model + Clone> Tracked<M> {
     /// Rails `restore_attributes`: put every original value back.
     pub fn restore_all(&mut self) {
         self.forced.clear();
+        self.given.clear();
         self.record = self.original_record.clone();
         self.assigned.clone_from(&self.original);
+    }
+}
+
+impl<M: Writable + Keyed + Clone> Tracked<M> {
+    /// The changeset that writes what changed, in place or with [`set`](Self::set) (Rails `save`):
+    ///
+    /// ```ignore
+    /// let mut topic = Tracked::new(topic);
+    /// topic.content.push_str("!");
+    /// let topic = topic.change().update().on(&db).await?;
+    /// ```
+    ///
+    /// It is a changeset like that of the record itself, over the values the record was wrapped with. Track
+    /// the record it answers from then on.
+    #[must_use]
+    pub fn change(&self) -> M::Changes<OneRow> {
+        // A `#[transient]` attribute is not written: the record of the changeset holds it, for the rules.
+        let mut transient = values(&self.record);
+        transient.retain(|(name, _)| crate::model::column_index(M::COLUMNS, name).is_none());
+        let record = self.original_record.__with_binds(&transient);
+        let assigned = |name: &str, now: &Bind| {
+            let mut all = self.assigned.iter();
+            all.any(|(n, bind)| *n == name && bind == now)
+        };
+        let mut sets = Vec::new();
+        let mut forced = Vec::new();
+        for (name, was, now) in self.changes() {
+            if crate::model::column_index(M::COLUMNS, name).is_none() {
+                continue;
+            }
+            if self.forced.contains(&name) {
+                forced.push((name, was));
+            }
+            // The write normalizes: an assigned value goes back to what was given.
+            let given = self.given.iter().find(|(n, _)| *n == name);
+            let bind = match given {
+                Some((_, given)) if assigned(name, &now) => given.clone(),
+                _ => now,
+            };
+            sets.push((name, bind));
+        }
+        super::Changes::of_tracked(record, sets, forced).into()
     }
 }
 

@@ -63,6 +63,13 @@ pub struct ModelName {
     pub uncountable: bool,
 }
 
+/// The name itself, as Rails' `model_name.to_json` gives it: `"Blog::Post"`.
+impl serde::Serialize for ModelName {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.name)
+    }
+}
+
 /// `"Post::TrackBack".underscore` is `post/track_back`, `"HTTPRequest".underscore` is `http_request`.
 pub(crate) fn underscore(name: &str) -> String {
     let path = name.replace("::", "/");

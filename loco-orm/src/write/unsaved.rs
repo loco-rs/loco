@@ -35,6 +35,8 @@ pub struct Unsaved<M: Model> {
     base: Vec<Bind>,
     /// The `#[transient]` attributes, after the columns (set by the create shape, else NULL).
     extra: Vec<(&'static str, Bind)>,
+    /// The table's literal defaults, as the schema has them.
+    defaults: Arc<Vec<(String, String)>>,
     instance: u64,
     /// What `validate` found (Rails `errors`); shared by `becomes`.
     errors: Option<crate::error::ValidationErrors>,
@@ -93,6 +95,7 @@ impl<M: Model> Unsaved<M> {
             binds,
             base,
             extra,
+            defaults,
             instance: NEXT.fetch_add(1, Ordering::Relaxed),
             errors: None,
             model: PhantomData,
@@ -110,6 +113,7 @@ impl<M: Model> Unsaved<M> {
             binds,
             base,
             extra,
+            defaults: Arc::default(),
             instance: NEXT.fetch_add(1, Ordering::Relaxed),
             errors: None,
             model: PhantomData,
@@ -273,6 +277,7 @@ impl<M: Model> Unsaved<M> {
             binds,
             base: pick(&self.base),
             extra,
+            defaults: Arc::clone(&self.defaults),
             instance: NEXT.fetch_add(1, Ordering::Relaxed),
             // Rails `becomes` shares `@errors`: the new view starts with the errors found so far.
             errors: self.errors.clone(),
@@ -292,6 +297,19 @@ impl<M: Model> Unsaved<M> {
                 .get(crate::model::column_index(M::COLUMNS, C::NAME)?)?,
         };
         <C::Type as crate::types::SqlType>::from_bind(held)
+    }
+
+    /// The table's default for `column` as the schema writes it (`"2.78"` for a decimal), when the new
+    /// record holds it: Rails' `price_before_type_cast` of a new record nobody gave a price. `None` for a column
+    /// without a literal default, and for one the shape set to another value.
+    #[must_use]
+    pub fn default_before_type_cast<C: crate::model::Column<Model = M>>(
+        &self,
+        _column: C,
+    ) -> Option<&str> {
+        let at = crate::model::column_index(M::COLUMNS, C::NAME)?;
+        let (_, text) = self.defaults.iter().find(|(name, _)| name == C::NAME)?;
+        (self.binds.get(at)? == self.base.get(at)?).then_some(text)
     }
 
     /// The key's binds when every part of it is set (Rails `id` present), else `None`.

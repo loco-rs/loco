@@ -41,6 +41,7 @@ async fn dup__test_dup_timestamps_are_cleared() {
 
 #[tokio::test]
 async fn dup__test_dup_record_not_persisted_after_rollback_transaction() {
+    // The record itself does not learn of the rollback (`differences.md`): the table is asked (D6282).
     let cx = Cx::new(&["movies"]).await;
     let tx = cx.tx().await;
     let mut created = None;

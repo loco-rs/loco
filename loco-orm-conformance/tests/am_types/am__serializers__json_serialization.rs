@@ -118,6 +118,7 @@ async fn am__serializers__json_serialization__test_should_not_include_root_in_js
 #[tokio::test]
 async fn am__serializers__json_serialization__test_should_include_root_in_json_if_include_root_in_json_is_true(
 ) {
+    // The root is asked for on each call: there is no setting of the class.
     let _cx = Cx::active_model().await;
     let contact = contact();
     let text = Serializable::new(&contact)
@@ -242,6 +243,7 @@ async fn am__serializers__json_serialization__test_as_json_should_serialize_time
 #[tokio::test]
 async fn am__serializers__json_serialization__test_as_json_should_return_a_hash_if_include_root_in_json_is_true(
 ) {
+    // The root is asked for on each call: there is no setting of the class.
     let _cx = Cx::active_model().await;
     let contact = contact();
     let json = Serializable::new(&contact)
@@ -463,6 +465,6 @@ async fn am__serializers__json_serialization__test_custom_as_json_options_should
 #[tokio::test]
 async fn am__serializers__json_serialization__test_class_model_name_should_be_json_encodable() {
     let _cx = Cx::active_model().await;
-    let text = serde_json::to_string(&Contact::model_name().name).unwrap();
+    let text = serde_json::to_string(&Contact::model_name()).unwrap();
     check_match("L280", &text, r#""Contact""#);
 }

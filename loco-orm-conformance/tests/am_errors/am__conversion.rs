@@ -142,6 +142,8 @@ async fn am__conversion__test_to_param_returns_nil_if_composite_id_is_incomplete
 
 #[tokio::test]
 async fn am__conversion__test_to_param_returns_nil_if_to_key_is_nil() {
+    // Rails' subclass answers `persisted?` with true and has no key. No value here is both, so that
+    // `persisted?` is ignored is not checked.
     let _cx = Cx::active_model().await;
     // A stored record always has its key here, so only one from `new` can lack it.
     let contact = unsaved();

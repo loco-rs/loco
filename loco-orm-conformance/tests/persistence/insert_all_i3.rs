@@ -206,6 +206,8 @@ async fn insert_all__test_insert_all_and_upsert_all_finds_index_with_inverted_un
 
 #[tokio::test]
 async fn insert_all__test_insert_all_and_upsert_all_with_aliased_attributes() {
+    // `result.columns`: the answer is typed by the column asked for and has no names, so its value is
+    // looked at.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let before = book_count(&tx).await.unwrap();
@@ -604,6 +606,12 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_m
     check_this_year(731, ship_years(&ship));
 }
 
+/// `alice.created_at`, by the alias.
+fn stamp(developer: &StampedDeveloper, alias: &str) -> Option<NaiveDateTime> {
+    let value = loco_orm::write::tracked::read_attribute(developer, alias).unwrap();
+    loco_orm::__private::SqlType::from_bind(&value)
+}
+
 #[tokio::test]
 async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_columns_are_aliased() {
     let cx = Cx::at(&[], now()).await;
@@ -620,19 +628,35 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_column
     .await
     .unwrap();
     let alice = StampedDeveloper::find(Id::new(101)).on(&tx).await.unwrap();
-    check_held("L744", &["refute_nil"], alice.legacy_created_at.is_some());
-    check_held("L745", &["refute_nil"], alice.legacy_created_on.is_some());
-    check_held("L746", &["refute_nil"], alice.legacy_updated_at.is_some());
-    check_held("L747", &["refute_nil"], alice.legacy_updated_on.is_some());
+    check_held(
+        "L744",
+        &["refute_nil"],
+        stamp(&alice, "created_at").is_some(),
+    );
+    check_held(
+        "L745",
+        &["refute_nil"],
+        stamp(&alice, "created_on").is_some(),
+    );
+    check_held(
+        "L746",
+        &["refute_nil"],
+        stamp(&alice, "updated_at").is_some(),
+    );
+    check_held(
+        "L747",
+        &["refute_nil"],
+        stamp(&alice, "updated_on").is_some(),
+    );
     // `alice.update!(created_at: nil, created_on: nil, updated_at: nil, updated_on: nil)`
     let none = None::<loco_orm::NaiveDateTime>;
     alice
         .clone()
         .change()
-        .set(StampedDeveloper::legacy_created_at, none)
-        .set(StampedDeveloper::legacy_created_on, none)
-        .set(StampedDeveloper::legacy_updated_at, none)
-        .set(StampedDeveloper::legacy_updated_on, none)
+        .set(StampedDeveloper::created_at, none)
+        .set(StampedDeveloper::created_on, none)
+        .set(StampedDeveloper::updated_at, none)
+        .set(StampedDeveloper::updated_on, none)
         .update()
         .on(&tx)
         .await
@@ -650,10 +674,18 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_column
     .await
     .unwrap();
     let alice = StampedDeveloper::find(alice.id).on(&tx).await.unwrap();
-    check("L754", &alice.legacy_created_at);
-    check("L755", &alice.legacy_created_on);
-    check_held("L756", &["refute_nil"], alice.legacy_updated_at.is_some());
-    check_held("L757", &["refute_nil"], alice.legacy_updated_on.is_some());
+    check("L754", &stamp(&alice, "created_at"));
+    check("L755", &stamp(&alice, "created_on"));
+    check_held(
+        "L756",
+        &["refute_nil"],
+        stamp(&alice, "updated_at").is_some(),
+    );
+    check_held(
+        "L757",
+        &["refute_nil"],
+        stamp(&alice, "updated_on").is_some(),
+    );
 }
 
 // ---- bulk writes on a relation ----------------------------------------------------------

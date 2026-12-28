@@ -10,10 +10,10 @@ a loop, or a string of code), so Rails counts more runs than the manifest has ro
 
 | suite | directory | files | no tests | rows | `port` | `compile-fail` | `na` | `deferred` | `untriaged` |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Active Record | `activerecord/test/cases` | 369 | 1 | 9491 | 8412 | 436 | 643 | 0 | 0 |
+| Active Record | `activerecord/test/cases` | 369 | 1 | 9491 | 8411 | 436 | 644 | 0 | 0 |
 | Active Record with Active Job | `activerecord/test/activejob` | 4 | 0 | 30 | 21 | 0 | 9 | 0 | 0 |
 | Arel | `activerecord/test/cases/arel` | 59 | 0 | 709 | 627 | 17 | 65 | 0 | 0 |
-| Active Model | `activemodel/test/cases` | 58 | 1 | 986 | 909 | 30 | 47 | 0 | 0 |
+| Active Model | `activemodel/test/cases` | 58 | 1 | 986 | 908 | 30 | 48 | 0 | 0 |
 
 "No tests" counts the files that define no test themselves. They are listed, with the reason, in
 `manifest/files-without-tests.toml`. `scripts/orm/manifest.py lint` fails when a test file of these suites is
@@ -32,9 +32,9 @@ neither in the manifest nor in that list.
 
 | status | meaning | rows |
 |---|---|---:|
-| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 9969 |
+| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 9967 |
 | `compile-fail` | Rails fails or coerces at run time; in Rust the code must not compile, and a test checks that | 483 |
-| `na` | not applicable: the test is about something loco-orm does not have by design; it names a reason | 764 |
+| `na` | not applicable: the test is about something loco-orm does not have by design; it names a reason | 766 |
 | `deferred` | applicable, but waits for the feature it names | 0 |
 | `untriaged` | not looked at yet | 0 |
 
@@ -59,6 +59,6 @@ see `research/orm-eval/state/KPI.md`. The reasons for `na` are a closed list, `m
 | R14 | Rails framework coupling (I18n, GlobalID, signed ids, encryption) | 43 |
 | R15 | adapter feature outside the supported set | 412 |
 | R16 | deprecated Rails behaviour | 4 |
-| R17 | intentional divergence (needs a decision id) | 23 |
+| R17 | intentional divergence (needs a decision id) | 25 |
 | R18 | object-graph autosave / nested attributes | 3 |
 | R19 | duplicate run of a shared module | 9 |

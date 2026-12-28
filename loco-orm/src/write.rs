@@ -828,7 +828,8 @@ pub(crate) fn apply_scope<M: Model>(
 
 /// The column values a filter pins down (Rails `where_values_hash`): every top-level
 /// `AND`ed `column = value` and `column IS NULL` on `M`'s own table. Where a column is
-/// pinned twice the later condition wins. `IN`, ranges and `OR` pin nothing.
+/// pinned twice the later condition wins. `IN`, ranges and `OR` pin nothing, but for the forms of
+/// one encrypted value, which pin the first.
 pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
     let mut out: Vec<(&'static str, Bind)> = Vec::new();
     let mut terms = vec![filter];
@@ -853,6 +854,19 @@ pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
                 }
                 _ => continue,
             },
+            Node::In {
+                expr,
+                list,
+                negated: false,
+            } => match *expr {
+                Node::Column { table, column } if table == M::TABLE => {
+                    match one_encrypted_value::<M>(column, list) {
+                        Some(bind) => (column, bind),
+                        None => continue,
+                    }
+                }
+                _ => continue,
+            },
             Node::IsNull(inner) => match *inner {
                 Node::Column { table, column } if table == M::TABLE => {
                     match crate::model::column_info(M::COLUMNS, column) {
@@ -871,6 +885,18 @@ pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
         out.push((info.name, bind));
     }
     out
+}
+
+/// The value `eq` wrote as the list of its stored forms (`extend_queries`), as it is stored now.
+fn one_encrypted_value<M: Model>(column: &str, list: Vec<Node>) -> Option<Bind> {
+    let encryption = crate::model::column_info(M::COLUMNS, column)?.encryption?;
+    let mut list = list.into_iter();
+    let Some(Node::Bind(first)) = list.next() else {
+        return None;
+    };
+    let forms = encryption.query_forms(&first)?;
+    let same = |node: Node| matches!(node, Node::Bind(bind) if forms.contains(&bind));
+    list.all(same).then_some(first)
 }
 
 /// The `IN` lists a filter pins (Rails `where_values_hash` records `title => [..]` for `where(title: [..])`): every
@@ -4063,8 +4089,8 @@ impl<M: Model, T> Changes<M, T> {
     }
 }
 
-/// What `Changes::set` takes: a settable column and a value, a `#[polymorphic]` reference and its
-/// target, or a decimal column and a [`DecimalInput`](crate::validate::DecimalInput). `W` is an
+/// What `Changes::set` takes: a settable column and a value, a `belongs_to` and the record it points at,
+/// a `#[polymorphic]` reference and its target, or a decimal column and a [`DecimalInput`](crate::validate::DecimalInput). `W` is an
 /// inferred witness; its shapes differ per impl, which keeps the impls apart.
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
@@ -4084,6 +4110,24 @@ where
 {
     fn __change<T>(self, value: V, changes: Changes<C::Model, T>) -> Changes<C::Model, T> {
         changes.put_node(C::NAME, value.set_node())
+    }
+}
+
+/// Rails `post.author = author`: the foreign key of the record it points at.
+impl<'t, R> ChangeKey<R::Source, &'t R::Target, ()> for R
+where
+    R: crate::load::Relation + for<'a> assoc::Assoc<Proxy<'a> = BelongsToOf<'a, R>>,
+    R::Target: Keyed,
+{
+    fn __change<T>(
+        self,
+        target: &'t R::Target,
+        changes: Changes<R::Source, T>,
+    ) -> Changes<R::Source, T> {
+        let sets = assoc::linked_sets::<R>(&assoc::one_hop::<R>(), target);
+        sets.into_iter().fold(changes, |changes, (column, key)| {
+            changes.put_node(column, Node::Bind(key))
+        })
     }
 }
 
@@ -4174,6 +4218,20 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             }
         }
         pending
+    }
+
+    /// A changeset over `record` with the values of a [`Tracked`](tracked::Tracked) one.
+    pub(crate) fn of_tracked(
+        record: M,
+        sets: Vec<(&'static str, Bind)>,
+        forced: Vec<(&'static str, Bind)>,
+    ) -> Self {
+        let mut changes = Self::for_record(record);
+        changes.sets = (sets.into_iter())
+            .map(|(name, bind)| (name, Node::Bind(bind)))
+            .collect();
+        changes.forced = forced;
+        changes
     }
 
     /// The write of a graph: it checked the children it attached with those that are stored.

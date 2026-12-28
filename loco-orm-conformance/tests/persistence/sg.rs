@@ -458,6 +458,8 @@ async fn signed_id__test_find_signed_record_with_bang_with_purpose_raises() {
 
 #[tokio::test]
 async fn signed_id__test_fail_to_work_when_signed_id_verifier_secret_lambda_is_nil() {
+    // An empty secret is refused where the verifier is built, so no record can be asked for a signed id
+    // with one.
     let _cx = Cx::new(&[]).await;
     // A secret that is not there: Rails' lambda answers `nil` and `signed_id` raises
     // `ArgumentError`; a verifier cannot be built from an empty one.
@@ -812,9 +814,9 @@ async fn token_for__test_does_not_find_record_when_embedded_data_is_different() 
         .scope(async {
             let tx = cx.tx().await;
             let w = world(&tx).await;
-            // `@user.update!(password: "new password")`: `has_secure_password` is bcrypt, which loco-orm
-            // does not do; what the row asserts is that a changed digest changes the embedded salt.
-            let new_digest = format!("$2a$4${}{}", "a".repeat(22), "b".repeat(31));
+            // `@user.update!(password: "new password")`: the bcrypt digest a `#[has_secure_password]` model
+            // makes of it, whose salt is what the token embeds.
+            let new_digest = loco_orm::password::digest_for_tests("new password", 4);
             w.user
                 .change()
                 .set(SgUser::password_digest, new_digest)
@@ -952,6 +954,8 @@ async fn token_for__test_finds_record_with_a_composite_primary_key() {
 #[tokio::test]
 async fn signed_id__test_when_signed_id_verifier_secret_is_set_signed_id_verifier_uses_legacy_options_by_default(
 ) {
+    // The verifier's options (digest, serializer, `url_safe`) are left out: there is one format, so both
+    // sides write the same one.
     let cx = Cx::new(FIXTURES).await;
     cx.db()
         .scope(async {

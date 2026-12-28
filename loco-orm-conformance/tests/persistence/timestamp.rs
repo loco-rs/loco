@@ -59,6 +59,11 @@ async fn owner_of(pet: &LtPet, tx: &Transaction<'_>) -> LtOwner {
 #[model(table_name = "timestamp_attribute_posts")]
 pub struct TimestampAttributePost {
     pub id: Id<TimestampAttributePost>,
+    /// `attr_accessor :created_at, :updated_at`.
+    #[transient]
+    pub created_at: Option<Timestamp>,
+    #[transient]
+    pub updated_at: Option<Timestamp>,
 }
 
 #[tokio::test]
@@ -66,8 +71,7 @@ async fn timestamp__test_do_not_write_timestamps_on_save_if_they_are_not_attribu
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `with_example_table`: the table exists for the block only (the transaction). `post.save!`
-    // must not try to write `created_at` / `updated_at`: the insert names only the key, and the
-    // model declares no stamp column to read (`attr_accessor` stays nil).
+    // must not try to write `created_at` / `updated_at`: the insert names only the key.
     let (created, sql) = capture(async {
         raw::execute("create table timestamp_attribute_posts(id integer primary key)")
             .run()
@@ -80,10 +84,10 @@ async fn timestamp__test_do_not_write_timestamps_on_save_if_they_are_not_attribu
             .await
     })
     .await;
-    created.unwrap();
+    let post = created.unwrap();
     check_sql("L649", &sql);
-    check("L649", &TimestampAttributePost::CREATED_AT.first());
-    check("L650", &TimestampAttributePost::UPDATED_AT.first());
+    check("L649", &post.created_at);
+    check("L650", &post.updated_at);
 }
 
 #[tokio::test]
@@ -364,9 +368,9 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_pa
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     let toy1 = LtToy::find(Id::new(1)).on(&tx).await.unwrap();
-    let old_pet = LtPet::find(toy1.pet_id.unwrap()).on(&tx).await.unwrap();
+    let old_pet = toy1.related(LtToy::pet).sole().on(&tx).await.unwrap();
     let toy2 = LtToy::find(Id::new(2)).on(&tx).await.unwrap();
-    let new_pet = LtPet::find(toy2.pet_id.unwrap()).on(&tx).await.unwrap();
+    let new_pet = toy2.related(LtToy::pet).sole().on(&tx).await.unwrap();
     let time = earlier();
     let old_pet = old_pet
         .change()
@@ -383,7 +387,7 @@ async fn timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_pa
         .await
         .unwrap();
     toy1.change()
-        .set(LtToy::pet_id, Some(new_pet.pet_id))
+        .set(LtToy::pet, &new_pet)
         .update()
         .on(&tx)
         .await
@@ -492,7 +496,7 @@ async fn timestamp__test_clearing_association_touches_the_old_record() {
     let cx = Cx::at(FIXTURES, now()).await;
     let tx = cx.tx().await;
     let toy = LtToy::find(Id::new(1)).on(&tx).await.unwrap();
-    let pet = LtPet::find(toy.pet_id.unwrap()).on(&tx).await.unwrap();
+    let pet = toy.related(LtToy::pet).sole().on(&tx).await.unwrap();
     let time = earlier();
     let pet = pet
         .change()
@@ -501,6 +505,7 @@ async fn timestamp__test_clearing_association_touches_the_old_record() {
         .on(&tx)
         .await
         .unwrap();
+    // `toy.pet = nil`: the key says it.
     toy.change()
         .set(LtToy::pet_id, None)
         .update()
@@ -802,14 +807,12 @@ async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_u
         .await
         .unwrap();
     let previously_updated_at = stamp(stale.legacy_updated_at);
-    // `@developer.becomes(DeveloperCalledJamis)`: the same row read through the scoped model,
-    // which its default scope excludes (the row is not Jamis).
+    // `@developer.becomes(DeveloperCalledJamis)`: `becomes` is for the types of one `sti(..)` family, so the
+    // row is read as the other model, past its default scope, which excludes it.
     let developer = JamisDeveloper::unscoped()
-        .filter(JamisDeveloper::id.eq(Id::<JamisDeveloper>::new(stale.id.into_inner())))
-        .first()
+        .find(Id::<JamisDeveloper>::new(stale.id.into_inner()))
         .on(&tx)
         .await
-        .unwrap()
         .unwrap();
     let touched = developer.touch_saved().on(&tx).await.unwrap();
     check_instants(
@@ -826,18 +829,8 @@ async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_u
         .collect();
     keys.sort_unstable();
     check("L62", &keys);
-    loco_orm_conformance::oracle::unchecked(
-        "L60",
-        &["refute_predicate"],
-        "a saved record holds no unsaved changes: they live in the changeset, so there is nothing to ask",
-    );
-    let reloaded = JamisDeveloper::unscoped()
-        .filter(JamisDeveloper::id.eq(Id::<JamisDeveloper>::new(stale.id.into_inner())))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    check("L60", &!touched.clone().change().has_changes_to_save());
+    let reloaded = touched.reload().on(&tx).await.unwrap();
     check_instants(
         "L65",
         Instants::NotEqual,

@@ -374,10 +374,16 @@ impl ValidationErrors {
     }
 
     /// Record a typed failure for a column with the kind's default message
-    /// (Rails `errors.add(:title, :blank)`).
-    pub fn add_kind<C: ErrorKey>(&mut self, column: C, kind: ErrorKind) {
+    /// (Rails `errors.add(:title, :blank)`). Answers the failure as it was filed.
+    #[expect(
+        clippy::missing_panics_doc,
+        reason = "the failure at the last place was just filed"
+    )]
+    pub fn add_kind<C: ErrorKey>(&mut self, column: C, kind: ErrorKind) -> ValidationError {
         let message = kind.text();
         self.errors.push((column.error_key().into(), kind, message));
+        let last = self.object(self.errors.len() - 1);
+        last.expect("the failure just filed")
     }
 
     /// A typed failure under a name that is not a column (a relation, `errors.add(:developer, :required)`).

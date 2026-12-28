@@ -18,6 +18,7 @@ const FIXTURES: &[&str] = &["topics", "warehouse-things"];
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias_attribute() {
+    // A rule stands on its field, not on an alias of it: only the value is set through the alias.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.alias_attribute :new_title, :title; Topic.validates_uniqueness_of(:new_title)`
@@ -31,6 +32,8 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_uniqueness_with_aliases() {
+    // A rule stands on its field, and its scope names one: that both may be given by an alias is not
+    // checked.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Reply.validates_uniqueness_of(:new_content, scope: :new_parent_id)`

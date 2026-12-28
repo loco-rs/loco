@@ -27,6 +27,15 @@ impl Generator<'_> {
         let tokens = self.fields.iter().filter_map(|f| {
             let length = f.secure_token?;
             let column = &f.column;
+            // Rails' `on: :initialize` makes the token when the record is made: one it was given since stays,
+            // a blank one too.
+            if f.secure_initialize {
+                return Some(quote! {
+                    if !values.iter().any(|(__n, _)| *__n == #column) {
+                        values.push((#column, #p::SqlType::to_bind(&#p::secure_token::<#length>())));
+                    }
+                });
+            }
             Some(quote! {
                 match values.iter().rposition(|(__n, _)| *__n == #column) {
                     None => values.push((#column, #p::SqlType::to_bind(&#p::secure_token::<#length>()))),

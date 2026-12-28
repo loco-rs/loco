@@ -1,5 +1,5 @@
-//! `extended_deterministic_queries_test.rb`. A query over a deterministic column spells the stored forms of the
-//! value (`Encrypted::candidates`): the encrypted form, the previous schemes, and clear text where the scheme
+//! `extended_deterministic_queries_test.rb`. With `extend_queries` on, a query for a value of a deterministic
+//! column matches its stored forms: the encrypted form, the previous schemes, and clear text where the scheme
 //! supports it.
 use loco_orm::Encrypted;
 use loco_orm_conformance::oracle::unchecked;
@@ -9,11 +9,13 @@ use super::models::*;
 
 /// `Model.find_by(name: "Dune")` (core) and `Model.where("id > 0").find_by(name: "Dune")` (relation).
 macro_rules! finds {
-    ($model:ident, $scheme:ty, $tx:expr, $name:expr) => {{
-        let cands = || $model::name.in_list(Encrypted::<$scheme>::candidates($name));
-        let core = $model::find_by(cands()).on($tx).await.unwrap();
+    ($model:ident, $tx:expr, $name:expr) => {{
+        let core = $model::find_by($model::name.eq($name))
+            .on($tx)
+            .await
+            .unwrap();
         let relation = $model::filter($model::id.gt(Id::new(0)))
-            .find_by(cands())
+            .find_by($model::name.eq($name))
             .on($tx)
             .await
             .unwrap();
@@ -53,7 +55,7 @@ async fn encryption__extended_deterministic_queries__test_finds_records_when_dat
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     unencrypted_book(&tx, "Dune").await;
-    assert_found("L14", "L15", finds!(EncBook, Det, &tx, "Dune"));
+    assert_found("L14", "L15", finds!(EncBook, &tx, "Dune"));
 }
 
 #[tokio::test]
@@ -61,7 +63,7 @@ async fn encryption__extended_deterministic_queries__test_finds_records_when_dat
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     encrypted_book(&tx, "Dune").await;
-    assert_found("L20", "L21", finds!(EncBook, Det, &tx, "Dune"));
+    assert_found("L20", "L21", finds!(EncBook, &tx, "Dune"));
 }
 
 #[tokio::test]
@@ -74,7 +76,7 @@ async fn encryption__extended_deterministic_queries__test_works_well_with_downca
         .on(&tx)
         .await
         .unwrap();
-    let (core, _) = finds!(DowncaseBook, DetDown, &tx, "DUNE");
+    let (core, _) = finds!(DowncaseBook, &tx, "DUNE");
     check_held("L26", &["assert"], core.is_some());
 }
 
@@ -83,7 +85,8 @@ async fn encryption__extended_deterministic_queries__test_works_well_with_string
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     unencrypted_book(&tx, "Dune").await;
-    let (core, _) = finds!(EncBook, Det, &tx, "Dune");
+    let named = EncBook::where_attribute("name", "Dune").unwrap();
+    let core = EncBook::find_by(named).on(&tx).await.unwrap();
     check_held("L31", &["assert"], core.is_some());
 }
 
@@ -92,16 +95,12 @@ async fn encryption__extended_deterministic_queries__test_find_or_create_by_work
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     for line in ["L36", "L39"] {
-        let cond = EncBook::name.in_list(Encrypted::<Det>::candidates("Dune"));
         EncBook::query()
-            .find_or_create_by(
-                cond,
-                EncBook::new().set(EncBook::name, Some(Encrypted::new("Dune"))),
-            )
+            .find_or_create_by(EncBook::name.eq("Dune"), EncBook::new())
             .on(&tx)
             .await
             .unwrap();
-        let (core, _) = finds!(EncBook, Det, &tx, "Dune");
+        let (core, _) = finds!(EncBook, &tx, "Dune");
         check_held(line, &["assert"], core.is_some());
     }
 }
@@ -110,12 +109,8 @@ async fn encryption__extended_deterministic_queries__test_find_or_create_by_work
 async fn encryption__extended_deterministic_queries__test_does_not_mutate_arguments() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let cands = Encrypted::<Det>::candidates("Dune");
     let built = EncBook::query()
-        .find_or_initialize_by(
-            EncBook::name.in_list(cands),
-            EncBook::new().set(EncBook::name, Some(Encrypted::new("Dune"))),
-        )
+        .find_or_initialize_by(EncBook::name.eq("Dune"), EncBook::new())
         .on(&tx)
         .await
         .unwrap();
@@ -131,12 +126,12 @@ async fn encryption__extended_deterministic_queries__test_does_not_mutate_argume
 async fn encryption__extended_deterministic_queries__test_where_first_or_create_works() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    EncBook::filter(EncBook::name.eq(Encrypted::new("Dune")))
+    EncBook::filter(EncBook::name.eq("Dune"))
         .first_or_create(EncBook::new())
         .on(&tx)
         .await
         .unwrap();
-    let exists = EncBook::filter(EncBook::name.in_list(Encrypted::<Det>::candidates("Dune")))
+    let exists = EncBook::filter(EncBook::name.eq("Dune"))
         .exists()
         .on(&tx)
         .await
@@ -149,7 +144,7 @@ async fn encryption__extended_deterministic_queries__test_exists_works() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     encrypted_book(&tx, "Dune").await;
-    let exists = EncBook::filter(EncBook::name.in_list(Encrypted::<Det>::candidates("Dune")))
+    let exists = EncBook::filter(EncBook::name.eq("Dune"))
         .exists()
         .on(&tx)
         .await
@@ -163,7 +158,7 @@ async fn encryption__extended_deterministic_queries__test_if_support_unencrypted
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     unencrypted_book(&tx, "Dune").await;
-    let (core, relation) = finds!(OptOutBook, OptOut, &tx, "Dune");
+    let (core, relation) = finds!(OptOutBook, &tx, "Dune");
     check("L61", &core.map(|id| *id.get()));
     check("L62", &relation.map(|id| *id.get()));
 }
@@ -174,7 +169,7 @@ async fn encryption__extended_deterministic_queries__test_if_support_unencrypted
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     encrypted_book(&tx, "Dune").await;
-    assert_found("L67", "L68", finds!(OptOutBook, OptOut, &tx, "Dune"));
+    assert_found("L67", "L68", finds!(OptOutBook, &tx, "Dune"));
 }
 
 #[tokio::test]
@@ -183,11 +178,7 @@ async fn encryption__extended_deterministic_queries__test_if_support_unencrypted
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     unencrypted_book(&tx, "Dune").await;
-    assert_found(
-        "L73",
-        "L74",
-        finds!(OptInLenientBook, OptInLenient, &tx, "Dune"),
-    );
+    assert_found("L73", "L74", finds!(OptInLenientBook, &tx, "Dune"));
 }
 
 #[tokio::test]
@@ -196,11 +187,7 @@ async fn encryption__extended_deterministic_queries__test_if_support_unencrypted
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     encrypted_book(&tx, "Dune").await;
-    assert_found(
-        "L79",
-        "L80",
-        finds!(OptInLenientBook, OptInLenient, &tx, "Dune"),
-    );
+    assert_found("L79", "L80", finds!(OptInLenientBook, &tx, "Dune"));
 }
 
 #[tokio::test]
@@ -209,7 +196,7 @@ async fn encryption__extended_deterministic_queries__test_if_support_unencrypted
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     unencrypted_book(&tx, "Dune").await;
-    assert_found("L86", "L87", finds!(OptInBook, OptIn, &tx, "Dune"));
+    assert_found("L86", "L87", finds!(OptInBook, &tx, "Dune"));
 }
 
 #[tokio::test]
@@ -218,5 +205,5 @@ async fn encryption__extended_deterministic_queries__test_if_support_unencrypted
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     encrypted_book(&tx, "Dune").await;
-    assert_found("L94", "L95", finds!(OptInBook, OptIn, &tx, "Dune"));
+    assert_found("L94", "L95", finds!(OptInBook, &tx, "Dune"));
 }

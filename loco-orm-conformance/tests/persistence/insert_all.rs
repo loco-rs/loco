@@ -1001,6 +1001,8 @@ async fn insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing
 #[tokio::test]
 async fn insert_all__test_insert_all_and_upsert_all_raises_when_no_unique_index_found_for_composite_primary_key(
 ) {
+    // Rails infers the target `id` from the model; `on_conflict` is always given one, so the
+    // inference is left out.
     use loco_orm_conformance::ar::assoc::ck::CkCart;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;

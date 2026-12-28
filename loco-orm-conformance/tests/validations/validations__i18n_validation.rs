@@ -10,12 +10,9 @@ use loco_orm_conformance::prelude::*;
 
 /// `replied_topic.valid?` with `Topic.validates_associated :replies` over one blank reply.
 fn replied_topic_errors() -> ValidationErrors {
-    let mut errors = ValidationErrors::new();
-    errors.associated(
-        VaTopic::replies,
-        [VaReply::new().set(VaReply::title, "reply").validate()],
-    );
-    errors
+    let replies = [VaReply::new().set(VaReply::title, "reply")];
+    let topic = VaTopic::new().validate_children(VaTopic::replies.holding(&replies));
+    topic.unwrap_err()
 }
 
 #[tokio::test]
@@ -106,24 +103,25 @@ async fn validations__i18n_validation__test_validates_uniqueness_of_on_generated
     loco_orm_conformance::oracle::check_held("L54", &["assert"], generated.into_iter().all(|g| g));
 }
 
-/// `Topic.validates_associated :replies` over an invalid reply, without options and with `message: "custom"`:
-/// one error under `replies` with `:invalid` and the message of the rule or of the catalog. The rule is a call,
-/// so `if:`, `unless:` and `on:` are the Rust around it and no case of their own (D4404).
+/// `Topic.validates_associated :replies` over an invalid reply, for three of the six `COMMON_CASES`: no
+/// options, `message: "custom"` and `on: [:create, :update]`. The rule is a call, so `if:` and `unless:` are the
+/// Rust around it, and it takes no option it does not know (D4404). The error does not carry the `value:`, the
+/// replies, that Rails hands to `generate_message`.
 #[tokio::test]
 async fn validations__i18n_validation__test_validates_associated_on_generated_message_name() {
     let _cx = Cx::new(&[]).await;
-    let reply = || [VaReply::new().set(VaReply::title, "reply").validate()];
-    let plain = replied_topic_errors();
-    let mut custom = ValidationErrors::new();
-    custom.associated_with(VaTopic::replies, reply(), "custom");
-    let one = |errors: &ValidationErrors, text: &str, given: bool| {
+    let replies = [VaReply::new().set(VaReply::title, "reply")];
+    let held = || VaTopic::replies.holding(&replies);
+    let one = |valid: Result<(), ValidationErrors>, text: &str, given: bool| {
+        let errors = valid.unwrap_err();
         let all: Vec<_> = errors.details_flagged().collect();
         matches!(all[..], [(name, kind, message, explicit)]
             if name == "replies" && *kind == ErrorKind::Invalid && message == text && explicit == given)
     };
-    loco_orm_conformance::oracle::check_held(
-        "L64",
-        &["assert"],
-        one(&plain, "is invalid", false) && one(&custom, "custom", true),
-    );
+    let topic = VaTopic::new();
+    let plain = one(topic.validate_children(held()), "is invalid", false);
+    let custom = topic.validate_children(held().message("custom"));
+    let on_create = topic.validate_children(held().on(loco_orm::validate::Context::Create));
+    let generated = plain && one(custom, "custom", true) && one(on_create, "is invalid", false);
+    loco_orm_conformance::oracle::check_held("L64", &["assert"], generated);
 }

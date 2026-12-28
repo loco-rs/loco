@@ -10,6 +10,7 @@ struct Args(Vec<String>);
 
 #[tokio::test]
 async fn am__type__test_registering_a_new_type() {
+    // An argument is a text, so L21's empty hash is no argument at all.
     let _cx = Cx::active_model().await;
     let mut registry = TypeRegistry::new();
     registry.register("foo", Options::default(), |args| Args(args.to_vec()));

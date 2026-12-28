@@ -62,6 +62,8 @@ async fn dirty__test_attribute_will_change_doesn_t_try_to_save_non_persistable_a
 
 #[tokio::test]
 async fn dirty__test_virtual_attributes_are_not_written_with_partial_writes_off() {
+    // `with_partial_writes(Base, false)`: there is no such switch (D163). That a write of every column
+    // leaves the virtual attribute out is not checked.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let created = VirtualPerson::new()

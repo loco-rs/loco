@@ -76,6 +76,8 @@ async fn insert_all__test_upsert_all_without_unpersisted_records_has_no_deprecat
 
 #[tokio::test]
 async fn insert_all__test_upsert_without_unpersisted_records_has_no_deprecation() {
+    // `books.upsert(..)`: a collection has the bulk form only, which Rails' `upsert` calls with a list of
+    // one.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = rafael(&tx).await;

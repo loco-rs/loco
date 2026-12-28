@@ -68,7 +68,15 @@ crate::ser_model!(ShipOff);
 
 /// `Developer` with `created_at`, `created_on`, `updated_at` and `updated_on` aliased to the
 /// `legacy_*` columns.
-#[model(table_name = "developers")]
+#[model(
+    table_name = "developers",
+    alias_attribute(
+        created_at = "legacy_created_at",
+        created_on = "legacy_created_on",
+        updated_at = "legacy_updated_at",
+        updated_on = "legacy_updated_on"
+    )
+)]
 pub struct StampedDeveloper {
     pub id: Id<StampedDeveloper>,
     pub name: Option<String>,

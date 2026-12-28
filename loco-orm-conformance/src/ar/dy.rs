@@ -83,6 +83,18 @@ pub struct DyReply {
     pub content: Option<String>,
 }
 
+/// `class ReplyTitle; end` (`uniqueness_validation_test.rb:33`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReplyTitle;
+
+impl DyReply {
+    /// `def title; ReplyTitle.new; end`, under its alias: `DyReply::title` is the column.
+    #[must_use]
+    pub const fn heading(&self) -> ReplyTitle {
+        ReplyTitle
+    }
+}
+
 /// `Topic` with `serialize :content, coder: JSON` (`calculations_test.rb:1010`): the column
 /// holds a typed document.
 #[model(table_name = "topics")]

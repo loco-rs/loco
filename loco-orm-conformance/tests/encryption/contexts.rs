@@ -129,6 +129,7 @@ async fn encryption__contexts__test_without_encryption_won_t_decrypt_or_encrypt_
 async fn encryption__contexts__test_without_encryption_doesn_t_raise_on_binary_encoded_data() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
+    // A `String` is UTF-8 and has no other encoding: that the bytes are marked as binary is left out.
     let made = without_encryption(async {
         EncBook::new()
             .set(EncBook::name, Some(Encrypted::new("Dune")))

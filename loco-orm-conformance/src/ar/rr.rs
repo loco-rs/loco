@@ -317,8 +317,8 @@ pub struct RrUserWithNotification {
 }
 
 impl Callbacks for RrUserWithNotification {
-    async fn before_save_in<E: loco_orm::Primary>(
-        _draft: &mut Draft<'_, Self>,
+    async fn after_write_in<E: loco_orm::Primary + loco_orm::Lockable>(
+        &self,
         op: Op,
         db: &E,
     ) -> Result<()> {

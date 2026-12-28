@@ -5,6 +5,7 @@ use loco_orm::exec::DefaultTimezone;
 use loco_orm::multiparameter::{self, Part, Parts};
 use loco_orm::types::AttributeType;
 use loco_orm::zone::{with_zone_sync, TimeZone, ZonedTimeAttr};
+use loco_orm_conformance::oracle::check_pair_equal;
 use loco_orm_conformance::prelude::*;
 
 /// Rails holds a time as a moment on 2000-01-01.
@@ -64,8 +65,8 @@ async fn am__type__time__test_serialize_cast_value_is_equivalent_to_serialize_af
     let _cx = Cx::active_model().await;
     let text = "1999-12-31T12:34:56.789-10:00";
     let value = TimeAttr::<1>::cast(text.into()).unwrap().unwrap();
-    check(
-        "L44",
-        &on_day_one(TimeAttr::<1>::try_serialize(&value).unwrap()),
-    );
+    let serialized = TimeAttr::<1>::serialize(&value);
+    let cast_value = TimeAttr::<1>::try_serialize(&value).unwrap();
+    check_pair_equal("L44", &on_day_one(serialized), &on_day_one(cast_value));
+    check("L44#0", &on_day_one(cast_value));
 }

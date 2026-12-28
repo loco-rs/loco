@@ -819,7 +819,8 @@ async fn persistence__test_decrement_attribute_by() {
 }
 
 /// `travel(1.second) { topic.increment!(:replies_count, by, touch: true) }`; `touch: :written_on` when
-/// the fourth key, the `written_on` assertion, is there.
+/// the fourth key, the `written_on` assertion, is there. `increment!` of a record has no `touch` here: it is the counter
+/// update that Rails' `increment!` sends.
 async fn touch_counts(keys: [&str; 3], written_on: Option<&str>, by: i64) {
     let cx = Cx::travelling(FIXTURES).await;
     let tx = cx.tx().await;
@@ -938,9 +939,14 @@ async fn persistence__test_destroy_many() {
 async fn persistence__test_destroy_many_with_invalid_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Client.destroy([2, 3, 99999])` finds all of them first, and `find` raises.
-    let missing = Client::find_many(client_ids(&[2, 3, 99999])).on(&tx).await;
-    check_err("L398", &missing);
+    // `Client.destroy([2, 3, 99999])` finds all of them first, then destroys each.
+    let destroy = async |ids: &[i64]| {
+        for client in Client::find_many(client_ids(ids)).on(&tx).await? {
+            client.destroy().on(&tx).await?;
+        }
+        Ok::<_, Error>(())
+    };
+    check_err("L398", &destroy(&[2, 3, 99999]).await);
     let clients = Client::find_many(client_ids(&[2, 3])).on(&tx).await;
     check("L402", &clients);
 }
@@ -1185,7 +1191,7 @@ async fn persistence__test_update_attribute_2() {
 }
 
 /// `t = Topic.first; t.update_attribute(:title, "super_title")`
-async fn update_attribute_with_one_updated(keys: [&str; 2], clean: [(&str, &str); 3]) {
+async fn update_attribute_with_one_updated(keys: [&str; 2], clean: [&str; 3]) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let updated = Topic::first()
@@ -1201,37 +1207,24 @@ async fn update_attribute_with_one_updated(keys: [&str; 2], clean: [(&str, &str)
         .await
         .unwrap();
     check(keys[0], &updated.title);
-    // `changed?`, `title_changed?`, `title_change`
-    for (key, kind) in clean {
-        unchecked(key, &[kind], "a stored record holds no pending change");
-    }
+    let updated = loco_orm::write::tracked::Tracked::new(updated);
+    check(clean[0], &updated.changed());
+    check(clean[1], &updated.attribute_changed(Topic::title));
+    check(
+        clean[2],
+        &updated.attribute_change(Topic::title).map(|_| "a change"),
+    );
     check(keys[1], &updated.reload().on(&tx).await.map(|t| t.title));
 }
 
 #[tokio::test]
 async fn persistence__test_update_attribute_with_one_updated() {
-    update_attribute_with_one_updated(
-        ["L1071", "L1077"],
-        [
-            ("L1072", "refute"),
-            ("L1073", "refute"),
-            ("L1074", "assert_nil"),
-        ],
-    )
-    .await;
+    update_attribute_with_one_updated(["L1071", "L1077"], ["L1072", "L1073", "L1074"]).await;
 }
 
 #[tokio::test]
 async fn persistence__test_update_attribute_with_one_updated_2() {
-    update_attribute_with_one_updated(
-        ["L1114", "L1120"],
-        [
-            ("L1115", "refute"),
-            ("L1116", "refute"),
-            ("L1117", "assert_nil"),
-        ],
-    )
-    .await;
+    update_attribute_with_one_updated(["L1114", "L1120"], ["L1115", "L1116", "L1117"]).await;
 }
 
 #[tokio::test]
@@ -1473,7 +1466,7 @@ async fn persistence__test_reload_via_querycache() {
         })
         .await
         .unwrap();
-    let reloaded = Parrot::query().find(parrot.id).on(&cache).await.unwrap();
+    let reloaded = parrot.reload().on(&cache).await.unwrap();
     check("L1640", &reloaded.name.as_deref());
     let again = Parrot::query().find(parrot.id).on(&cache).await.unwrap();
     check("L1643", &again.name.as_deref());
@@ -1677,10 +1670,10 @@ mod sti {
             .unwrap();
         let reply: Reply = first.becomes_as().unwrap();
         check("L820", &class(&Ok::<_, Error>(reply.clone())));
-        // `reply.save!` writes the changed `type`: the changeset of the row as it was read.
+        // `reply.save!` writes the changed `type`.
         first
-            .change()
-            .set(StiTopic::type_, Some(WhichTopic::Reply))
+            .becomes_as_changes::<Reply>()
+            .unwrap()
             .update()
             .on(&tx)
             .await
@@ -1720,21 +1713,29 @@ mod sti {
         check("L834", &class(&reply.becomes::<StiTopic>()));
     }
 
+    /// `Class.new(Minimalistic) { self.table_name = "aircraft" }`.
+    #[model(table_name = "aircraft")]
+    struct MinimalisticAircraft {
+        id: Id<MinimalisticAircraft>,
+        name: Option<String>,
+        #[column(default)]
+        wheels_count: i32,
+    }
+
     #[tokio::test]
     async fn persistence__test_persist_inherited_class_with_different_table_name() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        // `Class.new(Minimalistic) { self.table_name = "aircraft" }` is a model over `aircraft`.
         let before = Aircraft::query().count().on(&tx).await.unwrap();
-        let plane = Aircraft::new()
-            .set(Aircraft::name, "Wright Flyer")
+        let plane = MinimalisticAircraft::new()
+            .set(MinimalisticAircraft::name, "Wright Flyer")
             .create()
             .on(&tx)
             .await
             .unwrap();
         plane
             .change()
-            .set(Aircraft::name, "Wright Glider")
+            .set(MinimalisticAircraft::name, "Wright Glider")
             .update()
             .on(&tx)
             .await
@@ -1754,6 +1755,8 @@ mod sti {
     /// and was a new record: its insert wrote the key.
     #[tokio::test]
     async fn persistence__test_becomes_preserve_record_status() {
+        // `becomes` answers a plain record, which does not say whether it is new: the table and the saved
+        // changes of the company are asked (D6282).
         use loco_orm::NewRow;
         use loco_orm_conformance::ar::assoc::t2::{Client, Company as StiCompany};
         let cx = Cx::new(FIXTURES).await;
@@ -1796,30 +1799,17 @@ mod sti {
 /// `Topic.where("1=0").scoping { Topic.update(topic_data.keys, topic_data.values) }`
 /// raising, and the rows left alone.
 async fn scoped_update_finds_nothing(tx: &Transaction<'_>, keys: [&str; 3]) {
-    // `Topic.update(ids, attributes)`: a find in the scope, then the write.
-    let mut found = None;
-    for id in [1_i64, 2] {
-        let one = Topic::filter(Topic::id.is_null())
-            .filter(Topic::id.eq(Id::new(id)))
-            .first()
-            .on(tx)
-            .await
-            .required();
-        if let Ok(topic) = &one {
-            topic
-                .clone()
-                .change()
-                .set(Topic::content, format!("{id} updated"))
-                .update()
-                .on(tx)
-                .await
-                .unwrap();
-        }
-        if found.is_none() {
-            found = Some(one);
+    // `Topic.update(ids, attributes)` finds every row in the scope and then writes each.
+    let scope = Topic::filter(Topic::id.is_null()).scoping();
+    let found = scope.all().find_many([Id::new(1), Id::new(2)]).on(tx).await;
+    if let Ok(found) = &found {
+        for topic in found.clone() {
+            let content = format!("{} updated", topic.id);
+            let change = topic.change().set(Topic::content, content);
+            change.update().on(tx).await.unwrap();
         }
     }
-    check_err(keys[0], &found.unwrap());
+    check_err(keys[0], &found);
     for (key, id) in [(keys[1], 1_i64), (keys[2], 2)] {
         let topic = Topic::find(Id::new(id)).on(tx).await.unwrap();
         check(key, &topic.content.as_deref().map(plain));
@@ -1907,6 +1897,8 @@ async fn persistence__test_increment_aliased_attribute() {
 
 #[tokio::test]
 async fn persistence__test_update_attribute_in_before_validation_respects_callback_chain() {
+    // A callback of a new record cannot save it, so `update_attribute` is a `set` here. That a save inside
+    // a save runs the chain once is not checked.
     use loco_orm_conformance::ar::assoc::d2::{take_names, D2Named};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -2016,8 +2008,8 @@ async fn persistence__test_query_constraints_list_equals_to_composite_primary_ke
     check("L1766", &CpkBook::query_constraints_list());
 }
 
-/// `Topic.find(1)`, `delete`, then `Topic.find` raises. `delete` consumes the record, so
-/// "returns self" is the row as it stood and `frozen?` holds by construction.
+/// `Topic.find(1)`, `delete`, then `Topic.find` raises. `delete` takes the record and answers nothing, so what is compared
+/// for "returns self" is the row as it stood before; that the call returns it is not checked.
 async fn delete_returns_the_row_and_removes_it(keys: [&str; 3], destroy: bool) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -2062,6 +2054,8 @@ async fn row_exists(tx: &Transaction<'_>, id: Id<Developer>) -> bool {
 
 #[tokio::test]
 async fn persistence__test_destroyed_returns_boolean() {
+    // A record has no `destroyed?`: `destroy` and `delete` take it, so none is left to ask. The table is
+    // asked (D6282).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // R09 re-triage (D860): `destroyed?` is "the row is gone" in the typed form.
@@ -2080,6 +2074,8 @@ async fn persistence__test_destroyed_returns_boolean() {
 
 #[tokio::test]
 async fn persistence__test_persisted_returns_boolean() {
+    // A record has no `persisted?`: what `new` builds is of another type, and `destroy` and `delete` take
+    // the record. The table is asked (D6282).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Developer.new(name: "Jose").persisted?`: a draft has no row.
@@ -2170,13 +2166,12 @@ async fn persistence__test_save_with_duping_of_destroyed_object() {
         .await
         .unwrap();
     check("L722", &row_exists(&tx, copy.id).await);
-    // `destroyed?` of the copy: it was never deleted, its row exists (L722).
+    // `destroyed?` of the copy: a record does not say so itself (D6282); its row is there, as for L722.
     check("L723", &row_exists(&tx, copy.id).await);
 }
 
-/// `update_all("content = '..'")`, `update_all(["content = ?", ..])` and
-/// `update_all(["content = ?", nil])` are one typed `change()` over every row; the string
-/// and array SQL forms (R03) have no typed counterpart, the written value does.
+/// `update_all("content = '..'")` is a value written as SQL. The array forms, `["content = ?", value]`, have no
+/// counterpart: a value that is bound is a typed `set`.
 #[tokio::test]
 async fn persistence__test_update_all() {
     let cx = Cx::new(FIXTURES).await;
@@ -2184,7 +2179,10 @@ async fn persistence__test_update_all() {
     let updated = Topic::query()
         .all_rows()
         .change()
-        .set(Topic::content, "bulk updated!")
+        .set(
+            Topic::content,
+            loco_orm::sql::raw_expr::<String>("'bulk updated!'"),
+        )
         .update_all()
         .on(&tx)
         .await;
@@ -2222,6 +2220,7 @@ async fn persistence__test_update_all() {
 
 #[tokio::test]
 async fn persistence__test_update_column_should_not_use_setter_method() {
+    // The test's `salary=`, which doubles the value, is left out: a field has no setter to override.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // A column write goes straight to the column: there is no setter to double the value.
@@ -2240,6 +2239,7 @@ async fn persistence__test_update_column_should_not_use_setter_method() {
 
 #[tokio::test]
 async fn persistence__test_update_columns_should_not_use_setter_method() {
+    // The test's `salary=`, which doubles the value, is left out: a field has no setter to override.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let dev = Developer::find(Id::new(1)).on(&tx).await.unwrap();
@@ -2257,6 +2257,7 @@ async fn persistence__test_update_columns_should_not_use_setter_method() {
 
 #[tokio::test]
 async fn persistence__test_find_via_reload() {
+    // A record that is not saved has no `reload`: its key is looked up (D6282).
     use loco_orm_conformance::models::Post;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

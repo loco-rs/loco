@@ -224,15 +224,6 @@ async fn am__validations__test_errors_on_base_with_symbol_message() {
     check("L101", &errors.iter().count());
 }
 
-#[tokio::test]
-async fn am__validations__test_errors_empty_after_errors_on_check() {
-    let _cx = Cx::active_model().await;
-    // Rails' `t.errors` before any `valid?`.
-    let errors = ValidationErrors::new();
-    check("L106", &errors.on(TitlePresence::title).to_vec());
-    check("L107", &messages_of(&errors));
-}
-
 fn gotcha<M: Model>(record: &Validator<M>, attribute: &'static str, _value: Option<&String>) {
     record.add_message(attribute, "gotcha");
     note("hit");
@@ -318,6 +309,8 @@ impl Callbacks for Sequence {
 
 #[tokio::test]
 async fn am__validations__test_callback_options_to_validate() {
+    // `validate` takes no `if:` and `unless:`: they are an `if` inside the callback, and only `prepend` is
+    // asked of the ORM.
     let _cx = Cx::active_model().await;
     let t = Sequence::new().validate();
     // `assert_nothing_raised`: the three are declared on the class, and it validates.
@@ -383,6 +376,8 @@ topic!(IfAndOn [] #[validate(presence, on = update, when = |_| { note("bad"); tr
 
 #[tokio::test]
 async fn am__validations__test_validation_with_if_and_on() {
+    // A condition reads the record and cannot write to it, so the port's one leaves a note in place of
+    // `author_name`.
     let _cx = Cx::active_model().await;
     let t = IfAndOn::new().set(IfAndOn::title, "");
     valid("L254", &t.validate());
@@ -468,6 +463,7 @@ impl Ser for Class {
 
 #[tokio::test]
 async fn am__validations__test_list_of_validators_on_multiple_attributes() {
+    // `validators_on` takes one column, so the port joins two answers.
     let _cx = Cx::active_model().await;
     let mut validators = MultipleAttributes::validators_on(MultipleAttributes::title);
     validators.extend(MultipleAttributes::validators_on(
@@ -519,8 +515,11 @@ topic!(InBlock [
 async fn am__validations__test_validate() {
     let _cx = Cx::active_model().await;
     let topic = InBlock::new();
-    // Rails' `topic.errors` before `validate`.
-    check("L343", &messages_of(&ValidationErrors::new()));
+    unchecked(
+        "L343",
+        &["assert_empty"],
+        "a record holds no errors (D6280)",
+    );
     let t = topic.validate();
     check_errors("L346", &t);
     check("L346", &messages_of(&t.unwrap_err()));

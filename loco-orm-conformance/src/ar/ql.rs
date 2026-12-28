@@ -57,10 +57,11 @@ pub struct QlEvent {
 /// `TopicWithEvent.validates_uniqueness_of(:event)`: the association is its foreign key,
 /// `parent_id`, which Rails' `resolve_attributes` also swaps in.
 #[model(table_name = "topics")]
+#[belongs_to(event: QlEvent, foreign_key = parent_id)]
 pub struct QlTopicWithEvent {
     pub id: Id<QlTopicWithEvent>,
     #[validate(uniqueness)]
-    pub parent_id: Option<i32>,
+    pub parent_id: Option<Id<QlEvent>>,
     pub content: Option<String>,
 }
 

@@ -47,6 +47,8 @@ use loco_orm_conformance::models::Post;
 
 #[tokio::test]
 async fn persistence__test_instantiate_creates_a_new_instance() {
+    // A `Partial` is of the model it is asked for: that the `type` picks the class is not checked, only
+    // that it is there.
     let _cx = Cx::new(&[]).await;
     // `Post.instantiate("title" => "appropriate documentation", "type" => "SpecialPost")`: a
     // record from a typed row, no query; it carries only the two columns.
@@ -74,6 +76,8 @@ pub struct WithWibble {
 
 #[tokio::test]
 async fn persistence__test_reload_removes_custom_selects() {
+    // A row with an extra column is of another type than the model and has no `reload`: the find that
+    // replaces it cannot hold `wibble`.
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     let post = Post::query()

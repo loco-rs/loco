@@ -87,11 +87,8 @@ async fn encryption__encrypted_fixtures__test_fixtures_get_encrypted_automatical
         .unwrap()
         .encrypted::<Det>(FxPlainBook::name);
     fx.load().on(&tx).await.unwrap();
-    let raw = FxRaw::find(identify("awdr")).on(&tx).await.unwrap();
-    check(
-        "L12",
-        &Encrypted::<Det>::encrypted(raw.name.as_deref().unwrap()),
-    );
+    let awdr = FxPlainBook::find(identify("awdr")).on(&tx).await.unwrap();
+    check("L12", &awdr.encrypted_attribute("name"));
 }
 
 #[tokio::test]

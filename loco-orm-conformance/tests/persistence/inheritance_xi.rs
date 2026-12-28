@@ -34,6 +34,8 @@ async fn inheritance__test_compute_type_success() {
 
 #[tokio::test]
 async fn inheritance__test_compute_type_nonexistent_constant() {
+    // The error has no field for the name (`NameError#name`): it is read from the message, so L69 checks
+    // no more than L68.
     let _cx = Cx::new(&[]).await;
     let result = compute_type::<CompanyScope>("Company", "NonexistentModel");
     check_err("L65", &result);

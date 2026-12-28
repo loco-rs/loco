@@ -598,6 +598,7 @@ async fn encryption__encryptable_record__test_encrypts_serialized_attributes_whe
 async fn encryption__encryptable_record__test_encrypts_store_attributes_with_accessors() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
+    // `create!(color: "red")`: a typed store has a field where Rails has an accessor, and is set as a whole.
     let light = LightWithStore::new()
         .set(
             LightWithStore::state,
@@ -922,6 +923,7 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_it_lets_you_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let book = new_ignoring_case(&tx, "Dune").await;
+    // Rails' `name=` writes `original_name` too; here the pair is set, so that one call does both is left out.
     let (name, original_name) = Ignore::pair("Dune II");
     let book = book
         .change()

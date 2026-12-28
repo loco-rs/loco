@@ -37,6 +37,19 @@ impl DefaultValue for BasicModel {
     }
 }
 
+/// `BasicModelWithReversedMixins`: the default is there first, and the parameters replace it.
+#[model(primary_key = none)]
+struct Reversed {
+    attr: Option<String>,
+}
+
+impl DefaultValue for Reversed {
+    fn with_default(params: Build<Self>) -> Built<Self> {
+        let default = Self::new().set(Self::attr, "default value");
+        Self::query().create_with(default).build(params)
+    }
+}
+
 #[tokio::test]
 async fn am__model__test_initialize_with_params() {
     let _cx = Cx::active_model().await;
@@ -47,9 +60,9 @@ async fn am__model__test_initialize_with_params() {
 #[tokio::test]
 async fn am__model__test_initialize_with_params_and_mixins_reversed() {
     let _cx = Cx::active_model().await;
-    // The other order of the mixins: the parameters alone.
-    let object = BasicModel::query().build(BasicModel::new().set(BasicModel::attr, "value"));
-    check("L47", &object.get(BasicModel::attr));
+    let params = Reversed::new().set(Reversed::attr, "value");
+    let object = Reversed::with_default(params);
+    check("L47", &object.get(Reversed::attr));
 }
 
 #[tokio::test]
@@ -63,6 +76,8 @@ async fn am__model__test_initialize_with_nil_or_empty_hash_params_does_not_explo
 
 #[tokio::test]
 async fn am__model__test_persisted_is_always_false() {
+    // What `new` builds is of a type that no stored row has, so it has no `persisted?` of its own:
+    // `OrNew`, which may hold either, is asked.
     let _cx = Cx::active_model().await;
     let object = BasicModel::with_default(BasicModel::new().set(BasicModel::attr, "value"));
     check("L61", &OrNew::New(object).persisted());
@@ -71,14 +86,8 @@ async fn am__model__test_persisted_is_always_false() {
 #[tokio::test]
 async fn am__model__test_mixin_inclusion_chain() {
     let _cx = Cx::active_model().await;
-    // `DefaultValue` is the class `BasicModel` takes its default from.
-    let default_value = AttributeRegistration::new();
-    default_value.default_value("attr", "default value");
-    let object = default_value.inherit().default_attributes();
-    let AttributeInput::Text(attr) = object.fetch_value("attr").unwrap() else {
-        panic!("a string");
-    };
-    check("L66", attr);
+    let object = BasicModel::with_default(BasicModel::new());
+    check("L66", &object.get(BasicModel::attr));
 }
 
 #[tokio::test]

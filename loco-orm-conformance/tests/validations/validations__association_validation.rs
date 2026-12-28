@@ -72,45 +72,39 @@ macro_rules! replies {
     }};
 }
 
-/// `reply.errors.count` after the owner was validated.
-macro_rules! count {
-    ($reply:expr) => {
-        $reply.validate().err().map_or(0, |e| e.len())
-    };
-}
-
 #[tokio::test]
 async fn validations__association_validation__test_validates_associated_many() {
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
     // `Topic.validates_associated(:replies)` is a `has_many` (it validates its children),
-    // `Reply.validates_presence_of(:content)`; `t.replies << [..]` is the slice held.
-    let topic = || {
-        VaTopic::new()
-            .set(VaTopic::title, "uhohuhoh")
-            .set(VaTopic::content, "whatever")
+    // `Reply.validates_presence_of(:content)`; `t.replies << [..]` is what the graph holds.
+    let topic = VaTopic::new()
+        .set(VaTopic::title, "uhohuhoh")
+        .set(VaTopic::content, "whatever");
+    let topic = topic.create().on(&tx).await.unwrap();
+    let holding = |replies: [loco_orm::Build<VaReply>; 4]| {
+        let [r, r2, r3, r4] = replies;
+        Graph::of(&topic)
+            .has_many(VaTopic::replies, r)
+            .has_many(VaTopic::replies, r2)
+            .has_many(VaTopic::replies, r3)
+            .has_many(VaTopic::replies, r4)
+            .validate()
     };
-    let held = replies!(false);
-    let errors = topic().validate_children(VaTopic::replies.holding(&held));
-    check("L19", &errors.is_err());
+    let valid = holding(replies!(false));
+    check("L19", &valid.is_err());
+    let errors = valid.unwrap_err();
     check(
         "L20",
-        &errors
-            .as_ref()
-            .err()
-            .is_some_and(|e| e.on_relation(VaTopic::replies).next().is_some()),
+        &errors.on_relation(VaTopic::replies).next().is_some(),
     );
     // Every associated record was validated, not only the first failing one.
-    check("L21", &count!(held[0]));
-    check("L22", &count!(held[1]));
-    check("L23", &count!(held[2]));
-    check("L24", &count!(held[3]));
-    let filled = replies!(true);
-    check(
-        "L26",
-        &topic()
-            .validate_children(VaTopic::replies.holding(&filled))
-            .is_ok(),
-    );
+    let count = |at| errors.of_child(VaTopic::replies, at).map_or(0, |e| e.len());
+    check("L21", &count(0));
+    check("L22", &count(1));
+    check("L23", &count(2));
+    check("L24", &count(3));
+    check("L26", &holding(replies!(true)).is_ok());
 }
 
 #[tokio::test]
@@ -206,6 +200,7 @@ async fn validations__association_validation__test_validates_associated_with_cus
 
 #[tokio::test]
 async fn validations__association_validation__test_validates_associated_with_create_context() {
+    // The rule is a call, so `create` does not run it: it is run by hand before, in the create context.
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     // `Reply.validates_associated :topic, on: :create`; `Topic.validates_presence_of :content, on: :create`
@@ -298,18 +293,19 @@ async fn validations__association_validation__test_validates_associated_missing(
     let reply = RequiredTopicReply::new()
         .set(RequiredTopicReply::title, "A reply")
         .set(RequiredTopicReply::content, "with content!");
-    let missing = reply.clone().create().on(&tx).await;
-    check_held("L74", &["refute_predicate"], missing.is_err());
-    let blamed = match &missing {
-        Err(Error::Validation(e)) => e.on_relation(RequiredTopicReply::topic).next().is_some(),
-        _ => false,
+    // `Reply.create` answers the record with its errors; here the write is refused with them.
+    let refused = match reply.clone().create().on(&tx).await {
+        Err(Error::Validation(errors)) => Some(errors),
+        _ => None,
     };
-    check_held("L75", &["assert_predicate"], blamed);
+    check("L74", &refused.is_some());
+    let blamed = refused.unwrap();
+    let blamed = blamed
+        .on_relation(RequiredTopicReply::topic)
+        .next()
+        .is_some();
+    check("L75", &blamed);
     let topic = VaTopicContent::first().on(&tx).await.unwrap().unwrap();
-    let reply = reply.set(RequiredTopicReply::parent_id, topic.id);
-    check_held(
-        "L78",
-        &["assert_predicate"],
-        reply.create().on(&tx).await.is_ok(),
-    );
+    let reply = reply.set(RequiredTopicReply::topic, &topic);
+    check("L78", &reply.validate_with().on(&tx).await.is_ok());
 }

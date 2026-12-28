@@ -142,9 +142,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_fa
         .on(&tx)
         .await
         .unwrap();
-    // Only an encrypted attribute has a ciphertext: `name` does, `created_at` does not.
-    let encrypted = |attribute: &str| book.ciphertext_for(attribute).is_some();
-    check("L68", &(encrypted("created_at") || !encrypted("name")));
+    check("L68", &book.encrypted_attribute("created_at"));
 }
 
 #[tokio::test]
@@ -158,14 +156,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_tr
         .on(&tx)
         .await
         .unwrap();
-    let raw = BookDisk::find(Id::new(*book.id.get()))
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
-        "L73",
-        &Encrypted::<Det>::encrypted(raw.name.as_deref().unwrap()),
-    );
+    check("L73", &book.encrypted_attribute("name"));
 }
 
 #[tokio::test]
@@ -182,14 +173,7 @@ async fn encryption__encryptable_record_api__test_encrypted_attribute_returns_fa
             .unwrap()
     })
     .await;
-    let raw = BookDisk::find(Id::new(*book.id.get()))
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
-        "L78",
-        &Encrypted::<Det>::encrypted(raw.name.as_deref().unwrap()),
-    );
+    check("L78", &book.encrypted_attribute("name"));
 }
 
 async fn dune(tx: &Transaction<'_>) -> EncBook {
@@ -256,14 +240,7 @@ async fn encryption__encryptable_record_api__test_ciphertext_for_returns_the_cip
     // `EncryptedBook.new(name: "Dune")`: the draft holds the ciphertext it would write.
     let book = EncBook::new().set(EncBook::name, Some(Encrypted::new("Dune")));
     let value = book.attribute(EncBook::name).unwrap().0;
-    let at = EncBook::COLUMNS
-        .iter()
-        .position(|c| c.name == "name")
-        .unwrap();
-    let ct = match book.attribute_binds().swap_remove(at) {
-        loco_orm::__private::Bind::Text(text) => text,
-        other => panic!("name is not text: {other:?}"),
-    };
+    let ct = book.ciphertext_for(EncBook::name).unwrap();
     ciphertext_decrypts_to("L111", &value, &ct, &dec_name(&ct));
 }
 

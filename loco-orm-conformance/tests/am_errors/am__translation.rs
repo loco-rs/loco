@@ -61,6 +61,8 @@ async fn am__translation__test_translated_model_attributes_using_default_option(
 
 #[tokio::test]
 async fn am__translation__test_translated_model_attributes_using_default_option_as_symbol() {
+    // A default is a text here. The port looks the key's text up itself; that the name's own lookup does
+    // it is not checked.
     let _cx = Cx::active_model().await;
     let catalog = Messages::new().text("default_name", "name default attribute");
     check(
@@ -81,6 +83,8 @@ async fn am__translation__test_translated_model_attributes_falling_back_to_defau
 #[tokio::test]
 async fn am__translation__test_translated_model_attributes_using_default_option_as_symbol_and_falling_back_to_default(
 ) {
+    // A default is a text here. The port looks the key's text up itself; that the name's own lookup does
+    // it is not checked.
     let _cx = Cx::active_model().await;
     let catalog = Messages::new();
     check(
@@ -224,6 +228,8 @@ async fn am__translation__test_translated_model_with_default_value_when_missing_
 
 #[tokio::test]
 async fn am__translation__test_translated_model_with_default_key_when_missing_both_translations() {
+    // A default is a text here. The port looks the key's text up itself; that the name's own lookup does
+    // it is not checked.
     let _cx = Cx::active_model().await;
     // A default given as a key: its text when there is one, else the model's own name.
     let catalog = Messages::new();
@@ -236,6 +242,7 @@ async fn am__translation__test_translated_model_with_default_key_when_missing_bo
 
 #[tokio::test]
 async fn am__translation__test_human_does_not_modify_options() {
+    // The default is lent read-only, so the call cannot change it.
     let _cx = Cx::active_model().await;
     let default = String::from("person model");
     let _ = Messages::new().human_model_name_or::<Person>(&default);
@@ -244,6 +251,7 @@ async fn am__translation__test_human_does_not_modify_options() {
 
 #[tokio::test]
 async fn am__translation__test_human_attribute_name_does_not_modify_options() {
+    // The default is lent read-only, so the call cannot change it.
     let _cx = Cx::active_model().await;
     let default = String::from("Cool gender");
     let _ = Messages::new().human_attribute::<Person>("gender", Some(&default));

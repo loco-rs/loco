@@ -35,9 +35,11 @@ fn titlecase_or_untitled(name: Option<String>) -> Option<String> {
     Some(name.map_or_else(|| "Untitled".to_owned(), |name| capitalized(&name)))
 }
 
-/// `titlecase`, then `name.reverse`.
+/// `name.reverse`, on top of what the parent class does. A column has one function, and a type does not
+/// take over another's: this one calls it.
 fn titlecase_then_reverse(name: String) -> Option<String> {
-    titlecase(name).map(|name| name.chars().rev().collect())
+    NormalizedAircraft::normalize_value_for(NormalizedAircraft::name, name)
+        .map(|name| name.chars().rev().collect())
 }
 
 /// `name.succ` for one letter or digit.
@@ -141,6 +143,7 @@ async fn am__attributes__normalization__test_normalizes_value_without_model() {
 
 #[tokio::test]
 async fn am__attributes__normalization__test_casts_value_when_no_normalization_is_declared() {
+    // `normalize_value_for` takes a value of the column's type, so the port casts "6" before the call.
     let _cx = Cx::active_model().await;
     let input: Option<Integer> = Attr::cast("6").unwrap();
     let count = NormalizedAircraft::normalize_value_for(NormalizedAircraft::wheels_count, input);
@@ -182,7 +185,7 @@ async fn am__attributes__normalization__test_normalizes_nil_if_apply_to_nil() {
     );
 }
 
-/// `titlecase_then_reverse`: a column has one function, which composes the two steps.
+/// `titlecase_then_reverse`.
 #[model(primary_key = none)]
 pub struct TitlecaseThenReverse {
     #[column(normalize = titlecase_then_reverse)]
@@ -235,6 +238,7 @@ async fn am__attributes__normalization__test_minimizes_number_of_times_normaliza
         &["assert_equal"],
         aircraft.name.as_deref() == Some("1"),
     );
-    aircraft.name = Some("0".to_owned());
+    let name = aircraft.name.as_mut().unwrap();
+    name.replace_range(.., "0");
     check("L116", &aircraft.name);
 }

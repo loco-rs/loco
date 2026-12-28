@@ -124,7 +124,8 @@ async fn encryption__encryptable_record__test_type_method_returns_cast_type() {
     use loco_orm_conformance::ar::assoc::s2::rails_type;
     use loco_orm_conformance::mig::Sym;
     let cx = Cx::new(&[]).await;
-    // `type_for_attribute(:name).type`: the cast type of an encrypted column is the column's own.
+    // `type_for_attribute(:name).type`: the cast type of an encrypted column is the column's own. A model declares
+    // `Encrypted<S>` for a string and for a text alike, so which of the two it is only the schema says.
     let name = cx
         .db()
         .schema()

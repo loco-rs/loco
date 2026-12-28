@@ -137,6 +137,27 @@ where
         .collect()
 }
 
+/// The list with the other stored forms of each value after the values given (Rails `process_encrypted_query_argument`).
+fn extended(encryption: &crate::types::EncryptedColumn, mut list: Vec<Node>) -> Vec<Node> {
+    let forms: Vec<Bind> = list
+        .iter()
+        .filter_map(|node| match node {
+            Node::Bind(bind) => encryption.query_forms(bind),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    for form in forms {
+        if !list
+            .iter()
+            .any(|n| matches!(n, Node::Bind(b) if *b == form))
+        {
+            list.push(Node::Bind(form));
+        }
+    }
+    list
+}
+
 impl<S> Cond<S> {
     #[must_use]
     pub(crate) fn from_node(node: Node) -> Self {
@@ -1178,10 +1199,7 @@ fn text_array_cast(node: Node, text_array: bool) -> Node {
 pub trait Compare: IntoExpr {
     /// `self = v`.
     fn eq<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(
-            text_array_cast(self.into_node(), V::compares_as_text_array())
-                .binary(BinOp::Eq, v.comparand_node().0),
-        )
+        compare_ordered(self, Cmp::Eq, v)
     }
 
     /// `self = v` for a value that may be absent: `Some(v)` is `self = v`, `None` is
@@ -1234,6 +1252,9 @@ pub trait Compare: IntoExpr {
         L::Item: Value<Self, Self::Type>,
     {
         let mut list = bind_list::<Self, Self::Type, _>(values);
+        if let Some(encryption) = Self::Type::ENCRYPTION {
+            list = extended(&encryption, list);
+        }
         // Rails' `ArrayHandler`: a one-value list is `col = value`.
         if list.len() == 1 {
             return Cond::from_node(self.into_node().binary(BinOp::Eq, list.remove(0)));
@@ -3157,9 +3178,19 @@ where
     V: Comparand<X, W>,
 {
     let text_array = matches!(op, Cmp::Eq | Cmp::Ne) && V::compares_as_text_array();
-    Cond::from_node(
-        text_array_cast(left.into_node(), text_array).binary(op.op(), right.comparand_node().0),
-    )
+    let (left, right) = (
+        text_array_cast(left.into_node(), text_array),
+        right.comparand_node().0,
+    );
+    if matches!(op, Cmp::Eq)
+        && let Some(encryption) = X::Type::ENCRYPTION
+        && let Node::Bind(bind) = &right
+        && let Some(forms) = encryption.query_forms(bind)
+    {
+        let forms = forms.into_iter().map(Node::Bind).collect();
+        return Cond::from_node(Node::within(left, forms, false));
+    }
+    Cond::from_node(left.binary(op.op(), right))
 }
 
 /// The key of a polymorphic field as a node: its column, or the row of its columns when the

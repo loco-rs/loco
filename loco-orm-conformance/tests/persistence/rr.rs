@@ -68,16 +68,10 @@ async fn secure_token__test_generating_token_on_initialize_does_not_affect_readi
 async fn secure_token__test_generating_token_on_initialize_happens_only_once() {
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
-    // `user = model.new; user.update!(token: "    ")`: the token generated for the new record is
-    // saved with it, then the blank value replaces it and nothing generates another.
-    let created = RrInitUser::new().create().on(&tx).await.unwrap();
-    let user = created
-        .change()
-        .set(RrInitUser::token, "    ")
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
+    // `user = model.new; user.update!(token: "    ")`: the blank value replaces the generated token before the
+    // one insert, which generates no other.
+    let user = RrInitUser::new().set(RrInitUser::token, "    ");
+    let user = user.create().on(&tx).await.unwrap();
     check("L45", &user.token);
     check("L46", &user.reload().on(&tx).await.unwrap().token);
     check(
@@ -990,11 +984,21 @@ async fn timestamp__test_global_no_touching() {
 async fn timestamp__test_no_touching_threadsafe() {
     let cx = Cx::at(TIMESTAMP_FIXTURES, now()).await;
     let tx = cx.tx().await;
-    // Rails holds the block in another thread. Here the guard is a value one task holds; the
-    // executor every other task uses is not guarded.
-    let guard = tx.no_touching::<TouchDeveloper>();
-    check("L193", &guard.no_touching_for::<TouchDeveloper>());
-    check("L199", &!tx.no_touching_for::<TouchDeveloper>());
+    // Rails holds the block in another thread. Here the guard is a value one task holds, while the other asks
+    // the executor, which is not guarded.
+    let (held, asked) = (tokio::sync::Notify::new(), tokio::sync::Notify::new());
+    let holds = async {
+        let guard = tx.no_touching::<TouchDeveloper>();
+        check("L193", &guard.no_touching_for::<TouchDeveloper>());
+        held.notify_one();
+        asked.notified().await;
+    };
+    let asks = async {
+        held.notified().await;
+        check("L199", &!tx.no_touching_for::<TouchDeveloper>());
+        asked.notify_one();
+    };
+    tokio::join!(holds, asks);
 }
 
 #[tokio::test]

@@ -9,7 +9,9 @@ const FIXTURES: &[&str] = &[];
 async fn validations__numericality_validation__test_on_abstract_class() {
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
-    // `numericality: { equal_to: 10_000_000.12 }` over the typed decimal is the `range` bound.
+    // `numericality: { equal_to: 10_000_000.12 }` over the typed decimal is the `range` bound. A model does not
+    // inherit from another, so the rule stands on the model itself; that it comes from an abstract parent is
+    // not checked (D6283).
     let subject = BalancedNumeric::new().set(
         BalancedNumeric::bank_balance,
         Decimal::new(1_000_000_012, 2),

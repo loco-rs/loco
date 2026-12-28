@@ -249,6 +249,7 @@ assert!(!change.has_changes_to_save());
 let saved = bird.change().set(Bird::name, "cock").set(Bird::color, "grey").update_saved().on(db).await?;
 assert!(saved.has_saved_changes());
 assert_eq!(saved.saved_change_to(Bird::color), Some((None, grey)));
+assert!(saved.saved_change_from(Bird::name, "hen") && saved.saved_change_into(Bird::name, "cock"));
 assert_eq!(saved.attribute_before_last_save(Bird::name), hen);
 assert_eq!(saved.name, cock);                 // the record, as stored
 # Ok(()) }
@@ -260,8 +261,9 @@ and its managed timestamps. A `Saved` also knows whether a rollback took its wri
 [The state after a rollback](connections-and-schema.md#131-dirty-tracking-remainders-raw-connections-optimizer-hints-and-like-escapes).
 
 A model without a table, or any record you change in place, is wrapped in `Tracked` (Rails'
-`ActiveModel::Dirty`). It holds the record and its original values, and a `save` of your own calls
-`changes_applied`:
+`ActiveModel::Dirty`). It holds the record and its original values. `tracked.change()` is the changeset that writes what
+changed (Rails `post.body << "!"; post.save`): `let post = tracked.change().update().on(&db).await?`. For a model without a
+table, a `save` of your own calls `changes_applied`:
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -278,6 +280,8 @@ signup.name = Some("Ann".to_owned());
 assert!(signup.changed());
 assert_eq!(signup.changed_names(), ["name"]);
 assert_eq!(signup.attribute_change(Signup::name), Some((None, Some("Ann".to_owned()))));
+assert!(signup.attribute_changed_from(Signup::name, None));        // `name_changed?(from: nil, to: "Ann")`
+assert!(signup.attribute_changed_into(Signup::name, "Ann"));
 
 signup.changes_applied();
 assert!(!signup.changed());
@@ -1026,7 +1030,7 @@ is sealed.
 
 **`has_secure_token` is `#[column(secure_token)]`.** A `String` column gets a random base58 token on
 create unless the caller set one; `secure_token(length = 36)` sets the length (under 24 does not
-compile), `secure_token(initialize)` puts it in `Model::new()` already. `record.regenerate(Widget::token).on(db)`
+compile), `secure_token(initialize)` puts it in `Model::new()` already, and a save then makes no other, even for a blank one. `record.regenerate(Widget::token).on(db)`
 replaces it.
 
 ```rust

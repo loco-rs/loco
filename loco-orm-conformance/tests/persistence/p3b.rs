@@ -77,19 +77,15 @@ async fn persistence__test_class_level_delete() {
     check("L1545", &decoded(&Reply::find(reply.id).on(&tx).await));
 }
 
-/// `Topic.where("1=0").scoping { .. }`: the scope is an explicit query; a key is never null,
-/// so `id.is_null()` is `1=0`.
+/// `Topic.where("1=0").scoping { .. }`: the scope is a value the block's calls start from; a key is never
+/// null, so `id.is_null()` is `1=0`.
 #[tokio::test]
 async fn persistence__test_class_level_destroy_is_affected_by_scoping() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let reply = reply_of_first(&tx).await;
-    let scoped = Topic::filter(Topic::id.is_null())
-        .filter(Topic::id.eq(Id::new(topics::FIRST)))
-        .first()
-        .on(&tx)
-        .await
-        .required();
+    let scope = Topic::filter(Topic::id.is_null()).scoping();
+    let scoped = scope.all().find(Id::new(topics::FIRST)).on(&tx).await;
     // `Topic.destroy(1)`: a find in the scope, then the destroy.
     let destroyed = match scoped {
         Ok(topic) => topic.destroy().on(&tx).await,
@@ -108,7 +104,9 @@ async fn persistence__test_class_level_delete_is_affected_by_scoping() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let reply = reply_of_first(&tx).await;
-    let deleted = Topic::filter(Topic::id.is_null())
+    let scope = Topic::filter(Topic::id.is_null()).scoping();
+    let deleted = scope
+        .all()
         .filter(Topic::id.eq(Id::new(topics::FIRST)))
         .delete_all()
         .on(&tx)
