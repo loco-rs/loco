@@ -5,6 +5,9 @@
 ## Quick Start
 
 ```sh
+{%- if settings.db and settings.db.kind == "pg" %}
+cargo loco db prepare   # creates the database and its tables
+{%- endif %}
 cargo loco start
 ```
 

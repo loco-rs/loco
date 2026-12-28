@@ -3579,7 +3579,7 @@ mod tests {
             .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
             .filter(|path| !generated.iter().any(|name| path.ends_with(name)))
             .collect();
-        pages.push(root.join("loco-new/base_template/README.md"));
+        pages.push(root.join("loco-new/base_template/README.md.t"));
         pages.sort();
         pages
             .into_iter()
