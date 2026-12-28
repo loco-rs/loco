@@ -3,7 +3,7 @@
 //! target, so there it is the answer of SQLite.
 use loco_orm::sql::concat;
 use loco_orm::write::NewRow;
-use loco_orm::{excluded, raw};
+use loco_orm::{excluded, raw, Graph};
 
 use super::*;
 
@@ -286,6 +286,26 @@ async fn an_upsert_on_columns_without_a_unique_index_is_refused() {
         by_mood(&db).await.unwrap();
         assert_eq!(log.all().len(), before + 1, "{:?}", &log.all()[before..]);
         assert_eq!(Good::query().count().on(&db).await.unwrap(), 2);
+        db.close().await;
+    }
+}
+
+/// Rails `Bulb.new.name`, `car.bulbs.build` then `car.save`: a new record of a graph starts with the default scope's
+/// equalities too, and keeps what it sets itself.
+#[tokio::test]
+async fn a_graph_creates_through_the_default_scope() {
+    for db in worlds("own_bk_graph").await {
+        let new = |sku: &str| Hot::new().set(Hot::sku, sku).set(Hot::qty, 1);
+        Graph::create(new("tea")).save().on(&db).await.unwrap();
+        let cold = new("ice").set(Hot::mood, "cold");
+        Graph::create(cold).save().on(&db).await.unwrap();
+        let left = [
+            row("ice", None, 1, Some("cold")),
+            row("pen", None, 2, None),
+            row("saw", Some("Tool"), 1, None),
+            row("tea", None, 1, Some("hot")),
+        ];
+        assert_eq!(rows(&db).await, left);
         db.close().await;
     }
 }

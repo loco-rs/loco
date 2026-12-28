@@ -936,9 +936,12 @@ impl<M: Keyed + Writable> Graph<M, ()> {
     }
 
     /// A new record: its create shape (a `belongs_to` key or an owner key may be left unset
-    /// when the graph provides it).
+    /// when the graph provides it). A column the shape does not set starts with the equality
+    /// condition of the model's default scope, as with every create.
     pub fn create<N: PartialRow<M>>(shape: N) -> Self {
-        Self::rooted(Root::New(shape.__partial()))
+        let mut values = shape.__partial();
+        super::default_values::<M>(&mut values);
+        Self::rooted(Root::New(values))
     }
 
     /// A graph with no shape yet: [`ScopedGraph`](super::ScopedGraph) gives it one at `create`.
