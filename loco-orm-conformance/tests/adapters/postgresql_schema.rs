@@ -726,34 +726,28 @@ async fn adapters__postgresql__schema__test_remove_index_when_schema_specified()
     upper_index(&m).await;
     let r = m
         .apply(|s| {
-            on_path(s);
-            s.remove_index("things", "name")
-                .name("test_schema.things_Index");
-            off_path(s);
+            s.remove_index_named("things", "test_schema.things_Index");
         })
         .await;
     check_holds("L445", r.is_ok());
     upper_index(&m).await;
     let r = m
         .apply(|s| {
-            s.remove_index("test_schema.things", "name")
-                .name("things_Index");
+            s.remove_index_named("test_schema.things", "things_Index");
         })
         .await;
     check_holds("L448", r.is_ok());
     upper_index(&m).await;
     let r = m
         .apply(|s| {
-            s.remove_index("test_schema.things", "name")
-                .name("test_schema.things_Index");
+            s.remove_index_named("test_schema.things", "test_schema.things_Index");
         })
         .await;
     check_holds("L451", r.is_ok());
     upper_index(&m).await;
     let r = m
         .apply(|s| {
-            s.remove_index("test_schema2.things", "name")
-                .name("test_schema.things_Index");
+            s.remove_index_named("test_schema2.things", "test_schema.things_Index");
         })
         .await;
     check_err("L454", &r);
@@ -763,37 +757,33 @@ async fn adapters__postgresql__schema__test_remove_index_when_schema_specified()
         .ok();
     partitioned(&m).await;
     make_measurements_index(&m).await;
-    let cols = ["logdate", "city_id"];
     let r = m
-        .apply(move |s| {
-            on_path(s);
-            s.remove_index("measurements", cols)
-                .name("test_schema.measurements_Index");
-            off_path(s);
+        .apply(|s| {
+            s.remove_index_named("measurements", "test_schema.measurements_Index");
         })
         .await;
     check_holds("L460", r.is_ok());
     make_measurements_index(&m).await;
     let r = m
-        .apply(move |s| {
-            s.remove_index("test_schema.measurements", cols)
-                .name("measurements_Index");
+        .apply(|s| {
+            s.remove_index_named("test_schema.measurements", "measurements_Index");
         })
         .await;
     check_holds("L463", r.is_ok());
     make_measurements_index(&m).await;
     let r = m
-        .apply(move |s| {
-            s.remove_index("test_schema.measurements", cols)
-                .name("test_schema.measurements_Index");
+        .apply(|s| {
+            s.remove_index_named("test_schema.measurements", "test_schema.measurements_Index");
         })
         .await;
     check_holds("L466", r.is_ok());
     make_measurements_index(&m).await;
     let r = m
-        .apply(move |s| {
-            s.remove_index("test_schema2.measurements", cols)
-                .name("test_schema.measurements_Index");
+        .apply(|s| {
+            s.remove_index_named(
+                "test_schema2.measurements",
+                "test_schema.measurements_Index",
+            );
         })
         .await;
     check_err("L469", &r);
@@ -1082,6 +1072,14 @@ async fn adapters__postgresql__schema__test_habtm_table_name_with_schema() {
         .await
         .unwrap_or_else(|e| panic!("pluck: {e}"));
     check("L193", &ids);
+    // `pluck("music.albums.id")`: the column named with its schema.
+    let ids = Song::query()
+        .joins(Song::albums)
+        .select(loco_orm::sql::raw_expr::<i32>("music.albums.id"))
+        .all()
+        .on(db)
+        .await
+        .unwrap_or_else(|e| panic!("pluck: {e}"));
     check("L194", &ids);
     drop_all(&m, &["music"]).await;
 }
@@ -1142,7 +1140,8 @@ async fn adapters__postgresql__schema__test_set_pk_sequence() {
         .pk_and_sequence_for(table)
         .await
         .unwrap_or_else(|e| panic!("pk_and_sequence_for: {e}"))
-        .map(|s| s.qualified())
+        .and_then(|key| key.sequence)
+        .map(|s| s.quoted())
         .unwrap_or_default();
     schema
         .set_pk_sequence(table, 123)
@@ -1431,13 +1430,13 @@ async fn adapters__postgresql__schema__test_pk_and_sequence_for_with_schema_spec
     unmatched_pk(&m).await;
     // `pk, seq = pk_and_sequence_for(given)`; `PostgreSQL::Name.new(schema, sequence)` is recorded by its state.
     let name = |p: &Option<loco_orm::migrate::reflect::PkSequence>| {
-        p.as_ref().map(|p| {
+        p.as_ref().and_then(|p| p.sequence.as_ref()).map(|s| {
             serde_json::json!({
                 "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
                 "ivars": {
-                    "@schema": p.schema,
-                    "@identifier": p.name,
-                    "@parts": [p.schema, p.name],
+                    "@schema": s.schema(),
+                    "@identifier": s.name(),
+                    "@parts": [s.schema(), s.name()],
                 },
             })
         })
@@ -1518,7 +1517,7 @@ async fn adapters__postgresql__schema__test_string_opclass_is_dumped() {
     check_match(
         "L692",
         &dump_trains(&m).await,
-        r#"\.opclass\("name", "text_pattern_ops"\)"#,
+        r#"\.opclass\("name", "text_pattern_ops"\)\s*\.opclass\("description", "text_pattern_ops"\)"#,
     );
     drop_trains(&m).await;
 }

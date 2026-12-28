@@ -3,8 +3,8 @@
 //! the ids are Ruby object ids, so the checks look for the class label and the edge names, as the
 //! Rails tests do. The Loco node that stands for each Arel class is named in the test.
 
-use loco_orm_conformance::arel::{Named, User, UsersTop};
-use loco_orm_conformance::oracle::{check_match, check_passes, Dialect as Rails};
+use loco_orm_conformance::arel::{Named, User, UsersFoo, UsersTop};
+use loco_orm_conformance::oracle::{check_match, check_passes, unchecked, Dialect as Rails};
 use loco_orm_conformance::prelude::*;
 
 /// Rails `assert_match "<string>", dot`: the string is escaped before it is a pattern.
@@ -47,28 +47,34 @@ async fn arel__visitors__dot__test_named_function() {
 #[tokio::test]
 async fn arel__visitors__dot__test_klass_name_gsub_2() {
     let _cx = Cx::arel().await;
-    // Not, Group, On, Grouping, Offset, Ordering, UnqualifiedColumn, ValuesList, Limit.
+    // Not, Group, On, Grouping, Offset, Ordering, UnqualifiedColumn, ValuesList, Limit. `Ordering` is the class
+    // `Ascending` and `Descending` come from.
+    let by_name = User::query().group(User::name).select(User::name);
+    let joined = User::query().join_as::<UsersFoo, _, _>(User::id.eq(UsersFoo::col(User::id)));
     let dots = [
         ((!User::name.eq("a")).to_dot(), "Arel::Nodes::Not"),
-        (User::query().to_dot(), "Arel::Nodes::SelectStatement"),
-        (User::query().to_dot(), "Arel::Nodes::JoinSource"),
+        (by_name.to_dot(), "Arel::Nodes::Group"),
+        (joined.to_dot(), "Arel::Nodes::On"),
         (
-            (User::name.eq("a") & User::name.eq("b")).to_dot(),
-            "Arel::Nodes::And",
+            (User::id, User::name)
+                .in_list([(Id::new(1), "a".to_owned()), (Id::new(2), "b".to_owned())])
+                .to_dot(),
+            "Arel::Nodes::Grouping",
         ),
         (User::query().offset(1).to_dot(), "Arel::Nodes::Offset"),
         (
             User::query().order(User::id.desc()).to_dot(),
             "Arel::Nodes::Descending",
         ),
-        (
-            User::query().update_all_dot(),
-            "Arel::Nodes::UpdateStatement",
-        ),
-        (User::query().insert_dot(), "Arel::Nodes::InsertStatement"),
         (User::query().limit(1).to_dot(), "Arel::Nodes::Limit"),
     ];
-    for (dot, class) in &dots {
+    for (i, (dot, class)) in dots.iter().enumerate() {
+        // Rails' seventh and eighth class.
+        if i == 6 {
+            let why = "the graph of an update or an insert has no columns and values to show";
+            unchecked("L53", &["assert"], why);
+            unchecked("L53", &["assert"], why);
+        }
         check_passes("L53", has(dot, class));
     }
 }
@@ -78,11 +84,13 @@ async fn arel__visitors__dot__test_klass_name_gsub_3() {
     let _cx = Cx::arel().await;
     // Assignment, Between, DoesNotMatch, Equality, GreaterThan, GreaterThanOrEqual, In, LessThan,
     // LessThanOrEqual, Matches, NotEqual, NotIn, TableAlias, As, JoinSource, Casted.
+    unchecked(
+        "L79",
+        &["assert"],
+        "the graph of an update has no assignments to show",
+    );
+    let aliased = User::query().from_alias::<UsersFoo>();
     let dots = [
-        (
-            User::query().update_all_dot(),
-            "Arel::Nodes::UpdateStatement",
-        ),
         (
             User::name.between("a", "b").to_dot(),
             "Arel::Nodes::Between",
@@ -106,14 +114,18 @@ async fn arel__visitors__dot__test_klass_name_gsub_3() {
             User::name.not_in_list(["a", "b"]).to_dot(),
             "Arel::Nodes::NotIn",
         ),
-        (User::query().to_dot(), "Arel::Table"),
+        (aliased.to_dot(), "Arel::Nodes::TableAlias"),
         (User::id.raw().as_(Named::foo).to_dot(), "Arel::Nodes::As"),
         (User::query().to_dot(), "Arel::Nodes::JoinSource"),
-        (val(1_i64).to_dot(), "Arel::Nodes::BindParam"),
     ];
     for (dot, class) in &dots {
         check_passes("L79", has(dot, class));
     }
+    unchecked(
+        "L79",
+        &["assert"],
+        "a value has its column's type already, so no node casts it: it is a `BindParam`",
+    );
 }
 
 #[tokio::test]

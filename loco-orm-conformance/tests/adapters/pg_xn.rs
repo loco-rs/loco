@@ -4,7 +4,7 @@ use loco_orm::pg::Xml;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::reflect::Reflect;
-use loco_orm_conformance::mig::{rails_column, Mig};
+use loco_orm_conformance::mig::{rails_column, Mig, Sym};
 use loco_orm_conformance::oracle::{check_held, rails_skipped, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 
@@ -43,10 +43,8 @@ async fn adapters__postgresql__xml__test_column() {
     })
     .await
     .unwrap();
-    let column = m.catalog().column("xml_data_type", "payload").await;
-    // `@column.type` is `:xml`: the database reports an `xml` column.
-    let sym = column.map(|c| serde_json::json!({ "__sym": c.sql_type }));
-    check("L25", &sym.unwrap());
+    let column = m.db().schema().column("xml_data_type", "payload").await;
+    check("L25", &Sym::new(&column.unwrap().unwrap().rails_type()));
 }
 
 #[tokio::test]
@@ -73,9 +71,9 @@ async fn adapters__postgresql__xml__test_round_trip() {
     let cx = Cx::isolated(&[]).await;
     xml_setup(&cx).await;
     let data = XmlDataType::new().set(XmlDataType::payload, Xml::new("<foo>bar</foo>"));
+    // `data.payload` before the save, then as stored.
+    check("L35", &text(&data.attribute(XmlDataType::payload)));
     let saved = data.create().on(cx.db()).await.unwrap();
-    // The attribute as assigned (typed: `Xml` keeps the text) and as stored.
-    check("L35", &text(&saved.payload));
     let again = XmlDataType::find(saved.id).on(cx.db()).await.unwrap();
     check("L37", &text(&again.payload));
 }

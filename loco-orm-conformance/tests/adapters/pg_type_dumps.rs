@@ -230,6 +230,7 @@ async fn adapters__postgresql__money__test_schema_dumping() {
         "postgresql_moneys",
     )
     .await;
+    // Rails also dumps `scale: 2`, which every money column has; `t.money` takes none.
     check_match("L97", &out, r#"t\.money\("wealth"\)"#);
     check_match(
         "L98",

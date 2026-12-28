@@ -135,7 +135,7 @@ async fn adapters__postgresql__connection__test_schema_names_logs_name() {
 #[tokio::test]
 async fn adapters__postgresql__connection__test_statement_key_is_logged() {
     use loco_orm::raw::{self, Cast};
-    use loco_orm_conformance::oracle::check_held;
+    use loco_orm_conformance::oracle::unchecked;
     if rails_skipped() {
         return;
     }
@@ -162,7 +162,11 @@ async fn adapters__postgresql__connection__test_statement_key_is_logged() {
         Some(Cast::Text(name)) => Some(name.clone()),
         _ => None,
     };
-    check_held("L136", &["refute_nil"], name.is_some());
+    unchecked(
+        "L136",
+        &["refute_nil"],
+        "sqlx names the statement and tells nobody the name, so no event carries it; the server's list has it",
+    );
     let plan = raw::select_all(&format!(
         "EXPLAIN (FORMAT JSON) EXECUTE \"{}\"(1)",
         name.unwrap_or_default().replace('"', "\"\"")

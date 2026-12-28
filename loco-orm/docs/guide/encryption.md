@@ -562,7 +562,7 @@ lock (PostgreSQL). `avg_interval(expr)` averages an interval column. `Query::wit
 Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)` (drop then create),
 `create_schema_with(name, force, if_not_exists)`, `drop_schema_if_exists(name)` and
 `set_schema_search_path(&[..])`. `SchemaReader::schema_names()` lists schemas,
-`pk_and_sequence_for(table)` returns a `PkSequence` (the key column and its sequence), and
+`pk_and_sequence_for(table)` returns a `PkSequence` (the key column and its sequence, `None` for a UUID key), and
 `set_pk_sequence(table, value)` sets that sequence so the next key is `value + 1`.
 
 ## 311. Encryption rows, protected mode and custom codecs

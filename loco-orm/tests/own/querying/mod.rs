@@ -47,6 +47,7 @@ mod masked;
 mod morphs;
 mod moved;
 mod narrowed;
+mod operators;
 mod owned;
 mod pg_json;
 mod pointed;

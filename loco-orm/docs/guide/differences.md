@@ -63,6 +63,10 @@ Log events:
 
 - The event of `on_statement` does not have the name of the prepared statement (Rails' `payload[:statement_name]`). PostgreSQL lists the names in `pg_prepared_statements`.
 
+Connections:
+
+- A statement on a PostgreSQL connection that was closed tries to connect until the checkout times out. Rails tries `connection_retries` times more, once by default.
+
 ## 603. Not in loco-orm
 
 These parts of the Rails guides on Active Record have no counterpart:
@@ -78,4 +82,5 @@ These parts of the Rails guides on Active Record have no counterpart:
 | `create_table .. options: "ENGINE=.."` | MySQL is not supported; for others, `execute` in the migration |
 | the generator option `primary_key_type: :uuid` | declare the key in the migration and the model |
 | `migrations_paths` | one list of migrations for each database, in Rust |
+| `payload[:statement_name]` | sqlx keeps the name of a prepared statement to itself; PostgreSQL lists them in `pg_prepared_statements` |
 | `field_with_errors` | the errors of a field are in the form's data; the template marks them |

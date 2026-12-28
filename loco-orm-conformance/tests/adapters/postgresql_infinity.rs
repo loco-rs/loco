@@ -241,7 +241,11 @@ async fn adapters__postgresql__infinity__test_type_casting_string_on_a_float_col
     }
     let _cx = Cx::new(&[]).await;
     // `PostgresqlInfinity.new(float: "Infinity")`: the string is cast as the float type casts it.
-    let cast = |s: &str| loco_orm::types::cast::float(s);
+    let cast = |s: &str| {
+        let record = PostgresqlInfinity::new()
+            .set(PostgresqlInfinity::float, loco_orm::types::cast::float(s));
+        record.attribute(PostgresqlInfinity::float)
+    };
     check("L32", &float_json(cast("Infinity")));
     check("L34", &float_json(cast("-Infinity")));
     check_held(

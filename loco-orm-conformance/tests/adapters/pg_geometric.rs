@@ -5,7 +5,8 @@ use loco_orm::pg::{Box2D, Circle, LSeg, Line, Path, Point, Polygon};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::reflect::DbColumn;
-use loco_orm_conformance::mig::{Mig, Sym};
+use loco_orm::write::tracked::Tracked;
+use loco_orm_conformance::mig::{is_binary, Mig, Sym};
 use loco_orm_conformance::oracle::{check_held, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
@@ -115,7 +116,7 @@ async fn adapters__postgresql__geometric__test_column() {
     check("L40", &kind_of(&column));
     check("L41", &column.sql_type);
     check_held("L42", &["refute_predicate"], !column.array);
-    check_held("L45", &["refute_predicate"], column.sql_type != "bytea");
+    check_held("L45", &["refute_predicate"], !is_binary::<PgPoint>("x"));
 }
 
 #[tokio::test]
@@ -124,12 +125,12 @@ async fn adapters__postgresql__geometric__test_default() {
         return;
     }
     let cx = points().await;
-    // `column_defaults` is what the catalog says; `PostgresqlPoint.new` is what a new row takes.
-    let row = PgPoint::new().create().on(cx.db()).await.unwrap();
+    // `column_defaults` is what the catalog says; `PostgresqlPoint.new` reads its defaults without a save.
+    let new = PgPoint::new().new_record(cx.db()).await.unwrap();
     check("L49", &point(column_default(&cx, "y").await));
-    check("L50", &point(row.y));
+    check("L50", &point(new.get(PgPoint::y)));
     check("L52", &point(column_default(&cx, "z").await));
-    check("L53", &point(row.z));
+    check("L53", &point(new.get(PgPoint::z)));
 }
 
 #[tokio::test]
@@ -194,25 +195,21 @@ async fn adapters__postgresql__geometric__test_mutation() {
         .on(db)
         .await
         .unwrap();
-    // `p.x.y = 25; p.save!; p.reload`
-    let moved = Point {
-        y: 25.0,
-        ..p.x.unwrap_or_default()
-    };
+    // `p.x.y = 25; p.save!; p.reload`: the point is changed in place, and the save writes what differs.
+    let mut p = Tracked::new(p);
+    p.x.as_mut().unwrap().y = 25.0;
+    let (_, moved) = p.attribute_change(PgPoint::x).expect("changed in place");
     let p = p
+        .original()
         .change()
         .set(PgPoint::x, moved)
         .update()
         .on(db)
         .await
         .unwrap();
-    let p = PgPoint::find(p.id).on(db).await.unwrap();
+    let p = Tracked::new(PgPoint::find(p.id).on(db).await.unwrap());
     check("L81", &point(p.x));
-    check_held(
-        "L82",
-        &["refute_predicate"],
-        !p.change().has_changes_to_save(),
-    );
+    check_held("L82", &["refute_predicate"], !p.changed());
 }
 
 #[tokio::test]
@@ -294,7 +291,11 @@ async fn adapters__postgresql__geometric__test_legacy_column() {
     check("L125", &kind_of(&column));
     check("L126", &column.sql_type);
     check_held("L127", &["refute_predicate"], !column.array);
-    check_held("L130", &["refute_predicate"], column.sql_type != "bytea");
+    check_held(
+        "L130",
+        &["refute_predicate"],
+        !is_binary::<PgPoint>("legacy_x"),
+    );
 }
 
 #[tokio::test]
@@ -303,12 +304,12 @@ async fn adapters__postgresql__geometric__test_legacy_default() {
         return;
     }
     let cx = points().await;
-    let row = PgPoint::new().create().on(cx.db()).await.unwrap();
+    let new = PgPoint::new().new_record(cx.db()).await.unwrap();
     // The legacy type reads a point as `[x, y]`.
     check("L134", &pair(column_default(&cx, "legacy_y").await));
-    check("L135", &pair(row.legacy_y));
+    check("L135", &pair(new.get(PgPoint::legacy_y)));
     check("L137", &pair(column_default(&cx, "legacy_z").await));
-    check("L138", &pair(row.legacy_z));
+    check("L138", &pair(new.get(PgPoint::legacy_z)));
 }
 
 #[tokio::test]
@@ -376,25 +377,23 @@ async fn adapters__postgresql__geometric__test_legacy_mutation() {
         .on(db)
         .await
         .unwrap();
-    // `p.legacy_x[1] = 25; p.save!; p.reload`
-    let moved = Point {
-        y: 25.0,
-        ..p.legacy_x.unwrap_or_default()
-    };
+    // `p.legacy_x[1] = 25; p.save!; p.reload`: the pair is changed in place, and the save writes what differs.
+    let mut p = Tracked::new(p);
+    p.legacy_x.as_mut().unwrap().y = 25.0;
+    let (_, moved) = p
+        .attribute_change(PgPoint::legacy_x)
+        .expect("changed in place");
     let p = p
+        .original()
         .change()
         .set(PgPoint::legacy_x, moved)
         .update()
         .on(db)
         .await
         .unwrap();
-    let p = PgPoint::find(p.id).on(db).await.unwrap();
+    let p = Tracked::new(PgPoint::find(p.id).on(db).await.unwrap());
     check("L166", &pair(p.legacy_x));
-    check_held(
-        "L167",
-        &["refute_predicate"],
-        !p.change().has_changes_to_save(),
-    );
+    check_held("L167", &["refute_predicate"], !p.changed());
 }
 
 // ----- PostgresqlGeometricTest -----------------------------------------------------------------
@@ -518,34 +517,21 @@ async fn adapters__postgresql__geometric__test_geometric_function() {
             .await
             .unwrap();
     }
-    // `SELECT isopen(a_path) ... ORDER BY id`, then `isclosed`: each row's answer from the function over the row.
-    let all = PgGeometric::query()
+    // `select("isopen(a_path) as isopen").order(:id).map(&:isopen)`, then `isclosed`.
+    let open = PgGeometric::query()
         .order(PgGeometric::id)
+        .select(PgGeometric::a_path.is_open())
         .all()
         .on(db)
         .await
         .unwrap();
-    let open_ids: Vec<i64> = PgGeometric::filter(PgGeometric::a_path.is_open())
+    let closed = PgGeometric::query()
+        .order(PgGeometric::id)
+        .select(PgGeometric::a_path.is_closed())
         .all()
         .on(db)
         .await
-        .unwrap()
-        .iter()
-        .map(|r| *r.id.get())
-        .collect();
-    let closed_ids: Vec<i64> = PgGeometric::filter(PgGeometric::a_path.is_closed())
-        .all()
-        .on(db)
-        .await
-        .unwrap()
-        .iter()
-        .map(|r| *r.id.get())
-        .collect();
-    let open: Vec<bool> = all.iter().map(|r| open_ids.contains(r.id.get())).collect();
-    let closed: Vec<bool> = all
-        .iter()
-        .map(|r| closed_ids.contains(r.id.get()))
-        .collect();
+        .unwrap();
     check("L235", &open);
     check("L238", &closed);
 }

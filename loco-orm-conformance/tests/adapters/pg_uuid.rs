@@ -1,17 +1,19 @@
 //! `adapters/postgresql/uuid_test.rb`, the rows that do not need a relation or schema dump
 //! (D3009): the uuid cast of `UUIDType` (blank, invalid, formats), uniqueness, and the generated
 //! primary key. Every row asserts against the PostgreSQL trace.
+use loco_orm::attributes::{Attribute, AttributeSet, Typed};
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::types::cast::Casted;
-use loco_orm::types::{Attr, AttributeInput, SqlType, UuidAttr};
+use loco_orm::types::{Attr, AttributeInput, UuidAttr};
 use loco_orm::NewRow;
 use loco_orm_conformance::ar::rq::expect_eq;
-use loco_orm_conformance::mig::{Mig, Sym};
+use loco_orm_conformance::mig::{is_binary, Mig, Sym};
 use loco_orm_conformance::oracle::check_err;
 use loco_orm_conformance::oracle::{check_passes, check_random_set, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
+
+use std::sync::Arc;
 
 type Guid = Attr<UuidAttr>;
 
@@ -104,11 +106,7 @@ async fn adapters__postgresql__uuid__test_data_type_of_uuid_types() {
     check("L95", &Sym::new(logical));
     check("L96", &c.sql_type);
     check("L97", &!c.array);
-    // The attribute's own type is declared as a uuid, not as bytes.
-    check(
-        "L100",
-        &(<Guid as SqlType>::LOGICAL != <Vec<u8> as SqlType>::LOGICAL),
-    );
+    check("L100", &!is_binary::<UuidType>("guid"));
 }
 
 #[tokio::test]
@@ -156,10 +154,16 @@ async fn adapters__postgresql__uuid__test_invalid_uuid_dont_modify_before_type_c
         return;
     }
     let _cx = Cx::isolated(&[]).await;
-    // `uuid.guid = "foobar"`: the value is nil and `guid_before_type_cast` is the text assigned.
-    let assigned = Casted::from_user("foobar", |text| guid(text));
-    let text = assigned.before_type_cast();
-    check("L115", &assigned.value().is_none().then_some(text));
+    // `UUIDType.new guid: "foobar"`: the attribute's value is nil, and `guid_before_type_cast` is the text assigned.
+    let mut record = AttributeSet::new();
+    let ty = Arc::new(Typed::<UuidAttr>::new());
+    record.insert(Attribute::from_user("guid", "foobar", ty));
+    let guid = record.attribute("guid");
+    let is_nil = *guid.value().unwrap() == AttributeInput::Nil;
+    let AttributeInput::Text(text) = guid.value_before_type_cast() else {
+        panic!("not the text assigned: {guid:?}");
+    };
+    check("L115", &is_nil.then_some(text));
 }
 
 #[tokio::test]
@@ -414,14 +418,13 @@ async fn adapters__postgresql__uuid__test_invalid_uuid_dont_match_to_nil() {
     let cx = Cx::isolated(&[]).await;
     uuid_data_type(&cx).await;
     UuidType::new().create().on(cx.db()).await.unwrap();
-    // "" and "foobar" cast to nil: Rails asks `guid = NULL`, which no row satisfies. `eq` takes no `None`; the
-    // values that did cast, none here, go to `in_list`. The row with a NULL guid must not match.
+    // "" and "foobar" cast to nil: Rails asks `guid = NULL`, which the row with a NULL guid does not satisfy. A typed
     for (line, input) in [("L120", ""), ("L121", "foobar")] {
-        let matches = UuidType::filter(UuidType::guid.in_list(guid(input)))
-            .all()
-            .on(cx.db())
-            .await
-            .unwrap();
+        let matching = guid(input).map_or_else(
+            || UuidType::guid.eq(loco_orm::sql::null::<Guid>()),
+            |guid| UuidType::guid.eq(loco_orm::sql::val(guid).nullable()),
+        );
+        let matches = UuidType::filter(matching).all().on(cx.db()).await.unwrap();
         check_passes(line, matches.is_empty());
     }
 }
@@ -434,20 +437,18 @@ async fn adapters__postgresql__uuid__test_collection_association_with_uuid() {
     let cx = Cx::isolated(&[]).await;
     uuid_posts_and_comments(&cx, false).await;
     let post = UForumPost::new().create().on(cx.db()).await.unwrap();
-    let comment = UForumComment::new()
-        .set(UForumComment::uuid_post_id, post.id)
-        .create()
+    let comment = post
+        .assoc(UForumPost::comments)
+        .create(UForumComment::new())
         .on(cx.db())
         .await
         .unwrap();
     let found = post
         .related(UForumPost::comments)
-        .filter(UForumComment::id.eq(comment.id))
-        .first()
+        .find(comment.id)
         .on(cx.db())
-        .await
-        .unwrap();
-    check_passes("L405", found.is_some());
+        .await;
+    check_passes("L405", found.is_ok());
 }
 
 #[tokio::test]
@@ -458,10 +459,13 @@ async fn adapters__postgresql__uuid__test_find_with_uuid() {
     let cx = Cx::isolated(&[]).await;
     uuid_posts_and_comments(&cx, false).await;
     UForumPost::new().create().on(cx.db()).await.unwrap();
-    check_err(
-        "L410",
-        &UForumPost::find(Uuid::from_u128(123_456)).on(cx.db()).await,
+    // `find(123456)`: the number is no uuid, so Rails asks for `id = NULL`.
+    let key = guid(123_456).map_or_else(
+        || UForumPost::id.eq(loco_orm::sql::null::<Uuid>()),
+        |guid| UForumPost::id.eq(loco_orm::sql::val(guid.0).nullable()),
     );
+    let found = UForumPost::filter(key).first_or_fail().on(cx.db()).await;
+    check_err("L410", &found);
 }
 
 #[tokio::test]
@@ -472,10 +476,12 @@ async fn adapters__postgresql__uuid__test_find_by_with_uuid() {
     let cx = Cx::isolated(&[]).await;
     uuid_posts_and_comments(&cx, false).await;
     UForumPost::new().create().on(cx.db()).await.unwrap();
-    let found = UForumPost::find_by(UForumPost::id.eq(Uuid::from_u128(789)))
-        .on(cx.db())
-        .await
-        .unwrap();
+    // `find_by(id: 789)`: the number is no uuid, so Rails asks for `id = NULL`.
+    let key = guid(789).map_or_else(
+        || UForumPost::id.eq(loco_orm::sql::null::<Uuid>()),
+        |guid| UForumPost::id.eq(loco_orm::sql::val(guid.0).nullable()),
+    );
+    let found = UForumPost::filter(key).first().on(cx.db()).await.unwrap();
     check("L417", &found.map(|p| p.id.to_string()));
 }
 

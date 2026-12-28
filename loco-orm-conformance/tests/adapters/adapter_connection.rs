@@ -2,6 +2,7 @@
 //! `Connection`. Rails reaches the connection through the lease; loco-orm takes it with `Db::acquire`, so the same
 //! behaviour is observed on the explicit handle.
 use loco_orm::raw;
+use loco_orm_conformance::models::Post;
 use loco_orm_conformance::oracle::{
     check_err, check_held, known_gap, rails_skipped, Dialect as OracleDialect,
     Dialect as TestDialect,
@@ -353,6 +354,7 @@ async fn connection_adapters__standalone_connection__test_can_throw_away() {
     let cx = Cx::isolated(&[]).await;
     let db = pool_of(cx.db(), 1, Duration::from_secs(5)).await;
     let conn = db.acquire().await.unwrap();
+    // `throw_away!` also takes the connection out of its pool; a `Connection` has only the disconnect.
     conn.disconnect().await;
     check("L35", &active_refuted(&conn).await);
 }
@@ -668,20 +670,20 @@ async fn adapter__test_active_transaction_is_restored_after_remote_disconnection
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
     connected(&conn).await;
-    check("L821", &posts_count(&conn).await.unwrap());
+    check("L821", &Post::query().count().on(&conn).await.unwrap());
     conn.transaction(async |c| {
         c.materialize_transactions().await?;
         remote_disconnect(db, c).await;
         // Regular queries are not retryable: a direct verify is what restores the transaction.
         c.verify().await?;
-        raw::execute("DELETE FROM posts").run().on(c).await?;
-        check("L833", &posts_count(c).await?);
+        Post::query().all_rows().delete_all().on(c).await?;
+        check("L833", &Post::query().count().on(c).await?);
         // `raise ActiveRecord::Rollback`
         c.rollback_transaction().await
     })
     .await
     .unwrap();
-    check("L840", &posts_count(&conn).await.unwrap());
+    check("L840", &Post::query().count().on(&conn).await.unwrap());
     reconnected(&conn).await;
 }
 
@@ -698,9 +700,10 @@ async fn adapter__test_dirty_transaction_cannot_be_restored_after_remote_disconn
     let r = conn
         .transaction(async |c| {
             invocations.set(invocations.get() + 1);
-            raw::execute("DELETE FROM posts").run().on(c).await?;
+            Post::query().all_rows().delete_all().on(c).await?;
             remote_disconnect(db, c).await;
-            posts_count(c).await
+            // A read that may be retried: only the dirty transaction keeps it from a new connection.
+            Post::query().count().on(c).await
         })
         .await;
     check_err("L845", &r);
@@ -708,7 +711,7 @@ async fn adapter__test_dirty_transaction_cannot_be_restored_after_remote_disconn
     check("L854", &invocations.get());
     // After the outermost transaction block failed, the connection is ready to reconnect on next use.
     check("L858", &!conn.is_active().await);
-    check("L859", &posts_count(&conn).await.unwrap());
+    check("L859", &Post::query().count().on(&conn).await.unwrap());
     reconnected(&conn).await;
 }
 
@@ -816,7 +819,7 @@ async fn configured(
 async fn adapter__test_disconnect_and_recover_on_configure_connection_failure() {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
-    if rails_skipped() {
+    if rails_skipped() || known_gap(TestDialect::Postgres, "reconnect-waits") {
         return;
     }
     let cx = Cx::isolated(&["posts"]).await;
@@ -837,9 +840,7 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_failure() 
     // `exec_query` connects first and tries a failed connect once more (`connection_retries: 1`): both failures are
     // used up by the one call, and it raises the second.
     conn.disconnect().await;
-    let failed = db
-        .with_raw_connection(Some(loco_orm::Retry::times(1)), || conn.reconnect())
-        .await;
+    let failed = raw::select_all("SELECT 1").run().on(&conn).await;
     check_err("L922", &failed);
     // The next query connects, configures and runs: one call, no loop.
     let again = raw::select_all("SELECT 1").run().on(&conn).await;
@@ -881,7 +882,8 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_timeout() 
     conn.disconnect().await;
     // `Timeout.timeout(0.2) { connection.exec_query("SELECT 1") }`: connecting runs the slow
     // `configure_connection`, which outlasts it.
-    let timed_out = tokio::time::timeout(Duration::from_millis(200), conn.reconnect())
+    let query = raw::select_all("SELECT 1").run().on(&conn);
+    let timed_out = tokio::time::timeout(Duration::from_millis(200), query)
         .await
         .is_err();
     loco_orm_conformance::oracle::check_held("L943", &["assert_raises"], timed_out);

@@ -1113,6 +1113,24 @@ impl PgInterval {
     pub const fn seconds(n: i64) -> Self {
         Self::new(0, 0, n * 1_000_000)
     }
+    /// The interval a number of seconds is (Rails `Duration.build`, which an `interval` attribute assigned a
+    /// number goes through): years of 31 556 952 seconds, then months of a twelfth of that, days, and the rest as time.
+    /// `from_seconds(36_000.0)` is `PT10H`, `from_seconds(31_556_952.0)` is `P1Y`. `None` when it is not finite or
+    /// has more years than an interval holds.
+    #[must_use]
+    pub fn from_seconds(seconds: f64) -> Option<Self> {
+        use rust_decimal::prelude::ToPrimitive as _;
+        const MONTH: i64 = 2_629_746;
+        const DAY: i64 = 86_400;
+        let whole = seconds.trunc().to_i64()?;
+        let micros = ((seconds - seconds.trunc()) * 1e6).round().to_i64()?;
+        let (months, rest) = (whole / MONTH, whole % MONTH);
+        Some(Self {
+            months: i32::try_from(months).ok()?,
+            days: i32::try_from(rest / DAY).ok()?,
+            micros: rest % DAY * 1_000_000 + micros,
+        })
+    }
     /// The sum of two intervals, part by part.
     #[must_use]
     pub const fn plus(self, other: Self) -> Self {

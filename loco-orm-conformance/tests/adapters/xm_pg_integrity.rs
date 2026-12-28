@@ -3,8 +3,8 @@
 //! role that is not a superuser, where the same statement fails the same way.
 use super::xm_pg_support::{captured_warnings, nosuper_db};
 use loco_orm::integrity::{check_all_foreign_keys_valid, disable_referential_integrity};
-use loco_orm::{raw, AsDbError, Error};
-use loco_orm_conformance::oracle::{check_match, check_raised, rails_skipped};
+use loco_orm::{raw, Base, Current, Error, Registry, Scope, ShardKey};
+use loco_orm_conformance::oracle::{check_held, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 fn violation(message: &str) -> Error {
@@ -77,26 +77,6 @@ async fn adapters__postgresql__referential_integrity__test_does_not_break_nested
     check("L167#1", &after);
 }
 
-/// `ProgrammerMistake`: a non-database error raised while disabling.
-#[derive(Debug)]
-enum Mistake {
-    Db(Error),
-    Programmer,
-}
-impl From<Error> for Mistake {
-    fn from(e: Error) -> Self {
-        Self::Db(e)
-    }
-}
-impl AsDbError for Mistake {
-    fn as_db_error(&self) -> Option<&Error> {
-        match self {
-            Self::Db(e) => Some(e),
-            Self::Programmer => None,
-        }
-    }
-}
-
 #[tokio::test]
 async fn adapters__postgresql__referential_integrity__test_only_catch_active_record_errors_others_bubble_up(
 ) {
@@ -104,16 +84,25 @@ async fn adapters__postgresql__referential_integrity__test_only_catch_active_rec
         return;
     }
     let cx = Cx::isolated(&[]).await;
-    let r = disable_referential_integrity::<_, (), Mistake, _>(cx.db(), async || {
-        Err(Mistake::Programmer)
-    })
-    .await;
-    // The programmer's own mistake bubbles up untouched: Rails' `ArgumentError`, a configuration-kind error.
-    check_raised(
-        "L101",
-        "ArgumentError",
-        matches!(r, Err(Mistake::Programmer)).then_some("configuration"),
-    );
+    // `ProgrammerMistake`: the `DISABLE TRIGGER ALL` statement raises something that is not the database's. Here
+    // `preventing_writes` refuses it before it is sent. The error comes back and the block does not run.
+    let base = Base("primary");
+    let mut ran = false;
+    let r = Registry::new()
+        .connect(base, ShardKey::DEFAULT, cx.db().clone())
+        .route(base, &Scope::new().preventing_writes(true))
+        .unwrap()
+        .transaction(async |_| {
+            let current = Current::get()?;
+            disable_referential_integrity::<_, (), Error, _>(&current, async || {
+                ran = true;
+                Ok(())
+            })
+            .await
+        })
+        .await;
+    let refused = matches!(&r, Err(Error::ReadOnly { sql }) if sql.contains("DISABLE TRIGGER"));
+    check_held("L101", &["assert_raises"], refused && !ran);
 }
 
 #[tokio::test]

@@ -2,6 +2,7 @@
 //! the compiled SQL of the nodes (`array.uniq.size` counts the distinct statements).
 
 use loco_orm::raw::quoting::{quote_column_name, quote_table_name};
+use loco_orm_conformance::arel::User;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::SqlText;
 
@@ -39,6 +40,10 @@ async fn arel__attributes__test_responds_to_lower() {
 }
 
 /// The number of distinct statements among `nodes` (Ruby `array.uniq.size`).
+fn compiled(query: &impl loco_orm_conformance::sql::Renders) -> SqlText {
+    SqlText(Sql::of(query, loco_orm::Dialect::Postgres).statements[0].clone())
+}
+
 fn uniq_size(cx: &Cx, nodes: &[SqlText]) -> usize {
     nodes
         .iter()
@@ -50,8 +55,9 @@ fn uniq_size(cx: &Cx, nodes: &[SqlText]) -> usize {
 #[tokio::test]
 async fn arel__attributes__test_equality_is_equal_with_equal_ivars() {
     let cx = Cx::arel().await;
-    // `[Attribute.new("foo", "bar"), Attribute.new("foo", "bar")].uniq.size`
-    let n = uniq_size(&cx, &[attribute("foo", "bar"), attribute("foo", "bar")]);
+    // `[Attribute.new("foo", "bar"), Attribute.new("foo", "bar")].uniq.size`: a typed column, compiled as the select it is alone in
+    let name = || compiled(&User::query().select(User::name));
+    let n = uniq_size(&cx, &[name(), name()]);
     check("L18", &n);
 }
 
@@ -59,6 +65,8 @@ async fn arel__attributes__test_equality_is_equal_with_equal_ivars() {
 async fn arel__attributes__test_equality_is_not_equal_with_different_ivars() {
     let cx = Cx::arel().await;
     // `[Attribute.new("foo", "bar"), Attribute.new("foo", "baz")].uniq.size`
-    let n = uniq_size(&cx, &[attribute("foo", "bar"), attribute("foo", "baz")]);
+    let name = || compiled(&User::query().select(User::name));
+    let id = compiled(&User::query().select(User::id));
+    let n = uniq_size(&cx, &[name(), id]);
     check("L23", &n);
 }

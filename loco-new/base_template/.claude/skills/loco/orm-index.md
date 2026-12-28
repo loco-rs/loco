@@ -2352,6 +2352,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **function**`(name: &str, args: impl Trait) -> Expr<(), T, Nullable>` — A function the caller names (Rails `Arel::Nodes::NamedFunction`)…
 - `fn` **greatest**`(expr: X, other: V) -> Expr<X::Scope, X::Type, NotNull>` — The larger of an expression and a value, row by row (`GREATEST(x, v)`; SQLite's scalar `MAX(x, v)`)
 - `fn` **grouping_sets**`(dimensions: D) -> GroupingElement<D::Scope>` — `GROUPING SETS (a, b, ..)`: a group for each listed dimension (PostgreSQL)
+- `fn` **infix**`(left: L, operator: &str, right: R) -> Expr<R::Out, T, Nullable>` — An operator the caller names between two expressions (Rails `Arel::Nodes::InfixOperation`)…
 - `fn` **joined**`(expr: X) -> Expr<M, X::Type, X::Null>` — A value read from a table the query joins, written as a value of the table being updated (…
 - `fn` **json_text**`(doc: X, key: &str) -> Expr<X::Scope, String, Nullable>` — The text of one top-level key of a JSON document: `JsonPath::text_at(&[key])`
 - `fn` **lag**`(expr: X) -> WindowFn<X::Scope, X::Type, Nullable>` — `LAG(expr)`: the value in the previous row of the window; NULL in the first
@@ -2371,6 +2372,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **min_distinct**`(expr: X) -> Expr<Agg<X::Scope>, X::Type, Nullable>` — `MIN(DISTINCT expr)`; NULL over no rows
 - `fn` **ntile**`(buckets: i32) -> WindowFn<(), i32, NotNull>` — `NTILE(n)`: splits the window's rows into `n` ordered buckets, numbered from 1
 - `fn` **null**`() -> Expr<(), T, Nullable>` — A typed SQL `NULL` as an expression: `null::<i64>()` is a nullable `i64`, written as the literal…
+- `fn` **prefix**`(operator: &str, expr: X) -> Expr<X::Scope, T, Nullable>` — An operator the caller names in front of an expression (Rails `Arel::Nodes::UnaryOperation`)…
 - `fn` **rank**`() -> WindowFn<(), i64, NotNull>` — `RANK()`: ties share a rank and leave a gap after it
 - `fn` **raw_expr**`(text: &str) -> Expr<(), T, Nullable>` — A raw SQL fragment as a select-list expression (Rails `select("title AS custom_title")`): the text…
 - `fn` **rollup**`(dimensions: D) -> GroupingElement<D::Scope>` — `ROLLUP (a, b, ..)`: a group for every prefix of the dimensions (PostgreSQL)
@@ -4069,7 +4071,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **DbVirtualTable**` { name: String, module: String, values: Vec<String> }` — A SQLite virtual table: `CREATE VIRTUAL TABLE name USING module(values)`
 - `enum` **PgKind** — A PostgreSQL-only column type the typed API has a value type for: what [`DbColumn::pg_kind`]…
 - `struct` **PgType**` { oid: u32, name: String, delimiter: char }` — One entry of the PostgreSQL type map, read from `pg_type` / `pg_range`
-- `struct` **PkSequence**` { column: String, schema: String, name: String }` — A primary key's column and the sequence behind it (Rails' `pk_and_sequence_for`)
+- `struct` **PkSequence**` { column: String, sequence: Option<QualifiedName> }` — A primary key's column and the sequence behind it, if it has one (Rails' `pk_and_sequence_for`)
 - `trait` **Reflect** — `db.schema()` on any executor: a pool, a transaction, a connection
 - `struct` **SchemaReader** — The reader behind `db.schema()`
 - `fn` **sqlite_cast_decimal**`(sql_type: &str, value: f64) -> Option<Decimal>` — Rails `connection.type_map.lookup(sql_type).cast(value)` for a SQLite `decimal(p, s)` /…
@@ -4163,10 +4165,6 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **delimiter**`(self: &Self) -> char` — Rails `OID::Array#delimiter`
 - `fn` **serialize_integer_array**`(self: &Self, values: &[i64]) -> Result<String>` — Rails `type.serialize(array)` for an array of integers: `{1,2}`; a value past the element type's…
 - `fn` **serialize_integer_range**`(self: &Self, lo: i64, hi: i64, exclude_end: bool) -> Result<String>` — Rails `type.serialize(lo..hi)` for an integer range: `[lo,hi]` (`[lo,hi)` when `exclude_end`)
-
-### `PkSequence`
-
-- `fn` **qualified**`(self: &Self) -> String` — `"schema"."name"`, ready for `nextval` / `setval`
 
 ### `Reflect`
 
@@ -4949,6 +4947,7 @@ Inherent methods and trait methods are listed under their type; trait
 ### `PgInterval`
 
 - `fn` **days**`(n: i32) -> Self` — `n` days
+- `fn` **from_seconds**`(seconds: f64) -> Option<Self>` — The interval a number of seconds is (Rails `Duration.build`, which an `interval` attribute assigned…
 - `fn` **hours**`(n: i64) -> Self` — `n` hours
 - `fn` **iso8601**`(self: Self) -> String` — The ISO 8601 duration of this interval (`P1Y2M3DT4H5M6.234567S`); zero is `PT0S`
 - `fn` **minutes**`(n: i64) -> Self` — `n` minutes

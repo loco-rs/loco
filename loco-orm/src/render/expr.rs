@@ -250,6 +250,7 @@ const fn bin_op(op: BinOp) -> Op {
         | BinOp::JsonContains
         | BinOp::ArrayOverlaps
         | BinOp::Pg(_)
+        | BinOp::Named(_)
         | BinOp::AnyOf
         | BinOp::AllOf => raw_op(op),
     }
@@ -291,7 +292,7 @@ const fn raw_op(op: BinOp) -> Op {
         BinOp::BitXor => Op::Raw("#"),
         BinOp::ArrayContains | BinOp::JsonContains => Op::Raw("@>"),
         BinOp::ArrayOverlaps => Op::Raw("&&"),
-        BinOp::Pg(op) => Op::Raw(op),
+        BinOp::Pg(op) | BinOp::Named(op) => Op::Raw(op),
         // Rendered as a template, never as an operator.
         BinOp::AnyOf => Op::Raw("= ANY"),
         _ => Op::Raw("= ALL"),
@@ -316,6 +317,7 @@ pub fn prec<D: SqlDialect>(node: &Node) -> Prec {
         | Node::Grouping(..) => Prec::Atom,
         Node::Const(_)
         | Node::BitNot(_)
+        | Node::Prefix(..)
         | Node::Between { .. }
         | Node::Over { .. }
         | Node::Filter { .. }
@@ -899,6 +901,7 @@ pub fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             )))
         }
         Node::BitNot(_)
+        | Node::Prefix(..)
         | Node::Not(_)
         | Node::IsNull(_)
         | Node::IsNotNull(_)
@@ -1220,6 +1223,12 @@ fn predicate_node<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     match node {
         Node::BitNot(inner) => {
             out.push_char('~');
+            atom::<D, S>(inner, out)
+        }
+        // Arel writes ` ! expr`; without the space `--1` would start a comment.
+        Node::Prefix(op, inner) => {
+            out.push(op);
+            out.push_char(' ');
             atom::<D, S>(inner, out)
         }
         Node::Not(inner) => {

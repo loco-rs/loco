@@ -2,6 +2,8 @@
 //! time-zone settings and reconnects, then reads `PostgresqlTimestampWithZone.find(1).time`. A plain `Timestamp` column is
 //! Ruby's `Time` (an instant, whatever the session time zone); a column typed `Attr<ZonedAttr>` is a time-zone-aware
 //! attribute (`aware_types` has the column's type) and reads as `ActiveSupport::TimeWithZone` in `Time.zone`.
+use super::postgresql_timestamp::DatetimeAs;
+use loco_orm::migrate::DatetimeType;
 use loco_orm::raw;
 use loco_orm::types::Attr;
 use loco_orm::zone::{with_zone, TimeWithZone, TimeZone, ZonedAttr};
@@ -51,6 +53,25 @@ async fn setup() -> Mig {
     .unwrap();
     raw::execute("INSERT INTO postgresql_timestamp_with_zones (id, time) VALUES (1, '2010-01-01 10:00:00-1')")
         .run().on(m.db())
+        .await
+        .unwrap();
+    m
+}
+
+/// `with_postgresql_datetime_type(:timestamptz)`: the column is a `datetime` under that setting.
+async fn setup_timestamptz() -> Mig {
+    let mut m = Mig::new().await;
+    let as_timestamptz = DatetimeAs::new(DatetimeType::Timestamptz);
+    m.apply(|s| {
+        s.create_table("postgresql_timestamp_with_zones", |t| {
+            t.integer("id").primary_key();
+            t.datetime("time").null();
+        });
+    })
+    .await
+    .unwrap();
+    drop(as_timestamptz);
+    m.execute("INSERT INTO postgresql_timestamp_with_zones (id, time) VALUES (1, '2010-01-01 10:00:00-1')")
         .await
         .unwrap();
     m
@@ -122,7 +143,7 @@ async fn adapters__postgresql__timestamp__test_timestamp_with_zone_values_with_r
     if rails_skipped() {
         return;
     }
-    let m = setup().await;
+    let m = setup_timestamptz().await;
     let time = find_time(&m).await;
     check("L97", &time);
     check("L98", &time_class(&time.unwrap()));
@@ -134,6 +155,6 @@ async fn adapters__postgresql__timestamp__test_timestamp_with_zone_values_with_r
     if rails_skipped() {
         return;
     }
-    let m = setup().await;
+    let m = setup_timestamptz().await;
     aware_check(&m, "L111", "L112").await;
 }

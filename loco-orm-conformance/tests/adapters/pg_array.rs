@@ -6,6 +6,7 @@ use loco_orm::array_text::{ArrayText, ArrayValue};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::types::cast::Casted;
+use loco_orm::write::tracked::Tracked;
 use loco_orm::NaiveDateTime;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
@@ -171,10 +172,11 @@ async fn adapters__postgresql__array__test_rewrite_with_integers() {
         .await
         .unwrap();
     let x = PgArray::first().on(cx.db()).await.unwrap().unwrap();
-    // `[2, "3", 4]`: the string is cast to an integer on assignment; typed here.
+    // `[2, "3", 4]`: the string is cast to an integer before it is assigned.
+    let three = i32::try_from(loco_orm::types::cast::integer("3").unwrap()).unwrap();
     let x = x
         .change()
-        .set(PgArray::ratings, Some(vec![2, 3, 4]))
+        .set(PgArray::ratings, Some(vec![2, three, 4]))
         .update()
         .on(cx.db())
         .await
@@ -189,14 +191,12 @@ async fn adapters__postgresql__array__test_type_cast_integers() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    // `PgArray.new(ratings: ["1", "2"])`: cast to `[1, 2]` before it is read.
-    let x = PgArray::new()
-        .set(PgArray::ratings, Some(vec![1, 2]))
-        .create()
-        .on(cx.db())
-        .await
-        .unwrap();
-    check("L152", &x.ratings);
+    // `PgArray.new(ratings: ["1", "2"])`: the texts are cast before they are assigned, and read on the unsaved record.
+    let ratings = ["1", "2"]
+        .map(|text| i32::try_from(loco_orm::types::cast::integer(text).unwrap()).unwrap());
+    let x = PgArray::new().set(PgArray::ratings, Some(ratings.to_vec()));
+    check("L152", &x.attribute(PgArray::ratings));
+    let x = x.create().on(cx.db()).await.unwrap();
     let x = x.reload().on(cx.db()).await.unwrap();
     check("L157", &x.ratings);
 }
@@ -504,7 +504,7 @@ async fn adapters__postgresql__array__test_uniqueness_validation() {
 }
 
 /// `PgArray.new(tags: value)` then `save`, `reload`: the attribute, its raw input and the
-/// round trip. Assigning a string casts it through the array literal.
+/// round trip. An array column takes no text, so the cast stands beside the record and the record gets its value.
 async fn assign_string(input: &str, keys: [&str; 4]) {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
@@ -637,19 +637,26 @@ async fn adapters__postgresql__array__test_mutate_value_in_array() {
         .on(cx.db())
         .await
         .unwrap();
-    // `x.hstores.first["a"] = "c"`: the first store's value changes in place.
-    let mut stores = x.hstores.clone().unwrap();
-    if let Some(Some(first)) = stores.0.first_mut() {
-        first.0.insert("a".to_owned(), Some("c".to_owned()));
-    }
+    // `x.hstores.first["a"] = "c"; x.save!`: the first store's value changes in place, and the save writes what differs.
+    let mut x = Tracked::new(x);
+    let first = x.hstores.as_mut().unwrap().0.first_mut().unwrap();
+    first
+        .as_mut()
+        .unwrap()
+        .0
+        .insert("a".to_owned(), Some("c".to_owned()));
+    let (_, stores) = x
+        .attribute_change(PgArrayFull::hstores)
+        .expect("changed in place");
     let x = x
+        .original()
         .change()
-        .set(PgArrayFull::hstores, Some(stores.clone()))
+        .set(PgArrayFull::hstores, stores)
         .update()
         .on(cx.db())
         .await
         .unwrap();
-    let x = x.reload().on(cx.db()).await.unwrap();
+    let x = Tracked::new(x.reload().on(cx.db()).await.unwrap());
     let read: Vec<Option<serde_json::Value>> = x
         .hstores
         .as_ref()
@@ -660,9 +667,7 @@ async fn adapters__postgresql__array__test_mutate_value_in_array() {
         })
         .unwrap_or_default();
     check("L296", &read);
-    // `assert_not_predicate x, :changed?`: the array read back is the one saved.
-    let again = x.change().set(PgArrayFull::hstores, Some(stores));
-    check("L297", &!again.has_changes_to_save());
+    check("L297", &!x.changed());
 }
 
 /// `x.tags << "three"; x.save!; x.reload`: the array is taken out of the record, grown, and written
@@ -680,17 +685,19 @@ async fn adapters__postgresql__array__test_mutate_array() {
         .on(cx.db())
         .await
         .unwrap();
-    let mut tags = x.tags.clone();
-    tags.get_or_insert_with(Vec::new)
-        .push(Some("three".to_owned()));
+    // `x.tags << "three"; x.save!`: the array is edited in place, and the save writes what differs.
+    let mut x = Tracked::new(x);
+    x.tags.as_mut().unwrap().push(Some("three".to_owned()));
+    let (_, tags) = x.attribute_change(PgArray::tags).expect("changed in place");
     let x = x
+        .original()
         .change()
         .set(PgArray::tags, tags)
         .update()
         .on(cx.db())
         .await
         .unwrap();
-    let x = x.reload().on(cx.db()).await.unwrap();
+    let x = Tracked::new(x.reload().on(cx.db()).await.unwrap());
     check("L285", &x.tags);
-    check("L286", &!x.change().has_changes_to_save());
+    check("L286", &!x.changed());
 }

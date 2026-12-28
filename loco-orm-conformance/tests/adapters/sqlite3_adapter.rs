@@ -14,6 +14,38 @@ async fn ex(m: &Mig, definition: &str) {
         .unwrap();
 }
 
+const CODE: &str = "214fe0c2-dd47-46df-b53b-66090b3c1d40";
+
+/// `BarcodeCustomPk`, `self.primary_key = "code"`.
+#[model(table_name = "barcode_custom_pks")]
+pub struct BarcodeCustomPk {
+    #[primary_key]
+    pub code: String,
+    pub other_attr: Option<String>,
+}
+
+/// `BarcodeCustomPk` once `other_attr` is removed.
+#[model(table_name = "barcode_custom_pks")]
+pub struct BarcodeCustomPkLess {
+    #[primary_key]
+    pub code: String,
+}
+
+/// `BarcodeCpk`, `self.primary_key = ["region", "code"]`.
+#[model(table_name = "barcode_cpks", primary_key = (region, code))]
+pub struct BarcodeCpk {
+    pub region: String,
+    pub code: String,
+    pub other_attr: Option<String>,
+}
+
+/// `BarcodeCpk` once `other_attr` is removed.
+#[model(table_name = "barcode_cpks", primary_key = (region, code))]
+pub struct BarcodeCpkLess {
+    pub region: String,
+    pub code: String,
+}
+
 const EX: &str = "id integer PRIMARY KEY AUTOINCREMENT, number integer";
 
 fn int(c: &Cast) -> i64 {
@@ -390,20 +422,18 @@ async fn adapters__sqlite3__sqlite3_adapter__test_copy_table_with_existing_recor
     })
     .await
     .unwrap();
-    raw::execute("INSERT INTO barcode_custom_pks (code, other_attr) VALUES ('214fe0c2-dd47-46df-b53b-66090b3c1d40', 'xxx')")
-        .run().on(m.db())
+    BarcodeCustomPk::new()
+        .set(BarcodeCustomPk::code, CODE)
+        .set(BarcodeCustomPk::other_attr, "xxx")
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     m.apply(|s| s.remove_column("barcode_custom_pks", "other_attr"))
         .await
         .unwrap();
-    let first = raw::query::<(String,)>("SELECT code FROM barcode_custom_pks")
-        .first()
-        .on(m.db())
-        .await
-        .unwrap()
-        .unwrap();
-    check("L845", &first.0);
+    let first = BarcodeCustomPkLess::query().first().on(m.db()).await;
+    check("L845", &first.unwrap().unwrap().code);
 }
 
 #[tokio::test]
@@ -416,14 +446,18 @@ async fn adapters__sqlite3__sqlite3_adapter__test_copy_table_with_composite_prim
         s.create_table("barcode_cpks", |t| {
             t.string("region");
             t.string("code");
-            t.text("other_attr");
+            t.text("other_attr").null();
             t.primary_key(["region", "code"]);
         });
     })
     .await
     .unwrap();
-    raw::execute("INSERT INTO barcode_cpks (region, code, other_attr) VALUES ('US', '214fe0c2-dd47-46df-b53b-66090b3c1d40', 'xxx')")
-        .run().on(m.db())
+    BarcodeCpk::new()
+        .set(BarcodeCpk::region, "US")
+        .set(BarcodeCpk::code, CODE)
+        .set(BarcodeCpk::other_attr, "xxx")
+        .create()
+        .on(m.db())
         .await
         .unwrap();
     m.apply(|s| s.remove_column("barcode_cpks", "other_attr"))
@@ -433,13 +467,10 @@ async fn adapters__sqlite3__sqlite3_adapter__test_copy_table_with_composite_prim
         "L867",
         &m.db().schema().primary_key("barcode_cpks").await.unwrap(),
     );
-    let row = raw::query::<(String, String)>("SELECT region, code FROM barcode_cpks")
-        .one()
-        .on(m.db())
-        .await
-        .unwrap();
-    check("L870", &row.0);
-    check("L871", &row.1);
+    let barcode = BarcodeCpkLess::query().first().on(m.db()).await;
+    let barcode = barcode.unwrap().unwrap();
+    check("L870", &barcode.region);
+    check("L871", &barcode.code);
 }
 
 /// `assert_equal "id", connection.primary_key("barcodes")`, `:string`, `not null`.

@@ -35,7 +35,8 @@ fn first(pk: Vec<String>) -> Option<String> {
     reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
 )]
 fn sequence(pk: &Option<PkSequence>) -> Option<String> {
-    pk.as_ref().map(|p| format!("{}.{}", p.schema, p.name))
+    let sequence = pk.as_ref()?.sequence.as_ref()?;
+    Some(sequence.to_string())
 }
 
 #[tokio::test]
@@ -263,13 +264,13 @@ async fn adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with
     }
     let pk = db.schema().pk_and_sequence_for("ex").await.unwrap();
     // `PostgreSQL::Name.new("public", "ex_id_seq")`, recorded by its state (D3694).
-    let name = pk.as_ref().map(|p| {
+    let name = pk.and_then(|p| p.sequence).map(|s| {
         serde_json::json!({
             "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
             "ivars": {
-                "@schema": p.schema,
-                "@identifier": p.name,
-                "@parts": [p.schema, p.name],
+                "@schema": s.schema(),
+                "@identifier": s.name(),
+                "@parts": [s.schema(), s.name()],
             },
         })
     });

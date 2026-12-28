@@ -218,11 +218,20 @@ async fn single(
             upper.then_some(s.as_str()),
             exclude_end,
         );
-        check(
-            keys[0],
-            &same(&expected, &Some(assigned.clone()), exclude_end),
-        );
-        zone_is(keys[1], zone_of(&Some(assigned.clone()), end_zone), zone);
+        // The new record's attribute, before the save.
+        let new = ZoneRange::new();
+        let held = match col {
+            Col::Ts => new
+                .set(ZoneRange::ts_range, Attr(assigned.clone()))
+                .attribute(ZoneRange::ts_range)
+                .map(|a| a.0),
+            Col::Tstz => new
+                .set(ZoneRange::tstz_range, Attr(assigned.clone()))
+                .attribute(ZoneRange::tstz_range)
+                .map(|a| a.0),
+        };
+        check(keys[0], &same(&expected, &held, exclude_end));
+        zone_is(keys[1], zone_of(&held, end_zone), zone);
         let read = round(&m, col, assigned).await;
         check(keys[2], &same(&expected, &Some(read.clone()), exclude_end));
         zone_is(keys[3], zone_of(&Some(read), end_zone), zone);
@@ -374,9 +383,22 @@ async fn array(col: Col, keys: [&str; 6]) {
             }
         };
         // The trace masks the instants, so the ranges are compared here too.
-        check(keys[0], &literal(&assigned));
-        check_pair_equal(&format!("{}#0", keys[0]), &expected, &assigned);
-        zones(&assigned, keys[1], keys[2]);
+        // The new record's attribute, before the save.
+        let new = ZoneRange::new();
+        let held = match col {
+            Col::Ts => new
+                .set(ZoneRange::ts_ranges, Attr(assigned.clone()))
+                .attribute(ZoneRange::ts_ranges)
+                .map(|a| a.0),
+            Col::Tstz => new
+                .set(ZoneRange::tstz_ranges, Attr(assigned.clone()))
+                .attribute(ZoneRange::tstz_ranges)
+                .map(|a| a.0),
+        };
+        let held = held.unwrap();
+        check(keys[0], &literal(&held));
+        check_pair_equal(&format!("{}#0", keys[0]), &expected, &held);
+        zones(&held, keys[1], keys[2]);
         let read = round_all(&m, col, assigned).await;
         check(keys[3], &literal(&read));
         check_pair_equal(&format!("{}#0", keys[3]), &expected, &read);
@@ -422,9 +444,11 @@ async fn adapters__postgresql__range__test_timezone_awareness_tsrange_preserve_u
             } => i64::from(t.time().nanosecond() / 1000),
             _ => -1,
         };
-        check("L440", &same(&expected, &Some(assigned.clone()), false));
-        zone_is("L441", zone_of(&Some(assigned.clone()), false), zone);
-        check("L442", &usec(&assigned));
+        let new = ZoneRange::new().set(ZoneRange::ts_range, Attr(assigned.clone()));
+        let held = new.attribute(ZoneRange::ts_range).map(|a| a.0);
+        check("L440", &same(&expected, &held, false));
+        zone_is("L441", zone_of(&held, false), zone);
+        check("L442", &held.as_ref().map(usec));
         let read = round(&m, Col::Ts, assigned).await;
         check("L447", &same(&expected, &Some(read.clone()), false));
         zone_is("L448", zone_of(&Some(read.clone()), false), zone);

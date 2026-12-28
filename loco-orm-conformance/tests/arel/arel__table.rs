@@ -4,6 +4,7 @@ use loco_orm::query::TableAlias as _;
 use loco_orm_conformance::arel::{User, Users2};
 use loco_orm_conformance::oracle::check_node_sql;
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::SqlText;
 
 use super::xc_nodes2::written;
 
@@ -201,15 +202,19 @@ async fn arel__table__test_new_ignores_as_if_it_equals_name() {
 async fn arel__table__test_new_should_accept_arel_nodes() {
     let cx = Cx::arel().await;
     // `Table.new NamedFunction.new("generate_series", [4, 2])`
-    let q = loco_orm::sql::select(loco_orm::sql::function(
+    let series = loco_orm::sql::select(loco_orm::sql::function(
         "generate_series",
         [
             loco_orm::sql::raw_expr::<i64>("4"),
             loco_orm::sql::raw_expr::<i64>("2"),
         ],
     ));
-    check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
-    check_node_sql("L133", &Sql::of(&q, cx.db().dialect()));
+    check_subject_sql(1, &Sql::of(&series, cx.db().dialect()));
+    // A source is text, so the table is the function's text; `rel.name` is what the query reads from.
+    let text = series.to_sql_inline(cx.db().dialect()).unwrap();
+    let rel = User::query().from_text(text.trim_start_matches("SELECT "));
+    let name = rel.source_text().map(|t| SqlText(t.to_owned()));
+    check_node_sql("L133", &Sql::of(&name.unwrap(), cx.db().dialect()));
 }
 
 #[tokio::test]

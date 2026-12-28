@@ -384,6 +384,7 @@ fn one_of_each() -> Vec<Node> {
         Node::Bind(Bind::Null(LogicalType::Text)),
         Node::Const(true),
         Node::BitNot(b(col("a"))),
+        Node::Prefix("!", b(col("a"))),
         Node::Not(b(col("a"))),
         Node::IsNull(b(col("a"))),
         Node::IsNotNull(b(col("a"))),

@@ -4711,7 +4711,12 @@ impl Connection {
         }
         #[cfg(feature = "sqlite")]
         if self.dialect == Dialect::Sqlite {
-            return self.reopen_sqlite(conn).await;
+            // A failed connect is tried once more (Rails `connection_retries`). On PostgreSQL the pool tries until
+            // the checkout times out.
+            if self.reopen_sqlite(conn).await.is_err() {
+                self.reopen_sqlite(conn).await?;
+            }
+            return Ok(());
         }
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);

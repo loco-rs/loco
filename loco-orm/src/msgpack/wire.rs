@@ -61,8 +61,17 @@ fn cell_of(bind: &Bind) -> Result<Cell> {
         Bind::Uuid(u) => Cell::Text(u.to_string()),
         Bind::Decimal(d) => Cell::Text(d.to_string()),
         Bind::Json(v) => Cell::Text(v.to_string()),
+        Bind::Pg(kind, held) if pg_bind(*kind, held.message()).is_some() => {
+            Cell::Text(held.message().to_owned())
+        }
         other => return moment_cell(other),
     })
+}
+
+/// A value of a PostgreSQL type read from the text the database has for it. Rails writes that text into the document.
+/// `None` for a kind whose text is not read, such as an interval's.
+fn pg_bind(kind: crate::pg_value::PgKind, text: &str) -> Option<Bind> {
+    crate::pg_value::literal_bind(kind, text, crate::exec::DefaultTimezone::Utc)
 }
 
 /// A date or time as the text Rails stores it.
@@ -97,6 +106,9 @@ fn bind_of(logical: LogicalType, cell: &Cell) -> Result<Bind> {
     }
     if let Some(bind) = moment_bind(logical, &text, &bad) {
         return bind;
+    }
+    if let LogicalType::Pg(kind) = logical {
+        return text.and_then(|t| pg_bind(kind, &t)).ok_or_else(bad);
     }
     Err(unsupported("this column type"))
 }

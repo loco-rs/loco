@@ -176,17 +176,12 @@ async fn adapters__postgresql__rename_table__test_renaming_a_table_also_renames_
     m.apply(|s| s.rename_table("before_rename", "after_rename"))
         .await
         .unwrap();
-    let (seq,): (String,) =
-        raw::query::<(String,)>("SELECT pg_get_serial_sequence('after_rename', 'id')")
-            .one()
-            .on(m.db())
-            .await
-            .unwrap();
-    // `seq.identifier`: the sequence's own name, without its schema.
-    check(
-        "L21",
-        &seq.rsplit('.').next().unwrap_or_default().trim_matches('"'),
-    );
+    // `pk, seq = pk_and_sequence_for("after_rename")`; `assert_equal "after_rename_#{pk}_seq", seq.identifier`.
+    let pk = m.db().schema().pk_and_sequence_for("after_rename").await;
+    let pk = pk.unwrap().unwrap();
+    let named = format!("after_rename_{}_seq", pk.column);
+    let sequence = pk.sequence.map(|s| s.name().to_owned());
+    check("L21", &sequence.filter(|name| *name == named));
 }
 
 #[tokio::test]

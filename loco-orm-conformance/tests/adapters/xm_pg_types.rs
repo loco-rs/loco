@@ -6,7 +6,7 @@ use loco_orm::raw;
 use loco_orm::types::cast::decimal;
 use loco_orm::Decimal;
 use loco_orm_conformance::ar::assoc::s2::rails_type;
-use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::mig::{is_binary, Sym};
 use loco_orm_conformance::oracle::{check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
@@ -47,7 +47,7 @@ async fn adapters__postgresql__domain__test_column() {
     check("L31", &Sym::new(rails_type(c.ty)));
     check("L32", &c.sql_type);
     check("L33", &!c.array);
-    check("L36", &(c.ty != DbColumnType::Blob));
+    check("L36", &!is_binary::<PostgresqlDomain>("price"));
 }
 
 #[tokio::test]
@@ -111,10 +111,10 @@ async fn adapters__postgresql__ltree__test_column() {
     let cx = Cx::isolated(&[]).await;
     ltree_setup(&cx).await;
     let c = column(&cx, "ltrees", "path").await;
-    check("L28", &Sym::new(&c.sql_type));
+    check("L28", &Sym::new(&c.rails_type()));
     check("L29", &c.sql_type);
     check("L30", &!c.array);
-    check("L33", &(c.ty != DbColumnType::Blob));
+    check("L33", &!is_binary::<Ltree>("path"));
 }
 
 #[tokio::test]
@@ -176,7 +176,7 @@ async fn adapters__postgresql__full_text__test_tsvector_column() {
     check("L23", &Sym::new(&c.rails_type()));
     check("L24", &c.sql_type);
     check("L25", &!c.array);
-    check("L28", &(c.ty != DbColumnType::Blob));
+    check("L28", &!is_binary::<Tsvector>("text_vector"));
 }
 
 #[tokio::test]

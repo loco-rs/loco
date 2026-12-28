@@ -410,8 +410,8 @@ fn sqlite_real(v: f64) -> String {
 pub struct Inline<D: SqlDialect> {
     sql: String,
     deferred: Option<Error>,
-    /// Rails' `sanitize_sql_array` quoting (`quote_bound_value`): `TRUE` / `FALSE`, a decimal
-    /// as its plain number, a time without a zero fraction.
+    /// Rails' `sanitize_sql_array` quoting (`quote_bound_value`): a decimal without trailing zeros,
+    /// a time without a zero fraction.
     sanitize: bool,
     _d: PhantomData<D>,
 }
@@ -453,12 +453,13 @@ impl<D: SqlDialect> Sink for Inline<D> {
     }
     fn bind(&mut self, b: &Bind) -> Result<()> {
         let (bind, _) = normalise(b, D::DIALECT)?;
+        // Rails' `quote`, on SQLite too: `TRUE` / `FALSE` and a bare decimal, where the values sent are `1` / `0` and text.
+        if let Bind::Bool(v) = bind {
+            self.sql.push_str(if v { "TRUE" } else { "FALSE" });
+            return Ok(());
+        }
         if self.sanitize {
             match &bind {
-                Bind::Bool(v) => {
-                    self.sql.push_str(if *v { "TRUE" } else { "FALSE" });
-                    return Ok(());
-                }
                 Bind::Decimal(v) => {
                     super::lex::push_literal(&mut self.sql, &v.normalize().to_string());
                     return Ok(());
@@ -469,6 +470,10 @@ impl<D: SqlDialect> Sink for Inline<D> {
                 }
                 _ => {}
             }
+        }
+        if let Bind::Decimal(v) = &bind {
+            super::lex::push_literal(&mut self.sql, &v.to_string());
+            return Ok(());
         }
         super::lex::push_literal(&mut self.sql, &super::ddl::literal(&bind, D::DIALECT)?);
         Ok(())

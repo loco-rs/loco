@@ -90,22 +90,11 @@ async fn adapters__postgresql__uuid__test_pk_and_sequence_for_uuid_primary_key()
     pg_uuids(&cx).await;
     let schema = cx.db().schema();
     // A uuid key has a column and no sequence.
-    check(
-        "L271",
-        &schema
-            .primary_key("pg_uuids")
-            .await
-            .unwrap()
-            .into_iter()
-            .next(),
-    );
+    let pk = schema.pk_and_sequence_for("pg_uuids").await.unwrap();
+    check("L271", &pk.as_ref().map(|p| p.column.clone()));
     check(
         "L272",
-        &schema
-            .pk_and_sequence_for("pg_uuids")
-            .await
-            .unwrap()
-            .map(|p| p.name),
+        &pk.and_then(|p| p.sequence).map(|s| s.name().to_owned()),
     );
 }
 

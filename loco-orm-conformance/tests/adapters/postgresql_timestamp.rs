@@ -23,10 +23,10 @@ async fn with_table() -> Mig {
 
 /// `with_postgresql_datetime_type(type) { .. }`: what `datetime` is while it runs, put
 /// back afterwards.
-struct DatetimeAs;
+pub(crate) struct DatetimeAs;
 
 impl DatetimeAs {
-    fn new(ty: DatetimeType) -> Self {
+    pub(crate) fn new(ty: DatetimeType) -> Self {
         set_datetime_type(ty);
         Self
     }

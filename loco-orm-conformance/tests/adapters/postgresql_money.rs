@@ -3,9 +3,10 @@ use loco_orm::migrate::prelude::*;
 use loco_orm::pg::Money;
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::mig::{is_binary, Mig, Sym};
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
+use rust_decimal::prelude::FromPrimitive as _;
 use serde_json::{json, Value};
 
 #[model(table_name = "postgresql_moneys")]
@@ -29,7 +30,7 @@ async fn with_table() -> Mig {
             t.id();
             t.money("wealth").null();
             t.money("depth")
-                .default(Money("150.55".parse().unwrap()))
+                .default("150.55".parse::<Decimal>().unwrap())
                 .null();
         });
     })
@@ -61,14 +62,11 @@ async fn adapters__postgresql__money__test_column() {
         .await
         .unwrap()
         .unwrap();
-    check("L28", &json!({"__sym": c.sql_type}));
+    check("L28", &Sym::new(&c.rails_type()));
     check("L29", &c.sql_type);
     check("L30", &c.scale);
     check("L31", &!c.array);
-    check(
-        "L34",
-        &!matches!(c.ty, loco_orm::reflect::DbColumnType::Blob),
-    );
+    check("L34", &!is_binary::<PostgresqlMoney>("wealth"));
 }
 
 #[tokio::test]
@@ -85,17 +83,17 @@ async fn adapters__postgresql__money__test_default() {
         .await
         .unwrap()
         .unwrap();
-    let default = match c.default {
+    let text = match c.default {
         Some(
             loco_orm::reflect::DbDefault::Literal(s) | loco_orm::reflect::DbDefault::Expression(s),
-        ) => Some(Money::cast(s.split('\'').nth(1).unwrap_or(&s))),
+        ) => Some(s.split('\'').nth(1).unwrap_or(&s).to_owned()),
         None => None,
     };
-    check("L38", &dec(&default));
-    // The draft does not know the database's default; the created row has it.
-    let made = PostgresqlMoney::new().create().on(m.db()).await.unwrap();
-    check("L39", &dec(&made.depth));
-    check("L40", &made.depth.as_ref().map(|d| d.0.to_string()));
+    check("L38", &dec(&text.as_deref().map(Money::cast)));
+    let new = PostgresqlMoney::new().new_record(m.db()).await.unwrap();
+    check("L39", &dec(&new.get(PostgresqlMoney::depth)));
+    // A new record keeps no text of its default: this is the catalog's.
+    check("L40", &text);
 }
 
 #[tokio::test]
@@ -148,9 +146,8 @@ async fn adapters__postgresql__money__test_sum_with_type_cast() {
         .on(m.db())
         .await
         .unwrap();
-    // `sum("id * wealth")`: `Money` is no summable type, so the aggregate is written as the expression.
     let sum = PostgresqlMoney::query()
-        .select(raw::condition("SUM(id * wealth)").expr::<Money>())
+        .select(sum(raw_expr::<Money>("id * wealth")))
         .one()
         .on(m.db())
         .await
@@ -216,7 +213,7 @@ async fn adapters__postgresql__money__test_update_all_with_money_numeric() {
         .change()
         .set(
             PostgresqlMoney::wealth,
-            Some(Money("123.45".parse().unwrap())),
+            loco_orm::Decimal::from_f64(123.45).map(Money),
         )
         .update_all()
         .on(m.db())
@@ -233,13 +230,10 @@ async fn adapters__postgresql__money__test_update_all_with_money_string() {
     }
     let m = with_table().await;
     let money = PostgresqlMoney::new().create().on(m.db()).await.unwrap();
-    // `update_all(wealth: "987.65")`: a string cast to money (the text parses to the same decimal)
+    // `update_all(wealth: "987.65")`: a string cast to money
     PostgresqlMoney::filter(PostgresqlMoney::id.ne(Id::new(0)))
         .change()
-        .set(
-            PostgresqlMoney::wealth,
-            Some(Money("987.65".parse().unwrap())),
-        )
+        .set(PostgresqlMoney::wealth, Some(Money::cast("987.65")))
         .update_all()
         .on(m.db())
         .await
@@ -298,8 +292,11 @@ async fn adapters__postgresql__money__test_money_regex_backtracking() {
     }
     let _cx = Cx::new(&[]).await;
     // `Timeout.timeout(0.1)`: a long run of separators is cast in linear time (the cast is not a regular expression).
-    let long = format!("${}.11!", ",".repeat(100_000));
-    check("L78", &cast(&long));
-    let long = format!("${}.11!", ".".repeat(100_000));
-    check("L79", &cast(&long));
+    let commas = format!("${}.11!", ",".repeat(100_000));
+    let points = format!("${},11!", ".".repeat(100_000));
+    let started = std::time::Instant::now();
+    let zeros = (cast(&commas), cast(&points));
+    let in_time = started.elapsed() < std::time::Duration::from_millis(100);
+    check("L78", &in_time.then_some(zeros.0));
+    check("L79", &in_time.then_some(zeros.1));
 }

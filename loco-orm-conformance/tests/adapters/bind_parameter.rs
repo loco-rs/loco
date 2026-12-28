@@ -7,15 +7,13 @@ use loco_orm_conformance::prelude::*;
 
 const POSTS: &[&str] = &["posts"];
 
-/// `Post.where("title = ?", value)`: its `to_sql` with the value as `quote` writes it (L39), and the rows it finds with
-/// the value bound (L44 none, L46 how many).
+/// `Post.where("title = ?", value)`: one relation, its `to_sql` with the value written in (L39), and the rows it finds
+/// with the value bound (L44 none, L46 how many).
 async fn assert_quoted_as(value: impl loco_orm::types::SqlType, matches: i64) {
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
-    let quoted = raw::quoting::quote(&value.to_bind(), tx.dialect()).unwrap();
-    let relation = Post::filter(raw::condition("title = ?").bind_sql(quoted));
-    check("L39", &relation.to_sql_inline(tx.dialect()).unwrap());
     let relation = Post::filter(raw::condition("title = ?").bind(value));
+    check("L39", &relation.to_sql_inline(tx.dialect()).unwrap());
     if matches == 0 {
         check("L44", &relation.all().on(&tx).await.unwrap());
     } else {
@@ -76,7 +74,8 @@ async fn adapters__sqlite3__bind_parameter__test_where_with_rational_for_string_
     if rails_skipped() {
         return;
     }
-    // No Rust type is Ruby's `Rational`: `quote_rational` writes its text, and Rails sends it as a float.
+    // No Rust type is Ruby's `Rational`, so no one relation holds it: `quote_rational` writes its text, and the float
+    // is what Rails sends for it.
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
     let text = raw::quoting::quote_rational(0, 1);
@@ -152,7 +151,8 @@ async fn adapters__postgresql__bind_parameter__test_where_with_rational_for_stri
     if known_gap(Dialect::Postgres, "raw-bind-as-text") {
         return;
     }
-    // No Rust type is Ruby's `Rational`: `quote_rational` writes its text, and Rails sends it as a float.
+    // No Rust type is Ruby's `Rational`, so no one relation holds it: `quote_rational` writes its text, and the float
+    // is what Rails sends for it.
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
     let text = raw::quoting::quote_rational(0, 1);

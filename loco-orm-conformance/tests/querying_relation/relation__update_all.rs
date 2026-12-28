@@ -164,6 +164,8 @@ async fn relation__update_all__test_update_all_with_string_joins_can_reference_j
             ))
     };
     check("L203", &pets().exists().on(&tx).await.unwrap());
+    // `assert_equal pets.count, pets.update_all(..)`: the count of the relation, then the rows updated.
+    check("L204#0", &pets().count().on(&tx).await.unwrap());
     let updated = pets()
         .change()
         .set(
@@ -174,7 +176,7 @@ async fn relation__update_all__test_update_all_with_string_joins_can_reference_j
         .on(&tx)
         .await
         .unwrap();
-    check("L204", &i64::try_from(updated).unwrap());
+    check("L204#0", &i64::try_from(updated).unwrap());
     let toyless = Pet::query()
         .filter(Pet::toys.missing())
         .first()

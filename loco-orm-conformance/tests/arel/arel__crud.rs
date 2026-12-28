@@ -24,6 +24,7 @@ async fn arel__crud__test_insert_should_call_insert_on_the_connection() {
 async fn arel__crud__test_update_should_call_update_on_the_connection() {
     let cx = Cx::arel().await;
     // `fc.compile_update [[table[:id], "foo"]], id`
+    // A raw update takes its assignments as text; the typed one takes no text for the key.
     let q = loco_orm::raw::update("users").set_sql("\"id\" = 'foo'");
     check_subject_sql(4, &Sql::of(&q, cx.db().dialect()));
     check_node_sql("L51", &Sql::of(&q, cx.db().dialect()));

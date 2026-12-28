@@ -85,12 +85,15 @@ async fn adapters__postgresql__deferred_constraints__test_defer_constraints_only
     }
     let cx = Cx::isolated(&[]).await;
     let (_, other) = fk_names(cx.db()).await;
-    let r: loco_orm::Result<()> = cx
+    // The create itself raises, before any commit: the key of `authors` was not deferred.
+    let mut created = Ok(());
+    let _: loco_orm::Result<()> = cx
         .db()
         .transaction(async |tx| {
             set_constraints(tx, ConstraintMode::Deferred, &[other.as_str()]).await?;
-            create_author(tx).await
+            created = create_author(tx).await;
+            created.clone()
         })
         .await;
-    check_err("L45", &r);
+    check_err("L45", &created);
 }

@@ -22,6 +22,14 @@ pub struct Sample {
     pub value: i32,
 }
 
+/// `Bit`: `bits (id, value)`.
+#[model(table_name = "bits")]
+pub struct Bit {
+    #[primary_key]
+    pub id: i32,
+    pub value: i32,
+}
+
 #[allow(
     clippy::future_not_send,
     reason = "runs on a `LocalSet` with `spawn_local`; the futures are deliberately not `Send`"
@@ -98,12 +106,21 @@ async fn dirty(tx: &impl Primary) {
 
 // ---- serialization failure ------------------------------------------------------------
 
+/// `assert_current_transaction_is_savepoint_transaction`: another error than the one the test expects when it is none.
+fn savepoint(name: &str) -> Result<()> {
+    if name == "active_record_1" {
+        return Ok(());
+    }
+    Err(Error::Configuration(format!("not in a savepoint: {name}")))
+}
+
 async fn skew_body(tx: &impl Primary, before: &Barrier, after: &Barrier) -> Result<()> {
     before.wait().await;
-    let total = sum(tx).await;
-    raw::execute("INSERT INTO samples (value) VALUES ($1)")
-        .bind(i32::try_from(total).unwrap_or(0))
-        .run()
+    let total = Sample::query().sum(Sample::value).on(tx).await?;
+    let value = i32::try_from(total.unwrap_or(0)).unwrap();
+    Sample::new()
+        .set(Sample::value, value)
+        .create()
         .on(tx)
         .await?;
     after.wait().await;
@@ -119,6 +136,7 @@ async fn write_skew(db: Db, before: Arc<Barrier>, after: Arc<Barrier>, nested: b
             if nested {
                 dirty(tx).await;
                 tx.transaction(async |sp| {
+                    savepoint(&sp.savepoint_name())?;
                     skew_body(sp, &before, &after).await?;
                     Ok::<_, Error>(())
                 })
@@ -224,6 +242,7 @@ async fn deadlock(db: &Db, nested: bool) -> (Result<()>, Vec<i32>) {
                 if nested {
                     dirty(tx).await;
                     tx.transaction(async |sp| {
+                        savepoint(&sp.savepoint_name())?;
                         cross(sp, &lock, &then, value, &barrier).await?;
                         Ok::<_, Error>(())
                     })
@@ -304,6 +323,7 @@ async fn adapters__postgresql__transaction_nested__test_deadlock_inside_nested_s
                 // `rescue ActiveRecord::Deadlocked; deadlocks += 1`
                 let inner: Result<()> = tx
                     .transaction(async |sp| {
+                        savepoint(&sp.savepoint_name())?;
                         cross(sp, &lock, &then, value, &barrier).await?;
                         Ok::<_, Error>(())
                     })
@@ -335,7 +355,8 @@ async fn adapters__postgresql__transaction_nested__test_serializationfailure_ins
         return;
     }
     let (_m, db) = setup().await;
-    run(&db, "INSERT INTO samples (value) VALUES (1)").await;
+    let one = Sample::new().set(Sample::value, 1).create().on(&db).await;
+    one.unwrap_or_else(|e| panic!("sample: {e}"));
     let start_right = Arc::new(Barrier::new(2));
     let commit_left = Arc::new(Barrier::new(2));
     let finish_right = Arc::new(Barrier::new(2));
@@ -351,7 +372,13 @@ async fn adapters__postgresql__transaction_nested__test_serializationfailure_ins
             dbl.transaction_with(
                 TxOptions::new().isolation(Isolation::Serializable),
                 async |tx| {
-                    run(tx, "UPDATE samples SET value = 2").await;
+                    Sample::query()
+                        .all_rows()
+                        .change()
+                        .set(Sample::value, 2)
+                        .update_all()
+                        .on(tx)
+                        .await?;
                     s.wait().await;
                     c.wait().await;
                     Ok::<_, Error>(())
@@ -369,14 +396,15 @@ async fn adapters__postgresql__transaction_nested__test_serializationfailure_ins
                 dirty(tx).await;
                 let inner: Result<()> = tx
                     .transaction(async |sp| {
-                        raw::execute("INSERT INTO samples (value) VALUES (3)")
-                            .run()
-                            .on(sp)
-                            .await?;
+                        savepoint(&sp.savepoint_name())?;
+                        Sample::new().set(Sample::value, 3).create().on(sp).await?;
                         commit_left.wait().await;
                         finish_right.wait().await;
-                        raw::execute("UPDATE samples SET value = 4")
-                            .run()
+                        Sample::query()
+                            .all_rows()
+                            .change()
+                            .set(Sample::value, 4)
+                            .update_all()
                             .on(sp)
                             .await?;
                         Ok(())
@@ -385,7 +413,7 @@ async fn adapters__postgresql__transaction_nested__test_serializationfailure_ins
                 *seen2
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(inner);
-                run(tx, "INSERT INTO bits (value) VALUES (1)").await;
+                Bit::new().set(Bit::value, 1).create().on(tx).await?;
                 Ok::<_, Error>(())
             },
         )
@@ -400,8 +428,10 @@ async fn adapters__postgresql__transaction_nested__test_serializationfailure_ins
         .take()
         .unwrap_or(Ok(()));
     check_err("L106", &inner);
-    check("L121", &values(&db, "samples").await);
-    check("L122", &values(&db, "bits").await);
+    let samples = Sample::query().pluck(Sample::value).on(&db).await;
+    check("L121", &samples.unwrap());
+    let bits = Bit::query().pluck(Bit::value).on(&db).await;
+    check("L122", &bits.unwrap());
 }
 
 // ---- lock timeout and cancelled queries -------------------------------------------------

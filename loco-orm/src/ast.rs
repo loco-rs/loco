@@ -48,6 +48,8 @@ pub enum BinOp {
     /// A PostgreSQL-only operator of a range, `hstore`, geometric or network type, written
     /// as given.
     Pg(&'static str),
+    /// An operator the caller names (`sql::infix`), written as given on both dialects.
+    Named(&'static str),
 }
 
 impl BinOp {
@@ -309,6 +311,8 @@ pub enum Node {
     Not(Box<Self>),
     /// Bitwise complement, `~expr`.
     BitNot(Box<Self>),
+    /// An operator the caller names in front of its operand (`sql::prefix`), written as given.
+    Prefix(&'static str, Box<Self>),
     IsNull(Box<Self>),
     IsNotNull(Box<Self>),
     In {
@@ -491,6 +495,7 @@ impl Node {
                 Self::Logic(long) => long.items.iter().any(Self::may_aggregate),
                 Self::Not(a)
                 | Self::BitNot(a)
+                | Self::Prefix(_, a)
                 | Self::IsNull(a)
                 | Self::IsNotNull(a)
                 | Self::Flat(a)
@@ -765,7 +770,11 @@ impl Node {
                 b.collect_columns(out);
             }
             Self::Logic(long) => long.items.iter().for_each(|n| n.collect_columns(out)),
-            Self::Not(a) | Self::BitNot(a) | Self::IsNull(a) | Self::IsNotNull(a) => {
+            Self::Not(a)
+            | Self::BitNot(a)
+            | Self::Prefix(_, a)
+            | Self::IsNull(a)
+            | Self::IsNotNull(a) => {
                 a.collect_columns(out);
             }
             Self::In { expr, list, .. } => {
@@ -927,6 +936,7 @@ impl Node {
             Self::Distinct { left, right, .. } => left.reads_the_row() || right.reads_the_row(),
             Self::Not(a)
             | Self::BitNot(a)
+            | Self::Prefix(_, a)
             | Self::IsNull(a)
             | Self::IsNotNull(a)
             | Self::Flat(a)

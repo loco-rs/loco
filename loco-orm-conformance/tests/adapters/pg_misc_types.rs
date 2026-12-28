@@ -27,23 +27,8 @@ async fn adapters__postgresql__integer__test_schema_properly_respects_bigint_ran
     })
     .await
     .unwrap_or_else(|e| panic!("pg_integers: {e}"));
-    // `PgInteger.new.quota`: the default the column carries, read as an integer.
-    let quota: Option<i64> = m
-        .db()
-        .schema()
-        .columns("pg_integers")
-        .await
-        .unwrap()
-        .iter()
-        .find(|c| c.name == "quota")
-        .and_then(|c| c.default_text().and_then(|d| d.parse().ok()));
-    check("L25#0", &quota);
-    // The database fills a row with it, and the typed model reads it whole.
-    m.execute("INSERT INTO pg_integers DEFAULT VALUES")
-        .await
-        .unwrap();
-    let row = PgInteger::query().first().on(m.db()).await.unwrap();
-    check("L25#0", &row.unwrap().quota);
+    let new = PgInteger::new().new_record(m.db()).await.unwrap();
+    check("L25", &new.get(PgInteger::quota));
     m.execute("DROP TABLE pg_integers").await.unwrap();
 }
 

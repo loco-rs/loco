@@ -396,7 +396,8 @@ async fn arel__attributes__math__test_average_should_be_compatible_with_math_ope
         unchecked(
             &format!("L48#{operator}"),
             &["assert_equal"],
-            "an average is a float, and `&`, `|`, `^`, `<<` and `>>` take integers (PostgreSQL refuses them too)",
+            "an average is a float. `&`, `|`, `<<` and `>>` take integers, here and in PostgreSQL; `bit_xor` does too, where \
+             PostgreSQL reads `^` as a power",
         );
     }
 }

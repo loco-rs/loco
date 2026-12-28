@@ -2,16 +2,14 @@
 //! sources of `courses` / a missing table, and `columns_hash?`. Rails' `BoundSchemaReflection` is the pool's
 //! [`Db`] cache here (`Db::columns_hash`, `Db::columns_hash_cached`, [`Reflect`]).
 use loco_orm::reflect::Reflect;
+use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::{check_err, check_held, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 async fn first_pk(db: &Db, table: &str) -> Option<String> {
-    Reflect::schema(db)
-        .primary_key(table)
-        .await
-        .unwrap()
-        .into_iter()
-        .next()
+    let mut cache = SchemaCache::new();
+    let keys = cache.primary_keys(db, table).await.unwrap()?;
+    keys.into_iter().next()
 }
 
 #[tokio::test]
@@ -61,8 +59,8 @@ async fn connection_adapters__schema_cache__test_indexes_for_existent_table() {
     let cx = Cx::new(&[]).await;
     check(
         "L234",
-        &Reflect::schema(cx.db())
-            .indexes("courses")
+        &SchemaCache::new()
+            .indexes(cx.db(), "courses")
             .await
             .unwrap()
             .len(),
@@ -72,8 +70,8 @@ async fn connection_adapters__schema_cache__test_indexes_for_existent_table() {
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_indexes_for_non_existent_table() {
     let cx = Cx::new(&[]).await;
-    let names: Vec<String> = Reflect::schema(cx.db())
-        .indexes("omgponies")
+    let names: Vec<String> = SchemaCache::new()
+        .indexes(cx.db(), "omgponies")
         .await
         .unwrap()
         .into_iter()
@@ -85,9 +83,13 @@ async fn connection_adapters__schema_cache__test_indexes_for_non_existent_table(
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_data_source_exist() {
     let cx = Cx::new(&[]).await;
-    let schema = Reflect::schema(cx.db());
-    check("L387", &schema.data_source_exists("courses").await.unwrap());
-    check("L388", &schema.data_source_exists("foo").await.unwrap());
+    let mut cache = SchemaCache::new();
+    let db = cx.db();
+    check(
+        "L387",
+        &cache.data_source_exists(db, "courses").await.unwrap(),
+    );
+    check("L388", &cache.data_source_exists(db, "foo").await.unwrap());
 }
 
 #[tokio::test]
@@ -102,12 +104,11 @@ async fn connection_adapters__schema_cache__test_columns_hash_is_populated_by_co
 async fn connection_adapters__schema_cache__test_columns_hash_is_not_populated_by_data_source_exists(
 ) {
     let cx = Cx::new(&[]).await;
-    check("L410", &cx.db().columns_hash_cached("courses"));
-    Reflect::schema(cx.db())
-        .data_source_exists("courses")
-        .await
-        .unwrap();
-    check("L414", &cx.db().columns_hash_cached("courses"));
+    let mut cache = SchemaCache::new();
+    check("L410", &cache.cached("courses"));
+    let exists = cache.data_source_exists(cx.db(), "courses").await.unwrap();
+    // The table must have been asked for, or the cache could not have been filled in any case.
+    check("L414", &(exists != Some(true) || cache.cached("courses")));
 }
 
 // ---- the dump file (D2723): `SchemaCache::dump_to` / `load`, plain and gzip --------------------------------
@@ -409,9 +410,13 @@ async fn connection_adapters__schema_cache__test_cached() {
     check("L68", &cache.cached("courses"));
     let (_guard, path) = Temp::new("cached", "schema_cache.yml");
     cache.dump_to(cx.db(), &path).await.unwrap();
-    // Rails refuses a dump whose version it cannot check without a connection (L79) and loads it once the check is off
-    // (L83); `SchemaCache::load` reads the file as it is,
-    // `load_current` compares.
+    // `check_schema_cache_dump_version` needs a connection to load the file: without one nothing is cached.
+    let gone = Db::connect("sqlite::memory:").await.unwrap();
+    gone.close().await;
+    let checked = SchemaCache::load_current(&gone, &path).await.unwrap();
+    let cached = checked.is_some_and(|c| c.cached("courses"));
+    check("L79", &cached.then_some(true));
+    // With the check off (`SchemaCache::load`) the file is loaded.
     let loaded = SchemaCache::load(&path).unwrap();
     check("L83", &loaded.cached("courses"));
     check("L86", &SchemaCache::load(&path).unwrap().cached("courses"));
@@ -445,7 +450,7 @@ async fn connection_adapters__schema_cache__test_yaml_loads_5_1_dump() {
     let db = cx.db();
     let (answers, verdict) = check_queries_count(Some(0), false, async {
         (
-            cache.columns(db, "posts").await.unwrap().len(),
+            cache.columns(db, "posts").await.unwrap(),
             cache.data_source_exists(db, "posts").await.unwrap(),
             cache
                 .primary_keys(db, "posts")
@@ -456,16 +461,14 @@ async fn connection_adapters__schema_cache__test_yaml_loads_5_1_dump() {
     })
     .on(db)
     .await;
-    // The 11 columns, the data source and the key `id` the YAML holds, with no statement sent.
-    let held = answers.0 == 11 && answers.1 == Some(true) && answers.2.as_deref() == Some("id");
-    check(
-        "L167",
-        &if held {
-            queries_sent(0, &verdict)
-        } else {
-            usize::MAX
-        },
-    );
+    let (columns, exists, key) = answers;
+    check("L167", &queries_sent(0, &verdict));
+    check("L167/0:assert_equal", &columns.len());
+    // `columns_hash`: the columns by name.
+    let by_name: std::collections::BTreeSet<_> = columns.iter().map(|c| &c.name).collect();
+    check("L167/2:assert_equal", &by_name.len());
+    check("L167/4:assert", &exists);
+    check("L167/5:assert_equal", &key);
 }
 
 #[tokio::test]
@@ -481,7 +484,8 @@ async fn connection_adapters__schema_cache__test_yaml_loads_5_1_dump_without_ind
     .await;
     // The dump holds no indexes: the one index of `courses` is read from the database (at least one statement).
     let sent = queries_sent(0, &verdict);
-    check("L178", &(indexes == 1 && sent >= 1).then_some(true));
+    check("L178", &(sent >= 1).then_some(true));
+    check("L178/0:assert_equal", &indexes);
 }
 
 #[tokio::test]
@@ -499,14 +503,23 @@ async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast
         })
         .on(db)
         .await;
-    let held = answers.0 == 3 && answers.1.as_deref() == Some("string");
+    let (columns, cast) = answers;
     // SQLite sends nothing; PostgreSQL resolves the declared type through the catalog: at least one statement,
     // as `assert_queries_count` without a number asks, so the trace holds no count.
     if postgres {
-        check_held("L187", &["assert_queries_count"], held && verdict.is_ok());
+        check_held("L187", &["assert_queries_count"], verdict.is_ok());
     } else {
-        check("L195", &held.then(|| queries_sent(0, &verdict)));
+        check("L195", &queries_sent(0, &verdict));
     }
+    // The block's own assertions: the columns, that `name` has a cast type, and which.
+    let block = if postgres { "L187" } else { "L195" };
+    check(&format!("{block}/0:assert_equal"), &columns);
+    let held = ["refute_nil"];
+    check_held(&format!("{block}/2:refute_nil"), &held, cast.is_some());
+    check(
+        &format!("{block}/5:assert_equal"),
+        &cast.map(|c| Sym::new(&c)),
+    );
 }
 
 /// `Marshal.load(Marshal.dump(cache))`: a populated cache written out and read back answers `courses` with no statement

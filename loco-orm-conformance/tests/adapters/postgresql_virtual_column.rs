@@ -32,6 +32,22 @@ pub struct WithLowerName {
     pub lower_name: Option<String>,
 }
 
+/// The same with the column `test_change_table_as_stored_false` adds.
+#[model(table_name = "virtual_columns")]
+pub struct WithReversedName {
+    pub id: i64,
+    #[column(generated)]
+    pub reversed_name: Option<String>,
+}
+
+/// The same with the column `test_change_table_without_stored_option` adds.
+#[model(table_name = "virtual_columns")]
+pub struct WithAsciiName {
+    pub id: i64,
+    #[column(generated)]
+    pub ascii_name: Option<String>,
+}
+
 #[model(table_name = "regular_columns")]
 pub struct RegularColumn {
     pub id: i64,
@@ -94,7 +110,15 @@ async fn setup_pg18() -> Mig {
 
 /// `change_table :virtual_columns { t.virtual name, type: :string, as: sql[, stored: false] }`,
 /// then Rails' three assertions: the column is virtual, not stored, and reads `expected`.
-async fn change_table_virtual(name: &'static str, sql: &'static str, keys: [&str; 3]) {
+async fn change_table_virtual<M>(
+    name: &'static str,
+    sql: &'static str,
+    keys: [&str; 3],
+    read: impl FnOnce(M) -> Option<String>,
+) where
+    M: Model,
+    M::DefaultLoads: loco_orm::load::LoadSet<M, Output = M>,
+{
     let mut m = setup_pg18().await;
     m.apply(move |s| {
         s.change_table("virtual_columns", |t| {
@@ -108,7 +132,8 @@ async fn change_table_virtual(name: &'static str, sql: &'static str, keys: [&str
     check(keys[0], &col.generated.is_some());
     // `assert_not_predicate column, :virtual_stored?`: PostgreSQL's `attgenerated` is `v`.
     check_passes(keys[1], col.generated_virtual);
-    check(keys[2], &take(&m, name).await);
+    let taken = M::query().take().on(m.db()).await.unwrap();
+    check(keys[2], &read(taken.unwrap()));
 }
 
 async fn column(m: &Mig, table: &str, name: &str) -> DbColumn {
@@ -118,18 +143,6 @@ async fn column(m: &Mig, table: &str, name: &str) -> DbColumn {
         .await
         .unwrap_or_else(|e| panic!("column: {e}"))
         .unwrap_or_else(|| panic!("no column {name}"))
-}
-
-/// `VirtualColumn.take.<column>`, as text.
-async fn take(m: &Mig, column: &str) -> String {
-    raw::query::<(String,)>(&format!(
-        "SELECT CAST({column} AS TEXT) FROM virtual_columns ORDER BY id LIMIT 1"
-    ))
-    .one()
-    .on(m.db())
-    .await
-    .unwrap_or_else(|e| panic!("take: {e}"))
-    .0
 }
 
 #[tokio::test]
@@ -299,7 +312,13 @@ async fn adapters__postgresql__virtual_column__test_change_table_as_stored_false
     if rails_skipped() || pg18_missing() {
         return;
     }
-    change_table_virtual("reversed_name", "REVERSE(name)", ["L77", "L78", "L79"]).await;
+    change_table_virtual(
+        "reversed_name",
+        "REVERSE(name)",
+        ["L77", "L78", "L79"],
+        |row: WithReversedName| row.reversed_name,
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -308,5 +327,11 @@ async fn adapters__postgresql__virtual_column__test_change_table_without_stored_
         return;
     }
     // No `stored:` option: on PostgreSQL 18 Rails writes `VIRTUAL`, as `stored: false` does.
-    change_table_virtual("ascii_name", "ASCII(name)", ["L88", "L89", "L90"]).await;
+    change_table_virtual(
+        "ascii_name",
+        "ASCII(name)",
+        ["L88", "L89", "L90"],
+        |row: WithAsciiName| row.ascii_name,
+    )
+    .await;
 }

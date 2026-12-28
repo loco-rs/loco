@@ -1,7 +1,7 @@
-//! `relations_test.rb`, `relation/where_test.rb`, `relation/update_all_test.rb`.
+//! `relations_test.rb` and `relation/where_test.rb`.
 
-use loco_orm_conformance::ar::assoc::t1::hmt::{Pet, Toy};
 use loco_orm_conformance::models::{Author, Post};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -21,11 +21,8 @@ const FIXTURES: &[&str] = &[
     "warehouse-things",
 ];
 
-fn n(v: impl TryInto<i64>) -> i64 {
-    v.try_into().ok().unwrap()
-}
-
-/// `[rails_author] & relation` and `relation & [rails_author]`: both are the one author.
+/// `[rails_author] & relation` and `relation & [rails_author]`: both are the one author. A loaded relation is a `Vec`, whose
+/// intersection by key the test makes itself.
 #[tokio::test]
 async fn relations__test_intersection_with_array() {
     let cx = Cx::new(FIXTURES).await;
@@ -50,53 +47,18 @@ async fn relations__test_intersection_with_array() {
     check("L1838", &right);
 }
 
-/// `Post.where(id: "1-foo")`: the cast happens when the query runs, not when it is built. loco-orm
-/// takes a typed id, so the value Rails casts to is the one the port binds.
+/// `Post.where(id: "1-foo")` and `Post.where(id: ["1-foo", "bar"])`: a key is typed, so the text is cast (to 1, and to 0
+/// for `bar`) before the condition is built, not when the query runs.
 #[tokio::test]
 async fn relation__where__test_type_cast_is_not_evaluated_at_relation_build_time() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Post.where(id: "1-foo")` casts to 1 when run; the first call-count assertions (L40, L45)
-    // count Ruby `Type::Value#cast` calls and have no counterpart.
-    let one = Post::query()
-        .filter(Post::id.eq(Id::new(1)))
-        .all()
-        .on(&tx)
-        .await;
-    check("L43", &one);
-    let list = Post::query()
-        .filter(Post::id.in_list([Id::new(1)]))
-        .all()
-        .on(&tx)
-        .await;
-    check("L48", &list);
-}
-
-/// `Pet.joins("FULL OUTER JOIN toys ON toys.pet_id = pets.pet_id").where(toys: { name: ["Bone", nil] })`.
-/// The typed left join selects the same pets: every pet is on its side of the join.
-#[tokio::test]
-async fn relation__update_all__test_update_all_with_string_joins_can_reference_joined_table() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let pets = || {
-        Pet::query()
-            .left_joins(Pet::toys)
-            .filter(Toy::name.eq("Bone") | Toy::name.is_null())
-    };
-    check("L203", &pets().exists().on(&tx).await);
-    let updated = pets()
-        .change()
-        .set(Pet::name, joined::<Pet, _>(coalesce(Toy::name, "Toyless")))
-        .update_all()
-        .on(&tx)
-        .await;
-    check("L204", &updated.map(n));
-    let missing = Pet::query()
-        .filter(!Pet::toys.exists())
-        .first()
-        .on(&tx)
-        .await;
-    check("L205", &missing.map(|p| p.and_then(|p| p.name)));
-    let with_toys = Pet::query().joins(Pet::toys).first().on(&tx).await;
-    check("L206", &with_toys.map(|p| p.and_then(|p| p.name)));
+    let key = |text: &str| Id::<Post>::new(loco_orm::types::cast::integer(text).unwrap());
+    let why = "a condition takes a typed key, so the text is cast before it is built";
+    unchecked("L40", &["assert_equal"], why);
+    let one = Post::query().filter(Post::id.eq(key("1-foo")));
+    check("L43", &one.all().on(&tx).await);
+    unchecked("L45", &["assert_equal"], why);
+    let list = Post::query().filter(Post::id.in_list([key("1-foo"), key("bar")]));
+    check("L48", &list.all().on(&tx).await);
 }
