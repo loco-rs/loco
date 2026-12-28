@@ -739,6 +739,7 @@ mod tests {
         assert!(found.valid(), "it fails nothing");
         assert!(found.message.contains("2 `fn draw`"), "{found}");
         assert!(found.to_string().contains("lines 4 and 7"), "{found}");
+        #[cfg(loco_db)]
         assert!(
             check(
                 crate::app::object::hooks_of::<crate::tests_cfg::db::AppHook>(),
