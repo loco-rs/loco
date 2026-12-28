@@ -547,6 +547,16 @@ async fn a_held_collection_takes_in_what_it_makes_first() {
         );
         assert_eq!(all.built().len(), 1);
 
+        // New records are saved together or not at all: the second one's key is taken.
+        let mut pair = project.assoc(Project::jobs).collection();
+        let before = pair.size().on(&db).await.unwrap();
+        pair.build(shape("fine"));
+        pair.build(shape("taken").set(Job::id, made.id));
+        assert!(pair.save_built().on(&db).await.is_err());
+        assert_eq!(pair.built().len(), 2);
+        let stored = project.assoc(Project::jobs).collection();
+        assert_eq!(stored.size().on(&db).await.unwrap(), before);
+
         // `last(n)`: from memory, the new records last; unloaded, a query.
         jobs.reload().on(&db).await.unwrap();
         jobs.build(shape("z"));

@@ -1525,7 +1525,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `responds_to` | Rails `respond_to?(name)` for the attribute methods. |
 | `run_dependent_async` | `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`): the owner's children are not destroyed in its transaction; a DestroyJob naming them goes to the pool's destroyer once it commits. |
 | `run_dependent_async_ensuring` | `dependent: :destroy_async, ensuring_owner_was: :method`: like run_dependent_async, but an owner that still exists is no error when the method answers true for it. |
-| `save_built` | Save the new records of the target, each with its validations and callbacks. |
+| `save_built` | Save the new records of the target in one transaction, each with its validations and callbacks (Rails `posts.concat(new, other)`). |
 | `saved_into` | Hand the record this graph saves to a `Sibling`, so another attachment of the same owner can refer to it. |
 | `set_tracked` | `pirate.ship = ship` for a `ship` changed in place: the changed attributes are written in one `UPDATE`. |
 | `stale_target` | Rails `stale_target?` of a collection through a `belongs_to`: the owner's link key changed since the target was loaded. |

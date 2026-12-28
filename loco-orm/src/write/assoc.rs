@@ -5188,12 +5188,13 @@ where
     }
 
     /// Insert `shape` and, over a join table, link it to the owner.
-    async fn save_shape<E: Executor>(&self, shape: Built<R::Target>, db: &E) -> Result<R::Target>
-    where
-        E: Suits<<R::Target as Model>::Write>,
-    {
+    async fn save_shape<E: Executor>(&self, shape: Built<R::Target>, db: &E) -> Result<R::Target> {
         self.moves.note(1);
-        let row = shape.__in_create(db).await?;
+        let marks = shape.marked(Vec::new());
+        let mut values = shape.into_values();
+        values.extend(marks);
+        super::scope_defaults::<R::Target>(&mut values);
+        let row = super::insert_given_in::<R::Target, E>(values, db).await?;
         if R::hops().len() > 1 {
             let hops = through_hops::<R>(db.dialect())?;
             habtm_link(&hops, &self.key.to_bind(), vec![row.key().to_bind()], db).await?;
@@ -5201,16 +5202,34 @@ where
         Ok(row)
     }
 
-    /// Save the new records of the target (what saving the owner does with Rails' built children):
-    /// each is inserted, validated, with its callbacks, and joins the rows in memory when they are loaded.
+    /// Save the new records of the target (what saving the owner does with Rails' built children, and
+    /// `comments.concat(new, other)`): each is inserted, validated, with its callbacks, and joins the
+    /// rows in memory when they are loaded. They are saved in one transaction: when one fails, none
+    /// is stored and all stay new records of the target.
     pub async fn save_built<E>(&mut self, db: &E) -> Result<usize>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        let built = std::mem::take(&mut self.built);
-        let count = built.len();
-        for shape in built {
-            let row = self.save_shape(shape, db).await?;
+        async fn run<R, E>(held: &Collection<R>, db: &E) -> Result<Vec<R::Target>>
+        where
+            R: Relation,
+            R::Source: Keyed + Writable,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            let mut rows = Vec::with_capacity(held.built.len());
+            for shape in &held.built {
+                rows.push(held.save_shape(shape.clone(), db).await?);
+            }
+            Ok(rows)
+        }
+        if self.built.is_empty() {
+            return Ok(0);
+        }
+        let rows = in_tx_nested!(db, run::<R, _>; self)?;
+        self.built.clear();
+        let count = rows.len();
+        for row in rows {
             self.append(row);
         }
         Ok(count)
