@@ -1905,6 +1905,10 @@ const COMMANDS: &[(&str, &[&str], i32)] = &[
     ("eval", &["eval", "nope("], 2),
     ("console", &["console"], 0),
     ("runner", &["runner", "no_such_file.rs"], 4),
+    // It has no object but for a failure: the prompt is another program's.
+    ("dbconsole", &["dbconsole", "--mode", "nosuch"], 2),
+    // `cargo test` refuses it before it compiles anything.
+    ("test", &["test", "--no-such-flag"], 1),
     // Only the development server writes one.
     ("logs", &["logs"], 4),
     ("task", &["task"], 0),
@@ -2188,6 +2192,7 @@ const BAD_ARGUMENTS: &[(&[&str], i32, &str)] = &[
     (&["eval", "nope"], 1, "eval_failed"),
     (&["eval", "1", "--limit", "x"], 2, "usage"),
     (&["console", "--sandbox", "--write"], 2, "usage"),
+    (&["dbconsole", "--mode", "nosuch"], 2, "usage"),
 ];
 
 #[test]
