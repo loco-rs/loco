@@ -358,13 +358,9 @@ async fn adapters__postgresql__postgresql_rake__test_establishes_connection_to_n
     DatabaseTasks::create_reported(&DbConfig::primary(&u))
         .await
         .unwrap();
-    // `establish_connection(database: "postgres")`, then `establish_connection(db_config)`: loco-orm keeps no
-    // connection of its own, so the application opens the second one.
-    Db::connect(&u).await.unwrap().close().await;
-    check(
-        "L96",
-        &(relay.databases() == ["postgres".to_owned(), name("newdb")]),
-    );
+    // Rails' task then connects the process to the new database: that half is not checked, as this task connects the
+    // process to nothing.
+    check("L96", &(relay.databases() == ["postgres"]));
     gone("newdb").await;
 }
 

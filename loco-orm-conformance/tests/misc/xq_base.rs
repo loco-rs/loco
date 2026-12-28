@@ -81,12 +81,10 @@ pub struct XqAllDeveloper {
 async fn base__test_default_values_are_deeply_dupped() {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    // Rails changes the string in place; a new record owns its values, so the change is a value set on the first.
-    let first = Company::new()
-        .set(Company::description, Some("foo".to_owned()))
-        .unsaved(&tx)
-        .await
-        .unwrap();
+    let mut first = Company::new().unsaved(&tx).await.unwrap();
+    first.change_in_place(Company::description, |description| {
+        description.get_or_insert_default().push_str("foo");
+    });
     let changed = first.get(Company::description).as_deref() == Some("foo");
     let second = Company::new().unsaved(&tx).await.unwrap();
     let untouched = second.get(Company::description);

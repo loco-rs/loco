@@ -23,6 +23,8 @@ pub struct IgnoringDeveloper {
 pub struct SubDeveloper {
     pub id: Id<SubDeveloper>,
     pub name: Option<String>,
+    #[transient]
+    pub last_name: Option<String>,
 }
 
 /// `SymbolIgnoredDeveloper` (`ignored_columns = [:first_name, :last_name]`): a column has one spelling here.
@@ -30,6 +32,8 @@ pub struct SubDeveloper {
 pub struct SymbolIgnoredDeveloper {
     pub id: Id<SymbolIgnoredDeveloper>,
     pub name: Option<String>,
+    #[transient]
+    pub last_name: Option<String>,
 }
 
 /// `OnlyColumnsDeveloper`: `only_columns = %w[name salary firm_id mentor_id]`.
@@ -80,8 +84,24 @@ async fn base__test_ignored_columns_don_t_prevent_explicit_declaration_of_attrib
         return;
     }
     let _cx = Cx::new(&["developers"]).await;
-    for line in 1825..=1833 {
-        check(&format!("L{line}"), &has::<IgnoringDeveloper>("last_name"));
+    // `last_name`, `last_name=` and `last_name?` are one question here.
+    for (lines, asked) in [
+        (
+            ["L1825", "L1826", "L1827"],
+            has::<IgnoringDeveloper>("last_name"),
+        ),
+        (
+            ["L1828", "L1829", "L1830"],
+            has::<SubDeveloper>("last_name"),
+        ),
+        (
+            ["L1831", "L1832", "L1833"],
+            has::<SymbolIgnoredDeveloper>("last_name"),
+        ),
+    ] {
+        for line in lines {
+            check(line, &asked);
+        }
     }
 }
 
