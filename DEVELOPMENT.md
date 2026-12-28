@@ -54,6 +54,9 @@ uses:
 $ sudo -u postgres psql -c "CREATE ROLE orm SUPERUSER LOGIN PASSWORD 'orm'" -c "CREATE DATABASE orm_test OWNER orm TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C.UTF-8'"
 ```
 
+Keep the locale: tests that order by text expect the order of the bytes. On a server with
+another one, such as `en_US.utf8` in the `postgres` image, some of them fail.
+
 ### Docker / testcontainers
 
 Without the variables above, database and Redis tests use

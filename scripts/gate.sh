@@ -333,17 +333,21 @@ stage_tests() {
 }
 
 stage_conformance() {
-  run need_postgres
+  run need_postgres; run need_pgbouncer
   ORM_DIALECT=sqlite run_tests . --all-features "${CONFORMANCE[@]/#/--package=}" -- --test-threads 1
   # The compile-error snapshots are the same for both dialects.
   ORM_UI_SKIP=1 ORM_DIALECT=postgres \
     run_tests . --all-features "${CONFORMANCE[@]/#/--package=}" -- --test-threads 1
 }
 
+# The `loco` a stage calls is this checkout's, not one the machine has.
+install_loco() {
+  cargo install --path loco-new --root "$CARGO_TARGET_DIR/gate-bin" --force --quiet
+}
+
 stage_loco-gen() {
   run need_postgres
-  # The `loco` the tests call is this checkout's, not one the machine has.
-  run cargo install --path loco-new --root "$CARGO_TARGET_DIR/gate-bin" --force --quiet
+  run install_loco
   PATH="$CARGO_TARGET_DIR/gate-bin/bin:$PATH" LOCO_DEV_MODE_PATH="$ROOT" DATABASE_URL="$ORM_PG_URL" \
     run_tests loco-gen --all-features
 }
@@ -402,7 +406,10 @@ stage_snippets() {
   run cargo run -q -p xtask -- agent-skill-snippets
   run cargo run -q -p xtask -- docs-snippets
 }
-stage_eval-refs()   { run cargo run -q -p xtask -- eval --check-references; }
+stage_eval-refs() {
+  run install_loco
+  PATH="$CARGO_TARGET_DIR/gate-bin/bin:$PATH" run cargo run -q -p xtask -- eval --check-references
+}
 
 stage_semver() {
   run need_tool cargo-semver-checks cargo-semver-checks

@@ -296,6 +296,9 @@ form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite 
 quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
 (compare `lower(col)` instead), the same answer the column form gives.
 
+Without a collation, PostgreSQL orders text by the locale of the database (`en_US.utf8` puts `apple` before `Banana`),
+and SQLite by its bytes (`Banana` first). `Collation::Binary` gives the order of the bytes on both.
+
 ## 201. PostgreSQL value types
 
 Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
