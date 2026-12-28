@@ -296,6 +296,8 @@ cargo loco generate migration RenameTitleToNameOnMovies
 Multi-word names work — `RenameFirstNameToGivenNameOnUserProfiles` — because the parser anchors on the last `On` and the first `To` before it rather than counting words. So do `CreateUserProfiles`, `AddAgeToUserProfiles` (the table follows the last `To`) and `RemoveAgeFromUserProfiles` (the first `From`).
 
 :::caution
+When no migration or model of the app has the table the name says, the file is written, as in Rails, and the generator prints a warning.
+
 `Empty` is the fallback for a name Loco can't read. Its `change` body is empty, as in Rails: write it before `cargo loco db migrate`, which records the migration as applied either way. The generator says so when it creates one, and refuses fields it would have to drop.
 :::
 

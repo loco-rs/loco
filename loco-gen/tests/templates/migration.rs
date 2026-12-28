@@ -103,6 +103,8 @@ fn can_generate(
     let tree_fs = tree_fs::TreeBuilder::default()
         .drop(true)
         .add("src/migrations/mod.rs", MIGRATION_SRC_LIB)
+        .add_empty("src/models/movie.rs")
+        .add_empty("src/models/post.rs")
         .add_empty("src/models/studio.rs")
         .add_empty("src/models/user.rs")
         .create()
@@ -405,4 +407,92 @@ fn migrations_generated_in_the_same_second_get_distinct_versions() {
         versions, dedup,
         "duplicate migration versions: {versions:?}"
     );
+}
+
+/// `rails generate migration` writes the file whether the table is there or not, and so does Loco.
+/// It says so, because `db migrate` is where the mistake would show.
+#[rstest]
+#[case("AddUserRefToThings", &[("user", "references")], Some("things"))]
+#[case("AddNameToThings", &[("name", "string")], Some("things"))]
+#[case("RemoveNameFromThings", &[("name", "string")], Some("things"))]
+#[case("RenameTitleToNameOnThings", &[], Some("things"))]
+#[case("AddNameToDropped", &[("name", "string")], Some("droppeds"))]
+// A model has the table.
+#[case("AddNameToUsers", &[("name", "string")], None)]
+// A model with a table of another name.
+#[case("AddNameToLegacyPeople", &[("name", "string")], None)]
+// A migration makes it, with or without a model.
+#[case("AddNameToMovies", &[("name", "string")], None)]
+#[case("AddNameToGroupsUsers", &[("name", "string")], None)]
+#[case("AddNameToMemberships", &[("name", "string")], None)]
+// Only `db/schema.rs` still has it.
+#[case("AddNameToSquashed", &[("name", "string")], None)]
+#[case("CreateThings", &[("name", "string")], None)]
+fn a_change_to_a_table_the_app_does_not_have_is_a_warning(
+    #[case] name: &str,
+    #[case] fields: &[(&str, &str)],
+    #[case] missing: Option<&str>,
+) {
+    let migration = |body: &str| format!("fn change(&self, s: &mut Schema) {{\n{body}\n}}\n");
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add(
+            "src/migrations/mod.rs",
+            "loco_rs::orm::migrations![\n    m20250101_000000_create_movies,\n    \
+             m20250101_000001_drop_dropped,\n    m20250101_000002_join,\n];\n",
+        )
+        .add(
+            "src/migrations/m20250101_000000_create_movies.rs",
+            &migration(
+                "s.create_table(\"movies\", |t| {});\ns.create_table(\"droppeds\", |t| {});",
+            ),
+        )
+        .add(
+            "src/migrations/m20250101_000001_drop_dropped.rs",
+            &migration("s.drop_table(\"droppeds\");"),
+        )
+        .add(
+            "src/migrations/m20250101_000002_join.rs",
+            &migration(
+                "s.create_join_table(\"users\", \"groups\", |_| {});\n\
+                 s.join_table(\"users\", \"clubs\").table_name(\"memberships\").create(|_| {});",
+            ),
+        )
+        .add(
+            "db/schema.rs",
+            "s.create_table_force_cascade(\"squasheds\", |t| {});\n",
+        )
+        .add_empty("src/models/user.rs")
+        .add(
+            "src/models/person.rs",
+            "#[model(crate = loco_rs::orm, table_name = \"legacy_people\")]\npub struct Person {}\n",
+        )
+        .create()
+        .unwrap();
+    let result = generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Migration {
+            name: name.to_string(),
+            with_tz: true,
+            fields: fields
+                .iter()
+                .map(|(name, kind)| ((*name).to_string(), (*kind).to_string()))
+                .collect(),
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("it is not an error");
+    let messages = collect_messages(&result);
+    match missing {
+        Some(table) => assert!(
+            messages.contains(&format!(
+                "Warning: no migration or model of the app has the table `{table}`"
+            )),
+            "{messages}"
+        ),
+        None => assert!(!messages.contains("Warning"), "{messages}"),
+    }
 }

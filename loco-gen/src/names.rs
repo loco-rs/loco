@@ -928,6 +928,71 @@ pub fn check_new_join_table(root: &Path, one: &str, other: &str) -> Result<()> {
     })
 }
 
+/// Whether a model, a migration or `db/schema.rs` of the app has `table`.
+#[cfg(feature = "with-db")]
+fn has_table(rrgen: &RRgen, root: &Path, table: &str) -> bool {
+    let model = model::model_module(rrgen, table);
+    if rrgen.exists(&format!("src/models/{model}.rs")) || migration_creating(root, table).is_some()
+    {
+        return true;
+    }
+    let mentions = |file: &Path, call: &str| {
+        let call = Regex::new(&format!(r#"\b{call}\s*"{}""#, regex::escape(table)));
+        files::read_to_string(file)
+            .is_ok_and(|source| call.is_ok_and(|call| call.is_match(&source)))
+    };
+    let models = root.join("src/models");
+    joins(root, table)
+        || mentions(&root.join("db/schema.rs"), r"create_table\w*\(")
+        || files::names_in(&models)
+            .iter()
+            .any(|file| mentions(&models.join(file), "table_name ="))
+}
+
+/// Whether `table` is a join table of the migrations, by the name Rails gives one or its own.
+#[cfg(feature = "with-db")]
+fn joins(root: &Path, table: &str) -> bool {
+    let Ok(call) = Regex::new(
+        r#"\b(create_|drop_)?join_table(?:_\w+)?\(\s*"(\w+)",\s*"(\w+)"(?:\s*\)\s*\.table_name\(\s*"(\w+)")?"#,
+    ) else {
+        return false;
+    };
+    // `users` and `groups` make `groups_users`; what both names begin with is written once.
+    let made_of = |first: &str, second: &str| {
+        table
+            .strip_prefix(first)
+            .and_then(|rest| rest.strip_prefix('_'))
+            .is_some_and(|rest| second == rest || second.ends_with(&format!("_{rest}")))
+    };
+    let mut there = false;
+    for (_, source) in migrations(root) {
+        for found in call.captures_iter(&source) {
+            let named = found.get(4).map_or_else(
+                || made_of(&found[2], &found[3]) || made_of(&found[3], &found[2]),
+                |name| name.as_str() == table,
+            );
+            if named {
+                there = found.get(1).is_none_or(|verb| verb.as_str() == "create_");
+            }
+        }
+    }
+    there
+}
+
+/// What to say of a migration that changes a table the app does not have. Rails writes such a
+/// migration without a word, and `db:migrate` fails; the table may be another program's.
+#[cfg(feature = "with-db")]
+pub fn missing_table(rrgen: &RRgen, root: &Path, table: &str) -> Option<String> {
+    let table = crate::inflect::table_name(table);
+    (!has_table(rrgen, root, &table)).then(|| {
+        format!(
+            "Warning: no migration or model of the app has the table `{table}`, so `db migrate` \
+             fails unless something else made it. If the name is wrong, undo this with `cargo \
+             loco destroy migration <name>`"
+        )
+    })
+}
+
 /// The references of a migration to tables the app does not have. `own` is the
 /// table the migration itself is about.
 #[cfg(feature = "with-db")]
@@ -940,11 +1005,7 @@ pub fn check_reference_tables(
     for reference in references {
         let text = |key: &str| reference[key].as_str().unwrap_or_default();
         let (table, relation) = (text("table"), text("relation"));
-        let model = model::model_module(rrgen, table);
-        if table == own
-            || rrgen.exists(&format!("src/models/{model}.rs"))
-            || migration_creating(root, table).is_some()
-        {
+        if table == own || has_table(rrgen, root, table) {
             continue;
         }
         return refuse_field(format!(

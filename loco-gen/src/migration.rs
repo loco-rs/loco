@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use crate::rrgen::GenResult;
 use crate::RRgen;
 use chrono::{DateTime, NaiveDateTime, TimeDelta, Utc};
 use serde_json::json;
@@ -30,7 +31,16 @@ pub fn generate(
     let has_table = |own: &str, references: &[serde_json::Value]| {
         names::check_reference_tables(rrgen, &appinfo.working_dir, own, references)
     };
-    match kind {
+    let warning = match &kind {
+        infer::MigrationType::AddColumns { table }
+        | infer::MigrationType::RemoveColumns { table }
+        | infer::MigrationType::AddReference { table }
+        | infer::MigrationType::RenameColumn { table, .. } => {
+            names::missing_table(rrgen, &appinfo.working_dir, table)
+        }
+        _ => None,
+    };
+    let mut results = match kind {
         // NOTE: re-uses the 'new model' migration template!
         infer::MigrationType::CreateTable { table } => {
             names::check_new_table(&appinfo.working_dir, &table)?;
@@ -88,7 +98,13 @@ pub fn generate(
             let vars = json!({"name": name, "ts": ts, "pkg_name": pkg_name});
             render_template(rrgen, Path::new("migration/empty.t"), &vars)
         }
-    }
+    }?;
+    results
+        .rrgen
+        .extend(warning.map(|warning| GenResult::Generated {
+            message: Some(warning),
+        }));
+    Ok(results)
 }
 
 /// The timestamp for a new migration: now, but strictly after every migration
