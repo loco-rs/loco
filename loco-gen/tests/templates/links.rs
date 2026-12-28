@@ -20,7 +20,7 @@ fn repo_root() -> PathBuf {
 
 /// Everything that ends up inside a user's app or in front of an agent.
 const SHIPPED: [&str; 4] = [
-    "loco-new/base_template/README.md",
+    "loco-new/base_template/README.md.t",
     "loco-new/base_template/AGENTS.md",
     "loco-new/base_template/.claude/skills/loco",
     "loco-gen/src/templates",

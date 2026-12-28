@@ -28,6 +28,7 @@ pub mod column;
 pub mod destroy;
 #[cfg(feature = "with-db")]
 mod fixture;
+pub mod format;
 #[cfg(feature = "with-db")]
 mod infer;
 mod inflect;

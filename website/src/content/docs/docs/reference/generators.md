@@ -55,7 +55,7 @@ cargo loco generate migration AddNameAndAgeToUsers name:string age:integer
 cargo loco generate scaffold post title:string! user:references
 ```
 
-Generators find the places to add code to by parsing `src/routes.rs`, `src/app.rs` and `src/migrations/mod.rs`, so those files can have any layout and need no marker comments. When a generator cannot add its code, for example because there is no `fn draw` in `src/routes.rs`, it says what is missing and writes nothing.
+Generators find the places to add code to by parsing `src/routes.rs`, `src/app.rs` and `src/migrations/mod.rs`, so those files can have any layout and need no marker comments. When a generator cannot add its code, for example because there is no `fn draw` in `src/routes.rs`, it says what is missing and writes nothing. When `src/routes.rs` has a `fn draw` for each `#[cfg(..)]`, the routes go into every one of them.
 
 After generating a `model`, `migration` or `scaffold`, apply it with `cargo loco db migrate`. There is nothing else to regenerate: the `#[model]` struct is the definition, and the generator never runs a database command for you. A `references` field also gets a `#[belongs_to]` on the new model and a matching `#[has_many]` injected into the target model.
 
@@ -126,6 +126,7 @@ A generator checks every name before it writes anything, and says what to write 
 - a model or a table the app already has: change it with `generate migration Add<Column>To<Table>`;
 - `references` to a table no model or migration has;
 - an `array` column in an app whose development database is SQLite;
+- a controller the app already has, as in Rails: add the action to it and its route to `src/routes.rs`;
 - a controller or scaffold whose routes `src/routes.rs` already draws, a mailer the app already has, and a join table that exists, in either order;
 - a model whose `Create<Table>` migration is there but lacks one of the columns you named.
 
@@ -295,6 +296,8 @@ cargo loco generate migration RenameTitleToNameOnMovies
 Multi-word names work — `RenameFirstNameToGivenNameOnUserProfiles` — because the parser anchors on the last `On` and the first `To` before it rather than counting words. So do `CreateUserProfiles`, `AddAgeToUserProfiles` (the table follows the last `To`) and `RemoveAgeFromUserProfiles` (the first `From`).
 
 :::caution
+When no migration or model of the app has the table the name says, the file is written, as in Rails, and the generator prints a warning.
+
 `Empty` is the fallback for a name Loco can't read. Its `change` body is empty, as in Rails: write it before `cargo loco db migrate`, which records the migration as applied either way. The generator says so when it creates one, and refuses fields it would have to drop.
 :::
 

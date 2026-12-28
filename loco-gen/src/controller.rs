@@ -127,7 +127,6 @@ pub fn generate(
     let protected = r#gen::has_authentication(rrgen);
     let open = !auth && protected;
     let prepared = rrgen.exists("tests/requests/prepare_data.rs");
-    let is_new = !rrgen.exists(&format!("src/controllers/{}.rs", name.path()));
 
     let page = |action: &Action| match flavor {
         Flavor::Api => None,
@@ -180,8 +179,7 @@ pub fn generate(
         results.rrgen.extend(rendered.rrgen);
         results.local_templates.extend(rendered.local_templates);
     };
-    // A controller that is there is left as it is, and so are its pages.
-    if let (Some(view), true) = (view, is_new) {
+    if let Some(view) = view {
         for action in actions.iter().filter(|action| page(action).is_some()) {
             vars["action"] = vars_of(action);
             add(r#gen::render_template(rrgen, Path::new(view), &vars)?);

@@ -2118,6 +2118,11 @@ const BAD_ARGUMENTS: &[(&[&str], i32, &str)] = &[
         2,
         "invalid_name",
     ),
+    (
+        &["generate", "controller", "posts", "archive"],
+        1,
+        "already_exists",
+    ),
     (&["generate", "task", "../evil"], 2, "invalid_name"),
     (&["generate", "job", "9bad"], 2, "invalid_name"),
     (&["generate", "mailer", "x", "9act"], 2, "invalid_name"),
@@ -2233,6 +2238,40 @@ fn bad_arguments_have_a_code_a_hint_and_status_2() {
     let jobs = error(&["jobs", "import", "--file", "jobs.yaml"]);
     assert_eq!(jobs["code"], "invalid_jobs_file");
     assert!(!jobs.to_string().contains("s3cret"), "{jobs}");
+}
+
+/// The app's own files are not the generator's to change.
+#[test]
+fn generate_formats_only_the_files_it_writes() {
+    let app = AppCopy::new("generate_formats", None);
+    let untidy = "\npub  const   GRID : [u8;4] = [1,0,\n                             0,1];\n";
+    let own = app.dir.join("src/controllers/authors.rs");
+    let controller = std::fs::read_to_string(&own).unwrap() + untidy;
+    std::fs::write(&own, &controller).unwrap();
+
+    let (value, code) = app.json(&["generate", "controller", "guides", "index", "show"]);
+    assert_eq!(code, 0, "{value}");
+    assert_eq!(std::fs::read_to_string(&own).unwrap(), controller);
+
+    // What it wrote and what it changed are as rustfmt leaves them.
+    for file in [
+        "src/controllers/guides.rs",
+        "tests/requests/guides.rs",
+        "src/routes.rs",
+        "tests/requests/mod.rs",
+    ] {
+        let checked = Command::new("rustfmt")
+            .args(["--edition", "2024", "--check"])
+            .stdin(std::fs::File::open(app.dir.join(file)).unwrap())
+            .current_dir(&app.dir)
+            .output()
+            .unwrap();
+        assert!(
+            checked.status.success() && checked.stdout.is_empty(),
+            "{file}: {}",
+            String::from_utf8_lossy(&checked.stdout)
+        );
+    }
 }
 
 /// A command that asks no setting runs when a variable of the config is not set, and the schedule

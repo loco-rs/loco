@@ -288,3 +288,18 @@ fn postgres_dev_and_test_pools_have_more_than_one_connection(
         r#"<%= get_env(name="DB_MAX_CONNECTIONS", default=get_env(name="RAILS_MAX_THREADS", default="1")) %>"#
     );
 }
+
+/// `cargo loco start` makes the file of a `SQLite` app, but no database on a `PostgreSQL` server.
+#[rstest]
+#[case(
+    DBOption::Postgres,
+    "```sh\ncargo loco db prepare   # creates the database and its tables\ncargo loco start\n```"
+)]
+#[case(DBOption::Sqlite, "```sh\ncargo loco start\n```")]
+#[case(DBOption::None, "```sh\ncargo loco start\n```")]
+fn the_quick_start_has_every_step(#[case] db: DBOption, #[case] steps: &str) {
+    let generator = run_generator(db);
+    let readme = std::fs::read_to_string(generator.path("README.md")).expect("a README");
+    let start = readme.split("## Quick Start\n\n").nth(1).expect("a start");
+    assert!(start.starts_with(steps), "{start}");
+}

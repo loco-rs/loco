@@ -3285,7 +3285,7 @@ fn handle_generate_command(
                     Path::new(&path),
                     Path::new(loco_gen::template::DEFAULT_LOCAL_TEMPLATE),
                 )?;
-                before.record("override", Some(&path), || {})?;
+                before.record("override", Some(&path), |_| {})?;
                 if copied_files.is_empty() {
                     say!("{}", "No templates were found to copy.".red());
                 } else {
@@ -3316,7 +3316,9 @@ fn handle_generate_command(
         )?;
         let messages = loco_gen::collect_messages(&get_result);
         say!("{messages}");
-        before.record(generator, name.as_deref(), format_generated_code)?;
+        before.record(generator, name.as_deref(), |files| {
+            loco_gen::format::files(Path::new("."), files);
+        })?;
     }
     Ok(())
 }
@@ -3469,31 +3471,6 @@ fn merged(replies: Vec<serde_json::Value>) -> serde_json::Value {
     merged.into()
 }
 
-/// Best-effort `cargo fmt` over the app after a generator run.
-///
-/// Generated Rust comes out of Tera templates, and a template cannot know where
-/// rustfmt would choose to break a line. `--no-auth` is the case that forced
-/// this: dropping the `CurrentUser` argument shortens three of the five
-/// scaffolded handler signatures enough that rustfmt wants them on one line —
-/// and whether the fourth one fits depends on how long the resource name is, so
-/// no fixed template can be canonical for every resource.
-///
-/// That matters because a generated app runs `cargo fmt --check` in its own CI
-/// (`loco-new/base_template/.github/workflows/ci.yaml.t`): shipping
-/// non-canonical output would fail a user's build on code they did not write.
-/// `loco new` already formats what it generates, for the same reason.
-///
-/// Failure is ignored — rustfmt may not be installed, and a formatting miss is
-/// no reason to fail a generation whose files are already on disk.
-#[cfg(debug_assertions)]
-fn format_generated_code() {
-    let _ = std::process::Command::new("cargo")
-        .arg("fmt")
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status();
-}
-
 #[cfg(all(test, debug_assertions))]
 mod tests {
     use super::*;
@@ -3611,7 +3588,7 @@ mod tests {
             .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
             .filter(|path| !generated.iter().any(|name| path.ends_with(name)))
             .collect();
-        pages.push(root.join("loco-new/base_template/README.md"));
+        pages.push(root.join("loco-new/base_template/README.md.t"));
         pages.sort();
         pages
             .into_iter()

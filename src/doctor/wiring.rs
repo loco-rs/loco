@@ -644,8 +644,32 @@ pub fn check(hooks: AnyApp, root: &Path) -> Vec<Check> {
     Kind::ALL
         .iter()
         .flat_map(|kind| check_kind(*kind, root, Some(&recorded)))
+        .chain(draws_check(root))
         .chain(unread_check(&unread))
         .collect()
+}
+
+/// More than one `fn draw` in `src/routes.rs`, as a warning: an app may have one for each
+/// `#[cfg(..)]`, but this build has only one of them, so nothing here sees the routes of the others.
+fn draws_check(root: &Path) -> Option<Check> {
+    let text = fs::read_to_string(root.join("src/routes.rs")).ok()?;
+    let draw =
+        Regex::new(r"(?m)^[^/\n]*\bfn\s+draw\s*\(\s*(?:mut\s+)?\w+\s*:[^)]*\bRouteSet\b").ok()?;
+    let lines: Vec<String> = draw
+        .find_iter(&text)
+        .map(|found| (text[..found.start()].matches('\n').count() + 1).to_string())
+        .collect();
+    (lines.len() > 1).then(|| {
+        make_check(
+            CheckStatus::NotConfigure,
+            format!("Wiring: src/routes.rs has {} `fn draw`", lines.len()),
+            Some(format!(
+                "at lines {}. Only the one this build compiles is checked; draw a route in each \
+                 build that needs it",
+                lines.join(" and ")
+            )),
+        )
+    })
 }
 
 /// The parameters of routes that their handlers do not read, as a warning: Rails allows it.
@@ -703,6 +727,33 @@ mod tests {
             .collect();
         assert_eq!(found.len(), 1, "{checks:#?}");
         assert!(found[0].valid(), "it fails nothing");
+    }
+
+    #[test]
+    fn more_than_one_draw_is_a_warning() {
+        let two =
+            "use x;\n\n#[cfg(not(feature = \"admin\"))]\npub fn draw(routes: &mut RouteSet) {}\n\n\
+                   #[cfg(feature = \"admin\")]\npub fn draw(\n    routes: &mut RouteSet,\n) {}\n";
+        let tree = app(&[("src/routes.rs", two)]);
+        let found = draws_check(&tree.root).expect("a warning");
+        assert!(found.valid(), "it fails nothing");
+        assert!(found.message.contains("2 `fn draw`"), "{found}");
+        assert!(found.to_string().contains("lines 4 and 7"), "{found}");
+        #[cfg(loco_db)]
+        assert!(
+            check(
+                crate::app::object::hooks_of::<crate::tests_cfg::db::AppHook>(),
+                &tree.root
+            )
+            .iter()
+            .any(|check| check.message == found.message),
+            "doctor --wiring reports it"
+        );
+
+        let one = "// fn draw(routes: &mut RouteSet)\npub fn draw(routes: &mut RouteSet) {}\n\
+                   fn draw_admin(routes: &mut RouteSet) {}\nimpl Card {\n    fn draw(&self) {}\n}\n";
+        assert!(draws_check(&app(&[("src/routes.rs", one)]).root).is_none());
+        assert!(draws_check(&app(&[("src/lib.rs", "")]).root).is_none());
     }
 
     #[test]

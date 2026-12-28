@@ -164,16 +164,28 @@ impl Snapshot {
 
     /// Records what changed since `self` as the work of `generator`.
     ///
-    /// `format` runs between the two looks at the app: the wiring is compared
+    /// `format` gets the files the run wrote or changed, and runs between the two
+    /// looks at the app: the wiring is compared
     /// before it, so that lines it moves in the app's own code are not taken
     /// for generated ones, and the new files after it.
     ///
     /// # Errors
     ///
     /// When a file cannot be read, or the record cannot be written.
-    pub fn record(self, generator: &str, name: Option<&str>, format: impl FnOnce()) -> Result<()> {
+    pub fn record(
+        self,
+        generator: &str,
+        name: Option<&str>,
+        format: impl FnOnce(&[String]),
+    ) -> Result<()> {
         let generated = Self::take(&self.root)?;
-        format();
+        let touched: Vec<String> = generated
+            .files
+            .iter()
+            .filter(|(file, after)| self.files.get(*file) != Some(*after))
+            .map(|(file, _)| file.clone())
+            .collect();
+        format(&touched);
 
         let path = record_path(&self.root, generator, name);
         let mut record = read_record(&path)?.unwrap_or_default();
@@ -197,7 +209,7 @@ impl Snapshot {
                     let formatted = fs::read_to_string(self.root.join(file))?;
                     record.created.insert(file.clone(), digest(&formatted));
                 }
-                // `cargo fmt` drops the empty lines a file starts with.
+                // rustfmt drops the empty lines a file starts with.
                 Some(before) if before.trim().is_empty() && !before.is_empty() => {
                     if before != after {
                         let own = |text: &str| text.lines().map(ToString::to_string).collect();
@@ -979,7 +991,7 @@ mod tests {
         };
         write(root, "src/app.rs", &app);
         before
-            .record("job", Some(name), || {
+            .record("job", Some(name), |_| {
                 write(
                     root,
                     &format!("src/jobs/{name}_job.rs"),
@@ -998,7 +1010,7 @@ mod tests {
         write(root, "src/models/post.rs", "pub struct Post;\n");
         write(root, "assets/views/posts/index.html", "<h1>Posts</h1>\n");
         write(root, "src/models/mod.rs", "pub mod user;\npub mod post;\n");
-        snapshot.record("model", Some("post"), || {}).unwrap();
+        snapshot.record("model", Some("post"), |_| {}).unwrap();
         assert!(root.join(".loco/generated/model_post.json").exists());
 
         let done = destroy(root, "model", Some("Posts"), false).unwrap();
@@ -1060,7 +1072,7 @@ mod tests {
             &format!("{list}pub mod {name};\n"),
         );
         write(root, &format!("src/mailers/{name}.rs"), "pub struct M;\n");
-        before.record("mailer", Some(name), || {}).unwrap();
+        before.record("mailer", Some(name), |_| {}).unwrap();
     }
 
     #[test]
@@ -1180,7 +1192,7 @@ mod tests {
                 &format!("{yaml}{generator}:\n  on: true\n"),
             );
         }
-        before.record(generator, Some(name), || {}).unwrap();
+        before.record(generator, Some(name), |_| {}).unwrap();
     }
 
     fn app_with_settings() -> tree_fs::Tree {
@@ -1233,10 +1245,10 @@ mod tests {
         let root = &tree.root;
         let before = Snapshot::take(root).unwrap();
         write(root, "src/controllers/oauth.rs", "pub fn start() {}\n");
-        before.record("oauth", Some("github"), || {}).unwrap();
+        before.record("oauth", Some("github"), |_| {}).unwrap();
         let before = Snapshot::take(root).unwrap();
         write(root, "src/app.rs", &format!("{APP}// google\n"));
-        before.record("oauth", Some("google"), || {}).unwrap();
+        before.record("oauth", Some("google"), |_| {}).unwrap();
 
         for force in [false, true] {
             let error = destroy(root, "oauth", Some("github"), force).unwrap_err();
@@ -1266,7 +1278,7 @@ mod tests {
         write(root, "src/app.rs", &crlf);
         let before = Snapshot::take(root).unwrap();
         write(root, "src/app.rs", &format!("{crlf}// line of a run\n"));
-        before.record("task", Some("run"), || {}).unwrap();
+        before.record("task", Some("run"), |_| {}).unwrap();
         destroy(root, "task", Some("run"), false).unwrap();
         assert_eq!(read(root, "src/app.rs"), crlf);
     }
@@ -1278,7 +1290,7 @@ mod tests {
         write(root, "src/data/mod.rs", "\n");
         let before = Snapshot::take(root).unwrap();
         write(root, "src/data/mod.rs", "\npub mod cities;\n");
-        let formatted = || write(root, "src/data/mod.rs", "pub mod cities;\n");
+        let formatted = |_: &[String]| write(root, "src/data/mod.rs", "pub mod cities;\n");
         before.record("data", Some("cities"), formatted).unwrap();
         destroy(root, "data", Some("cities"), false).unwrap();
         assert_eq!(read(root, "src/data/mod.rs"), "\n");
@@ -1309,7 +1321,7 @@ mod tests {
             "src/views/posts.rs",
             "use ts_rs::TS;\npub struct PostView {\n}\npub enum Mine {}\n",
         );
-        before.record("scaffold", Some("post"), || {}).unwrap();
+        before.record("scaffold", Some("post"), |_| {}).unwrap();
         write(root, "frontend/src/bindings/PostView.ts", TS);
         write(
             root,
@@ -1371,7 +1383,7 @@ mod tests {
         let templates = root.join(crate::template::DEFAULT_LOCAL_TEMPLATE);
         let before = Snapshot::take(root).unwrap();
         crate::copy_template(Path::new("task"), &templates).unwrap();
-        before.record("override", Some("task"), || {}).unwrap();
+        before.record("override", Some("task"), |_| {}).unwrap();
         assert!(templates.join("task/task.t").exists());
 
         destroy(root, "override", Some("task"), false).unwrap();

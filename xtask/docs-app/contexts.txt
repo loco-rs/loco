@@ -148,6 +148,10 @@ mod middlewares {
 struct ReportJob;
 async fn build_report(_ctx: &AppContext, _month: &str) -> Result<()> { Ok(()) }
 {{snippet}}
+=== docs/how-to/add-worker.md: impl Job for SyncAccountJob
+struct SyncAccountJob;
+async fn sync_account(_ctx: &AppContext, _api_key: Option<&str>) -> Result<()> { Ok(()) }
+{{snippet}}
 === docs/how-to/add-worker.md: jobs.register::<NotifyCommentersJob>()
 use crate::jobs::notify_commenters_job::NotifyCommentersJob;
 {{snippet}}
