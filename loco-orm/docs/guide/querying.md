@@ -2174,7 +2174,9 @@ A raw statement has it too: `raw::query::<Post>(sql).load_async()` is Rails' `as
 
 On a pool that can run statements concurrently `load_async` spawns the query at once. A
 transaction holds its one connection, so there the query runs at the call, and its event is not an asynchronous one; the
-handle is scheduled until it is read, as in Rails. `ConnectOptions::async_queries(false)` turns the background off for a
+handle is scheduled until it is read, as in Rails. A pool with one connection, such as an in-memory SQLite database,
+runs the query when the handle is first read, and its event still says `is_async()`; Rails' says it is not.
+`ConnectOptions::async_queries(false)` turns the background off for a
 pool: every `load_async`, `count_async` and so on runs at the call and its handle is not scheduled, which is Rails' null
 executor. `PoolSettings` with `max_threads` 0 says the same. `load_now().on(db)` does it for one query. A calculation in the background
 (`count_async`, `sum_async`, ..) inside a transaction of a pool that could run it concurrently is
