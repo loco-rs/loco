@@ -13,8 +13,9 @@ use crate::company::{self, firm_first, Client as StiClient, CompanyType, Firm};
 use loco_orm_conformance::ar::assoc::f2::{Car, FunkyBulb, Ship, Topic, Treasure};
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Contract, Post};
-use loco_orm_conformance::oracle::{check_sentence, unchecked};
+use loco_orm_conformance::oracle::{check_held, check_sentence, unchecked};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::capture_counted;
 
 /// The fixtures of `HasManyAssociationsTest` (`has_many_associations_test.rb:121`) that have a
 /// fixture file here.
@@ -243,9 +244,15 @@ async fn associations__has_many_associations__test_taking_not_found() {
     bob.assoc(Author::posts).clear().on(&tx).await.unwrap();
     let take = || bob.related(Author::posts).take_or_fail().on(&tx);
     check_err("L694", &take().await);
-    // `authors(:bob).posts.to_a`: the finder is the same statement with the rows loaded or not (R01).
-    bob.assoc(Author::posts).load().on(&tx).await.unwrap();
-    check_err("L696", &take().await);
+    // `authors(:bob).posts.to_a; authors(:bob).posts.take!`: the loaded rows answer that there is none.
+    // A collection has no `take!`: an empty `take` is what Rails raises for.
+    let mut held = bob.assoc(Author::posts).load().on(&tx).await.unwrap();
+    let (taken, sql) = capture(held.take(1).on(&tx)).await;
+    check_held(
+        "L696",
+        &["assert_raises"],
+        taken.unwrap().is_empty() && sql.statements.is_empty(),
+    );
 }
 
 #[tokio::test]
@@ -1066,14 +1073,10 @@ async fn associations__has_many_associations__test_deleting() {
         .on(&tx)
         .await
         .unwrap();
+    clients.remove(&first);
     check(
         "L1284",
-        &firm
-            .assoc(CFirm::clients_of_firm)
-            .size()
-            .on(&tx)
-            .await
-            .unwrap(),
+        &i64::try_from(clients.size().on(&tx).await.unwrap()).unwrap(),
     );
     clients.reload().on(&tx).await.unwrap();
     check(
@@ -1094,25 +1097,15 @@ async fn associations__has_many_associations__test_deleting_a_collection() {
         .await
         .unwrap();
     check("L1542", &clients.loaded());
-    let another = firm
-        .assoc(CFirm::clients_of_firm)
-        .create(
-            CClient::new()
-                .set(CClient::type_, "Client")
-                .set(CClient::name, "Another Client"),
-        )
-        .on(&tx)
-        .await
-        .unwrap();
-    clients.append(another);
+    clients.build(
+        CClient::new()
+            .set(CClient::type_, "Client")
+            .set(CClient::name, "Another Client"),
+    );
+    clients.save_built().on(&tx).await.unwrap();
     check(
         "L1545",
-        &firm
-            .assoc(CFirm::clients_of_firm)
-            .size()
-            .on(&tx)
-            .await
-            .unwrap(),
+        &i64::try_from(clients.size().on(&tx).await.unwrap()).unwrap(),
     );
     let three = clients.as_slice().to_vec();
     firm.assoc(CFirm::clients_of_firm)
@@ -1120,14 +1113,12 @@ async fn associations__has_many_associations__test_deleting_a_collection() {
         .on(&tx)
         .await
         .unwrap();
+    for client in &three {
+        clients.remove(client);
+    }
     check(
         "L1547",
-        &firm
-            .assoc(CFirm::clients_of_firm)
-            .size()
-            .on(&tx)
-            .await
-            .unwrap(),
+        &i64::try_from(clients.size().on(&tx).await.unwrap()).unwrap(),
     );
     clients.reload().on(&tx).await.unwrap();
     check(
@@ -1161,14 +1152,10 @@ async fn associations__has_many_associations__test_deleting_a_item_which_is_not_
         .on(&tx)
         .await
         .unwrap();
+    clients.remove(&summit);
     check(
         "L1773",
-        &firm
-            .assoc(CFirm::clients_of_firm)
-            .size()
-            .on(&tx)
-            .await
-            .unwrap(),
+        &i64::try_from(clients.size().on(&tx).await.unwrap()).unwrap(),
     );
     clients.reload().on(&tx).await.unwrap();
     check(
@@ -1437,15 +1424,17 @@ async fn associations__has_many_associations__test_adding() {
     let clients = firm.assoc(CFirm::clients_of_firm);
     let mut loaded = clients.load().on(&tx).await.unwrap();
     check("L1026", &loaded.loaded());
-    let natural = CClient::new()
-        .set(CClient::type_, "Client")
-        .set(CClient::name, "Natural Company")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    clients.push(&natural).on(&tx).await.unwrap();
-    check("L1030", &clients.size().on(&tx).await.unwrap());
+    // `clients_of_firm << Client.new(name: "Natural Company")`.
+    loaded.build(
+        CClient::new()
+            .set(CClient::type_, "Client")
+            .set(CClient::name, "Natural Company"),
+    );
+    loaded.save_built().on(&tx).await.unwrap();
+    check(
+        "L1030",
+        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
+    );
     check(
         "L1031",
         &i64::try_from(loaded.reload().on(&tx).await.unwrap().len()).unwrap(),
@@ -1461,22 +1450,26 @@ async fn associations__has_many_associations__test_adding_a_collection() {
     let clients = firm.assoc(CFirm::clients_of_firm);
     let mut loaded = clients.load().on(&tx).await.unwrap();
     check("L1089", &loaded.loaded());
+    // `result = clients_of_firm.concat([Client.new(..), Client.new(..)])`: Rails answers the
+    // collection, which here is the one the new records were added to.
     for name in ["Natural Company", "Apple"] {
-        let new = CClient::new()
-            .set(CClient::type_, "Client")
-            .set(CClient::name, name)
-            .create()
-            .on(&tx)
-            .await
-            .unwrap();
-        clients.push(&new).on(&tx).await.unwrap();
+        loaded.build(
+            CClient::new()
+                .set(CClient::type_, "Client")
+                .set(CClient::name, name),
+        );
     }
-    check("L1092", &clients.size().on(&tx).await.unwrap());
+    loaded.save_built().on(&tx).await.unwrap();
+    check(
+        "L1092",
+        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
+    );
+    let result = loaded.as_slice().to_vec();
     check(
         "L1093",
         &i64::try_from(loaded.reload().on(&tx).await.unwrap().len()).unwrap(),
     );
-    let rows: Vec<AsRails<'_, CClient>> = loaded.iter().map(AsRails).collect();
+    let rows: Vec<AsRails<'_, CClient>> = result.iter().map(AsRails).collect();
     check("L1094", &relation("Client", &Ok(rows)));
 }
 
@@ -1492,7 +1485,7 @@ async fn associations__has_many_associations__test_create_without_loading_associ
         &i64::try_from(target.size().on(&tx).await.unwrap()).unwrap(),
     );
     target.reset();
-    let (created, sql) = capture(
+    let (created, sql, control) = capture_counted(
         clients
             .create(
                 CClient::new()
@@ -1503,9 +1496,10 @@ async fn associations__has_many_associations__test_create_without_loading_associ
     )
     .await;
     created.unwrap();
-    // Rails wraps the save in a savepoint and its release; the port sends the INSERT alone.
+    // Rails counts the savepoint of the save and its release, which no single INSERT needs here
+    // (D75, D170).
     let wrap = 2;
-    check("L1249", &(sql.statements.len() + wrap));
+    check("L1249", &(sql.statements.len() + control + wrap));
     check("L1253", &clients.size().on(&tx).await.unwrap());
 }
 
@@ -1544,17 +1538,16 @@ async fn associations__has_many_associations__test_delete_all_with_not_yet_loade
     let clients = firm.assoc(CFirm::clients_of_firm);
     let mut loaded = clients.load().on(&tx).await.unwrap();
     check("L1568", &loaded.loaded());
-    let made = clients
-        .create(
-            CClient::new()
-                .set(CClient::type_, "Client")
-                .set(CClient::name, "Another Client"),
-        )
-        .on(&tx)
-        .await
-        .unwrap();
-    loaded.append(made);
-    check("L1571", &clients.size().on(&tx).await.unwrap());
+    loaded.build(
+        CClient::new()
+            .set(CClient::type_, "Client")
+            .set(CClient::name, "Another Client"),
+    );
+    loaded.save_built().on(&tx).await.unwrap();
+    check(
+        "L1571",
+        &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
+    );
     loaded.reset();
     clients.clear().on(&tx).await.unwrap();
     check(
@@ -1632,7 +1625,7 @@ async fn associations__has_many_associations__test_calling_first_or_last_on_load
         loaded.nth(0).on(&tx).await?.expect("a first client");
         loaded.last_entry().on(&tx).await?.expect("a last client");
         let first = loaded.take(2).on(&tx).await?.len();
-        let last = loaded.as_slice().iter().rev().take(2).count();
+        let last = loaded.last_n(2).on(&tx).await?.len();
         Ok::<_, Error>((first, last))
     })
     .await;
@@ -1825,7 +1818,8 @@ async fn associations__has_many_associations__test_assign_ids_ignoring_blanks() 
         .await
         .unwrap();
     let clients = firm.assoc(CFirm::clients);
-    // `[id, nil, id, ""]`: blanks have no typed spelling; the ids are the two real ones.
+    // Rails assigns `[id, nil, id, ""]`. That the writer drops the blanks is not checked: a list of
+    // `Id`s holds none, and text from a form loses its blanks where it becomes ids (D6402).
     clients
         .set_ids([Id::new(2), Id::new(3)])
         .on(&tx)
@@ -2172,13 +2166,7 @@ async fn deletes_a_project_by_id(
             .unwrap()
     };
     let before = count().await;
-    let project = david
-        .related(HDeveloper::projects)
-        .find(id)
-        .on(tx)
-        .await
-        .unwrap();
-    let deleted = projects.delete(&project).on(tx).await.unwrap();
+    let deleted = projects.delete_ids([id]).on(tx).await.unwrap();
     check(answered, &deleted);
     check(difference, &(count().await - before));
     check(
@@ -2213,19 +2201,12 @@ async fn associations__has_many_associations__test_replace_with_same_content() {
         .unwrap()
         .unwrap();
     let clients = firm.assoc(CFirm::clients);
-    clients.replace(&[]).on(&tx).await.unwrap();
-    // `assert_no_queries { firm.clients = [] }` compares with the target Rails holds loaded. The
-    // owner holds no target here, so `replace` reads the members first; it writes nothing.
-    let (replaced, sql) = Box::pin(capture(clients.replace(&[]).on(&tx))).await;
-    let writes = sql
-        .statements
-        .iter()
-        .filter(|s| !s.starts_with("SELECT"))
-        .count();
-    check("L2115/1:assert_equal", &writes);
-    replaced.unwrap().is_empty().then_some(()).expect("empty");
-    let out = firm.related(CFirm::clients).all().on(&tx).await.unwrap();
-    check("L2119", &out);
+    let held = clients.replace(&[]).on(&tx).await.unwrap();
+    // `assert_no_queries { firm.clients = [] }`: compared with the members the first one left.
+    let (out, sql, control) =
+        Box::pin(capture_counted(clients.replace_over(&held, &[]).on(&tx))).await;
+    check("L2115/1:assert_equal", &(sql.statements.len() + control));
+    check("L2119", &out.unwrap());
 }
 
 #[tokio::test]
@@ -2500,7 +2481,7 @@ mod sti {
     ) {
         use loco_orm::TableAlias;
         use loco_orm_conformance::ar::assoc::t3::{
-            ClientsCompanies, NamespacedClient, NamespacedFirm, WhichNamespaced,
+            ClientsCompanies, NamespacedClient, NamespacedFirm,
         };
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
@@ -2517,10 +2498,7 @@ mod sti {
             .unwrap();
         // The firms and the clients share a table, so the join names the clients' alias.
         let stats = NamespacedFirm::query()
-            .join_as::<ClientsCompanies, _, _>(
-                NamespacedFirm::id.eq(ClientsCompanies::col(NamespacedClient::firm_id)),
-            )
-            .filter(ClientsCompanies::col(NamespacedClient::type_).eq(WhichNamespaced::Client))
+            .join_alias::<ClientsCompanies, _, _>(NamespacedFirm::clients)
             .filter(NamespacedFirm::id.eq(firm.id))
             .group(NamespacedFirm::id)
             .select((
@@ -2556,24 +2534,20 @@ async fn associations__has_many_associations__test_dynamic_find_should_respect_a
     // `Comment.find(10)` (the expected side) is a load of its own in the trace.
     k::SpecialComment::find(10).on(&tx).await.unwrap();
     let david = k::Author::find(1).on(&tx).await.unwrap();
-    let rel = || david.related(k::Author::special_comments_desc);
-    check(
-        "L2247",
-        &rel()
-            .filter(k::SpecialComment::type_.eq("SpecialComment"))
-            .first()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L2248",
-        &rel()
-            .find_by(k::SpecialComment::type_.eq("SpecialComment"))
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    let rel = || david.related(k::Author::comments_desc);
+    let special = || k::Comment::type_.eq("SpecialComment");
+    // Rails answers a record of the class the row names.
+    let shown = |found: Option<k::Comment>| {
+        found.map(|comment| {
+            let mut record = loco_orm_conformance::ser::Ser::ser(&comment);
+            record["__record"] = comment.type_.into();
+            record
+        })
+    };
+    let first = rel().filter(special()).first().on(&tx).await.unwrap();
+    check("L2247", &shown(first));
+    let found = rel().find_by(special()).on(&tx).await.unwrap();
+    check("L2248", &shown(found));
 }
 
 // ---- R09 typed-form ports (D674): block forms are iterator adapters over the loaded rows -------------
@@ -2697,7 +2671,11 @@ async fn associations__has_many_associations__test_find_ids_and_inverse_of() {
         .on(&tx)
         .await
         .unwrap();
-    check("L824", &serde_json::json!({ "__class": "Array" }));
+    unchecked(
+        "L824",
+        &["assert_kind_of"],
+        "a list of ids answers a `Vec`, by its type",
+    );
     // Rails' `Client` shows a virtual `metadata` attribute (`nil`) that no column backs.
     let shown = |c: &CClient| {
         let mut c = loco_orm_conformance::ser::Ser::ser(c);
@@ -2788,24 +2766,24 @@ async fn associations__has_many_associations__test_collection_association_with_p
 async fn associations__has_many_associations__test_custom_primary_key_on_new_record_should_fetch_with_query(
 ) {
     use loco_orm_conformance::ar::assoc::i2::{Subscriber, Subscription};
-    use loco_orm_conformance::sql::capture_counted;
     let cx = Cx::new(&["subscribers", "subscriptions", "books"]).await;
     let tx = cx.tx().await;
     let subscriber = Subscriber::new().set(Subscriber::nick, "webster132");
-    let (size, sql, control) = capture_counted(async {
+    let (size, sql, control) = capture_counted(
         subscriber
+            .clone()
             .related(Subscriber::subscriptions)
             .count()
-            .on(&tx)
-            .await
-    })
+            .on(&tx),
+    )
     .await;
     check("L68/0:assert_equal", &size.unwrap());
     check(
         "L68/3:assert_equal",
         &i64::try_from(sql.statements.len() + control).unwrap(),
     );
-    let all = Subscription::filter(Subscription::subscriber_id.eq("webster132".to_owned()))
+    let all = subscriber
+        .related(Subscriber::subscriptions)
         .order(Subscription::id)
         .all()
         .on(&tx)
@@ -2835,7 +2813,6 @@ async fn associations__has_many_associations__test_custom_primary_key_on_new_rec
 async fn associations__has_many_associations__test_association_primary_key_on_new_record_should_fetch_with_query(
 ) {
     use loco_orm_conformance::ar::assoc::ag::{AgAuthor, AgEssay};
-    use loco_orm_conformance::sql::capture_counted;
     let cx = Cx::new(&["authors", "essays", "categories"]).await;
     let tx = cx.tx().await;
     let author = AgAuthor::new().set(AgAuthor::name, "David");
@@ -2880,7 +2857,6 @@ async fn associations__has_many_associations__test_association_primary_key_on_ne
 async fn associations__has_many_associations__test_blank_custom_primary_key_on_new_record_should_not_run_queries(
 ) {
     use loco_orm_conformance::ar::assoc::ag::AgAuthor;
-    use loco_orm_conformance::sql::capture_counted;
     let cx = Cx::new(&["authors", "essays", "categories"]).await;
     let tx = cx.tx().await;
     let author = AgAuthor::new();
@@ -2903,7 +2879,6 @@ async fn associations__has_many_associations__test_blank_custom_primary_key_on_n
 /// `Client.new.firm` is nil: the foreign key is unset, so nothing is read.
 #[tokio::test]
 async fn associations__has_many_associations__test_belongs_to_with_new_object() {
-    use loco_orm_conformance::sql::capture_counted;
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let client = Client::new();
@@ -2919,7 +2894,6 @@ async fn associations__has_many_associations__test_belongs_to_with_new_object() 
 /// the client is attached to the graph and written with the owner.
 #[tokio::test]
 async fn associations__has_many_associations__test_transactions_when_adding_to_new_record() {
-    use loco_orm_conformance::sql::capture_counted;
     let cx = Cx::new(&["companies"]).await;
     let _tx = cx.tx().await;
     let (graph, sql, control) = capture_counted(async {
@@ -2943,7 +2917,6 @@ async fn associations__has_many_associations__test_transactions_when_adding_to_n
 /// stored: the record leaves the graph and nothing is sent.
 #[tokio::test]
 async fn associations__has_many_associations__test_transaction_when_deleting_new_record() {
-    use loco_orm_conformance::sql::capture_counted;
     let cx = Cx::new(&["companies"]).await;
     let _tx = cx.tx().await;
     let (graph, sql, control) = capture_counted(async {
@@ -2971,7 +2944,6 @@ async fn associations__has_many_associations__test_transaction_when_deleting_new
 /// `firm.clients_of_firm = [Client.new(..)]` on a firm that is not stored sends nothing.
 #[tokio::test]
 async fn associations__has_many_associations__test_transactions_when_replacing_on_new_record() {
-    use loco_orm_conformance::sql::capture_counted;
     let cx = Cx::new(&["companies"]).await;
     let _tx = cx.tx().await;
     let (graph, sql, control) = capture_counted(async {
@@ -3004,21 +2976,17 @@ async fn associations__has_many_associations__test_included_in_collection_for_ne
         .await
         .unwrap();
     check("L2062", &client.client_of.map(|id| *id.get()));
-    let held = Company::new()
-        .related(Company::clients_of_firm)
-        .filter(Client::id.eq(client.id))
-        .exists()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L2063", &held);
+    let new_firm = Graph::create(Company::new());
+    check(
+        "L2063",
+        &new_firm.includes(Company::clients_of_firm, &client),
+    );
 }
 
 /// `Company.new.contract_ids` reads nothing and is empty.
 #[tokio::test]
 async fn associations__has_many_associations__test_get_ids_for_association_on_new_record_does_not_try_to_find_records(
 ) {
-    use loco_orm_conformance::sql::capture_counted;
     let cx = Cx::new(&["companies"]).await;
     let _tx = cx.tx().await;
     let (ids, sql, control) =
@@ -3102,7 +3070,6 @@ async fn associations__has_many_associations__test_set_ids_for_association_on_ne
 #[tokio::test]
 async fn associations__has_many_associations__test_calling_first_nth_or_last_on_new_record_should_not_run_queries(
 ) {
-    use loco_orm_conformance::sql::capture_counted;
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let firm = Company::new();
@@ -3397,18 +3364,12 @@ async fn associations__has_many_associations__test_include_method_in_has_many_as
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // A `Post.new` has no collection to build in, so the post is a stored one. The record looked
-    // for is the one `build` answered, and another one built from the same shape is not in it.
-    let post = Post::find(1).on(&tx).await.unwrap();
-    let mut comments = post.assoc(Post::comments).collection();
-    comments.build(Comment::new().set(Comment::body, "a"));
-    let other = post
-        .assoc(Post::comments)
-        .build(Comment::new().set(Comment::body, "b"));
-    check(
-        "L2589",
-        &(comments.contains_built(&comments.built()[0]) && !comments.contains_built(&other)),
-    );
+    // `post = Post.new; comment = post.comments.build; post.comments.include?(comment)`
+    let post = Graph::create(Post::new()).has_many(Post::comments, Comment::new());
+    let comment = Comment::query().build(Comment::new());
+    let drafts = crate::common::drafts_of(&post.targets(Post::comments), &comment, &tx).await;
+    let comment = crate::common::new_record(&comment, &tx).await;
+    check("L2589", &drafts.contains(&comment));
 }
 
 // ---- XA / R17 batch 6: new records in the target, counted without a query ------------------------
@@ -3589,8 +3550,19 @@ async fn associations__has_many_associations__test_in_memory_replacement_execute
     let new_bulb = HmBulb::find(bulb.id).on(&tx).await.unwrap();
     let mut bulbs = car.assoc(AuCar::bulbs).collection();
     bulbs.load().on(&tx).await.unwrap();
-    let ((), sql) = capture(async { bulbs.replace_in_memory(vec![new_bulb]) }).await;
-    check("L2968", &i64::try_from(sql.statements.len()).unwrap());
+    let association = car.assoc(AuCar::bulbs);
+    let assigned = [new_bulb];
+    let (replaced, sql, control) = capture_counted(
+        association
+            .replace_over(bulbs.as_slice(), &assigned)
+            .on(&tx),
+    )
+    .await;
+    replaced.unwrap();
+    check(
+        "L2968",
+        &i64::try_from(sql.statements.len() + control).unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -3865,7 +3837,8 @@ async fn associations__has_many_associations__test_find_first_after_reload() {
 async fn associations__has_many_associations__test_deleting_by_string_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let id = Id::new(loco_orm::types::cast::integer("1").unwrap());
+    // Rails takes `"1"`; text becomes an id where it is read.
+    let id = "1".parse().unwrap();
     deletes_a_project_by_id(&tx, id, ["L1791", "L1791/0:assert_equal", "L1795"]).await;
 }
 

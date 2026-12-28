@@ -3088,7 +3088,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.last_n_unchecked(n, db).await
     }
 
-    async fn last_n_unchecked<E: Executor>(mut self, n: u64, db: &E) -> Result<Vec<L::Output>>
+    pub(crate) async fn last_n_unchecked<E: Executor>(
+        mut self,
+        n: u64,
+        db: &E,
+    ) -> Result<Vec<L::Output>>
     where
         L: LoadSet<M>,
     {

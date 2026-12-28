@@ -55,7 +55,7 @@ pub struct CdWheel {
     pub id: Id<CdWheel>,
     pub size: Option<i32>,
     #[polymorphic(CdAircraft, CdCar, counter_cache = wheels_count)]
-    pub wheelable: CdWheelWheelable,
+    pub wheelable: Option<CdWheelWheelable>,
 }
 crate::ser_model!(CdWheel);
 

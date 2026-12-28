@@ -63,7 +63,7 @@ async fn associations__test_preload_group_with_klass() {
         .on(&tx)
         .await
         .unwrap();
-    PublishedBook::new()
+    let published_book = PublishedBook::new()
         .set(PublishedBook::name, "PublishedBook")
         .set(PublishedBook::author_id, *published_author.id.get())
         .set(PublishedBook::isbn, "12345")
@@ -103,7 +103,12 @@ async fn associations__test_preload_group_with_klass() {
         .unwrap()
         .books()
         .iter()
-        .map(|_| serde_json::json!({ "__class": PublishedBook::NAME }))
+        .map(|book| {
+            // The class is the Rust type; that the row is the one `PublishedBook.create!` wrote, and not
+            // the author's `Book`, is what the loaded values say.
+            let stored = book.id == published_book.id && book.name == published_book.name;
+            serde_json::json!({ "__class": if stored { PublishedBook::NAME } else { "Book" } })
+        })
         .collect();
     check("L1637", &classes);
 }

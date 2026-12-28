@@ -184,6 +184,35 @@ impl<M: Model> Partial<M> {
         }
     }
 
+    /// The rows a relation reaches from the selected columns (Rails `Client.select(:id).first.firm`), read when the
+    /// answer is run. A NULL link reaches nothing.
+    ///
+    /// # Errors
+    /// `MissingAttribute` when a column the relation reads on this row was not selected, as Rails'
+    /// `MissingAttributeError`.
+    pub fn related<R: crate::load::Relation<Source = M>>(
+        &self,
+        _relation: R,
+    ) -> Result<<R::Card as crate::load::Cardinality>::Rows<R::Target>> {
+        use crate::load::Cardinality;
+        if let Some(first) = R::hops().first() {
+            for column in first.source_cols() {
+                if !self.cells.iter().any(|(name, _)| *name == column) {
+                    return Err(Error::MissingAttribute {
+                        model: M::NAME,
+                        column,
+                    });
+                }
+            }
+        }
+        let held: Vec<_> = self
+            .cells
+            .iter()
+            .filter_map(|(name, bind)| Some((*name, bind.clone()?)))
+            .collect();
+        Ok(R::Card::rows(super::related_query_of_values::<R>(&held)))
+    }
+
     /// The value of a selected column, at the column's own type (`Option<T>` for a nullable
     /// column). A column the query did not select is [`Error::MissingAttribute`].
     ///

@@ -21,6 +21,7 @@ pub struct Dev {
 #[has_and_belongs_to_many(namesakes: Dev, join_table = "own_rm_links", foreign_key = "project_id", association_foreign_key = "dev_id", scope_with = |q, owner| q.filter(Dev::name.eq(owner.name.clone())))]
 #[has_and_belongs_to_many(once: Dev, join_table = "own_rm_links", foreign_key = "project_id", association_foreign_key = "dev_id", scope = |q| q.distinct())]
 #[has_many(jobs: Job, foreign_key = project_id)]
+#[has_many(held_jobs: Job, foreign_key = project_id, dependent = delete)]
 #[has_many(first_job: Job, foreign_key = project_id, scope = |q| q.order(Job::id.asc()).limit(1))]
 #[has_many(own_jobs: Job, foreign_key = project_id, scope_with = |q, owner| q.filter(Job::label.eq(owner.name.clone())))]
 #[has_many(workers: Dev, through = jobs, source = dev)]
@@ -443,4 +444,146 @@ async fn delete_reaches_no_join_row_outside_the_link_s_scope() {
         .on(&db)
         .await
         .unwrap());
+}
+
+/// The labels of `rows`, in order.
+fn labels(rows: &[Job]) -> Vec<&str> {
+    rows.iter().map(|job| job.label.as_str()).collect()
+}
+
+#[tokio::test]
+async fn a_collection_is_changed_by_key_and_replaced_in_the_order_it_had() {
+    for (db, project) in staffed("rm_by_key", &[1, 2, 4]).await {
+        let jobs = project.assoc(Project::held_jobs);
+        for (n, job) in jobs.load().on(&db).await.unwrap().iter().enumerate() {
+            let label = ["a", "b", "c"][n];
+            job.change()
+                .set(Job::label, label)
+                .update()
+                .on(&db)
+                .await
+                .unwrap();
+        }
+        let held = jobs.load().on(&db).await.unwrap().into_vec();
+        let (a, b, c) = (held[0].clone(), held[1].clone(), held[2].clone());
+
+        // The ones that stay keep their place; the ones that join follow.
+        let gone = jobs.destroy_ids([b.id]).on(&db).await.unwrap();
+        assert_eq!(labels(&gone), ["b"]);
+        assert!(jobs.destroy_ids([b.id]).on(&db).await.unwrap().is_empty());
+        let new = Job::new().set(Job::label, "d");
+        let d = jobs.create(new).on(&db).await.unwrap();
+        let now = jobs
+            .replace(&[d.clone(), c.clone(), a.clone()])
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(labels(&now), ["a", "c", "d"]);
+        let now = jobs.replace(&[d.clone(), c.clone()]).on(&db).await.unwrap();
+        assert_eq!(labels(&now), ["c", "d"]);
+
+        // Over held rows: the same records cost no statement, whatever their order.
+        let same = [d.clone(), c.clone()];
+        let kept = jobs.replace_over(&now, &same).on(&db).await.unwrap();
+        assert_eq!(labels(&kept), ["c", "d"]);
+        let left = jobs
+            .replace_over(&kept, &[d.clone()])
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(labels(&left), ["d"]);
+        assert_eq!(jobs.ids().on(&db).await.unwrap(), [d.id]);
+    }
+}
+
+#[tokio::test]
+async fn a_held_collection_takes_in_what_it_makes_first() {
+    for (db, project) in staffed("rm_first_or", &[]).await {
+        let mut jobs = project.assoc(Project::jobs).load().on(&db).await.unwrap();
+        let shape = |label: &str| Job::new().set(Job::label, label);
+        let entry = jobs.first_or_initialize(shape("x")).on(&db).await.unwrap();
+        assert!(matches!(entry, loco_orm::Entry::Built(_)));
+        assert_eq!((jobs.len(), jobs.size().on(&db).await.unwrap()), (0, 1));
+        // The built one is the first now, so nothing is created.
+        let (_, created) = jobs.first_or_create(shape("y")).on(&db).await.unwrap();
+        assert!(!created);
+        assert_eq!(jobs.save_built().on(&db).await.unwrap(), 1);
+
+        let mut fresh = project
+            .assoc(Project::own_jobs)
+            .load()
+            .on(&db)
+            .await
+            .unwrap();
+        let (entry, created) = fresh.first_or_create(shape("David")).on(&db).await.unwrap();
+        assert!(created && matches!(entry, loco_orm::Entry::Stored(_)));
+        assert_eq!(labels(fresh.as_slice()), ["David"]);
+        let (_, created) = fresh.first_or_create(shape("David")).on(&db).await.unwrap();
+        assert!(!created);
+
+        // With a condition: its equalities start the new one, and a second call finds it.
+        let named = || Job::label.eq("q");
+        let (made, created) = fresh
+            .find_or_create_by(Job::dev_id.eq(Id::new(1)), shape("David"))
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!((made.dev_id, created), (Some(Id::new(1)), true));
+        assert_eq!(fresh.as_slice().last().map(|job| job.id), Some(made.id));
+        let (found, created) = fresh
+            .find_or_create_by(Job::dev_id.eq(Id::new(1)), shape("David"))
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!((found.id, created, fresh.len()), (made.id, false, 2));
+        let mut all = project.assoc(Project::jobs).load().on(&db).await.unwrap();
+        let entry = all
+            .find_or_initialize_by(named(), Job::new())
+            .on(&db)
+            .await
+            .unwrap();
+        assert!(
+            matches!(entry, loco_orm::Entry::Built(job) if job.get(Job::label).as_deref() == Some("q"))
+        );
+        assert_eq!(all.built().len(), 1);
+
+        // New records are saved together or not at all: the second one's key is taken.
+        let mut pair = project.assoc(Project::jobs).collection();
+        let before = pair.size().on(&db).await.unwrap();
+        pair.build(shape("fine"));
+        pair.build(shape("taken").set(Job::id, made.id));
+        assert!(pair.save_built().on(&db).await.is_err());
+        assert_eq!(pair.built().len(), 2);
+        let stored = project.assoc(Project::jobs).collection();
+        assert_eq!(stored.size().on(&db).await.unwrap(), before);
+
+        // `many?` and `one?` count the new records too, read or not.
+        let small = Project::new()
+            .set(Project::id, Id::new(90))
+            .set(Project::name, "small");
+        let small = small.create().on(&db).await.unwrap();
+        let mut few = small.assoc(Project::jobs).collection();
+        assert!(!few.many().on(&db).await.unwrap() && !few.exactly_one().on(&db).await.unwrap());
+        few.build(shape("only"));
+        assert!(!few.many().on(&db).await.unwrap() && few.exactly_one().on(&db).await.unwrap());
+        few.save_built().on(&db).await.unwrap();
+        let mut few = small.assoc(Project::jobs).collection();
+        assert!(!few.many().on(&db).await.unwrap() && few.exactly_one().on(&db).await.unwrap());
+        few.build(shape("a"));
+        assert!(few.many().on(&db).await.unwrap() && !few.exactly_one().on(&db).await.unwrap());
+        few.build(shape("b"));
+        assert!(few.many().on(&db).await.unwrap() && !few.exactly_one().on(&db).await.unwrap());
+        few.load().on(&db).await.unwrap();
+        assert_eq!(few.size().on(&db).await.unwrap(), 3);
+        assert!(few.many().on(&db).await.unwrap() && !few.exactly_one().on(&db).await.unwrap());
+
+        // `last(n)`: from memory, the new records last; unloaded, a query.
+        jobs.reload().on(&db).await.unwrap();
+        jobs.build(shape("z"));
+        assert_eq!(jobs.last_n(2).on(&db).await.unwrap().len(), 2);
+        let mut unread = project.assoc(Project::jobs).collection();
+        let last = unread.last_n(1).on(&db).await.unwrap();
+        assert!(matches!(&last[..], [loco_orm::Entry::Stored(job)] if job.id == made.id));
+        assert!(!unread.loaded());
+    }
 }

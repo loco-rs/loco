@@ -1707,6 +1707,20 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             .collect()
     }
 
+    /// [`assigned_link`](Self::assigned_link) of a polymorphic field (Rails `sponsor.sponsorable_id` right after
+    /// `sponsor.sponsorable = member`): its type column with the stored name of the attached record's model, then its
+    /// key columns with what the record holds for them, `None` for a new record that has no such value yet. Empty
+    /// when nothing is attached. Nothing is read.
+    #[must_use]
+    pub fn assigned_morph<F: crate::model::Morph<Model = M>>(
+        &self,
+        _field: F,
+    ) -> Vec<(&'static str, Option<Bind>)> {
+        let mut out = Vec::new();
+        self.kids.__morph_link(F::TYPE_COLUMN, &mut out);
+        out
+    }
+
     /// The keys [`set_ids`](Self::set_ids) named for `relation`, in the order given (Rails
     /// `company.contract_ids` on a record that is not saved, after `company.contract_ids = [..]`):
     /// empty when none were set. Nothing is read from the database.
@@ -2406,6 +2420,10 @@ macro_rules! attachment_defaults {
             _out: &mut Vec<RawTarget<'a>>,
         ) {
         }
+        /// The columns the polymorphic `belongs_to` of this `type` column sets on the owner, with the value the record
+        /// attached now holds for each.
+        #[doc(hidden)]
+        fn __morph_link(&self, _type_column: &str, _out: &mut Vec<(&'static str, Option<Bind>)>) {}
         /// The keys a [`Graph::set_ids`] names for the relation called `name`; whether one does.
         #[doc(hidden)]
         fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) -> bool {
@@ -2710,6 +2728,11 @@ where
     ) {
         self.1.__morph_targets(type_column, stored, out);
         self.0.__morph_targets(type_column, stored, out);
+    }
+
+    fn __morph_link(&self, type_column: &str, out: &mut Vec<(&'static str, Option<Bind>)>) {
+        self.1.__morph_link(type_column, out);
+        self.0.__morph_link(type_column, out);
     }
 
     fn __ids(&self, name: &str, out: &mut Vec<Bind>) -> bool {
@@ -3931,6 +3954,35 @@ where
         {
             out.push(RawTarget::of::<T>(parent));
         }
+    }
+
+    fn __morph_link(&self, type_column: &str, out: &mut Vec<(&'static str, Option<Bind>)>) {
+        let Some(parent) = self
+            .parent
+            .as_ref()
+            .filter(|_| type_column == F::TYPE_COLUMN)
+        else {
+            return;
+        };
+        out.push((
+            F::TYPE_COLUMN,
+            Some(Bind::Text(
+                <F as crate::model::MorphTo<T>>::STORED.to_owned(),
+            )),
+        ));
+        if let Some(record) = parent.__stored() {
+            let key = <F as crate::model::MorphTo<T>>::__link(record);
+            let columns = crate::expr::morph_id_columns::<F>(key);
+            out.extend(columns.into_iter().map(|(name, bind)| (name, Some(bind))));
+            return;
+        }
+        let shape = parent.__shape().unwrap_or_default();
+        let link = <F as crate::model::MorphTo<T>>::LINK_COLUMN;
+        let held = link.as_ref().map_or(T::KEY_COLUMNS, std::slice::from_ref);
+        out.extend(F::ID_COLUMNS.iter().zip(held).map(|(to, from)| {
+            let set = shape.iter().rev().find(|(name, _)| name == from);
+            (*to, set.map(|(_, bind)| bind.clone()))
+        }));
     }
 
     fn __validate(

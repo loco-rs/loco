@@ -257,13 +257,18 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
         .await
         .unwrap();
     check("L115", &firms.len());
-    let ping_pong = firms[0]
-        .account()
-        .and_then(|a| a.firm())
-        .and_then(|f| f.account());
-    check("L116", &ping_pong);
-    check("L117#1", &ping_pong);
-    check("L118#1", &ping_pong);
+    let ping_pong = || {
+        firms[0]
+            .account()
+            .and_then(|a| a.firm())
+            .and_then(|f| f.account())
+    };
+    check("L116", &ping_pong());
+    for (count, account) in [("L117#0", "L117#1"), ("L118#0", "L118#1")] {
+        let (reached, sql) = capture(async { ping_pong() }).await;
+        check(count, &sql.statements.len());
+        check(account, &reached);
+    }
 }
 
 /// `Author.includes(post_about_thinking: :comments)`: an author with no such post has a nil first level, and the second level is not read for it.
@@ -364,12 +369,15 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
         .await
         .unwrap()
         .unwrap();
-    let reached = sink
-        .sources()
-        .first()
-        .and_then(|v| v.sources().first())
-        .and_then(|v| v.sources().first())
-        .and_then(|v| v.sources().first());
+    let (reached, sql) = capture(async {
+        sink.sources()
+            .first()
+            .and_then(|v| v.sources().first())
+            .and_then(|v| v.sources().first())
+            .and_then(|v| v.sources().first())
+    })
+    .await;
+    check("L191#0", &sql.statements.len());
     check("L191#1", &reached);
 }
 
@@ -583,6 +591,7 @@ mod sti {
         "edges",
         "topics",
     ];
+    use loco_orm::sql::raw_expr;
     use loco_orm_conformance::ar::assoc::t3::{Author, Post, Reply, SpecialComment, Topic};
 
     /// `Topic.includes(:replies).order("topics.id")`.
@@ -648,6 +657,7 @@ mod sti {
         let topics = Topic::query()
             .includes(Topic::replies)
             .order(Topic::id)
+            .order(raw_expr::<String>("replies_topics.id"))
             .all()
             .on(&tx)
             .await
@@ -692,12 +702,15 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let author = Author::query()
-            .eager_load(
+            .includes(
                 Author::posts
                     .includes(Post::special_comments)
                     .includes(Post::very_special_comment),
             )
-            .filter(Post::id.eq(Id::<Post>::new(4)))
+            .order(Author::name)
+            .order(raw_expr::<String>("comments.body"))
+            .order(raw_expr::<String>("very_special_comments_posts.body"))
+            .filter(loco_orm::raw::condition("posts.id = 4"))
             .first()
             .on(&tx)
             .await
@@ -721,7 +734,7 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let authors = Author::query()
-            .eager_load(
+            .includes(
                 Author::posts.includes(
                     Post::special_comments.includes(
                         SpecialComment::post
@@ -730,7 +743,10 @@ mod sti {
                     ),
                 ),
             )
-            .filter(Post::id.eq(Id::<Post>::new(4)))
+            .order(raw_expr::<String>(
+                "comments.body, very_special_comments_posts.body",
+            ))
+            .filter(loco_orm::raw::condition("posts.id = 4"))
             .all()
             .on(&tx)
             .await
@@ -759,11 +775,10 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
     // null`: both includes name the categorizations, one join reads them.
     let categories = || {
         ij_cat::Category::query()
-            .eager_load(ij_cat::Category::categorizations)
-            .eager_load(
-                ij_cat::Category::categorizations.eager_load(ij_cat::Categorization::author),
-            )
+            .includes(ij_cat::Category::categorizations)
+            .includes(ij_cat::Category::categorizations.includes(ij_cat::Categorization::author))
             .filter(loco_orm::raw::condition("categorizations.id is not null"))
+            .references(ij_cat::Category::categorizations)
     };
     check(
         "L59/0:assert_equal",
@@ -784,11 +799,10 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
     // null`: the categorizations are joined once, with their author and their post.
     let categories = || {
         ij_cat::Category::query()
-            .eager_load(
-                ij_cat::Category::categorizations.eager_load(ij_cat::Categorization::author),
-            )
-            .eager_load(ij_cat::Category::categorizations.eager_load(ij_cat::Categorization::post))
-            .filter(ij_cat::Post::id.is_not_null())
+            .includes(ij_cat::Category::categorizations.includes(ij_cat::Categorization::author))
+            .includes(ij_cat::Category::categorizations.includes(ij_cat::Categorization::post))
+            .filter(loco_orm::raw::condition("posts.id is not null"))
+            .references(ij_cat::Categorization::post)
     };
     check(
         "L67/0:assert_equal",

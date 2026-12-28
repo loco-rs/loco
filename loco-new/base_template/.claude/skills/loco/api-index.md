@@ -144,7 +144,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **compose_from**`(self: Self, input: In) -> Self` — Assign what the aggregate's converter makes of `input` (Rails `converter:` on
 - `fn` **compose_from_nil**`(self: Self, input: In) -> Self` — `compose_from` for an `allow_nil` aggregate whose
 - `fn` **compose_none**`(self: Self) -> Self` — Assign nil to an `allow_nil` aggregate: every column it maps becomes NULL
-- `fn` **set**`(self: Self, key: K, value: V) -> Self where K: ChangeKey<Attachment, V, W>` — Set a column: `changes.set(Post::title, "Hello")`; also a polymorphic
+- `fn` **set**`(self: Self, key: K, value: V) -> Self where K: ChangeKey<Attachment, V, W, T>` — Set a column: `changes.set(Post::title, "Hello")`; also a polymorphic
 - `fn` **set_some**`(self: Self, _column: C, value: Option<V>) -> Self where C: Column<Model = Attachment> + Settable, V: Into<C::Type>` — Set the column when the value is `Some`; `None` leaves it untouched (the
 
 ### `Blob`
@@ -171,7 +171,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **compose_from**`(self: Self, input: In) -> Self` — Assign what the aggregate's converter makes of `input` (Rails `converter:` on
 - `fn` **compose_from_nil**`(self: Self, input: In) -> Self` — `compose_from` for an `allow_nil` aggregate whose
 - `fn` **compose_none**`(self: Self) -> Self` — Assign nil to an `allow_nil` aggregate: every column it maps becomes NULL
-- `fn` **set**`(self: Self, key: K, value: V) -> Self where K: ChangeKey<Blob, V, W>` — Set a column: `changes.set(Post::title, "Hello")`; also a polymorphic
+- `fn` **set**`(self: Self, key: K, value: V) -> Self where K: ChangeKey<Blob, V, W, T>` — Set a column: `changes.set(Post::title, "Hello")`; also a polymorphic
 - `fn` **set_some**`(self: Self, _column: C, value: Option<V>) -> Self where C: Column<Model = Blob> + Settable, V: Into<C::Type>` — Set the column when the value is `Some`; `None` leaves it untouched (the
 
 ### `Many<M>`
@@ -2058,6 +2058,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Argument** — An argument that a command or task needs is missing or cannot be used
 - `variant` **Axum**
 - `variant` **AxumFormRejection**
+- `variant` **AxumQueryRejection**
 - `variant` **BadRequest**
 - `variant` **Cache**
 - `variant` **CustomError**

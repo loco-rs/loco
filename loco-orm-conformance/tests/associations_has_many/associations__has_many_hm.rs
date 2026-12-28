@@ -138,8 +138,7 @@ async fn associations__has_many_associations__test_has_many_custom_primary_key()
 
 #[tokio::test]
 async fn associations__has_many_associations__test_get_ids_ignores_include_option() {
-    // `readers_with_person_ids` of `has_many :readers_with_person, -> { includes(:person) }`:
-    // the include is a `.includes(..)`, which the id read never carries.
+    // `readers_with_person_ids`: the id read leaves out the `includes(:person)` of the association's scope.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = F1Post::query()
@@ -150,9 +149,7 @@ async fn associations__has_many_associations__test_get_ids_ignores_include_optio
         .unwrap()
         .unwrap();
     let ids = welcome
-        .related(F1Post::readers)
-        .includes(F1Reader::person)
-        .order(F1Reader::id)
+        .assoc(F1Post::readers_with_person)
         .ids()
         .on(&tx)
         .await
@@ -613,15 +610,10 @@ async fn associations__has_many_associations__test_build_with_polymorphic_has_ma
             HmTagging::taggable,
             HmTaggingTaggable::HmTaggedPost(Id::new(99)),
         ))
-        .clone()
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let stored =
-        loco_orm_conformance::ser::record(&HmTagging::find(tagging.id).on(&tx).await.unwrap());
-    check("L2658", &stored["attributes"]["taggable_id"]);
-    check("L2659", &stored["attributes"]["taggable_type"]);
+        .clone();
+    let built = crate::common::new_record(&tagging, &tx).await;
+    check("L2658", &built["attributes"]["taggable_id"]);
+    check("L2659", &built["attributes"]["taggable_type"]);
 }
 
 // ---- known gaps: each stops on the GAPS-PP.md row its slug names -------------------
@@ -765,17 +757,16 @@ async fn associations__has_many_associations__test_find_scoped_grouped() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = MsFirm::find(1).on(&tx).await.unwrap();
-    // `clients_grouped_by_firm_id`: `group("firm_id").select("firm_id")`. `size` and `length` are the number of groups.
+    // The scopes group; the select is written where the relation is read (D6402). `size` and `length` are the
+    // number of groups.
     let by_firm = || {
-        firm.related(MsFirm::clients)
-            .group(MsClient::firm_id)
+        firm.related(MsFirm::clients_grouped_by_firm_id)
             .select(MsClient::firm_id)
     };
     check("L990", &by_firm().size().on(&tx).await.unwrap());
     check("L991", &by_firm().all().on(&tx).await.unwrap().len());
     let by_name = || {
-        firm.related(MsFirm::clients)
-            .group(MsClient::name)
+        firm.related(MsFirm::clients_grouped_by_name)
             .select(MsClient::name)
     };
     check("L992", &by_name().size().on(&tx).await.unwrap());
@@ -786,12 +777,10 @@ async fn associations__has_many_associations__test_find_scoped_grouped() {
 async fn associations__has_many_associations__test_find_scoped_grouped_having() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `popular_grouped_posts`: `group("type").having("SUM(legacy_comments_count) > 1").select("type")`.
+    // The scope groups and filters the groups; the select is written where the relation is read (D6402).
     let popular = |author: MsAuthor| {
         author
-            .related(MsAuthor::posts)
-            .group(MsPost::type_)
-            .having(sum(MsPost::legacy_comments_count).gt(1_i64))
+            .related(MsAuthor::popular_grouped_posts)
             .select(MsPost::type_)
     };
     let david = MsAuthor::find(1).on(&tx).await.unwrap();
@@ -821,7 +810,7 @@ async fn associations__has_many_associations__test_select_query_method() {
 #[tokio::test]
 async fn associations__has_many_associations__test_transactions_when_adding_to_persisted() {
     // `clients_of_firm.concat(good, bad)` saves the new records in one transaction; `bad`
-    // raises, so `good` is rolled back with it. The unsaved pair goes through a graph save.
+    // raises, so `good` is rolled back with it.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = AuRaiseFirm::find(1).on(&tx).await.unwrap();
@@ -831,13 +820,10 @@ async fn associations__has_many_associations__test_transactions_when_adding_to_p
     let bad = AuRaiseClient::new()
         .set(AuRaiseClient::type_, "Client")
         .set(AuRaiseClient::name, "Bad");
-    let saved = Graph::of(&firm)
-        .has_many(AuRaiseFirm::clients_of_firm, Graph::create(good))
-        .has_many(AuRaiseFirm::clients_of_firm, Graph::create(bad))
-        .save()
-        .on(&tx)
-        .await;
-    saved.unwrap_err();
+    let mut clients = firm.assoc(AuRaiseFirm::clients_of_firm).collection();
+    clients.build(good);
+    clients.build(bad);
+    clients.save_built().on(&tx).await.unwrap_err();
     let rows = firm
         .related(AuRaiseFirm::clients_of_firm)
         .all()
@@ -982,15 +968,9 @@ async fn associations__has_many_associations__test_sharded_deleting_models() {
         delete,
         r#"DELETE.*WHERE.* \(\(?"sharded_comments"\."blog_id" = .* AND "sharded_comments"\."id" = .*\)? OR \(?"sharded_comments"\."blog_id" = .* AND "sharded_comments"\."id" = .*\)?\)"#,
     );
-    check(
-        "L1330",
-        &blog_post
-            .related(ShBlogPost::delete_comments)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    let blog_post = blog_post.reload().on(&tx).await.unwrap();
+    let comments = blog_post.assoc(ShBlogPost::comments);
+    check("L1330", &comments.size().on(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -1092,8 +1072,8 @@ async fn associations__has_many_associations__test_calling_empty_with_counter_ca
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = NqPost::find(1).on(&tx).await.unwrap();
-    let (size, sql) = capture(post.assoc(NqPost::comments).size().on(&tx)).await;
-    check("L1477/1:assert", &(size.unwrap() > 0));
+    let (empty, sql) = capture(post.assoc(NqPost::comments).is_empty().on(&tx)).await;
+    check("L1477/1:assert", &!empty.unwrap());
     check("L1477/5:assert_equal", &sql.statements.len());
 }
 
@@ -1321,21 +1301,13 @@ async fn associations__has_many_associations__test_get_ids_for_loaded_associatio
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let company = HmFirm::find(1).on(&tx).await.unwrap();
-    let company = HmFirm::query()
-        .filter(HmFirm::id.eq(company.id))
-        .includes(HmFirm::clients)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let (_, sql) = capture(async {
-        let first: Vec<_> = company.clients().iter().map(|c| c.id).collect();
-        let second: Vec<_> = company.clients().iter().map(|c| c.id).collect();
-        (first, second)
-    })
-    .await;
+    let clients = company.assoc(HmFirm::clients).load().on(&tx).await.unwrap();
+    let ((first, second), sql) = capture(async { (clients.ids(), clients.ids()) }).await;
     check("L2150/1:assert_equal", &sql.statements.len());
+    let read = company.assoc(HmFirm::clients).ids().on(&tx).await.unwrap();
+    (first == read && second == read)
+        .then_some(())
+        .expect("the ids of the loaded clients");
 }
 
 #[tokio::test]
@@ -1709,19 +1681,18 @@ async fn associations__has_many_associations__test_prevent_double_insertion_of_n
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let car = AuCar::new().create().on(&tx).await.expect("car");
-    car.assoc(AuCar::callback_bulbs)
-        .create(AuCallbackBulb::new())
+    // `car.bulbs << Bulb.new`, then `car.bulbs.size` of the same collection, and what is stored.
+    let mut bulbs = car
+        .assoc(AuCar::callback_bulbs)
+        .load()
         .on(&tx)
         .await
-        .expect("bulb");
-    check(
-        "L3043",
-        &car.related(AuCar::callback_bulbs)
-            .count()
-            .on(&tx)
-            .await
-            .expect("count"),
-    );
+        .unwrap();
+    bulbs.build(AuCallbackBulb::new());
+    bulbs.save_built().on(&tx).await.expect("bulb");
+    check("L3043", &bulbs.size().on(&tx).await.expect("size"));
+    let stored = car.assoc(AuCar::callback_bulbs);
+    check("L3043#0", &stored.size().on(&tx).await.expect("count"));
 }
 
 #[tokio::test]
@@ -1783,6 +1754,9 @@ async fn associations__has_many_associations__test_ids_reader_on_preloaded_assoc
         .unwrap();
     let ids = preloaded.books().iter().map(Keyed::key).collect();
     check("L3268#0", &keys(ids));
+    // The rows of an eager load are a slice; the ids reader of loaded rows is the collection's.
+    let loaded = author.assoc(CrAuthor::books).load().on(&tx).await.unwrap();
+    check("L3268#0", &keys(loaded.ids()));
 }
 
 #[tokio::test]
@@ -1801,8 +1775,8 @@ async fn associations__has_many_associations__test_ids_writer_with_composite_pri
         ids
     };
     let before = ids_of(&author.related(CrAuthor::books).all().on(&tx).await.unwrap());
-    // Ids from params, URLs or JSON are strings: a key is its Rust type, so the caller parses
-    // them into `(author_id, id)`, which is where Rails coerces them.
+    // Ids from params, URLs or JSON are strings. `set_ids` takes keys, so the caller parses them into
+    // `(author_id, id)`. Not checked: a writer that takes the strings and coerces them (D6402).
     let strings: Vec<[String; 2]> = before
         .iter()
         .map(|(author_id, id)| [author_id.to_string(), id.to_string()])

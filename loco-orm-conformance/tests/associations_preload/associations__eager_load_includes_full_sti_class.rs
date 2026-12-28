@@ -4,7 +4,9 @@
 //! the stored name is a declaration: `XiNsPostFull` stores `Namespaced::Post` in a polymorphic
 //! reference, `XiNsPostShort` stores `Post`, both over `posts`. Reading through the other
 //! declaration is the flipped setting. `store_full_sti_class` does not touch a polymorphic
-//! reference, so both reads see the tagging (`:30`, `:34`).
+//! reference, so both reads see the tagging (`:30`, `:34`). That setting has no declaration here: only a
+//! subtype has a stored STI name, and `Namespaced::Post` is a base model. So the two reads of each
+//! test of the first group are the same call; that the flip changes nothing is not exercised.
 use loco_orm_conformance::ar::assoc::xi::{
     XiNsPostFull, XiNsPostShort, XiNsTagging, XiNsTaggingTaggable,
 };
