@@ -7,7 +7,7 @@ use loco_orm::raw;
 use loco_orm::sql::{case, count_of, function, raw_expr, sum, val, Bound, Frame};
 use loco_orm_conformance::arel::{Named, User, UserNick, UsersTop};
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{check_match, check_node_sql, unchecked};
+use loco_orm_conformance::oracle::{check_match, check_node_sql};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::{Renders, SqlText};
 
@@ -368,26 +368,20 @@ async fn arel__nodes__or__test_or_makes_an_or_node() {
 #[tokio::test]
 async fn arel__nodes__not__test_not_makes_a_not_node() {
     let cx = Cx::arel().await;
-    // A comparison has an opposite and `!` takes it, so no `Not` holds one: the node is asked of a condition
-    // that has none.
-    let why = "`!` on a comparison writes the opposite operator, which is as true for every row";
-    unchecked("L13", &["assert_kind_of"], why);
-    unchecked("L14", &["assert_equal"], why);
-    let cx = &cx;
-    let where_of = |node| async move {
-        let q = User::filter(node).select(User::id);
-        let sql = written(cx, async { q.all().on(cx.db()).await }).await;
-        condition(&sql).to_owned()
-    };
-    let one = !User::id.eq(Id::new(10));
-    assert!(is_node(&one.to_dot(), "NotEqual"));
-    assert_eq!(where_of(one).await, r#""users"."id" <> 10"#);
-    let either = !(User::id.eq(Id::new(10)) | User::id.eq(Id::new(11)));
-    assert!(is_node(&either.to_dot(), "Not"));
-    assert_eq!(
-        where_of(either).await,
-        r#"NOT ("users"."id" = 10 OR "users"."id" = 11)"#
-    );
+    // `!` on a comparison with a value takes the opposite operator, so the `Not` is asked of the same comparison
+    // with its 10 written in SQL.
+    let node = !User::id.eq(raw_expr::<Id<User>>("10"));
+    check_holds("L13", is_node(&node.to_dot(), "Not"));
+    let q = User::filter(node).select(User::id);
+    let sql = written(&cx, async { q.all().on(cx.db()).await }).await;
+    let inner = condition(&sql).strip_prefix("NOT ").expect("a negation");
+    check_node_sql("L14", &text(inner));
+
+    let opposite = !User::id.eq(Id::new(10));
+    assert!(is_node(&opposite.to_dot(), "NotEqual"));
+    let q = User::filter(opposite).select(User::id);
+    let sql = written(&cx, async { q.all().on(cx.db()).await }).await;
+    assert_eq!(condition(&sql), r#""users"."id" <> 10"#);
 }
 
 /// `InfixOperation.new(:+, 1, 2).as("zomg")`: an `As` over the operation (`1 + 2`).
