@@ -98,6 +98,8 @@ cargo loco doctor --wiring
 
 Some of these stop earlier. `perform_later` returns an error for a job that `Hooks::jobs` does not list, and a migration file that the `migrations!` list leaves out does not compile. A boot in development logs unlisted models as a warning.
 
+It also warns when `src/routes.rs` has more than one `fn draw`, one for each `#[cfg(..)]` say: a build compiles one of them, and only the routes of that one are checked.
+
 ## 6. Add your own checks
 
 If you ship a custom [`Initializer`](/docs/how-to/add-middleware), implement its `check` method and `doctor` will pick it up automatically — no extra wiring needed:

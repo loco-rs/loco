@@ -13,7 +13,8 @@ use syn::{
 /// A place in an app's source.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Place {
-    /// The start of `fn draw`, which names its argument `routes`.
+    /// The start of `fn draw`, which names its argument `routes`. All of them
+    /// when the file has one for every `#[cfg(..)]`.
     Routes,
     /// The end of `Hooks::jobs`, `Hooks::tasks` or `Hooks::models`; the method
     /// is added when the app has none.
@@ -102,16 +103,14 @@ pub fn add(source: &str, place: &Place, content: &str) -> Result<String, String>
     })?;
     let edits = match place {
         Place::Routes => {
-            let (sig, block) = find(&file.items, &|item| match item {
-                Item::Fn(f) if f.sig.ident == "draw" && argument(&f.sig).is_some() => {
-                    Some((&f.sig, &*f.block))
-                }
-                _ => None,
-            })
-            .ok_or("there is no `fn draw(routes: &mut RouteSet)` in it")?;
             let content = in_scope(&file.items, "controllers", content);
-            let (content, rename) = on_argument(source, sig, block, "routes", &content);
-            with(rename, Body::of(source, sig, block).at_start(&content))
+            draws(&file.items)?
+                .into_iter()
+                .flat_map(|(sig, block)| {
+                    let (content, rename) = on_argument(source, sig, block, "routes", &content);
+                    with(rename, Body::of(source, sig, block).at_start(&content))
+                })
+                .collect()
         }
         Place::Hook(hook) => {
             let hooks = hooks_impl(&file.items)?;
@@ -214,6 +213,56 @@ fn find<'a, T>(items: &'a [Item], pick: &impl Fn(&'a Item) -> Option<T>) -> Opti
             _ => None,
         })
     })
+}
+
+type Function<'a> = (&'a Signature, &'a syn::Block);
+
+/// Every `fn draw` of the file: more than one when they are for different `#[cfg(..)]`. Without
+/// any, the one of a module in it.
+fn draws(items: &[Item]) -> Result<Vec<Function<'_>>, String> {
+    let own = draws_in(items);
+    if !own.is_empty() {
+        return Ok(own);
+    }
+    let mut nested = Vec::new();
+    let mut modules: Vec<&Item> = items.iter().collect();
+    while let Some(item) = modules.pop() {
+        if let Item::Mod(module) = item
+            && let Some((_, items)) = &module.content
+        {
+            nested.extend(draws_in(items));
+            modules.extend(items);
+        }
+    }
+    match nested.len() {
+        0 => Err("there is no `fn draw(routes: &mut RouteSet)` in it".into()),
+        1 => Ok(nested),
+        _ => {
+            let mut lines: Vec<usize> = nested
+                .iter()
+                .map(|(sig, _)| sig.fn_token.span.start().line)
+                .collect();
+            lines.sort_unstable();
+            let lines: Vec<String> = lines.iter().map(ToString::to_string).collect();
+            Err(format!(
+                "it has a `fn draw` in more than one module, at lines {}, and none of its own to \
+                 add the routes to",
+                lines.join(" and ")
+            ))
+        }
+    }
+}
+
+fn draws_in(items: &[Item]) -> Vec<Function<'_>> {
+    items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Fn(f) if f.sig.ident == "draw" && argument(&f.sig).is_some() => {
+                Some((&f.sig, &*f.block))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 fn hooks_impl(items: &[Item]) -> Result<&ItemImpl, &'static str> {
@@ -644,6 +693,29 @@ mod tests {
     )]
     fn routes_go_into_draw(#[case] before: &str, #[case] after: &str) {
         assert_eq!(added(before, "routes", ROUTE), after);
+    }
+
+    #[test]
+    fn routes_go_into_every_variant_of_draw() {
+        let before = "#[cfg(feature = \"admin\")]\npub fn draw(routes: &mut RouteSet) {\n    routes.root(a);\n}\n\n\
+                      #[cfg(not(feature = \"admin\"))]\npub fn draw(_: &mut RouteSet) {}\n";
+        let after = "#[cfg(feature = \"admin\")]\npub fn draw(routes: &mut RouteSet) {\n    routes.get(\"/new\", crate::new);\n    routes.root(a);\n}\n\n\
+                     #[cfg(not(feature = \"admin\"))]\npub fn draw(routes: &mut RouteSet) {\n    routes.get(\"/new\", crate::new);\n}\n";
+        assert_eq!(added(before, "routes", ROUTE), after);
+    }
+
+    #[test]
+    fn routes_go_into_the_draw_of_the_file_before_one_of_a_module() {
+        let before = "mod admin {\n    pub fn draw(routes: &mut RouteSet) {}\n}\npub fn draw(routes: &mut RouteSet) {\n}\n";
+        let after = "mod admin {\n    pub fn draw(routes: &mut RouteSet) {}\n}\npub fn draw(routes: &mut RouteSet) {\n    routes.get(\"/new\", crate::new);\n}\n";
+        assert_eq!(added(before, "routes", ROUTE), after);
+    }
+
+    #[test]
+    fn a_draw_in_each_of_two_modules_is_refused() {
+        let source = "mod admin {\n    pub fn draw(routes: &mut RouteSet) {}\n}\nmod api {\n    pub fn draw(routes: &mut RouteSet) {}\n}\n";
+        let err = add(source, &Place::Routes, ROUTE).unwrap_err();
+        assert!(err.contains("lines 2 and 5"), "{err}");
     }
 
     #[rstest]

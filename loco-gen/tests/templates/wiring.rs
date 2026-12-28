@@ -153,6 +153,36 @@ fn routes_are_drawn_inside_draw(#[case] routes: &str) {
     }
 }
 
+/// An app may have one `draw` for each `#[cfg(..)]`. Every one gets the routes, and `destroy` takes
+/// them out of every one.
+#[rstest]
+#[case::controller("controller", "pages", controller(), "controllers::pages::about")]
+#[case::scaffold("scaffold", "post", scaffold("post"), "controllers::posts")]
+fn every_variant_of_draw_is_wired_and_undone(
+    #[case] generator: &str,
+    #[case] name: &str,
+    #[case] component: Component,
+    #[case] route: &str,
+) {
+    let routes = "use crate::controllers;\n\n#[cfg(not(feature = \"admin\"))]\n\
+                  pub fn draw(routes: &mut RouteSet) {\n    routes.root(controllers::home::index);\n}\n\n\
+                  #[cfg(feature = \"admin\")]\npub fn draw(routes: &mut RouteSet) {\n    \
+                  routes.root(controllers::admin::index);\n}\n";
+    let app = app(routes, APP, MIGRATIONS);
+    let before = tree(&app.root);
+    let snapshot = loco_gen::destroy::Snapshot::take(&app.root).unwrap();
+    run(&app.root, component).unwrap();
+    snapshot.record(generator, Some(name), || {}).unwrap();
+
+    let wired = fs::read_to_string(app.root.join("src/routes.rs")).unwrap();
+    let (first, second) = wired.split_once("#[cfg(feature").unwrap();
+    assert!(first.contains(route), "{wired}");
+    assert!(second.contains(route), "{wired}");
+
+    loco_gen::destroy::destroy(&app.root, generator, Some(name), false).unwrap();
+    assert_eq!(tree(&app.root), before);
+}
+
 #[rstest]
 #[case::several_lines(
     "impl Hooks for App {\n    fn jobs(\n        jobs: &mut Jobs,\n    ) {\n    }\n}\n"

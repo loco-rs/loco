@@ -55,7 +55,7 @@ cargo loco generate migration AddNameAndAgeToUsers name:string age:integer
 cargo loco generate scaffold post title:string! user:references
 ```
 
-Generators find the places to add code to by parsing `src/routes.rs`, `src/app.rs` and `src/migrations/mod.rs`, so those files can have any layout and need no marker comments. When a generator cannot add its code, for example because there is no `fn draw` in `src/routes.rs`, it says what is missing and writes nothing.
+Generators find the places to add code to by parsing `src/routes.rs`, `src/app.rs` and `src/migrations/mod.rs`, so those files can have any layout and need no marker comments. When a generator cannot add its code, for example because there is no `fn draw` in `src/routes.rs`, it says what is missing and writes nothing. When `src/routes.rs` has a `fn draw` for each `#[cfg(..)]`, the routes go into every one of them.
 
 After generating a `model`, `migration` or `scaffold`, apply it with `cargo loco db migrate`. There is nothing else to regenerate: the `#[model]` struct is the definition, and the generator never runs a database command for you. A `references` field also gets a `#[belongs_to]` on the new model and a matching `#[has_many]` injected into the target model.
 
