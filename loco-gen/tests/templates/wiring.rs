@@ -183,6 +183,56 @@ fn every_variant_of_draw_is_wired_and_undone(
     assert_eq!(tree(&app.root), before);
 }
 
+/// The same for the hooks, the list of migrations and a model that a reference adds to.
+#[test]
+fn every_variant_of_the_other_places_is_wired_and_undone() {
+    const NOT: &str = "#[cfg(not(feature = \"admin\"))]\n";
+    const ADMIN: &str = "#[cfg(feature = \"admin\")]\n";
+    let post = "#[model]\npub struct Post {\n    pub id: Id<Self>,\n}\n";
+    let twice = |source: &str| format!("{NOT}{source}\n{ADMIN}{source}");
+    let app = app(ROUTES, &twice(APP), &twice(MIGRATIONS));
+    fs::create_dir_all(app.root.join("src/models")).unwrap();
+    fs::write(
+        app.root.join("src/lib.rs"),
+        "pub mod app;\npub mod models;\n",
+    )
+    .unwrap();
+    fs::write(app.root.join("src/models/mod.rs"), "pub mod post;\n").unwrap();
+    fs::write(app.root.join("src/models/post.rs"), twice(post)).unwrap();
+    let before = tree(&app.root);
+
+    let comment = Component::Model {
+        name: "comment".to_string(),
+        with_tz: true,
+        fields: vec![("post".to_string(), "references".to_string())],
+    };
+    for (generator, name, component, added) in [
+        ("job", "tidy", job(), vec![("src/app.rs", "TidyJob>()")]),
+        (
+            "model",
+            "comment",
+            comment,
+            vec![
+                ("src/app.rs", "comment::Comment"),
+                ("src/migrations/mod.rs", "create_comments"),
+                ("src/models/post.rs", "has_many"),
+            ],
+        ),
+    ] {
+        let snapshot = loco_gen::destroy::Snapshot::take(&app.root).unwrap();
+        run(&app.root, component).unwrap();
+        snapshot.record(generator, Some(name), |_| {}).unwrap();
+        for (file, code) in added {
+            let wired = fs::read_to_string(app.root.join(file)).unwrap();
+            let (first, second) = wired.split_once(ADMIN).unwrap();
+            assert!(first.contains(code), "{file}:\n{wired}");
+            assert!(second.contains(code), "{file}:\n{wired}");
+        }
+        loco_gen::destroy::destroy(&app.root, generator, Some(name), false).unwrap();
+        assert_eq!(tree(&app.root), before);
+    }
+}
+
 #[rstest]
 #[case::several_lines(
     "impl Hooks for App {\n    fn jobs(\n        jobs: &mut Jobs,\n    ) {\n    }\n}\n"
