@@ -1301,11 +1301,13 @@ async fn migration__test_rename_table_with_prefix_and_suffix() {
 
 #[tokio::test]
 async fn migration__test_add_drop_table_with_prefix_and_suffix() {
-    let mut m = Mig::new().await;
-    check(
-        "L894",
-        &!m.catalog().table_exists("prefix_reminders_suffix").await,
-    );
+    let m = Mig::new().await;
+    // `Reminder.table_exists?`, before and after the affixes are set.
+    let exists = async |db: &loco_orm::Db, table: &str| {
+        let exists = db.schema().table_exists(table).await;
+        exists.unwrap_or_else(|e| panic!("table_exists: {e}"))
+    };
+    check("L894", &!exists(m.db(), "reminders").await);
     let migrations = Migrations::new()
         .table_names(&TableNames::new("prefix_", "_suffix"))
         .add(1, "we_need_reminders", reminders());
@@ -1315,10 +1317,7 @@ async fn migration__test_add_drop_table_with_prefix_and_suffix() {
         .up()
         .await
         .unwrap_or_else(|e| panic!("WeNeedReminders.up: {e}"));
-    check(
-        "L900",
-        &m.catalog().table_exists("prefix_reminders_suffix").await,
-    );
+    check("L900", &exists(m.db(), Reminder::TABLE).await);
     let at = chrono::NaiveDate::from_ymd_opt(2026, 12, 2)
         .unwrap_or_else(|| panic!("date"))
         .and_hms_opt(17, 9, 20)
@@ -2246,20 +2245,18 @@ async fn migration__test_add_and_remove_index() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    let exists = m
-        .catalog()
-        .index_exists("my_schema.values", &["value"])
-        .await;
+    let schema = m.db().schema();
+    let exists = schema.index_exists("my_schema.values", &["value"]).await;
+    let exists = exists.unwrap_or_else(|e| panic!("index_exists: {e}"));
     check("L1232", &exists);
     m.apply(|s| {
         s.remove_index("my_schema.values", "value");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
-    let exists = m
-        .catalog()
-        .index_exists("my_schema.values", &["value"])
-        .await;
+    let schema = m.db().schema();
+    let exists = schema.index_exists("my_schema.values", &["value"]).await;
+    let exists = exists.unwrap_or_else(|e| panic!("index_exists: {e}"));
     check("L1235", &exists);
     // `ensure connection.drop_schema("my_schema")`.
     m.apply(|s| s.drop_schema("my_schema"))

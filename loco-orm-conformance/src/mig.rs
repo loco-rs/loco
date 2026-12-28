@@ -59,6 +59,7 @@ pub struct Mig {
     catalog: Catalog,
     steps: Vec<Step>,
     file: Option<std::path::PathBuf>,
+    url: String,
     // Dropped last: ends the oracle and hands back the test lock. A second database of the
     // same test (`Mig::secondary`) has none: the first one holds it.
     /// Held so the connection pool outlives the migration run.
@@ -128,7 +129,7 @@ impl Mig {
         suffix: &'static str,
         cluster: Cluster,
     ) -> Self {
-        let (db, catalog, file) = match dialect {
+        let (db, catalog, file, url) = match dialect {
             Dialect::Sqlite => {
                 let path = std::env::temp_dir()
                     .join(format!("loco-orm-mig-{}{suffix}.db", std::process::id()));
@@ -142,7 +143,7 @@ impl Mig {
                 let conn = sqlx::SqliteConnection::connect(&url)
                     .await
                     .unwrap_or_else(|e| panic!("mig: catalog connection: {e}"));
-                (db, Catalog::Sqlite(conn), Some(path))
+                (db, Catalog::Sqlite(conn), Some(path), url)
             }
             Dialect::Postgres => {
                 let schema = pg_scratch(cluster, suffix)
@@ -155,7 +156,7 @@ impl Mig {
                 let conn = sqlx::PgConnection::connect(&url)
                     .await
                     .unwrap_or_else(|e| panic!("mig: catalog connection: {e}"));
-                (db, Catalog::Postgres(conn), None)
+                (db, Catalog::Postgres(conn), None, url)
             }
         };
         Self {
@@ -163,10 +164,17 @@ impl Mig {
             catalog,
             steps: Vec::new(),
             file,
+            url,
             _cx: cx,
             dialect,
             cluster,
         }
+    }
+
+    /// The URL of the scratch database, for a task that opens it itself.
+    #[must_use]
+    pub fn url(&self) -> &str {
+        &self.url
     }
 
     /// The dialect of this run.

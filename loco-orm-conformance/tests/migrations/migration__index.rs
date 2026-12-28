@@ -90,11 +90,10 @@ async fn migration__index__test_add_index() {
         s.add_index("testings", "key").unique();
         s.remove_index("testings", "key").unique();
         s.add_index("testings", "key").name("key_idx").unique();
-        s.remove_index("testings", "key").name("key_idx").unique();
+        s.remove_index_named("testings", "key_idx");
         s.add_index("testings", ["last_name", "first_name", "administrator"])
             .name("named_admin");
-        s.remove_index("testings", ["last_name", "first_name", "administrator"])
-            .name("named_admin");
+        s.remove_index_named("testings", "named_admin");
     })
     .await
     .unwrap_or_else(|e| panic!("add/remove_index: {e}"));
@@ -307,15 +306,12 @@ async fn exists_with(m: &Mig, include: &[&str], where_: Option<&str>) -> bool {
     use loco_orm::reflect::Reflect;
     m.db()
         .schema()
-        .indexes("testings")
-        .await
-        .unwrap_or_else(|e| panic!("indexes: {e}"))
-        .iter()
-        .any(|i| {
-            i.columns == ["last_name"]
-                && i.include == include
+        .index_exists_with("testings", &["last_name"], |i| {
+            i.include == include
                 && where_.is_none_or(|w| i.where_clause.as_deref().is_some_and(|c| c.contains(w)))
         })
+        .await
+        .unwrap_or_else(|e| panic!("index_exists_with: {e}"))
 }
 
 #[tokio::test]
@@ -389,6 +385,16 @@ async fn migration__index__test_add_index_with_included_column_and_where_clause(
     check("L321", &exists);
 }
 
+/// `connection.index_exists?("testings", "last_name", nulls_not_distinct: true)`.
+async fn not_distinct(m: &Mig) -> bool {
+    use loco_orm::reflect::Reflect;
+    m.db()
+        .schema()
+        .index_exists_with("testings", &["last_name"], |i| i.nulls_not_distinct)
+        .await
+        .unwrap_or_else(|e| panic!("index_exists_with: {e}"))
+}
+
 #[tokio::test]
 async fn migration__index__test_add_index_with_nulls_not_distinct_assert_exists_with_same_values() {
     if rails_skipped() {
@@ -400,7 +406,7 @@ async fn migration__index__test_add_index_with_nulls_not_distinct_assert_exists_
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    let same = catx::nulls_not_distinct(&mut m, "testings", "last_name").await == Some(true);
+    let same = not_distinct(&m).await;
     check("L328", &same);
 }
 
@@ -416,7 +422,7 @@ async fn migration__index__test_add_index_with_nulls_not_distinct_assert_exists_
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    let same = catx::nulls_not_distinct(&mut m, "testings", "last_name").await == Some(true);
+    let same = not_distinct(&m).await;
     check("L335", &same);
 }
 

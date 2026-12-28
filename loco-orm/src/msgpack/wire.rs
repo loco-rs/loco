@@ -683,10 +683,15 @@ fn yaml_cell(v: &serde_yaml::Value) -> Cell {
 
 fn yaml_scalar(text: &str) -> String {
     let shown = |c: char| c.is_ascii_alphanumeric() || matches!(c, ' ' | '.' | '_' | '@' | '-');
-    // Plain when it reads as this very text, and not as a number, a boolean or null.
+    // Plain when it reads as this very text, and not as a number, a boolean or null. Ruby reads YAML 1.1, where `Yes`,
+    // `1_000` and `2014-01-01` are not texts either.
     if text.chars().all(shown)
+        && text.starts_with(|c: char| c.is_ascii_alphabetic())
         && matches!(serde_yaml::from_str(text), Ok(serde_yaml::Value::String(read)) if read == text)
-        && !matches!(text, "yes" | "no" | "on" | "off")
+        && !matches!(
+            text.to_ascii_lowercase().as_str(),
+            "yes" | "no" | "on" | "off" | "y" | "n"
+        )
     {
         return text.to_owned();
     }

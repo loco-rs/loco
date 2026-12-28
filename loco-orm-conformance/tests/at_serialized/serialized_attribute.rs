@@ -1023,7 +1023,8 @@ async fn serialized_attribute__test_mutation_detection_does_not_double_serialize
         .await
         .unwrap();
     let topic = Tracked::new(topic);
-    let _ = &topic.foo;
+    let read = topic.foo.as_ref().map(|foo| foo.0.as_str());
+    expect_eq("the attribute is read", &read, &Some("bar"));
     check("L564", &!topic.changed());
 }
 
@@ -1223,11 +1224,13 @@ async fn serialized_attribute__test_serialize_does_not_eagerly_load_columns() {
     cx.db().clear_schema_cache();
     // `Topic.serialize(:content)` is the type of a field, declared when the program is compiled. What runs
     // here is the first use of the declaration: the columns with their types, and a value given to the attribute.
-    let ((), sql) = capture(async {
+    let (known, sql) = capture(async {
         std::hint::black_box(<MyTopic as loco_orm::Model>::COLUMNS);
         let _ = MyTopic::new().set(MyTopic::content, Json(mine()));
+        MyTopic::has_attribute("content") && !MyTopic::has_attribute("object")
     })
     .await;
+    expect_eq("the model knows its columns", &known, &true);
     check("L37", &sql.statements.len());
 }
 

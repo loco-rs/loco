@@ -340,12 +340,12 @@ async fn collection_cache_key__test_cache_key_for_loaded_relation() {
     let loaded = tx_err("load", developers.clone().load_keyed().on(&tx).await);
     let key = loaded.cache_key();
     check_match("L64", &key, KEY);
-    let (digest, _, stamp) = key_parts(&key);
+    let (digest, size, stamp) = key_parts(&key);
     check("L68", &digest);
-    check(
-        "L69",
-        &tx_err("count", developers.clone().count().on(&tx).await).to_string(),
-    );
+    let count = tx_err("count", developers.clone().count().on(&tx).await);
+    // `assert_equal developers.count.to_s, $2`.
+    check("L69", &size);
+    check("L69#0", &count.to_string());
     let first = loaded
         .rows()
         .first()
@@ -589,9 +589,7 @@ async fn collection_cache_key__test_destroy_all_will_update_cache_key() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     let before = tx_err("cache_key", david().cache_key().on(&tx).await);
-    for developer in tx_err("all", david().all().on(&tx).await) {
-        tx_err("delete", developer.destroy().on(&tx).await);
-    }
+    tx_err("destroy_all", david().destroy_all().on(&tx).await);
     let after = tx_err("cache_key", david().cache_key().on(&tx).await);
     check_instants(
         "L173",

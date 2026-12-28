@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use loco_orm::fixtures::Fixtures;
+use loco_orm_conformance::ar::assoc::xo::{Pirate, TreasureRow};
 use loco_orm_conformance::oracle::{self, check_held, check_holds};
 use loco_orm_conformance::prelude::*;
 
@@ -64,57 +65,95 @@ async fn fixtures__test_fixtures_are_set_up_with_database_env_variable() {
 
 // ---- sprint batch A: STI fixtures, default scope (D3308) ------------------------------------------------------
 
-/// The class Rails instantiates for a `parrots` row: its `parrot_sti_class`.
-fn sti_class(parrot: &loco_orm_conformance::ar::assoc::xo::LiveParrot) -> serde_json::Value {
-    serde_json::json!({ "__class": parrot.parrot_sti_class.as_deref().unwrap_or("Parrot") })
+/// The classes of `parrots` (`Parrot`, `inheritance_column = :parrot_sti_class`).
+#[db_enum]
+pub enum ParrotClass {
+    #[stored("Parrot")]
+    Parrot,
+    #[stored("LiveParrot")]
+    Live,
+    #[stored("DeadParrot")]
+    Dead,
+}
+
+#[model(table_name = "parrots", sti(column = parrot_sti_class))]
+pub struct StiParrot {
+    pub id: Id<StiParrot>,
+    pub parrot_sti_class: Option<ParrotClass>,
+}
+
+/// `LiveParrot < Parrot`.
+#[model(
+    table_name = "parrots",
+    sti(column = parrot_sti_class, kinds = [ParrotClass::Live], within = [StiParrot])
+)]
+#[has_and_belongs_to_many(treasures: TreasureRow, join_table = "parrots_treasures", foreign_key = "parrot_id", association_foreign_key = "treasure_id")]
+pub struct StiLiveParrot {
+    pub id: Id<StiLiveParrot>,
+    pub name: Option<String>,
+    pub parrot_sti_class: Option<ParrotClass>,
+}
+
+/// `DeadParrot < Parrot`: `belongs_to :killer, class_name: "Pirate"`.
+#[model(
+    table_name = "parrots",
+    sti(column = parrot_sti_class, kinds = [ParrotClass::Dead], within = [StiParrot])
+)]
+#[belongs_to(killer: Pirate, foreign_key = killer_id)]
+#[has_and_belongs_to_many(treasures: TreasureRow, join_table = "parrots_treasures", foreign_key = "parrot_id", association_foreign_key = "treasure_id")]
+pub struct StiDeadParrot {
+    pub id: Id<StiDeadParrot>,
+    pub name: Option<String>,
+    pub parrot_sti_class: Option<ParrotClass>,
+    pub killer_id: Option<Id<Pirate>>,
+}
+
+/// `assert_kind_of`: the class the record was read as, which its row has.
+fn kind(class: Option<ParrotClass>) -> serde_json::Value {
+    let name = match class {
+        Some(ParrotClass::Live) => "LiveParrot",
+        Some(ParrotClass::Dead) => "DeadParrot",
+        Some(ParrotClass::Parrot) | None => "Parrot",
+    };
+    serde_json::json!({ "__class": name })
+}
+
+/// `parrot.killer`.
+async fn killer(tx: &Transaction<'_>, parrot: &StiDeadParrot) -> Pirate {
+    let killer = parrot.related(StiDeadParrot::killer).first();
+    killer.on(tx).await.unwrap().unwrap()
 }
 
 #[tokio::test]
 async fn fixtures__test_supports_sti() {
-    use loco_orm_conformance::ar::assoc::xo::{LiveParrot, Pirate};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let fx = super::xo_foxy::foxy();
     fx.load().on(&tx).await.unwrap();
-    let polly: LiveParrot = fx.get("polly").on(&tx).await.unwrap();
-    check("L1477", &sti_class(&polly));
-    let killer: Pirate = polly
-        .related(LiveParrot::killer)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L1478", &killer);
+    let polly: StiDeadParrot = fx.get("polly").on(&tx).await.unwrap();
+    check("L1477", &kind(polly.parrot_sti_class));
+    check("L1478", &killer(&tx, &polly).await);
 }
 
 #[tokio::test]
 async fn fixtures__test_supports_sti_with_respective_files() {
-    use loco_orm_conformance::ar::assoc::xo::{LiveParrot, Pirate};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `fixtures :live_parrots, :dead_parrots, :pirates`: each file is the set of its own class.
     let fx = super::xo_foxy::foxy()
-        .table_file::<LiveParrot>(super::xo_foxy::file("live_parrots.yml"))
+        .table_file::<StiLiveParrot>(super::xo_foxy::file("live_parrots.yml"))
         .unwrap()
-        .habtm(LiveParrot::treasures)
-        .table_file::<LiveParrot>(super::xo_foxy::file("dead_parrots.yml"))
+        .habtm(StiLiveParrot::treasures)
+        .table_file::<StiDeadParrot>(super::xo_foxy::file("dead_parrots.yml"))
         .unwrap()
-        .refer(LiveParrot::killer)
-        .habtm(LiveParrot::treasures);
+        .refer(StiDeadParrot::killer)
+        .habtm(StiDeadParrot::treasures);
     fx.load().on(&tx).await.unwrap();
-    let dusty: LiveParrot = fx.get("dusty").on(&tx).await.unwrap();
-    let deadbird: LiveParrot = fx.get("deadbird").on(&tx).await.unwrap();
-    check("L1482", &sti_class(&dusty));
-    check("L1483", &sti_class(&deadbird));
-    let killer: Pirate = deadbird
-        .related(LiveParrot::killer)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L1484", &killer);
+    let dusty: StiLiveParrot = fx.get("dusty").on(&tx).await.unwrap();
+    let deadbird: StiDeadParrot = fx.get("deadbird").on(&tx).await.unwrap();
+    check("L1482", &kind(dusty.parrot_sti_class));
+    check("L1483", &kind(deadbird.parrot_sti_class));
+    check("L1484", &killer(&tx, &deadbird).await);
 }
 
 #[tokio::test]

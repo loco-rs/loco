@@ -7,8 +7,8 @@
 //! `SchemaDumper.dump` is the real dump of one small table. The schema file is migration
 //! source, so Rails' `schema.rb` is `schema.rs`.
 use loco_orm::migrate::{
-    AdapterTask, DatabaseTasks, DbConfig, DumpOptions, InternalMetadata, MigrateOptions,
-    Migrations, SchemaFile, SchemaFormat, SchemaMigration, TaskFuture,
+    AdapterTask, DatabaseTasks, DbConfig, DumpOptions, EnvConfigs, InternalMetadata,
+    MigrateOptions, Migrations, SchemaFile, SchemaFormat, SchemaMigration, TaskFuture,
 };
 use loco_orm::{ConnectOptions, Db, Error};
 use loco_orm_conformance::mig::{Mig, Step};
@@ -713,13 +713,18 @@ async fn tasks__database_tasks__test_with_multiple_databases() {
     check("L199", &current);
     let tasks = DatabaseTasks::new(tmp("multiple_databases"));
     check("L207", &tasks.protected_environment_names().to_vec());
-    // Not protected: no error from either database (nothing is recorded: `assert not raises`).
-    for m in [&primary, &secondary] {
-        tasks
-            .check_protected_environments(m.db(), "default_env")
-            .await
-            .unwrap_or_else(|e| panic!("check_protected_environments: {e}"));
-    }
+    let configs = EnvConfigs::new().env(
+        "default_env",
+        vec![
+            DbConfig::named("primary", primary.url()),
+            DbConfig::named("secondary", secondary.url()),
+        ],
+    );
+    // Not protected: no error (nothing is recorded: `assert not raises`).
+    tasks
+        .check_protected_databases(&configs, "default_env")
+        .await
+        .unwrap_or_else(|e| panic!("check_protected_databases: {e}"));
     // `schema_migration.create_version("1")` on the secondary, then the environment is protected.
     secondary
         .apply(|s| {
@@ -730,16 +735,11 @@ async fn tasks__database_tasks__test_with_multiple_databases() {
         .await
         .unwrap_or_else(|e| panic!("apply: {e}"));
     let tasks = tasks.protected_environments(&["default_env"]);
-    // The primary has no migrations, so the secondary refuses. Rails asks about an environment and looks at
-    // each of its databases, as `drop_current_checked` does; here each is asked by itself.
-    tasks
-        .check_protected_environments(primary.db(), "default_env")
-        .await
-        .unwrap_or_else(|e| panic!("check_protected_environments: {e}"));
+    // The primary has no migrations, so it is the secondary that refuses.
     check_err(
         "L219",
         &tasks
-            .check_protected_environments(secondary.db(), "default_env")
+            .check_protected_databases(&configs, "default_env")
             .await,
     );
 }

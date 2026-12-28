@@ -1932,6 +1932,17 @@ impl SchemaReader<'_> {
         Ok(self.column(table, name).await?.is_some())
     }
 
+    /// Rails' `column_exists?(table, column, :string, limit: 100, null: false)`: the column is there and
+    /// `with` says yes to it.
+    pub async fn column_exists_with(
+        &self,
+        table: &str,
+        name: &str,
+        with: impl Fn(&DbColumn) -> bool + Send,
+    ) -> Result<bool> {
+        Ok(self.column(table, name).await?.is_some_and(|c| with(&c)))
+    }
+
     /// The primary key's columns in key order; empty for a table or view without one.
     #[boxed]
     pub async fn primary_key(&self, table: &str) -> Result<Vec<String>> {
@@ -2056,6 +2067,21 @@ impl SchemaReader<'_> {
             .is_empty())
     }
 
+    /// Rails' `index_exists?(table, columns, unique: true, ..)`: an index on exactly these columns that
+    /// `with` says yes to. With no `columns`, any index of the table (Rails `index_exists?(table, name: ..)`).
+    pub async fn index_exists_with(
+        &self,
+        table: &str,
+        columns: &[&str],
+        with: impl Fn(&DbIndex) -> bool + Send,
+    ) -> Result<bool> {
+        Ok(self
+            .indexes(table)
+            .await?
+            .iter()
+            .any(|i| (columns.is_empty() || i.columns == columns) && with(i)))
+    }
+
     /// Rails' `index_name_exists?`.
     #[boxed]
     pub async fn index_name_exists(&self, table: &str, name: &str) -> Result<bool> {
@@ -2116,6 +2142,16 @@ impl SchemaReader<'_> {
             .await?
             .iter()
             .any(|k| k.name.as_deref() == Some(name)))
+    }
+
+    /// Rails' `foreign_key_exists?(from, to_table: .., column: .., primary_key: ..)`: a key of `table` that
+    /// `with` says yes to.
+    pub async fn foreign_key_exists_with(
+        &self,
+        table: &str,
+        with: impl Fn(&DbForeignKey) -> bool + Send,
+    ) -> Result<bool> {
+        Ok(self.foreign_keys(table).await?.iter().any(with))
     }
 
     // ---- typed forms: the table is a model, the column a typed column constant ----------
@@ -2212,6 +2248,16 @@ impl SchemaReader<'_> {
             .await?
             .iter()
             .any(|c| c.name.as_deref() == Some(name)))
+    }
+
+    /// Rails' `check_constraint_exists?(table, name: .., validate: true)`: a check of `table` that `with`
+    /// says yes to.
+    pub async fn check_constraint_exists_with(
+        &self,
+        table: &str,
+        with: impl Fn(&DbCheck) -> bool + Send,
+    ) -> Result<bool> {
+        Ok(self.check_constraints(table).await?.iter().any(with))
     }
 
     /// Rails' `unique_constraints(table)` (PostgreSQL).

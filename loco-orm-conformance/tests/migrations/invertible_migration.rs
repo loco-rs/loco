@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_orm::reflect::Reflect;
+use loco_orm::NewRow;
 use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::mig_rec::Rec;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -173,15 +174,11 @@ struct NamedHorse {
     name: Option<String>,
 }
 
-/// `Horse.new.name`: a record that sets nothing gets the column default, which loco-orm reads
-/// from the stored row.
+/// `Horse.new.name`: the column default.
 async fn new_horse_name(m: &Mig) -> Option<String> {
-    NamedHorse::new()
-        .create()
-        .on(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("Horse: {e}"))
-        .name
+    let horse = NamedHorse::new().unsaved(m.db()).await;
+    let horse = horse.unwrap_or_else(|e| panic!("Horse.new: {e}"));
+    horse.get(NamedHorse::name)
 }
 
 #[tokio::test]

@@ -168,15 +168,17 @@ async fn fixtures__test_erb_in_fixtures() {
     if oracle::rails_skipped() {
         return;
     }
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `developers.yml` names the `shared_computers` of a developer, which this model has.
+    use loco_orm_conformance::ar::assoc::xo::Developer;
     let fx = Fixtures::new()
         .table_file::<Developer>(file("developers.yml"))
-        .unwrap();
-    check(
-        "L519",
-        &fx.raw_value::<Developer>("dev_5", "name")
-            .and_then(|v| v.as_str().map(str::to_owned)),
-    );
+        .unwrap()
+        .habtm(Developer::shared_computers);
+    fx.load().on(&tx).await.unwrap();
+    let dev: Developer = fx.get("dev_5").on(&tx).await.unwrap();
+    check("L519", &dev.name);
 }
 
 // A row that was `na(R14)` (unit XN, D3304): `fixture_class_names["unregistered_identifier"]` is nil.

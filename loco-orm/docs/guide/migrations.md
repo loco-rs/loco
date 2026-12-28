@@ -333,7 +333,8 @@ tell them apart. `remove_unique_constraint` compares the columns, the name and `
 is found by its name alone, and so is an exclusion constraint that is given one. A table the
 migrations did not make, or that `execute()` changed, is read from the database first.
 
-With a name alone: `s.remove_foreign_key_named(table, name)`, `s.remove_index_named(table, name)` and, for a constraint of
+With a column alone: `s.remove_foreign_key_on(table, "owner_id")` (Rails `remove_foreign_key :books, column: :owner_id`). With a name
+alone: `s.remove_foreign_key_named(table, name)`, `s.remove_index_named(table, name)` and, for a constraint of
 any kind, `s.remove_constraint(table, name)`. They have no inverse, as in Rails.
 
 ```rust
@@ -365,7 +366,7 @@ s.change_table("books", |t| {
 `s.change_table("books", |t| …)` gives the same `TableBuilder`, plus `t.remove(name)`,
 `t.rename(from, to)`, `t.remove_index(columns)`, `t.remove_check_constraint(name, sql)`,
 `t.remove_foreign_key(ref_table).column(columns).primary_key(ref_columns)`,
-`t.remove_foreign_key(ref_table)`, `t.remove_foreign_key_named(name)`, `t.remove_index_named(name)`, `t.remove_columns(columns)`,
+`t.remove_foreign_key(ref_table)`, `t.remove_foreign_key_on(columns)`, `t.remove_foreign_key_named(name)`, `t.remove_index_named(name)`, `t.remove_columns(columns)`,
 `t.remove_columns_with(columns, |c| ..)` (reversible), `t.remove_morph(name)`, `t.remove_reference(name,
 table)` (Rails `t.remove_references` / `t.remove_belongs_to`: the foreign key with `.foreign_key(true)`, and the column with every index on it),
 `t.remove_timestamps()` (`updated_at`, then `created_at`; give the options they were added
@@ -411,9 +412,10 @@ one definition and is reversible), `s.rename_column`,
 `s.drop_table` and `s.drop_table_with` (which takes the table's definition).
 
 **Asking the live schema.** `t.column_exists("c")`, `t.index_exists(["a", "b"])`,
+`t.unique_index_exists(["a", "b"])`,
 `t.foreign_key_exists("owners")` / `t.foreign_key_name_exists("by_owner")` / `t.foreign_key_exists_on("owner_id")` and
 `t.check_constraint_exists("price_ok")` (and
-`s.column_exists(table, c)` / `s.index_exists(table, cols)` outside a block) answer from the
+`s.column_exists(table, c)` / `s.index_exists(table, cols)` / `s.unique_index_exists(table, cols)` outside a block) answer from the
 database being migrated, so a migration can be re-run safely. Inside a block they also
 see the block's own earlier `column`, `remove`, `rename`, `index`, `remove_index`, `timestamps`, `references`, `morph`, `foreign_key` and `check` (and their removals);
 Every probe also sees what the migration did earlier (tables made, dropped or renamed;
@@ -1352,6 +1354,9 @@ assert!(matches!(dumped, Err(Error::Configuration(_))));
 ```
 
 `create_all_with` and `drop_all_with` are `create_all` and `drop_all` with the registered tasks.
+`charset_current(&configs, "production", None)` and `collation_current(..)` ask one database of an environment (its first, or
+the one named). The built-in tasks have all of them: `structure_dump` and `structure_load` are `structure::dump` and
+`structure::load_with` on the configuration's URL.
 
 `migrate` clears the schema cache when it is done.
 

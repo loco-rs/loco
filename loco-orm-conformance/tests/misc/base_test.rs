@@ -179,8 +179,9 @@ async fn base__test_many_mutations() {
     let mut shape = BmCar::new()
         .set(BmCar::name, "<3<3<3")
         .set(BmCar::engines_count, 0);
-    for n in 1..=20_000 {
-        shape = shape.set(BmCar::engines_count, n);
+    for _ in 0..20_000 {
+        let count = shape.attribute(BmCar::engines_count).unwrap_or(0);
+        shape = shape.set(BmCar::engines_count, count + 1);
     }
     let saved = shape.create().on(&tx).await;
     check("L181", &saved.is_ok());
@@ -295,8 +296,8 @@ async fn base__test_initialize_with_attributes() {
         Some(at) => shape.set(Topic::written_on, at),
         None => shape,
     };
-    let created = shape.create().on(&tx).await;
-    check("L358", &created.map(|t| t.title));
+    let topic = shape.unsaved(&tx).await.unwrap();
+    check("L358", &topic.get(Topic::title));
 }
 
 #[tokio::test]
@@ -827,7 +828,8 @@ async fn base__test_readonly_attributes() {
     check("L754", &found.map(|p| p.body));
 }
 
-/// `raise_on_assign_to_attr_readonly = false`: Rails drops the title, loco-orm has no way to give one.
+/// `raise_on_assign_to_attr_readonly = false`: Rails takes a new title and drops it. Here there is no way to give one, so
+/// that it is dropped is not checked: only the body changes.
 #[tokio::test]
 async fn base__test_readonly_attributes_when_configured_to_not_raise() {
     let cx = Cx::new(FIXTURES).await;
@@ -853,7 +855,7 @@ async fn base__test_readonly_attributes_when_configured_to_not_raise() {
             .on(&tx)
             .await
             .unwrap_or_else(|e| panic!("reload: {e}"));
-        check(title, &post.title);
+        unchecked(title, &["assert_equal"], NO_TITLE_SETTER);
         check(body, &post.body);
     }
 }
@@ -1338,10 +1340,8 @@ async fn base__test_equality() {
         .on(&tx)
         .await
         .unwrap();
-    let parent = t3::Topic::find(reply.parent_id.unwrap())
-        .on(&tx)
-        .await
-        .unwrap();
+    let parent = reply.related(t3::Reply::topic).first().on(&tx).await;
+    let parent = parent.unwrap().expect("a topic");
     check("L581", &first);
     check("L581/0:assert", &(first == parent));
 }

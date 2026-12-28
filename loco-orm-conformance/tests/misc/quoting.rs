@@ -55,15 +55,10 @@ fn stamp_text(db: &loco_orm::Db, literal: &str, micros: bool) -> String {
     }
 }
 
-/// `quoted_time(value)`: the literal of a time of day without its quotes and its `2000-01-01 `.
-fn quoted_time(db: &loco_orm::Db, time: chrono::NaiveTime) -> String {
-    let literal =
-        loco_orm::raw::quoting::quote(&loco_orm::types::Bind::Time(time), db.dialect()).unwrap();
-    literal
-        .strip_prefix("'2000-01-01 ")
-        .and_then(|text| text.strip_suffix('\''))
-        .unwrap_or(&literal)
-        .to_owned()
+/// A recorded time of day as an instant of today.
+fn today_at(time: &str) -> loco_orm::Timestamp {
+    let time = chrono::NaiveTime::parse_from_str(time, "%H:%M:%S").unwrap_or_default();
+    chrono::Utc::now().date_naive().and_time(time).and_utc()
 }
 
 /// A literal without its two quotes, nothing cut.
@@ -142,72 +137,80 @@ async fn quoting__test_quoted_timestamp_utc() {
 
 #[tokio::test]
 async fn quoting__test_quoted_time_utc() {
-    let cx = Cx::new(&[]).await;
-    let db = cx.db();
+    let _cx = Cx::new(&[]).await;
     check_quoted_instant("L80", |rec| {
-        let t = chrono::NaiveTime::parse_from_str(rec, "%H:%M:%S").unwrap_or_default();
-        quoted_time(db, t)
+        loco_orm::raw::quoting::quoted_time(&today_at(rec), loco_orm::exec::DefaultTimezone::Utc)
     });
 }
 
 #[tokio::test]
 async fn quoting__test_quoted_time_dst_utc() {
-    // `Time.new(2000, 7, 1, 0, 0, 0, "+04:30")`: a `time` value is the time of day of the instant in UTC, whatever
-    // the zone of the process.
-    let cx = Cx::in_zone(&[], "America/New_York").await;
+    // `Time.new(2000, 7, 1, 0, 0, 0, "+04:30")`: the time of day of the instant in UTC, whatever the zone of the process.
+    let _cx = Cx::in_zone(&[], "America/New_York").await;
     let offset = chrono::FixedOffset::east_opt(4 * 3600 + 1800).unwrap_or_else(|| panic!("offset"));
     let t = chrono::TimeZone::with_ymd_and_hms(&offset, 2000, 7, 1, 0, 0, 0)
         .single()
-        .unwrap_or_else(|| panic!("time"))
-        .with_timezone(&chrono::Utc);
-    check("L103", &quoted_time(cx.db(), t.time()));
+        .unwrap_or_else(|| panic!("time"));
+    check(
+        "L103",
+        &loco_orm::raw::quoting::quoted_time(&t, loco_orm::exec::DefaultTimezone::Utc),
+    );
 }
 
 #[tokio::test]
 async fn quoting__test_quoted_datetime_utc() {
     let cx = Cx::new(&[]).await;
     let db = cx.db();
+    // An instant given with another offset is written in UTC.
+    let kabul = chrono::FixedOffset::east_opt(4 * 3600 + 1800).unwrap_or_else(|| panic!("offset"));
     check_quoted_instant("L124", |rec| {
-        let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S").unwrap_or_default();
-        bare(&quoted(db, t))
+        let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S")
+            .unwrap_or_default()
+            .and_utc()
+            .with_timezone(&kabul);
+        stamp_text(db, &quoted(db, t.to_utc()), false)
     });
 }
 
 #[tokio::test]
 async fn quoting__test_quoted_datetime_local() {
-    // `DateTime` has no `getlocal`: under the local setting the value is written as it is, in a zone that would move it.
-    let cx = Cx::in_zone(&[], "America/New_York").await;
+    // The recorder's process zone is UTC, where the local wall time of an instant is the instant's own.
+    let cx = Cx::in_zone(&[], "UTC").await;
     let db = cx.db();
     check_quoted_instant("L133", |rec| {
-        let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S").unwrap_or_default();
-        bare(
-            &loco_orm::raw::quoting::quote_with_timezone(
-                &loco_orm::types::Bind::NaiveDateTime(t),
-                db.dialect(),
-                loco_orm::exec::DefaultTimezone::Local,
-            )
-            .unwrap(),
-        )
+        let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S")
+            .unwrap_or_default()
+            .and_utc();
+        bare(&quoted_local(db, t))
     });
 }
 
 #[tokio::test]
 async fn quoting__test_type_cast_date() {
+    use loco_orm::types::Bind;
     let cx = Cx::new(&[]).await;
-    // `type_cast(date)` is `quoted_date(date)`: today's date, as the trace holds the recording day.
+    // Rails casts a date to its text. Here the driver takes the date itself, so what is checked is that `type_cast`
+    // leaves the value whose text is Rails' (today's, as the trace holds the recording day).
+    let dialect = cx.db().dialect();
     let today = cx.db().now().date_naive();
-    check_today("L221", &bare(&quoted(cx.db(), today)), today);
+    let cast = loco_orm::raw::quoting::type_cast(Bind::Date(today), dialect);
+    let text = loco_orm::raw::quoting::quote(&cast, dialect).unwrap_or_else(|e| panic!("{e}"));
+    check_today("L221", &bare(&text), today);
 }
 
 #[tokio::test]
 async fn quoting__test_type_cast_time() {
+    use loco_orm::types::Bind;
     let cx = Cx::new(&[]).await;
     let db = cx.db();
+    // As the date above: the driver takes the instant, and its text is Rails'.
     check_quoted_instant("L231", |rec| {
         let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S%.f")
             .unwrap_or_default()
             .and_utc();
-        stamp_text(db, &quoted(db, t), true)
+        let cast = loco_orm::raw::quoting::type_cast(Bind::Timestamp(t), db.dialect());
+        let text = loco_orm::raw::quoting::quote(&cast, db.dialect());
+        stamp_text(db, &text.unwrap_or_else(|e| panic!("{e}")), true)
     });
 }
 
@@ -1007,6 +1010,8 @@ async fn modules__test_module_table_name_prefix() {
 #[tokio::test]
 async fn modules__test_module_table_name_prefix_with_global_prefix() {
     let _cx = Cx::new(&[]).await;
+    // A table name is fixed when the model is compiled and there is no `prefix` for every model at once: "global" is
+    // written on one model, so that a module's own prefix wins over a global one is not checked.
     check("L108", &<sr::Company as Model>::TABLE);
     check("L109", &<sr::prefixed::Company as Model>::TABLE);
     check("L110", &<sr::prefixed::nested::Company as Model>::TABLE);
@@ -1024,6 +1029,8 @@ async fn modules__test_module_table_name_suffix() {
 #[tokio::test]
 async fn modules__test_module_table_name_suffix_with_global_suffix() {
     let _cx = Cx::new(&[]).await;
+    // A table name is fixed when the model is compiled and there is no `suffix` for every model at once: "global" is
+    // written on one model, so that a module's own suffix wins over a global one is not checked.
     check("L136", &<sr::global_suffix::Company as Model>::TABLE);
     check("L137", &<sr::suffixed::Company as Model>::TABLE);
     check("L138", &<sr::suffixed::nested::Company as Model>::TABLE);
@@ -1117,13 +1124,10 @@ async fn quoting__test_quoted_timestamp_local() {
 
 #[tokio::test]
 async fn quoting__test_quoted_time_local() {
-    let cx = Cx::in_zone(&[], "UTC").await;
-    let db = cx.db();
-    // `quoted_time(t)`: the time of day of the local wall time.
+    // The recorder's process zone is UTC.
+    let _cx = Cx::in_zone(&[], "UTC").await;
     check_quoted_instant("L91", |rec| {
-        let t = chrono::NaiveTime::parse_from_str(rec, "%H:%M:%S").unwrap_or_default();
-        let instant = chrono::Utc::now().date_naive().and_time(t).and_utc();
-        quoted_time(db, instant.with_timezone(&chrono::Local).time())
+        loco_orm::raw::quoting::quoted_time(&today_at(rec), loco_orm::exec::DefaultTimezone::Local)
     });
 }
 

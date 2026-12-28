@@ -273,7 +273,7 @@ pub(super) fn find_foreign_key(keys: &[ForeignKeyDef], wanted: &ForeignKeyDef) -
 /// key there with other options is an error, as in Rails.
 pub(super) fn foreign_key_is_there(keys: &[ForeignKeyDef], wanted: &ForeignKeyDef) -> bool {
     keys.iter().any(|k| {
-        same_table(&k.ref_table, &wanted.ref_table)
+        (wanted.ref_table.is_empty() || same_table(&k.ref_table, &wanted.ref_table))
             && (wanted.any_column || k.columns == wanted.columns)
     })
 }
@@ -281,16 +281,19 @@ pub(super) fn foreign_key_is_there(keys: &[ForeignKeyDef], wanted: &ForeignKeyDe
 /// Rails' `ArgumentError` for a key the table does not have.
 pub(super) fn no_foreign_key(wanted: &ForeignKeyDef) -> String {
     let mut message = format!("Table '{}' has no foreign key for ", wanted.table);
-    message.push_str(if wanted.ref_table.is_empty() {
-        &wanted.name
+    let by_columns = wanted.ref_table.is_empty() && !wanted.given.name;
+    if by_columns {
+        let _ = write!(message, "column: {}", wanted.columns.join(", "));
+    } else if wanted.ref_table.is_empty() {
+        message.push_str(&wanted.name);
     } else {
-        &wanted.ref_table
-    });
+        message.push_str(&wanted.ref_table);
+    }
     if wanted.given.table_alone {
         message.push_str(", or has several: name the column with `.column(..)`");
     }
     let mut given = Vec::new();
-    if !wanted.columns.is_empty() && !wanted.any_column {
+    if !wanted.columns.is_empty() && !wanted.any_column && !by_columns {
         given.push(wanted.columns.join(", "));
     }
     if wanted.given.name && !wanted.ref_table.is_empty() {

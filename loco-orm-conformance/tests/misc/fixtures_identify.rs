@@ -60,7 +60,14 @@ async fn fixtures__test_composite_identify_returns_hash_with_key_names() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    check("L1847", &CpkOrder::KEY_COLUMNS.to_vec());
+    // `composite_identify` answers the values in key order; the names are the model's.
+    let key = CpkOrder::KEY_COLUMNS;
+    let id = loco_orm::fixtures::composite_identify("order", key.len());
+    let id: Vec<_> = key.iter().copied().zip(id).collect();
+    check(
+        "L1847",
+        &id.iter().map(|(name, _)| *name).collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]

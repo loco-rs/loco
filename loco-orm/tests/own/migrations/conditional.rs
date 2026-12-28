@@ -4,6 +4,7 @@ use std::cell::RefCell;
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::reflect::Reflect;
+use loco_orm::migrate::TableNames;
 use loco_orm::Db;
 
 use super::common::{dbs, pg, sqlite, F};
@@ -455,4 +456,113 @@ async fn a_key_removed_by_its_name_is_gone() {
     .await
     .ok();
     assert_eq!(THERE.take(), [false, true, true, false, true, false]);
+}
+
+/// Rails' `index_exists?` and `foreign_key_exists?` with options: inside a migration and of the live schema.
+#[tokio::test]
+async fn an_index_or_a_key_is_asked_for_with_options() {
+    SEEN.take();
+    for db in &dbs("with_options").await {
+        up(db, 1, library).await.unwrap();
+        up(db, 2, |s: &mut Schema| {
+            s.change_table("books", |t| {
+                let before = !t.unique_index_exists("title");
+                t.remove_index("title");
+                t.index("title").unique();
+                let after = t.unique_index_exists("title");
+                SEEN.with_borrow_mut(|seen| *seen = vec![("before", before), ("after", after)]);
+            });
+            let outside = s.unique_index_exists("books", "title")
+                && !s.unique_index_exists("books", ["title", "author_id"]);
+            SEEN.with_borrow_mut(|seen| seen.push(("outside", outside)));
+        })
+        .await
+        .unwrap();
+        assert_eq!(wrong(), [""; 0]);
+
+        let schema = db.schema();
+        let index = |columns: &'static [&'static str], unique| {
+            schema.index_exists_with("books", columns, move |i| i.unique == unique)
+        };
+        assert!(index(&["title"], true).await.unwrap());
+        assert!(!index(&["title"], false).await.unwrap());
+        assert!(!index(&["id"], false).await.unwrap());
+        // No columns: any index of the table.
+        assert!(index(&[], false).await.unwrap());
+        let key = |to: &'static str, column: &'static str| {
+            schema.foreign_key_exists_with("books", move |k| {
+                k.to_table == to && k.primary_keys == [column]
+            })
+        };
+        assert!(key("authors", "id").await.unwrap());
+        assert!(!key("authors", "name").await.unwrap());
+        assert!(!key("books", "id").await.unwrap());
+    }
+}
+
+/// `remove_foreign_key table, column: ..`: the key on a column, with no word about the table it points at.
+#[tokio::test]
+async fn a_foreign_key_goes_by_its_column() {
+    for db in dbs("own_mg_key_on").await {
+        up(&db, 1, library).await.unwrap();
+        up(&db, 2, |s| s.validate_foreign_key_on("books", "author_id"))
+            .await
+            .unwrap();
+        let other = up(&db, 3, |s| {
+            s.remove_foreign_key_on("books", "title");
+        })
+        .await;
+        let message = other.unwrap_err().to_string();
+        assert!(
+            message.contains("Table 'books' has no foreign key for column: title"),
+            "{message}"
+        );
+        assert_eq!(books(&db).await.2, 1);
+        let gone = |s: &mut Schema| {
+            s.change_table("books", |t| {
+                t.remove_foreign_key_on("author_id");
+                assert!(!t.foreign_key_exists_on("author_id"));
+            });
+        };
+        up(&db, 3, gone).await.unwrap();
+        assert_eq!(books(&db).await.2, 0);
+        // Rails: "remove_foreign_key is only reversible if given a second table".
+        let back = down(&db, 3, gone).await;
+        assert!(
+            matches!(back, Err(loco_orm::Error::Irreversible { .. })),
+            "{back:?}"
+        );
+        up(&db, 4, |s| {
+            s.remove_foreign_key_on("books", "author_id").if_exists();
+        })
+        .await
+        .unwrap();
+    }
+}
+
+/// A key removed by its name or its column names no other table, so a table prefix has nothing to add to.
+#[tokio::test]
+async fn a_foreign_key_goes_by_name_or_column_under_a_table_prefix() {
+    let run = async |db: &Db, version, change: fn(&mut Schema)| {
+        let one = Migrations::new()
+            .table_names(&TableNames::new("p_", "_s"))
+            .add(version, "change", F(change));
+        Migrator::new(db, one).up().await.unwrap();
+        db.schema().foreign_keys("p_books_s").await.unwrap().len()
+    };
+    for db in dbs("own_mg_key_prefix").await {
+        assert_eq!(run(&db, 1, library).await, 1);
+        let by_column = |s: &mut Schema| {
+            s.remove_foreign_key_on("books", "author_id");
+        };
+        assert_eq!(run(&db, 2, by_column).await, 0);
+        let named = |s: &mut Schema| {
+            s.add_foreign_key("books", "authors").name("by_author");
+        };
+        assert_eq!(run(&db, 3, named).await, 1);
+        let by_name = |s: &mut Schema| {
+            s.remove_foreign_key_named("books", "by_author");
+        };
+        assert_eq!(run(&db, 4, by_name).await, 0);
+    }
 }

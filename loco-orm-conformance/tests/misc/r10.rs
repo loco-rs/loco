@@ -10,6 +10,8 @@ use loco_orm::reflect::Reflect;
 use loco_orm_conformance::ar::assoc::bm_a::{BmDeveloper, NonExistentTable};
 use loco_orm_conformance::prelude::*;
 
+use super::base_attribute_methods::{IgnoringDeveloper, SubDeveloper, SymbolIgnoredDeveloper};
+
 /// `Developer` with `ignored_columns = [:name]` only (`base_test.rb:1885`).
 #[model(table_name = "developers", ignored_columns = ["name"])]
 pub struct R10Developer {
@@ -49,12 +51,14 @@ async fn base__test_ignored_columns_are_not_present_in_columns_hash() {
         .map(|c| c.name)
         .collect();
     check_match("L1798", &table.join("\n"), "^first_name$");
-    // `ignored_columns = %w(first_name)`: the model leaves it out of `columns_hash`,
-    // `column_names` and `attribute_names`.
-    let columns = model_columns::<BmDeveloper>();
-    check_match("L1799", &columns, "^first_name$");
-    check_match("L1800", &columns, "^first_name$");
-    check_match("L1801", &BmDeveloper::ATTRIBUTES.join("\n"), "^first_name$");
+    // `Developer`, `SubDeveloper` and `SymbolIgnoredDeveloper`, each a model that ignores the column.
+    for (line, columns) in [
+        ("L1799", model_columns::<IgnoringDeveloper>()),
+        ("L1800", model_columns::<SubDeveloper>()),
+        ("L1801", model_columns::<SymbolIgnoredDeveloper>()),
+    ] {
+        check_match(line, &columns, "^first_name$");
+    }
 }
 
 #[tokio::test]

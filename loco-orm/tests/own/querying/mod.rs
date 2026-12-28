@@ -32,6 +32,7 @@ mod fixture_folder;
 mod fixture_types;
 mod functions;
 mod held;
+mod in_place;
 mod included;
 mod infinite;
 mod inspected;

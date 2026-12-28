@@ -9,13 +9,27 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
-/// `Developer` (`ignored_columns = %w(first_name last_name)`), and `SubDeveloper < Developer`.
+/// `Developer` (`ignored_columns = %w(first_name last_name)`).
 #[model(table_name = "developers", ignored_columns = ["first_name", "last_name"])]
 pub struct IgnoringDeveloper {
     pub id: Id<IgnoringDeveloper>,
     pub name: Option<String>,
     #[transient]
     pub last_name: Option<String>,
+}
+
+/// `SubDeveloper < Developer`: a model is a struct of its own, so the child says what it ignores again.
+#[model(table_name = "developers", ignored_columns = ["first_name", "last_name"])]
+pub struct SubDeveloper {
+    pub id: Id<SubDeveloper>,
+    pub name: Option<String>,
+}
+
+/// `SymbolIgnoredDeveloper` (`ignored_columns = [:first_name, :last_name]`): a column has one spelling here.
+#[model(table_name = "developers", ignored_columns = ["first_name", "last_name"])]
+pub struct SymbolIgnoredDeveloper {
+    pub id: Id<SymbolIgnoredDeveloper>,
+    pub name: Option<String>,
 }
 
 /// `OnlyColumnsDeveloper`: `only_columns = %w[name salary firm_id mentor_id]`.
@@ -39,13 +53,24 @@ async fn base__test_ignored_columns_have_no_attribute_methods() {
         return;
     }
     let _cx = Cx::new(&["developers"]).await;
-    // `first_name`, `first_name=`, `first_name?` on Developer, SubDeveloper and
-    // SymbolIgnoredDeveloper: the same model for each.
-    for line in 1813..=1821 {
-        check(
-            &format!("L{line}"),
-            &!has::<IgnoringDeveloper>("first_name"),
-        );
+    // `first_name`, `first_name=` and `first_name?` are one question here.
+    for (lines, asked) in [
+        (
+            ["L1813", "L1814", "L1815"],
+            has::<IgnoringDeveloper>("first_name"),
+        ),
+        (
+            ["L1816", "L1817", "L1818"],
+            has::<SubDeveloper>("first_name"),
+        ),
+        (
+            ["L1819", "L1820", "L1821"],
+            has::<SymbolIgnoredDeveloper>("first_name"),
+        ),
+    ] {
+        for line in lines {
+            check(line, &!asked);
+        }
     }
 }
 

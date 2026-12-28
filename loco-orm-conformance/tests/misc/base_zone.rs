@@ -2,7 +2,8 @@
 //! under `default_timezone = :local` (`Cx::in_zone` sets the process zone to New York and opens the
 //! connection with `DefaultTimezone::Local`) and under `:utc` with a `Time.zone` set (D3026).
 //! A `timestamp` default is a wall time; `:local` reads it in the process zone, `:utc` as UTC.
-use loco_orm::zone::{with_zone, TimeZone};
+use loco_orm::types::Attr;
+use loco_orm::zone::{with_zone, TimeZone, ZonedTimeOfDayAttr};
 use loco_orm::NewRow as _;
 use loco_orm_conformance::oracle::check_passes;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -32,7 +33,7 @@ async fn fixed_time(tx: &Transaction<'_>) -> Option<Timestamp> {
     default.get(Default::fixed_time)
 }
 
-async fn all_three(tx: &Transaction<'_>, keys: [&str; 3]) {
+async fn all_three(tx: &impl loco_orm::Executor, keys: [&str; 3]) {
     let default = Default::new().unsaved(tx).await.unwrap();
     check(keys[0], &default.get(Default::fixed_date));
     check(keys[1], &default.get(Default::fixed_time));
@@ -95,17 +96,19 @@ async fn base__test_mutating_time_objects() {
 
 #[tokio::test]
 async fn base__test_connection_in_local_time() {
-    // Rails runs this test with the process zone at UTC, so the local time of the connection is UTC.
-    let cx = Cx::in_zone(FIXTURES, "UTC").await;
-    let tx = cx.tx().await;
-    all_three(&tx, ["L1198", "L1199", "L1202"]).await;
+    // The recorder's process zone is UTC, so the local time of the connection is UTC.
+    let cx = Cx::isolated_file(FIXTURES).await;
+    let local = cx.local_pool("UTC").await;
+    all_three(&local, ["L1198", "L1199", "L1202"]).await;
 }
 
 #[tokio::test]
 async fn base__test_connection_in_utc_time() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    all_three(&tx, ["L1218", "L1219", "L1222"]).await;
+    // The other connection of the process reads the local time, New York's.
+    let cx = Cx::isolated_file(FIXTURES).await;
+    let _local = cx.local_pool("America/New_York").await;
+    let utc = cx.pool_with(|options| options).await;
+    all_three(&utc, ["L1218", "L1219", "L1222"]).await;
 }
 
 // ---- `preserving_time_objects`: a time written under a zone comes back as the same instant (D3024) ----
@@ -208,7 +211,7 @@ async fn base__test_preserving_time_objects_with_time_with_zone_conversion_to_de
 #[model(table_name = "topics")]
 pub struct DummyTimeTopic {
     pub id: Id<DummyTimeTopic>,
-    pub bonus_time: Option<loco_orm::Time>,
+    pub bonus_time: Option<Attr<ZonedTimeOfDayAttr>>,
 }
 
 /// `topic.attributes = { "bonus_time" => "5:42:00AM" }`: a `time` column takes the string as 2000-01-01 05:42 (here the
@@ -217,18 +220,17 @@ pub struct DummyTimeTopic {
 async fn base__test_attributes_on_dummy_time() {
     let cx = Cx::in_zone(FIXTURES, "UTC").await;
     let tx = cx.tx().await;
-    let parsed = TimeZone::utc().parse_time_of_day("5:42:00AM").unwrap();
-    check("L914", &parsed.utc());
-    let wall = parsed.time().time();
+    let bonus_time = || {
+        Attr::<ZonedTimeOfDayAttr>::cast("5:42:00AM")
+            .unwrap()
+            .unwrap()
+    };
     let topic = DummyTimeTopic::find(Id::new(1)).on(&tx).await.unwrap();
-    let saved = topic
-        .change()
-        .set(DummyTimeTopic::bonus_time, wall)
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    let found = DummyTimeTopic::find_by(DummyTimeTopic::bonus_time.eq(wall))
+    let change = topic.change().set(DummyTimeTopic::bonus_time, bonus_time());
+    let assigned = change.unsaved().and_then(|topic| topic.bonus_time);
+    check("L914", &assigned.map(|time| time.0.utc()));
+    let saved = change.update().on(&tx).await.unwrap();
+    let found = DummyTimeTopic::find_by(DummyTimeTopic::bonus_time.eq(bonus_time()))
         .on(&tx)
         .await
         .unwrap();

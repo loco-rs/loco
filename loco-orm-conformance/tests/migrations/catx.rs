@@ -264,30 +264,6 @@ fn parse_sqlite_checks(sql: &str) -> Vec<Check> {
     out
 }
 
-/// `index.nulls_not_distinct` of the first index whose leading column is
-/// `column` (PostgreSQL 15); `None` when there is no such index or on SQLite.
-///
-/// # Panics
-/// When the catalog query fails.
-pub async fn nulls_not_distinct(m: &mut Mig, table: &str, column: &str) -> Option<bool> {
-    match m.catalog() {
-        Catalog::Sqlite(_) => None,
-        Catalog::Postgres(c) => sqlx::query_scalar(
-            "SELECT i.indnullsnotdistinct FROM pg_index i \
-             JOIN pg_class t ON t.oid = i.indrelid \
-             JOIN pg_namespace n ON n.oid = t.relnamespace \
-             JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = i.indkey[0] \
-             WHERE n.nspname = current_schema() AND t.relname = $1 AND a.attname = $2 \
-             AND NOT i.indisprimary LIMIT 1",
-        )
-        .bind(table)
-        .bind(column)
-        .fetch_optional(c)
-        .await
-        .unwrap_or_else(|e| panic!("catx: nulls_not_distinct: {e}")),
-    }
-}
-
 /// `connection.foreign_keys(table).map(&:column)` with every column of a
 /// composite key, in key order.
 ///
