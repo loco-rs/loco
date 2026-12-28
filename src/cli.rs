@@ -1507,6 +1507,15 @@ where
             _ => true,
         });
     }
+    // The same for `cargo loco test`; what follows a `--` is the test binary's.
+    #[cfg(debug_assertions)]
+    if let Commands::Test { args } = &mut cli.command {
+        let own = args.iter().position(|a| a == "--").unwrap_or(args.len());
+        if let Some(at) = args[..own].iter().position(|a| a == "--json") {
+            args.remove(at);
+            cli.output.json = true;
+        }
+    }
     let format = cli.output.format();
     output::set_json_mode(matches!(format, OutputFormat::Json));
     if matches!(format, OutputFormat::Json) {
