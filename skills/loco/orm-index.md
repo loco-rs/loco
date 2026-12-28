@@ -58,6 +58,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **DeprecatedAssociations**` { mode: DeprecationMode, backtrace: bool }` — `deprecated_associations_options`: the mode, and whether a warning lists the callers
 - `enum` **DeprecationMode** — What happens when a `deprecated` association is used (Rails…
 - `struct` **Destroy** — A stored record queued for destruction on save (Rails `mark_for_destruction`)
+- `struct` **Destroyed** — A record that was destroyed before and is still held (Rails: `destroyed?` is true)
 - `enum` **Entry** — One member of a collection's target: a stored row, or a new record built with [`Collection::build`]…
 - `enum` **Expiry** — How long a token lives: Rails' `expires_in:` (from the executor's clock) or `expires_at:`
 - `struct` **ExplainBind**` { name: String, value: Value }` — One bound value of an explained statement with its name (Rails' `[["name", "honda"]]`)
@@ -134,12 +135,14 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **exec_explain_with**`(dialect: Dialect, queries: &[(String, Vec<ExplainBind>)], options: &ExplainOptions, plan: impl Trait) -> String` — [`exec_explain`] with options (`relation.explain(:analyze)`): the header names them
 - `fn` **exists**`(query: Q) -> Cond<Q::Out>` — `EXISTS (subquery)`: a query, a select, or a correlated subquery (`Query::correlate`)
 - `macro` **fixture_accessors** — Rails' generated fixture accessors (`users(:david)`), typed
+- `fn` **index_nested_attribute_errors**`() -> bool` — The `index_nested_attribute_errors` setting
 - `fn` **is_read_statement**`(sql: &str) -> bool` — Whether a statement only reads (Rails `write_query?` is its negation): `SELECT`, `WITH`, `EXPLAIN`…
 - `fn` **loaded_batches**`(rows: Vec<M>, of: u64, start: Option<&M::Key>, finish: Option<&M::Key>, order: BatchOrder) -> Vec<Vec<M>>` — In-memory batching of rows already loaded (Rails `loaded_relation.in_batches`): no statement is sent
 - `fn` **loaded_batches_by**`(rows: Vec<M>, of: u64, start: Option<&M::Key>, finish: Option<&M::Key>, orders: &[BatchOrder]) -> Vec<Vec<M>>` — [`loaded_batches`] for a composite key walked with a direction per key column (…
 - `fn` **not_exists**`(query: Q) -> Cond<Q::Out>` — `NOT EXISTS (subquery)`
 - `macro` **purpose** — Declares a [`Purpose`] marker: `purpose!(pub V1 = "v1");`
 - `fn` **select**`(projection: P) -> Select<(), P::Output>` — `SELECT <expressions>` with no `FROM`: values the database computes without reading a table of the…
+- `fn` **set_index_nested_attribute_errors**`(on: bool)` — Rails `ActiveRecord.index_nested_attribute_errors = true`: every graph files the failures of a…
 - `macro` **token_for** — Declares a [`TokenFor`] marker…
 
 ### `AggregateInfo`
@@ -159,7 +162,7 @@ Inherent methods and trait methods are listed under their type; trait
 ### `Attached<T>`
 
 - `fn` **get**`(self: &Self, column: C) -> Option<C::Type>` — The value the draft will be written with in `column`; `None` when it sets none, is NULL, or the…
-- `fn` **key_text**`(self: &Self) -> Option<String>` — The key a nested entry names (`{ "id": 7, .. }`), as text; `None` for a new record or when the…
+- `fn` **key_text**`(self: &Self) -> Option<String>` — The key of the stored record this is, as text; `None` for a new record
 - `fn` **marked_for_destruction**`(self: &Self) -> bool` — Whether the record is queued for destruction (Rails `marked_for_destruction?`)
 - `fn` **new_record**`(self: &Self) -> bool` — Whether the record has no row yet (it is a create shape)
 
@@ -494,6 +497,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **nested**`(self: Self, _relation: R, params: N) -> Graph<M, (Nested<R>, K)>`
 - **nested_morph**`(self: Self, field: F, params: T::Params) -> Graph<M, (BelongsMorph<F, Graph<T, ()>, T>, K)>`
 - **saved_into**`(self: Self, sibling: &Sibling<M>) -> Self`
+- **set**`(self: Self, _column: C, value: V) -> Self`
 - **set_ids**`(self: Self, _relation: R, ids: I) -> Graph<M, (SetIds<R>, K)>`
 - **skip_validation**`(self: Self) -> Self`
 - **through**`(self: Self, _relation: R, child: G) -> Graph<M, (Through<R, G::Child>, K)>`
@@ -1427,6 +1431,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **default_env**`(rails_env: Option<&str>, rack_env: Option<&str>) -> String` — Rails `ActiveRecord::ConnectionHandling::DEFAULT_ENV`: `RAILS_ENV`, else `RACK_ENV`, else…
 - `fn` **env**`(self: Self, name: &str, config: DatabaseUrl) -> Self` — The settings of environment `name`, replacing an earlier entry of that name
 - `fn` **env_url**`(self: Self, name: &str, url: &str) -> Result<Self>` — The settings of environment `name` given as a URL (Rails `url:` sub-key, or a string entry)
+- `fn` **env_url_over**`(self: Self, name: &str, url: &str, config: DatabaseUrl) -> Result<Self>` — An entry with a `url:` among other keys (Rails `{ url: .., max_connections: 3 }`): the parts of…
 - `fn` **find_db_config**`(self: &Self, env: &str, current_env: &str) -> Option<EnvConfig>` — Rails `find_db_config(env)`: the configuration named `env` in the current environment, else the…
 - `fn` **is_empty**`(self: &Self) -> bool` — Rails `configurations.empty?`
 - `fn` **named**`(self: Self, env: &str, name: &str, url: DatabaseUrl) -> Self` — Add a named configuration of environment `env` (Rails' second level of `database.yml`)
@@ -1455,9 +1460,12 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `EnvConfig`
 
+- `fn` **adapter**`(self: &Self) -> Option<&str>` — Its adapter's name (Rails `adapter`): `postgresql`, `sqlite3` or the one its settings name; `None`…
 - `fn` **database**`(self: &Self) -> Option<&str>` — The database it names
 - `fn` **dbconsole**`(self: &Self, options: &DbConsoleOptions) -> Result<DbConsoleCommand>` — The command `rails dbconsole` would run for this configuration
 - `fn` **hidden**`(self: &Self) -> bool` — A replica or a configuration without database tasks is hidden from `configs_for` unless asked for
+- `fn` **inspect**`(self: &Self, adapters: &AdapterRegistry) -> Result<String>` — Rails `inspect`: the environment, the name and the adapter's class, and none of the settings
+- `fn` **validate**`(self: &Self, adapters: &AdapterRegistry) -> Result<()>` — Rails `validate!`: the adapter it names is one of `adapters`
 
 ### `TestDatabases`
 
@@ -2208,6 +2216,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **set_query_logs**`(self: &Self, logs: QueryLogs)`
 - **set_run_after_transaction_callbacks_in_order_defined**`(self: &Self, on: bool)`
 - **set_run_commit_callbacks_on_first_saved_instances_in_transaction**`(self: &Self, on: bool)`
+- **set_schema_cache_path**`(self: &Self, path: impl Trait)`
 - **shared_cache**`(self: &Self) -> bool`
 - **skip_callback**`(self: &Self, phase: CallbackPhase, name: &str)`
 - **supports_concurrent_connections**`(self: &Self) -> bool`
@@ -2634,6 +2643,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **all_table_names**`(owner: &str, paths: &[PathBuf], file_fixture_path: Option<&Path>) -> Result<Vec<String>>` — The fixture set names `fixtures :all` loads (Rails `test_fixtures.rb`): every `*.yml` under each of…
 - `fn` **binary**`(path: impl Trait) -> Result<String>` — Standard base64 (padding optional, whitespace ignored), for `!binary` values
 - `fn` **composite_identify**`(label: &str, width: usize) -> Vec<i64>` — The ids Rails gives a fixture with a composite primary key of `width` columns…
+- `fn` **composite_identify_columns**`(label: &str, columns: &[&str]) -> Vec<(&str, i64)>` — [`composite_identify`] with the key columns named, as Rails' answers it: each of `columns` and its…
 - `fn` **identify**`(label: &str) -> i64` — The id Rails gives a fixture with this label: `Zlib.crc32(label) % (2^30 - 1)`
 - `fn` **identify_uuid**`(label: &str) -> Uuid` — The uuid Rails gives a fixture with this label for a uuid primary key…
 - `fn` **insert_fixtures_set**`(db: &E, fixture_set: &[(&str, Vec<FixtureRow>)], tables_to_delete: &[&str]) -> Result<()>` — Rails' `connection.insert_fixtures_set(fixture_set, tables_to_delete)`: write rows as they are…
@@ -4298,7 +4308,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `trait` **AbstractModel** — Rails `self.abstract_class = true`: a parent that maps no table
 - `struct` **Base** — `ActiveRecord::Base`: the root every model descends from
-- `struct` **ByKey** — A model with a single-column primary key
+- `struct` **ByKey** — A stored record compared the way Rails compares records (`==`, `eql?`, `hash` and `<=>`): by model…
 - `trait` **Callbacks** — The points where application code joins a write, one function each
 - `trait` **Column** — A typed column constant such as `Post::title`
 - `struct` **DelegatedInfo**` { role: &str, types: &[&str], foreign_type: &str, foreign_key: &str }` — One `#[delegated_type]` declaration, as reflection reads it: the role, the typed set of delegate…
@@ -6543,7 +6553,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `trait` **NewRow**
 - `struct` **OneRow** — Changeset target: one stored record
 - `trait` **Parent** — A `belongs_to` relation (emitted by `#[model]`)
-- `trait` **Pending** — Something that can be attached to a graph as a record of `T`: a create shape, a nested [`Graph`]…
+- `trait` **Pending** — Something that can be attached to a graph as a record of `T`: a create shape, a nested [`Graph`], a…
 - `struct` **ScopedGraph** — A query whose new rows are saved with nested attributes (Rails…
 - `struct` **ScopedMany** — A `has_many` proxy narrowed by a scope (`post.comments.where(..)`): it still knows the association…
 - `struct` **Stamps** — The timestamps `update_columns_touching` writes: Rails' `touch:` option
@@ -6851,6 +6861,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **errors**`(self: &Self) -> ValidationErrors` — Rails `errors`: what the last `validate` found, none before it
 - `fn` **full_inspect**`(self: &Self) -> String` — Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists
 - `fn` **get**`(self: &Self, _column: C) -> Option<C::Type>` — The value the new record holds for `column` (Rails `record.attribute` on a new record): what the…
+- `fn` **has_attribute**`(self: &Self, name: &str) -> bool` — Rails `has_attribute?` of the record: a column or a `#[transient]` attribute it holds, or an…
 - `fn` **inspect**`(self: &Self) -> String` — Rails' `inspect` of the new record: `#<Topic id: nil, title: nil, ..>` (see [`crate::inspect`])
 - `fn` **into_build**`(self: Self) -> Build<M>` — The new record as a builder of what it holds beyond the table's defaults, to save it…
 - `fn` **is_strict_loading**`(self: &Self) -> bool` — Rails `strict_loading?` of a new record: what the model declares…
