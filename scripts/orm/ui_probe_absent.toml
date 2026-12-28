@@ -499,10 +499,6 @@ why = "a call without `.await` is not a record yet: the message is what someone 
 names = ["owner_id"]
 why = "the target of a `has_many` must have the column the association reads"
 
-["loco-orm/tests/ui/xf_partial_with_loads"]
-names = ["select_partial"]
-why = "a partial record cannot carry loaded associations, so a query with `includes` has no `select_partial`"
-
 ["tests/ui/path_renamed_handler"]
 names = ["show"]
 why = "`path(..)` names the handler itself, so the link breaks at compile time when the handler was renamed"
