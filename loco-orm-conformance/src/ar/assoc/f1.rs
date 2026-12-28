@@ -118,6 +118,7 @@ crate::ser_model!(AuthorFavorite);
 #[has_many(comments: Comment, foreign_key = post_id)]
 #[has_many(categorizations: Categorization, foreign_key = post_id)]
 #[has_many(readers: Reader, foreign_key = post_id)]
+#[has_many(readers_with_person: Reader, foreign_key = post_id, scope = |q| q.includes(Reader::person))]
 #[has_many(people: Person, through = readers, source = person)]
 #[has_many(people_with_callbacks: Person, through = readers, source = person,
     before_add = pwc_before_add, after_add = pwc_after_add,

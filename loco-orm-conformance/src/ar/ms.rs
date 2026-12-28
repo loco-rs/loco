@@ -3,12 +3,19 @@
 
 use loco_orm::prelude::*;
 
-/// `Firm` (`company.rb`) with the `clients` of `has_many :clients_grouped_by_firm_id` and
-/// `:clients_grouped_by_name`: the `Client` family of `companies`, by `firm_id`.
+/// `Firm` (`company.rb`) with `has_many :clients_grouped_by_firm_id` and `:clients_grouped_by_name`: the
+/// `Client` family of `companies`, by `firm_id`.
 #[model(table_name = "companies")]
 #[has_many(clients: MsClient, foreign_key = firm_id, scope = |q| q.filter(MsClient::type_.in_list([
     "Client", "SpecialClient", "LargeClient", "VerySpecialClient",
 ].map(str::to_owned))))]
+// `-> { group("firm_id").select("firm_id") }` and `-> { group("name").select("name") }`, but the select (D6402).
+#[has_many(clients_grouped_by_firm_id: MsClient, foreign_key = firm_id, scope = |q| q.filter(MsClient::type_.in_list([
+    "Client", "SpecialClient", "LargeClient", "VerySpecialClient",
+].map(str::to_owned))).group(MsClient::firm_id).records())]
+#[has_many(clients_grouped_by_name: MsClient, foreign_key = firm_id, scope = |q| q.filter(MsClient::type_.in_list([
+    "Client", "SpecialClient", "LargeClient", "VerySpecialClient",
+].map(str::to_owned))).group(MsClient::name).records())]
 pub struct MsFirm {
     pub id: Id<MsFirm>,
     #[column(name = "type")]
@@ -29,9 +36,12 @@ pub struct MsClient {
 }
 crate::ser_model!(MsClient);
 
-/// `Author`: `has_many :popular_grouped_posts` reads its posts.
+/// `Author`: `has_many :popular_grouped_posts, -> { includes(:comments).group("type")
+/// .having("SUM(legacy_comments_count) > 1").select("type") }`, but the select (D6402); a group has no comments to include.
 #[model(table_name = "authors")]
 #[has_many(posts: MsPost, foreign_key = author_id)]
+#[has_many(popular_grouped_posts: MsPost, foreign_key = author_id, scope = |q| q.group(MsPost::type_)
+    .having(loco_orm::sql::sum(MsPost::legacy_comments_count).gt(1_i64)).records())]
 pub struct MsAuthor {
     pub id: Id<MsAuthor>,
     pub name: String,
