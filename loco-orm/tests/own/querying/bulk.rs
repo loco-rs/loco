@@ -1,7 +1,7 @@
 //! Bulk writes over a shared table, a default scope, and rows that name one target twice. Every expected row is what
 //! Rails 8.1.4.1 leaves for the same `insert_all` / `upsert_all`; PostgreSQL refuses Rails' one statement for a repeated
 //! target, so there it is the answer of SQLite.
-use loco_orm::sql::concat;
+use loco_orm::sql::{concat, raw_expr};
 use loco_orm::write::NewRow;
 use loco_orm::{excluded, raw, Graph};
 
@@ -306,6 +306,41 @@ async fn a_graph_creates_through_the_default_scope() {
             row("tea", None, 1, Some("hot")),
         ];
         assert_eq!(rows(&db).await, left);
+        db.close().await;
+    }
+}
+
+/// Loads with a mark that it does not dump, as an attribute type that overrides `deserialize` alone.
+pub struct Marked;
+
+impl loco_orm::Codec for Marked {
+    type Value = String;
+    fn dump(value: &String) -> Option<String> {
+        Some(value.clone())
+    }
+    fn load(text: Option<&str>) -> std::result::Result<String, String> {
+        Ok(format!("<{}>", text.unwrap_or_default()))
+    }
+}
+
+#[model(table_name = "bk_goods", record_timestamps = false)]
+pub struct Tagged {
+    pub id: Id<Tagged>,
+    pub sku: loco_orm::Coded<Marked>,
+    #[transient]
+    pub label: Option<loco_orm::Coded<Marked>>,
+}
+
+/// Rails `Good.select(:sku).first.sku`: the stored text is loaded once.
+#[tokio::test]
+async fn a_partial_row_loads_a_coded_value_once() {
+    for db in worlds("own_bk_coded").await {
+        let label = raw_expr::<loco_orm::Coded<Marked>>("sku").read_as(Tagged::label);
+        let query = Tagged::query().select_partial((Tagged::sku, label));
+        let read = query.order(Tagged::id.asc()).first().on(&db).await;
+        let read = read.unwrap().unwrap();
+        assert_eq!(read.read(Tagged::sku).unwrap().0, "<saw>");
+        assert_eq!(read.read(Tagged::label).unwrap().0, "<saw>");
         db.close().await;
     }
 }
