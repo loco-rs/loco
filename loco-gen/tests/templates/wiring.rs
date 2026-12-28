@@ -172,7 +172,7 @@ fn every_variant_of_draw_is_wired_and_undone(
     let before = tree(&app.root);
     let snapshot = loco_gen::destroy::Snapshot::take(&app.root).unwrap();
     run(&app.root, component).unwrap();
-    snapshot.record(generator, Some(name), || {}).unwrap();
+    snapshot.record(generator, Some(name), |_| {}).unwrap();
 
     let wired = fs::read_to_string(app.root.join("src/routes.rs")).unwrap();
     let (first, second) = wired.split_once("#[cfg(feature").unwrap();

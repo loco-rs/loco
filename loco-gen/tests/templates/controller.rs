@@ -470,7 +470,7 @@ fn a_namespace_goes_with_its_last_controller() {
         for name in names {
             let snapshot = destroy::Snapshot::take(&tree.root).unwrap();
             controller(&tree.root, name, &["index"], true).unwrap();
-            snapshot.record("controller", Some(name), || {}).unwrap();
+            snapshot.record("controller", Some(name), |_| {}).unwrap();
         }
         for (gone, at) in order.into_iter().enumerate() {
             destroy::destroy(&tree.root, "controller", Some(names[at]), false)
