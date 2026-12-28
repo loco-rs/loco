@@ -18,13 +18,17 @@ Reading:
 - `find` on the base of a single-table family answers the base type, not the subtype.
 - A raw query through a subtype fails with `Error::Decode` when it returns a row of another type. Rails answers the record.
 - A migration does not empty the cache of a `Cached` handle, which may answer rows it read before. Rails runs both on one connection and the migration empties the cache.
-- A query does not keep rows. `relation.first` twice is one statement in Rails and two here; keep the row, or the `Loaded` that `load()` answers.
 - A `where` on an included table is a typed condition only after `eager_load` or `joins`. With `includes` it is text, with `references`.
 - `select_partial` with `includes` does not load the relation: a `Partial` holds no relations. Rails loads it onto the records.
 - A scope of a model takes and answers a plain `Query<Model>`. One that adds an `includes` or a join changes the type of the query, so it comes last in a chain.
 - A model has no default scope from another model. Where a Rails subclass inherits one, name it on both models.
 - `first_or_create` with values the validations refuse is `Err(Error::Validation(..))`. Rails answers the record, unsaved.
 - The event of a background query is delivered on the thread that ran it. Rails keeps it for the thread that reads the relation.
+- `reload` of a strict record forgets what was preloaded. Rails preloads it again; read the record with `find` and the same `includes(..)`.
+- An `includes(..)` in the scope of an association reads the rows, and the records have an accessor for them only when the query names the include too.
+- A condition on a table that the scope of an association `includes` is an error: the include is a read of its own there. Use `left_joins` in the scope.
+- `joins_sql` text is written after all typed joins, and a typed join cannot name a table that only a text brings in.
+- A selected expression named like a column does not replace it on the record. It is read beside the record, or in a partial record (`select_partial(expr.read_as(..))`), which carries no associations.
 
 Declaring a model:
 
@@ -42,10 +46,13 @@ Writing a row:
 
 - `#[belongs_to(author: Author)]` does not check that the author exists. Rails does, and says "Author must exist". Add `required` for the
   same check and message. Without it a foreign key in the database refuses the row with `Error::ForeignKeyViolation`, and without that key the row is stored.
+- `belongs_to` infers a key of one column. Over a composite key write `foreign_key = (a, b)`; Rails infers it from the target's key.
+- `build` through a nested `through` answers a record, and saving it is refused. Rails refuses the `build`.
 - `dependent = delete` destroys each child with its callbacks, as `dependent: :destroy` does in Rails. Rails' `dependent: :delete_all` is `delete_all`.
 
 Saving a `Graph`:
 
+- The `before_add` and `after_add` callbacks of a record attached to a graph run when the save starts. Rails runs them when the record is built.
 - Attached records are saved in the order you attached them. Rails uses the order in which the associations are declared.
 - A stored record you attach is saved, with its callbacks and rules, even when it has no change of its own or its relation has no `autosave`. Rails leaves such a record out, and the new records under it.
 - When a callback refuses a new `belongs_to` parent, the save fails with `Error::Aborted`. Rails saves the child without a parent.

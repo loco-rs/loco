@@ -167,6 +167,14 @@ pub struct Inherits {
 }
 crate::ser_model!(Inherits);
 
+/// `self.strict_loading_mode = :n_plus_one_only` alone (`strict_loading_test.rb:116`).
+#[model(table_name = "developers", strict_loading_mode = "n_plus_one_only")]
+pub struct ModeOnly {
+    pub id: Id<ModeOnly>,
+    pub name: Option<String>,
+}
+crate::ser_model!(ModeOnly);
+
 /// `self.strict_loading_by_default = false` (`model2` of `strict_loading_test.rb:152`).
 #[model(table_name = "developers", strict_loading_by_default = false)]
 pub struct OptsOut {

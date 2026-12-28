@@ -64,20 +64,22 @@ async fn associations__inner_join_association__test_construct_finder_sql_applies
 }
 
 /// `Person.joins(agents: { agents: :agents }).joins(agents: { agents: { primary_contact:
-/// :agents } }).to_sql`: the shared prefix is joined once and the fifth read of `people` is
-/// `agents_people_4`.
+/// :agents } }).to_sql`: loco-orm names the repeated reads of `people`, and the fifth is `agents_people_4`. A nested
+/// path without names of its own is an `eager_load`, so its `LEFT JOIN`s are read as Rails' `INNER JOIN`s here (D6255).
 #[tokio::test]
 async fn associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations(
 ) {
     let cx = Cx::new(FIXTURES).await;
-    let query = Person::query()
-        .join_alias::<AgentsPeople, _, _>(Person::agents)
-        .join_alias_from::<AgentsPeople, AgentsPeople2, _, _>(Person::agents)
-        .join_alias_from::<AgentsPeople2, AgentsPeople3, _, _>(Person::agents)
-        .join_alias_from::<AgentsPeople2, PrimaryContactsPeople, _, _>(Person::primary_contact)
-        .join_alias_from::<PrimaryContactsPeople, AgentsPeople4, _, _>(Person::agents);
+    let query = Person::query().eager_load(
+        Person::agents.eager_load(
+            Person::agents
+                .eager_load(Person::primary_contact.eager_load(Person::agents))
+                .eager_load(Person::agents),
+        ),
+    );
     let sql = Sql::of(&query, cx.db().dialect());
-    let text = star(sql.only(), "people", cx.db().dialect());
+    let text =
+        star(sql.only(), "people", cx.db().dialect()).replace("LEFT OUTER JOIN", "INNER JOIN");
     check(
         "L29/1:assert",
         &text
@@ -88,7 +90,8 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
 
 /// `Person.joins(agents: :agents).left_outer_joins(agents: :agents).to_sql`: Rails joins the
 /// association once, as the inner join it was first; so does a second `left_join_alias` of the
-/// same alias and condition.
+/// same alias and condition. A join from an aliased table takes a declared alias, so the two names are the test's own
+/// (D6255).
 #[tokio::test]
 async fn associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations_with_left_outer_joins(
 ) {
@@ -171,15 +174,16 @@ async fn associations__inner_join_association__test_join_association_conditions_
     );
 }
 
-/// `Author.includes(:essays).where(essays: { id: nil })`: the authors with no essay, counted
-/// once each.
+/// `Author.includes(:essays).where(essays: { id: nil })`: the condition on the included table turns the preload into a
+/// join. The authors with no essay are counted once each.
 #[tokio::test]
 async fn associations__inner_join_association__test_join_conditions_allow_nil_associations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let authors = Author::query()
-        .eager_load(Author::essays)
-        .filter(loco_orm_conformance::ar::ij::Essay::id.is_null());
+        .includes(Author::essays)
+        .references(Author::essays)
+        .filter(loco_orm::raw::condition("essays.id IS NULL"));
     check("L127", &authors.count().on(&tx).await.unwrap());
 }
 
@@ -458,7 +462,8 @@ async fn associations__inner_join_association__test_inner_joins_includes_all_nes
 }
 
 /// `Person.joins(:agents).joins(<arel join of agents_people on agents_people_2>)`: the explicit
-/// join is a `join_as` with the condition written out; the association keeps `agents_people_2`.
+/// join is a `join_as` with the condition written out. That condition reads the association's join, and a typed column
+/// can only name a declared alias, so `agents_people_2` is declared here and not picked by loco-orm (D6255).
 #[tokio::test]
 async fn associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins(
 ) {
@@ -507,7 +512,8 @@ async fn associations__inner_join_association__test_deduplicate_joins() {
 }
 
 /// `Person.eager_load(:agents).joins(<arel outer join>).count`: the count of an eager load is of
-/// distinct people; the explicit join is a `left_join_as`.
+/// distinct people; the explicit join is a `left_join_as`. Its condition is typed, so the alias it reads is declared
+/// (D6255); the string twin has loco-orm pick it.
 #[tokio::test]
 async fn associations__inner_join_association__test_eager_load_with_arel_joins() {
     let cx = Cx::new(FIXTURES).await;
@@ -523,40 +529,31 @@ async fn associations__inner_join_association__test_eager_load_with_arel_joins()
     check_sql("L101", &sql);
 }
 
-/// `Person.joins(string_join).joins(arel_join)`: a user-supplied join is kept in the order it
-/// was written; typed, the `agents_people_2` join then the `agents_people` join (D840).
+/// `Person.joins(string_join).joins(arel_join)`: the second join reads the first, so the statement is valid only in
+/// the order written. Both are text: a typed join cannot name a table that only a text brings in (D6255).
 #[tokio::test]
 async fn associations__inner_join_association__test_user_supplied_joins_order_should_be_preserved()
 {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let people = Person::query()
-        .join_as::<AgentsPeople2, _, _>(
-            AgentsPeople2::col(Person::primary_contact_id).eq(Person::id),
-        )
-        .join_as::<AgentsPeople, _, _>(
-            AgentsPeople::col(Person::primary_contact_id).eq(AgentsPeople2::col(Person::id))
-                & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
-        )
+        .joins_sql("JOIN people agents_people_2 ON agents_people_2.primary_contact_id = people.id")
+        .joins_sql("INNER JOIN people agents_people ON agents_people.primary_contact_id = agents_people_2.id AND agents_people.id > agents_people_2.id")
         .all()
         .on(&tx)
         .await;
     check("L74", &relation("Person", &people));
 }
 
-/// `Person.eager_load(:agents).joins("LEFT JOIN people agents_people ON ..").count`: the
-/// association's own join is aliased `agents_people_2`; the string is a left join of
-/// `agents_people` (D840).
+/// `Person.eager_load(:agents).joins("LEFT JOIN people agents_people ON ..").count`: the text takes the name
+/// `agents_people`, so the eager load reads the agents as `agents_people_2`, the name the text refers to.
 #[tokio::test]
 async fn associations__inner_join_association__test_eager_load_with_string_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let count = Person::query()
-        .eager_load_as::<AgentsPeople2, _, _>(Person::agents)
-        .left_join_as::<AgentsPeople, _, _>(
-            AgentsPeople::col(Person::primary_contact_id).eq(AgentsPeople2::col(Person::id))
-                & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
-        )
+        .joins_sql("LEFT JOIN people agents_people ON agents_people.primary_contact_id = agents_people_2.id AND agents_people.id > agents_people_2.id")
+        .eager_load(Person::agents)
         .count()
         .on(&tx)
         .await
@@ -565,15 +562,16 @@ async fn associations__inner_join_association__test_eager_load_with_string_joins
 }
 
 /// `Person.joins(:agents).joins(<string join of agents_people>)`: the association is read under
-/// `agents_people_2` because the join text already holds `agents_people`.
+/// `agents_people_2` because the join text already holds `agents_people`. The text comes first: a name is picked when
+/// the relation is joined.
 #[tokio::test]
 async fn associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_string_joins(
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let q = Person::query()
-        .join_alias::<AgentsPeople2, _, _>(Person::agents)
-        .joins_sql("JOIN people agents_people ON agents_people.primary_contact_id = agents_people_2.id AND agents_people.id > agents_people_2.id");
+        .joins_sql("JOIN people agents_people ON agents_people.primary_contact_id = agents_people_2.id AND agents_people.id > agents_people_2.id")
+        .joins(Person::agents);
     // `expected = people(:susan)` is a read of its own, before the query.
     let ((susan, rows), sql) = Box::pin(capture(async {
         let susan = Person::find(Id::<Person>::new(3)).on(&tx).await.unwrap();

@@ -15,10 +15,10 @@ pub enum SbKind {
     Firm,
 }
 
-/// `companies` with `has_many :companies`, `has_one :account` and `belongs_to :firm`.
+/// `companies` with `has_many :companies`, `has_one :company` and `belongs_to :firm`.
 #[model(table_name = "companies", sti(column = type_))]
 #[has_many(companies: SbCompany, foreign_key = client_of)]
-#[has_one(account: SbCompany, foreign_key = firm_id)]
+#[has_one(company: SbCompany, foreign_key = firm_id)]
 #[belongs_to(firm: SbCompany, foreign_key = client_of)]
 pub struct SbCompany {
     pub id: Id<SbCompany>,
@@ -70,21 +70,19 @@ async fn associations__has_many_associations__test_building_the_associated_objec
 #[tokio::test]
 async fn associations__has_one_associations__test_building_the_associated_object_with_implicit_sti_base_class(
 ) {
-    let cx = Cx::new(&["companies"]).await;
-    let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
-    let built = owner.assoc(SbCompany::account).build(SbCompany::new());
+    let _cx = Cx::new(&["companies"]).await;
+    let built = SbCompany::new()
+        .related(SbCompany::company)
+        .build(SbCompany::new());
     check("L329", &class(built.get(SbCompany::type_)));
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_building_the_associated_object_with_explicit_sti_base_class(
 ) {
-    let cx = Cx::new(&["companies"]).await;
-    let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
-    let built = owner
-        .assoc(SbCompany::account)
+    let _cx = Cx::new(&["companies"]).await;
+    let built = SbCompany::new()
+        .related(SbCompany::company)
         .build(SbCompany::new().set(SbCompany::type_, SbKind::Company));
     check("L335", &class(built.get(SbCompany::type_)));
 }
@@ -92,11 +90,9 @@ async fn associations__has_one_associations__test_building_the_associated_object
 #[tokio::test]
 async fn associations__has_one_associations__test_building_the_associated_object_with_sti_subclass()
 {
-    let cx = Cx::new(&["companies"]).await;
-    let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
-    let built = owner
-        .assoc(SbCompany::account)
+    let _cx = Cx::new(&["companies"]).await;
+    let built = SbCompany::new()
+        .related(SbCompany::company)
         .build(SbCompany::new().set(SbCompany::type_, SbKind::Client));
     check("L341", &class(built.get(SbCompany::type_)));
 }

@@ -885,7 +885,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     type OfFixture: FixtureRecord<Model = Self>;
 
     /// The strict-loading mode of a plain record (Rails `self.strict_loading_mode`): what
-    /// `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` declares.
+    /// `#[model(strict_loading_mode = "n_plus_one_only")]` declares.
     #[doc(hidden)]
     type StrictMode: crate::load::StrictMode;
 

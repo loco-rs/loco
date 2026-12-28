@@ -366,10 +366,11 @@ async fn associations__test_loading_the_association_target_should_keep_child_rec
         .await
         .unwrap();
     // `part.mark_for_destruction`: the stored part is queued for destruction on the pending
-    // target of `ship.parts` (D519); the read target keeps the flag.
-    let graph = Graph::of(&ship).has_many(Ship::parts, Destroy(part));
-    let targets = graph.targets(Ship::parts);
-    check("L77", &targets[0].marked_for_destruction());
+    // target of `ship.parts` (D519); the target that is then loaded keeps the flag on the row.
+    let graph = Graph::of(&ship).has_many(Ship::parts, Destroy(part.clone()));
+    let target = graph.load_target(Ship::parts).on(&tx).await.unwrap();
+    let (stored, marked) = &target.stored[0];
+    check("L77", &(stored.id == part.id && *marked));
 }
 
 #[tokio::test]

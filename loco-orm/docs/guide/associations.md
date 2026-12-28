@@ -327,6 +327,7 @@ kind: `HasManyOf` for a `has_many`, `HasOneOf` for a `has_one` over one link, `B
   it took out (for `dependent: :delete_all` it is one `DELETE`, not a statement per child);
   `replace_with(&stored, new)` makes the collection exactly these, the `stored` rows and the `new`
   create shapes, removing the leavers and adding the rest in one transaction.
+- `push_all(&targets)` on a `has_many .. through` is `post.tags.concat(a, b)`: one join row each, with its callbacks, in one transaction.
 - `HabtmOf::push_all(&targets)` is `developer.projects.concat(a, b)`: one join row each, one
   statement; `delete_all_of(&targets)` unlinks every one of them.
 - `HasOneOf::set_counted(&target).on(db)` replaces the target of a `has_one` that has a counter cache,

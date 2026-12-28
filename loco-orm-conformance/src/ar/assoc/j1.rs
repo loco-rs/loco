@@ -85,6 +85,8 @@ crate::ser_model!(AuthorFavorite);
 /// `Post` (`post.rb`).
 #[model(table_name = "posts")]
 #[belongs_to(author: Author)]
+#[belongs_to(author_with_posts: Author, foreign_key = author_id, scope = |q| q.includes(Author::posts))]
+#[belongs_to(author_with_address: Author, foreign_key = author_id, scope = |q| q.includes(Author::author_address))]
 #[has_many(comments: Comment, foreign_key = post_id)]
 #[has_many(nonexistent_comments: Comment, foreign_key = post_id, scope = |q| q.filter(Comment::id.lt(Id::<Comment>::new(0))))]
 #[has_many(categorizations: Categorization, foreign_key = category_id)]

@@ -40,6 +40,12 @@ const PROXY_FIXTURES: &[&str] = &[
     "developers_projects",
 ];
 
+/// How many statements read `table`.
+fn reads(sql: &Sql, table: &str) -> usize {
+    let from = format!("FROM \"{table}\"");
+    sql.statements.iter().filter(|s| s.contains(&from)).count()
+}
+
 #[tokio::test]
 async fn associations__test_force_reload() {
     let cx = Cx::new(FIXTURES).await;
@@ -80,6 +86,8 @@ async fn associations__test_force_reload() {
     );
 }
 
+/// `david.posts << Post.new(..)`: the new record is put in the collection and written through it. The collection stays
+/// unloaded, and no statement reads the posts.
 #[tokio::test]
 async fn associations__test_push_does_not_load_target() {
     let cx = Cx::new(PROXY_FIXTURES).await;
@@ -87,17 +95,20 @@ async fn associations__test_push_does_not_load_target() {
     let david = Author::find(1).on(&tx).await.unwrap();
     let posts = david.assoc(Author::posts);
     let mut held = posts.collection();
-    let post = Post::new()
-        .set(Post::title, "New on Edge")
-        .set(Post::body, "More cool stuff!")
-        .create()
+    held.build(
+        Post::new()
+            .set(Post::title, "New on Edge")
+            .set(Post::body, "More cool stuff!"),
+    );
+    let (pushed, sql) = capture(held.save_built().on(&tx)).await;
+    pushed.unwrap();
+    check("L519", &(!held.loaded() && reads(&sql, "posts") == 0));
+    let post = Post::query()
+        .filter(Post::title.eq("New on Edge"))
+        .sole()
         .on(&tx)
         .await
         .unwrap();
-    let post = posts.push(&post).on(&tx).await.unwrap();
-    held.append(post.clone());
-    check("L519", &!held.loaded());
-    // `assert_includes david.posts, post`
     check(
         "L520/1:assert",
         &posts.contains(&post).on(&tx).await.unwrap(),
@@ -118,15 +129,18 @@ async fn associations__test_push_has_many_through_does_not_load_target() {
         .await
         .unwrap()
         .unwrap();
-    categories.push(&technology).on(&tx).await.unwrap();
+    let (pushed, sql) = capture(categories.push(&technology).on(&tx)).await;
+    pushed.unwrap();
     held.append(technology.clone());
-    check("L527", &!held.loaded());
+    check("L527", &(!held.loaded() && reads(&sql, "categories") == 0));
     check(
         "L528/1:assert",
         &categories.contains(&technology).on(&tx).await.unwrap(),
     );
 }
 
+/// `david.posts << Post.new(..)`: the new record is put in the collection and written through it. The collection stays
+/// unloaded, and no statement reads the posts.
 #[tokio::test]
 async fn associations__test_push_followed_by_save_does_not_load_target() {
     let cx = Cx::new(PROXY_FIXTURES).await;
@@ -134,19 +148,23 @@ async fn associations__test_push_followed_by_save_does_not_load_target() {
     let david = Author::find(1).on(&tx).await.unwrap();
     let posts = david.assoc(Author::posts);
     let mut held = posts.collection();
-    let post = Post::new()
-        .set(Post::title, "New on Edge")
-        .set(Post::body, "More cool stuff!")
-        .create()
+    held.build(
+        Post::new()
+            .set(Post::title, "New on Edge")
+            .set(Post::body, "More cool stuff!"),
+    );
+    let (pushed, sql) = capture(held.save_built().on(&tx)).await;
+    pushed.unwrap();
+    check("L535", &(!held.loaded() && reads(&sql, "posts") == 0));
+    // `david.save` with nothing changed.
+    let (_, sql) = capture(david.clone().change().update().on(&tx)).await;
+    check("L537", &(!held.loaded() && reads(&sql, "posts") == 0));
+    let post = Post::query()
+        .filter(Post::title.eq("New on Edge"))
+        .sole()
         .on(&tx)
         .await
         .unwrap();
-    let post = posts.push(&post).on(&tx).await.unwrap();
-    held.append(post.clone());
-    check("L535", &!held.loaded());
-    // `david.save` with nothing changed.
-    david.clone().change().update().on(&tx).await.unwrap();
-    check("L537", &!held.loaded());
     check(
         "L538/1:assert",
         &posts.contains(&post).on(&tx).await.unwrap(),
@@ -171,16 +189,24 @@ async fn associations__test_save_on_parent_does_not_load_target() {
     let david = CDeveloper::find(1).on(&tx).await.unwrap();
     let projects = david.assoc(CDeveloper::projects).collection();
     check("L563", &!projects.loaded());
-    let salary = david.salary.unwrap_or(0);
-    david
-        .clone()
-        .change()
-        .set(CDeveloper::salary, salary)
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L565", &!projects.loaded());
+    // Rails' `Developer` aliases `created_at` to `legacy_created_at`.
+    let (written, sql) = capture(
+        david
+            .clone()
+            .change()
+            .set(
+                CDeveloper::legacy_created_at,
+                chrono::Utc::now().naive_utc(),
+            )
+            .update_columns()
+            .on(&tx),
+    )
+    .await;
+    written.unwrap();
+    check(
+        "L565",
+        &(!projects.loaded() && sql.statements.len() == 1 && reads(&sql, "projects") == 0),
+    );
 }
 
 #[tokio::test]
@@ -414,7 +440,16 @@ async fn associations__test_using_limitable_reflections_helper() {
         .is_some_and(|sql| sql.contains("SELECT DISTINCT"));
     check_held("L141", &["assert"], limitable(&belongs_to) && one_statement);
     check_held("L142", &["refute"], !limitable(&has_many) && keys_first);
-    check_held("L143", &["refute"], !limitable(&mixed));
+    // One `belongs_to` and a collection under it.
+    let mixed_load = Tagging::query()
+        .eager_load(Tagging::tag.eager_load(Tag::taggings))
+        .limit(1);
+    let (_, to_mixed) = capture(mixed_load.all().on(cx.db())).await;
+    let mixed_keys_first = to_mixed
+        .statements
+        .first()
+        .is_some_and(|sql| sql.contains("SELECT DISTINCT"));
+    check_held("L143", &["refute"], !limitable(&mixed) && mixed_keys_first);
 }
 
 /// A relation scope's `references(:foo)` is the relation's `references_values` (`:146`).
@@ -543,20 +578,19 @@ async fn associations__test_has_one_association_redefinition_reflections_should_
     check("L789", &differ.then(|| reflection(own)));
 }
 
-/// Rails reads it on a `has_and_belongs_to_many`; here a `has_many` answers `proxy_association` (D4405).
+/// `david.projects.proxy_association`: the association of this developer and of no other (D4405).
 #[tokio::test]
 async fn associations__test_proxy_association_accessor() {
     let cx = Cx::new(PROXY_FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::find(1).on(&tx).await.unwrap();
-    let mary = Author::find(2).on(&tx).await.unwrap();
-    let association = david.assoc(Author::posts);
-    let scoped = david.assoc(Author::posts).scoped(|q| q);
+    let david = CDeveloper::find(1).on(&tx).await.unwrap();
+    let jamis = CDeveloper::find(2).on(&tx).await.unwrap();
+    let association = david.assoc(CDeveloper::projects);
     check(
         "L618/0:assert",
         &(association == association.proxy_association()
-            && association == scoped.proxy_association()
-            && mary.assoc(Author::posts) != association.proxy_association()),
+            && association.proxy_association().owner().id == david.id
+            && jamis.assoc(CDeveloper::projects) != association.proxy_association()),
     );
 }
 

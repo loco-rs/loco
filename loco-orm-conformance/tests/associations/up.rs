@@ -115,7 +115,7 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     check_err("L505", &subscribers.push(&subscriber).on(&tx).await);
     check_err("L509", &subscribers.delete(&subscriber).on(&tx).await);
     check_err("L513", &subscribers.clear().on(&tx).await);
-    // `build` attaches to a collection in memory; its save is refused.
+    // Rails refuses `build` itself. Here a build in memory answers a record, and saving it is refused (D6256).
     let mut built = subscribers.collection();
     built.build(Subscriber::new().set(Subscriber::nick, "new"));
     check_err("L517", &built.save_built().on(&tx).await);

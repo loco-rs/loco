@@ -348,54 +348,64 @@ async fn calculations__test_grouped_calculation_with_polymorphic_relation() {
 // ---- loaded relations: `pluck` / `pick` read the rows in hand --------------------------------
 
 /// `Company.order(:id).limit(3).load`: the three rows and the statement that read them.
-async fn three_companies(tx: &Transaction<'_>) -> Loaded<Company> {
-    Company::query()
-        .order(Company::id.asc())
-        .limit(3)
-        .load()
-        .on(tx)
-        .await
-        .unwrap()
+async fn three_companies(tx: &Transaction<'_>) -> (Loaded<Company>, Sql) {
+    let (loaded, sql) = capture(
+        Company::query()
+            .order(Company::id.asc())
+            .limit(3)
+            .load()
+            .on(tx),
+    )
+    .await;
+    (loaded.unwrap(), sql)
 }
 
 #[tokio::test]
 async fn calculations__test_pluck_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let companies = three_companies(&tx).await;
+    let (companies, load) = three_companies(&tx).await;
     let (names, sql) = capture(async { companies.pluck(Company::name) }).await;
     check("L1390/0:assert_equal", &names.unwrap());
+    check("L1390", &sql.statements.len());
     check("L1390/3:assert_equal", &sql.statements.len());
+    check_sql("L1390", &load);
 }
 
 #[tokio::test]
 async fn calculations__test_pluck_loaded_relation_multiple_columns() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let companies = three_companies(&tx).await;
+    let (companies, load) = three_companies(&tx).await;
     let (pairs, sql) = capture(async { companies.pluck((Company::id, Company::name)) }).await;
     check("L1398/0:assert_equal", &pairs.unwrap());
+    check("L1398", &sql.statements.len());
     check("L1398/3:assert_equal", &sql.statements.len());
+    check_sql("L1398", &load);
 }
 
 #[tokio::test]
 async fn calculations__test_pick_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let companies = three_companies(&tx).await;
+    let (companies, load) = three_companies(&tx).await;
     let (name, sql) = capture(async { companies.pick(Company::name) }).await;
     check("L1447/0:assert_equal", &name.unwrap());
+    check("L1447", &sql.statements.len());
     check("L1447/3:assert_equal", &sql.statements.len());
+    check_sql("L1447", &load);
 }
 
 #[tokio::test]
 async fn calculations__test_pick_loaded_relation_multiple_columns() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let companies = three_companies(&tx).await;
+    let (companies, load) = three_companies(&tx).await;
     let (pair, sql) = capture(async { companies.pick((Company::id, Company::name)) }).await;
     check("L1455/0:assert_equal", &pair.unwrap());
+    check("L1455", &sql.statements.len());
     check("L1455/3:assert_equal", &sql.statements.len());
+    check_sql("L1455", &load);
 }
 
 // ---- plucks, groups and raw statements --------------------------------------------------------

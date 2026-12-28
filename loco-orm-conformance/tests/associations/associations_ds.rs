@@ -128,10 +128,9 @@ async fn associations__eager__test_eager_with_default_scope() {
             .await
             .unwrap()
             .unwrap();
-    check(
-        "L929/0:assert_equal",
-        &Relation("Project", developer.projects().to_vec()),
-    );
+    let (projects, sql) = capture(async { developer.projects().to_vec() }).await;
+    check("L929/0:assert_equal", &Relation("Project", projects));
+    check("L929/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -146,10 +145,9 @@ async fn associations__eager__test_eager_with_default_scope_as_class_method() {
     .await
     .unwrap()
     .unwrap();
-    check(
-        "L937/0:assert_equal",
-        &Relation("Project", developer.projects().to_vec()),
-    );
+    let (projects, sql) = capture(async { developer.projects().to_vec() }).await;
+    check("L937/0:assert_equal", &Relation("Project", projects));
+    check("L937/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -161,10 +159,9 @@ async fn associations__eager__test_eager_with_default_scope_as_class_method_usin
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L946/0:assert_equal",
-        &Relation("Project", developer.projects().to_vec()),
-    );
+    let (projects, sql) = capture(async { developer.projects().to_vec() }).await;
+    check("L946/0:assert_equal", &Relation("Project", projects));
+    check("L946/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -177,10 +174,9 @@ async fn associations__eager__test_eager_with_default_scope_as_class_method_usin
         .await
         .unwrap()
         .unwrap();
-    check(
-        "L954/0:assert_equal",
-        &Relation("Project", developer.projects().to_vec()),
-    );
+    let (projects, sql) = capture(async { developer.projects().to_vec() }).await;
+    check("L954/0:assert_equal", &Relation("Project", projects));
+    check("L954/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -195,10 +191,9 @@ async fn associations__eager__test_eager_with_default_scope_as_lambda() {
     .await
     .unwrap()
     .unwrap();
-    check(
-        "L962/0:assert_equal",
-        &Relation("Project", developer.projects().to_vec()),
-    );
+    let (projects, sql) = capture(async { developer.projects().to_vec() }).await;
+    check("L962/0:assert_equal", &Relation("Project", projects));
+    check("L962/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -213,10 +208,9 @@ async fn associations__eager__test_eager_with_default_scope_as_block() {
     .await
     .unwrap()
     .unwrap();
-    check(
-        "L972/0:assert_equal",
-        &Relation("Project", developer.projects().to_vec()),
-    );
+    let (projects, sql) = capture(async { developer.projects().to_vec() }).await;
+    check("L972/0:assert_equal", &Relation("Project", projects));
+    check("L972/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -231,10 +225,9 @@ async fn associations__eager__test_eager_with_default_scope_as_callable() {
     .await
     .unwrap()
     .unwrap();
-    check(
-        "L980/0:assert_equal",
-        &Relation("Project", developer.projects().to_vec()),
-    );
+    let (projects, sql) = capture(async { developer.projects().to_vec() }).await;
+    check("L980/0:assert_equal", &Relation("Project", projects));
+    check("L980/3:assert_equal", &sql.statements.len());
 }
 
 /// `Member`, `Membership` and `Club` with a default scope of `Club` that joins `categories`.
@@ -404,9 +397,8 @@ async fn associations__inner_join_association__test_the_default_scope_of_the_tar
         .unwrap();
     let categories = author
         .related(ScAuthor::categories)
-        .eager_load_as::<SpecialCategorizationsCategories, _, _>(
-            ScCategory::special_categorizations,
-        )
+        .includes(ScCategory::special_categorizations)
+        .references(ScCategory::special_categorizations)
         .all()
         .on(&tx)
         .await
@@ -439,9 +431,7 @@ async fn associations__inner_join_association__test_the_correct_records_are_load
         .unwrap();
     let categories = author
         .related(ScAuthor::categories)
-        .eager_load_as::<SpecialCategorizationsCategories, _, _>(
-            ScCategory::special_categorizations,
-        )
+        .eager_load(ScCategory::special_categorizations)
         .order(ScCategory::name.asc())
         .all()
         .on(&tx)
@@ -495,7 +485,7 @@ use loco_orm_conformance::ar::sc::{
     DefaultIncludeComment, EagerDeveloperWithBlockDefaultScope,
     EagerDeveloperWithCallableDefaultScope, EagerDeveloperWithClassMethodDefaultScope,
     EagerDeveloperWithDefaultScope, EagerDeveloperWithLambdaDefaultScope, ScAuthor,
-    ScCategorization, ScCategory, SpecialCategorizationsCategories,
+    ScCategorization, ScCategory,
 };
 
 const FIXTURES: &[&str] = &[

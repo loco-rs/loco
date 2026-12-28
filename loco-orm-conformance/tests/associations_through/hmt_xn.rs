@@ -57,7 +57,8 @@ async fn associations__has_many_through_associations__test_has_many_through_uses
     let post = CPost::find(2).on(&tx).await.unwrap();
     let david = Person::find(1).on(&tx).await.unwrap();
     let michael = Person::find(2).on(&tx).await.unwrap();
-    // `post.people = [person, other_person]`: one transaction, on the join model.
+    // `post.people = [person, other_person]`: one transaction. Rails asks the join model for it; a model here has no
+    // transaction of its own, so which one opens it is not checked.
     let (done, _sql, control) =
         capture_counted(post.assoc(CPost::people).replace(&[david, michael]).on(&tx)).await;
     done.unwrap();
@@ -106,6 +107,8 @@ async fn associations__has_many_through_associations__test_single_has_many_throu
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // `post = ..new`: one post, not stored, that is given one author and then the other.
+    let mut post = XtPost::new();
     for (author, name, first, key) in [
         (
             2_i64,
@@ -121,11 +124,17 @@ async fn associations__has_many_through_associations__test_single_has_many_throu
         ),
     ] {
         let author = XtAuthor::find(author).on(&tx).await.unwrap();
-        // `post.author = author` on a new post: the author is the post's link, the post is not stored.
-        let post = XtPost::new().set(XtPost::author_id, Some(author.id));
+        // `post.author = author`.
+        post = post.set(XtPost::author_id, Some(author.id));
+        let book = XtBook::new()
+            .set(XtBook::name, name)
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
         let book = author
             .assoc(XtAuthor::books)
-            .create(XtBook::new().set(XtBook::name, name))
+            .push(&book)
             .on(&tx)
             .await
             .unwrap();
@@ -144,6 +153,7 @@ async fn associations__has_many_through_associations__test_single_has_many_throu
             .await
             .unwrap();
         let read = post
+            .clone()
             .related(XtPost::subscriptions)
             .all()
             .on(&tx)
@@ -304,6 +314,8 @@ async fn associations__has_many_through_associations__test_nested_has_many_throu
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // `post = ..new`: one post, not stored, that is given one author and then the other.
+    let mut post = XtNestedPost::new();
     for (author, name, first, key) in [
         (
             2_i64,
@@ -319,10 +331,17 @@ async fn associations__has_many_through_associations__test_nested_has_many_throu
         ),
     ] {
         let author = XtAuthor::find(author).on(&tx).await.unwrap();
-        let post = XtNestedPost::new().set(XtNestedPost::author_id, Some(author.id));
+        // `post.author = author`.
+        post = post.set(XtNestedPost::author_id, Some(author.id));
+        let book = XtBook::new()
+            .set(XtBook::name, name)
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
         let book = author
             .assoc(XtAuthor::books)
-            .create(XtBook::new().set(XtBook::name, name))
+            .push(&book)
             .on(&tx)
             .await
             .unwrap();
@@ -341,6 +360,7 @@ async fn associations__has_many_through_associations__test_nested_has_many_throu
             .await
             .unwrap();
         let read = post
+            .clone()
             .related(XtNestedPost::subscriptions)
             .all()
             .on(&tx)
@@ -712,14 +732,15 @@ async fn associations__has_many_through_associations__test_cpk_association_build
         .on(&tx)
         .await
         .unwrap();
-    let found = CrBook::find((
-        chapter.get(CrChapter::author_id).unwrap(),
-        chapter.get(CrChapter::book_id).unwrap(),
-    ))
-    .on(&tx)
-    .await
-    .unwrap();
-    let _ = book;
+    let found = chapter
+        .related(CrChapter::book)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
+    if found.as_ref() != Some(&book) {
+        panic!("the chapter's book is {found:?}, not {book:?}");
+    }
     check("L1727", &found);
 }
 

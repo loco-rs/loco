@@ -347,7 +347,9 @@ async fn am__validations__length_validation__test_validates_length_of_using_maxi
 | gap named by `known_gap` | `research/orm-eval/state/gaps/<binary>.md`, same columns as `GAPS-PP.md` |
 | decision | row in `research/orm-eval/state/DECISIONS.d/<binary>.md`, text in `decisions/D<number>.md` |
 
-`SCOPE.md` counts the statuses of all rows. Run `scripts/orm/scope.py` after changing them; when two branches
+`SCOPE.md` counts the statuses of all rows and says what passed in the last full run. For a full run, set `ORACLE_REPORT`
+to a file in a directory of its own for each database, then `scripts/orm/scope.py --run <dirs>`; the totals are kept in
+`results.json`. Run `scripts/orm/scope.py` alone after changing a status; when two branches
 changed it, run it again instead of merging the file by hand.
 
 Worked examples, one per binary: `am__errors.rs`, `am__attributes_dirty.rs`,

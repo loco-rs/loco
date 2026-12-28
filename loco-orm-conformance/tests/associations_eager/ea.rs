@@ -72,7 +72,8 @@ async fn associations__inner_join_association__test_construct_finder_sql_ignores
 }
 
 /// `Author.includes(nil)`, `includes([:posts, nil])`, `includes(posts: nil)`: `()` loads
-/// nothing, so the first is one statement and the others load only the posts.
+/// nothing, so the first is one statement and the others load only the posts. An include with nothing nested is
+/// `posts: nil`: it has no other spelling.
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_eager_association_loading_with_nil_associations(
 ) {

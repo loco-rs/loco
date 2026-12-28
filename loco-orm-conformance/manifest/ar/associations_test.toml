@@ -1175,7 +1175,7 @@ ruby = "test_preload_with_unpersisted_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D1350"
+decision = "D6257"
 tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
@@ -1186,6 +1186,7 @@ ruby = "test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
+decision = "D6257"
 tags = ["spec:12.7"]
 
 [[test]]
@@ -1265,6 +1266,7 @@ ruby = "test_preload_keeps_built_has_many_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
+decision = "D6257"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1275,6 +1277,7 @@ ruby = "test_preload_keeps_built_has_many_records_with_composite_key_no_ops"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
+decision = "D6257"
 tags = ["spec:12.7"]
 
 [[test]]
@@ -1285,6 +1288,7 @@ ruby = "test_preload_keeps_built_has_many_records_after_query"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
+decision = "D6257"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1295,6 +1299,7 @@ ruby = "test_preload_keeps_built_belongs_to_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
+decision = "D6257"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1305,6 +1310,7 @@ ruby = "test_preload_keeps_built_belongs_to_records_after_query"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
+decision = "D6257"
 tags = ["was:na(R18)"]
 
 [[test]]

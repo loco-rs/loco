@@ -853,7 +853,7 @@ async fn finder__test_sole_record_exceeded_record_accessor() {
 #[tokio::test]
 async fn finder__test_sole_on_loaded_relation() {
     // `relation = Topic.where("title = 'The First Topic'").load`, then `topics(:first)` and `relation.sole`: the
-    // block's two statements are the first two.
+    // two statements before the block.
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let (rows, sql) = Box::pin(capture(async {
@@ -864,12 +864,13 @@ async fn finder__test_sole_on_loaded_relation() {
         let first = Topic::find(Id::<Topic>::new(fixtures::topics::FIRST))
             .on(&tx)
             .await?;
-        let sole = loaded.sole()?.clone();
-        Ok::<_, loco_orm::Error>((sole, first))
+        Ok::<_, loco_orm::Error>((loaded, first))
     }))
     .await;
-    let (sole, expected) = rows.unwrap();
-    check_held("L847/0:assert_equal", &["assert_equal"], sole == expected);
+    let (relation, expected) = rows.unwrap();
+    let (sole, none) = capture(async { relation.sole().unwrap() }).await;
+    check("L847", &none.statements.len());
+    check_held("L847/0:assert_equal", &["assert_equal"], *sole == expected);
     check_sql("L847", &sql);
 }
 

@@ -500,6 +500,7 @@ ruby = "test_nested_has_many_through_writers_should_raise_error"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
+decision = "D6256"
 tags = ["d212:was:compile-fail", "gap:nested-through-writer-mapping"]
 
 [[test]]

@@ -340,7 +340,7 @@ ruby = "test_save_of_record_with_loaded_has_one_through"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D209"
+decision = "D6257"
 tags = ["was:na(R18)", "au:was:deferred(autosave)"]
 
 [[test]]

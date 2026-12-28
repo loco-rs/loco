@@ -374,15 +374,17 @@ async fn calculations__test_async_pluck_on_loaded_relation() {
     // copy of the relation, which is not loaded: Rails sends a statement for it, and so does the query here.
     let relation = Topic::query().order(Topic::id.asc());
     let loaded = relation.clone().load().on(&tx).await.unwrap();
-    let mut promise = relation
-        .select(Topic::id)
-        .load_async()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L915#0", &promise.is_async());
-    check("L915#1", &loaded.pluck(Topic::id));
-    check("L915#1", promise.get().await.unwrap());
+    let (plucked, none) = capture(async { loaded.pluck(Topic::id) }).await;
+    let (promised, sql) = capture(async {
+        let mut promise = relation.select(Topic::id).load_async().on(&tx).await?;
+        Ok::<_, loco_orm::Error>((promise.is_async(), promise.get().await.cloned()))
+    })
+    .await;
+    let (is_async, ids) = promised.unwrap();
+    check("L915#0", &(is_async && none.statements.is_empty()));
+    check("L915#1", &plucked);
+    check("L915#1", &ids.unwrap());
+    check_sql("L915#1", &sql);
 }
 
 #[tokio::test]
@@ -1057,10 +1059,17 @@ async fn calculations__test_ids_async_on_loaded_relation() {
     // Rails sends a statement for it, and so does the query here.
     let companies = Company::query().order(Company::id.asc());
     let loaded = companies.clone().load().on(&tx).await.unwrap();
-    let mut promise = companies.ids_async().on(&tx).await.unwrap();
-    check("L1128#0", &promise.is_async());
-    check("L1128#1", &loaded.ids());
-    check("L1128#1", promise.get().await.unwrap());
+    let (ids, none) = capture(async { loaded.ids() }).await;
+    let (promised, sql) = capture(async {
+        let mut promise = companies.ids_async().on(&tx).await?;
+        Ok::<_, loco_orm::Error>((promise.is_async(), promise.get().await.cloned()))
+    })
+    .await;
+    let (is_async, asked) = promised.unwrap();
+    check("L1128#0", &(is_async && none.statements.is_empty()));
+    check("L1128#1", &ids);
+    check("L1128#1", &asked.unwrap());
+    check_sql("L1128#1", &sql);
 }
 
 // `topics` read a second time as Rails' own join alias for `Topic.joins(:replies)`.

@@ -187,14 +187,20 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
 #[tokio::test]
 async fn associations__test_push_does_not_lose_additions_to_new_record() {
     let cx = Cx::new(&["authors", "posts"]).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
     let josh = Graph::create(Author::new().set(Author::name, "Josh")).has_many(
         Author::posts,
         Post::new()
             .set(Post::title, "New on Edge")
             .set(Post::body, "More cool stuff!"),
     );
-    check("L544", &(josh.attached(Author::posts) > 0));
+    // Loaded: the target is there without a statement.
+    let (target, sql) = capture(josh.load_target(Author::posts).on(&tx)).await;
+    let size = target.unwrap().len();
+    check(
+        "L544",
+        &(sql.statements.is_empty() && size == josh.attached(Author::posts)),
+    );
     check("L545", &josh.attached(Author::posts));
 }
 
@@ -202,14 +208,20 @@ async fn associations__test_push_does_not_lose_additions_to_new_record() {
 #[tokio::test]
 async fn associations__test_append_behaves_like_push() {
     let cx = Cx::new(&["authors", "posts"]).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
     let josh = Graph::create(Author::new().set(Author::name, "Josh")).has_many(
         Author::posts,
         Post::new()
             .set(Post::title, "New on Edge")
             .set(Post::body, "More cool stuff!"),
     );
-    check("L551", &(josh.attached(Author::posts) > 0));
+    // Loaded: the target is there without a statement.
+    let (target, sql) = capture(josh.load_target(Author::posts).on(&tx)).await;
+    let size = target.unwrap().len();
+    check(
+        "L551",
+        &(sql.statements.is_empty() && size == josh.attached(Author::posts)),
+    );
     check("L552", &josh.attached(Author::posts));
 }
 
@@ -318,21 +330,30 @@ async fn associations__join_model__test_has_many_through_with_custom_primary_key
     check("L329", &relation("Author", &authors));
 }
 
-/// `Preloader.new(records: [Post.new(author: a), Post.new], associations: :author).call` runs
-/// nothing: a post that is not stored has no key to read an author by, so each of the two
-/// reads is empty and sends no statement.
+/// `Preloader.new(records: [Post.new(author: a), Post.new], associations: :author).call`: loading the target of a new
+/// post sends nothing. The first post keeps the author it was given, the second has none.
 #[tokio::test]
 async fn associations__test_preload_with_unpersisted_records_no_ops() {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
-    let (found, sql) = Box::pin(capture(async {
-        let with_author = Post::new().related(Post::author).first().on(&tx).await;
-        let without_author = Post::new().related(Post::author).first().on(&tx).await;
-        (with_author, without_author)
+    let with_author =
+        Graph::create(Post::new()).belongs_to(Post::author, Author::new().set(Author::name, "A"));
+    let without_author = Graph::create(Post::new());
+    let ((held, missing), sql) = Box::pin(capture(async {
+        let held = with_author.load_target(Post::author).on(&tx).await.unwrap();
+        let missing = without_author.load_target(Post::author).on(&tx).await;
+        (held, missing.unwrap())
     }))
     .await;
-    check("L1444", &sql.statements.len());
-    // The first read (a post with an author set in Rails) is covered by loco-orm/tests/sx_unsaved_reads.rs.
-    found.0.unwrap();
-    check("L1444/2:assert_nil", &found.1.unwrap().map(|p| p.id));
+    // `assert_same author, new_post_with_author.author`: the target is the one record that was attached.
+    let names: Vec<_> = held.built.iter().map(|a| a.get(Author::name)).collect();
+    check(
+        "L1444/1:assert",
+        &(held.len() == 1 && names == [Some("A".to_owned())]),
+    );
+    check(
+        "L1444/2:assert_nil",
+        &(!missing.is_empty()).then_some(missing.len()),
+    );
+    check("L1444/5:assert_equal", &sql.statements.len());
 }

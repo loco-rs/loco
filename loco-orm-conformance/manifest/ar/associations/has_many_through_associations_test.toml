@@ -184,7 +184,7 @@ ruby = "test_associate_existing"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D128"
+decision = "D6261"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -239,6 +239,7 @@ ruby = "test_concat"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
+decision = "D6261"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -570,7 +571,7 @@ ruby = "test_replace_association"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D128"
+decision = "D6261"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -756,7 +757,7 @@ ruby = "test_association_callback_ordering"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D202"
+decision = "D6261"
 tags = ["was:na(R18)", "t4:was:port"]
 
 [[test]]
@@ -847,7 +848,7 @@ ruby = "test_has_many_through_uses_the_through_model_to_create_transactions"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D205"
+decision = "D6261"
 tags = ["was:na(R08)", "t1e:was:port", "h3:was:deferred(callback-chain)", "t4:was:port", "spec:12.10"]
 
 [[test]]
@@ -1011,7 +1012,7 @@ ruby = "test_collection_singular_ids_setter_with_required_type_cast"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D128"
+decision = "D6261"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1140,7 +1141,7 @@ ruby = "test_has_many_through_with_through_scope_with_includes"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D202"
+decision = "D6262"
 tags = ["t1e:was:port", "t1f:was:deferred(association-scope)", "t4:was:port"]
 
 [[test]]
@@ -1329,7 +1330,7 @@ ruby = "test_primary_key_option_on_source"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D202"
+decision = "D6261"
 
 [[test]]
 id = "associations__has_many_through_associations__test_create_should_not_raise_exception_when_join_record_has_errors"

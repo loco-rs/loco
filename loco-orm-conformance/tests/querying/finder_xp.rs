@@ -234,21 +234,19 @@ async fn finder__test_include_on_unloaded_relation_with_having_referencing_alias
     }
     let tx = cx.tx().await;
     // `Author.select("COUNT(*) as total_posts", "authors.*").joins(:posts).group(:id)
-    // .having("total_posts > 2").include?(author)`: the select alias is the projection's field, and `include?` asks
-    // whether the relation has a row with the author's key.
-    for (line, label) in [
-        ("L524", fixtures::authors::BOB),
-        ("L525", fixtures::authors::MARY),
-    ] {
-        let author = RAuthor::find(Id::new(label)).on(&tx).await.unwrap();
-        let included = RAuthor::filter(RAuthor::id.eq(author.id))
-            .joins(RAuthor::posts)
-            .group(RAuthor::id)
-            .having(condition("total_posts > 2"))
-            .select_as::<AuthorPostTotal>()
-            .exists()
-            .on(&tx)
-            .await;
-        check(line, &included.unwrap());
-    }
+    // .having("total_posts > 2").include?(author)`: the select alias is the projection's field. For a relation
+    // with a `having`, `include?` loads the rows and looks among them, and so does the port.
+    let totals = RAuthor::query()
+        .joins(RAuthor::posts)
+        .group(RAuthor::id)
+        .having(condition("total_posts > 2"))
+        .select_as::<AuthorPostTotal>()
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    let bob = totals.iter().any(|t| t.id == Id::new(3));
+    let mary = totals.iter().any(|t| t.id == Id::new(2));
+    check("L524", &bob);
+    check("L525", &mary);
 }

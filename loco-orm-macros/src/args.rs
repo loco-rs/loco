@@ -772,10 +772,5 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             "`join_hooks` is for a join model without a key (`primary_key = none`); one with a key takes `callbacks`".into()
         })?;
     }
-    if out.strict_by_default != Some(true) {
-        given.refuse(&["strict_loading_mode"], |_| {
-            "`strict_loading_mode` is the mode of `strict_loading_by_default`, which this model does not have".into()
-        })?;
-    }
     Ok(out)
 }

@@ -266,6 +266,13 @@ async fn query_logs__test_resets_cache_on_context_update() {
     let second = first.with_query_context(QueryContext::new().with(TEMPORARY, "new_value"));
     let (_, sql) = capture(raw::execute("SELECT 1").run().on(&second)).await;
     matched("L143", &sql, r"^SELECT 1 /\*temporary_tag:new_value\*/$");
+    // The first handle keeps its context.
+    let (_, sql) = capture(raw::execute("SELECT 1").run().on(&first)).await;
+    check_match(
+        "L137#0",
+        sql.only(),
+        r"^SELECT 1 /\*temporary_tag:value\*/$",
+    );
 }
 
 #[tokio::test]

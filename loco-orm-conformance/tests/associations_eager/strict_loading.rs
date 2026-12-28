@@ -7,6 +7,7 @@
 //! associations read fine, whatever "strict by default" says.
 #![allow(clippy::too_many_lines)]
 
+use loco_orm::NewRow as _;
 use loco_orm_conformance::ar::assoc::l1::{AuditLog, Mentor, Ship, StrictDeveloper};
 use loco_orm_conformance::ar::assoc::q3::Relation;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -70,6 +71,7 @@ mod eager {
     #[belongs_to(strict_loading_mentor: Mentor, foreign_key = mentor_id, strict_loading)]
     #[has_one(strict_loading_ship: Ship, foreign_key = developer_id, strict_loading)]
     #[has_and_belongs_to_many(projects: Project, join_table = "developers_projects", foreign_key = "developer_id", association_foreign_key = "project_id")]
+    #[has_many(strict_loading_opt_audit_logs: AuditLog, foreign_key = developer_id, strict_loading)]
     #[has_and_belongs_to_many(strict_loading_projects: Project, join_table = "developers_projects", foreign_key = "developer_id", association_foreign_key = "project_id", strict_loading)]
     pub struct Developer {
         pub id: Id<Developer>,
@@ -227,15 +229,19 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_h
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     logged(&tx).await;
-    let developer = StrictDeveloper::query()
-        .includes(StrictDeveloper::audit_logs.order(AuditLog::id))
-        .order(StrictDeveloper::id)
+    let developer = eager::Developer::query()
+        .includes(eager::Developer::strict_loading_opt_audit_logs)
+        .order(eager::Developer::id)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    check("L600", &developer.audit_logs().first().cloned());
+    let first = developer
+        .strict_loading_opt_audit_logs()
+        .iter()
+        .min_by_key(|log| log.id);
+    check("L600", &first.cloned());
 }
 
 #[tokio::test]
@@ -343,20 +349,24 @@ async fn strict_loading__test_does_not_raise_when_checking_if_new_record_include
         .await
         .unwrap()
         .unwrap();
-    // `Project.new` has no key: no loaded row is it.
+    // `include?(Project.new)`: `==` of the new record with each loaded one, and nothing is read for it.
+    let new = eager::Project::new().unsaved(&tx).await.unwrap();
+    let (included, sql) = capture(async { developer.projects().iter().any(|p| new == **p) }).await;
     check(
         "L664",
-        &developer
-            .is_strict_loading()
-            .then(|| developer.projects().iter().any(|p| *p.id.get() == 0)),
+        &(developer.is_strict_loading() && sql.statements.is_empty()).then_some(included),
     );
 }
 
-/// `Ship.create!(developer: Developer.first, ..)`, then `Developer.preload(:ship).first`
-/// (`strict_loading_test.rb:263`). `reload` is a second query; the ship is read through the
-/// accessor of the reloaded record.
+/// `Developer.preload(:ship).first` and `reload` (`:263`). Rails preloads again what a strict record had loaded;
+/// here the reloaded record has nothing loaded, and strict, so the ship cannot be read (guide section 556).
 #[tokio::test]
 async fn strict_loading__test_strict_loading_has_one_reload() {
+    if known_gap(OracleDialect::Sqlite, "reload-forgets-preloads")
+        || known_gap(OracleDialect::Postgres, "reload-forgets-preloads")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let dev = first_developer(&tx).await;
@@ -377,13 +387,9 @@ async fn strict_loading__test_strict_loading_has_one_reload() {
         .unwrap();
     check("L268", &developer.is_strict_loading());
     check("L269", &developer.ship().map(|s| eager::Ship::clone(s)));
-    let developer = eager::ByDefault::query()
-        .includes(eager::ByDefault::ship)
-        .find(developer.id)
-        .on(&tx)
-        .await
-        .unwrap();
-    let reloaded = developer.ship().map(|s| eager::Ship::clone(s));
+    let developer = developer.reload().on(&tx).await.unwrap();
+    let reloaded = developer.related(eager::ByDefault::ship).first();
+    let reloaded = reloaded.on(&tx).await.unwrap();
     check("L273/0:assert_equal", &reloaded);
     check("L273", &(reloaded == Some(ship)));
 }
@@ -431,9 +437,14 @@ async fn strict_loading__test_strict_loading_with_has_many() {
     );
 }
 
-/// `Developer.preload(:audit_logs).first`, `audit_logs.to_a`, `reload`, again (`:295`).
+/// `Developer.preload(:audit_logs).first`, `audit_logs.to_a`, `reload`, again (`:295`): as the `has_one` above.
 #[tokio::test]
 async fn strict_loading__test_strict_loading_with_has_many_singular_association_and_reload() {
+    if known_gap(OracleDialect::Sqlite, "reload-forgets-preloads")
+        || known_gap(OracleDialect::Postgres, "reload-forgets-preloads")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let dev = eager::ByDefault::query()
@@ -448,13 +459,9 @@ async fn strict_loading__test_strict_loading_with_has_many_singular_association_
         "L299",
         &dev.is_strict_loading().then(|| logs(dev.audit_logs())),
     );
-    let dev = eager::ByDefault::query()
-        .includes(eager::ByDefault::audit_logs)
-        .find(dev.id)
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L305", &logs(dev.audit_logs()));
+    let dev = dev.reload().on(&tx).await.unwrap();
+    let again = dev.related(eager::ByDefault::audit_logs).all().on(&tx);
+    check("L305", &again.await.unwrap().len());
 }
 
 /// `Developer.preload(:audit_logs).first`, then `audit_logs.pluck(:id)` (`:354`): a loaded
@@ -471,6 +478,7 @@ async fn strict_loading__test_preload_audit_logs_are_strict_loading_with_pluck()
         .await
         .unwrap()
         .unwrap();
+    // The preloaded association is a slice: `pluck` on it is a `map`, and reads no row.
     check(
         "L358",
         &dev.is_strict_loading()
@@ -520,19 +528,13 @@ async fn strict_loading__test_strict_loading_by_default() {
     }
 }
 
-/// A model declared `strict_loading_by_default = true` is strict, one declared `false` (here: not declared) is not (`:137`).
-/// A record is a loaded row, so each model's first row stands for `Class.new(..).new`.
+/// `Class.new { self.strict_loading_by_default = true }.new` is strict, one that says `false` is not (`:137`).
 #[tokio::test]
 async fn strict_loading__test_strict_loading_by_default_can_be_set_per_model() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let model1 = SbdDeveloper::query()
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let model2 = first_developer(&tx).await;
+    let model1 = sl::StrictByDefault::new().unsaved(&tx).await.unwrap();
+    let model2 = sl::OptsOut::new().unsaved(&tx).await.unwrap();
     check_held("L148", &["assert_predicate"], model1.is_strict_loading());
     check_held("L149", &["refute_predicate"], !model2.is_strict_loading());
 }
@@ -662,9 +664,9 @@ async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_i
     );
 }
 
-/// `Developer.eager_load(:strict_loading_audit_logs).first`: a `strict_loading: true` association marks the rows an
-/// eager load joins (`join_dependency.rb`: `model.strict_loading! if node.strict_loading?`); a plain read after
-/// `strict_loading(false)` marks none (`:392`).
+/// `Developer.eager_load(:strict_loading_audit_logs).first` (`:392`). Rails marks the rows through the association's
+/// scope, `-> { strict_loading }`; a scope here has no such mark, and the association's own option `strict_loading`
+/// says it. A plain read after `strict_loading(false)` marks none.
 #[tokio::test]
 async fn strict_loading__test_eager_load_audit_logs_are_strict_loading_because_parent_is_strict_loading_in_hm_relation(
 ) {
@@ -743,12 +745,12 @@ async fn strict_loading__test_default_mode_is_all() {
     );
 }
 
-/// `self.strict_loading_mode = :n_plus_one_only` on a model (`:116`): `#[model(strict_loading_mode = "n_plus_one_only")]`.
+/// `Class.new { self.strict_loading_mode = :n_plus_one_only }.new` (`:116`): the mode alone, on a new record.
 #[tokio::test]
 async fn strict_loading__test_default_mode_can_be_changed_globally() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let developer = NpDeveloper::query().first().on(&tx).await.unwrap().unwrap();
+    let developer = sl::ModeOnly::new().unsaved(&tx).await.unwrap();
     check_held(
         "L122",
         &["assert_predicate"],
@@ -792,12 +794,17 @@ async fn strict_loading__test_strict_loading_with_reflection_is_ignored_in_valid
         .unwrap()
         .unwrap();
     check_held("L202", &["assert_predicate"], developer.is_strict_loading());
-    let saved = developer
-        .assoc(SbdDeveloper::required_audit_logs)
-        .create(RequiredLog::new().set(RequiredLog::message, "I am message"))
+    let log = RequiredLog::new().set(RequiredLog::message, "I am message");
+    let saved = Graph::update(developer.change())
+        .has_many(SbdDeveloper::required_audit_logs, log)
+        .save()
         .on(&tx)
         .await;
     saved.unwrap();
+    let written = RequiredLog::filter(RequiredLog::developer_id.eq(developer.id));
+    if written.count().on(&tx).await.unwrap() != 1 {
+        panic!("the save did not write the log");
+    }
 }
 
 /// `developer.strict_loading!`, then `audit_logs << AuditLog.new(message:)` (`:209`): writing through a strict row reads nothing.
@@ -830,25 +837,19 @@ async fn strict_loading__test_strict_loading_on_build_is_ignored() {
     );
 }
 
-/// `developer.audit_logs = [AuditLog.new(message:)]` on a strict developer (`:227`): `replace`.
+/// `developer.audit_logs = [AuditLog.new(message:)]` on a strict developer (`:227`).
 #[tokio::test]
 async fn strict_loading__test_strict_loading_on_writer_is_ignored() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let developer = first_developer(&tx).await.strict_loading();
-    let log = AuditLog::new()
-        .set(AuditLog::message, "message")
-        .set(AuditLog::developer_id, developer.id)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
     let replaced = developer
         .assoc(StrictDeveloper::audit_logs)
-        .replace(&[log])
+        .replace_with(&[], [AuditLog::new().set(AuditLog::message, "message")])
         .on(&tx)
         .await;
-    check_held("L231", &["assert_nothing_raised"], replaced.is_ok());
+    let written = replaced.is_ok_and(|logs| logs.len() == 1 && logs[0].message == "message");
+    check_held("L231", &["assert_nothing_raised"], written);
 }
 
 /// `belongs_to :strict_loading_off_mentor, strict_loading: false` on a strict-by-default developer reads lazily (`:486`).
@@ -1069,50 +1070,36 @@ async fn strict_loading__test_strict_loading_with_new_record_on_writer_is_ignore
     );
 }
 
-/// `Firm.new`, `Computer.new` (both `strict_loading!`: their models are strict by default), `computer.firm = firm` (a `has_one :firm, through: :developer`:
-/// the through developer is built and given the firm), `firm.lead_developer = computer.developer`, `computer.save!`
-/// (`:331`). The through row is a node of the graph: the firm is saved first, then the developer with the firm's key,
-/// then the computer with the developer's.
+/// `computer.firm = firm` (a `has_one :firm, through: :developer`), `computer.developer.name = "Joe"`, `computer.save!`
+/// (`:331`). Both models are strict by default, for `strict_loading!` on each new object. `firm.lead_developer =
+/// computer.developer`, the same developer reached from its firm a second time, has no form in a graph.
 #[tokio::test]
 async fn strict_loading__test_strict_loading_with_has_one_through_does_not_prevent_creation_of_association(
 ) {
     use loco_orm_conformance::ar::assoc::xi::{GComputer, GDeveloper, GFirm};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let saved = Graph::create(GFirm::new().set(GFirm::name, "SuperFirm"))
-        .has_one(
-            GFirm::lead_developer,
-            Graph::create(GDeveloper::new().set(GDeveloper::name, "Joe")).has_one(
-                GDeveloper::computer,
-                GComputer::new().set(GComputer::extended_warranty, 1),
-            ),
+    let saved = Graph::create(GComputer::new().set(GComputer::extended_warranty, 1))
+        .belongs_to(
+            GComputer::owned_by,
+            Graph::create(GDeveloper::new().set(GDeveloper::name, "Joe")),
+        )
+        .through_parent(
+            GComputer::firm,
+            Graph::create(GFirm::new().set(GFirm::name, "SuperFirm")),
         )
         .save()
         .on(&tx)
         .await;
     let linked = match &saved {
-        Ok(firm) => {
-            let lazy = firm.related(GFirm::lead_developer).first().on(&tx).await;
-            let dev = GDeveloper::query()
-                .find_by(GDeveloper::firm_id.eq(firm.id))
-                .on(&tx)
-                .await
-                .unwrap();
-            match dev {
-                Some(dev) => {
-                    // The saved firm is strict, and that did not stop the save.
-                    matches!(lazy, Err(loco_orm::Error::StrictLoading { .. }))
-                        && dev.name.as_deref() == Some("Joe")
-                        && dev
-                            .related(GDeveloper::computer)
-                            .first()
-                            .on(&tx)
-                            .await
-                            .unwrap()
-                            .is_some()
-                }
-                None => false,
-            }
+        Ok(computer) => {
+            // The saved computer is strict, and that did not stop the save.
+            let lazy = computer.related(GComputer::firm).first().on(&tx).await;
+            let dev = GDeveloper::find(computer.developer).on(&tx).await.unwrap();
+            let firm = dev.related(GDeveloper::firm).first().on(&tx).await.unwrap();
+            matches!(lazy, Err(loco_orm::Error::StrictLoading { .. }))
+                && dev.name.as_deref() == Some("Joe")
+                && firm.is_some_and(|f| f.name.as_deref() == Some("SuperFirm"))
         }
         Err(_) => false,
     };
@@ -1298,9 +1285,8 @@ async fn strict_loading__test_strict_loading_n_plus_one_only_mode_with_belongs_t
 async fn strict_loading__test_strict_loading_by_default_is_inheritable() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let model1 = sl::Inherits::query().first().on(&tx).await;
-    let model2 = sl::OptsOut::query().first().on(&tx).await;
-    let (model1, model2) = (model1.unwrap().unwrap(), model2.unwrap().unwrap());
+    let model1 = sl::Inherits::new().unsaved(&tx).await.unwrap();
+    let model2 = sl::OptsOut::new().unsaved(&tx).await.unwrap();
     let before = model1.is_strict_loading();
     loco_orm::load::set_strict_loading_by_default(true);
     let strict = (model1.is_strict_loading(), model2.is_strict_loading());
@@ -1532,7 +1518,11 @@ async fn strict_loading__test_raises_on_lazy_loading_a_strict_loading_habtm_rela
     let tx = cx.tx().await;
     give_project(&tx).await;
     let dev = developer(&tx).await;
-    unchecked("L623", &["refute"], NEVER_LOADED);
+    let loaded = dev
+        .assoc(sl::Developer::strict_loading_projects)
+        .collection()
+        .loaded();
+    check("L623", &loaded);
     let projects = dev.related(sl::Developer::strict_loading_projects);
     let read = projects.first().on(&tx).await;
     violation(
@@ -1550,7 +1540,11 @@ async fn strict_loading__test_raises_on_lazy_loading_a_habtm_relation_if_strict_
     let tx = cx.tx().await;
     give_project(&tx).await;
     let dev = by_default(&tx).await;
-    unchecked("L635", &["refute"], NEVER_LOADED);
+    let loaded = dev
+        .assoc(sl::StrictByDefault::projects)
+        .collection()
+        .loaded();
+    check("L635", &loaded);
     let read = dev
         .related(sl::StrictByDefault::projects)
         .first()

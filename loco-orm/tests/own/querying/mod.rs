@@ -40,6 +40,7 @@ mod inverse;
 mod joined;
 mod keyed;
 mod leaving;
+mod linking;
 mod listed;
 mod listed_columns;
 mod literal_values;

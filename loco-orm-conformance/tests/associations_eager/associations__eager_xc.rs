@@ -80,9 +80,10 @@ async fn associations__eager__test_join_eager_with_empty_order_should_generate_v
     let tx = cx.tx().await;
     // `Post.includes(:comments).order("").where(comments: { body: .. }).first`: the blank order text is dropped.
     let post = RPost::query()
-        .eager_load(RPost::comments)
+        .includes(RPost::comments)
         .order(raw_expr::<i64>(""))
-        .filter(RComment::body.eq("Thank you for the welcome"))
+        .references(RPost::comments)
+        .filter(raw::condition("comments.body = ?").bind("Thank you for the welcome".to_owned()))
         .first()
         .on(&tx)
         .await

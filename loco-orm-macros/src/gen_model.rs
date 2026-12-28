@@ -1331,12 +1331,14 @@ impl Generator<'_> {
         } else {
             quote!(#model)
         };
-        let strict_mode = if self.n_plus_one {
+        let strict_mode = if self.n_plus_one_strict {
             quote!(#p::ModeNPlusOneDeclared)
+        } else if self.n_plus_one {
+            quote!(#p::ModeNPlusOne)
         } else {
             quote!(#p::ModeAll)
         };
-        let of_fixture = if self.n_plus_one {
+        let of_fixture = if self.n_plus_one_strict {
             Some(quote!(#p::NPlusOneMark))
         } else {
             (self.strict_by_default == Some(true)).then(|| quote!(#p::LooseMark))

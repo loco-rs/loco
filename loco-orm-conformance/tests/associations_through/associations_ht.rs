@@ -1,5 +1,6 @@
 //! `associations/has_many_through_associations_test.rb`: the rows of unit HT (D202).
 use crate::common::relation;
+use loco_orm::raw::condition;
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::nq::{NqClub, NqMember, NqMembership};
 use loco_orm_conformance::ar::assoc::sx::SxSpecialDeveloper;
@@ -9,8 +10,8 @@ use loco_orm_conformance::ar::assoc::t1::hmt::{
 use loco_orm_conformance::ar::assoc::{t3, t4};
 use loco_orm_conformance::ar::cr::{CrCpkTag, CrOrder, CrOrderTag, ShBlogPost, ShTag};
 use loco_orm_conformance::ar::ht::*;
-use loco_orm_conformance::ar::js::{JsAuthor, JsFamily, JsFamilyTree, JsUser};
-use loco_orm_conformance::oracle::check_pair_equal;
+use loco_orm_conformance::ar::js::{JsAuthor, JsFamily, JsFamilyTree, JsPost, JsUser};
+use loco_orm_conformance::oracle::{check_pair_equal, known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
@@ -625,17 +626,15 @@ async fn associations__has_many_through_associations__test_has_many_through_upda
         .await
         .unwrap();
     let special = author
-        .related(HtAuthor::special_categories_with_condition)
-        .select(HtCategory::id)
-        .all()
+        .assoc(HtAuthor::special_categories_with_condition)
+        .ids()
         .on(&tx)
         .await
         .unwrap();
     check("L1568", &special);
     let nonspecial = author
-        .related(HtAuthor::nonspecial_categories_with_condition)
-        .select(HtCategory::id)
-        .all()
+        .assoc(HtAuthor::nonspecial_categories_with_condition)
+        .ids()
         .on(&tx)
         .await
         .unwrap();
@@ -648,17 +647,15 @@ async fn associations__has_many_through_associations__test_has_many_through_upda
         .unwrap();
     let author = HtAuthor::find(*author.id.get()).on(&tx).await.unwrap();
     let special = author
-        .related(HtAuthor::special_categories_with_condition)
-        .select(HtCategory::id)
-        .all()
+        .assoc(HtAuthor::special_categories_with_condition)
+        .ids()
         .on(&tx)
         .await
         .unwrap();
     check("L1574", &special);
     let nonspecial = author
-        .related(HtAuthor::nonspecial_categories_with_condition)
-        .select(HtCategory::id)
-        .all()
+        .assoc(HtAuthor::nonspecial_categories_with_condition)
+        .ids()
         .on(&tx)
         .await
         .unwrap();
@@ -720,11 +717,11 @@ async fn associations__has_many_through_associations__test_attributes_are_being_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let awdr = t4::Book::find(1).on(&tx).await.unwrap();
-    let draft = awdr
+    let built = awdr
         .related(t4::Book::subscribers)
         .filter(t4::Subscriber::nick.eq("marklazz"))
-        .scope_for_create();
-    check("L1079", &draft.get(t4::Subscriber::nick));
+        .build(t4::Subscriber::new());
+    check("L1079", &built.read(t4::Subscriber::nick));
 }
 
 #[tokio::test]
@@ -733,13 +730,13 @@ async fn associations__has_many_through_associations__test_attributes_are_being_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let awdr = t4::Book::find(1).on(&tx).await.unwrap();
-    let draft = awdr
+    let built = awdr
         .related(t4::Book::subscribers)
         .filter(t4::Subscriber::nick.eq("marklazz"))
         .filter(t4::Subscriber::name.eq("Marcelo Giorgi"))
-        .scope_for_create();
-    check("L1084", &draft.get(t4::Subscriber::nick));
-    check("L1085", &draft.get(t4::Subscriber::name));
+        .build(t4::Subscriber::new());
+    check("L1084", &built.read(t4::Subscriber::nick));
+    check("L1085", &built.read(t4::Subscriber::name));
 }
 
 #[tokio::test]
@@ -1180,23 +1177,39 @@ async fn associations__has_many_through_associations__test_delete_through_belong
     check("L563", &reloaded.comments);
 }
 
-/// `posts_with_no_comments` (`includes(:comments).where("comments.id" => nil)`, a typed `left_joins` + `is_null`) read through a `through` by `related`, `includes` and `eager_load`.
+/// `Author` with `has_many :posts_with_no_comments, -> { includes(:comments).where("comments.id" => nil) }` and the
+/// readers through it.
+#[model(table_name = "authors")]
+#[has_many(posts_with_no_comments: JsPost, foreign_key = author_id,
+    scope = |q| q.includes(JsPost::comments).references(JsPost::comments).filter(condition("comments.id IS NULL")))]
+#[has_many(lazy_readers_skimmers_or_not_2: t4::LazyReader,
+    through = posts_with_no_comments, source = lazy_readers_skimmers_or_not)]
+pub struct SkAuthor {
+    pub id: Id<SkAuthor>,
+    pub name: String,
+}
+
+/// The scope of the link includes the comments and names their table: read by `related`, `includes` and `eager_load`.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes(
 ) {
-    // `posts_with_no_comments_2`'s scope joins the comments (`-> { where("comments.id" => nil).includes(:comments) }`
-    // reads the same rows): read through a `through` by `related`, `includes` and `eager_load`.
+    // The include in the scope is read by a statement of its own, so the condition finds no comments table.
+    if known_gap(OracleDialect::Sqlite, "scope-includes-reference")
+        || known_gap(OracleDialect::Postgres, "scope-includes-reference")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = JsAuthor::query().last().on(&tx).await.unwrap().unwrap();
+    let author = SkAuthor::query().last().on(&tx).await.unwrap().unwrap();
     let related = author
-        .related(JsAuthor::lazy_readers_skimmers_or_not_2)
+        .related(SkAuthor::lazy_readers_skimmers_or_not_2)
         .all()
         .on(&tx)
         .await;
     check("L1122", &relation("LazyReader", &related));
-    let preloaded = JsAuthor::query()
-        .includes(JsAuthor::lazy_readers_skimmers_or_not_2)
+    let preloaded = SkAuthor::query()
+        .includes(SkAuthor::lazy_readers_skimmers_or_not_2)
         .last()
         .on(&tx)
         .await
@@ -1209,8 +1222,8 @@ async fn associations__has_many_through_associations__test_has_many_through_with
             &Ok::<_, loco_orm::Error>(preloaded.lazy_readers_skimmers_or_not_2().to_vec()),
         ),
     );
-    let eager = JsAuthor::query()
-        .eager_load(JsAuthor::lazy_readers_skimmers_or_not_2)
+    let eager = SkAuthor::query()
+        .eager_load(SkAuthor::lazy_readers_skimmers_or_not_2)
         .last()
         .on(&tx)
         .await

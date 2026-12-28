@@ -1,0 +1,155 @@
+{
+ "rows": 9969,
+ "sqlite": {
+  "counts": {
+   "passed": 8962,
+   "rails_skipped": 977,
+   "gap": 30,
+   "pg18": 0,
+   "failed": 0,
+   "missing": 0
+  },
+  "gaps": {
+   "arel-abstract-boolean": [
+    "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_false",
+    "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_trueclass"
+   ],
+   "arel-caret": [
+    "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor"
+   ],
+   "arel-time-with-zone": [
+    "arel__insert_manager__test_insert_inserts_time"
+   ],
+   "arel-union-parentheses": [
+    "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_select_statements_with_parentheses",
+    "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses_select_statements_with_parentheses"
+   ],
+   "authenticate-by-refusal-slower": [
+    "secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found"
+   ],
+   "before-committed-on-all-records": [
+    "touch_later__test_touching_through_nested_attributes_without_before_committed_on_all_records"
+   ],
+   "built-record-inverse": [
+    "associations__has_many_associations__test_build_from_association_sets_inverse_instance",
+    "associations__has_many_associations__test_build_from_polymorphic_association_sets_inverse_instance"
+   ],
+   "counter-cache-in-memory": [
+    "associations__belongs_to_associations__test_belongs_to_counter_after_touch"
+   ],
+   "failed-migration-message": [
+    "migration__test_migration_without_transaction",
+    "migration__test_migrator_one_up_with_exception_and_rollback",
+    "migration__test_migrator_one_up_with_exception_and_rollback_using_run"
+   ],
+   "in-memory-counter": [
+    "associations__has_many_associations__test_counter_cache_updates_in_memory_after_concat",
+    "associations__has_many_associations__test_counter_cache_updates_in_memory_after_create",
+    "associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_array",
+    "associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns",
+    "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled",
+    "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled"
+   ],
+   "keyless-callbacks": [
+    "transactions__test_transaction_rollback_with_primarykeyless_tables"
+   ],
+   "private-field-constant": [
+    "am__attribute_methods__test_should_not_interfere_with_respond_to_if_the_attribute_has_a_private_protected_method"
+   ],
+   "reload-forgets-preloads": [
+    "strict_loading__test_strict_loading_has_one_reload",
+    "strict_loading__test_strict_loading_with_has_many_singular_association_and_reload"
+   ],
+   "rows-to-xml": [
+    "relations__test_to_xml"
+   ],
+   "scope-includes-reference": [
+    "associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes"
+   ],
+   "sqlite-real-decimal-readback": [
+    "migration__test_add_table_with_decimals"
+   ],
+   "touch-reads-the-record": [
+    "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent",
+    "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_removed_parent",
+    "associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
+   ]
+  }
+ },
+ "postgres": {
+  "counts": {
+   "passed": 9691,
+   "rails_skipped": 239,
+   "gap": 32,
+   "pg18": 7,
+   "failed": 0,
+   "missing": 0
+  },
+  "gaps": {
+   "arel-caret": [
+    "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor"
+   ],
+   "authenticate-by-refusal-slower": [
+    "secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found"
+   ],
+   "before-committed-on-all-records": [
+    "touch_later__test_touching_through_nested_attributes_without_before_committed_on_all_records"
+   ],
+   "built-record-inverse": [
+    "associations__has_many_associations__test_build_from_association_sets_inverse_instance",
+    "associations__has_many_associations__test_build_from_polymorphic_association_sets_inverse_instance"
+   ],
+   "bulk-schema-introspection-count": [
+    "migration__test_changing_column_null_with_default",
+    "migration__test_changing_columns"
+   ],
+   "counter-cache-in-memory": [
+    "associations__belongs_to_associations__test_belongs_to_counter_after_touch"
+   ],
+   "failed-migration-message": [
+    "migration__test_migration_without_transaction",
+    "migration__test_migrator_one_up_with_exception_and_rollback",
+    "migration__test_migrator_one_up_with_exception_and_rollback_using_run"
+   ],
+   "in-memory-counter": [
+    "associations__has_many_associations__test_counter_cache_updates_in_memory_after_concat",
+    "associations__has_many_associations__test_counter_cache_updates_in_memory_after_create",
+    "associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_array",
+    "associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns",
+    "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled",
+    "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled"
+   ],
+   "keyless-callbacks": [
+    "transactions__test_transaction_rollback_with_primarykeyless_tables"
+   ],
+   "private-field-constant": [
+    "am__attribute_methods__test_should_not_interfere_with_respond_to_if_the_attribute_has_a_private_protected_method"
+   ],
+   "raw-bind-as-text": [
+    "adapters__postgresql__bind_parameter__test_where_with_boolean_for_string_column_using_bind_parameters",
+    "adapters__postgresql__bind_parameter__test_where_with_decimal_for_string_column_using_bind_parameters",
+    "adapters__postgresql__bind_parameter__test_where_with_float_for_string_column_using_bind_parameters",
+    "adapters__postgresql__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters",
+    "adapters__postgresql__bind_parameter__test_where_with_rational_for_string_column_using_bind_parameters"
+   ],
+   "reload-forgets-preloads": [
+    "strict_loading__test_strict_loading_has_one_reload",
+    "strict_loading__test_strict_loading_with_has_many_singular_association_and_reload"
+   ],
+   "rows-to-xml": [
+    "relations__test_to_xml"
+   ],
+   "scope-includes-reference": [
+    "associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes"
+   ],
+   "statement-name-in-event": [
+    "adapters__postgresql__connection__test_statement_key_is_logged"
+   ],
+   "touch-reads-the-record": [
+    "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_reassigned_parent",
+    "associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_and_removed_parent",
+    "associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_update_will_touch_record_by_fetching_from_database_if_needed"
+   ]
+  }
+ }
+}

@@ -28,43 +28,43 @@ async fn relations__test_preloading_with_associations_default_scopes_and_merges(
         .await
         .unwrap();
 
-    // `PostWithPreloadDefaultScope.all.merge(preload(:readers).joins(:readers).where(title: "Uhuu"))`.
-    let rel = PostWithPreloadDefaultScope::query()
-        .joins(PostWithPreloadDefaultScope::readers)
-        .filter(PostWithPreloadDefaultScope::title.eq("Uhuu"))
-        // Rails' `preload_values` is a set: `preload(:readers)` over the default `preload(:readers)` of both sides
-        // is one load. The type of a query lists each load, and `readers()` reads the one there is, so it is
-        // on this side alone (D6210).
-        .unscope_loads()
-        .preload(PostWithPreloadDefaultScope::readers);
-    let result = PostWithPreloadDefaultScope::query()
-        .unscope_loads()
-        .merge(rel)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    // `assert_no_queries { assert_equal [reader], result_post.readers.to_a }`
+    // `PostWithPreloadDefaultScope.all.merge(preload(:readers).joins(:readers).where(title: "Uhuu"))`: the default
+    // scope of both sides preloads the readers. A query names a relation it loads once, so each side is
+    // merged with the other one stripped of its loads.
+    let rel = || {
+        PostWithPreloadDefaultScope::query()
+            .joins(PostWithPreloadDefaultScope::readers)
+            .filter(PostWithPreloadDefaultScope::title.eq("Uhuu"))
+            .unscope_loads()
+    };
+    let scoped = PostWithPreloadDefaultScope::query().merge(rel());
+    let result = scoped.all().on(&tx).await.unwrap();
     let (readers, sql) = capture(async { result[0].readers().to_vec() }).await;
+    check("L744", &sql.statements.len());
     check("L744/0:assert_equal", &readers);
     check("L744/0:assert_equal", &[&reader]);
     check("L744/3:assert_equal", &sql.statements.len());
+    let bare = PostWithPreloadDefaultScope::query().unscope_loads();
+    let merged = bare.merge(rel().preload(PostWithPreloadDefaultScope::readers));
+    let result = merged.all().on(&tx).await.unwrap();
+    check("L744/0:assert_equal", &result[0].readers().to_vec());
 
     // `PostWithIncludesDefaultScope.all.merge(includes(:readers).where(title: "Uhuu"))`.
-    let rel = PostWithIncludesDefaultScope::query()
-        .filter(PostWithIncludesDefaultScope::title.eq("Uhuu"))
-        .unscope_loads()
-        .includes(PostWithIncludesDefaultScope::readers);
-    let result = PostWithIncludesDefaultScope::query()
-        .unscope_loads()
-        .merge(rel)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
+    let rel = || {
+        PostWithIncludesDefaultScope::query()
+            .filter(PostWithIncludesDefaultScope::title.eq("Uhuu"))
+            .unscope_loads()
+    };
+    let scoped = PostWithIncludesDefaultScope::query().merge(rel());
+    let result = scoped.all().on(&tx).await.unwrap();
     let (readers, sql) = capture(async { result[0].readers().to_vec() }).await;
+    check("L751", &sql.statements.len());
     check("L751/0:assert_equal", &readers);
     check("L751/3:assert_equal", &sql.statements.len());
+    let bare = PostWithIncludesDefaultScope::query().unscope_loads();
+    let merged = bare.merge(rel().includes(PostWithIncludesDefaultScope::readers));
+    let result = merged.all().on(&tx).await.unwrap();
+    check("L751/0:assert_equal", &result[0].readers().to_vec());
 }
 
 #[tokio::test]

@@ -713,7 +713,7 @@ ruby = "test_create_associate_when_adding_to_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "port"
-decision = "D218"
+decision = "D6261"
 tags = ["t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
@@ -764,7 +764,7 @@ ruby = "test_adding_to_has_many_through_should_return_self"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "port"
-decision = "D218"
+decision = "D6261"
 tags = ["was:na(R01)", "t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]

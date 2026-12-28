@@ -402,6 +402,26 @@ impl<M: Model> Unsaved<M> {
     pub fn primary_key_values_present(&self) -> bool {
         self.full_key().is_some()
     }
+
+    /// Rails `strict_loading?` of a new record: what the model declares
+    /// (`#[model(strict_loading_by_default)]`), else the process-wide default.
+    #[must_use]
+    pub fn is_strict_loading(&self) -> bool {
+        <M::StrictMode as crate::load::StrictMode>::MARKED || crate::load::strict_by_default::<M>()
+    }
+
+    /// Rails `strict_loading_all?` of a new record: the model's mode is `:all`, the default.
+    #[must_use]
+    pub const fn is_strict_loading_all(&self) -> bool {
+        !<M::StrictMode as crate::load::StrictMode>::N_PLUS_ONE
+    }
+
+    /// Rails `strict_loading_n_plus_one_only?` of a new record: the model declares
+    /// `strict_loading_mode = "n_plus_one_only"`.
+    #[must_use]
+    pub const fn is_strict_loading_n_plus_one_only(&self) -> bool {
+        <M::StrictMode as crate::load::StrictMode>::N_PLUS_ONE
+    }
 }
 
 /// The text of [`inspect`](Unsaved::inspect), every column listed.
@@ -425,6 +445,22 @@ impl<M: Model> PartialEq for Unsaved<M> {
             (Some(a), Some(b)) => a == b,
             _ => false,
         }
+    }
+}
+
+/// Rails `==` of a new record and a stored one (`projects.include?(Project.new)`): equal when the new record has its
+/// key set, and it is the key of `other`.
+impl<M: Model> PartialEq<M> for Unsaved<M> {
+    fn eq(&self, other: &M) -> bool {
+        let stored = other.__binds();
+        self.full_key().is_some_and(|key| {
+            M::COLUMNS
+                .iter()
+                .zip(&stored)
+                .filter(|(c, _)| c.primary_key)
+                .map(|(_, bind)| bind)
+                .eq(key)
+        })
     }
 }
 

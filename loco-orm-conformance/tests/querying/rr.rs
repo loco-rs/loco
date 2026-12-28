@@ -146,7 +146,8 @@ async fn relation__test_update_all_goes_through_normal_type_casting() {
     let tx = cx.tx().await;
     // `UpdateAllTestModel.update_all(body: "value from user", type: nil)`, then
     // `UpdateAllTestModel.first.body`: the value goes through `cast` ("cast value"), `serialize`
-    // ("type cast for database") on the way in and `deserialize` on the way out.
+    // ("type cast for database") on the way in and `deserialize` on the way out. An assignment is typed, so the
+    // test makes the cast that Rails' `update_all` makes.
     UpdateAllTestModel::query()
         .all_rows()
         .change()

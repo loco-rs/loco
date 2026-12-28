@@ -39,7 +39,7 @@ async fn associations__test_target_merging_ignores_persisted_in_memory_records()
     let mut target = posts.collection();
     check("L689", &posts.contains(&thinking).on(&tx).await.unwrap());
     // `david.thinking_posts.create!(title: "Something else entirely", ..)`: the scope does not match it.
-    posts
+    let other = posts
         .create(
             Post::new()
                 .set(Post::title, "Something else entirely")
@@ -48,6 +48,7 @@ async fn associations__test_target_merging_ignores_persisted_in_memory_records()
         .on(&tx)
         .await
         .unwrap();
+    target.append(other);
     check("L693", &target.size().on(&tx).await.unwrap());
     check("L694", &target.load().on(&tx).await.unwrap().len());
 }
@@ -67,6 +68,7 @@ async fn associations__test_target_merging_ignores_persisted_in_memory_records_w
     );
     // `member.favorite_memberships.create!` is a favorite; `update!(favorite: false)` is not.
     let membership = favorites.create(Membership::new()).on(&tx).await.unwrap();
+    target.append(membership.clone());
     membership
         .change()
         .set(Membership::favorite, false)
@@ -124,6 +126,7 @@ async fn associations__test_size_differentiates_between_new_and_persisted_in_mem
     );
     // `member.favorite_memberships.create!` is a favorite; `update!(favorite: false)` is not.
     let membership = favorites.create(Membership::new()).on(&tx).await.unwrap();
+    target.append(membership.clone());
     membership
         .change()
         .set(Membership::favorite, false)
@@ -149,6 +152,16 @@ use loco_orm_conformance::ar::assoc::ck::{CkBlogPost, CkComment};
 use loco_orm_conformance::ar::assoc::f1::{Author as FAuthor, Comment as FComment, Post as FPost};
 use loco_orm_conformance::ar::kq::{KqBook, KqOrder};
 use loco_orm_conformance::sql::capture_counted;
+
+/// Whether the loaded target is exactly one record that was built, the one with this text in `column`.
+fn only<T, C>(target: &loco_orm::write::LoadedTarget<'_, T>, column: C, text: &str) -> bool
+where
+    T: Model,
+    C: loco_orm::model::Column<Model = T, Type = String>,
+{
+    let held: Vec<_> = target.built.iter().map(|a| a.get(column)).collect();
+    target.len() == 1 && held == [Some(text.to_owned())]
+}
 
 #[tokio::test]
 async fn associations__test_loading_the_association_target_should_keep_child_records_marked_for_destruction(
@@ -181,13 +194,17 @@ async fn associations__test_preload_keeps_built_has_many_records_no_ops() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `post = Post.new; comment = post.comments.build`, then a preload: nothing is read.
-    let ((stored, built), sql, control) = Box::pin(capture_counted(async {
-        let post = Graph::create(FPost::new()).has_many(FPost::comments, FComment::new());
+    let (same, sql, control) = Box::pin(capture_counted(async {
+        let post = Graph::create(FPost::new()).has_many(
+            FPost::comments,
+            FComment::new().set(FComment::body, "built"),
+        );
         let loaded = post.load_target(FPost::comments).on(&tx).await.unwrap();
-        (loaded.stored.len(), loaded.built.len())
+        // `assert_equal [comment], post.comments.to_a`
+        only(&loaded, FComment::body, "built")
     }))
     .await;
-    check("L1577/1:assert", &(built == 1 && stored == 0));
+    check("L1577/1:assert", &same);
     check(
         "L1577/3:assert_equal",
         &i64::try_from(sql.statements.len() + control).unwrap(),
@@ -198,13 +215,14 @@ async fn associations__test_preload_keeps_built_has_many_records_no_ops() {
 async fn associations__test_preload_keeps_built_has_many_records_with_composite_key_no_ops() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let ((stored, built), sql, control) = capture_counted(async {
-        let order = Graph::create(KqOrder::new()).has_many(KqOrder::books, KqBook::new());
+    let (same, sql, control) = capture_counted(async {
+        let order = Graph::create(KqOrder::new())
+            .has_many(KqOrder::books, KqBook::new().set(KqBook::title, "built"));
         let loaded = order.load_target(KqOrder::books).on(&tx).await.unwrap();
-        (loaded.stored.len(), loaded.built.len())
+        only(&loaded, KqBook::title, "built")
     })
     .await;
-    check("L1588/1:assert", &(built == 1 && stored == 0));
+    check("L1588/1:assert", &same);
     check(
         "L1588/3:assert_equal",
         &i64::try_from(sql.statements.len() + control).unwrap(),
@@ -224,17 +242,22 @@ async fn associations__test_preload_keeps_built_has_many_records_after_query() {
         .unwrap();
     // `post = posts(:welcome); comment = post.comments.build`, then a preload: one query, and the
     // target holds the stored rows and the built record.
-    let ((stored, built), sql, control) = Box::pin(capture_counted(async {
-        let held = Graph::of(&post).has_many(FPost::comments, FComment::new());
+    let (included, sql, control) = Box::pin(capture_counted(async {
+        let held = Graph::of(&post).has_many(
+            FPost::comments,
+            FComment::new().set(FComment::body, "built"),
+        );
         let loaded = held.load_target(FPost::comments).on(&tx).await.unwrap();
-        (loaded.stored.len(), loaded.built.len())
+        // `assert_includes post.comments.to_a, comment`, beside the stored rows.
+        let built: Vec<_> = loaded.built.iter().map(|c| c.get(FComment::body)).collect();
+        !loaded.stored.is_empty() && built == [Some("built".to_owned())]
     }))
     .await;
     check(
         "L1599/4:assert_equal",
         &i64::try_from(sql.statements.len() + control).unwrap(),
     );
-    check("L1599/1:assert", &(built == 1 && stored > 0));
+    check("L1599/1:assert", &included);
 }
 
 #[tokio::test]
@@ -242,16 +265,13 @@ async fn associations__test_preload_keeps_built_belongs_to_records_no_ops() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (built, sql, control) = Box::pin(capture_counted(async {
-        let post = Graph::create(FPost::new()).belongs_to(FPost::author, FAuthor::new());
-        post.load_target(FPost::author)
-            .on(&tx)
-            .await
-            .unwrap()
-            .built
-            .len()
+        let post = Graph::create(FPost::new())
+            .belongs_to(FPost::author, FAuthor::new().set(FAuthor::name, "built"));
+        let target = post.load_target(FPost::author).on(&tx).await.unwrap();
+        only(&target, FAuthor::name, "built")
     }))
     .await;
-    check("L1611/1:assert", &(built == 1));
+    check("L1611/1:assert", &built);
     check(
         "L1611/3:assert_equal",
         &i64::try_from(sql.statements.len() + control).unwrap(),
@@ -266,16 +286,14 @@ async fn associations__test_preload_keeps_built_belongs_to_records_after_query()
     // `post = posts(:welcome); author = post.build_author`: the relation is loaded as built, so a
     // preload reads nothing.
     let (built, sql, control) = Box::pin(capture_counted(async {
-        let held = Graph::of(&post).belongs_to(FPost::author, FAuthor::new());
-        held.load_target(FPost::author)
-            .on(&tx)
-            .await
-            .unwrap()
-            .built
-            .len()
+        let held =
+            Graph::of(&post).belongs_to(FPost::author, FAuthor::new().set(FAuthor::name, "built"));
+        let target = held.load_target(FPost::author).on(&tx).await.unwrap();
+        // `assert_same author, post.author`: the target is the one record that was built.
+        only(&target, FAuthor::name, "built")
     }))
     .await;
-    check("L1622/1:assert", &(built == 1));
+    check("L1622/1:assert", &built);
     check(
         "L1622/3:assert_equal",
         &i64::try_from(sql.statements.len() + control).unwrap(),
@@ -287,15 +305,15 @@ async fn associations__test_preload_with_unpersisted_records_with_composite_fore
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let ((with, without), sql, control) = Box::pin(capture_counted(async {
-        let with = Graph::create(KqBook::new()).belongs_to(KqBook::order, KqOrder::new());
+        let with = Graph::create(KqBook::new())
+            .belongs_to(KqBook::order, KqOrder::new().set(KqOrder::status, "built"));
         let without = Graph::create(KqBook::new());
         (
-            with.load_target(KqBook::order)
-                .on(&tx)
-                .await
-                .unwrap()
-                .built
-                .len(),
+            only(
+                &with.load_target(KqBook::order).on(&tx).await.unwrap(),
+                KqOrder::status,
+                "built",
+            ),
             without
                 .load_target(KqBook::order)
                 .on(&tx)
@@ -305,11 +323,8 @@ async fn associations__test_preload_with_unpersisted_records_with_composite_fore
         )
     }))
     .await;
-    check("L1458/1:assert", &(with == 1));
-    check(
-        "L1458/2:assert_nil",
-        &Option::<i64>::None.filter(|_| without > 0),
-    );
+    check("L1458/1:assert", &with);
+    check("L1458/2:assert_nil", &(without > 0).then_some(without));
     check(
         "L1458/5:assert_equal",
         &i64::try_from(sql.statements.len() + control).unwrap(),

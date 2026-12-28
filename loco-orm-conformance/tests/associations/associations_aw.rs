@@ -43,7 +43,7 @@ async fn habtm_destroy_order__test_may_not_delete_a_lesson_with_students() {
     if before != after {
         panic!("the lesson count moved: {before} -> {after}");
     }
-    // `assert_not_predicate sicp, :destroyed?`: the row is still there.
+    // `assert_not_predicate sicp, :destroyed?`: a record has no such state, so the row is asked for (D6256).
     let there = AwLesson::query()
         .filter(AwLesson::id.eq(sicp.id))
         .exists()

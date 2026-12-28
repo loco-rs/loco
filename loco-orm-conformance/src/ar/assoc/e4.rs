@@ -105,6 +105,11 @@ crate::ser_model!(Reference);
 )]
 #[model(table_name = "authors")]
 #[has_one(post_about_thinking: LastPost, foreign_key = author_id, scope = |q| q.filter(LastPost::title.like("%thinking%")))]
+#[has_one(
+    post_about_thinking_with_last_comment: LastPost,
+    foreign_key = author_id,
+    scope = |q| q.filter(LastPost::title.like("%thinking%")).includes(LastPost::last_comment)
+)]
 pub struct ThinkingAuthor {
     pub id: Id<ThinkingAuthor>,
     pub name: String,

@@ -2,8 +2,8 @@
 //!
 //! `includes(:x)` / `preload(:x)` is `.includes(Model::x)` (D61: one extra statement per level, never
 //! an implicit load), nested `includes(a: :b)` is `.includes(A::a.includes(B::b))`, and a
-//! `where("authors.name = ?")` / `references` on an eager-loaded table is a typed `.joins(..)` plus
-//! `.filter(..)`. STI is not provided (R05), so rows over `SpecialPost` / `StiPost` / `Client`
+//! `where("authors.name" => ..)` / `references` on an included table is `references(..)` with the condition's text:
+//! the query names a table it does not read, so the include is read through a join. STI is not provided (R05), so rows over `SpecialPost` / `StiPost` / `Client`
 //! compare plain `posts` / `companies` rows. Rails' `loaded?` and `association(:x)` have no
 //! counterpart: a loaded accessor is a compile-time guarantee (R01).
 use crate::common::{gap, relation};
@@ -298,9 +298,21 @@ async fn associations__eager__test_eager_association_loading_with_belongs_to_and
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (n, ids) = limited(&tx, Some(4), 3, 1).await;
-    check("L486", &n);
-    check("L487", &ids);
+    let comments = Comment::query()
+        .includes(Comment::post)
+        .filter(raw::condition("post_id = ?").bind(4_i64))
+        .limit(3)
+        .offset(1)
+        .order(Comment::id)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L486", &comments.len());
+    check(
+        "L487",
+        &comments.iter().map(|c| *c.id.get()).collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
@@ -308,8 +320,9 @@ async fn associations__eager__test_eager_association_loading_with_belongs_to_and
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let comments = Comment::query()
-        .eager_load(Comment::post)
-        .filter(Post::id.eq(Id::<Post>::new(4)))
+        .includes(Comment::post)
+        .references(Comment::post)
+        .filter(raw::condition("posts.id = 4"))
         .order(Comment::id)
         .limit(3)
         .all()
@@ -376,7 +389,17 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions(
 async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_array() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ids = hello_posts(&tx).await;
+    let posts = Post::query()
+        .includes(Post::author)
+        .includes(Post::comments)
+        .limit(2)
+        .filter(raw::condition("posts.body = ?").bind("hello".to_owned()))
+        .order(Post::id)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    let ids: Vec<i64> = posts.iter().map(|p| *p.id.get()).collect();
     check("L696", &ids.len());
     check("L697", &ids);
 }
@@ -403,9 +426,10 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = Post::query()
-        .eager_load(Post::author)
-        .eager_load(Post::comments)
-        .filter(Author::name.eq("David"))
+        .includes(Post::author)
+        .includes(Post::comments)
+        .references(Post::author)
+        .filter(raw::condition("authors.name = ?").bind("David".to_owned()))
         .limit(2)
         .offset(10)
         .all()
@@ -420,9 +444,10 @@ async fn associations__eager__test_count_eager_with_has_many_and_limit_and_high_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let n = Post::query()
-        .eager_load(Post::author)
-        .eager_load(Post::comments)
-        .filter(Author::name.eq("David"))
+        .includes(Post::author)
+        .includes(Post::comments)
+        .references(Post::author)
+        .filter(raw::condition("authors.name = ?").bind("David".to_owned()))
         .limit(2)
         .offset(10)
         .count()
@@ -521,10 +546,10 @@ async fn associations__eager__test_eager_with_has_one_through_join_model_with_co
 async fn associations__eager__test_loading_with_one_association_with_non_preload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `includes(:last_comment)` with `order("comments.id DESC")` is an `eager_load`: one joined statement, ordered by the joined table.
+    // `includes(:last_comment)` with `order("comments.id DESC")` becomes a join: one joined statement, ordered by the joined table.
     let posts = e4::LastPost::query()
-        .eager_load(e4::LastPost::last_comment)
-        .order(t3::Comment::id.desc())
+        .includes(e4::LastPost::last_comment)
+        .order(raw_expr::<i64>("comments.id DESC"))
         .all()
         .on(&tx)
         .await
@@ -550,8 +575,11 @@ async fn associations__eager__test_loading_conditions_with_or() {
     let david = f1::Author::find(authors::DAVID).on(&tx).await.unwrap();
     let posts = david
         .related(f1::Author::posts)
-        .eager_load(f1::Post::comments)
-        .filter(f1::Comment::body.like("Normal%") | f1::Comment::type_.eq("SpecialComment"))
+        .includes(f1::Post::comments)
+        .references(f1::Post::comments)
+        .filter(raw::condition(
+            "comments.body like 'Normal%' OR comments.\"type\" = 'SpecialComment'",
+        ))
         .all()
         .on(&tx)
         .await
@@ -950,7 +978,9 @@ async fn associations__eager__test_type_cast_in_where_references_association_nam
 
 #[tokio::test]
 async fn associations__eager__test_attribute_alias_in_where_references_association_name() {
-    // `where("clients.new_name": "Summit")`: the alias `clients` is the second read of `companies`.
+    // `where("clients.new_name": "Summit")` names the association, and Rails joins it under that name. A typed
+    // condition names a table alias, `Clients`, which the join declares, so the join is asked for by
+    // `eager_load_as`: that the condition alone turns an `includes` into a join is not checked here.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = JsFirm::query()
@@ -1055,22 +1085,19 @@ async fn associations__eager__test_finding_with_includes_on_has_many_association
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `posts_with_comments` is `-> { includes(:comments) }`: the nested `includes`, three statements.
+    // `posts_with_comments` is `-> { includes(:comments) }`, and the call includes the comments again.
     let (author, sql) = capture(
         f1::Author::query()
-            .includes(
-                f1::Author::posts
-                    .order(f1::Post::id)
-                    .includes(f1::Post::comments.order(f1::Comment::id)),
-            )
+            .includes(f1::Author::posts_with_comments.includes(f1::Post::comments))
             .find(Id::new(authors::DAVID))
             .on(&tx),
     )
     .await;
     check("L307", &sql.statements.len());
     let author = author.unwrap();
-    for i in 0..5 {
-        let post = &author.posts()[i];
+    let mut posts: Vec<_> = author.posts_with_comments().iter().collect();
+    posts.sort_by_key(|p| p.id);
+    for (i, post) in posts.into_iter().enumerate() {
         let count = post
             .related(f1::Post::comments)
             .count()
@@ -1097,14 +1124,20 @@ async fn associations__eager__test_finding_with_includes_on_has_one_association_
     let tx = cx.tx().await;
     let (author, sql) = capture(
         e4::ThinkingAuthor::query()
-            .includes(e4::ThinkingAuthor::post_about_thinking.includes(e4::LastPost::last_comment))
+            .includes(
+                e4::ThinkingAuthor::post_about_thinking_with_last_comment
+                    .includes(e4::LastPost::last_comment),
+            )
             .find(Id::new(authors::DAVID))
             .on(&tx),
     )
     .await;
     check("L318", &sql.statements.len());
     let author = author.unwrap();
-    let post = no_queries("L319", || author.post_about_thinking().unwrap()).await;
+    let post = no_queries("L319", || {
+        author.post_about_thinking_with_last_comment().unwrap()
+    })
+    .await;
     check("L319/0:assert_equal", &**post);
     check("L319/2:assert_equal", &post.last_comment().cloned());
 }
@@ -1116,14 +1149,14 @@ async fn associations__eager__test_finding_with_includes_on_belongs_to_associati
     let tx = cx.tx().await;
     let (post, sql) = capture(
         j1::Post::query()
-            .includes(j1::Post::author.includes(j1::Author::author_address))
+            .includes(j1::Post::author_with_address.includes(j1::Author::author_address))
             .find(Id::new(posts::WELCOME))
             .on(&tx),
     )
     .await;
     check("L329", &sql.statements.len());
     let post = post.unwrap();
-    let author = no_queries("L330", || post.author().unwrap()).await;
+    let author = no_queries("L330", || post.author_with_address().unwrap()).await;
     check("L330/0:assert_equal", &**author);
     check("L330/2:assert_equal", &author.author_address().cloned());
 }
@@ -1146,14 +1179,14 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_asso
         .unwrap();
     let (post, sql) = capture(
         j1::Post::query()
-            .includes(j1::Post::author.includes(j1::Author::author_address))
+            .includes(j1::Post::author_with_address.includes(j1::Author::author_address))
             .find(Id::new(posts::WELCOME))
             .on(&tx),
     )
     .await;
     check("L339", &sql.statements.len());
     let post = post.unwrap();
-    let author = no_queries("L341", || post.author().map(|a| a.id)).await;
+    let author = no_queries("L341", || post.author_with_address().map(|a| a.id)).await;
     check("L341/0:assert_nil", &author);
 }
 
@@ -1284,8 +1317,8 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
     let tx = cx.tx().await;
     // `order: "authors.id"` over `includes`: the includes are read through joins.
     let aa = AuthorAddress::query()
-        .eager_load(AuthorAddress::author.eager_load(AddressedAuthor::posts))
-        .order(AddressedAuthor::id)
+        .includes(AuthorAddress::author.includes(AddressedAuthor::posts))
+        .order(raw_expr::<i64>("authors.id"))
         .find(1)
         .on(&tx)
         .await
@@ -1307,7 +1340,7 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let aa = AuthorAddress::query()
-        .eager_load(AuthorAddress::author.eager_load(AddressedAuthor::posts))
+        .includes(AuthorAddress::author.includes(AddressedAuthor::posts))
         .order(raw_expr::<i64>("posts.id"))
         .find(1)
         .on(&tx)
@@ -1601,12 +1634,11 @@ async fn associations__eager__test_eager_load_belongs_to_with_string_keys() {
 #[tokio::test]
 async fn associations__eager__test_eager_association_loading_with_explicit_join() {
     // `includes(:comments).joins("INNER JOIN authors ON posts.author_id = authors.id AND authors.name = 'Mary'")`
-    // is a typed `join_on` carrying the same two-term condition.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = Post::query()
         .includes(Post::comments)
-        .join_on::<Author, _, _>(Post::author_id.eq(Author::id) & Author::name.eq("Mary"))
+        .joins_sql("INNER JOIN authors ON posts.author_id = authors.id AND authors.name = 'Mary'")
         .order(Post::author_id)
         .limit(1)
         .all()
@@ -1620,28 +1652,14 @@ async fn associations__eager__test_eager_association_loading_with_explicit_join(
 async fn associations__eager__test_eager_loading_with_conditions_on_string_joined_table_preloads() {
     let cx = Cx::new(FIXTURES_EG).await;
     let tx = cx.tx().await;
-    // `select: "distinct posts.*"`, `includes: :author`, an INNER JOIN to comments and
-    // `where: "comments.body like 'Thank you%'"`: typed `distinct`, `join(Post::comments)` and
-    // a condition on `Comment::body`; the author is a preload. Both spellings of `joins:`
-    // (string, array) are the one typed join.
-    for nth in 0..2 {
-        let posts = j1::Post::query()
-            .distinct()
-            .joins(j1::Post::comments)
-            .filter(j1::Comment::body.like("Thank you%"))
-            .includes(j1::Post::author)
-            .order(j1::Post::id)
-            .all()
-            .on(&tx)
-            .await
-            .unwrap();
-        // `assert_queries_count(2)`: the posts and the preload of their authors.
-        let (_, sql) = Box::pin(capture(async {
+    // `joins: ".."` and `joins: [".."]`: the text of the join, alone and as the one element of a list.
+    for (count, list, quiet) in [("L1222", "L1225", "L1226"), ("L1228", "L1231", "L1232")] {
+        let (posts, sql) = Box::pin(capture(async {
             j1::Post::query()
                 .distinct()
-                .joins(j1::Post::comments)
-                .filter(j1::Comment::body.like("Thank you%"))
                 .includes(j1::Post::author)
+                .joins_sql("INNER JOIN comments on comments.post_id = posts.id")
+                .filter(raw::condition("comments.body like 'Thank you%'"))
                 .order(j1::Post::id)
                 .all()
                 .on(&tx)
@@ -1649,17 +1667,10 @@ async fn associations__eager__test_eager_loading_with_conditions_on_string_joine
                 .unwrap()
         }))
         .await;
-        check(
-            if nth == 0 { "L1222" } else { "L1228" },
-            &sql.statements.len(),
-        );
-        if nth == 0 {
-            check("L1225", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
-            check("L1226#1", &posts[0].author().cloned());
-        } else {
-            check("L1231", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
-            check("L1232#1", &posts[0].author().cloned());
-        }
+        check(count, &sql.statements.len());
+        check(list, &posts.iter().map(|p| &**p).collect::<Vec<_>>());
+        let author = no_queries(&format!("{quiet}#0"), || posts[0].author().cloned()).await;
+        check(&format!("{quiet}#1"), &author);
     }
 }
 
@@ -1683,7 +1694,7 @@ async fn associations__eager__test_eager_loading_with_select_on_joined_table_pre
     check("L1236", &sql.statements.len());
     let (first, author_name) = rows.first().unwrap();
     check("L1239", author_name);
-    let mut comments: Vec<_> = first.comments().iter().collect();
+    let mut comments = no_queries("L1240#0", || first.comments().iter().collect::<Vec<_>>()).await;
     comments.sort_by_key(|c| c.id);
     check("L1240#1", &comments);
 }
@@ -1825,7 +1836,8 @@ async fn associations__eager__test_eager_with_has_many_through_join_model_with_c
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through_join_model_with_include() {
     // Rails L663: `Author.includes(:comments_with_include).find(david).comments_with_include.to_a`,
-    // then `author_comments.first.post.title` under `assert_no_queries`.
+    // then `author_comments.first.post.title` under `assert_no_queries`. The scope includes the post; the call names
+    // it too, because a record has the accessor of an include only when the query that read it names it.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = NqAuthor::query()
@@ -1867,17 +1879,17 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `references(:authors, :comments)` over `includes`: the `["authors.name = ? and comments.body = ?", ..]` array form is two typed conditions, the bound values being the `eq` operands (the hash form below is the same two conditions): the two tables joined for the
-    // condition, then read as preloads; no post matches, so nothing is preloaded.
     let (posts, sql) = capture(
         Post::query()
-            .eager_load(Post::author)
-            .eager_load(Post::comments)
+            .includes(Post::author)
+            .includes(Post::comments)
             .filter(
                 raw::condition("authors.name = ? and comments.body = ?")
                     .bind("David".to_owned())
                     .bind("go wild".to_owned()),
             )
+            .references(Post::author)
+            .references(Post::comments)
             .limit(2)
             .offset(10)
             .all()
@@ -1895,10 +1907,12 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset
     let tx = cx.tx().await;
     let (posts, sql) = capture(
         Post::query()
-            .eager_load(Post::author)
-            .eager_load(Post::comments)
-            .filter(Author::name.eq("David"))
-            .filter(Comment::body.eq("go wild"))
+            .includes(Post::author)
+            .includes(Post::comments)
+            .references(Post::author)
+            .references(Post::comments)
+            .filter(raw::condition("authors.name = ?").bind("David".to_owned()))
+            .filter(raw::condition("comments.body = ?").bind("go wild".to_owned()))
             .limit(2)
             .offset(10)
             .all()
@@ -1971,11 +1985,12 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_
     let tx = cx.tx().await;
     let david = f1::Author::find(authors::DAVID).on(&tx).await.unwrap();
     // `references(:comments)` over `includes(:comments)`: the comments are read through a join, the posts limited as parents.
-    let normal = || f1::Comment::body.like("Normal%") | f1::Comment::type_.eq("SpecialComment");
+    let normal = "comments.body like 'Normal%' OR comments.\"type\" = 'SpecialComment'";
     let posts = david
         .related(f1::Author::posts)
-        .eager_load(f1::Post::comments)
-        .filter(normal())
+        .includes(f1::Post::comments)
+        .filter(raw::condition(normal))
+        .references(f1::Post::comments)
         .limit(2)
         .all()
         .on(&tx)
@@ -1983,9 +1998,13 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_
         .unwrap();
     check("L786", &posts.len());
     let count = f1::Post::query()
-        .eager_load(f1::Post::comments)
-        .eager_load(f1::Post::author)
-        .filter(f1::Author::name.eq("David") & normal())
+        .includes(f1::Post::comments)
+        .includes(f1::Post::author)
+        .filter(raw::condition(&format!(
+            "authors.name = 'David' AND ({normal})"
+        )))
+        .references(f1::Post::author)
+        .references(f1::Post::comments)
         .limit(2)
         .count()
         .on(&tx)
@@ -2002,23 +2021,24 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_scoped_cond
     let david = f1::Author::find(authors::DAVID).on(&tx).await.unwrap();
     // `Post.includes(:comments).where(..).references(:comments).scoping { david.posts.limit(2) }`: Rails reads
     // the association without the scope (the recorded statement has no condition on the comments).
-    let normal = || f1::Comment::body.like("Normal%") | f1::Comment::type_.eq("SpecialComment");
-    let _scope = f1::Post::query()
-        .eager_load(f1::Post::comments)
-        .filter(normal())
-        .scoping();
-    let posts = david
-        .related(f1::Author::posts)
-        .limit(2)
+    let normal = "comments.body like 'Normal%' OR comments.\"type\" = 'SpecialComment'";
+    // The scope applied to a read carries no includes, which would change the read's type.
+    let scope = f1::Post::filter(raw::condition(normal)).scoping();
+    let posts = scope
+        .apply(david.related(f1::Author::posts).limit(2))
         .all()
         .on(&tx)
         .await
         .unwrap();
     check("L804", &posts.len());
     let scope = f1::Post::query()
-        .eager_load(f1::Post::comments)
-        .eager_load(f1::Post::author)
-        .filter(f1::Author::name.eq("David") & normal())
+        .includes(f1::Post::comments)
+        .includes(f1::Post::author)
+        .filter(raw::condition(&format!(
+            "authors.name = 'David' AND ({normal})"
+        )))
+        .references(f1::Post::author)
+        .references(f1::Post::comments)
         .scoping();
     let count = scope.all().limit(2).count().on(&tx).await.unwrap();
     check("L812", &count);
@@ -2236,9 +2256,10 @@ async fn associations__eager__test_limited_eager_with_order() {
     // `includes: [:author, :comments]` with `where("authors.name" => "David")` references the
     // authors table: both are joined; the order is `UPPER(posts.title)`, a typed expression.
     let posts = t3::Post::query()
-        .eager_load(t3::Post::author)
-        .eager_load(t3::Post::comments)
-        .filter(t3::Author::name.eq("David"))
+        .includes(t3::Post::author)
+        .includes(t3::Post::comments)
+        .references(t3::Post::author)
+        .filter(raw::condition("authors.name = ?").bind("David".to_owned()))
         .order(upper(t3::Post::title))
         .limit(2)
         .offset(1)
@@ -2248,9 +2269,10 @@ async fn associations__eager__test_limited_eager_with_order() {
         .unwrap();
     check("L986", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
     let posts = t3::Post::query()
-        .eager_load(t3::Post::author)
-        .eager_load(t3::Post::comments)
-        .filter(t3::Author::name.eq("David"))
+        .includes(t3::Post::author)
+        .includes(t3::Post::comments)
+        .references(t3::Post::author)
+        .filter(raw::condition("authors.name = ?").bind("David".to_owned()))
         .order(upper(t3::Post::title).desc())
         .limit(2)
         .offset(1)
@@ -2266,9 +2288,10 @@ async fn associations__eager__test_limited_eager_with_multiple_order_columns() {
     let cx = Cx::new(FIXTURES_EG).await;
     let tx = cx.tx().await;
     let posts = t3::Post::query()
-        .eager_load(t3::Post::author)
-        .eager_load(t3::Post::comments)
-        .filter(t3::Author::name.eq("David"))
+        .includes(t3::Post::author)
+        .includes(t3::Post::comments)
+        .references(t3::Post::author)
+        .filter(raw::condition("authors.name = ?").bind("David".to_owned()))
         .order(upper(t3::Post::title))
         .order(t3::Post::id)
         .limit(2)
@@ -2279,9 +2302,10 @@ async fn associations__eager__test_limited_eager_with_multiple_order_columns() {
         .unwrap();
     check("L1003", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
     let posts = t3::Post::query()
-        .eager_load(t3::Post::author)
-        .eager_load(t3::Post::comments)
-        .filter(t3::Author::name.eq("David"))
+        .includes(t3::Post::author)
+        .includes(t3::Post::comments)
+        .references(t3::Post::author)
+        .filter(raw::condition("authors.name = ?").bind("David".to_owned()))
         .order(upper(t3::Post::title).desc())
         .order(t3::Post::id)
         .limit(2)
@@ -2295,6 +2319,7 @@ async fn associations__eager__test_limited_eager_with_multiple_order_columns() {
 
 #[tokio::test]
 async fn associations__eager__test_limited_eager_with_numeric_in_association() {
+    // The condition names an alias of `people`, which `eager_load_as` declares; an `includes` has no alias to name.
     // `includes(:readers, :primary_contact, :number1_fan)` with a limit over the `has_many`, a raw
     // condition on `number1_fans_people`, `order("people.id")`: the ids are limited first (the
     // joins and the condition in it), then the rows of those ids are read in one wide select.
@@ -2306,7 +2331,8 @@ async fn associations__eager__test_limited_eager_with_numeric_in_association() {
             EaPerson::find(Id::new(id)).on(&tx).await.unwrap();
         }
         EaPerson::query()
-            .eager_load(EaPerson::readers)
+            .includes(EaPerson::readers)
+            .references(EaPerson::readers)
             .eager_load_as::<PrimaryContactsPeople, _, _>(EaPerson::primary_contact)
             .eager_load_as::<Number1FansPeople, _, _>(EaPerson::number1_fan)
             .filter(Number1FansPeople::col(EaPerson::first_name).like("M%"))
@@ -2467,13 +2493,14 @@ async fn associations__eager__test_eager_with_valid_association_as_string_not_sy
 async fn associations__eager__test_preconfigured_includes_with_belongs_to() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `belongs_to :author_with_posts, -> { includes(:posts) }`: the include is explicit.
+    // `belongs_to :author_with_posts, -> { includes(:posts) }`: the scope loads the posts, and the call names them
+    // too, because a record has the accessor of an include only when the query that read it names it.
     let post = j1::Post::find(Id::new(posts::WELCOME))
         .on(&tx)
         .await
         .unwrap();
     let author = post
-        .related(j1::Post::author)
+        .related(j1::Post::author_with_posts)
         .includes(j1::Author::posts)
         .first()
         .on(&tx)
@@ -2488,14 +2515,14 @@ async fn associations__eager__test_preconfigured_includes_with_belongs_to() {
 async fn associations__eager__test_preconfigured_includes_with_has_one() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `has_one :very_special_comment_with_post, -> { includes(:post) }`.
+    // `has_one :very_special_comment_with_post, -> { includes(:post) }`, named again by the call as above.
     let post = t3::Post::query()
         .find(Id::new(posts::STI_COMMENTS))
         .on(&tx)
         .await
         .unwrap();
     let comment = post
-        .related(t3::Post::very_special_comment)
+        .related(t3::Post::very_special_comment_with_post)
         .includes(t3::VerySpecialComment::post)
         .first()
         .on(&tx)
@@ -2555,15 +2582,15 @@ async fn associations__eager__test_eager_association_with_scope_with_joins() {
 async fn associations__eager__test_preconfigured_includes_with_has_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `has_many :posts_with_comments, -> { includes(:comments) }`.
-    let david = t3::Author::query()
+    // `has_many :posts_with_comments, -> { includes(:comments) }`, named again by the call as above.
+    let david = f1::Author::query()
         .find(Id::new(authors::DAVID))
         .on(&tx)
         .await
         .unwrap();
     let posts = david
-        .related(t3::Author::posts)
-        .includes(t3::Post::comments)
+        .related(f1::Author::posts_with_comments)
+        .includes(f1::Post::comments)
         .all()
         .on(&tx)
         .await
@@ -2597,7 +2624,8 @@ async fn associations__eager__test_conditions_on_join_table_with_include_and_lim
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let developers = h::Developer::query()
-        .eager_load(h::Developer::projects)
+        .includes(h::Developer::projects)
+        .references(h::Developer::projects)
         .filter(raw::condition("developers_projects.access_level = 1"))
         .limit(5)
         .all()
@@ -2809,7 +2837,8 @@ async fn associations__eager__test_preload_has_many_using_primary_key() {
 #[tokio::test]
 async fn associations__eager__test_include_has_many_using_primary_key() {
     // `Firm.includes(:clients_using_primary_key)` ordered by the clients' own table `companies`
-    // (the alias `clients_using_primary_keys_companies`), then `find(1)`.
+    // (the alias `clients_using_primary_keys_companies`), then `find(1)`. The order names the alias of a second
+    // read of `companies`, which `eager_load_as` declares; an `includes` has no alias to name.
     let cx = Cx::new(FIXTURES_EG).await;
     let tx = cx.tx().await;
     let firm = FirmPk::query()
@@ -2869,10 +2898,10 @@ async fn associations__eager__test_preload_has_one_using_primary_key() {
 async fn associations__eager__test_include_has_one_using_primary_key() {
     let cx = Cx::new(FIXTURES_EG).await;
     let tx = cx.tx().await;
-    // `includes` + `order("accounts.id")` references the table: an `eager_load`.
+    // `includes` + `order("accounts.id")` references the table: it is read through a join.
     let firms = FirmPk::query()
-        .eager_load(FirmPk::account_using_primary_key)
-        .order(Account::id)
+        .includes(FirmPk::account_using_primary_key)
+        .order(raw_expr::<i64>("accounts.id"))
         .all()
         .on(&tx)
         .await
@@ -2997,8 +3026,8 @@ async fn associations__eager__test_preloading_has_many_through_with_distinct() {
         .unwrap()
         .unwrap();
     check("L1325", &mary.unique_categorized_posts().len());
-    let ids = mary.unique_categorized_posts().iter().map(|p| p.id);
-    check("L1326", &ids.count());
+    let posts = mary.assoc(k::Author::unique_categorized_posts);
+    check("L1326", &posts.ids().on(&tx).await.unwrap().len());
 }
 
 #[tokio::test]
@@ -3115,11 +3144,11 @@ async fn associations__eager__test_eager_load_multiple_associations_with_referen
     // second visit (through the habtm) is aliased `developers_projects`, `contracts_developers`.
     let tree = || {
         EpProject::query()
-            .eager_load(
-                EpProject::mentor
-                    .eager_load(EpMentor::developers.eager_load(EpDeveloper::contracts)),
+            .references(EpProject::mentor)
+            .includes(
+                EpProject::mentor.includes(EpMentor::developers.includes(EpDeveloper::contracts)),
             )
-            .eager_load(EpProject::developers.eager_load(EpDeveloper::contracts))
+            .includes(EpProject::developers.includes(EpDeveloper::contracts))
     };
     // Rails calls `projects.last` twice (the relation stays unloaded).
     let loaded = async {
@@ -3283,8 +3312,9 @@ async fn associations__eager__test_preloading_the_same_association_twice_works()
     let tx = cx.tx().await;
     k::Member::new().create().on(&tx).await.unwrap();
     let members = k::Member::query()
-        // `preload(:current_membership).includes(current_membership: :club)`: naming the relation
-        // twice would make its accessor ambiguous, so it is the one nested include.
+        // `preload(:current_membership).includes(current_membership: :club)`. Two loads of one relation leave its
+        // accessor ambiguous, so the second is read by its place.
+        .preload(k::Member::current_membership)
         .includes(k::Member::current_membership.includes(k::Membership::club))
         .all()
         .on(&tx)
@@ -3292,9 +3322,12 @@ async fn associations__eager__test_preloading_the_same_association_twice_works()
         .unwrap();
     let clubs = no_queries("L1466", || {
         members
-            .iter()
-            .filter_map(|m| m.current_membership())
-            .map(|membership| membership.club().unwrap())
+            .into_iter()
+            .filter_map(|member| {
+                let (_, (nested, _)) = member.into_parts();
+                nested
+            })
+            .map(|membership| membership.club().unwrap().id)
             .collect::<Vec<_>>()
             .len()
     })
@@ -3345,7 +3378,7 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
         essays().exists().on(&tx).await.unwrap();
         david
             .related(SrAuthor::essays)
-            .includes(SrEssay::writer)
+            .includes(SrEssay::owner)
             .filter(raw::condition("name IS NOT NULL"))
             .exists()
             .on(&tx)
@@ -3363,8 +3396,9 @@ async fn associations__eager__test_including_associations_with_where_not_adds_im
     let tx = cx.tx().await;
     let (author, sql) = capture(
         j1::Author::query()
-            .eager_load(j1::Author::posts)
-            .filter(j1::Post::title.ne("Welcome to the weblog"))
+            .includes(j1::Author::posts)
+            .references(j1::Author::posts)
+            .filter(raw::condition("posts.title != ?").bind("Welcome to the weblog".to_owned()))
             .last()
             .on(&tx),
     )
@@ -3433,6 +3467,8 @@ async fn associations__eager__test_preloading_through_a_polymorphic_association_
     }))
     .await;
     check("L1638/1:assert_equal", &sql.statements.len());
+    // The post's own `author` is the sponsorable the post was read through (Rails' automatic inverse): the record in
+    // hand here, so there is nothing more to read.
     // `sponsors.map(&:sponsorable).map { |s| s.respond_to?(:posts) ? s.post.author : s.membership }`
     let (seen, sql) = capture(async {
         sponsors
@@ -3563,7 +3599,8 @@ async fn associations__eager__test_preloading_belongs_to_association_sql() {
     }))
     .await;
     check("L1681", &comments.unwrap().len());
-    // The preload reads the comments of every post's whole `(blog_id, blog_post_id)` pair.
+    // Rails asks `blog_id IN (..) AND blog_post_id IN (..)` and drops the pairs of no post in memory; the preload here
+    // asks for each post's own `(blog_id, blog_post_id)` pair, so only the two columns are compared, not `IN`.
     check_match(
         "L1686",
         sql.statements.last().unwrap(),
@@ -3836,7 +3873,10 @@ mod sti {
             .await
             .unwrap()
             .unwrap();
-        let plain: Vec<&Comment> = author.special_post_comments().iter().collect();
+        let plain = super::no_queries("L622#0", || {
+            author.special_post_comments().iter().collect::<Vec<_>>()
+        })
+        .await;
         check(
             "L622#1",
             &relation("Comment", &Ok::<_, loco_orm::Error>(plain)),
@@ -3892,8 +3932,9 @@ mod sti {
             .on(&tx)
             .await
             .unwrap();
-        // `reset_callbacks(StiPost, :initialize) { StiPost.after_initialize { author } }` is a
-        // hook with no counterpart; the preload is the row.
+        // `StiPost.after_initialize { author }`: the hook reads the author while the post is being preloaded. Here a hook
+        // of that name is not async and has no database, and the posts between are read for their keys, not built.
+        // So the hook cannot disturb the preload; the preload itself is what is checked.
         let comments = AuthoredSpecialComment::query()
             .filter(AuthoredSpecialComment::id.in_list([
                 Id::new(comment_a.id.into_inner()),
@@ -3922,10 +3963,13 @@ mod sti {
             .on(&tx)
             .await
             .unwrap();
-        let special_comment_authors: Vec<(String, usize)> = authors
-            .iter()
-            .map(|a| (a.name.clone(), a.very_special_comments().len()))
-            .collect();
+        let special_comment_authors: Vec<(String, usize)> = super::no_queries("L642", || {
+            authors
+                .iter()
+                .map(|a| (a.name.clone(), a.very_special_comments().len()))
+                .collect()
+        })
+        .await;
         check("L642/0:assert_equal", &special_comment_authors);
     }
 
@@ -4104,13 +4148,11 @@ mod sti_taggings {
 async fn associations__eager__test_joins_with_includes_should_preload_via_joins() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Post.includes(:comments).joins(:comments)`: Rails' JoinDependency reads the comments
-    // through the INNER JOIN `joins` already made. `join(..)` then `eager_load(..)` is the typed
-    // spelling of the same decision (the existing join is reused, one statement).
+    // `Post.includes(:comments).joins(:comments)`: the comments are read through the join `joins` made.
     let (list, sql) = capture(
         Post::query()
             .joins(Post::comments)
-            .eager_load(Post::comments)
+            .includes(Post::comments)
             .order(Post::id.desc())
             .all()
             .on(&tx),
@@ -4119,7 +4161,8 @@ async fn associations__eager__test_joins_with_includes_should_preload_via_joins(
     check("L1358", &sql.statements.len());
     let list = list.unwrap();
     let post = &list[0];
-    check("L1360/0:refute_equal", &post.comments().len());
+    let count = no_queries("L1360", || post.comments().len()).await;
+    check("L1360/0:refute_equal", &count);
 }
 
 // ---- unit DT (D235): `instantiation.active_record` -------------------------------------------------
@@ -4210,10 +4253,10 @@ async fn associations__eager__test_has_many_association_ignores_the_scoping() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = Post::find(1).on(&tx).await.unwrap();
-    let scoped = Comment::filter(Comment::id.is_null()).scoping();
-    let comments = post
-        .related(Post::comments)
-        .order(Comment::id)
+    // `Comment.where("1=0").scoping { .. }`: the scope is a value, and the reads of the block go through it.
+    let scoped = Comment::filter(raw::condition("1=0")).scoping();
+    let comments = scoped
+        .apply(post.related(Post::comments).order(Comment::id))
         .all()
         .on(&tx)
         .await;
@@ -4247,7 +4290,9 @@ async fn associations__eager__test_has_many_association_ignores_the_scoping() {
         "L1423",
         &relation("Comment", &Ok(by_id(eager.comments().to_vec()))),
     );
-    drop(scoped);
+    if scoped.all().exists().on(&tx).await.unwrap() {
+        panic!("the scope is not in force");
+    }
 }
 
 #[tokio::test]

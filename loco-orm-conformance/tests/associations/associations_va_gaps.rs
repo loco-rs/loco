@@ -160,7 +160,8 @@ async fn associations__nested_error__test_no_index_when_singular_association() {
     let cx = Cx::new(&["owners", "pets"]).await;
     let tx = cx.tx().await;
     // `Owner.new(pet_attributes: { name: nil })` with `index_nested_attribute_errors = true`: a
-    // singular association is never indexed. The owner is unsaved, so `error.base` has no key.
+    // singular association is never indexed. `error.base` is the record the caller hands in, a value of the model, so
+    // it is a stored owner whose key is taken off for the comparison; the unsaved pet is written out (D6256).
     let owner = SingularOwner::new().create().on(&tx).await.unwrap();
     let graph = Graph::create(SingularOwner::new())
         .has_one(

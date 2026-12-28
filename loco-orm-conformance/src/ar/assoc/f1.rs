@@ -85,6 +85,7 @@ fn pwc_after_remove(_: loco_orm::Owner<'_, Post>, p: loco_orm::Member<'_, Person
 /// `categories through categorizations`, `author_favorites`.
 #[model(table_name = "authors")]
 #[has_many(posts: Post, foreign_key = author_id)]
+#[has_many(posts_with_comments: Post, foreign_key = author_id, scope = |q| q.includes(Post::comments))]
 #[has_many(comments: Comment, through = posts, source = comments)]
 #[has_many(categorizations: Categorization, foreign_key = author_id)]
 #[has_many(categories: Category, through = categorizations, source = category)]

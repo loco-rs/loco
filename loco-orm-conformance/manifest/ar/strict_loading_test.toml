@@ -67,7 +67,7 @@ ruby = "test_default_mode_can_be_changed_globally"
 class = "StrictLoadingTest"
 kind = "def"
 status = "port"
-decision = "D3022"
+decision = "D6250"
 tags = ["was:na(R01)", "spec:D724", "xi:was:na(R01)"]
 
 [[test]]
@@ -100,7 +100,7 @@ ruby = "test_strict_loading_by_default_can_be_set_per_model"
 class = "StrictLoadingTest"
 kind = "def"
 status = "port"
-decision = "D3022"
+decision = "D6250"
 tags = ["was:na(R01)", "spec:D724", "xi:was:na(R01)"]
 
 [[test]]
@@ -111,7 +111,7 @@ ruby = "test_strict_loading_by_default_is_inheritable"
 class = "StrictLoadingTest"
 kind = "def"
 status = "port"
-decision = "D4451"
+decision = "D6250"
 tags = ["was:na(R01)", "spec:D724"]
 
 [[test]]
@@ -232,6 +232,7 @@ ruby = "test_strict_loading_has_one_reload"
 class = "StrictLoadingTest"
 kind = "def"
 status = "port"
+decision = "D6253"
 tags = ["was:na(R01)", "spec:D575"]
 
 [[test]]
@@ -252,6 +253,7 @@ ruby = "test_strict_loading_with_has_many_singular_association_and_reload"
 class = "StrictLoadingTest"
 kind = "def"
 status = "port"
+decision = "D6253"
 tags = ["was:na(R01)", "spec:D575"]
 
 [[test]]
@@ -327,7 +329,7 @@ ruby = "test_eager_load_audit_logs_are_strict_loading_because_parent_is_strict_l
 class = "StrictLoadingTest"
 kind = "def"
 status = "port"
-decision = "D3022"
+decision = "D6253"
 tags = ["was:na(R01)", "spec:D724", "xi:was:na(R01)"]
 
 [[test]]
@@ -556,6 +558,7 @@ ruby = "test_does_not_raise_when_checking_if_new_record_included_in_eager_loaded
 class = "StrictLoadingTest"
 kind = "def"
 status = "port"
+decision = "D6250"
 tags = ["needs:habtm"]
 
 [[test]]

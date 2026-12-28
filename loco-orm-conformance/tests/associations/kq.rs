@@ -82,12 +82,14 @@ async fn associations__belongs_to_associations__test_association_with_query_cons
     .await
     .unwrap();
     let other_order = KqNonCpkOrder::new().create().on(&tx).await.unwrap();
-    // `book.non_cpk_order = other_order`, read before any save.
-    let assigned: loco_orm::write::Changes<KqNonCpkBook, _> = book
-        .change()
-        .set(KqNonCpkBook::order_id, Some(other_order.id))
-        .into();
-    let book = assigned.unsaved().unwrap();
+    // `book.non_cpk_order = other_order`: the association finds the column. It writes the book too, which Rails leaves to
+    // the next save.
+    let book = book
+        .assoc(KqNonCpkBook::non_cpk_order)
+        .set(&other_order)
+        .on(&tx)
+        .await
+        .unwrap();
     check("L1917#0", &other_order.id);
     check("L1917#0", &book.order_id);
 }

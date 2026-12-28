@@ -45,5 +45,5 @@ ruby = "test_no_index_when_singular_association"
 class = "AssociationsNestedErrorInNestedAttributesOrderTest::AssociationsNestedErrorWithSingularAssociationTest"
 kind = "test"
 status = "port"
-decision = "D221"
+decision = "D6256"
 tags = ["va:was:deferred(nested-validate)", "was:na(R18)"]

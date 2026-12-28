@@ -3767,6 +3767,51 @@ where
         self.linked(target, join, db).await
     }
 
+    /// Link every target (`post.tags.concat(a, b)`): a join row each, in one transaction, and answer the join rows.
+    pub async fn push_all<E>(&self, targets: &[R::Target], db: &E) -> Result<Vec<R::Join>>
+    where
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
+    {
+        async fn run<R, E>(
+            owner: &R::Source,
+            targets: &[R::Target],
+            rows: Vec<Vec<(&'static str, Bind)>>,
+            db: &E,
+        ) -> Result<Vec<R::Join>>
+        where
+            R: ThroughJoin,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            let mut joined = Vec::with_capacity(rows.len());
+            for (target, mut values) in targets.iter().zip(rows) {
+                hooks!(before_add::<R>(
+                    owner,
+                    super::graph::Member::Stored(target),
+                    db
+                ));
+                super::scope_defaults::<R::Join>(&mut values);
+                joined.push(insert_join::<R, E>(owner, values, db).await?);
+                hooks!(after_add::<R>(
+                    owner,
+                    super::graph::Member::Stored(target),
+                    db
+                ));
+            }
+            Ok(joined)
+        }
+        let (to_join, to_target) = through_hops::<R>(db.dialect())?;
+        let key = self.key();
+        let mut rows = Vec::with_capacity(targets.len());
+        for target in targets {
+            let bind = join_target_bind::<R>(&to_target, target)?;
+            let values = join_values::<R>(&to_join, &to_target, &key, bind);
+            rows.push(settled::<R::Join, _>(values).await?);
+        }
+        self.moves.note(targets.len());
+        in_tx!(db, run::<R, _>; self.owner, targets, rows)
+    }
+
     /// Insert the join row of `target` between the add callbacks; one transaction when an
     /// `after_add` may undo it.
     async fn linked<E>(

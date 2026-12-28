@@ -111,7 +111,7 @@ ruby = "test_has_many_callbacks_for_save_on_parent"
 class = "AssociationCallbacksTest"
 kind = "def"
 status = "port"
-decision = "D209"
+decision = "D6256"
 tags = ["was:na(R18)", "au:was:deferred(association-callbacks)"]
 
 [[test]]
@@ -188,7 +188,7 @@ ruby = "test_has_and_belongs_to_many_callbacks_for_save_on_parent"
 class = "AssociationCallbacksTest"
 kind = "def"
 status = "port"
-decision = "D218"
+decision = "D6256"
 tags = ["hb:was:deferred(habtm)"]
 
 [[test]]

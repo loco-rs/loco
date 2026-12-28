@@ -582,6 +582,8 @@ pub struct Generator<'a> {
     pub(crate) strict_by_default: Option<bool>,
     /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`).
     pub(crate) n_plus_one: bool,
+    /// With `strict_loading_by_default`: every record says `is_strict_loading`.
+    pub(crate) n_plus_one_strict: bool,
     pub(crate) implicit: Vec<Ident>,
     pub(crate) implicit_only: bool,
     pub(crate) no_record_timestamps: bool,
@@ -692,7 +694,8 @@ impl<'a> Generator<'a> {
             default_load: args.default_load.clone(),
             default_eager: args.default_eager.clone(),
             strict_by_default: args.strict_by_default.map(|on| on && !args.n_plus_one),
-            n_plus_one: args.strict_by_default == Some(true) && args.n_plus_one,
+            n_plus_one: args.n_plus_one,
+            n_plus_one_strict: args.n_plus_one && args.strict_by_default == Some(true),
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,

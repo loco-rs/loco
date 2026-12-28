@@ -19,6 +19,7 @@ use loco_orm::raw::condition;
 use loco_orm_conformance::ar::assoc::ah::*;
 use loco_orm_conformance::ar::assoc::f1::{Author as F1Author, Comment, Post as F1Post, Tag};
 use loco_orm_conformance::ar::assoc::n1::*;
+use loco_orm_conformance::ar::assoc::xd::{XdAuthorI, XdPostI, XdPostTaggingI, XdTagI};
 use loco_orm_conformance::ar::pk::{PkAuthor, PkMember};
 use loco_orm_conformance::fixtures::{
     categories, jobs, member_details, organizations, people, posts, references, sponsors,
@@ -140,6 +141,17 @@ macro_rules! no_queries {
     }};
 }
 
+/// `Author` with `has_many :tagging_tags, through: :taggings, source: :tag`, over the `Tagging` whose scoped `tag`
+/// names `Tag.tagging` as its inverse (`with_automatic_scope_inversing`).
+#[model(table_name = "authors")]
+#[has_many(posts: XdPostI, foreign_key = author_id)]
+#[has_many(taggings: XdPostTaggingI, through = posts, source = taggings)]
+#[has_many(tagging_tags: XdTagI, through = taggings, source = tag)]
+pub struct InvAuthor {
+    pub id: Id<InvAuthor>,
+    pub name: String,
+}
+
 /// `Author` with `ordered_posts` (`-> { distinct }, through: :ordered_tags, source: :tagged_posts`).
 #[model(table_name = "authors")]
 #[has_many(posts: OrdPost, foreign_key = author_id)]
@@ -255,11 +267,11 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
         &["refute"],
         !loco_orm::RelationInfo::describe(Tag::taggings).scoped,
     );
-    // With that scope cleared: `assert_queries_count(4) { Author.includes(:tags).first }`.
+    // The scope stays and the inverse is known, so each tag already holds the tagging it was read for: `assert_queries_count(4) { Author.includes(:tags).first }`.
     let (_, sql) = capture(
-        Author::query()
-            .includes(Author::tags)
-            .order(Author::id)
+        XdAuthorI::query()
+            .includes(XdAuthorI::tags)
+            .order(XdAuthorI::id)
             .first()
             .on(&tx),
     )
@@ -679,11 +691,11 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
         &["refute"],
         !loco_orm::RelationInfo::describe(Tag::taggings).scoped,
     );
-    // With that scope cleared: `assert_queries_count(4) { Author.includes(:tagging_tags).first }`.
+    // The scope stays and the inverse is known, so each tag already holds the tagging it was read for: `assert_queries_count(4) { Author.includes(:tagging_tags).first }`.
     let (_, sql) = capture(
-        Author::query()
-            .includes(Author::tagging_tags)
-            .order(Author::id)
+        InvAuthor::query()
+            .includes(InvAuthor::tagging_tags)
+            .order(InvAuthor::id)
             .first()
             .on(&tx),
     )
@@ -1532,21 +1544,26 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `c = Categorization.new; c.author = authors(:david)`: a new row whose author is David.
-    let shape = || Categorization::new().set(Categorization::author_id, Id::new(1));
+    let shape = Categorization::new().set(Categorization::author_id, Id::new(1));
     let read = |c: &Categorization| {
         c.related(Categorization::post_taggings)
             .order(PostTagging::id)
             .all()
             .on(&tx)
     };
-    let before = shape()
+    let before = shape
+        .clone()
         .related(Categorization::post_taggings)
         .order(PostTagging::id)
         .all()
         .on(&tx)
         .await;
     check("L606", &relation("Tagging", &before));
-    // `c.save`: only the categorization is written; the taggings are neither written nor changed.
-    let saved = shape().create().on(&tx).await.unwrap();
+    // `c.save`: one statement, the categorization's; the taggings it read are rows of their own, and stay as they were.
+    let (saved, sql) = capture(shape.create().on(&tx)).await;
+    let saved = saved.unwrap();
+    if sql.statements.len() != 1 {
+        panic!("the save sent {:?}", sql.statements);
+    }
     check("L608", &relation("Tagging", &read(&saved).await));
 }

@@ -57,6 +57,14 @@ pub struct Watched {
     pub yard_id: Id<Yard>,
 }
 
+/// `ships` with the mode alone, and one that is strict in every mode.
+#[model(table_name = "ships", strict_loading_mode = "n_plus_one_only")]
+#[has_many(parts: Part, foreign_key = ship_id)]
+pub struct ModeOnly {
+    pub id: Id<ModeOnly>,
+    pub yard_id: Id<Yard>,
+}
+
 /// One yard with one ship of two parts, each with a tool, and two crews: the first has the ship, the second none.
 async fn fleet(name: &str) -> Vec<Db> {
     let mut out = Vec::new();
@@ -544,5 +552,49 @@ async fn a_fixtures_record_is_not_strict() {
         // Any other model comes back as itself.
         let fixtures = Fixtures::new().table::<Yard>("one: { id: 1 }").unwrap();
         let _: Yard = Yard::fixture(&fixtures, "one").on(db).await.unwrap();
+    }
+}
+
+/// Rails `strict_loading_mode` without `strict_loading_by_default`: the record is not strict, the rows it reads are.
+#[tokio::test]
+async fn the_mode_alone_marks_only_what_is_read() {
+    for db in fleet("own_st_mode").await {
+        let db = &db;
+        let ship = ModeOnly::find(1).on(db).await.unwrap();
+        assert!(!ship.is_strict_loading());
+        assert!(ship.is_strict_loading_n_plus_one_only() && !ship.is_strict_loading_all());
+        let parts = ship.related(ModeOnly::parts).all().on(db).await.unwrap();
+        assert_eq!(parts.len(), 2);
+        assert!(parts.iter().all(|part| part.is_strict_loading()));
+        refused!(parts[0].related(Part::tools).all().on(db), "Part", "tools");
+    }
+}
+
+/// A new record says what its model declares, and equals the stored record that has its key.
+#[tokio::test]
+async fn a_new_record_answers_for_its_model() {
+    use loco_orm::NewRow as _;
+    for db in fleet("own_st_new").await {
+        let db = &db;
+        let new = Watched::new().unsaved(db).await.unwrap();
+        assert!(new.is_strict_loading() && new.is_strict_loading_n_plus_one_only());
+        let new = ModeOnly::new().unsaved(db).await.unwrap();
+        assert!(!new.is_strict_loading() && new.is_strict_loading_n_plus_one_only());
+        let new = Yard::new().unsaved(db).await.unwrap();
+        assert!(!new.is_strict_loading() && new.is_strict_loading_all());
+        let yard = Yard::find(1).on(db).await.unwrap();
+        assert_ne!(new, yard);
+        let same = Yard::new()
+            .set(Yard::id, Id::new(1))
+            .unsaved(db)
+            .await
+            .unwrap();
+        assert_eq!(same, yard);
+        let other = Yard::new()
+            .set(Yard::id, Id::new(2))
+            .unsaved(db)
+            .await
+            .unwrap();
+        assert_ne!(other, yard);
     }
 }

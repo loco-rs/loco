@@ -379,7 +379,7 @@ ruby = "test_not_inverts_where_clause"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
 status = "port"
-decision = "D3521"
+decision = "D6268"
 tags = ["d3521:was:na(R12)"]
 
 [[test]]
@@ -410,7 +410,7 @@ ruby = "test_not_eq_with_preceding_where"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
 status = "port"
-decision = "D3521"
+decision = "D6268"
 tags = ["d3521:was:na(R12)"]
 
 [[test]]
@@ -421,7 +421,7 @@ ruby = "test_not_eq_with_succeeding_where"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
 status = "port"
-decision = "D3521"
+decision = "D6268"
 tags = ["d3521:was:na(R12)"]
 
 [[test]]
@@ -432,7 +432,7 @@ ruby = "test_chaining_multiple"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
 status = "port"
-decision = "D3521"
+decision = "D6268"
 tags = ["d3521:was:na(R12)"]
 
 [[test]]
