@@ -910,6 +910,8 @@ Rails' other rules that are typed here:
 - **A new `has_one` replaces the old one.** `Graph::of(&firm).has_one(Firm::account, Account::new())`
   takes the account the firm has out as `dependent` says (Rails `firm.build_account`), and of two
   attached under one relation the last counts. `set_ids` replaces what was attached before it, too.
+- **A foreign key set later drops the parent.** `Graph::create(log).belongs_to(Log::author, new).set(Log::author_id, id)`
+  saves the log under `id` and neither validates nor saves `new` (Rails `log.author = new; log.author_id = id`).
 - **A nested entry assigns to the record that was built**: `.has_one(Pirate::ship, shape)` and
   `.nested(Pirate::ship, params)` save one ship.
 - **The saved owner has the new counts.** Each child that joins or leaves moves the `counter_cache`

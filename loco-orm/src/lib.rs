@@ -303,10 +303,10 @@ pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::{Chain, Finish, Pending, Point, SavedChanges, Yield};
 pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
-    AssembledInput, Attached, Build, CastInput, ChangeRow, Collection, ComposedParts, CounterCache,
-    Counters, Dependent, Destroy, Entry, Graph, InnerError, InsertMany, JoinHooks, ManyRows,
-    Member, NestedError, NestedMany, NewRecord, NewRow, NewValues, OneRow, Owner, Shared, Sibling,
-    Stamps,
+    index_nested_attribute_errors, set_index_nested_attribute_errors, AssembledInput, Attached,
+    Build, CastInput, ChangeRow, Collection, ComposedParts, CounterCache, Counters, Dependent,
+    Destroy, Destroyed, Entry, Graph, InnerError, InsertMany, JoinHooks, ManyRows, Member,
+    NestedError, NestedMany, NewRecord, NewRow, NewValues, OneRow, Owner, Shared, Sibling, Stamps,
 };
 
 /// The names application code uses without thinking about them: the model macros, the
@@ -496,10 +496,10 @@ pub mod __private {
         touch_children, touch_parent, touch_parent_on, unique_rows, unique_taken, unique_value,
         valid_record_in, validate_new, validate_new_with, Assoc, Attached, Belongs, BelongsBoth,
         BelongsMorph, BelongsToOf, Built, ChangeRow, ChangeSet, Changes, Collection, Dependent,
-        Destroy, Entry, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, HookedRows, InsertMany,
-        IntoChild, JoinHooks, Joined, KeyedRows, Kid, Kids, ManyRows, Member, MorphOf, MorphVia,
-        NewRecord, NewRow, NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf,
-        Size, Strictly, Through, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
+        Destroy, Destroyed, Entry, Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, HookedRows,
+        InsertMany, IntoChild, JoinHooks, Joined, KeyedRows, Kid, Kids, ManyRows, Member, MorphOf,
+        MorphVia, NewRecord, NewRow, NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending,
+        RelOf, Size, Strictly, Through, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
         UnkeyedRows, SKIP_VALIDATION,
     };
     pub use crate::write::{delete_target, run_target_async};

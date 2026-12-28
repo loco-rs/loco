@@ -183,7 +183,8 @@ any relation with `autosave`).
 `graph.validate()` (and the start of `save`) checks the rules before any statement. A failure
 is filed on the record: `errors.on_assoc(Captain::ship, Ship::name)` with `autosave`
 (`on_assoc_at(rel, i, col)` after `.index_errors()`), `errors.on_relation(rel)` (`is invalid`), `errors.of_child(rel, i)` (what the record at place `i` itself failed on)
-without it. A record queued with `Destroy` is not validated. `.skip_validation()` is
+without it. A record queued with `Destroy` is not validated. A record you destroyed yourself and still hold is attached as
+`Destroyed(record)`: it is neither validated nor saved, as Rails skips a `destroyed?` record. `.skip_validation()` is
 `save(validate: false)`: the owner and what it autosaves are written without their rules, and a new record of a
 relation without `autosave` keeps its own (it can skip them itself).
 
@@ -422,6 +423,8 @@ The rules are Rails' (`assign_nested_attributes_for_*`):
   Rails' `:all_blank` and `proc(&:empty?)`;
 - `nested` turns `autosave` on; the records are validated first and the failures are filed on the
   owner as `birds.name` (`birds[1].name` with `index_errors`, the position in the params).
+  `loco_orm::set_index_nested_attribute_errors(true)` at start-up is `index_errors` for every collection
+  (Rails `ActiveRecord.index_nested_attribute_errors`), also for records attached without `nested`.
   Nothing is written when any of them fails, also inside your own transaction;
   `Graph::validate()` reports the owner and the new records together, an update by id is read
   at `save`.

@@ -32,9 +32,10 @@ pub use assoc::{CreateVia, LinkFn, LinkHabtm, LinkOf, NoLink};
 pub(crate) use graph::validates as validates_children;
 
 pub use graph::{
-    Attached, Belongs, BelongsBoth, BelongsMorph, Destroy, Graph, HabtmKid, Has, InnerError,
-    IntoChild, Kid, Kids, LoadedTarget, Member, NestedError, NewValues, Owner, Parent, Pending,
-    RawTarget, SetIds, Shared, Sibling, SiblingMark, Through,
+    index_nested_attribute_errors, set_index_nested_attribute_errors, Attached, Belongs,
+    BelongsBoth, BelongsMorph, Destroy, Destroyed, Graph, HabtmKid, Has, InnerError, IntoChild,
+    Kid, Kids, LoadedTarget, Member, NestedError, NewValues, Owner, Parent, Pending, RawTarget,
+    SetIds, Shared, Sibling, SiblingMark, Through,
 };
 pub use nested::{
     __validate_entries, nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany,
@@ -780,6 +781,13 @@ pub(crate) fn sti_type<M: Model>(row: &mut Vec<(&'static str, Bind)>) {
 /// new row's name `Jamis` unless the create sets it.
 fn scope_defaults<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
     sti_default::<M>(given);
+    default_values::<M>(given);
+}
+
+/// What a new row of a graph starts with, as any other new row does: its type and its default
+/// scope's values.
+pub(crate) fn start_row<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
+    sti_type::<M>(given);
     default_values::<M>(given);
 }
 

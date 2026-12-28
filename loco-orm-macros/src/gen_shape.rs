@@ -559,6 +559,11 @@ impl Generator<'_> {
                 }
 
                 #[inline]
+                fn __empty(&self) -> bool {
+                    *self == ::core::default::Default::default()
+                }
+
+                #[inline]
                 fn __values(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     let mut out = ::std::vec::Vec::new();
                     #(#values)*

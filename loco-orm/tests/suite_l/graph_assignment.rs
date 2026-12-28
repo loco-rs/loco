@@ -8,7 +8,7 @@ use std::sync::Mutex;
 
 use loco_orm::prelude::*;
 use loco_orm::write::{Member, Owner};
-use loco_orm::{raw, Destroy, Graph, Sibling};
+use loco_orm::{raw, Destroy, Destroyed, Graph, Sibling};
 
 use crate::common;
 
@@ -711,6 +711,141 @@ async fn a_mark_for_destruction_needs_autosave() {
             .unwrap();
         assert_eq!(kept.reload().on(db).await.unwrap().ship_id, Some(ship.id));
     }
+}
+
+/// Rails skips a `destroyed?` record in every autosave step: a record destroyed before that the owner
+/// still holds is not validated, sends nothing, and the owner's own row is left alone.
+#[tokio::test]
+async fn a_destroyed_record_is_left_alone() {
+    for db in &dbs("ga_destroyed").await {
+        let ship = stored(db, "a").await;
+        let mut gone = ship
+            .assoc(Ship::parts)
+            .create(part("gone"))
+            .on(db)
+            .await
+            .unwrap();
+        gone.clone().destroy().on(db).await.unwrap();
+        gone.name = String::new();
+        let ship = ship.reload().on(db).await.unwrap();
+        let graph = Graph::of(&ship).has_many(Ship::parts, Destroyed(gone.clone()));
+        assert_eq!(graph.targets(Ship::parts).len(), 1);
+        graph.validate().unwrap();
+        let after = graph.save().on(db).await.unwrap();
+        assert_eq!(after.parts_count, ship.parts_count);
+        assert_eq!(Part::query().count().on(db).await.unwrap(), 0);
+
+        // through a join table: no row is linked or unlinked
+        let port = ship
+            .assoc(Ship::ports)
+            .create(Port::new().set(Port::name, "x"))
+            .on(db)
+            .await
+            .unwrap();
+        Graph::of(&ship)
+            .habtm(Ship::ports, Destroyed(port.clone()))
+            .save()
+            .on(db)
+            .await
+            .unwrap();
+        assert_eq!(
+            ship.related(Ship::ports).ids().on(db).await.unwrap(),
+            [port.id]
+        );
+
+        // a parent: the foreign key stays what it was
+        let lost = stored(db, "b").await;
+        let part = lost
+            .assoc(Ship::loose)
+            .create(part("kept"))
+            .on(db)
+            .await
+            .unwrap();
+        lost.clone().destroy().on(db).await.unwrap();
+        let part = Graph::of(&part)
+            .belongs_to(Part::ship, Destroyed(lost.clone()))
+            .save()
+            .on(db)
+            .await
+            .unwrap();
+        assert_eq!(part.ship_id, Some(lost.id));
+    }
+}
+
+/// `part.ship = invalid; part.ship_id = other.id`: the record that was assigned is stale and dropped.
+#[tokio::test]
+async fn a_foreign_key_set_after_the_parent_wins() {
+    for db in &dbs("ga_repoint").await {
+        let (one, two) = (stored(db, "a").await, stored(db, "b").await);
+        let graph = Graph::create(part("x"))
+            .belongs_to(Part::ship, ship("stale"))
+            .set(Part::ship_id, one.id);
+        assert!(graph.targets(Part::ship).is_empty());
+        let part = graph.save().on(db).await.unwrap();
+        assert_eq!(part.ship_id, Some(one.id));
+        assert_eq!(Ship::query().count().on(db).await.unwrap(), 2);
+
+        // another column, or the key the record has, leaves it attached
+        let graph = Graph::of(&part)
+            .belongs_to(Part::ship, Graph::of(&two))
+            .set(Part::name, "y")
+            .set(Part::ship_id, two.id);
+        assert_eq!(graph.targets(Part::ship).len(), 1);
+        let part = graph.set(Part::ship_id, None).save().on(db).await.unwrap();
+        assert_eq!((part.name.as_str(), part.ship_id), ("y", None));
+    }
+}
+
+/// Rails builds no record for a new entry with a truthy `_destroy`, so the target does not list it.
+/// `update_only` marks the record it is given for.
+#[tokio::test]
+async fn a_new_entry_to_destroy_is_not_built() {
+    let entry = |json| Graph::create(ship("a")).nested(Ship::parts, params::<PartParams>(json));
+    let graph = entry(serde_json::json!({ "name": "x", "_destroy": "1" }));
+    assert!(graph.targets(Ship::parts).is_empty());
+    let graph = entry(serde_json::json!({ "name": "x", "_destroy": "0" }));
+    assert_eq!(graph.targets(Ship::parts).len(), 1);
+}
+
+/// Rails `ship.parts.last.errors` after a nested assignment: the entry's own failures.
+#[test]
+fn a_nested_entry_keeps_its_errors() {
+    let entries = serde_json::json!([{ "name": "x" }, { "name": "" }]);
+    let entries: Vec<PartParams> = serde_json::from_value(entries).unwrap();
+    let graph = Graph::create(ship("a")).nested(Ship::parts, entries);
+    let errors = graph.validate().unwrap_err();
+    assert!(errors.of_child(Ship::parts, 0).is_none());
+    let own = errors.of_child(Ship::parts, 1).unwrap();
+    assert_eq!(own.on(Part::name).count(), 1);
+}
+
+/// An attached stored record answers its key before the save, a new one none.
+#[test]
+fn an_attached_record_answers_its_key() {
+    let stored = Part {
+        id: Id::new(7),
+        name: "p".to_owned(),
+        ship_id: None,
+        spare_id: None,
+    };
+    let graph = Graph::create(ship("a"))
+        .has_many(Ship::parts, Graph::of(&stored))
+        .has_many(Ship::parts, part("new"));
+    let keys: Vec<_> = graph
+        .targets(Ship::parts)
+        .iter()
+        .map(|t| t.key_text())
+        .collect();
+    assert_eq!(keys, [Some("7".to_owned()), None]);
+}
+
+/// `reject_empty` is Rails' `proc(&:empty?)`: a hash that holds `_destroy` alone is not empty.
+#[test]
+fn an_entry_with_only_destroy_is_not_empty() {
+    use loco_orm::write::NestedParams;
+    let empty = |json| params::<PartParams>(json).__empty();
+    assert!(empty(serde_json::json!({})));
+    assert!(!empty(serde_json::json!({ "_destroy": "0" })));
 }
 
 /// One record in memory under two relations of an owner: both hold it once it is saved.
