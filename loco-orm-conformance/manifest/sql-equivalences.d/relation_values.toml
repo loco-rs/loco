@@ -1,0 +1,17 @@
+# Relations of relations_test.rb, `.*` against the model's full column list.
+
+[[equivalent]]
+test = "relations__test_find_by_with_take_memoization"
+key = "L2451"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "posts".* FROM "posts" WHERE "posts"."title" = ? LIMIT ?'
+loco = 'SELECT "posts"."id", "posts"."author_id", "posts"."title", "posts"."body", "posts"."type", "posts"."legacy_comments_count", "posts"."taggings_with_delete_all_count", "posts"."taggings_with_destroy_count", "posts"."tags_count", "posts"."indestructible_tags_count", "posts"."tags_with_destroy_count", "posts"."tags_with_nullify_count", "posts"."deleted_at" FROM "posts" WHERE "posts"."title" = ? LIMIT ?'
+
+[[equivalent]]
+test = "relations__test_do_not_double_quote_string_id_with_array"
+key = "L47"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "minivans".* FROM "minivans" WHERE "minivans"."minivan_id" = ?'
+loco = 'SELECT "minivans"."minivan_id", "minivans"."name", "minivans"."speedometer_id", "minivans"."color" FROM "minivans" WHERE "minivans"."minivan_id" = ?'

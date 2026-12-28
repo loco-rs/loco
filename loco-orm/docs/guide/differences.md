@@ -13,6 +13,8 @@ Reading:
 - `limit` and `offset` on a `disable_joins` relation with an ordered link take a page of the ordered records. Rails applies `offset` before it orders them, and `limit` there answers an array.
 - `distinct` with `eager_load` on such a relation is an error on PostgreSQL. Rails orders the records after it has read them.
 - `merge` on a `disable_joins` relation cannot replace the condition that ties the records to their owner.
+- A query keeps no rows: `first`, `take` or `all` on it a second time asks the database again. Rails answers from the relation it loaded, until `reload`. Keep
+  the rows, or the `Loaded` that `load()` answers; to read them anew, load the query again.
 - `find` on the base of a single-table family answers the base type, not the subtype.
 - A raw query through a subtype fails with `Error::Decode` when it returns a row of another type. Rails answers the record.
 - A migration does not empty the cache of a `Cached` handle, which may answer rows it read before. Rails runs both on one connection and the migration empties the cache.

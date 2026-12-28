@@ -4,9 +4,9 @@
 //! called with the reflection (model, name) and the context. loco-orm reports each use to the
 //! hooks of `Db::on_deprecated_association` (mode `Notify`), so the stub is that hook.
 //! Mapping: `includes` / `preload` / `extract_associated` = `.includes(rel)` (Preload context);
-//! `joins` = `.joins(rel)`; `left_joins` / `left_outer_joins` / `eager_load` = `.left_joins(rel)`
-//! (Join context); `where.associated(..)` = `.joins(rel)` and `is_not_null` on the target's key,
-//! `where.missing(..)` = `.left_joins(rel)` and `is_null` (D61: no implicit loads).
+//! `joins` = `.joins(rel)`; `left_joins` / `eager_load` = `.left_joins(rel)`, `left_outer_joins` =
+//! `.left_outer_joins(rel)` (Join context); `where.associated(..)` = `.filter(rel.exists())`,
+//! `where.missing(..)` = `.filter(rel.missing())`.
 
 use std::sync::{Arc, Mutex};
 

@@ -467,11 +467,21 @@ async fn development_says_why_a_body_was_refused() {
 /// of its status, and nothing that was sent.
 #[tokio::test]
 async fn a_refused_request_is_answered_in_the_shape_of_an_error() {
-    use crate::controller::views::pagination::PaginationQuery;
+    use crate::controller::{extractor::valid::Valid, views::pagination::PaginationQuery};
     use axum::{
         extract::{Form, Multipart, Path, Query},
         routing::post,
     };
+
+    #[derive(Debug, serde::Deserialize)]
+    enum Order {
+        Newest,
+    }
+    #[derive(Debug, serde::Deserialize, validator::Validate)]
+    struct Sorted {
+        #[allow(dead_code)]
+        order: Order,
+    }
 
     const SENT: &str = "zqxsent";
     let ctx = context(Format::Json, Environment::Production).await;
@@ -487,6 +497,7 @@ async fn a_refused_request_is_answered_in_the_shape_of_an_error() {
         .route("/multipart", route(post(|_: Multipart| async {})))
         .route("/text", route(post(|_: String| async {})))
         .route("/page", route(get(|_: Query<PaginationQuery>| async {})))
+        .route("/valid", route(get(|_: Valid<Query<Sorted>>| async {})))
         .route("/id/{id}", route(get(|_: Path<i64>| async {})))
         .route(
             "/own",
@@ -520,6 +531,7 @@ async fn a_refused_request_is_answered_in_the_shape_of_an_error() {
     let wrong = format!(r#"{{"title":{{"{SENT}":1}}}}"#);
     let cases: Vec<(u16, &str, String, &str, Vec<u8>)> = vec![
         (400, "GET", format!("/page?page_size={SENT}"), "", vec![]),
+        (400, "GET", format!("/valid?order={SENT}"), "", vec![]),
         (400, "GET", format!("/id/{SENT}"), "", vec![]),
         (400, "GET", format!("/form?other={SENT}"), "", vec![]),
         (400, "POST", "/loco".into(), json, SENT.into()),
@@ -554,7 +566,9 @@ async fn a_refused_request_is_answered_in_the_shape_of_an_error() {
         };
         assert_eq!(shown["error"], name, "{path} {text}");
         assert!(!text.contains(SENT), "{path} {text}");
-        let described = status != 400 || path.contains("page_size") || path.contains("/id/");
+        let described = status != 400
+            || path.contains('?') && !path.starts_with("/form")
+            || path.contains("/id/");
         assert_eq!(shown["description"].is_string(), described, "{path} {text}");
     }
     let own = answer("GET", "/own", "", vec![]).await;

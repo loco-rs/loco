@@ -2,9 +2,7 @@ error[E0277]: column `loco_orm::col::Col<Topic, __names::content, 0, 1>` is `loc
   --> tests/ui/attributes_serialized_attribute__test_serialized_attribute_should_raise_exception_on_assignment_with_wrong_type.rs:16:35
    |
 16 |     let _topic = Topic::new().set(Topic::content, "string");
-   |                               --- ^^^^^^^^^^^^^^ expected a `loco_orm::Json<BTreeMap<std::string::String, std::string::String>>` value
-   |                               |
-   |                               required by a bound introduced by this call
+   |                                   ^^^^^^^^^^^^^^ expected a `loco_orm::Json<BTreeMap<std::string::String, std::string::String>>` value
    |
    = help: the trait `loco_orm::expr::Value<loco_orm::col::Col<Topic, __names::content, 0, 1>, loco_orm::Json<BTreeMap<std::string::String, std::string::String>>>` is not implemented for `&str`
 help: the trait `loco_orm::expr::Value<X, std::string::String>` is implemented for `&str`

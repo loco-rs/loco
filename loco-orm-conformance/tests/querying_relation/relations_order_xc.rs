@@ -149,7 +149,7 @@ async fn relations__test_size_with_eager_loading_and_custom_select_and_order() {
     // join is asked for.
     let posts = || {
         Post::query()
-            .eager_load(Post::comments)
+            .includes(Post::comments)
             .order(raw_expr::<i64>("comments.id"))
             .select(Post::type_)
     };

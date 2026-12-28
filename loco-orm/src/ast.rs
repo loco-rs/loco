@@ -1325,6 +1325,7 @@ impl SelectAst {
         out.from_table = Some(self.from_table.unwrap_or(from));
         out.table = alias;
         out.columns = self.columns.iter().map(sub).collect::<Option<_>>()?;
+        out.narrowed_from = self.narrowed_from.iter().map(sub).collect::<Option<_>>()?;
         out.filter = match &self.filter {
             Some(n) => Some(sub(n)?),
             None => None,

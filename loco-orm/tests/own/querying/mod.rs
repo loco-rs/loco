@@ -40,6 +40,7 @@ mod joined;
 mod keyed;
 mod leaving;
 mod listed;
+mod listed_columns;
 mod literal_values;
 mod long;
 mod masked;

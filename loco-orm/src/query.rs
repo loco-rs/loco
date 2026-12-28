@@ -702,7 +702,7 @@ fn counts_values(ast: &SelectAst, what: Counting) -> bool {
 
 /// Whether the select list is text that starts with a `DISTINCT` of its own.
 fn distinct_text(ast: &SelectAst) -> bool {
-    matches!(ast.columns.as_slice(), [Node::Fragment { text, .. }]
+    matches!(ast.columns.first(), Some(Node::Fragment { text, .. })
         if text
             .trim_start()
             .get(..8)
@@ -2363,6 +2363,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// scope is still `fn(Query<M>) -> Query<M>`, but it no longer reads whole records.
     /// `all` and `first` report an error; `select` adds to the list, `reselect` replaces it,
     /// `count` counts its column, NULLs left out (`size` counts rows), and a merge or a join ignores it.
+    /// <code>[unscope](Self::unscope)(Clause::Select)</code> takes the list off again.
     #[must_use]
     pub fn narrow_select<P, I>(mut self, projection: P) -> Self
     where
