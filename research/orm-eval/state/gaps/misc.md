@@ -4,6 +4,7 @@
 |---|---|---|---|---|
 | transactions | `keyless-callbacks`: transactions__test_transaction_rollback_with_primarykeyless_tables | commit callbacks on a model without a key (`Callbacks` needs a key). The port runs on a model without the `after_commit` of Rails' and checks the rollback | callbacks that get the row and no key | §6.9 |
 | associations | - | `polymorphic-undeclared-type`: a row whose type column names a model the field does not declare is `Error::Decode` for every read; Rails loads it and raises `NameError` when the association is read | the field is an enum with one variant per target, so it needs a variant that holds any other type and key, which every exhaustive `match` would have to name: a change of the field's design. Declare the type | - |
+| quoting | `integral-decimal-literal`: quoting__test_quote_bigdecimal | an integral decimal in inlined SQL is `1`, Rails writes `1.0` (`BigDecimal#to_s("F")`). The literal does not know whether the column has a scale (D6320) | a literal that knows the scale of its column | - |
 
 `ported_rows_b.tsv` has the verdict of every row read again. A note says what was found before the fix, so a
 `weaker` or `reachable` row is mended.
