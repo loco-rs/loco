@@ -3,11 +3,10 @@
 //! `pirate.update(ship_attributes: {..})` is `Graph::of(&pirate).nested(Pirate::ship,
 //! ShipParams::new()..)` (`Graph::update(pirate.change()..)` with a changed column); `_destroy`
 //! and the truthy spellings are the serde `ShipParams` read from JSON. Rails' assertions on the
-//! in-memory association target after an assignment are asserted on what `save` stored, and
-//! "nothing is written until the parent is saved" is a count before `save`. Rows that need
-//! Ruby-only state (class option hashes, `stub`) are `na`. Rails runs the collection rows on
-//! `birds` (has_many) and `parrots` (has_and_belongs_to_many); the ports use `birds`, and
-//! the rows that write, destroy or refuse a stored record run on both.
+//! in-memory association target after an assignment read `graph.targets(..)` before the save, or
+//! what `save` stored where the target is a stored record. Rows that need Ruby-only state (class
+//! option hashes, `stub`) are `na`. Rails runs the collection rows on `birds` (has_many) and
+//! `parrots` (has_and_belongs_to_many); the ports run on both.
 use loco_orm::load::inverse_of;
 use loco_orm_conformance::ar::assoc::n2::*;
 use loco_orm_conformance::ar::cr::{CrBook, CrChapter, CrChapterParams};
@@ -51,7 +50,7 @@ async fn ship_with_pirate(tx: &Transaction<'_>) -> (Ship, Pirate) {
 }
 
 /// The two birds of the `has_many` setup.
-async fn pirate_with_birds(tx: &Transaction<'_>) -> (Pirate, Bird, Bird) {
+pub(crate) async fn pirate_with_birds(tx: &Transaction<'_>) -> (Pirate, Bird, Bird) {
     let pirate = Pirate::new()
         .set(Pirate::catchphrase, CATCH)
         .create()
@@ -82,7 +81,7 @@ fn pirate_params<S: AsRef<str>>(json: S) -> PirateParams {
     serde_json::from_str(json.as_ref()).unwrap()
 }
 
-fn birds<S: AsRef<str>>(json: S) -> NestedMany<BirdParams> {
+pub(crate) fn birds<S: AsRef<str>>(json: S) -> NestedMany<BirdParams> {
     serde_json::from_str(json.as_ref()).unwrap()
 }
 
@@ -440,23 +439,12 @@ async fn nested_attributes__test_first_and_array_index_zero_methods_return_the_s
         .unwrap();
     let human = Human::find(human.id).on(&tx).await.unwrap();
     let params = InterestParams::new().id(interest.id).topic("gardening");
-    Graph::of(&human)
-        .nested(Human::interests, params)
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    let first = human
-        .related(Human::interests)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L201", &first.topic);
-    let all = human.related(Human::interests).all().on(&tx).await.unwrap();
-    if all[0].topic != first.topic {
-        panic!("`interests[0]` is {:?}", all[0].topic);
+    let graph = Graph::of(&human).nested(Human::interests, params);
+    // `human.interests.first` and `human.interests[0]`, before any save.
+    let targets = graph.targets(Human::interests);
+    check("L201", &targets.first().unwrap().get(Interest::topic));
+    if targets[0].key_text() != Some(interest.id.get().to_string()) {
+        panic!("the target is the stored interest");
     }
 }
 
@@ -470,10 +458,9 @@ async fn nested_attributes__test_should_build_a_new_record_if_there_is_no_id() {
     ship_.clone().destroy().on(&tx).await.unwrap();
     let graph =
         Graph::of(&pirate).nested(Pirate::ship, ship(r#"{"name": "Davy Jones Gold Dagger"}"#));
-    // Nothing is stored until the graph is saved.
-    check("L273", &(Ship::query().count().on(&tx).await.unwrap() == 0));
-    graph.save().on(&tx).await.unwrap();
-    check("L274", &ship_of(&pirate, &tx).await.unwrap().name);
+    let targets = graph.targets(Pirate::ship);
+    check("L273", &targets[0].new_record());
+    check("L274", &targets[0].get(Ship::name));
 }
 
 #[tokio::test]
@@ -517,10 +504,11 @@ async fn nested_attributes__test_should_replace_an_existing_record_if_there_is_n
     let (pirate, ship_) = pirate_with_ship(&tx).await;
     let graph =
         Graph::of(&pirate).nested(Pirate::ship, ship(r#"{"name": "Davy Jones Gold Dagger"}"#));
-    // The new ship is not stored before the save; the old one keeps its name after it.
-    check("L294", &(Ship::query().count().on(&tx).await.unwrap() == 1));
+    let targets = graph.targets(Pirate::ship);
+    check("L294", &targets[0].new_record());
+    check("L295", &targets[0].get(Ship::name));
     graph.save().on(&tx).await.unwrap();
-    check("L295", &ship_of(&pirate, &tx).await.unwrap().name);
+    // The old ship keeps its name.
     check("L296", &Ship::find(ship_.id).on(&tx).await.unwrap().name);
 }
 
@@ -708,7 +696,9 @@ async fn nested_attributes__test_should_not_destroy_the_associated_model_until_t
         Pirate::ship,
         ship(format!(r#"{{"id": {}, "_destroy": "1"}}"#, ship_.id.get())),
     );
-    // Rails: marked for destruction but not destroyed; the typed graph has not touched the row.
+    // `destroyed?` of `pirate.ship` is a flag of the Ruby object. A destroyed record is no value
+    // here (`destroy` takes it), so L392 and L397 read whether the row is there; the flag itself
+    // is not checked.
     check("L392", &Ship::find(ship_.id).on(&tx).await.is_ok());
     let targets = graph.targets(Pirate::ship);
     check_held(
@@ -826,19 +816,9 @@ async fn nested_attributes__test_should_build_a_new_record_if_there_is_no_id_2()
     pirate.clone().destroy().on(&tx).await.unwrap();
     let ship_ = Ship::find(ship_.id).on(&tx).await.unwrap();
     let graph = Graph::of(&ship_).nested(Ship::pirate, pirate_p(r#"{"catchphrase": "Arr"}"#));
-    check(
-        "L474",
-        &(Pirate::query().count().on(&tx).await.unwrap() == 0),
-    );
-    let saved = graph.save().on(&tx).await.unwrap();
-    check(
-        "L475",
-        &Pirate::find(saved.pirate_id.unwrap())
-            .on(&tx)
-            .await
-            .unwrap()
-            .catchphrase,
-    );
+    let targets = graph.targets(Ship::pirate);
+    check("L474", &targets[0].new_record());
+    check("L475", &targets[0].get(Pirate::catchphrase));
 }
 
 #[tokio::test]
@@ -849,25 +829,20 @@ async fn nested_attributes__test_should_not_build_a_new_record_if_there_is_no_id
     let (ship_, pirate) = ship_with_pirate(&tx).await;
     pirate.destroy().on(&tx).await.unwrap();
     let ship_ = Ship::find(ship_.id).on(&tx).await.unwrap();
-    Graph::of(&ship_)
-        .nested(
-            Ship::pirate,
-            pirate_p(r#"{"catchphrase": "Arr", "_destroy": "1"}"#),
-        )
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
-        "L482",
-        &Pirate::query()
-            .count()
-            .on(&tx)
-            .await
-            .unwrap()
-            .checked_sub(0)
-            .filter(|n| *n > 0),
+    let graph = Graph::of(&ship_).nested(
+        Ship::pirate,
+        pirate_p(r#"{"catchphrase": "Arr", "_destroy": "1"}"#),
     );
+    check_held(
+        "L482",
+        &["assert_nil"],
+        graph.targets(Ship::pirate).is_empty(),
+    );
+    graph.save().on(&tx).await.unwrap();
+    let ship_ = Ship::find(ship_.id).on(&tx).await.unwrap();
+    if pirate_of(&ship_, &tx).await.is_some() {
+        panic!("the save built no pirate");
+    }
 }
 
 #[tokio::test]
@@ -878,22 +853,17 @@ async fn nested_attributes__test_should_not_build_a_new_record_if_a_reject_if_pr
     let (ship_, pirate) = ship_with_pirate(&tx).await;
     pirate.destroy().on(&tx).await.unwrap();
     let ship_ = Ship::find(ship_.id).on(&tx).await.unwrap();
-    Graph::of(&ship_)
-        .nested(Ship::pirate, pirate_p("{}"))
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
+    let graph = Graph::of(&ship_).nested(Ship::pirate, pirate_p("{}"));
+    check_held(
         "L489",
-        &Pirate::query()
-            .count()
-            .on(&tx)
-            .await
-            .unwrap()
-            .checked_sub(0)
-            .filter(|n| *n > 0),
+        &["assert_nil"],
+        graph.targets(Ship::pirate).is_empty(),
     );
+    graph.save().on(&tx).await.unwrap();
+    let ship_ = Ship::find(ship_.id).on(&tx).await.unwrap();
+    if pirate_of(&ship_, &tx).await.is_some() {
+        panic!("the save built no pirate");
+    }
 }
 
 #[tokio::test]
@@ -902,19 +872,10 @@ async fn nested_attributes__test_should_replace_an_existing_record_if_there_is_n
     let tx = cx.tx().await;
     let (ship_, pirate) = ship_with_pirate(&tx).await;
     let graph = Graph::of(&ship_).nested(Ship::pirate, pirate_p(r#"{"catchphrase": "Arr"}"#));
-    check(
-        "L495",
-        &(Pirate::query().count().on(&tx).await.unwrap() == 1),
-    );
-    let saved = graph.save().on(&tx).await.unwrap();
-    check(
-        "L496",
-        &Pirate::find(saved.pirate_id.unwrap())
-            .on(&tx)
-            .await
-            .unwrap()
-            .catchphrase,
-    );
+    let targets = graph.targets(Ship::pirate);
+    check("L495", &targets[0].new_record());
+    check("L496", &targets[0].get(Pirate::catchphrase));
+    graph.save().on(&tx).await.unwrap();
     check(
         "L497",
         &Pirate::find(pirate.id).on(&tx).await.unwrap().catchphrase,
@@ -1185,10 +1146,10 @@ async fn nested_attributes__test_should_create_new_model_when_nothing_is_there_a
         Ship::update_only_pirate,
         pirate_p(r#"{"catchphrase": "Arr"}"#),
     );
-    check(
-        "L600",
-        &(Pirate::query().count().on(&tx).await.unwrap() == 0),
-    );
+    // The entry of an `update_only` relation builds a new pirate when the ship has none.
+    let targets = graph.targets(Ship::update_only_pirate);
+    let fresh = targets[0].new_record() && pirate_of(&ship_, &tx).await.is_none();
+    check("L600", &fresh);
     graph.save().on(&tx).await.unwrap();
 }
 
@@ -1336,6 +1297,19 @@ async fn nested_attributes__test_should_save_only_one_association_on_create() {
         .await
         .unwrap();
     check("L659", &bird_count(&pirate, &tx).await);
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = Graph::create(hc::Pirate::new().set(hc::Pirate::catchphrase, "Arr"))
+        .nested(
+            hc::Pirate::parrots,
+            hc_parrots(r#"{"foo": {"name": "Grace OMalley"}}"#),
+        )
+        .save()
+        .on(&tx)
+        .await
+        .unwrap();
+    let parrots = pirate.related(hc::Pirate::parrots).count();
+    check("L659", &parrots.on(&tx).await.unwrap());
 }
 
 fn alternate(one: &Bird, two: &Bird) -> String {
@@ -1372,6 +1346,12 @@ async fn nested_attributes__test_should_take_a_hash_with_string_keys_and_assign_
         .await
         .unwrap();
     check("L665", &two_names(&one, &two, &tx).await);
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let params = hc_alternate(&pirate, "", &tx).await;
+    hc_save(&pirate, &params, &tx).await.unwrap();
+    check("L665", &hc_names(&pirate, &tx).await);
 }
 
 #[tokio::test]
@@ -1391,6 +1371,23 @@ async fn nested_attributes__test_should_take_an_array_and_assign_the_attributes_
         .await
         .unwrap();
     check("L671", &two_names(&one, &two, &tx).await);
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let held = hc_rows(&pirate, &tx).await;
+    let list = vec![
+        hc::ParrotParams::new().id(held[0].id).name("Grace OMalley"),
+        hc::ParrotParams::new()
+            .id(held[1].id)
+            .name("Privateers Greed"),
+    ];
+    Graph::of(&pirate)
+        .nested(hc::Pirate::parrots, list)
+        .save()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L671", &hc_names(&pirate, &tx).await);
 }
 
 #[tokio::test]
@@ -1411,6 +1408,16 @@ async fn nested_attributes__test_should_also_work_with_a_hashwithindifferentacce
         .await
         .unwrap();
     check("L677", &Bird::find(one.id).on(&tx).await.unwrap().name);
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let first = hc_rows(&pirate, &tx).await.remove(0);
+    let params = format!(
+        r#"{{"foo": {{"id": {}, "name": "Grace OMalley"}}}}"#,
+        first.id.get()
+    );
+    hc_save(&pirate, &params, &tx).await.unwrap();
+    check("L677", &hc_names(&pirate, &tx).await[0]);
 }
 
 #[tokio::test]
@@ -1425,13 +1432,26 @@ async fn nested_attributes__test_should_not_load_association_when_updating_exist
         )
     })
     .await;
-    // `refute_predicate loaded?`: assigning reads nothing at all.
+    // `refute_predicate loaded?`: a graph holds no loaded collection to ask, so the statements
+    // tell. Assigning reads nothing at all.
     check("L689", &sql.statements.is_empty());
     let (saved, sql) = capture(graph.save().on(&tx)).await;
     saved.unwrap();
     // `refute_predicate loaded?`: one read of the named id, one write, no read of the collection.
     check("L692", &(sql.statements.len() == 2));
     check("L693", &Bird::find(one.id).on(&tx).await.unwrap().name);
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let first = hc_rows(&pirate, &tx).await.remove(0);
+    let params = vec![hc::ParrotParams::new().id(first.id).name("Grace OMalley")];
+    let (graph, sql) =
+        capture(async { Graph::of(&pirate).nested(hc::Pirate::parrots, params) }).await;
+    check("L689", &sql.statements.is_empty());
+    let (saved, sql) = capture(graph.save().on(&tx)).await;
+    saved.unwrap();
+    check("L692", &(sql.statements.len() == 2));
+    check("L693", &hc_names(&pirate, &tx).await[0]);
 }
 
 #[tokio::test]
@@ -1564,6 +1584,13 @@ async fn nested_attributes__test_should_ignore_new_associated_records_if_a_rejec
         .await
         .unwrap();
     check("L789", &(bird_count(&pirate, &tx).await - before));
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let before = hc_rows(&pirate, &tx).await.len();
+    let params = hc_alternate(&pirate, r#", "baz": {}"#, &tx).await;
+    hc_save(&pirate, &params, &tx).await.unwrap();
+    check("L789", &hc_diff(hc_rows(&pirate, &tx).await.len(), before));
 }
 
 #[tokio::test]
@@ -1584,6 +1611,21 @@ async fn nested_attributes__test_should_work_with_update_as_well_3() {
         .await
         .unwrap();
     check("L817", &Bird::find(one.id).on(&tx).await.unwrap().name);
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let first = hc_rows(&pirate, &tx).await.remove(0);
+    let params = format!(
+        r#"{{"foo": {{"id": {}, "name": "Grace OMalley"}}}}"#,
+        first.id.get()
+    );
+    Graph::update(pirate.clone().change().set(hc::Pirate::catchphrase, "Arr"))
+        .nested(hc::Pirate::parrots, hc_parrots(&params))
+        .save()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L817", &hc_names(&pirate, &tx).await[0]);
 }
 
 #[tokio::test]
@@ -1762,6 +1804,9 @@ async fn nested_attributes__test_should_automatically_enable_autosave_on_the_ass
 async fn nested_attributes__test_should_automatically_enable_autosave_on_the_association_3() {
     let _cx = Cx::new(FIXTURES).await;
     check("L858", &(autosave(Pirate::birds) == Some(true)));
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    check("L858", &(autosave(hc::Pirate::parrots) == Some(true)));
 }
 
 #[tokio::test]
@@ -1827,17 +1872,25 @@ async fn nested_attributes__test_should_automatically_build_new_associated_model
     let (pirate, one, two) = pirate_with_birds(&tx).await;
     one.destroy().on(&tx).await.unwrap();
     two.destroy().on(&tx).await.unwrap();
-    let graph = Graph::of(&pirate).nested(
-        Pirate::birds,
-        birds(r#"{"foo": {"name": "Grace OMalley"}, "bar": {"name": "Privateers Greed"}}"#),
-    );
-    // Nothing is stored before the parent is saved.
-    check("L761", &(bird_count(&pirate, &tx).await == 0));
-    check("L764", &(bird_count(&pirate, &tx).await == 0));
-    graph.save().on(&tx).await.unwrap();
-    let names = bird_names(&pirate, &tx).await;
-    check("L762", &names[0]);
-    check("L765", &names[1]);
+    let params = r#"{"foo": {"name": "Grace OMalley"}, "bar": {"name": "Privateers Greed"}}"#;
+    let graph = Graph::of(&pirate).nested(Pirate::birds, birds(params));
+    let targets = graph.targets(Pirate::birds);
+    check("L761", &targets[0].new_record());
+    check("L762", &targets[0].get(Bird::name));
+    check("L764", &targets[1].new_record());
+    check("L765", &targets[1].get(Bird::name));
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    for parrot in hc_rows(&pirate, &tx).await {
+        parrot.destroy().on(&tx).await.unwrap();
+    }
+    let graph = Graph::of(&pirate).nested(hc::Pirate::parrots, hc_parrots(params));
+    let targets = graph.targets(hc::Pirate::parrots);
+    check("L761", &targets[0].new_record());
+    check("L762", &targets[0].get(hc::Parrot::name));
+    check("L764", &targets[1].new_record());
+    check("L765", &targets[1].get(hc::Parrot::name));
 }
 
 #[tokio::test]
@@ -1858,6 +1911,13 @@ async fn nested_attributes__test_should_sort_the_hash_by_the_keys_before_buildin
     let names = bird_names(&pirate, &tx).await;
     check_unordered("L800", &serde_json::json!({"__set": names}));
     // Despite the test's name Rails keeps the hash's own order (`values`), as does `NestedMany`.
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let params = r#"{"123726353": {"name": "Grace OMalley"}, "2": {"name": "Privateers Greed"}}"#;
+    hc_save(&pirate, params, &tx).await.unwrap();
+    let names = hc_names(&pirate, &tx).await;
+    check_unordered("L800", &serde_json::json!({"__set": names}));
 }
 
 // ---- unit NA (D194) ---------------------------------------------------------------------------
@@ -1971,7 +2031,7 @@ async fn nested_attributes__test_validate_presence_of_parent_works_with_inverse_
 
 /// `Pirate.create!(..)` with two parrots, `@pirate.parrots.create!(name: ..)` (the habtm setup of
 /// `TestNestedAttributesOnAHasAndBelongsToManyAssociation`).
-async fn hc_pirate_with_parrots(tx: &Transaction<'_>) -> hc::Pirate {
+pub(crate) async fn hc_pirate_with_parrots(tx: &Transaction<'_>) -> hc::Pirate {
     let pirate = hc::Pirate::new()
         .set(hc::Pirate::catchphrase, CATCH)
         .create()
@@ -1989,7 +2049,7 @@ async fn hc_pirate_with_parrots(tx: &Transaction<'_>) -> hc::Pirate {
     pirate
 }
 
-fn hc_parrots(json: &str) -> NestedMany<hc::ParrotParams> {
+pub(crate) fn hc_parrots(json: &str) -> NestedMany<hc::ParrotParams> {
     serde_json::from_str(json).unwrap()
 }
 
@@ -2007,7 +2067,7 @@ async fn hc_save(
 }
 
 /// `@pirate.parrots`, read again.
-async fn hc_rows(pirate: &hc::Pirate, tx: &Transaction<'_>) -> Vec<hc::Parrot> {
+pub(crate) async fn hc_rows(pirate: &hc::Pirate, tx: &Transaction<'_>) -> Vec<hc::Parrot> {
     let parrots = pirate.related(hc::Pirate::parrots).order(hc::Parrot::id);
     parrots.all().on(tx).await.unwrap()
 }
@@ -2037,130 +2097,152 @@ fn hc_diff(now: usize, before: usize) -> i64 {
 async fn nested_attributes__test_can_use_symbols_as_object_identifier() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = hc_pirate_with_parrots(&tx).await;
-    // `Pirate has_and_belongs_to_many :parrots` with `accepts_nested_attributes_for :parrots`:
-    // the position keys (`foo`, `bar`) are only labels.
-    let saved = Graph::of(&pirate)
-        .nested(
-            hc::Pirate::parrots,
-            hc_parrots(r#"{"foo": {"name": "Lovely Day"}, "bar": {"name": "Blown Away"}}"#),
-        )
-        .save()
-        .on(&tx)
-        .await
-        .map(|_| true);
+    // The position keys (`foo`, `bar`) are only labels.
+    let params = r#"{"foo": {"name": "Lovely Day"}, "bar": {"name": "Blown Away"}}"#;
+    use_class("HasMany");
+    let (pirate, _, _) = pirate_with_birds(&tx).await;
+    let graph = Graph::of(&pirate).nested(Pirate::birds, birds(params));
+    let saved = graph.save().on(&tx).await.map(|_| true);
     check("L880", &saved);
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let saved = hc_save(&pirate, params, &tx).await.map(|_| true);
+    check("L880", &saved);
+}
+
+/// The limit rows run in three classes: `limit: 2`, `limit: :parrots_limit`, `limit: proc { 2 }`.
+macro_rules! each_limit {
+    ($rel:ident => $body:block) => {
+        use_class("LimitNumeric");
+        let $rel = hc::Pirate::parrots_limited;
+        $body
+        use_class("LimitSymbol");
+        let $rel = hc::Pirate::parrots_limited_of;
+        $body
+        use_class("LimitProc");
+        let $rel = hc::Pirate::parrots_limited_fn;
+        $body
+    };
 }
 
 #[tokio::test]
 async fn nested_attributes__test_limit_with_less_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = hc::Pirate::new()
-        .set(hc::Pirate::catchphrase, CATCH)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let before = hc::Parrot::query().count().on(&tx).await.unwrap();
-    Graph::of(&pirate)
-        .nested(
-            hc::Pirate::parrots_limited,
-            hc_parrots(r#"{"foo": {"name": "Big Big Love"}}"#),
-        )
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
-        "L971/1:assert_equal",
-        &(hc::Parrot::query().count().on(&tx).await.unwrap() - before),
-    );
+    each_limit!(rel => {
+        let pirate = hc::Pirate::new()
+            .set(hc::Pirate::catchphrase, CATCH)
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
+        let before = hc::Parrot::query().count().on(&tx).await.unwrap();
+        Graph::of(&pirate)
+            .nested(
+                rel,
+                hc_parrots(r#"{"foo": {"name": "Big Big Love"}}"#),
+            )
+            .save()
+            .on(&tx)
+            .await
+            .unwrap();
+        check(
+            "L971/1:assert_equal",
+            &(hc::Parrot::query().count().on(&tx).await.unwrap() - before),
+        );
+    });
 }
 
 #[tokio::test]
 async fn nested_attributes__test_limit_with_number_exact_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = hc::Pirate::new()
-        .set(hc::Pirate::catchphrase, CATCH)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let before = hc::Parrot::query().count().on(&tx).await.unwrap();
-    Graph::of(&pirate)
-        .nested(
-            hc::Pirate::parrots_limited,
-            hc_parrots(r#"{"foo": {"name": "Lovely Day"}, "bar": {"name": "Blown Away"}}"#),
-        )
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
-        "L976/1:assert_equal",
-        &(hc::Parrot::query().count().on(&tx).await.unwrap() - before),
-    );
+    each_limit!(rel => {
+        let pirate = hc::Pirate::new()
+            .set(hc::Pirate::catchphrase, CATCH)
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
+        let before = hc::Parrot::query().count().on(&tx).await.unwrap();
+        Graph::of(&pirate)
+            .nested(
+                rel,
+                hc_parrots(r#"{"foo": {"name": "Lovely Day"}, "bar": {"name": "Blown Away"}}"#),
+            )
+            .save()
+            .on(&tx)
+            .await
+            .unwrap();
+        check(
+            "L976/1:assert_equal",
+            &(hc::Parrot::query().count().on(&tx).await.unwrap() - before),
+        );
+    });
 }
 
 #[tokio::test]
 async fn nested_attributes__test_limit_with_exceeding_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = hc::Pirate::new()
-        .set(hc::Pirate::catchphrase, CATCH)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    // Rails raises on the assignment, `Graph` on `save`, before anything is written.
-    let saved = Graph::of(&pirate)
-        .nested(
-            hc::Pirate::parrots_limited,
-            hc_parrots(
-                r#"{"foo": {"name": "Lovely Day"}, "bar": {"name": "Blown Away"}, "car": {"name": "The Happening"}}"#,
-            ),
-        )
-        .save().on(&tx)
-        .await;
-    check_err("L980", &saved);
+    each_limit!(rel => {
+        let pirate = hc::Pirate::new()
+            .set(hc::Pirate::catchphrase, CATCH)
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
+        // Rails raises on the assignment, `Graph` on `save`, before anything is written.
+        let saved = Graph::of(&pirate)
+            .nested(
+                rel,
+                hc_parrots(
+                    r#"{"foo": {"name": "Lovely Day"}, "bar": {"name": "Blown Away"}, "car": {"name": "The Happening"}}"#,
+                ),
+            )
+            .save().on(&tx)
+            .await;
+        check_err("L980", &saved);
+    });
 }
 
 #[tokio::test]
 async fn nested_attributes__test_limit_does_not_count_the_attributes_of_a_single_record_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = hc::Pirate::new()
-        .set(hc::Pirate::catchphrase, CATCH)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let parrot = pirate
-        .assoc(hc::Pirate::parrots_limited)
-        .create(hc::Parrot::new().set(hc::Parrot::name, "Polly"))
-        .on(&tx)
-        .await
-        .unwrap();
-    // One record's attributes (`id`, `name`, and the `color` and `breed` the params do not
-    // carry) are one entry, not four.
-    Graph::of(&pirate)
-        .nested(
-            hc::Pirate::parrots_limited,
-            hc_parrots(&format!(
-                r#"{{"id": {}, "name": "New Name", "color": "green", "breed": 1}}"#,
-                parrot.id.get()
-            )),
-        )
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
-        "L991",
-        &hc::Parrot::find(parrot.id).on(&tx).await.unwrap().name,
-    );
+    each_limit!(rel => {
+        let pirate = hc::Pirate::new()
+            .set(hc::Pirate::catchphrase, CATCH)
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
+        let parrot = pirate
+            .assoc(rel)
+            .create(hc::Parrot::new().set(hc::Parrot::name, "Polly"))
+            .on(&tx)
+            .await
+            .unwrap();
+        // One record's attributes (`id`, `name`, and the `color` and `breed` the params do not
+        // carry) are one entry, not four.
+        Graph::of(&pirate)
+            .nested(
+                rel,
+                hc_parrots(&format!(
+                    r#"{{"id": {}, "name": "New Name", "color": "green", "breed": 1}}"#,
+                    parrot.id.get()
+                )),
+            )
+            .save()
+            .on(&tx)
+            .await
+            .unwrap();
+        check(
+            "L991",
+            &hc::Parrot::find(parrot.id).on(&tx).await.unwrap().name,
+        );
+    });
 }
 
 /// What `Graph::save` answered when it failed validation: the attribute of each error, once,
@@ -2197,30 +2279,20 @@ async fn nested_attributes__test_index_in_nested_attributes_order_order() {
         .unwrap();
     let pegs =
         |json: String| -> NestedMany<na::TuningPegParams> { serde_json::from_str(&json).unwrap() };
-    // `guitar.valid?` with its stored pegs: an update that keeps the pitch saves.
-    Graph::of(&guitar)
-        .nested(
-            na::Guitar::tuning_pegs,
-            pegs(format!(r#"[{{"id": {}, "pitch": 2}}]"#, peg2.id.get())),
-        )
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    // The save went through: the peg holds the pitch it was given (`valid?` is true).
-    let kept = na::TuningPeg::find(peg2.id).on(&tx).await.unwrap().pitch;
-    check("L1195", &kept.is_some());
-    let failed = Graph::of(&guitar)
-        .nested(
-            na::Guitar::tuning_pegs,
-            pegs(format!(r#"[{{"id": {}, "pitch": null}}]"#, peg2.id.get())),
-        )
-        .save()
-        .on(&tx)
-        .await;
-    let keys = error_keys(failed);
-    check("L1199", &!keys.is_empty());
-    check("L1200", &keys);
+    // `guitar.valid?` with its stored pegs. `Graph::validate` reads nothing, and the rules of a
+    // stored record the entries name run once it is read, at the save: the save answers.
+    let mut valid = Vec::new();
+    for pitch in ["2", "null"] {
+        let params = pegs(format!(
+            r#"[{{"id": {}, "pitch": {pitch}}}]"#,
+            peg2.id.get()
+        ));
+        let graph = Graph::of(&guitar).nested(na::Guitar::tuning_pegs, params);
+        valid.push(graph.save().on(&tx).await);
+    }
+    check("L1195", &valid[0].is_ok());
+    check("L1199", &valid[1].is_err());
+    check("L1200", &error_keys(valid.remove(1)));
 }
 
 #[tokio::test]
@@ -2243,7 +2315,7 @@ async fn nested_attributes__test_index_unaffected_by_reject_if() {
 #[tokio::test]
 async fn nested_attributes__test_extend_affects_nested_attributes() {
     use loco_orm_conformance::ar::assoc::hb::{
-        PostTreasuresExtension, SuperPirate, SuperTreasureParams,
+        PostTreasuresExtension, SuperPirate, SuperTreasure, SuperTreasureParams,
     };
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
@@ -2255,20 +2327,9 @@ async fn nested_attributes__test_extend_affects_nested_attributes() {
         .unwrap();
     // `pirate.treasures_attributes = [{ id: nil }]`, built through the extension.
     let params = SuperTreasureParams::build(serde_json::json!({ "id": null }));
-    Graph::of(&super_pirate)
-        .nested(SuperPirate::treasures, params)
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    let treasures = super_pirate
-        .related(SuperPirate::treasures)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let first_name = treasures.first().and_then(|t| t.name.clone());
-    check("L1233", &first_name.as_deref());
+    let graph = Graph::of(&super_pirate).nested(SuperPirate::treasures, params);
+    let targets = graph.targets(SuperPirate::treasures);
+    check("L1233", &targets[0].get(SuperTreasure::name));
 }
 
 #[tokio::test]
@@ -2283,7 +2344,8 @@ async fn nested_attributes__test_do_not_allow_assigning_foreign_key_when_reusing
         .await
         .unwrap();
     // `pirate.build_ship`, then `pirate.ship_attributes = { name:, pirate_id: pirate.id + 1 }`: the
-    // built ship takes the name and keeps its own foreign key.
+    // built ship takes the name and keeps its own foreign key. A graph gives a record its foreign
+    // key when it saves, so the key is read from the stored ship, not from the built one.
     Graph::of(&pirate)
         .has_one(Pirate::ship, Ship::new())
         .nested(

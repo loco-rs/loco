@@ -274,16 +274,14 @@ async fn autosave_association__test_assign_ids_for_through_a_belongs_to() {
     use loco_orm_conformance::ar::assoc::h1::Developer as HDeveloper;
     let cx = Cx::new(&["companies", "developers"]).await;
     let tx = cx.tx().await;
-    // `firm.developer_ids = [poor_jamis.id, david.id]` on a new firm, through `has_many :contracts`.
-    let jamis = HDeveloper::find(2).on(&tx).await.unwrap();
-    let david = HDeveloper::find(1).on(&tx).await.unwrap();
+    // `firm.developer_ids = [developers(:jamis).id, developers(:david).id]` on a new firm, through
+    // `has_many :contracts`.
     let firm = Graph::create(
         CCompany::new()
             .set(CCompany::type_, "Firm")
             .set(CCompany::name, "Apple"),
     )
-    .through(CCompany::developers, Graph::of(&jamis))
-    .through(CCompany::developers, Graph::of(&david))
+    .set_ids(CCompany::developers, [2, 1].map(Id::<HDeveloper>::new))
     .save()
     .on(&tx)
     .await
@@ -657,14 +655,15 @@ async fn autosave_association__test_should_be_invalid_when_nested_attributes_del
         .await
         .unwrap()
         .unwrap();
-    let params = || -> NdPartParams {
-        serde_json::from_str(&format!(r#"{{"id": {}, "_destroy": true}}"#, part.id.get())).unwrap()
-    };
+    // `deletion_params`: the pirate's ship, with one of its parts to destroy.
+    let params: NdShipParams = serde_json::from_str(&format!(
+        r#"{{"id": {}, "parts_attributes": [{{"id": {}, "_destroy": "1"}}]}}"#,
+        ship.id.get(),
+        part.id.get()
+    ))
+    .unwrap();
     let saved = Graph::of(&pirate)
-        .has_many(
-            NdPirate::ships,
-            Graph::of(&ship).nested(NdShip::parts, params()),
-        )
+        .nested(NdPirate::ships, params)
         .save()
         .on(&tx)
         .await;
@@ -686,17 +685,13 @@ async fn autosave_association__test_should_be_invalid_when_nested_attributes_del
             .map(|(.., text)| text.to_owned())
             .collect::<Vec<_>>(),
     );
-    let saved = Graph::of(&ship)
-        .nested(NdShip::parts, params())
-        .save()
-        .on(&tx)
-        .await;
-    let Err(loco_orm::error::Error::Validation(errors)) = saved else {
-        panic!("deleting a part must break the ship's rule");
-    };
+    // `ship.errors[:parts]`, from the same failure.
+    let errors = errors
+        .of_child(NdPirate::ships, 0)
+        .expect("the ship failed");
     check(
         "L2498",
-        &m.translate::<NdShip>(&errors)
+        &m.translate::<NdShip>(errors)
             .on_relation(NdShip::parts)
             .map(str::to_owned)
             .collect::<Vec<_>>(),

@@ -17,6 +17,18 @@ async fn firms_named(name: &str, tx: &Transaction<'_>) -> i64 {
         .unwrap()
 }
 
+/// `firm.account`, read through the association.
+async fn account_of(firm: &Firm, tx: &Transaction<'_>) -> Option<Id<Account>> {
+    let account = firm.related(Firm::account).first().on(tx).await.unwrap();
+    account.map(|a| a.id)
+}
+
+/// `client.firm`, read through the association.
+async fn firm_of(client: &Client, tx: &Transaction<'_>) -> Option<Id<Firm>> {
+    let firm = client.related(Client::firm).first().on(tx).await.unwrap();
+    firm.map(|f| f.id)
+}
+
 async fn clients_named(name: &str, tx: &Transaction<'_>) -> i64 {
     Client::query()
         .filter(Client::name.eq(name))
@@ -33,26 +45,33 @@ async fn autosave_association__test_assignment_before_parent_saved() {
     // `firm = Firm.new("name" => "GlobalMegaCorp"); firm.account = a = Account.find(1)`.
     let a = Account::find(1).on(&tx).await.unwrap();
     let graph = Graph::create(Firm::new().set(Firm::name, "GlobalMegaCorp"))
-        .has_one(Firm::account, Graph::update(a.clone().change()));
+        .has_one(Firm::account, Graph::of(&a));
     check_held(
         "L251",
         &["refute_predicate"],
         firms_named("GlobalMegaCorp", &tx).await == 0,
     );
+    let held = graph.targets(Firm::account);
     check_held(
         "L252",
         &["assert_equal"],
-        graph.attached(Firm::account) == 1,
+        held.len() == 1 && held[0].key_text() == Some(a.id.to_string()),
     );
-    check("L253", &graph.save().on(&tx).await.is_ok());
-    let firm = Firm::find_by(Firm::name.eq("GlobalMegaCorp"))
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let account = Account::find(1).on(&tx).await.unwrap();
-    check_held("L254", &["assert_equal"], account.firm_id == Some(firm.id));
-    check_held("L256", &["assert_equal"], account.firm_id == Some(firm.id));
+    let saved = graph.save().on(&tx).await;
+    check("L253", &saved.is_ok());
+    let firm = saved.unwrap();
+    check_held(
+        "L254",
+        &["assert_equal"],
+        account_of(&firm, &tx).await == Some(a.id),
+    );
+    // `firm.association(:account).reload`: read again from the stored firm.
+    let firm = Firm::find(firm.id).on(&tx).await.unwrap();
+    check_held(
+        "L256",
+        &["assert_equal"],
+        account_of(&firm, &tx).await == Some(a.id),
+    );
 }
 
 #[tokio::test]
@@ -64,33 +83,33 @@ async fn autosave_association__test_assignment_before_either_saved() {
         Firm::account,
         Account::new().set(Account::credit_limit, 1000),
     );
-    let accounts = || Account::query().filter(Account::credit_limit.eq(1000));
     check_held(
         "L262",
         &["refute_predicate"],
         firms_named("GlobalMegaCorp", &tx).await == 0,
     );
-    check_held(
-        "L263",
-        &["refute_predicate"],
-        accounts().count().on(&tx).await.unwrap() == 0,
-    );
+    let held = graph.targets(Firm::account);
+    check_held("L263", &["refute_predicate"], held[0].new_record());
     check_held(
         "L264",
         &["assert_equal"],
-        graph.attached(Firm::account) == 1,
+        held.len() == 1 && held[0].get(Account::credit_limit) == Some(1000),
     );
-    check("L265", &graph.save().on(&tx).await.is_ok());
-    let firm = Firm::find_by(Firm::name.eq("GlobalMegaCorp"))
-        .on(&tx)
-        .await
-        .unwrap();
-    check_held("L266", &["assert_predicate"], firm.is_some());
-    let account = accounts().first().on(&tx).await.unwrap();
-    check_held("L267", &["assert_predicate"], account.is_some());
-    let linked = account.map(|a| a.firm_id) == Some(firm.map(|f| f.id));
-    check_held("L268", &["assert_equal"], linked);
-    check_held("L270", &["assert_equal"], linked);
+    let saved = graph.save().on(&tx).await;
+    check("L265", &saved.is_ok());
+    let firm = saved.unwrap();
+    check_held(
+        "L266",
+        &["assert_predicate"],
+        firms_named("GlobalMegaCorp", &tx).await == 1,
+    );
+    let stored = Account::find_by(Account::credit_limit.eq(1000));
+    let a = stored.on(&tx).await.unwrap().map(|a| a.id);
+    check_held("L267", &["assert_predicate"], a.is_some());
+    check_held("L268", &["assert_equal"], account_of(&firm, &tx).await == a);
+    // `firm.association(:account).reload`: read again from the stored firm.
+    let firm = Firm::find(firm.id).on(&tx).await.unwrap();
+    check_held("L270", &["assert_equal"], account_of(&firm, &tx).await == a);
 }
 
 #[tokio::test]
@@ -107,13 +126,20 @@ async fn autosave_association__test_assignment_before_parent_saved_2() {
         .unwrap()
         .unwrap();
     let graph = Graph::of(&client).belongs_to(Client::firm, Firm::new().set(Firm::name, "Apple"));
-    check_held("L425", &["assert_equal"], graph.attached(Client::firm) == 1);
+    let held = graph.targets(Client::firm);
+    check_held(
+        "L425",
+        &["assert_equal"],
+        held.len() == 1 && held[0].get(Firm::name) == Some("Apple".to_owned()),
+    );
     check_held(
         "L426",
         &["refute_predicate"],
         firms_named("Apple", &tx).await == 0,
     );
-    check("L427", &graph.save().on(&tx).await.is_ok());
+    let saved = graph.save().on(&tx).await;
+    check("L427", &saved.is_ok());
+    let client = saved.unwrap();
     // `apple.save`: saved with the client already.
     check("L428", &(firms_named("Apple", &tx).await == 1));
     check_held(
@@ -126,16 +152,17 @@ async fn autosave_association__test_assignment_before_parent_saved_2() {
         .await
         .unwrap()
         .unwrap();
-    let client = Client::find(client.id).on(&tx).await.unwrap();
     check_held(
         "L430",
         &["assert_equal"],
-        client.client_of == Some(apple.id),
+        firm_of(&client, &tx).await == Some(apple.id),
     );
+    // `client.association(:firm).reload`: read again from the stored client.
+    let client = Client::find(client.id).on(&tx).await.unwrap();
     check_held(
         "L432",
         &["assert_equal"],
-        client.client_of == Some(apple.id),
+        firm_of(&client, &tx).await == Some(apple.id),
     );
 }
 
@@ -156,7 +183,9 @@ async fn autosave_association__test_assignment_before_either_saved_2() {
         &["refute_predicate"],
         firms_named("Apple", &tx).await == 0,
     );
-    check("L441", &graph.save().on(&tx).await.is_ok());
+    let saved = graph.save().on(&tx).await;
+    check("L441", &saved.is_ok());
+    let client = saved.unwrap();
     check_held(
         "L442",
         &["assert_predicate"],
@@ -172,20 +201,17 @@ async fn autosave_association__test_assignment_before_either_saved_2() {
         .await
         .unwrap()
         .unwrap();
-    let client = Client::find_by(Client::name.eq("Final Cut"))
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
     check_held(
         "L444",
         &["assert_equal"],
-        client.client_of == Some(apple.id),
+        firm_of(&client, &tx).await == Some(apple.id),
     );
+    // `final_cut.association(:firm).reload`: read again from the stored client.
+    let client = Client::find(client.id).on(&tx).await.unwrap();
     check_held(
         "L446",
         &["assert_equal"],
-        client.client_of == Some(apple.id),
+        firm_of(&client, &tx).await == Some(apple.id),
     );
 }
 
@@ -195,8 +221,8 @@ async fn autosave_association__test_should_not_generate_validation_methods_for_h
     let _cx = Cx::new(FIXTURES).await;
     // `refute_respond_to @pirate, :validate_associated_records_for_non_validated_ship`: a `has_one`
     // without `validate: true` does not validate its record, so an invalid one is let through.
-    let graph = Graph::create(Firm::new().set(Firm::name, "GlobalMegaCorp"))
-        .has_one(Firm::unautosaved_account, Account::new());
+    let graph = Graph::create(Pirate::new().set(Pirate::catchphrase, "Arr"))
+        .has_one(Pirate::non_validated_ship, Ship::new());
     check("L2367", &graph.validate().is_ok());
 }
 
@@ -205,8 +231,8 @@ async fn autosave_association__test_should_not_generate_validation_methods_for_b
 ) {
     let _cx = Cx::new(FIXTURES).await;
     // `refute_respond_to @pirate, :validate_associated_records_for_non_validated_parrot`.
-    let graph = Graph::create(Account::new().set(Account::credit_limit, 1))
-        .belongs_to(Account::unautosaved_firm, Firm::new());
+    let graph = Graph::create(Pirate::new().set(Pirate::catchphrase, "Arr"))
+        .belongs_to(Pirate::non_validated_parrot, Parrot::new());
     check("L2375", &graph.validate().is_ok());
 }
 
@@ -402,23 +428,33 @@ async fn autosave_association__test_changed_for_autosave_should_handle_cycles() 
 #[tokio::test]
 async fn autosave_association__test_should_not_saved_for_unchanged_sti_type_on_polymorphic_association(
 ) {
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::isolated(&[]).await;
+    loco_orm::raw::execute("ALTER TABLE humans ADD COLUMN type varchar")
+        .run()
+        .on(cx.db())
+        .await
+        .unwrap();
     let tx = cx.tx().await;
     XF_FACE_SAVES.store(0, std::sync::atomic::Ordering::SeqCst);
     let face = XfFace::new().create().on(&tx).await.unwrap();
-    let human = Graph::create(XfHuman::new().set(XfHuman::name, "S. Human"))
-        .has_one(XfHuman::polymorphic_face, Graph::of(&face))
+    let human = Graph::create(XfSuperHuman::new().set(XfSuperHuman::name, "S. Human"))
+        .has_one(XfSuperHuman::polymorphic_face, Graph::of(&face))
         .save()
         .on(&tx)
         .await
         .unwrap();
     let face = XfFace::find(face.id).on(&tx).await.unwrap();
-    Graph::update(human.clone().change().set(XfHuman::name, "Super Human"))
-        .has_one(XfHuman::polymorphic_face, Graph::of(&face))
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
+    Graph::update(
+        human
+            .clone()
+            .change()
+            .set(XfSuperHuman::name, "Super Human"),
+    )
+    .has_one(XfSuperHuman::polymorphic_face, Graph::of(&face))
+    .save()
+    .on(&tx)
+    .await
+    .unwrap();
     let row = XfFaceRow::find(Id::new(*face.id.get()))
         .on(&tx)
         .await
@@ -512,18 +548,20 @@ async fn autosave_association__test_should_not_reversed_has_one_through_model() 
         .await
         .unwrap()
         .unwrap();
-    author
+    let comment = author
         .comment_on_first_post()
-        .as_ref()
-        .expect("the comment on the first post");
-    let outcome = Graph::update(
-        (*author)
-            .clone()
-            .change()
-            .set(FirstPostAuthor::name, "Sergey"),
-    )
-    .save()
-    .on(&tx)
-    .await;
+        .expect("the comment on the first post")
+        .clone();
+    // The loaded comment is changed as well, so a save of it would write it and raise.
+    let renamed = (*author).clone().change();
+    let outcome = Graph::update(renamed.set(FirstPostAuthor::name, "Sergey"))
+        .through_one(
+            FirstPostAuthor::comment_on_first_post,
+            Graph::update(comment.change().set(LoudComment::body, "cooler comment")),
+            FirstPost::new(),
+        )
+        .save()
+        .on(&tx)
+        .await;
     check_held("L1910", &["assert_nothing_raised"], outcome.is_ok());
 }

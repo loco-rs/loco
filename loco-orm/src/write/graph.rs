@@ -26,8 +26,8 @@ use std::marker::PhantomData;
 
 use super::assoc::{
     habtm_ensure, habtm_remove, is_linked, join_exists, join_insert, join_one, join_remove,
-    link_values, move_owner_counter, moved_counters, null_bind, one_hop, release_old_targets,
-    write_columns, Assoc, CollectionIds, Owns, PartialRow, ThroughJoin,
+    link_values, linked_sets, move_owner_counter, moved_counters, null_bind, one_hop,
+    release_old_targets, write_columns, Assoc, CollectionIds, Owns, PartialRow, ThroughJoin,
 };
 use super::{
     callbacks::Interleaved, delete_record, insert_in_with, saved_of_insert, validate_new_rules,
@@ -61,14 +61,30 @@ const fn mode<R: Relation>() -> Mode {
 }
 
 /// Rails' `reflection.collection?`: `has_many` and `has_and_belongs_to_many`.
-const fn is_collection<R: Relation>() -> bool {
+pub(super) const fn is_collection<R: Relation>() -> bool {
     !<R::Card as crate::load::Cardinality>::SINGLE
 }
 
 /// A record marked for destruction leaves only under `autosave`: without it Rails ignores the mark
 /// (`autosave && record.marked_for_destruction?`), and the record is validated and saved.
 fn doomed<R: Relation, T: Keyed + Writable>(child: &impl Pending<T>) -> bool {
-    child.__marked() && (mode::<R>() == Mode::On || child.__only_destroys())
+    child.__gone() || (child.__marked() && (mode::<R>() == Mode::On || child.__only_destroys()))
+}
+
+static INDEX_NESTED_ATTRIBUTE_ERRORS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Rails `ActiveRecord.index_nested_attribute_errors = true`: every graph files the failures of a
+/// collection under `birds[1].name`, as if it had been given [`Graph::index_errors`] and each
+/// relation `nested(index_errors)`. Off by default.
+pub fn set_index_nested_attribute_errors(on: bool) {
+    INDEX_NESTED_ATTRIBUTE_ERRORS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The `index_nested_attribute_errors` setting.
+#[must_use]
+pub fn index_nested_attribute_errors() -> bool {
+    INDEX_NESTED_ATTRIBUTE_ERRORS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// How a count column of the owner moved with the records attached to it.
@@ -222,13 +238,13 @@ impl<'a, T> Attached<'a, T> {
         self.shape.is_some() && self.key.is_none() && self.stored.is_none()
     }
 
-    /// The key a nested entry names (`{ "id": 7, .. }`), as text; `None` for a new record or
-    /// when the target is not a nested entry. Such a target is a stored record the entry
-    /// assigns to: [`get`](Self::get) reads the values it assigns (Rails
-    /// `birds_attributes=` over a loaded or unloaded target).
+    /// The key of the stored record this is, as text; `None` for a new record. A nested entry that
+    /// names one (`{ "id": 7, .. }`) assigns to it: [`get`](Self::get) reads the values it assigns
+    /// (Rails `birds_attributes=` over a loaded or unloaded target).
     #[must_use]
     pub fn key_text(&self) -> Option<String> {
-        self.key.map(super::nested::bind_text)
+        let key = self.key.or(self.stored.as_ref());
+        key.map(super::nested::bind_text)
     }
 
     /// Whether the record is queued for destruction (Rails `marked_for_destruction?`).
@@ -489,7 +505,7 @@ const fn writes(stored: bool, mode_: u8) -> bool {
 }
 
 /// Something that can be attached to a graph as a record of `T`: a create shape, a nested
-/// [`Graph`], or a [`Destroy`].
+/// [`Graph`], a [`Destroy`], or a [`Destroyed`].
 pub trait Pending<T: Keyed + Writable>: Send {
     /// Add what is wrong with the record to `errors`.
     #[doc(hidden)]
@@ -502,6 +518,11 @@ pub trait Pending<T: Keyed + Writable>: Send {
     /// Whether it is nothing but a destroy ([`Destroy`]): never saved in any other way.
     #[doc(hidden)]
     fn __only_destroys(&self) -> bool {
+        false
+    }
+    /// Whether the record was destroyed before ([`Destroyed`]): neither validated nor saved.
+    #[doc(hidden)]
+    fn __gone(&self) -> bool {
         false
     }
     /// Assign the attributes of a nested entry to this record when it is the one the entry means.
@@ -739,6 +760,13 @@ impl<T: Keyed + Writable> IntoChild<T, DestroyMark> for Destroy<T> {
     }
 }
 
+impl<T: Keyed + Writable> IntoChild<T, DestroyMark> for Destroyed<T> {
+    type Child = Self;
+    fn __into_child(self) -> Self {
+        self
+    }
+}
+
 #[doc(hidden)]
 pub struct SharedMark;
 
@@ -894,6 +922,37 @@ impl<T: Keyed + Writable> Pending<T> for Destroy<T> {
         if mode_ == MODE_ON {
             delete_record::<T, E>(&self.0, db).await?;
         }
+        Ok(None)
+    }
+}
+
+/// A record that was destroyed before and is still held (Rails: `destroyed?` is true). The save
+/// leaves it alone: it is not validated, nothing is written for it, and the owner keeps its keys.
+#[derive(Clone)]
+pub struct Destroyed<T>(pub T);
+
+impl<T: Keyed + Writable> Pending<T> for Destroyed<T> {
+    fn __validate(&self, _errors: &mut ValidationErrors) {}
+
+    fn __gone(&self) -> bool {
+        true
+    }
+
+    fn __key(&self) -> Option<Bind> {
+        Some(self.0.key().to_bind())
+    }
+
+    fn __stored(&self) -> Option<&T> {
+        Some(&self.0)
+    }
+
+    async fn __persist<E: Executor>(
+        self,
+        _inject: Vec<(&'static str, Bind)>,
+        _mode: u8,
+        _skip: bool,
+        _db: &E,
+    ) -> Result<Option<T>> {
         Ok(None)
     }
 }
@@ -1293,6 +1352,28 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         self
     }
 
+    /// Set a column of the record this graph saves, after attachments too (Rails `log.developer_id = 1`).
+    /// A foreign key that no longer points at the record attached under its `belongs_to` lets go of that
+    /// record: it is neither validated nor saved, as Rails drops a stale target.
+    pub fn set<C, V, W>(mut self, _column: C, value: V) -> Self
+    where
+        C: Column<Model = M>,
+        V: super::build::BuildValue<C, C::Null, W>,
+        K: Kids<M>,
+    {
+        let bind = value.build_bind();
+        self.kids.__repoint(C::NAME, &bind);
+        self.root = match self.root {
+            Root::New(mut values) => {
+                values.retain(|(name, _)| *name != C::NAME);
+                values.push((C::NAME, bind));
+                Root::New(values)
+            }
+            Root::Existing(changes) => Root::Existing(changes.put_node(C::NAME, Node::Bind(bind))),
+        };
+        self
+    }
+
     /// The graph without what was attached under the relation called `name`: an assignment replaces it.
     pub(super) fn __forgetting(mut self, name: &str) -> Self
     where
@@ -1357,8 +1438,11 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         {
             errors.nest_flat(&own);
         }
-        self.kids
-            .__validate(&mut errors, self.indexed, &mut Vec::new());
+        self.kids.__validate(
+            &mut errors,
+            self.indexed || index_nested_attribute_errors(),
+            &mut Vec::new(),
+        );
         // `has_many .. presence` on a new owner: something must be attached under the relation.
         if matches!(self.root, Root::New(_)) {
             for name in M::PRESENT_RELATIONS {
@@ -1970,6 +2054,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         let saved = match root {
             Root::New(mut values) => {
                 values.extend(extra);
+                super::start_row::<M>(&mut values);
                 if skip {
                     values.push((SKIP_VALIDATION, Bind::Bool(true)));
                 }
@@ -2070,7 +2155,11 @@ where
     }
 
     fn __validate_kids(&self, errors: &mut ValidationErrors) {
-        self.kids.__validate(errors, self.indexed, &mut Vec::new());
+        self.kids.__validate(
+            errors,
+            self.indexed || index_nested_attribute_errors(),
+            &mut Vec::new(),
+        );
     }
 
     async fn __lend<E: Executor>(
@@ -2432,6 +2521,9 @@ macro_rules! attachment_defaults {
         /// Drop what is attached under the relation called `name`.
         #[doc(hidden)]
         fn __forget(&mut self, _name: &str) {}
+        /// The owner's `column` is set to `bind`: drop a parent attached over it that `bind` does not name.
+        #[doc(hidden)]
+        fn __repoint(&mut self, _column: &str, _bind: &Bind) {}
         /// Hand a nested entry to the record attached under the relation called `name`: where the
         /// saved row will be read from ([`Sibling`]), when the record took it.
         #[doc(hidden)]
@@ -2743,6 +2835,11 @@ where
     fn __forget(&mut self, name: &str) {
         self.1.__forget(name);
         self.0.__forget(name);
+    }
+
+    fn __repoint(&mut self, column: &str, bind: &Bind) {
+        self.1.__repoint(column, bind);
+        self.0.__repoint(column, bind);
     }
 
     fn __assign(&mut self, name: &str, entry: &Assignment<'_>) -> Option<Box<dyn std::any::Any>> {
@@ -3210,7 +3307,7 @@ where
         skip: bool,
         db: &E,
     ) -> Result<()> {
-        let Some(mut child) = self.child.take() else {
+        let Some(mut child) = self.child.take().filter(|c| !c.__gone()) else {
             return Ok(());
         };
         let Some(key) = R::source_key(record) else {
@@ -3545,6 +3642,15 @@ where
         }
     }
 
+    fn __repoint(&mut self, column: &str, bind: &Bind) {
+        if self.holds_own(R::NAME)
+            && let Some(parent) = &self.parent
+            && leaves::<R, _>(parent, column, bind)
+        {
+            self.parent = None;
+        }
+    }
+
     fn __assign(&mut self, name: &str, entry: &Assignment<'_>) -> Option<Box<dyn std::any::Any>> {
         // The join record the owner points at is stored: attributes without a key are another record's.
         if !self.holds_own(name) || (self.share.owner.is_some() && !entry.update_only) {
@@ -3670,7 +3776,7 @@ where
         if self.share.lends {
             return Ok(());
         }
-        let Some(mut parent) = self.parent.take() else {
+        let Some(mut parent) = self.parent.take().filter(|c| !c.__gone()) else {
             return Ok(());
         };
         if doomed::<R, R::Target>(&parent) {
@@ -3720,6 +3826,20 @@ where
     }
 }
 
+/// Whether a foreign key of `R` set to `bind` no longer points at `parent` (a new record has no key yet: NULL).
+fn leaves<R: Relation, G: Pending<R::Target>>(parent: &G, column: &str, bind: &Bind) -> bool
+where
+    R::Target: Keyed + Writable,
+{
+    let hop = one_hop::<R>();
+    match parent.__stored() {
+        Some(row) => linked_sets::<R>(&hop, row)
+            .iter()
+            .any(|(name, held)| *name == column && held != bind),
+        None => hop.source_cols().contains(&column) && !matches!(bind, Bind::Null(_)),
+    }
+}
+
 /// One parent record attached to two `belongs_to` relations of the same model: saved once, its
 /// key written to both foreign keys.
 #[doc(hidden)]
@@ -3764,6 +3884,17 @@ where
         self.second.on &= name != R2::NAME;
         if !self.first.on && !self.second.on {
             self.parent = None;
+        }
+    }
+
+    fn __repoint(&mut self, column: &str, bind: &Bind) {
+        let Some(parent) = &self.parent else { return };
+        let first = leaves::<R1, _>(parent, column, bind);
+        let second = leaves::<R2, _>(parent, column, bind);
+        for (left, name) in [(first, R1::NAME), (second, R2::NAME)] {
+            if left {
+                Kid::<M>::__forget(self, name);
+            }
         }
     }
 
@@ -3815,7 +3946,7 @@ where
         skip: bool,
         db: &E,
     ) -> Result<()> {
-        let Some(parent) = self.parent.take() else {
+        let Some(parent) = self.parent.take().filter(|c| !c.__gone()) else {
             return Ok(());
         };
         let (dooms, autosaves) = if self.first.on {
@@ -3930,6 +4061,16 @@ where
         Ok(())
     }
 
+    fn __repoint(&mut self, column: &str, bind: &Bind) {
+        let id = F::ID_COLUMNS.contains(&column);
+        if let Some(parent) = &self.parent
+            && (id || column == F::TYPE_COLUMN)
+            && !(id && F::ID_COLUMNS.len() == 1 && parent.__key().as_ref() == Some(bind))
+        {
+            self.parent = None;
+        }
+    }
+
     /// Its type column stands for the field.
     fn __forget(&mut self, name: &str) {
         if name == F::TYPE_COLUMN {
@@ -4003,7 +4144,7 @@ where
         _: bool,
         db: &E,
     ) -> Result<()> {
-        let Some(parent) = self.parent.take() else {
+        let Some(parent) = self.parent.take().filter(|c| !c.__gone()) else {
             return Ok(());
         };
         // A stored parent is only linked: its key is read before `__persist` (which leaves a
@@ -4152,7 +4293,7 @@ where
         skip: bool,
         db: &E,
     ) -> Result<()> {
-        let Some(child) = self.child.take() else {
+        let Some(child) = self.child.take().filter(|c| !c.__gone()) else {
             return Ok(());
         };
         let Some(owner) = R::source_key(record) else {
@@ -4357,7 +4498,7 @@ where
         skip: bool,
         db: &E,
     ) -> Result<()> {
-        let Some(child) = self.child.take() else {
+        let Some(child) = self.child.take().filter(|c| !c.__gone()) else {
             return Ok(());
         };
         let Some(owner) = R::source_key(record) else {

@@ -89,11 +89,10 @@ pub trait NestedParams: Send + Sync + 'static {
     /// The columns the attributes set (never the key).
     #[doc(hidden)]
     fn __values(&self) -> Vec<(&'static str, Bind)>;
-    /// Rails' `proc(&:empty?)`: no attribute was given at all.
+    /// Rails' `proc(&:empty?)`: nothing was given at all, neither `_destroy` nor the attributes of
+    /// a nested record.
     #[doc(hidden)]
-    fn __empty(&self) -> bool {
-        self.__id().is_none() && !self.__destroy() && self.__values().is_empty()
-    }
+    fn __empty(&self) -> bool;
     /// Rails' `reject_all_blank`: every attribute but `_destroy` is blank.
     #[doc(hidden)]
     fn __blank(&self) -> bool {
@@ -119,6 +118,27 @@ pub(super) fn bind_text(bind: &Bind) -> String {
         Bind::Uuid(u) => u.to_string(),
         other => format!("{other:?}"),
     }
+}
+
+/// File what the entry at `index` failed on under its relation, and keep it as the entry's own
+/// ([`ValidationErrors::of_child`]).
+fn file_entry<R: NestedRel>(errors: &mut ValidationErrors, index: usize, own: ValidationErrors)
+where
+    R::Target: NestedModel,
+{
+    let at = indexes_errors::<R>().then_some(index);
+    errors.nest(R::NAME, at, &own);
+    errors.keep_child(R::NAME, index, own);
+}
+
+/// Whether the errors of relation `R` say which record they are of: its own option, or the setting
+/// for every relation.
+fn indexes_errors<R: NestedRel>() -> bool
+where
+    R::Target: NestedModel,
+{
+    (R::INDEX_ERRORS && R::KIND == "has_many")
+        || (super::graph::index_nested_attribute_errors() && super::graph::is_collection::<R>())
 }
 
 /// A `reject_if` predicate over the nested params.
@@ -435,7 +455,10 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
             .iter()
             .enumerate()
             .filter(|(index, p)| {
-                !nested.is_adopted(*index) && (Nested::<R>::will_destroy(p) || !nested.rejected(p))
+                // `_destroy` without an id names no record: nothing is built, so nothing is held.
+                let named = R::UPDATE_ONLY || p.__id().is_some_and(|b| !bind_blank(&b));
+                !nested.is_adopted(*index)
+                    && ((named && Nested::<R>::will_destroy(p)) || !nested.rejected(p))
             })
             .map(|(_, p)| Draft {
                 key: p.__id().filter(|b| !bind_blank(b)),
@@ -750,8 +773,7 @@ where
             };
             if let Err(mut own) = own {
                 self.forgive_expected(&mut own);
-                let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(*index);
-                errors.nest(R::NAME, at, &own);
+                file_entry::<R>(errors, *index, own);
             }
         }
     }
@@ -838,8 +860,7 @@ where
         match <R::Target as NestedModel>::__children(params, saved, db).await {
             Err(Error::Validation(own)) => {
                 let mut errors = ValidationErrors::new();
-                let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(index);
-                errors.nest(R::NAME, at, &own);
+                file_entry::<R>(&mut errors, index, own);
                 Err(Error::Validation(errors))
             }
             other => other,
@@ -942,6 +963,7 @@ where
             Member::New(NewValues::of(&values)),
             db
         ));
+        super::start_row::<R::Target>(&mut values);
         let saved = insert_in::<R::Target, E>(values, db).await?;
         if let Some((hops, link_owner)) = join {
             habtm_link(hops, link_owner, vec![saved.key().to_bind()], db).await?;
@@ -1108,8 +1130,7 @@ where
             self.forgive_expected(&mut own);
             <R::Target as NestedModel>::__validate_children(params, &mut own);
             if !own.is_empty() {
-                let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(index);
-                errors.nest(R::NAME, at, &own);
+                file_entry::<R>(errors, index, own);
             }
         }
     }
@@ -1199,6 +1220,7 @@ where
                     if skip {
                         vals.push((super::SKIP_VALIDATION, Bind::Bool(true)));
                     }
+                    super::start_row::<R::Target>(&mut vals);
                     let saved = insert_in::<R::Target, E>(vals, db).await?;
                     self.children(index, &saved, db).await?;
                     values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
@@ -1471,8 +1493,7 @@ pub fn __validate_entries<R: NestedRel>(
             .unwrap_or_default();
         <R::Target as NestedModel>::__validate_children(params, &mut own);
         if !own.is_empty() {
-            let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(index);
-            errors.nest(R::NAME, at, &own);
+            file_entry::<R>(errors, index, own);
         }
     }
 }

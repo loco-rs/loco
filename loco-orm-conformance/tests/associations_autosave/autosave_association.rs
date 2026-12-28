@@ -7,6 +7,7 @@
 //! values carry sequence ids and are not compared: the port checks the scalar lines.
 use crate::habtm::{each_habtm_class, renamed_parrots, CANCEL as CANCEL_PARROT};
 use loco_orm::error::ErrorKind;
+use loco_orm::Destroyed;
 use loco_orm_conformance::ar::assoc::a2::*;
 use loco_orm_conformance::oracle::{check_held, known_gap, use_class, Dialect};
 use loco_orm_conformance::prelude::*;
@@ -82,15 +83,17 @@ async fn autosave_association__test_should_save_parent_but_not_invalid_child() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let graph = Graph::create(Firm::new().set(Firm::name, "GlobalMegaCorp"))
-        .has_one(Firm::plain_account, Account::new());
+        .has_one(Firm::account_using_primary_key, Account::new());
+    let before = Account::query().count().on(&tx).await.unwrap();
     check("L194", &graph.validate().is_ok());
     check("L197", &Graph::create(Account::new()).validate().is_err());
-    check("L199", &graph.save().on(&tx).await.is_ok());
-    // `account_using_primary_key` stays unsaved: the invalid record is left out.
-    check(
-        "L200",
-        &(Account::query().count().on(&tx).await.unwrap() == 6),
-    );
+    let saved = graph.save().on(&tx).await;
+    check("L199", &saved.is_ok());
+    // The invalid record is left out: the firm has no stored account and the table no new row.
+    let account = saved.unwrap().related(Firm::account_using_primary_key);
+    let stored = account.first().on(&tx).await.unwrap();
+    let after = Account::query().count().on(&tx).await.unwrap();
+    check("L200", &(stored.is_none() && after == before));
 }
 
 #[tokio::test]
@@ -131,17 +134,19 @@ async fn autosave_association__test_build_before_child_saved() {
     let tx = cx.tx().await;
     let firm = Firm::find(1).on(&tx).await.unwrap();
     let built = || Account::query().filter(Account::credit_limit.eq(1000));
-    // Not stored before the save.
-    check("L231", &(built().count().on(&tx).await.unwrap() == 0));
-    let saved = Graph::of(&firm)
-        .has_one(
-            Firm::account,
-            Account::new().set(Account::credit_limit, 1000),
-        )
-        .save()
-        .on(&tx)
-        .await;
-    check("L232", &saved.is_ok());
+    let graph = Graph::of(&firm).has_one(
+        Firm::account,
+        Account::new().set(Account::credit_limit, 1000),
+    );
+    // `firm.account` is the built account, not the stored one, and it is not persisted.
+    let held = graph.targets(Firm::account);
+    check_held(
+        "L230",
+        &["assert_equal"],
+        held.len() == 1 && held[0].get(Account::credit_limit) == Some(1000),
+    );
+    check("L231", &held[0].new_record());
+    check("L232", &graph.save().on(&tx).await.is_ok());
     // `assert_equal account, firm.account`: the built account replaced the old one.
     let account = firm.related(Firm::account).first().on(&tx).await.unwrap();
     check_held(
@@ -281,7 +286,8 @@ async fn autosave_association__test_a_child_marked_for_destruction_should_not_be
     let (first, sql) = capture(destroy.save().on(&tx)).await;
     check("L1238", &(first.is_ok() && deletes(&sql) == 1));
     let pirate = first.unwrap();
-    let (second, sql) = capture(Graph::of(&pirate).save().on(&tx)).await;
+    let held = Graph::of(&pirate).has_one(Pirate::ship, Destroyed(ship));
+    let (second, sql) = capture(held.save().on(&tx)).await;
     check("L1242", &(second.is_ok() && deletes(&sql) == 0));
 }
 
@@ -398,7 +404,8 @@ async fn autosave_association__test_a_parent_marked_for_destruction_should_not_b
     let (first, sql) = capture(destroy.save().on(&tx)).await;
     check("L1313", &(first.is_ok() && deletes(&sql) == 1));
     let ship = first.unwrap();
-    let (second, sql) = capture(Graph::of(&ship).save().on(&tx)).await;
+    let held = Graph::of(&ship).belongs_to(Ship::pirate, Destroyed(pirate));
+    let (second, sql) = capture(held.save().on(&tx)).await;
     check("L1317", &(second.is_ok() && deletes(&sql) == 0));
 }
 
@@ -535,10 +542,7 @@ async fn autosave_association__test_when_new_record_a_child_marked_for_destructi
         .unwrap();
     let pirate = ship.related(Ship::pirate).first().on(&tx).await.unwrap();
     let names = bird_names(&pirate.expect("the built pirate"), &tx).await;
-    check(
-        "L1430",
-        &names.iter().filter(|name| *name != "birds_1").count(),
-    );
+    check("L1430", &names.len());
 }
 
 // ---- has_one, autosave ----------------------------------------------------------------------
@@ -619,23 +623,15 @@ async fn autosave_association__test_should_automatically_save_bang_the_associate
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    // `ship.pirate = pirate`, both new: the link is set on the ship.
-    let ship = Graph::create(Ship::new().set(Ship::name, "Black Pearl"))
-        .belongs_to(
-            Ship::pirate,
-            Pirate::new().set(Pirate::catchphrase, "Savvy?"),
-        )
+    // `ship.pirate = pirate; pirate.save!`: the ship hangs on the pirate that is saved. Setting it
+    // from the ship's side needs one object shared by both ends (D110): not checked.
+    let pirate = Graph::create(Pirate::new().set(Pirate::catchphrase, "Savvy?"))
+        .has_one(Pirate::ship, Ship::new().set(Ship::name, "Black Pearl"))
         .save()
         .on(&tx)
         .await
         .unwrap();
-    let pirate = ship
-        .related(Ship::pirate)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let pirate = Pirate::find(pirate.id).on(&tx).await.unwrap();
     check(
         "L1710",
         &pirate
@@ -891,15 +887,9 @@ async fn autosave_association__test_should_save_if_previously_saved() {
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L2012",
-        &Pirate::find(ship.pirate_id.unwrap())
-            .on(&tx)
-            .await
-            .unwrap()
-            .catchphrase
-            .unwrap(),
-    );
+    let ship = Ship::find(ship.id).on(&tx).await.unwrap();
+    let pirate = ship.related(Ship::pirate).first().on(&tx).await.unwrap();
+    check("L2012", &pirate.unwrap().catchphrase);
 }
 
 // ---- has_many, autosave ---------------------------------------------------------------------

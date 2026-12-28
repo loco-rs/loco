@@ -244,6 +244,20 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(dogs[0].id, rex.id);
     let owner = rex.related(Dog::owner).sole().on(db).await?;
     assert_eq!(owner.id, ann.id);
+    // A graph writes the type of its root and of what it holds.
+    let bo = Graph::create(Owner::new().set(Owner::name, "Bo"))
+        .has_many(Owner::dogs, Dog::new().set(Dog::name, "Gus"))
+        .save()
+        .on(db)
+        .await?;
+    let gus = bo.related(Owner::dogs).sole().on(db).await?;
+    assert_eq!(gus.kind, Kind::Dog);
+    let dot = Graph::create(Dog::new().set(Dog::name, "Dot"));
+    let dot = dot.save().on(db).await?;
+    assert_eq!(dot.kind, Kind::Dog);
+    for made in [gus.id, dot.id] {
+        Dog::find(made).on(db).await?.destroy().on(db).await?;
+    }
 
     // A discriminator outside the closed set is `Error::Decode`, never a panic.
     raw::execute("INSERT INTO t2_animals (kind, name) VALUES ('Dragon', 'Smaug')")

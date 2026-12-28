@@ -229,6 +229,7 @@ pub struct Bird {
 crate::ser_model!(Bird);
 
 #[model(table_name = "parrots")]
+#[has_and_belongs_to_many(pirates: Pirate, join_table = "parrots_pirates")]
 pub struct Parrot {
     pub id: Id<Parrot>,
     #[validate(presence)]
