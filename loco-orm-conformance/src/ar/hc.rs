@@ -88,6 +88,8 @@ impl crate::ser::Ser for Parrot {
         let mut v = crate::ser::record(self);
         v["attributes"]["cancel_save_from_callback"] =
             serde_json::json!(self.cancel_save_from_callback);
+        // The recorded parrots of these tests have the stored number, not the name of the enum.
+        v["attributes"]["breed"] = serde_json::json!(self.breed);
         v
     }
 }
