@@ -6,15 +6,14 @@ use std::ops::Range;
 use proc_macro2::{Span, TokenStream, TokenTree};
 use serde::{Deserialize, Deserializer};
 use syn::{
-    spanned::Spanned, FnArg, ImplItem, Item, ItemImpl, ItemStruct, Macro, Pat, Signature, Stmt,
-    UseTree,
+    spanned::Spanned, FnArg, ImplItem, Item, ItemFn, ItemImpl, ItemStruct, Macro, Pat, Signature,
+    Stmt, UseTree,
 };
 
-/// A place in an app's source.
+/// A place in an app's source. Where the file has it once for every `#[cfg(..)]`, all of them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Place {
-    /// The start of `fn draw`, which names its argument `routes`. All of them
-    /// when the file has one for every `#[cfg(..)]`.
+    /// The start of `fn draw`, which names its argument `routes`.
     Routes,
     /// The end of `Hooks::jobs`, `Hooks::tasks` or `Hooks::models`; the method
     /// is added when the app has none.
@@ -106,40 +105,29 @@ pub fn add(source: &str, place: &Place, content: &str) -> Result<String, String>
             let content = in_scope(&file.items, "controllers", content);
             draws(&file.items)?
                 .into_iter()
-                .flat_map(|(sig, block)| {
-                    let (content, rename) = on_argument(source, sig, block, "routes", &content);
-                    with(rename, Body::of(source, sig, block).at_start(&content))
+                .flat_map(|f| {
+                    let (content, rename) =
+                        on_argument(source, &f.sig, &f.block, "routes", &content);
+                    with(
+                        rename,
+                        Body::of(source, &f.sig, &f.block).at_start(&content),
+                    )
                 })
                 .collect()
         }
-        Place::Hook(hook) => {
-            let hooks = hooks_impl(&file.items)?;
-            let method = hooks.items.iter().find_map(|item| match item {
-                ImplItem::Fn(f) if f.sig.ident == hook.name() => Some(f),
-                _ => None,
-            });
-            let Some(f) = method else {
-                let name = hook.name();
-                let method = format!(
-                    "fn {name}({name}: &mut {}) {{\n{}\n}}",
-                    hook.argument_type(),
-                    indent(content, "    ")
-                );
-                return Ok(format!(
-                    "{bom}{}",
-                    apply(source, add_method(source, hooks, &method))
-                ));
-            };
-            let (content, rename) = on_argument(source, &f.sig, &f.block, hook.name(), content);
-            with(
-                rename,
-                Body::of(source, &f.sig, &f.block)
-                    .at_end(&content, &format!("{}-inject", hook.name())),
-            )
-        }
-        Place::Hooks => add_method(source, hooks_impl(&file.items)?, content),
-        Place::Migrations => {
-            let list = find(&file.items, &|item| match item {
+        Place::Hook(hook) => hooks_impls(&file.items)?
+            .into_iter()
+            .flat_map(|hooks| register(source, hooks, *hook, content))
+            .collect(),
+        Place::Hooks => hooks_impls(&file.items)?
+            .into_iter()
+            .flat_map(|hooks| add_method(source, hooks, content))
+            .collect(),
+        Place::Migrations => every(
+            &file.items,
+            "`migrations!(..)` list",
+            |list: &&Macro| list.path.span(),
+            &|item| match item {
                 Item::Macro(item)
                     if item
                         .mac
@@ -151,18 +139,23 @@ pub fn add(source: &str, place: &Place, content: &str) -> Result<String, String>
                     Some(&item.mac)
                 }
                 _ => None,
-            })
-            .ok_or("there is no `migrations!(..)` list in it")?;
-            add_to_list(source, list, content)
-        }
-        Place::Struct(name) => {
-            let item = find(&file.items, &|item| match item {
+            },
+        )?
+        .into_iter()
+        .flat_map(|list| add_to_list(source, list, content))
+        .collect(),
+        Place::Struct(name) => every(
+            &file.items,
+            &format!("`struct {name}`"),
+            |item: &&ItemStruct| item.ident.span(),
+            &|item| match item {
                 Item::Struct(item) if item.ident == name => Some(item),
                 _ => None,
-            })
-            .ok_or_else(|| format!("there is no `struct {name}` in it"))?;
-            above_struct(source, item, content)
-        }
+            },
+        )?
+        .into_iter()
+        .flat_map(|item| above_struct(source, item, content))
+        .collect(),
     };
     Ok(format!("{bom}{}", apply(source, edits)))
 }
@@ -205,22 +198,15 @@ fn apply(source: &str, mut edits: Vec<Edit>) -> String {
     out
 }
 
-/// The first item, here or in a nested module, that `pick` takes.
-fn find<'a, T>(items: &'a [Item], pick: &impl Fn(&'a Item) -> Option<T>) -> Option<T> {
-    items.iter().find_map(pick).or_else(|| {
-        items.iter().find_map(|item| match item {
-            Item::Mod(module) => find(&module.content.as_ref()?.1, pick),
-            _ => None,
-        })
-    })
-}
-
-type Function<'a> = (&'a Signature, &'a syn::Block);
-
-/// Every `fn draw` of the file: more than one when they are for different `#[cfg(..)]`. Without
-/// any, the one of a module in it.
-fn draws(items: &[Item]) -> Result<Vec<Function<'_>>, String> {
-    let own = draws_in(items);
+/// Every item of the file that `pick` takes: more than one when they are for different
+/// `#[cfg(..)]`. Without any, the one of a module in it.
+fn every<'a, T>(
+    items: &'a [Item],
+    what: &str,
+    at: fn(&T) -> Span,
+    pick: &impl Fn(&'a Item) -> Option<T>,
+) -> Result<Vec<T>, String> {
+    let own: Vec<T> = items.iter().filter_map(pick).collect();
     if !own.is_empty() {
         return Ok(own);
     }
@@ -230,55 +216,98 @@ fn draws(items: &[Item]) -> Result<Vec<Function<'_>>, String> {
         if let Item::Mod(module) = item
             && let Some((_, items)) = &module.content
         {
-            nested.extend(draws_in(items));
+            nested.extend(items.iter().filter_map(pick));
             modules.extend(items);
         }
     }
     match nested.len() {
-        0 => Err("there is no `fn draw(routes: &mut RouteSet)` in it".into()),
+        0 => Err(format!("there is no {what} in it")),
         1 => Ok(nested),
-        _ => {
-            let mut lines: Vec<usize> = nested
-                .iter()
-                .map(|(sig, _)| sig.fn_token.span.start().line)
-                .collect();
-            lines.sort_unstable();
-            let lines: Vec<String> = lines.iter().map(ToString::to_string).collect();
-            Err(format!(
-                "it has a `fn draw` in more than one module, at lines {}, and none of its own to \
-                 add the routes to",
-                lines.join(" and ")
-            ))
-        }
+        _ => Err(format!(
+            "it has a {what} in more than one module, at lines {}, and none of its own to add to",
+            lines(&nested, at)
+        )),
     }
 }
 
-fn draws_in(items: &[Item]) -> Vec<Function<'_>> {
-    items
-        .iter()
-        .filter_map(|item| match item {
-            Item::Fn(f) if f.sig.ident == "draw" && argument(&f.sig).is_some() => {
-                Some((&f.sig, &*f.block))
-            }
-            _ => None,
-        })
-        .collect()
+/// Where the items start: `2 and 5`.
+fn lines<T>(items: &[T], at: fn(&T) -> Span) -> String {
+    let mut lines: Vec<usize> = items.iter().map(|item| at(item).start().line).collect();
+    lines.sort_unstable();
+    let lines: Vec<String> = lines.iter().map(ToString::to_string).collect();
+    lines.join(" and ")
 }
 
-fn hooks_impl(items: &[Item]) -> Result<&ItemImpl, &'static str> {
-    find(items, &|item| match item {
-        Item::Impl(item)
-            if item.trait_.as_ref().is_some_and(|(_, path, _)| {
-                path.segments
-                    .last()
-                    .is_some_and(|name| name.ident == "Hooks")
-            }) =>
-        {
-            Some(item)
-        }
-        _ => None,
-    })
-    .ok_or("there is no `impl Hooks for ..` in it")
+/// Every `fn draw` that takes the routes.
+fn draws(items: &[Item]) -> Result<Vec<&ItemFn>, String> {
+    every(
+        items,
+        "`fn draw(routes: &mut RouteSet)`",
+        |f: &&ItemFn| f.sig.fn_token.span,
+        &|item| match item {
+            Item::Fn(f) if f.sig.ident == "draw" && argument(&f.sig).is_some() => Some(f),
+            _ => None,
+        },
+    )
+}
+
+/// Every `impl Hooks for ..`, all for one app.
+fn hooks_impls(items: &[Item]) -> Result<Vec<&ItemImpl>, String> {
+    let hooks = every(
+        items,
+        "`impl Hooks for ..`",
+        |hooks: &&ItemImpl| hooks.impl_token.span,
+        &|item| match item {
+            Item::Impl(item)
+                if item.trait_.as_ref().is_some_and(|(_, path, _)| {
+                    path.segments
+                        .last()
+                        .is_some_and(|name| name.ident == "Hooks")
+                }) =>
+            {
+                Some(item)
+            }
+            _ => None,
+        },
+    )?;
+    let app = |hooks: &ItemImpl| hooks.self_ty.span().source_text();
+    if hooks.iter().any(|other| app(other) != app(hooks[0])) {
+        return Err(format!(
+            "it has an `impl Hooks for ..` for more than one type, at lines {}",
+            lines(&hooks, |hooks| hooks.impl_token.span)
+        ));
+    }
+    Ok(hooks)
+}
+
+/// `content` in every method `hook` of `hooks`, or in a new one.
+fn register(source: &str, hooks: &ItemImpl, hook: Hook, content: &str) -> Vec<Edit> {
+    let name = hook.name();
+    let mut methods = hooks
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            ImplItem::Fn(f) if f.sig.ident == name => Some(f),
+            _ => None,
+        })
+        .peekable();
+    if methods.peek().is_none() {
+        let method = format!(
+            "fn {name}({name}: &mut {}) {{\n{}\n}}",
+            hook.argument_type(),
+            indent(content, "    ")
+        );
+        return add_method(source, hooks, &method);
+    }
+    methods
+        .flat_map(|f| {
+            let (content, rename) = on_argument(source, &f.sig, &f.block, name, content);
+            with(
+                rename,
+                Body::of(source, &f.sig, &f.block).at_end(&content, &format!("{name}-inject")),
+            )
+        })
+        .collect()
 }
 
 /// The pattern of the first argument.
@@ -823,6 +852,122 @@ mod tests {
                 "#[has_many(comments: Comment)]"
             ),
             "/// A post.\n#[model]\n#[has_many(comments: Comment)]\npub(crate)\nstruct Post { id: Id<Self> }\n"
+        );
+    }
+
+    const CFGS: [&str; 2] = [
+        "#[cfg(feature = \"admin\")]",
+        "#[cfg(not(feature = \"admin\"))]",
+    ];
+
+    /// The two items, each for one `#[cfg(..)]`.
+    fn variants(first: &str, second: &str) -> String {
+        format!("{}\n{first}\n{}\n{second}", CFGS[0], CFGS[1])
+    }
+
+    #[test]
+    fn a_job_goes_into_every_variant_of_the_hooks() {
+        let empty = "impl Hooks for App {\n}\n";
+        let listed = "impl Hooks for App {\n    fn jobs(j: &mut Jobs) {\n        j.register::<A>();\n    }\n}\n";
+        assert_eq!(
+            added(&variants(empty, listed), "jobs", "jobs.register::<B>();"),
+            variants(
+                "impl Hooks for App {\n    fn jobs(jobs: &mut loco_rs::jobs::Jobs) {\n        jobs.register::<B>();\n    }\n}\n",
+                "impl Hooks for App {\n    fn jobs(j: &mut Jobs) {\n        j.register::<A>();\n        j.register::<B>();\n    }\n}\n"
+            )
+        );
+    }
+
+    #[test]
+    fn a_job_goes_into_every_variant_of_the_method() {
+        let app = |first: &str, second: &str| {
+            format!(
+                "impl Hooks for App {{\n    {}\n    fn jobs(jobs: &mut Jobs) {first}\n    {}\n    fn jobs(jobs: &mut Jobs) {second}\n}}\n",
+                CFGS[0], CFGS[1]
+            )
+        };
+        let one = "{\n        jobs.register::<B>();\n    }";
+        assert_eq!(
+            added(&app("{}", "{}"), "jobs", "jobs.register::<B>();"),
+            app(one, one)
+        );
+    }
+
+    #[test]
+    fn a_method_goes_into_every_variant_of_the_hooks() {
+        let before = "impl Hooks for App {\n}\n";
+        let after = "impl Hooks for App {\n    fn new() {}\n}\n";
+        assert_eq!(
+            added(&variants(before, before), "hooks", "fn new() {}"),
+            variants(after, after)
+        );
+    }
+
+    #[test]
+    fn a_migration_goes_into_every_variant_of_the_list() {
+        assert_eq!(
+            added(
+                &variants("migrations!(\n    m1,\n);\n", "migrations!(\n    m0,\n);\n"),
+                "migrations",
+                "m2,"
+            ),
+            variants(
+                "migrations!(\n    m1,\n    m2,\n);\n",
+                "migrations!(\n    m0,\n    m2,\n);\n"
+            )
+        );
+    }
+
+    #[test]
+    fn an_attribute_goes_above_every_variant_of_the_struct() {
+        assert_eq!(
+            added(
+                &variants("struct Post { a: u8 }\n", "struct Post;\n"),
+                "struct Post",
+                "#[has_many(comments: Comment)]"
+            ),
+            variants(
+                "#[has_many(comments: Comment)]\nstruct Post { a: u8 }\n",
+                "#[has_many(comments: Comment)]\nstruct Post;\n"
+            )
+        );
+    }
+
+    #[rstest]
+    #[case("jobs", "impl Hooks for App {}")]
+    #[case("hooks", "impl Hooks for App {}")]
+    #[case("migrations", "migrations!(m1);")]
+    #[case("struct Post", "struct Post;")]
+    fn one_in_each_of_two_modules_is_refused(#[case] place: &str, #[case] item: &str) {
+        let source = format!(
+            "mod a {{\n    /// One.\n    {item}\n}}\nmod b {{\n    /// Two.\n    {item}\n}}\n"
+        );
+        let err = add(&source, &place.parse().unwrap(), "x").unwrap_err();
+        assert!(err.contains("lines 3 and 7"), "{err}");
+    }
+
+    #[rstest]
+    #[case("jobs")]
+    #[case("hooks")]
+    fn the_hooks_of_two_apps_are_refused(#[case] place: &str) {
+        let source = "impl Hooks for App {}\nimpl Hooks for Admin {}\n";
+        let err = add(source, &place.parse().unwrap(), "x").unwrap_err();
+        assert!(err.contains("lines 1 and 2"), "{err}");
+    }
+
+    #[rstest]
+    #[case("hooks", "impl Hooks for App {\n}\n", "fn new() {}")]
+    #[case("migrations", "migrations!(\n    m1,\n);\n", "m2,")]
+    #[case("struct Post", "struct Post;\n", "#[x]")]
+    fn the_one_of_the_file_is_taken_before_one_of_a_module(
+        #[case] place: &str,
+        #[case] item: &str,
+        #[case] content: &str,
+    ) {
+        let module = format!("mod a {{\n{item}}}\n");
+        assert_eq!(
+            added(&format!("{module}{item}"), place, content),
+            format!("{module}{}", added(item, place, content))
         );
     }
 
