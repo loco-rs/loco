@@ -11,8 +11,12 @@
 )]
 use loco_orm::load::Relation;
 use loco_orm_conformance::ar::assoc::a5::*;
-use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::ar::assoc::n2;
+use loco_orm_conformance::ar::hc;
+use loco_orm_conformance::oracle::{check_held, use_class};
 use loco_orm_conformance::prelude::*;
+
+use crate::nested_attributes::{birds, hc_parrots, hc_pirate_with_parrots, pirate_with_birds};
 
 /// `autosave` on the declaration (`reflect_on_association(..).options[:autosave]`).
 fn autosaves<R: Relation>(_relation: R) -> bool {
@@ -338,19 +342,44 @@ async fn nested_attributes__test_should_update_existing_records_with_non_standar
 
 // ---- a `has_many` declared in an STI subclass (autosave_association_test.rb:2419, D456) -----------
 //
-// `Agency < Firm` declares `has_many :projects, foreign_key: :firm_id` and
-// `accepts_nested_attributes_for :projects`: the relation and its nested attributes belong to the
-// subtype model, whose rows are the `companies` of its kind.
+// `Firm` declares `has_many :projects`; `Agency < Firm` declares it again, with
+// `accepts_nested_attributes_for :projects`. Each model has its own relation of that name.
 
 /// The class names stored in `companies.type` for the agency hierarchy.
 #[db_enum]
 pub enum AgencyKind {
+    #[stored("Firm")]
+    Firm,
     #[stored("Agency")]
     Agency,
 }
 
-/// `Agency`: an STI subtype that declares its own `has_many :projects` with nested attributes.
-#[model(table_name = "companies", sti(column = type_, kinds = [AgencyKind::Agency]))]
+/// `Firm`, the parent class: `has_many :projects`, which takes no nested attributes.
+#[model(
+    table_name = "companies",
+    sti(column = type_, kinds = [AgencyKind::Firm, AgencyKind::Agency])
+)]
+#[has_many(projects: AgencyFirmProject, foreign_key = firm_id)]
+pub struct AgencyFirm {
+    pub id: Id<AgencyFirm>,
+    #[column(name = "type")]
+    pub type_: AgencyKind,
+    pub name: Option<String>,
+}
+
+/// `Project` as `Firm` declares it.
+#[model(table_name = "projects")]
+pub struct AgencyFirmProject {
+    pub id: Id<AgencyFirmProject>,
+    pub name: Option<String>,
+    pub firm_id: Option<Id<AgencyFirm>>,
+}
+
+/// `Agency < Firm`: declares `has_many :projects` again, with nested attributes.
+#[model(
+    table_name = "companies",
+    sti(column = type_, kinds = [AgencyKind::Agency], within = [AgencyFirm])
+)]
 #[has_many(projects: AgencyProject, foreign_key = firm_id, nested)]
 pub struct Agency {
     pub id: Id<Agency>,
@@ -400,6 +429,12 @@ async fn autosave_association__test_should_update_children_when_association_rede
         "L2432",
         &AgencyProject::find(project.id).on(&tx).await.unwrap().name,
     );
+    // The same agency read as a `Firm` has the project through the relation it redefines.
+    let firm = agency.becomes::<AgencyFirm>().unwrap();
+    let held = firm.related(AgencyFirm::projects).count().on(&tx).await;
+    if held.unwrap() != 1 {
+        panic!("the firm's own relation reaches the project");
+    }
 }
 
 // ---- `valid?` does not read what it does not need -------------------------------------------------
@@ -492,8 +527,7 @@ async fn nested_attributes__test_if_association_is_not_loaded_and_association_re
 }
 
 /// `@ship.parts_attributes = [{ id: @part.id, trinkets_attributes: [{ id: @trinket.id, name: "Ruby" }] }]`: the part is
-/// unchanged ("Mast"), the one target stays one, and the grandchild is saved with the ship (`:1114`). Rails also reads the
-/// grandchild before the save (L1121); a draft of `targets` holds one level, so here it is read after it.
+/// unchanged ("Mast"), the one target stays one, and the grandchild has its new name before and after the save (`:1114`).
 #[tokio::test]
 async fn nested_attributes__test_if_association_is_not_loaded_and_child_doesn_t_change_and_i_am_saving_a_grandchild_then_in_memory_record_should_be_used(
 ) {
@@ -506,6 +540,14 @@ async fn nested_attributes__test_if_association_is_not_loaded_and_child_doesn_t_
         trinket.id.get()
     ))
     .unwrap();
+    // `ship.parts[0].trinkets[0]` before the save: a graph lists the targets of its own record, so
+    // the attributes the part's entry holds are read on the part.
+    let inner = Graph::of(&part).nested(
+        NestedPart::trinkets,
+        params[0].trinkets_attributes.clone().unwrap(),
+    );
+    let held = inner.load_target(NestedPart::trinkets).on(&tx).await;
+    check("L1121", &held.unwrap().stored[0].0.name);
     let graph = Graph::of(&ship).nested(NestedShip::parts, params);
     let targets = graph.targets(NestedShip::parts);
     check("L1116", &targets.len());
@@ -523,7 +565,6 @@ async fn nested_attributes__test_if_association_is_not_loaded_and_child_doesn_t_
         .unwrap()[0]
         .name
         .clone();
-    check("L1121", &ruby);
     check("L1123", &ruby);
 }
 
@@ -532,14 +573,20 @@ async fn nested_attributes__test_if_association_is_not_loaded_and_child_doesn_t_
 #[tokio::test]
 async fn nested_attributes__test_should_not_assign_destroy_key_to_a_record() {
     let cx = Cx::new(&[]).await;
+    use_class("HasMany");
     let tx = cx.tx().await;
-    let (ship, _part, _trinket) = ship_with_hierarchy_of(None, &tx).await;
-    let params: NestedMany<NestedPartParams> =
-        serde_json::from_str(r#"{"foo": {"_destroy": "0"}}"#).unwrap();
-    let graph = Graph::of(&ship).nested(NestedShip::parts, params);
-    let targets = graph.targets(NestedShip::parts);
-    // One part is built, and it has no name.
-    let plain =
-        targets.len() == 1 && targets[0].new_record() && targets[0].get(NestedPart::name).is_none();
+    let params = r#"{"foo": {"_destroy": "0"}}"#;
+    // One bird is built, and it has no name.
+    let (pirate, _one, _two) = pirate_with_birds(&tx).await;
+    let graph = Graph::of(&pirate).nested(n2::Pirate::birds, birds(params));
+    let held = graph.targets(n2::Pirate::birds);
+    let plain = held.len() == 1 && held[0].new_record() && held[0].get(n2::Bird::name).is_none();
+    check_held("L769", &["assert_nothing_raised"], plain);
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let graph = Graph::of(&pirate).nested(hc::Pirate::parrots, hc_parrots(params));
+    let held = graph.targets(hc::Pirate::parrots);
+    let plain = held.len() == 1 && held[0].new_record() && held[0].get(hc::Parrot::name).is_none();
     check_held("L769", &["assert_nothing_raised"], plain);
 }
