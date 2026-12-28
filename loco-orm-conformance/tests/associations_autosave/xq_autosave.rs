@@ -9,6 +9,7 @@ use loco_orm::prelude::*;
 use loco_orm::{Graph, Relation};
 use loco_orm_conformance::oracle::{check_held, check_passes};
 use loco_orm_conformance::prelude::*;
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
 const OH_NOES: &str = "Oh noes!";
 /// `save` is `super; destroy; raise`: the row writes, deletes itself, then fails.
@@ -34,6 +35,17 @@ pub struct XqPirate {
 }
 
 impl Callbacks for XqPirate {
+    fn before_create(_new: &mut Draft<'_, Self>) -> Result<()> {
+        PIRATE_SAVES.fetch_add(1, SeqCst);
+        Ok(())
+    }
+
+    /// Runs for a save that has nothing to write, too.
+    fn before_update(_changes: &mut Draft<'_, Self>) -> Result<()> {
+        PIRATE_SAVES.fetch_add(1, SeqCst);
+        Ok(())
+    }
+
     async fn after_write_in<E: Primary + loco_orm::Lockable>(&self, _op: Op, db: &E) -> Result<()> {
         if self.catchphrase.as_deref() == Some(DESTROY_OH_NOES) {
             loco_orm::raw::execute(&format!("DELETE FROM pirates WHERE id = {}", self.id))
@@ -69,6 +81,17 @@ pub struct XqShip {
 }
 
 impl Callbacks for XqShip {
+    fn before_create(_new: &mut Draft<'_, Self>) -> Result<()> {
+        SHIP_SAVES.fetch_add(1, SeqCst);
+        Ok(())
+    }
+
+    /// Runs for a save that has nothing to write, too.
+    fn before_update(_changes: &mut Draft<'_, Self>) -> Result<()> {
+        SHIP_SAVES.fetch_add(1, SeqCst);
+        Ok(())
+    }
+
     async fn after_write_in<E: Primary + loco_orm::Lockable>(&self, _op: Op, db: &E) -> Result<()> {
         if self.name.as_deref() == Some(DESTROY_OH_NOES) {
             loco_orm::raw::execute(&format!("DELETE FROM ships WHERE id = {}", self.id))
@@ -92,12 +115,25 @@ impl Callbacks for XqShip {
     }
 }
 
-#[model(table_name = "ship_parts")]
+#[model(table_name = "ship_parts", callbacks)]
 pub struct XqShipPart {
     pub id: Id<XqShipPart>,
     #[validate(presence)]
     pub name: Option<String>,
     pub ship_id: Option<Id<XqShip>>,
+}
+
+impl Callbacks for XqShipPart {
+    fn before_create(_new: &mut Draft<'_, Self>) -> Result<()> {
+        PART_SAVES.fetch_add(1, SeqCst);
+        Ok(())
+    }
+
+    /// Runs for a save that has nothing to write, too.
+    fn before_update(_changes: &mut Draft<'_, Self>) -> Result<()> {
+        PART_SAVES.fetch_add(1, SeqCst);
+        Ok(())
+    }
 }
 
 /// `Bird`: saving a bird called "Oh noes!" fails.
@@ -130,33 +166,18 @@ const fn autosave<R: Relation>(_relation: R) -> Option<bool> {
     R::AUTOSAVE
 }
 
-/// Every statement the pool sends from now on.
-fn record_statements(db: &Db) -> std::sync::Arc<std::sync::Mutex<Vec<String>>> {
-    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let sink = std::sync::Arc::clone(&seen);
-    db.on_statement(move |event| {
-        sink.lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(event.sql().trim().to_lowercase());
-    });
-    seen
-}
-
-/// How many statements begin with `INSERT INTO "<table>"`.
-fn inserts(seen: &std::sync::Mutex<Vec<String>>, table: &str) -> usize {
-    seen.lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .iter()
-        .filter(|s| s.starts_with("insert into") && s.contains(&format!("\"{table}\"")))
-        .count()
-}
+/// Rails counts the runs of `save_*_association`; here each save of the associated record counts,
+/// one that has nothing to write included.
+static PIRATE_SAVES: AtomicUsize = AtomicUsize::new(0);
+static SHIP_SAVES: AtomicUsize = AtomicUsize::new(0);
+static PART_SAVES: AtomicUsize = AtomicUsize::new(0);
 
 /// `ship.parts.build(name: "part"); ship.save!`: the `parts` association is saved once.
 #[tokio::test]
 async fn autosave_association__test_autosave_collection_association_callbacks_get_called_once() {
     let cx = Cx::new(&["ships"]).await;
     let tx = cx.tx().await;
-    let seen = record_statements(cx.db());
+    PART_SAVES.store(0, SeqCst);
     Graph::create(XqShip::new().set(XqShip::name, "Nights Dirty Lightning"))
         .has_many(
             XqShip::parts,
@@ -166,7 +187,7 @@ async fn autosave_association__test_autosave_collection_association_callbacks_ge
         .on(&tx)
         .await
         .unwrap();
-    check("L111", &inserts(&seen, "ship_parts"));
+    check("L111", &PART_SAVES.load(SeqCst));
 }
 
 /// A bidirectional autosave (`Ship.pirate` and `Pirate.ship`, both `autosave`): `pirate.build_ship; pirate.save!`
@@ -177,7 +198,7 @@ async fn autosave_association__test_autosave_has_one_association_callbacks_get_c
     let tx = cx.tx().await;
     check_held("L117", &["assert"], autosave(XqShip::pirate) == Some(true));
     check_held("L118", &["assert"], autosave(XqPirate::ship) == Some(true));
-    let seen = record_statements(cx.db());
+    SHIP_SAVES.store(0, SeqCst);
     Graph::create(XqPirate::new().set(XqPirate::catchphrase, "Aye"))
         .has_one(
             XqPirate::ship,
@@ -187,7 +208,7 @@ async fn autosave_association__test_autosave_has_one_association_callbacks_get_c
         .on(&tx)
         .await
         .unwrap();
-    check("L131", &inserts(&seen, "ships"));
+    check("L131", &SHIP_SAVES.load(SeqCst));
 }
 
 /// `ship.build_pirate(catchphrase: "Aye"); ship.save!`: the pirate is saved once.
@@ -195,7 +216,7 @@ async fn autosave_association__test_autosave_has_one_association_callbacks_get_c
 async fn autosave_association__test_autosave_belongs_to_association_callbacks_get_called_once() {
     let cx = Cx::new(&["ships"]).await;
     let tx = cx.tx().await;
-    let seen = record_statements(cx.db());
+    PIRATE_SAVES.store(0, SeqCst);
     Graph::create(XqShip::new().set(XqShip::name, "Nights Dirty Lightning"))
         .belongs_to(
             XqShip::pirate,
@@ -205,7 +226,7 @@ async fn autosave_association__test_autosave_belongs_to_association_callbacks_ge
         .on(&tx)
         .await
         .unwrap();
-    check("L146", &inserts(&seen, "pirates"));
+    check("L146", &PIRATE_SAVES.load(SeqCst));
 }
 
 const CATCH: &str = "Don' botharrr talkin' like one, savvy?";

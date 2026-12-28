@@ -10,6 +10,7 @@ use loco_orm_conformance::ar::hc::{Parrot as HcParrot, Pirate as HcPirate};
 use loco_orm_conformance::ar::vi::{ViParrot, ViPirate};
 use loco_orm_conformance::oracle::{check_relation_sql, use_class};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::capture_counted;
 
 const FIXTURES: &[&str] = &[
     "accounts",
@@ -34,9 +35,6 @@ const FIXTURES: &[&str] = &[
 
 const CATCH: &str = "Don' botharrr talkin' like one, savvy?";
 
-/// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction; `capture` leaves it out.
-const WRAP: usize = 2;
-
 #[tokio::test]
 async fn autosave_association__test_should_not_load_the_associated_model_4() {
     let cx = Cx::new(&[]).await;
@@ -56,14 +54,14 @@ async fn autosave_association__test_should_not_load_the_associated_model_4() {
         .unwrap();
     // `@pirate.catchphrase = "Arr"; @pirate.save!` under `assert_queries_count(3)`: the save is
     // one `UPDATE` in its own transaction; the has_one ship is not read.
-    let (saved, sql) = capture(
+    let (saved, sql, control) = capture_counted(
         Graph::update(pirate.clone().change().set(Pirate::catchphrase, "Arr"))
             .save()
             .on(&tx),
     )
     .await;
     saved.unwrap();
-    check("L1797", &(sql.statements.len() + WRAP));
+    check("L1797", &(sql.statements.len() + control));
 }
 
 #[tokio::test]
@@ -85,14 +83,14 @@ async fn autosave_association__test_should_not_load_the_associated_model_5() {
         .unwrap();
     // `@ship.name = "The Vile Serpent"; @ship.save!` under `assert_queries_count(3)`: one
     // `UPDATE`; the belongs_to pirate is not read.
-    let (saved, sql) = capture(
+    let (saved, sql, control) = capture_counted(
         Graph::update(ship.clone().change().set(Ship::name, "The Vile Serpent"))
             .save()
             .on(&tx),
     )
     .await;
     saved.unwrap();
-    check("L1999", &(sql.statements.len() + WRAP));
+    check("L1999", &(sql.statements.len() + control));
 }
 
 async fn tags_of(
@@ -218,7 +216,7 @@ async fn autosave_association__test_not_resaved_when_unchanged() {
     // `firm.name += "-changed"; firm.save!` with the account loaded: one `UPDATE` of the firm,
     // the loaded account is unchanged and is not written.
     let renamed = format!("{}-changed", firm.name.clone().unwrap());
-    let (saved, sql) = capture(
+    let (saved, sql, control) = capture_counted(
         Graph::update(firm.clone().change().set(Firm::name, renamed))
             .has_one(Firm::account, Graph::of(&account))
             .save()
@@ -226,10 +224,10 @@ async fn autosave_association__test_not_resaved_when_unchanged() {
     )
     .await;
     saved.unwrap();
-    check("L276", &(sql.statements.len() + WRAP));
+    check("L276", &(sql.statements.len() + control));
     // `firm.account = Account.first; firm.save!`: the account already belongs to the firm and
     // nothing changed, so nothing is sent (no transaction either).
-    let (saved, sql) = capture(
+    let (saved, sql, control) = capture_counted(
         Graph::of(&firm)
             .has_one(Firm::account, Graph::of(&account))
             .save()
@@ -237,36 +235,28 @@ async fn autosave_association__test_not_resaved_when_unchanged() {
     )
     .await;
     saved.unwrap();
-    check("L280", &sql.statements.len());
+    check("L280", &(sql.statements.len() + control));
     // `firm = Firm.first.dup; firm.account = Account.first; firm.save!`: the new firm is
     // inserted and the existing account moves to it.
-    let copy = || {
-        Firm::new()
-            .set(Firm::type_, "Firm")
-            .set(Firm::name, firm.name.clone().unwrap())
-    };
-    let (saved, sql) = capture(
-        Graph::create(copy())
+    let (saved, sql, control) = capture_counted(
+        Graph::create(Firm::new_from(&firm))
             .has_one(Firm::account, Graph::of(&account))
             .save()
             .on(&tx),
     )
     .await;
     saved.unwrap();
-    check("L284", &(sql.statements.len() + WRAP));
+    check("L284", &(sql.statements.len() + control));
     // `Account.first.dup`: a new firm and a new account.
-    let (saved, sql) = capture(
-        Graph::create(copy())
-            .has_one(
-                Firm::account,
-                Account::new().set(Account::credit_limit, account.credit_limit.unwrap()),
-            )
+    let (saved, sql, control) = capture_counted(
+        Graph::create(Firm::new_from(&firm))
+            .has_one(Firm::account, Graph::create(Account::new_from(&account)))
             .save()
             .on(&tx),
     )
     .await;
     saved.unwrap();
-    check("L288", &(sql.statements.len() + WRAP));
+    check("L288", &(sql.statements.len() + control));
 }
 
 #[tokio::test]
@@ -539,15 +529,15 @@ async fn autosave_association__test_should_not_load_the_associated_models_if_the
                 .unwrap(),
         );
     }
-    let (saved, sql) = capture(
+    let (saved, sql, control) = capture_counted(
         Graph::update(pirate.clone().change().set(Pirate::catchphrase, "Arr"))
             .save()
             .on(&tx),
     )
     .await;
     let pirate = saved.unwrap();
-    check("L2164", &(sql.statements.len() + WRAP));
-    let (saved, sql) = capture(
+    check("L2164", &(sql.statements.len() + control));
+    let (saved, sql, control) = capture_counted(
         Graph::update(pirate.change().set(Pirate::catchphrase, "Yarr"))
             .has_many(
                 Pirate::birds,
@@ -567,7 +557,7 @@ async fn autosave_association__test_should_not_load_the_associated_models_if_the
     )
     .await;
     saved.unwrap();
-    check("L2168", &(sql.statements.len() + WRAP));
+    check("L2168", &(sql.statements.len() + control));
 
     // The same module test runs again for a habtm (`:autosaved_parrots`) and a habtm with nested
     // attributes (`:parrots`): Rails records both classes on these lines (D205), so the trace
@@ -596,15 +586,15 @@ async fn autosave_association__test_should_not_load_the_associated_models_if_the
                 .on(&tx)
                 .await
                 .unwrap();
-            let (saved, sql) = capture(
+            let (saved, sql, control) = capture_counted(
                 Graph::update(pirate.clone().change().set(<$Pirate>::catchphrase, "Arr"))
                     .save()
                     .on(&tx),
             )
             .await;
             let pirate = saved.unwrap();
-            check("L2164", &(sql.statements.len() + WRAP));
-            let (saved, sql) = capture(
+            check("L2164", &(sql.statements.len() + control));
+            let (saved, sql, control) = capture_counted(
                 Graph::update(pirate.change().set(<$Pirate>::catchphrase, "Yarr"))
                     .habtm_loaded(
                         $rel,
@@ -629,7 +619,7 @@ async fn autosave_association__test_should_not_load_the_associated_models_if_the
             )
             .await;
             saved.unwrap();
-            check("L2168", &(sql.statements.len() + WRAP));
+            check("L2168", &(sql.statements.len() + control));
         }};
     }
     habtm_variant!(

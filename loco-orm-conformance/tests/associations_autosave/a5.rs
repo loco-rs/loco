@@ -8,6 +8,7 @@
 //! check the scalar lines.
 #![allow(non_snake_case)]
 use crate::habtm::each_habtm_class;
+use loco_orm::Destroyed;
 use loco_orm_conformance::ar::assoc::a5::*;
 use loco_orm_conformance::models::Post;
 use loco_orm_conformance::oracle::Dialect;
@@ -179,16 +180,11 @@ async fn autosave_association__test_validation_does_not_validate_stale_associati
         .on(&tx)
         .await
         .unwrap();
-    // `auditlog.developer = invalid` is replaced by `developer_id = valid.id`. A graph takes its
-    // columns before its parents, so a key set after the parent is a graph without the parent:
-    // the invalid developer makes the log invalid, the key alone does not.
-    let log = || AuditLog::new().set(AuditLog::message, "foo");
-    let replaced = Graph::create(log()).belongs_to(AuditLog::developer, Developer::new());
-    let keyed = Graph::create(log().set(AuditLog::developer_id, valid.id));
-    check(
-        "L552",
-        &(replaced.validate().is_err() && keyed.validate().is_ok()),
-    );
+    // `auditlog.developer = invalid`, then `auditlog.developer_id = valid.id`.
+    let auditlog = Graph::create(AuditLog::new().set(AuditLog::message, "foo"))
+        .belongs_to(AuditLog::developer, Developer::new())
+        .set(AuditLog::developer_id, valid.id);
+    check("L552", &auditlog.validate().is_ok());
 }
 
 #[tokio::test]
@@ -263,8 +259,7 @@ async fn autosave_association__test_errors_should_be_indexed_when_global_flag_is
             Molecule::electrons,
             Electron::new().set(Electron::name, "electron"),
         )
-        .has_many(Molecule::electrons, Electron::new())
-        .index_errors();
+        .has_many(Molecule::electrons, Electron::new());
     check("L621", &Graph::create(Electron::new()).validate().is_err());
     check(
         "L622",
@@ -272,7 +267,10 @@ async fn autosave_association__test_errors_should_be_indexed_when_global_flag_is
             .validate()
             .is_ok(),
     );
+    // `ActiveRecord.index_nested_attribute_errors = true`, for this validation only.
+    loco_orm::set_index_nested_attribute_errors(true);
     let invalid = graph.validate();
+    loco_orm::set_index_nested_attribute_errors(false);
     check("L623", &invalid.is_err());
     let errors = invalid.unwrap_err();
     check(
@@ -336,8 +334,7 @@ async fn autosave_association__test_errors_details_should_be_indexed_when_global
             Molecule::electrons,
             Electron::new().set(Electron::name, "electron"),
         )
-        .has_many(Molecule::electrons, Electron::new())
-        .index_errors();
+        .has_many(Molecule::electrons, Electron::new());
     check("L797", &Graph::create(Electron::new()).validate().is_err());
     check(
         "L798",
@@ -345,7 +342,10 @@ async fn autosave_association__test_errors_details_should_be_indexed_when_global
             .validate()
             .is_ok(),
     );
+    // `ActiveRecord.index_nested_attribute_errors = true`, for this validation only.
+    loco_orm::set_index_nested_attribute_errors(true);
     let invalid = graph.validate();
+    loco_orm::set_index_nested_attribute_errors(false);
     check("L799", &invalid.is_err());
     let errors = invalid.unwrap_err();
     check(
@@ -396,7 +396,9 @@ async fn autosave_association__test_invalid_adding() {
     let before = clients(&tx).await;
     let graph = || Graph::of(&firm).has_many(Firm::clients_of_firm, Client::new());
     // `<<` answers false: the new client is not saved.
-    check("L824", &graph().save().on(&tx).await.ok().map(|_| 1_i64));
+    let clients_of_firm = firm.assoc(Firm::clients_of_firm);
+    let added = clients_of_firm.create(Client::new()).on(&tx).await;
+    check("L824", &added.ok().map(|_| 1_i64));
     check("L825", &(clients(&tx).await == before));
     check("L826", &graph().validate().is_err());
     check("L827", &graph().save().on(&tx).await.is_ok());
@@ -609,7 +611,8 @@ async fn autosave_association__test_build_via_block_before_save() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
     let firm = Firm::find(1).on(&tx).await.unwrap();
-    // `build { |client| client.name = .. }` is the same shape with the name set.
+    // `build { |client| client.name = .. }`: a shape is set before it is attached, so there is no
+    // block to call. That the block is given the built client is not checked.
     let (graph, sql, control) = capture_counted(async {
         Graph::update(firm.clone().change().set(Firm::name, "37signals-changed"))
             .has_many(Firm::clients_of_firm, client!("Another Client"))
@@ -641,11 +644,14 @@ async fn autosave_association__test_build_many_via_block_before_save() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
     let firm = Firm::find(1).on(&tx).await.unwrap();
-    // `build { |client| client.name = .. }` is the same shape with the name set.
+    // `build([{ name: .. }, { name: .. }]) { |client| client.name = "changed" }`: each shape is
+    // renamed before it is attached. That a block is given both clients is not checked.
+    let [one, two] = ["Another Client", "Another Client II"]
+        .map(|name| client!(name).set(Client::name, "changed"));
     let (graph, sql, control) = capture_counted(async {
         Graph::update(firm.clone().change().set(Firm::name, "37signals-changed"))
-            .has_many(Firm::clients_of_firm, client!("changed"))
-            .has_many(Firm::clients_of_firm, client!("changed"))
+            .has_many(Firm::clients_of_firm, one)
+            .has_many(Firm::clients_of_firm, two)
     })
     .await;
     check("L1067", &(sql.statements.len() + control));
@@ -1101,8 +1107,11 @@ async fn autosave_association__test_should_skip_validation_on_has_many_if_destro
     check("L1388", &invalid.validate().is_err());
     // `birds.each(&:destroy)`: the destroyed bird, still blank, stays in the collection.
     bird.clone().destroy().on(&tx).await.unwrap();
-    let blank = Graph::update(bird.change().set(Bird::name, ""));
-    let graph = Graph::of(&pirate).has_many(Pirate::birds, blank.mark_for_destruction());
+    let blank = Bird {
+        name: Some(String::new()),
+        ..bird
+    };
+    let graph = Graph::of(&pirate).has_many(Pirate::birds, Destroyed(blank));
     check("L1391", &graph.validate().is_ok());
 }
 
@@ -1142,11 +1151,13 @@ async fn autosave_association__test_should_not_resave_destroyed_association() {
         .unwrap()
         .unwrap();
     first.clone().destroy().on(&tx).await.unwrap();
-    // Narrowed (D264): a graph holds no loaded children, so this checks the owner's save leaves the
-    // destroyed row gone and the relation's SQL. Gap `owner-save-destroyed-child`: a `Destroy` of an
-    // already deleted record is `NotFound`, where Rails skips a `destroyed?` child (recorded below).
+    // The destroyed bird, renamed in memory, is still in the collection that is saved.
+    let first = Bird {
+        name: Some("renamed".to_owned()),
+        ..first
+    };
     Graph::of(&pirate)
-        .has_many(Pirate::birds, Graph::of(&first))
+        .has_many(Pirate::birds, Destroyed(first))
         .save()
         .on(&tx)
         .await
@@ -1306,16 +1317,13 @@ async fn autosave_association__test_should_skip_validation_on_habtm_if_destroyed
         Graph::update(parrot.clone().change().set(Parrot::name, "")),
     );
     check("L1519", &invalid.validate().is_err());
-    pirate
-        .assoc(Pirate::parrots)
-        .delete(&parrot)
-        .on(&tx)
-        .await
-        .unwrap();
+    // `parrots.each(&:destroy)`: the destroyed parrot, still blank, stays in the collection.
     parrot.clone().destroy().on(&tx).await.unwrap();
-    // The destroyed parrot, still blank, stays in the collection.
-    let blank = Graph::update(parrot.change().set(Parrot::name, ""));
-    let graph = Graph::of(&pirate).habtm(Pirate::parrots, blank.mark_for_destruction());
+    let blank = Parrot {
+        name: Some(String::new()),
+        ..parrot
+    };
+    let graph = Graph::of(&pirate).habtm(Pirate::parrots, Destroyed(blank));
     check("L1522", &graph.validate().is_ok());
 }
 
@@ -1340,12 +1348,8 @@ async fn autosave_association__test_should_be_valid_on_habtm_if_persisted_and_un
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L1529",
-        &Graph::create(Parrot::new().set(Parrot::name, ""))
-            .validate()
-            .is_err(),
-    );
+    let parrot = Parrot::find(parrot.id).on(&tx).await.unwrap();
+    check("L1529", &Graph::of(&parrot).validate().is_err());
     // The unchanged stored parrot is not validated again.
     let graph = Graph::create(Pirate::new().set(Pirate::catchphrase, "Arr"))
         .habtm(Pirate::parrots, Graph::of(&parrot));
@@ -1392,7 +1396,7 @@ async fn autosave_association__test_should_not_update_children_when_parent_creat
     check("L2045", &parrot.updated_count);
     // `parrot_ids: [parrot.id]` links the stored parrot and writes nothing to it.
     Graph::create(Pirate::new().set(Pirate::catchphrase, "Arrrr"))
-        .habtm(Pirate::parrots, Graph::of(&parrot))
+        .set_ids(Pirate::parrots, [parrot.id])
         .save()
         .on(&tx)
         .await
@@ -1662,9 +1666,15 @@ async fn autosave_association__test_foreign_key_attribute_is_not_set_unless_chan
             Graph::update(iris.change().set(Iris::color, "blue")),
         )
         .save()
-        .on(&tx)
-        .await;
+        .on(&tx);
+    let (saved, sql) = capture(saved).await;
     check("L380", &saved.is_ok());
+    // `eye_id` is `attr_readonly`: the update that writes the colour must not name it.
+    let updates = sql.statements.iter().filter(|s| s.contains("UPDATE"));
+    let updates: Vec<_> = updates.collect();
+    if !matches!(updates[..], [one] if one.contains("color") && !one.contains("eye_id")) {
+        panic!("one update, of the colour and not of the read-only key: {updates:?}");
+    }
 }
 
 #[tokio::test]
@@ -1790,12 +1800,7 @@ async fn autosave_association__test_should_be_invalid_on_habtm_when_any_record_i
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (treasure, estimate) = treasure_with_invalid_estimate(&tx).await;
-    check(
-        "L1541",
-        &Graph::create(PriceEstimate::new().set(PriceEstimate::price, -1))
-            .validate()
-            .is_err(),
-    );
+    check("L1541", &Graph::of(&estimate).validate().is_err());
     let graph = || {
         Graph::create(Pirate::new().set(Pirate::catchphrase, "Arr")).has_many(
             Pirate::treasures,
@@ -1815,12 +1820,9 @@ async fn autosave_association__test_should_be_invalid_on_habtm_when_any_record_i
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (treasure, estimate) = treasure_with_invalid_estimate(&tx).await;
-    check(
-        "L1570",
-        &Graph::create(PriceEstimate::new().set(PriceEstimate::price, -1))
-            .validate()
-            .is_err(),
-    );
+    check("L1570", &Graph::of(&estimate).validate().is_err());
+    // Rails declares `great_treasures` on an anonymous subclass of `Pirate`; here it is a relation of
+    // `Pirate` itself, so that the subclass inherits the validation is not checked.
     let graph = || {
         Graph::create(Pirate::new().set(Pirate::catchphrase, "Arr")).has_many(
             Pirate::great_treasures,
@@ -1840,12 +1842,7 @@ async fn autosave_association__test_should_be_valid_on_habtm_when_any_record_in_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (treasure, estimate) = treasure_with_invalid_estimate(&tx).await;
-    check(
-        "L1590",
-        &Graph::create(PriceEstimate::new().set(PriceEstimate::price, -1))
-            .validate()
-            .is_err(),
-    );
+    check("L1590", &Graph::of(&estimate).validate().is_err());
     let saved = Graph::create(Pirate::new().set(Pirate::catchphrase, "Arr"))
         .has_many(
             Pirate::treasures,
@@ -1895,7 +1892,7 @@ async fn autosave_association__test_build_and_then_save_parent_should_not_reload
 }
 
 /// `@pirate.parrots.each(&:mark_for_destruction); @pirate.save`, then a second `save` inside
-/// `assert_no_queries`: the unlinked rows are gone from the graph, so nothing is sent twice.
+/// `assert_no_queries`: the destroyed parrot is still held and nothing is sent for it again.
 #[tokio::test]
 async fn autosave_association__test_a_child_marked_for_destruction_should_not_be_destroyed_twice_while_saving_habtm(
 ) {
@@ -1909,7 +1906,7 @@ async fn autosave_association__test_a_child_marked_for_destruction_should_not_be
         .await
         .unwrap();
     let first = Graph::of(&pirate)
-        .habtm(Pirate::parrots, Destroy(parrot))
+        .habtm(Pirate::parrots, Destroy(parrot.clone()))
         .save()
         .on(&tx)
         .await;
@@ -1925,7 +1922,8 @@ async fn autosave_association__test_a_child_marked_for_destruction_should_not_be
     if left != 0 {
         panic!("{left} parrots survived the first save");
     }
-    let (second, sql) = capture(Graph::of(&saved).save().on(&tx)).await;
+    let held = Graph::of(&saved).habtm(Pirate::parrots, Destroyed(parrot));
+    let (second, sql) = capture(held.save().on(&tx)).await;
     second.unwrap();
     check("L1610", &sql.statements.len());
 }
