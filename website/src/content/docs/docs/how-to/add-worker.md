@@ -66,7 +66,13 @@ impl Job for ReportJob {
 The queue keeps the arguments as they were given, as Rails' queues do: in the queue table or in Redis, and in the file of `cargo loco jobs dump`. The log, `jobs list` and `jobs show` hide the ones with a filtered name; the queue itself does not. Pass a record or its id and read the secret in `perform`:
 
 ```rust
-ChargeJob::perform_later(&ctx, &payment).await?; // queued as the id of the payment
+impl Job for SyncAccountJob {
+    type Args = User; // queued as the user's id
+
+    async fn perform(ctx: &AppContext, user: User) -> Result<()> {
+        sync_account(ctx, user.api_key.as_deref()).await
+    }
+}
 ```
 
 Encrypt a secret column with [`#[encrypts]`](/docs/how-to/add-model#8-encrypt-a-column). If a job has carried a secret, delete it with `cargo loco jobs purge`, and the dump files with it.
