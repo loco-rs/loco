@@ -487,7 +487,7 @@ async fn a_collection_is_changed_by_key_and_replaced_in_the_order_it_had() {
         let kept = jobs.replace_over(&now, &same).on(&db).await.unwrap();
         assert_eq!(labels(&kept), ["c", "d"]);
         let left = jobs
-            .replace_over(&kept, &[d.clone()])
+            .replace_over(&kept, std::slice::from_ref(&d))
             .on(&db)
             .await
             .unwrap();
