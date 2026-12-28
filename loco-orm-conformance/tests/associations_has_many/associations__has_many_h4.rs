@@ -1,11 +1,11 @@
 //! `associations/has_many_associations_test.rb`: the rows of unit H4 (D176).
 //!
-//! `firm.clients_of_firm.destroy(..)` is `firm.assoc(CFirm::dependent_clients_of_firm).destroy(..)`:
-//! the collection's destroy deletes the row through its own delete whatever `dependent` says.
+//! `firm.clients_of_firm.destroy(..)` is `firm.assoc(CFirm::clients_of_firm).destroy(..)`: the
+//! collection's destroy deletes the row through its own delete although the association names no `dependent`.
 //! A loaded target is the explicit `Collection` value (`load`, `reload`, `size`).
 use crate::common::relation;
 use crate::company::{self, Account, Client, Firm};
-use loco_orm::write::Entry;
+use loco_orm::write::{Entry, TargetMember};
 use loco_orm_conformance::ar::assoc::c1::*;
 use loco_orm_conformance::ar::assoc::f1::{Author, Category, Post};
 use loco_orm_conformance::ar::assoc::h4::*;
@@ -75,9 +75,9 @@ async fn associations__has_many_associations__test_destroying() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let clients = firm.assoc(CFirm::dependent_clients_of_firm);
+    let clients = firm.assoc(CFirm::clients_of_firm);
     let loaded = clients.load().on(&tx).await.unwrap();
-    check("L1807", &(!loaded.is_empty()));
+    check("L1807", &loaded.loaded());
     let before = client_count(&tx).await;
     clients
         .destroy(loaded.first().unwrap())
@@ -85,7 +85,7 @@ async fn associations__has_many_associations__test_destroying() {
         .await
         .unwrap();
     check("L1809", &(client_count(&tx).await - before));
-    let mut again = firm.assoc(CFirm::dependent_clients_of_firm).collection();
+    let mut again = firm.assoc(CFirm::clients_of_firm).collection();
     check(
         "L1813",
         &i64::try_from(again.size().on(&tx).await.unwrap()).unwrap(),
@@ -101,18 +101,12 @@ async fn associations__has_many_associations__test_destroying_by_integer_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let clients = firm.assoc(CFirm::dependent_clients_of_firm);
+    let clients = firm.assoc(CFirm::clients_of_firm);
     let loaded = clients.load().on(&tx).await.unwrap();
-    check("L1820", &(!loaded.is_empty()));
+    check("L1820", &loaded.loaded());
     let id = loaded.first().unwrap().id;
     let before = client_count(&tx).await;
-    let found = firm
-        .related(CFirm::dependent_clients_of_firm)
-        .find(id)
-        .on(&tx)
-        .await
-        .unwrap();
-    clients.destroy(&found).on(&tx).await.unwrap();
+    clients.destroy_ids([id]).on(&tx).await.unwrap();
     check("L1822", &(client_count(&tx).await - before));
     let mut again = clients.collection();
     check(
@@ -130,19 +124,16 @@ async fn associations__has_many_associations__test_destroying_a_collection() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let clients = firm.assoc(CFirm::dependent_clients_of_firm);
+    let clients = firm.assoc(CFirm::clients_of_firm);
     let mut loaded = clients.load().on(&tx).await.unwrap();
-    check("L1846", &(!loaded.is_empty()));
-    clients
-        .create(
-            CClient::new()
-                .set(CClient::type_, "Client")
-                .set(CClient::name, "Another Client"),
-        )
-        .on(&tx)
-        .await
-        .unwrap();
-    loaded.reload().on(&tx).await.unwrap();
+    check("L1846", &loaded.loaded());
+    // `clients_of_firm.create`: the record joins the loaded target, which is not read again.
+    loaded.build(
+        CClient::new()
+            .set(CClient::type_, "Client")
+            .set(CClient::name, "Another Client"),
+    );
+    loaded.save_built().on(&tx).await.unwrap();
     check(
         "L1849",
         &i64::try_from(loaded.size().on(&tx).await.unwrap()).unwrap(),
@@ -167,9 +158,9 @@ async fn associations__has_many_associations__test_destroy_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let clients = firm.assoc(CFirm::dependent_clients_of_firm);
+    let clients = firm.assoc(CFirm::clients_of_firm);
     let loaded = clients.load().on(&tx).await.unwrap();
-    check("L1862", &(!loaded.is_empty()));
+    check("L1862", &loaded.loaded());
     check("L1865", &loaded.is_empty());
     let destroyed = clients.destroy_all().on(&tx).await.unwrap();
     let mut got: Vec<AsRails<'_, CClient>> = destroyed.iter().map(AsRails).collect();
@@ -423,10 +414,8 @@ async fn omg_firm(db: &Transaction<'_>) -> CFirm {
 }
 
 /// `firm.clients_of_firm.where(name: "lol").first_or_initialize { assert_equal 5, Client.count }`:
-/// the lookup finds nothing, and the draft joins the firm's pending targets (a `Graph`, D93)
-/// instead of an association cache. The draft's other attributes (the `client_of` key of the
-/// owner, the column defaults) are read by Rails off an unsaved record and have no typed read
-/// on a draft, so `L2747` is not checked.
+/// the lookup finds nothing, and the new record joins the collection, which then reads its stored
+/// rows (none) and the new one.
 #[tokio::test]
 async fn associations__has_many_associations__test_first_or_initialize_adds_the_record_to_the_association(
 ) {
@@ -434,32 +423,31 @@ async fn associations__has_many_associations__test_first_or_initialize_adds_the_
     let tx = cx.tx().await;
     let firm = omg_firm(&tx).await;
     let mut held = firm.assoc(CFirm::clients_of_firm).collection();
-    held.load().on(&tx).await.unwrap();
-    let client = firm
-        .related(CFirm::clients_of_firm)
-        .filter(CClient::name.eq("lol"))
-        .first_or_initialize_with(|| CClient::new().set(CClient::type_, "Client"))
+    let client = held
+        .find_or_initialize_by(
+            CClient::name.eq("lol"),
+            CClient::new().set(CClient::type_, "Client"),
+        )
         .on(&tx)
         .await
         .unwrap();
     // Rails counts in the block; nothing is written after it either.
     check("L2744", &client_count(&tx).await);
-    let OrNew::New(built) = client else {
+    let Entry::Built(built) = client else {
         panic!("the lookup found a client");
     };
     check("L2746", &built.get(CClient::name));
-    // The owner is a value and holds no target, so the caller puts the record in its collection.
-    held.build(built);
+    held.load().on(&tx).await.unwrap();
     let mut records = Vec::new();
-    for built in held.built() {
-        let mut record = crate::common::new_record(built, &tx).await;
+    for member in held.target() {
+        let mut record = match member {
+            TargetMember::Stored(row) => AsRails(row).ser(),
+            TargetMember::Built(built) => crate::common::new_record(built, &tx).await,
+        };
         // `metadata` is an attribute of the Rails model that no column backs (nil here).
         record["attributes"]["metadata"] = serde_json::Value::Null;
         records.push(record);
     }
-    (held.size().on(&tx).await.unwrap() == records.len())
-        .then_some(())
-        .expect("only the new client");
     check(
         "L2747",
         &serde_json::json!({"__relation": "Client", "records": records}),
@@ -470,27 +458,26 @@ async fn associations__has_many_associations__test_first_or_initialize_adds_the_
 /// the association's records before and after `firm.reload`.
 async fn first_or_create_a_client(tx: &loco_orm::Transaction<'_>, keys: [&str; 4]) {
     let firm = omg_firm(tx).await;
-    let mut held = firm.assoc(CFirm::dependent_clients_of_firm).collection();
+    let mut held = firm.assoc(CFirm::clients_of_firm).collection();
+    // Loaded first, so that the record it holds afterwards is the one the call added.
     held.load().on(tx).await.unwrap();
     // The count the block sees: it runs before the insert.
     let count = client_count(tx).await;
-    let (client, created) = firm
-        .related(CFirm::dependent_clients_of_firm)
-        .filter(CClient::name.eq("lol"))
-        .first_or_create_with(|| CClient::new().set(CClient::type_, "Client"))
+    let (client, created) = held
+        .find_or_create_by(
+            CClient::name.eq("lol"),
+            CClient::new().set(CClient::type_, "Client"),
+        )
         .on(tx)
         .await
         .unwrap();
     check(keys[0], &count);
     created.then_some(()).expect("the client was created");
     check(keys[1], &client.name);
-    // The owner is a value and holds no target, so the caller puts the record in the collection
-    // that was loaded before.
-    held.append(client);
     let rows = |held: &[CClient]| relation("Client", &Ok(held.iter().map(AsRails).collect()));
     check(keys[2], &rows(held.as_slice()));
     let firm = firm.reload().on(tx).await.unwrap();
-    let mut held = firm.assoc(CFirm::dependent_clients_of_firm).collection();
+    let mut held = firm.assoc(CFirm::clients_of_firm).collection();
     check(keys[3], &rows(held.load().on(tx).await.unwrap()));
 }
 
@@ -971,9 +958,9 @@ async fn associations__has_many_associations__test_delete_all_association_with_p
     check("L1742", &gone.as_ref().map(AsRails));
 }
 
-// ---- `assert_no_queries` over a loaded collection: the answer is the block's inner assertion --
-// The zero-statement capture proves nothing (D178); the boolean Rails asserted inside the block
-// is addressed by its nested key (D182) and read from the loaded rows.
+// ---- `assert_no_queries` over a loaded collection ------------------------------------------------
+// The answer Rails asserted inside the block has its nested key (D182). The collection holds its
+// records and still takes the database, so the captured statements show that it is not asked.
 
 #[tokio::test]
 async fn associations__has_many_associations__test_calling_many_on_loaded_association_should_not_use_query(
@@ -982,8 +969,10 @@ async fn associations__has_many_associations__test_calling_many_on_loaded_associ
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
     // `firm.clients.load`: the answer is read from the loaded rows, inside `assert_no_queries`.
-    let clients = firm.related(CFirm::clients).load().on(&tx).await.unwrap();
-    check("L2389/0:assert", &clients.many());
+    let clients = firm.assoc(CFirm::clients).load().on(&tx).await.unwrap();
+    let (answer, sql) = capture(clients.many().on(&tx)).await;
+    check("L2389/0:assert", &answer.unwrap());
+    check("L2389/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -993,8 +982,10 @@ async fn associations__has_many_associations__test_calling_none_on_loaded_associ
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
     // `firm.clients.load`: the answer is read from the loaded rows, inside `assert_no_queries`.
-    let clients = firm.related(CFirm::clients).load().on(&tx).await.unwrap();
-    check("L2437/0:refute", &clients.has_none());
+    let clients = firm.assoc(CFirm::clients).load().on(&tx).await.unwrap();
+    let (answer, sql) = capture(clients.has_none().on(&tx)).await;
+    check("L2437/0:refute", &answer.unwrap());
+    check("L2437/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -1004,8 +995,10 @@ async fn associations__has_many_associations__test_calling_one_on_loaded_associa
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
     // `firm.clients.load`: the answer is read from the loaded rows, inside `assert_no_queries`.
-    let clients = firm.related(CFirm::clients).load().on(&tx).await.unwrap();
-    check("L2473/0:refute", &clients.exactly_one());
+    let clients = firm.assoc(CFirm::clients).load().on(&tx).await.unwrap();
+    let (answer, sql) = capture(clients.exactly_one().on(&tx)).await;
+    check("L2473/0:refute", &answer.unwrap());
+    check("L2473/3:assert_equal", &sql.statements.len());
 }
 
 // ---- Car / Bulb: the default scope of the associated model -------------------------------------
@@ -1290,17 +1283,10 @@ async fn associations__has_many_associations__test_replace_returns_target() {
     let bulb1 = bulbs.create(HBulb::new()).on(&tx).await.unwrap();
     bulbs.create(HBulb::new()).on(&tx).await.unwrap();
     let bulb3 = HBulb::new().create().on(&tx).await.unwrap();
-    let given = [bulb3.id, bulb1.id];
     let read = || car.related(HCar::bulbs).order(HBulb::id).all().on(&tx);
     check("L2717", &relation("Bulb", &read().await));
-    let mut result = bulbs.replace(&[bulb3, bulb1]).on(&tx).await.unwrap();
+    let result = bulbs.replace(&[bulb3, bulb1]).on(&tx).await.unwrap();
     check("L2719", &relation("Bulb", &read().await));
-    // Rails answers the target, members that stayed first; `replace` here answers the collection in
-    // the order it was given (its documentation says so), so the members are compared, not the order.
-    (result.iter().map(|b| b.id).collect::<Vec<_>>() == given)
-        .then_some(())
-        .expect("the order given");
-    result.sort_by_key(|b| b.id);
     check("L2720", &result);
 }
 
@@ -1344,26 +1330,20 @@ async fn associations__has_many_associations__test_loading_association_in_valida
     check("L3173", &relation("Bulb", &Ok(bulbs)));
 }
 
-// A row that was `na(R04)` (unit XN, D3302): the id given as text is cast to the key first.
+// The id given as text is parsed into the key: `destroy_ids` takes keys (D6402).
 #[tokio::test]
 async fn associations__has_many_associations__test_destroying_by_string_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = first_firm(&tx).await;
-    let clients = firm.assoc(CFirm::dependent_clients_of_firm);
+    let clients = firm.assoc(CFirm::clients_of_firm);
     let loaded = clients.load().on(&tx).await.unwrap();
-    check("L1833", &(!loaded.is_empty()));
+    check("L1833", &loaded.loaded());
     // `clients_of_firm.first.id.to_s`
     let text = loaded.first().unwrap().id.get().to_string();
-    let id = Id::new(loco_orm::types::cast::integer(&text).unwrap());
+    let id: Id<CClient> = text.parse().unwrap();
     let before = client_count(&tx).await;
-    let found = firm
-        .related(CFirm::dependent_clients_of_firm)
-        .find(id)
-        .on(&tx)
-        .await
-        .unwrap();
-    clients.destroy(&found).on(&tx).await.unwrap();
+    clients.destroy_ids([id]).on(&tx).await.unwrap();
     check("L1835", &(client_count(&tx).await - before));
     let mut again = clients.collection();
     check(
@@ -1378,8 +1358,10 @@ async fn associations__has_many_associations__test_destroying_by_string_id() {
 
 // ---- unit XI (D2811) ----------------------------------------------------------------------------------------
 
-/// `FirstPost.where(id: 2).scoping { author.comments_on_first_posts }` reads the same comments (`:1547`): a scope is the value
-/// `Query::scoping` hands out, and the through read is not part of it.
+/// `FirstPost.where(id: 2).scoping { author.comments_on_first_posts }` reads the same comments (`:1547`).
+/// The scope is the value `Query::scoping` hands out: a finder that starts from it is scoped, and a
+/// read through `first_posts` has nowhere to take it (`Scoped::apply` takes a query of its own
+/// model), so the read inside is the plain one. Not checked: a scope that is in force unnamed (D6433).
 #[tokio::test]
 async fn associations__has_many_through_associations__test_through_scope_isnt_affected_by_scoping()
 {
@@ -1394,7 +1376,10 @@ async fn associations__has_many_through_associations__test_through_scope_isnt_af
             .on(&tx)
     };
     let scoped = HFirstPost::filter(HFirstPost::id.eq(Id::new(2))).scoping();
+    // The scope is in force for what starts from it: post 2 is not the first post.
+    (scoped.all().count().on(&tx).await.unwrap() == 0)
+        .then_some(())
+        .expect("the scope and the default scope exclude each other");
     let inside = read().await;
-    drop(scoped);
     check("L1547", &inside);
 }

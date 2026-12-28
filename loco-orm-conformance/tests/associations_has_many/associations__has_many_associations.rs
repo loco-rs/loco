@@ -2203,10 +2203,8 @@ async fn associations__has_many_associations__test_replace_with_same_content() {
     let clients = firm.assoc(CFirm::clients);
     let held = clients.replace(&[]).on(&tx).await.unwrap();
     // `assert_no_queries { firm.clients = [] }`: compared with the members the first one left.
-    let (out, sql, control) = Box::pin(capture_counted(
-        clients.replace_over(&held, &[]).on(&tx),
-    ))
-    .await;
+    let (out, sql, control) =
+        Box::pin(capture_counted(clients.replace_over(&held, &[]).on(&tx))).await;
     check("L2115/1:assert_equal", &(sql.statements.len() + control));
     check("L2119", &out.unwrap());
 }
@@ -2673,7 +2671,11 @@ async fn associations__has_many_associations__test_find_ids_and_inverse_of() {
         .on(&tx)
         .await
         .unwrap();
-    unchecked("L824", &["assert_kind_of"], "a list of ids answers a `Vec`, by its type");
+    unchecked(
+        "L824",
+        &["assert_kind_of"],
+        "a list of ids answers a `Vec`, by its type",
+    );
     // Rails' `Client` shows a virtual `metadata` attribute (`nil`) that no column backs.
     let shown = |c: &CClient| {
         let mut c = loco_orm_conformance::ser::Ser::ser(c);

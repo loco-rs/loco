@@ -2,7 +2,7 @@
 //! a collection's target (`Graph` for an unsaved owner, `Collection` for a stored one).
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
 use loco_orm_conformance::ar::assoc::{Client, Company};
-use loco_orm_conformance::oracle::{check_held, Dialect};
+use loco_orm_conformance::oracle::{check_held, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::capture_counted;
 
@@ -29,32 +29,54 @@ async fn associations__has_many_associations__test_deleting_before_save() {
     );
 }
 
+/// `Speedometer` and `Minivan`. Rails saves a minivan whose key column is NULL; a key here is a value, so the
+/// built minivans name theirs.
+#[model(table_name = "speedometers")]
+#[has_many(minivans: BuiltMinivan, foreign_key = speedometer_id)]
+pub struct BuiltSpeedometer {
+    #[primary_key]
+    pub speedometer_id: String,
+    pub name: Option<String>,
+}
+
+#[model(table_name = "minivans")]
+pub struct BuiltMinivan {
+    #[primary_key]
+    pub minivan_id: String,
+    pub name: Option<String>,
+    pub speedometer_id: Option<String>,
+    pub color: Option<String>,
+}
+
 async fn minivans_of_new_speedometer(l_size: &str, l_saved: &str, l_names: &str, l_colors: &str) {
     let cx = Cx::new(&["speedometers", "minivans"]).await;
     let tx = cx.tx().await;
     // `Speedometer.new(speedometer_id: "a")`: not saved, and its key is already set
-    let speedometer = HSpeedometer::new().set(HSpeedometer::speedometer_id, "a");
+    let speedometer = BuiltSpeedometer::new().set(BuiltSpeedometer::speedometer_id, "a");
+    let van = |id: &str, name: &str| {
+        BuiltMinivan::new()
+            .set(BuiltMinivan::minivan_id, id)
+            .set(BuiltMinivan::name, name)
+    };
     // `speedometer.minivans.where(color: "blue").build([{name: "first"}, {name: "second"}])`: the
     // relation's `where` and the owner's key are the new rows' starting values.
     let minivans = speedometer
         .clone()
-        .related(HSpeedometer::minivans)
-        .filter(HMinivan::color.eq("blue"))
-        .build_many([
-            HMinivan::new().set(HMinivan::name, "first"),
-            HMinivan::new().set(HMinivan::name, "second"),
-        ]);
-    // A minivan has no key here, and a graph's children need one, so the built rows are held in
-    // hand and written after their owner, where Rails' `save` writes both.
-    check(l_size, &i64::try_from(minivans.len()).unwrap());
-    let saved = speedometer.create().on(&tx).await;
+        .related(BuiltSpeedometer::minivans)
+        .filter(BuiltMinivan::color.eq("blue"))
+        .build_many([van("1", "first"), van("2", "second")]);
+    let [first, second] = <[_; 2]>::try_from(minivans).ok().unwrap();
+    // `speedometer.save` writes the speedometer and the built minivans.
+    let graph = Graph::create(speedometer)
+        .has_many(BuiltSpeedometer::minivans, first)
+        .has_many(BuiltSpeedometer::minivans, second);
+    let size = graph.attached(BuiltSpeedometer::minivans);
+    check(l_size, &i64::try_from(size).unwrap());
+    let saved = graph.save().on(&tx).await;
     check(l_saved, &saved.is_ok());
-    for minivan in minivans {
-        minivan.create().on(&tx).await.unwrap();
-    }
     let speedometer = saved.unwrap().reload().on(&tx).await.unwrap();
     let mut minivans = speedometer
-        .related(HSpeedometer::minivans)
+        .related(BuiltSpeedometer::minivans)
         .all()
         .on(&tx)
         .await
@@ -162,27 +184,22 @@ pub struct TopicWithoutType {
     pub author_name: Option<String>,
 }
 
-/// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction; `capture` leaves it out.
-const WRAP: usize = 2;
-
 #[tokio::test]
 async fn associations__has_many_associations__test_inverse_on_before_validate() {
     use loco_orm_conformance::ar::assoc::c1::{CClient, CFirm};
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let firm = CFirm::find(1).on(&tx).await.unwrap();
-    // `firm.clients_of_firm << Client.new("name" => "Natural Company")`
-    let (_, sql) = capture(
-        firm.assoc(CFirm::clients_of_firm)
-            .create(
-                CClient::new()
-                    .set(CClient::type_, "Client")
-                    .set(CClient::name, "Natural Company"),
-            )
-            .on(&tx),
-    )
-    .await;
-    check("L1118", &(sql.statements.len() + WRAP));
+    // `firm.clients_of_firm << Client.new("name" => "Natural Company")`: the savepoint, the `INSERT` and the release.
+    let mut clients = firm.assoc(CFirm::clients_of_firm).collection();
+    clients.build(
+        CClient::new()
+            .set(CClient::type_, "Client")
+            .set(CClient::name, "Natural Company"),
+    );
+    let (saved, sql, control) = capture_counted(clients.save_built().on(&tx)).await;
+    saved.unwrap();
+    check("L1118", &(sql.statements.len() + control));
 }
 
 #[tokio::test]
@@ -399,8 +416,10 @@ async fn associations__has_many_associations__test_association_proxy_transaction
         .on(&tx)
         .await
         .unwrap();
-    // `Post.first.comments.transaction { }`: one transaction block is opened on the connection the
+    // `Post.first.comments.transaction { }`: one transaction block is opened on the database the
     // comments use (a savepoint inside the test transaction, reported once it sent a statement).
+    // Rails asks the class of the association for it; a transaction here belongs to a database, and
+    // an association has none of its own. Not checked: that the block is opened through the association (D6433).
     let comment = loco_orm_conformance::ar::assoc::f1::Comment::query()
         .first()
         .on(&tx)
@@ -460,15 +479,17 @@ async fn associations__has_many_associations__test_merging_with_custom_attribute
     use loco_orm_conformance::ar::assoc::w2::{Bulb, WCar};
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    // `car.bulbs << Bulb.new(color: "red")`: the column writer (`color.upcase + "!"`) runs on the write.
-    let car = WCar::new().create().on(&tx).await.unwrap();
-    let bulb = car
-        .assoc(WCar::bulbs)
-        .create(Bulb::new().set(Bulb::color, "red"))
-        .on(&tx)
+    // `bulb = Bulb.new(color: "red")`: the column writer (`color.upcase + "!"`) has run on the unsaved bulb.
+    let bulb = Bulb::new().set(Bulb::color, "red");
+    let unsaved = loco_orm::write::NewRow::unsaved(bulb.clone(), &tx)
         .await
         .unwrap();
-    check("L2622", &bulb.color);
+    check("L2622", &unsaved.get(Bulb::color));
+    // `car.bulbs << bulb`
+    let car = WCar::new().create().on(&tx).await.unwrap();
+    let mut bulbs = car.assoc(WCar::bulbs).collection();
+    bulbs.build(bulb);
+    bulbs.save_built().on(&tx).await.unwrap();
     let first = car
         .related(WCar::bulbs)
         .first()
@@ -662,8 +683,7 @@ async fn associations__has_many_associations__test_in_memory_replacements_sets_i
     held.load().on(&tx).await.unwrap();
     held.replace_in_memory(vec![new_bulb]);
     // `assert_same car, new_bulb.car`: a record holds no owner object here, so the bulb's car is
-    // read, and it is that car (Rails' record also shows its `bulbs_count`, a counter cache this
-    // model does not declare).
+    // read, and it is that car. Not checked: that the bulb put in holds the car in hand (D110).
     let owner = held.first().unwrap().related(XdBulb::car);
     let owner = owner.sole().on(&tx).await.unwrap();
     check_held("L3003", &["assert_same"], owner.id == car.id);
@@ -688,7 +708,13 @@ async fn associations__has_many_associations__test_load_target_respects_protecte
         .on(&tx)
         .await
         .unwrap();
-    // Another instance saves a different `approved`; a later load of the collection reads the database.
+    // The topic's collection holds the reply with `approved` false.
+    let mut replies = topic.assoc(CTopic::replies).collection();
+    replies.replace_in_memory(vec![reply.clone()]);
+    (replies.first().unwrap().approved == Some(false))
+        .then_some(())
+        .expect("the held reply is not approved");
+    // Another instance saves a different `approved`; the collection then reads the database over what it holds.
     let reply2 = CReply::find(reply.id).on(&tx).await.unwrap();
     reply2
         .change()
@@ -697,9 +723,8 @@ async fn associations__has_many_associations__test_load_target_respects_protecte
         .on(&tx)
         .await
         .unwrap();
-    let mut replies = topic.assoc(CTopic::replies).collection();
     let first = replies
-        .load()
+        .reload()
         .on(&tx)
         .await
         .unwrap()
@@ -725,9 +750,7 @@ async fn associations__has_many_associations__test_reattach_to_new_objects_repla
         .await
         .unwrap();
     check("L3008", &bulb.car_id.map(|id| *id.get()));
-    // `car = Car.new; car.bulbs << bulb`: the new car holds the stored bulb. The bulb is a value,
-    // so its `car_id` is not cleared before the save (L3012, `assert_nil bulb.car_id`); the save
-    // moves it to the new car.
+    // `car = Car.new; car.bulbs << bulb`: the new car holds the stored bulb, before the save and after it.
     let graph = Graph::create(XdCar::new()).has_many(XdCar::bulbs, Graph::of(&bulb));
     let held = graph.attached(XdCar::bulbs) == 1 && graph.includes(XdCar::bulbs, &bulb);
     let car = graph.save().on(&tx).await.unwrap();
@@ -736,5 +759,10 @@ async fn associations__has_many_associations__test_reattach_to_new_objects_repla
         "L3011",
         &["assert_equal"],
         held && moved.car_id == Some(car.id) && car.id != stored_car.id,
+    );
+    unchecked(
+        "L3012",
+        &["assert_nil"],
+        "the bulb in hand is a value: attaching it to a new car does not clear its `car_id` before the save",
     );
 }
