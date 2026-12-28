@@ -2114,6 +2114,11 @@ const BAD_ARGUMENTS: &[(&[&str], i32, &str)] = &[
         2,
         "invalid_name",
     ),
+    (
+        &["generate", "controller", "posts", "archive"],
+        1,
+        "already_exists",
+    ),
     (&["generate", "task", "../evil"], 2, "invalid_name"),
     (&["generate", "job", "9bad"], 2, "invalid_name"),
     (&["generate", "mailer", "x", "9act"], 2, "invalid_name"),

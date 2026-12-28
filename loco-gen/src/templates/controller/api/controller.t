@@ -1,6 +1,6 @@
 to: src/controllers/{{ file }}.rs
 skip_exists: true
-message: "Controller `{{ module_name }}` was added successfully. {% if actions %}It answers {% for action in actions %}{{ action.verb | upper }} {{ action.path }}{% if not loop.last %}, {% endif %}{% endfor %}. Change a verb or a path in `src/routes.rs`.{% if closed %} Its routes require a signed-in user.{% endif %}{% else %}It has no actions: name some after it, or write them and draw their routes in `src/routes.rs`.{% endif %}"
+message: "Controller `{{ module_name }}` was added successfully. {% if actions %}It answers {% for action in actions %}{{ action.verb | upper }} {{ action.path }}{% if not loop.last %}, {% endif %}{% endfor %}. Change a verb or a path in `src/routes.rs`.{% if closed %} Its routes require a signed-in user.{% endif %}{% else %}It has no actions: write them and draw their routes in `src/routes.rs`.{% endif %}"
 injections:
 - into: src/controllers/{{ folder }}
   append: true

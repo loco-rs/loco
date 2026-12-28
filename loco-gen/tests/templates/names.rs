@@ -463,16 +463,27 @@ fn routes_are_not_drawn_twice(#[case] first: &str, #[case] second: &str, #[case]
     assert_eq!(files(&tree.root), before);
 }
 
+/// As in Rails, a controller the app has is an error, whichever actions are named.
+#[rstest]
+#[case("controller page index", "controller page show")]
+#[case("controller page index", "controller page index")]
+#[case("controller page", "controller page show")]
+#[case("controller admin/page index", "controller Admin::Page show")]
+fn a_controller_that_exists_is_refused(#[case] first: &str, #[case] second: &str) {
+    let tree = app("postgres");
+    run(&tree.root, first).unwrap();
+    let before = files(&tree.root);
+    let error = run(&tree.root, second).unwrap_err();
+    assert!(error.contains("page.rs` already exists"), "{error}");
+    assert!(error.contains("`src/routes.rs`"), "{error}");
+    assert_eq!(files(&tree.root), before);
+}
+
 /// A controller whose file was deleted, with its routes left, is not wired a second time.
 #[test]
 fn the_routes_of_a_deleted_controller_are_not_drawn_twice() {
     let tree = app("postgres");
     run(&tree.root, "controller posts index").unwrap();
-    // A run over what is there changes nothing.
-    let before = files(&tree.root);
-    run(&tree.root, "controller posts index").unwrap();
-    assert_eq!(files(&tree.root), before);
-
     fs::remove_file(tree.root.join("src/controllers/posts.rs")).unwrap();
     let error = run(&tree.root, "controller posts index").unwrap_err();
     assert!(error.contains("already draws `/api/posts`"), "{error}");

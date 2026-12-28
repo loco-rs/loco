@@ -126,6 +126,7 @@ A generator checks every name before it writes anything, and says what to write 
 - a model or a table the app already has: change it with `generate migration Add<Column>To<Table>`;
 - `references` to a table no model or migration has;
 - an `array` column in an app whose development database is SQLite;
+- a controller the app already has, as in Rails: add the action to it and its route to `src/routes.rs`;
 - a controller or scaffold whose routes `src/routes.rs` already draws, a mailer the app already has, and a join table that exists, in either order;
 - a model whose `Create<Table>` migration is there but lacks one of the columns you named.
 

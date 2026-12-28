@@ -294,8 +294,12 @@ fn check_controller(rrgen: &RRgen, typed: &str, actions: &[String], root: &Path)
              its path is made of. Pick another, like `posts`"
         ));
     }
-    if rrgen.exists(&format!("src/controllers/{}.rs", name.path())) {
-        return Ok(());
+    let own = format!("src/controllers/{}.rs", name.path());
+    if rrgen.exists(&own) {
+        return refuse_second(format!(
+            "`{own}` already exists. Add the action to it and draw its route in `src/routes.rs`, \
+             pick another name, or run `cargo loco destroy controller {typed}` first"
+        ));
     }
     // A folder of that name holds the controllers of a namespace.
     if rrgen.exists(&format!("src/controllers/{}/mod.rs", name.path())) {
