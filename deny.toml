@@ -18,6 +18,8 @@ version = 2
 # to do about it here, and a yanked crate is not itself a vulnerability, so it
 # reports without failing.
 yanked = "warn"
+# An unmaintained crate counts wherever it sits in the tree, not only as a direct dependency.
+unmaintained = "all"
 ignore = [
   { id = "RUSTSEC-2023-0071", reason = """
 The Marvin attack: a timing sidechannel in `rsa`'s private-key operations.
