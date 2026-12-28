@@ -199,17 +199,22 @@ async fn associations__test_loading_cpk_association_when_persisted_and_in_memory
         .on(&tx)
         .await
         .unwrap();
-    // Another handle writes a different title; loading the collection does not touch `book`'s key.
+    // `order.books` holds the book it created.
+    let mut books = order.assoc(CrOrder::books).collection();
+    books.append(book);
     let other = CrBook::find((Id::new(3), 4)).on(&tx).await.unwrap();
     other
         .change()
         .set(CrBook::title, "A different title")
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
-    order.related(CrOrder::books).all().on(&tx).await.unwrap();
-    check("L95", &vec![(*book.author_id.get()), i64::from(book.id)]);
+    books.load().on(&tx).await.unwrap();
+    let ids = books
+        .iter()
+        .flat_map(|book| [*book.author_id.get(), i64::from(book.id)]);
+    check("L95", &ids.collect::<Vec<_>>());
 }
 
 #[tokio::test]
@@ -419,8 +424,6 @@ async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
         .on(&tx)
         .await
         .unwrap();
-    check("L422", &Some(&order));
-    check("L423", &agreement.order_id);
     let agreement = agreement.reload().on(&tx).await.unwrap();
     let found = agreement
         .related(CrOrderAgreement::order)
@@ -428,6 +431,8 @@ async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
         .on(&tx)
         .await
         .unwrap();
+    check("L422", &found);
+    check("L423", &agreement.order_id);
     check("L425", &found);
     check("L427", &agreement.order_id);
 }
@@ -666,12 +671,19 @@ async fn associations__test_save_on_parent_saves_children() {
 #[tokio::test]
 async fn associations__test_preload_grouped_queries_with_already_loaded_records() {
     // Rails L899: `book.author` is loaded, then a grouped `Preloader` over `[book, post]` and
-    // both accessors, all under `assert_no_queries`: the loaded author is the available row.
+    // both accessors, all under `assert_no_queries`. A preloader is handed the records it need not read: the
+    // author the book holds.
     let cx = Cx::new(&["authors", "books", "posts"]).await;
     let tx = cx.tx().await;
-    let book = NqBook::find(1).on(&tx).await.unwrap();
+    let book = NqBook::query()
+        .includes(NqBook::author)
+        .find(1)
+        .on(&tx)
+        .await;
+    let book = book.unwrap();
     let post = NqPost::find(1).on(&tx).await.unwrap();
-    let author = NqAuthor::find(1).on(&tx).await.unwrap();
+    let author: NqAuthor = book.author().unwrap().clone();
+    let book: NqBook = (*book).clone();
     let (loaded, sql) = capture(async {
         Preloader::on(vec![book])
             .includes(NqBook::author.available(vec![author.clone()]))
@@ -941,7 +953,8 @@ async fn associations__test_preload_with_through_instance_dependent_scope() {
 }
 
 /// Rails L1032: both chains' `discounts` read is one statement (five in all), and rows that carry
-/// the `line_items` chain already need only the other chain (three).
+/// the `line_items` chain already need only the other chain (three). Rails' second preloader is given both chains and leaves
+/// out the loaded one; a preloader here reads what it is given, so the port gives it what is missing (D6402).
 #[tokio::test]
 async fn associations__test_some_already_loaded_associations() {
     use loco_orm::Preloader;

@@ -197,8 +197,8 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_single(
         .await
         .unwrap();
 
-    let now = jamis.assoc(Developer::projects).size().on(&tx).await;
-    check("L192", &now.unwrap());
+    projects.append(action_controller.clone());
+    check("L192", &projects.size().on(&tx).await.unwrap());
     check("L193", &projects.reload().on(&tx).await.unwrap().len());
     check("L194", &developers.reload().on(&tx).await.unwrap().len());
 }
@@ -227,12 +227,8 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_from_th
         .unwrap();
 
     check("L212", &projects.reload().on(&tx).await.unwrap().len());
-    let now = action_controller
-        .assoc(Project::developers)
-        .size()
-        .on(&tx)
-        .await;
-    check("L213", &now.unwrap());
+    developers.append(jamis.clone());
+    check("L213", &developers.size().on(&tx).await.unwrap());
     check("L214", &developers.reload().on(&tx).await.unwrap().len());
 }
 
@@ -269,12 +265,8 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_from_th
         updated_at.is_some() && jamis_now.legacy_updated_at == updated_at,
     );
     check("L228", &projects.reload().on(&tx).await.unwrap().len());
-    let now = action_controller
-        .assoc(Project::developers)
-        .size()
-        .on(&tx)
-        .await;
-    check("L229", &now.unwrap());
+    developers.append(jamis.clone());
+    check("L229", &developers.size().on(&tx).await.unwrap());
     check("L230", &developers.reload().on(&tx).await.unwrap().len());
 }
 
@@ -304,8 +296,10 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_multipl
         .on(&tx)
         .await
         .unwrap();
-    let now = aredridel.assoc(Developer::projects).size().on(&tx).await;
-    check("L238", &now.unwrap());
+    for project in pushed {
+        projects.append(project);
+    }
+    check("L238", &projects.size().on(&tx).await.unwrap());
     check("L239", &projects.reload().on(&tx).await.unwrap().len());
 }
 
@@ -336,8 +330,10 @@ async fn associations__has_and_belongs_to_many_associations__test_adding_a_colle
         .on(&tx)
         .await
         .unwrap();
-    let now = aredridel.assoc(Developer::projects).size().on(&tx).await;
-    check("L247", &now.unwrap());
+    for project in list {
+        projects.append(project);
+    }
+    check("L247", &projects.size().on(&tx).await.unwrap());
     check("L248", &projects.reload().on(&tx).await.unwrap().len());
 }
 
@@ -564,8 +560,8 @@ async fn associations__has_and_belongs_to_many_associations__test_deleting() {
         .await
         .unwrap();
 
-    let left = david.assoc(Developer::projects).size().on(&tx).await;
-    check("L414", &left.unwrap());
+    projects.remove(&active_record);
+    check("L414", &projects.size().on(&tx).await.unwrap());
     check("L415", &projects.reload().on(&tx).await.unwrap().len());
     check("L416", &developers.reload().on(&tx).await.unwrap().len());
 }
@@ -588,8 +584,10 @@ async fn associations__has_and_belongs_to_many_associations__test_deleting_array
         .on(&tx)
         .await
         .unwrap();
-    let left = david.assoc(Developer::projects).size().on(&tx).await;
-    check("L423", &left.unwrap());
+    for project in &all {
+        projects.remove(project);
+    }
+    check("L423", &projects.size().on(&tx).await.unwrap());
     check("L424", &projects.reload().on(&tx).await.unwrap().len());
 }
 
@@ -610,6 +608,7 @@ async fn associations__has_and_belongs_to_many_associations__test_deleting_all()
         .on(&tx)
         .await
         .unwrap();
+    // A loaded `Collection` is not told of a `clear`, so the size is a count of the rows left.
     let left = david.assoc(Developer::projects).size().on(&tx).await;
     check("L431", &left.unwrap());
     check("L432", &projects.reload().on(&tx).await.unwrap().len());
@@ -756,6 +755,7 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_all() 
     );
 
     check("L487", &join_rows(&tx, 1, None).await);
+    // A loaded `Collection` is not told of a `clear`, so the rows left are read.
     check(
         "L489",
         &relation(
@@ -772,11 +772,11 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_all() 
 
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_associations_with_conditions() {
-    // `where("name = 'David'")` and `where "salary > 0"` are declared as typed filters.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let active_record = Project::find(1).on(&tx).await.unwrap();
     let named_david = || active_record.related(Project::developers_named_david);
+    let by_hash = || active_record.related(Project::developers_named_david_with_hash_conditions);
     check(
         "L514",
         &active_record
@@ -787,11 +787,11 @@ async fn associations__has_and_belongs_to_many_associations__test_associations_w
             .unwrap(),
     );
     check("L515", &named_david().count().on(&tx).await.unwrap());
-    check("L516", &named_david().count().on(&tx).await.unwrap());
+    check("L516", &by_hash().count().on(&tx).await.unwrap());
 
     let david = Developer::find(1).on(&tx).await.unwrap();
     check("L518", &named_david().find(david.id).on(&tx).await.unwrap());
-    check("L519", &named_david().find(david.id).on(&tx).await.unwrap());
+    check("L519", &by_hash().find(david.id).on(&tx).await.unwrap());
     check(
         "L520",
         &active_record
@@ -1463,6 +1463,7 @@ async fn associations__has_and_belongs_to_many_associations__test_get_ids_for_lo
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_is_usable_with_belongs_to_required_by_default(
 ) {
+    // The join has no model, so there is no `belongs_to` of it to require.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let project = Project::query()
@@ -1473,13 +1474,13 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
         .unwrap()
         .unwrap();
     let before = project
-        .related(Project::developers)
+        .related(Project::developers_required_by_default)
         .count()
         .on(&tx)
         .await
         .unwrap();
     project
-        .assoc(Project::developers)
+        .assoc(Project::developers_required_by_default)
         .create(
             Developer::new()
                 .set(Developer::name, "Sean")
@@ -1491,7 +1492,7 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     check(
         "L974",
         &(project
-            .related(Project::developers)
+            .related(Project::developers_required_by_default)
             .count()
             .on(&tx)
             .await
@@ -1661,7 +1662,7 @@ async fn associations__has_and_belongs_to_many_associations__test_assign_ids() {
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_assign_ids_ignoring_blanks() {
     // The list a form sends, `["1", nil, "2", ""]`. An id list is typed and has no place for a blank, so the
-    // blanks go where the text is read into ids.
+    // blanks go where the text is read into ids: here, not in the ORM (D6402). The port checks the assignment.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let form = [Some("1"), None, Some("2"), Some("")];
@@ -1704,7 +1705,8 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_respects
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `select_testing_posts`: `select("posts.*, 1 as correctness_marker")`; Rails asks whether
-    // the loaded record responds to `correctness_marker`, here: the selected row carries it.
+    // the loaded record responds to `correctness_marker`, here: the selected row carries it. A scope adds no
+    // column, so the select is where the relation is read (D6402).
     let category = MsCategory::find(2).on(&tx).await.unwrap();
     let testing_posts = || {
         category
@@ -1723,16 +1725,15 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_respects
     );
 }
 
-/// `posts_grouped_by_title`: `group("title").select("title")` (GAPS-PP `partial-select`).
+/// `posts_grouped_by_title`: `group("title").select("title")`.
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_find_scoped_grouped() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `posts_grouped_by_title`: `group("title").select("title")`
+    // The scope groups; the columns are named where the relation is read (D6402).
     let titles = |category: MsCategory| {
         category
-            .related(MsCategory::posts)
-            .group(MsPost::title)
+            .related(MsCategory::posts_grouped_by_title)
             .select(MsPost::title)
     };
     let general = MsCategory::find(1).on(&tx).await.unwrap();
@@ -1744,18 +1745,15 @@ async fn associations__has_and_belongs_to_many_associations__test_find_scoped_gr
     );
 }
 
-/// `well_paid_salary_groups`: `group("developers.salary").having(..).select("SUM(salary) as salary")` (GAPS-PP `partial-select`).
+/// `well_paid_salary_groups`: `group("developers.salary").having(..).select("SUM(salary) as salary")`.
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_find_scoped_grouped_having() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `well_paid_salary_groups`: `group("developers.salary").having("SUM(salary) > 10000")
-    // .select("SUM(salary) as salary")`
+    // The scope groups and has the condition; the sum is named where the relation is read (D6402).
     let active_record = MsProject::find(1).on(&tx).await.unwrap();
     let groups = active_record
-        .related(MsProject::developers)
-        .group(MsDeveloper::salary)
-        .having(sum(MsDeveloper::salary).gt(10000_i64))
+        .related(MsProject::well_paid_salary_groups)
         .select(sum(MsDeveloper::salary))
         .all()
         .on(&tx)
@@ -1901,12 +1899,12 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
 
 /// `developers(:david).shared_computers.first`: Rails fills `computers_developers` from the
 /// `shared_computers: laptop` label in `developers.yml`; the recorded fixtures hold no join rows,
-/// so the port inserts the one row that label stands for (david, the `laptop` computer).
+/// so the port loads that entry.
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_habtm_with_reflection_using_class_name_and_fixtures(
 ) {
-    use loco_orm_conformance::ar::assoc::bm_a::{BmComputer, BmDeveloper, BmaComputersDeveloper};
-    let cx = Cx::new(FIXTURES).await;
+    use loco_orm_conformance::ar::assoc::bm_a::{BmComputer, BmDeveloper};
+    let cx = Cx::new(&["computers"]).await;
     let tx = cx.tx().await;
     unchecked(
         "L918",
@@ -1918,10 +1916,14 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_with_ref
         &["refute_nil"],
         "Rails looks for the word in its own fixture file",
     );
-    BmaComputersDeveloper::new()
-        .set(BmaComputersDeveloper::developer_id, Some(1))
-        .set(BmaComputersDeveloper::computer_id, Some(536_958_526))
-        .create()
+    // `developers.yml`: the label of the target under the name of the relation is a join row.
+    loco_orm::fixtures::Fixtures::new()
+        .table::<BmDeveloper>(
+            "david:\n  id: 1\n  name: David\n  salary: 80000\n  shared_computers: laptop\n",
+        )
+        .unwrap()
+        .habtm(BmDeveloper::shared_computers)
+        .load()
         .on(&tx)
         .await
         .unwrap();

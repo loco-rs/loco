@@ -9,7 +9,7 @@ use loco_orm_conformance::ar::assoc::e3::{
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::ar::assoc::{Account, AsRails, Company};
 use loco_orm_conformance::oracle::{
-    check_held, check_sequence_ids, known_gap, Dialect as OracleDialect,
+    check_held, check_sequence_ids, known_gap, unchecked, Dialect as OracleDialect,
 };
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::capture_counted;
@@ -72,7 +72,7 @@ async fn associations__has_one_associations__test_has_one_does_not_use_order_by(
     let tx = cx.tx().await;
     let (_, sql) = Box::pin(capture(async {
         let firm = Company::find(1).on(&tx).await?;
-        firm.related(Company::account).limit(1).all().on(&tx).await
+        firm.related(Company::account).take().on(&tx).await
     }))
     .await;
     let no_order = sql
@@ -312,8 +312,8 @@ async fn associations__has_one_associations__test_has_one_with_touch_option_on_e
 
 // ---- unit W1 (D111): the has_one writers -------------------------------------------------------
 //
-// `firm.account = account` is `firm.assoc(Firm::account).set(..)`/`.create(..)`; `= nil` is
-// `.clear(..)`. A new record assigned to a saved owner is saved by Rails, which is `create` here.
+// `firm.account = account` is `firm.assoc(Firm::account).set(..)`, of a new record `.set_new(..)`;
+// `= nil` is `.clear()`.
 
 #[tokio::test]
 async fn associations__has_one_associations__test_natural_assignment() {
@@ -372,7 +372,7 @@ async fn associations__has_one_associations__test_nullification_on_association_c
         .unwrap()
         .unwrap();
     firm.assoc(WDependentFirm::account)
-        .create(WAccount::new().set(WAccount::credit_limit, 5))
+        .set_new(WAccount::new().set(WAccount::credit_limit, 5))
         .on(&tx)
         .await
         .unwrap();
@@ -451,29 +451,18 @@ async fn associations__has_one_associations__test_build() {
         .on(&tx)
         .await
         .unwrap();
+    // `firm.account = account = Account.new("credit_limit" => 1000)`
     let account = firm
         .assoc(WFirm::account)
-        .create(WAccount::new().set(WAccount::credit_limit, 1000))
+        .set_new(WAccount::new().set(WAccount::credit_limit, 1000))
         .on(&tx)
         .await
         .unwrap();
-    check("L476", &AsRails(&account));
-    let same = firm
-        .related(WFirm::account)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .map(|x| x.id == account.id);
-    check("L477", &same.unwrap_or(false));
-    let current = firm
-        .related(WFirm::account)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L478", &AsRails(&current));
+    let held = firm.related(WFirm::account).first().on(&tx).await.unwrap();
+    check("L476", &held.as_ref().map(AsRails));
+    check("L477", &account.change().update().on(&tx).await.is_ok());
+    let held = firm.related(WFirm::account).first().on(&tx).await.unwrap();
+    check("L478", &held.as_ref().map(AsRails));
 }
 
 #[tokio::test]
@@ -524,37 +513,20 @@ async fn associations__has_one_associations__test_assignment_before_child_saved(
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = WFirm::find(1).on(&tx).await.unwrap();
+    // `firm.account = a = Account.new("credit_limit" => 1000)` saves `a`.
     let a = firm
         .assoc(WFirm::account)
-        .create(WAccount::new().set(WAccount::credit_limit, 1000))
+        .set_new(WAccount::new().set(WAccount::credit_limit, 1000))
         .on(&tx)
         .await
         .unwrap();
-    let stored = firm
-        .related(WFirm::account)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .map(|x| x.id == a.id);
-    check("L519", &stored.unwrap_or(false));
-    let current = firm
-        .related(WFirm::account)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L520", &AsRails(&current));
-    check("L521", &AsRails(&a));
-    let again = firm
-        .related(WFirm::account)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L523", &AsRails(&again));
+    let persisted = WAccount::filter(WAccount::id.eq(a.id)).exists();
+    check("L519", &persisted.on(&tx).await.unwrap());
+    let account = async || firm.related(WFirm::account).first().on(&tx).await.unwrap();
+    check("L520", &account().await.as_ref().map(AsRails));
+    check("L521", &account().await.as_ref().map(AsRails));
+    let again = firm.assoc(WFirm::account).reload().on(&tx).await.unwrap();
+    check("L523", &again.as_ref().map(AsRails));
 }
 
 #[tokio::test]
@@ -612,7 +584,7 @@ async fn associations__has_one_associations__test_association_change_calls_delet
     let firm = HFirm::find(1).on(&tx).await.unwrap();
     DESTROYED_ACCOUNT_IDS.lock().unwrap().clear();
     firm.assoc(HFirm::deletable_account)
-        .create(HAccount::new().set(HAccount::credit_limit, 5))
+        .set_new(HAccount::new().set(HAccount::credit_limit, 5))
         .on(&tx)
         .await
         .unwrap();
@@ -634,7 +606,7 @@ async fn associations__has_one_associations__test_association_change_calls_destr
     let firm = HFirm::find(1).on(&tx).await.unwrap();
     DESTROYED_ACCOUNT_IDS.lock().unwrap().clear();
     firm.assoc(HFirm::account)
-        .create(HAccount::new().set(HAccount::credit_limit, 5))
+        .set_new(HAccount::new().set(HAccount::credit_limit, 5))
         .on(&tx)
         .await
         .unwrap();
@@ -659,15 +631,10 @@ async fn associations__has_one_associations__test_build_with_block() {
         .on(&tx)
         .await
         .unwrap();
-    // `build` answers a create shape that cannot be read: it is stored, then read back.
     let bulb = car
         .assoc(WCar::bulb)
-        .build(Bulb::new().set(Bulb::color, "Red"))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L692", &bulb.color);
+        .build(Bulb::new().set(Bulb::color, "Red"));
+    check("L692", &bulb.get(Bulb::color));
 }
 
 #[tokio::test]
@@ -735,7 +702,9 @@ async fn associations__has_one_associations__test_creation_failure_replaces_exis
         .create(DependentShip::new())
         .on(&tx)
         .await;
-    check("L605", &created.is_err());
+    // `new_ship.new_record?`: no row was stored for the pirate.
+    let ship = pirate.related(DestructivePirate::dependent_ship);
+    check("L605", &!ship.exists().on(&tx).await.unwrap());
     check(
         "L606",
         &matches!(created, Err(loco_orm::Error::Validation(_))),
@@ -802,23 +771,17 @@ async fn associations__has_one_associations__test_async_load_has_one() {
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_with_touch_option_on_create() {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    // `assert_queries_count(5) { Club.create(name: "1000 Oaks", membership_attributes: { favorite: true }) }`:
-    // `INSERT clubs`, `INSERT memberships`, then the queued `touch_later` of the membership, sent
-    // when the save's savepoint block ends; Rails also counts the `SAVEPOINT` / `RELEASE`.
-    let (saved, sql) = capture(
-        Graph::create(EClub::new().set(EClub::name, "1000 Oaks"))
-            .has_one(
-                EClub::membership,
-                EMembership::new().set(EMembership::favorite, true),
-            )
-            .save()
-            .on(&tx),
-    )
-    .await;
+    // On a pool: the save opens its own transaction, which Rails counts.
+    let cx = Cx::isolated(&[]).await;
+    // `Club.create(name: "1000 Oaks", membership_attributes: { favorite: true })`: the two inserts, then the
+    // queued touch of the membership, sent when the save ends.
+    let club = Graph::create(EClub::new().set(EClub::name, "1000 Oaks")).has_one(
+        EClub::membership,
+        EMembership::new().set(EMembership::favorite, true),
+    );
+    let (saved, sql, control) = capture_counted(club.save().on(cx.db())).await;
     saved.unwrap();
-    check("L808/1:assert_equal", &(sql.statements.len() + 2));
+    check("L808", &(sql.statements.len() + control));
 }
 
 // A value has no inverse slot to go stale, so "clearing clears the inverse" is read back through
@@ -889,28 +852,30 @@ async fn associations__has_one_associations__test_clearing_an_association_clears
 
 #[tokio::test]
 async fn associations__has_one_associations__test_finding_with_interpolated_condition() {
+    use loco_orm_conformance::ar::assoc::Client;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `has_many :clients_with_interpolated_conditions, ->(firm) { where "rating > #{firm.rating}" }`:
-    // the owner-dependent string is the typed `rating > firm.rating` (D1961).
-    let firm = Company::find(1).on(&tx).await.unwrap();
-    loco_orm_conformance::ar::assoc::Client::new()
-        .set(loco_orm_conformance::ar::assoc::Client::name, "SuperiorCo")
-        .set(loco_orm_conformance::ar::assoc::Client::firm_id, firm.id)
-        .set(loco_orm_conformance::ar::assoc::Client::rating, 10)
-        .create()
+    let firm = Company::query().first().on(&tx).await.unwrap().unwrap();
+    let superior = firm
+        .assoc(Company::clients)
+        .create(Client::new().set(Client::name, "SuperiorCo"))
         .on(&tx)
         .await
         .unwrap();
-    let superior = firm
-        .related(Company::clients)
-        .filter(loco_orm_conformance::ar::assoc::Client::rating.gt(firm.rating.unwrap_or(0)))
-        .order(loco_orm_conformance::ar::assoc::Client::id)
+    superior
+        .change()
+        .set(Client::rating, 10)
+        .update()
+        .on(&tx)
+        .await
+        .unwrap();
+    let found = firm
+        .related(Company::clients_with_interpolated_conditions)
         .first()
         .on(&tx)
         .await
         .unwrap();
-    check("L513", &superior.and_then(|c| c.rating));
+    check("L513", &found.and_then(|c| c.rating));
 }
 
 // ---- unit XI (D2809): build/reload/reset on the owner ------------------------------------------------------
@@ -984,9 +949,18 @@ async fn associations__has_one_associations__test_reload_association() {
     let model = Company::find(ODEGY).on(&tx).await.unwrap();
     let (fresh, sql) = capture(model.assoc(Company::account).reload().on(&tx)).await;
     check("L430", &sql.statements.len());
-    let (_, none) = capture(async { odegy.account().map(|a| a.credit_limit) }).await;
+    fresh.unwrap().unwrap();
+    // The company that holds the account read after the change.
+    let odegy = Company::query()
+        .includes(Company::account)
+        .preload_onto(vec![model])
+        .on(&tx)
+        .await
+        .unwrap()
+        .remove(0);
+    let (limit, none) = capture(async { odegy.account().map(|a| a.credit_limit) }).await;
     check("L431", &none.statements.len());
-    check("L432", &fresh.unwrap().unwrap().credit_limit);
+    check("L432", &limit);
 }
 
 /// `reset_account` sends nothing; the next `odegy.account` is one statement and reads the update (`:465`-`:468`).
@@ -1025,6 +999,14 @@ async fn associations__has_one_associations__test_reset_association() {
 
 use loco_orm_conformance::ar::assoc::xi::{XiPirate as Pirate, XiShip as Ship};
 
+/// The error says what is wrong with the ship that was not saved.
+fn name_is_blank(result: &Result<Ship>) {
+    let errors = result.as_ref().err().and_then(loco_orm::Error::validation);
+    if errors.is_none_or(|e| e.on(Ship::name).is_empty()) {
+        panic!("the error names the missing name: {result:?}");
+    }
+}
+
 /// `pirate.ship = Ship.new` (no name): `RecordNotSaved`; the pirate keeps no ship and the new record no pirate (`:614`-`:621`).
 #[tokio::test]
 async fn associations__has_one_associations__test_creation_failure_due_to_new_record_should_raise_error(
@@ -1033,7 +1015,6 @@ async fn associations__has_one_associations__test_creation_failure_due_to_new_re
     let cx = Cx::new(&["pirates", "ships", "parrots"]).await;
     let tx = cx.tx().await;
     let pirate = Pirate::find(REDBEARD).on(&tx).await.unwrap();
-    let new_ship = Ship::new().new_record(&tx).await.unwrap();
     let result = pirate
         .assoc(Pirate::ship)
         .set_new(Ship::new())
@@ -1044,7 +1025,12 @@ async fn associations__has_one_associations__test_creation_failure_due_to_new_re
         "L618",
         &result.as_ref().err().map(std::string::ToString::to_string),
     );
-    check("L619", &new_ship);
+    name_is_blank(&result);
+    unchecked(
+        "L619",
+        &["assert_equal"],
+        "an error holds why the record was not saved, not the record",
+    );
     check(
         "L620",
         &pirate
@@ -1055,49 +1041,55 @@ async fn associations__has_one_associations__test_creation_failure_due_to_new_re
             .unwrap()
             .map(|s| s.id),
     );
-    check("L621", &new_ship.get(Ship::pirate_id));
+    unchecked(
+        "L621",
+        &["assert_nil"],
+        "a new record is given away with the assignment, so there is none left to change",
+    );
 }
 
 /// The existing ship fails to save once its key is nil: the swap raises and the old ship stays (`:629`-`:637`).
-/// The stored ship is made invalid (no name) behind the validations, as `pirate.ship.name = nil` does in memory.
 #[tokio::test]
 async fn associations__has_one_associations__test_replacement_failure_due_to_existing_record_should_raise_error(
 ) {
     use loco_orm_conformance::fixtures::pirates::BLACKBEARD;
-    use loco_orm_conformance::fixtures::ships::{BLACK_PEARL, INTERCEPTOR};
+    use loco_orm_conformance::fixtures::ships::INTERCEPTOR;
     let cx = Cx::new(&["pirates", "ships", "parrots"]).await;
     let tx = cx.tx().await;
     let pirate = Pirate::find(BLACKBEARD).on(&tx).await.unwrap();
-    Ship::filter(Ship::id.eq(Id::new(BLACK_PEARL)))
-        .change()
-        .set(Ship::name, None::<String>)
-        .update_all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let ship = pirate
-        .related(Pirate::ship)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let ship = pirate.related(Pirate::ship).first().on(&tx).await;
+    // `pirate.ship.name = nil`, on the ship the pirate holds.
+    let mut ship = ship.unwrap().unwrap();
+    ship.name = None;
     check_held(
         "L628",
         &["refute_predicate"],
         ship.valid_without_queries().is_err(),
     );
     let interceptor = Ship::find(Id::new(INTERCEPTOR)).on(&tx).await.unwrap();
-    let result = pirate.assoc(Pirate::ship).set(&interceptor).on(&tx).await;
+    let result = pirate
+        .assoc(Pirate::ship)
+        .set_over(Some(&ship), &interceptor)
+        .on(&tx)
+        .await;
     check_err("L629", &result);
     let after = pirate.related(Pirate::ship).first().on(&tx).await.unwrap();
-    check("L633", &after);
+    check_held(
+        "L633",
+        &["assert_equal"],
+        after.as_ref().is_some_and(|s| s.id == ship.id),
+    );
     check("L634", &after.as_ref().and_then(|s| s.pirate_id));
     check(
         "L635",
         &result.as_ref().err().map(std::string::ToString::to_string),
     );
-    check("L637", &after);
+    name_is_blank(&result);
+    unchecked(
+        "L637",
+        &["assert_equal"],
+        "an error holds why the record was not saved, not the record",
+    );
 }
 
 /// A new ship without a name replaces `black_pearl`: `RecordNotSaved`, and `black_pearl` is still the pirate's (`:644`-`:653`).
@@ -1109,7 +1101,6 @@ async fn associations__has_one_associations__test_replacement_failure_due_to_new
     let cx = Cx::new(&["pirates", "ships", "parrots"]).await;
     let tx = cx.tx().await;
     let pirate = Pirate::find(BLACKBEARD).on(&tx).await.unwrap();
-    let new_ship = Ship::new().new_record(&tx).await.unwrap();
     let result = pirate
         .assoc(Pirate::ship)
         .set_new(Ship::new())
@@ -1120,7 +1111,12 @@ async fn associations__has_one_associations__test_replacement_failure_due_to_new
         "L648",
         &result.as_ref().err().map(std::string::ToString::to_string),
     );
-    check("L649", &new_ship);
+    name_is_blank(&result);
+    unchecked(
+        "L649",
+        &["assert_equal"],
+        "an error holds why the record was not saved, not the record",
+    );
     let ship = pirate.related(Pirate::ship).first().on(&tx).await.unwrap();
     check("L650", &ship);
     check("L651", &ship.as_ref().and_then(|s| s.pirate_id));
@@ -1132,7 +1128,11 @@ async fn associations__has_one_associations__test_replacement_failure_due_to_new
             .unwrap()
             .pirate_id,
     );
-    check("L653", &new_ship.get(Ship::pirate_id));
+    unchecked(
+        "L653",
+        &["assert_nil"],
+        "a new record is given away with the assignment, so there is none left to change",
+    );
 }
 
 /// `firm.account` of a firm with none: one statement the first time, none once the nil is loaded, and none for `includes(:account)` (`:62`-`:66`).

@@ -66,6 +66,16 @@ fn same<T: PartialEq + std::fmt::Debug>(a: T, b: T) {
     }
 }
 
+/// `tag.tagging` with no statement after `post.tags.first`, whose source `belongs_to :tag` includes it.
+#[track_caller]
+fn scope_includes(key: &str) {
+    loco_orm_conformance::oracle::unchecked(
+        key,
+        &["assert_no_queries"],
+        "the `includes` of a relation's scope is read by a preload of the relation, not by a query of it (D6402)",
+    );
+}
+
 /// `refute_predicate collection, :loaded?`.
 macro_rules! not_loaded {
     ($key:literal, $collection:expr) => {
@@ -240,6 +250,15 @@ impl Ser for TagWithAuthor {
     }
 }
 
+/// `authors_with_select`: `select("authors.*, categorizations.post_id")`, with the column of the join row.
+#[loco_orm::projection(Author)]
+pub struct AuthorWithSelect {
+    pub id: Id<Author>,
+    pub name: String,
+    #[select(loco_orm::sql::raw_expr::<i64>("categorizations.post_id"))]
+    pub post_id: Option<i64>,
+}
+
 #[tokio::test]
 async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_custom_select_and_joins(
 ) {
@@ -270,18 +289,9 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = XdPost::find(WELCOME).on(&tx).await.unwrap();
-    // Rails' source scope (`includes(:tagging)`) loads it; here the read names what it loads.
-    let tag = welcome
-        .related(XdPost::tags)
-        .includes(XdTag::plain_tagging)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let tagging = no_queries!("L60", tag.plain_tagging().map(|t| t.tag_id));
-    same(tagging, Some(Some(tag.id)));
-    check("L59", &crate::common::model_of(tag));
+    let tag = welcome.related(XdPost::tags).first().on(&tx).await;
+    check("L59", &tag.unwrap());
+    scope_includes("L60");
 }
 
 #[tokio::test]
@@ -309,18 +319,9 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = XdPost::find(WELCOME).on(&tx).await.unwrap();
-    // Rails' source scope (`includes(:tagging)`) loads it; here the read names what it loads.
-    let tag = welcome
-        .related(XdPost::tags)
-        .includes(XdTag::plain_tagging)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let tagging = no_queries!("L72", tag.plain_tagging().map(|t| t.tag_id));
-    same(tagging, Some(Some(tag.id)));
-    check("L71", &crate::common::model_of(tag));
+    let tag = welcome.related(XdPost::tags).first().on(&tx).await;
+    check("L71", &tag.unwrap());
+    scope_includes("L72");
 }
 
 #[tokio::test]
@@ -329,18 +330,9 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = XdPost::find(WELCOME).on(&tx).await.unwrap();
-    // Rails' source scope (`includes(:tagging)`) loads it; here the read names what it loads.
-    let tag = welcome
-        .related(XdPost::funky_tags)
-        .includes(XdTag::plain_tagging)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let tagging = no_queries!("L79", tag.plain_tagging().map(|t| t.tag_id));
-    same(tagging, Some(Some(tag.id)));
-    check("L78", &crate::common::model_of(tag));
+    let tag = welcome.related(XdPost::funky_tags).first().on(&tx).await;
+    check("L78", &tag.unwrap());
+    scope_includes("L79");
 }
 
 #[tokio::test]
@@ -349,18 +341,9 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = XdPost::find(WELCOME).on(&tx).await.unwrap();
-    // Rails' source scope (`includes(:tagging)`) loads it; here the read names what it loads.
-    let tag = welcome
-        .related(XdPost::funky_tags)
-        .includes(XdTag::plain_tagging)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let tagging = no_queries!("L86", tag.plain_tagging().map(|t| t.tag_id));
-    same(tagging, Some(Some(tag.id)));
-    check("L85", &crate::common::model_of(tag));
+    let tag = welcome.related(XdPost::funky_tags).first().on(&tx).await;
+    check("L85", &tag.unwrap());
+    scope_includes("L86");
 }
 
 #[tokio::test]
@@ -608,24 +591,17 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy(
 async fn associations__join_model__test_has_many_with_piggyback() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `authors_with_select`: `select("authors.*, categorizations.post_id")`, a column of the join table.
-    // A through relation's scope holds only the target, so the join is spelled out from `Author`.
-    let rows = Author::query()
-        .joins(Author::categorizations)
-        .filter(Categorization::category_id.eq(Id::new(3)))
-        .select((Author::id, Categorization::post_id))
-        .order(Author::id)
-        .limit(1)
-        .all()
+    // A scope adds no column, so the select of `authors_with_select` is where the relation is read (D6402).
+    let sti_test = Category::find(3).on(&tx).await.unwrap();
+    let author = sti_test
+        .related(Category::authors)
+        .select_as::<AuthorWithSelect>()
+        .first()
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L235",
-        &rows
-            .first()
-            .and_then(|(_, post)| post.map(|id| id.to_string())),
-    );
+    let post = author.and_then(|author| author.post_id);
+    check("L235", &post.map(|id| id.to_string()));
 }
 
 // ---- eager loading --------------------------------------------------------------------------
@@ -1752,7 +1728,6 @@ mod sti {
             .on(&tx)
             .await
             .unwrap();
-        let tagging = Tagging::find(tagging.id).on(&tx).await.unwrap();
         check("L122", &tagging.ser()["attributes"]["taggable_type"]);
     }
 
@@ -1802,17 +1777,14 @@ mod sti {
             .on(&tx)
             .await
             .unwrap();
-        let comment = loco_orm_conformance::ar::assoc::t3::Comment::new()
-            .set(
-                loco_orm_conformance::ar::assoc::t3::Comment::post_id,
-                Id::new(sub.id.into_inner()),
+        sub.assoc(SubStiPost::comments)
+            .create(
+                loco_orm_conformance::ar::assoc::t3::Comment::new()
+                    .set(loco_orm_conformance::ar::assoc::t3::Comment::body, "test"),
             )
-            .set(loco_orm_conformance::ar::assoc::t3::Comment::body, "test")
-            .create()
             .on(&tx)
             .await
             .unwrap();
-        let _ = comment;
         let david = Author::find(Id::new(1)).on(&tx).await.unwrap();
         let mut ids: Vec<i64> = david
             .related(Author::sti_post_comments)
@@ -1861,12 +1833,11 @@ mod sti {
             .on(&tx)
             .await
             .unwrap();
-        let tagging = Tagging::find(tagging.id).on(&tx).await.unwrap();
         check("L106", &tagging.ser()["attributes"]["taggable_type"]);
     }
 }
 
-/// `authors_with_select` is `has_many :through` with `select("authors.*, categorizations.post_id")`: a record with a column of the join table (GAPS-PP `partial-select`).
+/// `authors_with_select` is `has_many :through` with `select("authors.*, categorizations.post_id")`: a record with a column of the join table.
 #[tokio::test]
 async fn associations__join_model__test_create_through_has_many_with_piggyback() {
     let cx = Cx::new(FIXTURES).await;
@@ -1879,21 +1850,21 @@ async fn associations__join_model__test_create_through_has_many_with_piggyback()
         .await
         .unwrap();
     // Reading it back through the select that carries `categorizations.post_id`.
-    let ids = Author::query()
-        .joins(Author::categorizations)
-        .filter(Categorization::category_id.eq(category.id))
-        .select((Author::id, Categorization::post_id))
+    let authors = category
+        .related(Category::authors)
+        .select_as::<AuthorWithSelect>()
         .all()
         .on(&tx)
         .await
         .unwrap();
-    let found = ids.iter().find(|(id, _)| *id == ernie.id);
-    same(found.map(|(id, _)| *id), Some(ernie.id));
+    let found = authors.iter().find(|author| author.name == "Ernie");
+    let found = found.map(|author| (author.id, author.name.as_str()));
+    same(found, Some((ernie.id, "Ernie")));
     check("L241", &found.is_some());
 }
 
-/// `Author.where(name = 'David').includes(:comments).order("comments.id").first`; the string
-/// `where`/`order` are incidental (typed filter and order), the subject is the eager-loaded
+/// `Author.where(name = 'David').includes(:comments).order("comments.id").first`; the text
+/// of the order names the table, so the include is read by a join; the subject is the loaded
 /// has_many-through-has_many being readable without queries (D841).
 #[tokio::test]
 async fn associations__join_model__test_eager_load_has_many_through_has_many() {
@@ -1901,8 +1872,8 @@ async fn associations__join_model__test_eager_load_has_many_through_has_many() {
     let tx = cx.tx().await;
     let author = Author::query()
         .filter(Author::name.eq("David"))
-        .eager_load(Author::comments)
-        .order(Comment::id)
+        .includes(Author::comments)
+        .order(loco_orm::sql::raw_expr::<i64>("comments.id"))
         .first()
         .on(&tx)
         .await

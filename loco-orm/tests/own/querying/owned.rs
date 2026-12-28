@@ -82,6 +82,11 @@ async fn a_built_record_knows_its_owner() {
             "has_one set_new",
         );
 
+        let mut bulbs = dark.assoc(Car::bulbs).collection();
+        assert_eq!(bulbs.build(bulb()).owner::<Car>(), Some(&dark));
+        let saved = bulbs.save_built().on(&db).await;
+        assert!(matches!(saved, Err(Error::Validation(_))), "{saved:?}");
+
         assert!(light.assoc(Car::bulbs).build(bulb()).validate().is_ok());
         let made = light
             .assoc(Car::bulbs)

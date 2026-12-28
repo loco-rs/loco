@@ -58,6 +58,7 @@ mod ranges;
 mod refused_values;
 mod removed;
 mod repeated;
+mod replaced;
 mod retry;
 mod scoped;
 mod select;

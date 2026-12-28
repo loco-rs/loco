@@ -31,7 +31,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let human = first_human(&tx).await;
     // `human.interests.create do |i| .. end`: inside the block the new child already points at its owner.
     let mut interests = human.assoc(Human::interests).collection();
-    let held = interests.build(Interest::new()).get(Interest::human_id) == Some(human.id);
+    let held = interests.build(Interest::new()).owner() == Some(&human);
     check_held("L522", &["assert"], held);
     interests.save_built().on(&tx).await.unwrap();
     let created = human
@@ -44,7 +44,7 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     check_held(
         "L524",
         &["assert"],
-        created.is_some_and(|i| i.human().map(|h| h.id) == Some(human.id)),
+        created.is_some_and(|i| i.human() == Some(&human)),
     );
 }
 
@@ -54,17 +54,15 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let human = first_human(&tx).await;
+    // `human.interests.build do |i| .. end`: there is no block; the new child holds its owner as soon as it is built.
     let mut interests = human.assoc(Human::interests).collection();
-    let held = interests.build(Interest::new()).get(Interest::human_id) == Some(human.id);
+    let held = interests.build(Interest::new()).owner() == Some(&human);
     check_held("L530", &["assert"], held);
+    let built = interests.built();
     check_held(
         "L532",
         &["assert"],
-        interests
-            .built()
-            .first()
-            .and_then(|b| b.get(Interest::human_id))
-            == Some(human.id),
+        built.len() == 1 && built[0].owner() == Some(&human),
     );
 }
 
@@ -165,20 +163,20 @@ async fn associations__inverse_associations__test_inversed_instance_should_load_
         .unwrap();
     // `human.autosave_face.reload`: the face no longer holds its human.
     let face = face.reload().on(&tx).await.unwrap();
+    let saved = loco_orm::Sibling::<XiAhFace>::new();
     Graph::of(&human)
         .has_one(
             XiAhHuman::autosave_face,
-            Graph::update(face.change().set(XiAhFace::description, "new description")),
+            Graph::update(face.change().set(XiAhFace::description, "new description"))
+                .saved_into(&saved),
         )
         .save()
         .on(&tx)
         .await
         .unwrap();
-    let face = human
-        .related(XiAhHuman::autosave_face)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1001", &face.as_ref().and_then(|f| f.autosave_human()));
+    // `human.autosave_face` is the face the save wrote.
+    let face = saved.get().unwrap();
+    let held = face.related(XiAhFace::autosave_human).first().on(&tx).await;
+    let held: Option<XiAhHuman> = held.unwrap().map(|human| (*human).clone());
+    check("L1001", &held);
 }

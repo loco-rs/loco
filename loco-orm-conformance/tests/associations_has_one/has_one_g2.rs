@@ -4,7 +4,6 @@
 //! In-memory association state (a record held after a failed assignment, `pirate.ship.name =
 //! nil` before the assignment, `Author.new(id:)`) has no counterpart in Loco (SPEC §12 rows
 //! 6-8): those rows are `na`; the rows with a stored effect are ported on it.
-use loco_orm_conformance::ar::assoc::e3::{EAccount, EFirm};
 use loco_orm_conformance::ar::assoc::g2::*;
 use loco_orm_conformance::ar::assoc::AsRails;
 use loco_orm_conformance::ar::aw::{AwAccount, AwFirm};
@@ -24,9 +23,6 @@ const FIXTURES: &[&str] = &[
     "chefs",
 ];
 
-/// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction; `capture` leaves it out.
-const WRAP: usize = 2;
-
 /// `record.attributes.size`: the columns a record carries.
 fn attributes<T: Ser>(record: &T) -> usize {
     record.ser()["attributes"]
@@ -38,18 +34,16 @@ fn attributes<T: Ser>(record: &T) -> usize {
 async fn associations__has_one_associations__test_with_select() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `account_with_select`: `-> { select("id, firm_id") }` of the whole `Account`.
-    let firm = EFirm::find(1).on(&tx).await.unwrap();
+    // `account_with_select`: `-> { select("id, firm_id") }`, a relation to a model of the two columns.
+    let firm = SelFirm::find(1).on(&tx).await.unwrap();
     let account = firm
-        .related(EFirm::account)
-        .select_partial((EAccount::id, EAccount::firm_id))
+        .related(SelFirm::account_with_select)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    check("L70", &account.attribute_names().len());
-    // A preload has no select list of its own: the relation reaches a model of the two columns.
+    check("L70", &attributes(&account));
     let loaded = SelFirm::query()
         .includes(SelFirm::account_with_select)
         .find(1)
@@ -165,20 +159,14 @@ async fn associations__has_one_associations__test_creation_failure_replaces_exis
         .unwrap()
         .unwrap();
     check("L590", &orig);
-    // The record `create_ship` answers, as the pirate holds it.
-    let new_ship = pirate
-        .assoc(Pirate::ship)
-        .build(Ship::new())
-        .new_record(&tx)
-        .await
-        .unwrap();
     let created = pirate.assoc(Pirate::ship).create(Ship::new()).on(&tx).await;
-    check_held(
-        "L592",
-        &["refute_equal"],
-        created.as_ref().map_or(true, |s| s.id != orig.id),
-    );
-    check("L593", &new_ship);
+    for (key, kind) in [("L592", "refute_equal"), ("L593", "assert_equal")] {
+        unchecked(
+            key,
+            &[kind],
+            "a create that fails answers the error, not the record",
+        );
+    }
     // `new_ship.new_record?`: no row was stored for the pirate.
     let stored = pirate.related(Pirate::ship).exists().on(&tx).await.unwrap();
     check("L594", &!stored);
@@ -442,8 +430,9 @@ async fn associations__has_one_associations__test_association_enum_works_properl
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_transaction() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    // On the pool: the last assignment opens its own transaction, whose two statements Rails counts.
+    let cx = Cx::isolated(FIXTURES).await;
+    let tx = cx.db().clone();
     // `company = companies(:first_firm)`, `account = Account.find(1)`, `company.account` (loaded);
     // `company.account = account` over the held target sends nothing (L721).
     let company = AwFirm::find(1).on(&tx).await.unwrap();
@@ -488,7 +477,7 @@ async fn associations__has_one_associations__test_has_one_transaction() {
     // `account = Account.find(2)`; `company.account = account` with no target held: the
     // `UPDATE` of the account inside its transaction, `assert_queries_count(3)` (L726).
     let account = AwAccount::find(2).on(&tx).await.unwrap();
-    let (_, sql) = Box::pin(capture(async {
+    let (_, sql, control) = Box::pin(capture_counted(async {
         company
             .assoc(AwFirm::account)
             .set_over(None, &account)
@@ -497,13 +486,14 @@ async fn associations__has_one_associations__test_has_one_transaction() {
             .unwrap()
     }))
     .await;
-    check("L726", &(sql.statements.len() + WRAP));
+    check("L726", &(sql.statements.len() + control));
     // `Firm.new.account = account` (L728): an unsaved owner has no relation to write through
-    // (SPEC §12 rows 6-8); its counterpart is the graph that attaches an account to a new firm,
+    // (SPEC §12 rows 6-8); its counterpart is the graph that attaches the account to a new firm,
     // which sends nothing until it is saved.
-    let (_graph, sql) =
-        capture(async { Graph::create(AwFirm::new()).has_one(AwFirm::account, AwAccount::new()) })
-            .await;
+    let (_graph, sql) = capture(async {
+        Graph::create(AwFirm::new()).has_one(AwFirm::account, Graph::of(&account))
+    })
+    .await;
     check("L728", &sql.statements.len());
 }
 
@@ -535,7 +525,7 @@ async fn associations__has_one_associations__test_has_one_assignment_triggers_sa
         .await
         .unwrap();
     // `pirate.ship = new_ship` with the old ship held: the old one is nullified, the new one saved.
-    let (stored, sql, control) = Box::pin(capture_counted(async {
+    let (_, sql, control) = Box::pin(capture_counted(async {
         pirate
             .assoc(Pirate::ship)
             .set_over(Some(&old), &new_ship)
@@ -548,5 +538,6 @@ async fn associations__has_one_associations__test_has_one_assignment_triggers_sa
         "L752/1:assert_equal",
         &i64::try_from(sql.statements.len() + control).unwrap(),
     );
-    check("L757", &Ship::find(stored.id).on(&tx).await.unwrap().name);
+    let ship = pirate.related(Pirate::ship).first().on(&tx).await.unwrap();
+    check("L757", &ship.unwrap().name);
 }

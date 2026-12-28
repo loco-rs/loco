@@ -310,8 +310,9 @@ async fn delegated_type__test_touch_account() {
         .await
         .unwrap();
     let entry = s.with_message.reload().on(&tx).await.unwrap();
-    let account = DtAccount::find(Id::new(1)).on(&tx).await.unwrap();
-    let message = Message::find(s.message.id).on(&tx).await.unwrap();
+    let account = entry.related(Entry::account).first().on(&tx).await;
+    let account = account.unwrap().unwrap();
+    let message = entry.message().on(&tx).await.unwrap().unwrap();
     check_instants(
         "L108",
         Instants::NotEqual,

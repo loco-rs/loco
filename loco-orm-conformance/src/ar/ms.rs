@@ -83,6 +83,11 @@ crate::ser_model!(MsDeveloper);
 #[model(table_name = "projects")]
 #[has_and_belongs_to_many(developers: MsDeveloper, join_table = "developers_projects",
     foreign_key = "project_id", association_foreign_key = "developer_id")]
+// `-> { group("developers.salary").having("SUM(salary) > 10000").select("SUM(salary) as salary") }`, but the select
+#[has_and_belongs_to_many(well_paid_salary_groups: MsDeveloper, join_table = "developers_projects",
+    foreign_key = "project_id", association_foreign_key = "developer_id",
+    scope = |q| q.group(MsDeveloper::salary)
+        .having(loco_orm::sql::sum(MsDeveloper::salary).gt(10_000_i64)).records())]
 pub struct MsProject {
     pub id: Id<MsProject>,
     pub name: Option<String>,
@@ -133,10 +138,13 @@ impl MsCompany {
 }
 
 /// `Category` (`category.rb`): `has_and_belongs_to_many :posts_grouped_by_title,
-/// -> { group("title").select("title") }, class_name: "Post"` reads these posts.
+/// -> { group("title").select("title") }, class_name: "Post"`, but the select.
 #[model(table_name = "categories")]
 #[has_and_belongs_to_many(posts: MsPost, join_table = "categories_posts",
     foreign_key = "category_id", association_foreign_key = "post_id")]
+#[has_and_belongs_to_many(posts_grouped_by_title: MsPost, join_table = "categories_posts",
+    foreign_key = "category_id", association_foreign_key = "post_id",
+    scope = |q| q.group(MsPost::title).records())]
 pub struct MsCategory {
     pub id: Id<MsCategory>,
     pub name: String,

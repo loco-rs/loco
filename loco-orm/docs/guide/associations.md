@@ -132,9 +132,15 @@ let account = Account::new()
 # Ok(()) }
 ```
 
+`.first()` orders by the key when the relation has no order; `.take()` sends no `ORDER BY`, as Rails' reader does.
+
 `supplier.assoc(Supplier::account).create(..)` is Rails' `create_account`: it fills in the key and takes the old
 account out as `dependent` says. It inserts first, so with a unique index on the key use `.set_new(..)`, which
 takes the old account out before the insert.
+
+An account that leaves without a `dependent` is saved without its key, and its rules run. When they refuse it, or
+refuse the new one of `set` or `set_new`, nothing changes and the error is `Error::HasOneNotSaved`; its `validation()`
+says what is wrong.
 
 ### 2.3 `has_many`
 

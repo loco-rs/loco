@@ -29,6 +29,9 @@ Reading:
 - A condition on a table that the scope of an association `includes` is an error: the include is a read of its own there. Use `left_joins` in the scope.
 - `joins_sql` text is written after all typed joins, and a typed join cannot name a table that only a text brings in.
 - A selected expression named like a column does not replace it on the record. It is read beside the record, or in a partial record (`select_partial(expr.read_as(..))`), which carries no associations.
+- A relation's `scope` adds no column. Where Rails writes `-> { select("posts.*, 1 as marker") }`, name the column where you read the relation, with `select` or `select_as`, or in a method of the model.
+- The `includes` in a relation's `scope` is read when the relation is preloaded. `post.related(Post::tags)` answers plain tags: name what it loads there, `.includes(Tag::tagging)`.
+- A `Preloader` reads every relation it is given. Rails leaves out a nested relation that the records already hold.
 
 Declaring a model:
 
