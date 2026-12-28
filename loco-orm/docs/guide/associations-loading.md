@@ -495,7 +495,7 @@ assert_eq!(Book::find(book.id).on(db).await?.author_id, None);
 # let _ = tag; Ok(()) }
 ```
 
-- `has_many`: `build` (no statement), `create`, `push` (`<<`), `delete`, `delete_ids`, `destroy`, `clear`,
+- `has_many`: `build` (no statement), `create`, `push` (`<<`), `delete`, `delete_ids`, `destroy`, `destroy_ids`, `clear`,
   `delete_all(how)`, `replace` (`=`), `set_ids` (`_ids=`). `replace` answers the collection as it
   now is, `set_ids` how many children were added. `delete` follows `dependent`
   (`delete`: the row is destroyed with its hooks; `delete_all`: it is deleted without them;
@@ -579,7 +579,10 @@ books.delete_all(Dependent::DeleteAll).on(db).await?;
   `append` and `remove` (keep the snapshot in step with a write you just made), `into_vec`.
   `proxy.collection()` is a `Collection` with nothing read, which is what Rails' `loaded?` asks about.
   `build` on a `Collection` holds a new record beside the rows (Rails `post.comments.build`):
-  `size`, `nth`, `take` and `last_entry` count it, and `save_built` inserts it.
+  `size`, `nth`, `take`, `last_n` and `last_entry` count it, and `save_built` inserts it.
+  `first_or_initialize(new)` and `first_or_create(new)` answer the first member, or a new one that joins the collection;
+  `find_or_initialize_by(condition, new)` and `find_or_create_by(condition, new)` look up a stored member first
+  (Rails `books.where(..).first_or_create`).
 - **Writes added**: `first_or_create(new)`, `find_or_create_by(condition, new)` (the
   condition is a typed filter, the shape is separate; both answer `(row, created)`),
   `delete_all(Dependent::..)`. The through and habtm proxies have `first_or_create` and
@@ -678,6 +681,7 @@ team.assoc(Team::tags).set_ids([a.id]).on(db).await?;
 
 On a `has_many … through`, `replace_over(&held, &targets).on(db)` is `replace` for an owner that already holds the
 collection: no read of the join rows is sent, the targets that leave are unlinked by key and the missing ones inserted.
+A `has_many` has it too: the members are not read, and with the same records in both lists nothing is sent.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1129,10 +1133,11 @@ and `destroy_all` on the has_many accessor. Each child is deleted through its ow
 callbacks run, whatever the relation's `dependent` says; `delete` keeps following `dependent` (nothing
 set clears the key). `destroy`, `destroy_many` and `destroy_all` answer the records they destroyed, by
 value (Rails' `frozen?` has no counterpart: the record has no write path left). The records handed in are destroyed as they are, with no read and no owner check (Rails `delete_records(.., :destroy)` is `records.each(&:destroy!)`), and `destroy_all` reads and destroys inside one transaction.
-`delete_ids([1, 2])` takes keys where Rails' `collection.delete(1, 2)` does. On a `through` and a
+`delete_ids([1, 2])` takes keys where Rails' `collection.delete(1, 2)` does, and `destroy_ids([1, 2])` where
+`collection.destroy(1, 2)` does (`has_many` only). On a `through` and a
 `has_and_belongs_to_many` it deletes the join rows without reading the targets, unless the relation has
 remove callbacks or links by another column than the target's key. A key that is not in the collection is left alone (Rails raises `RecordNotFound`).
-`replace(&[..])` (Rails `collection = [..]`) on a `has_many` answers the collection as it now is, in the order given: `let now: Vec<Client> = clients.replace(&[a, b]).on(&tx).await?;`.
+`replace(&[..])` (Rails `collection = [..]`) on a `has_many` answers the collection as it now is, the members that stayed first and then the ones that joined, as Rails' target: `let now: Vec<Client> = clients.replace(&[a, b]).on(&tx).await?;`.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};

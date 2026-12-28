@@ -1502,6 +1502,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `after_initialize_with` | `after_initialize` of a row loaded through `inverse`'s owner; see after_find_with. |
 | `around_destroy_or_skip` | `around_destroy` that may not yield (Yield::Skip): the row stays and the destroy is `NotDestroyed`. |
 | `assigned_link` | The foreign-key columns a `belongs_to` attachment sets on the owner, readable before any save. |
+| `assigned_morph` | The type and key columns a polymorphic `belongs_to` attachment sets on the owner, readable before any save. |
 | `association_changed_on` | `association_changed` as a call that reports a deprecated association to `db`. |
 | `association_previously_changed_on` | association_previously_changed as Rails' method call: a deprecated association reports `tire_previously_changed?` to `db`. |
 | `attribute_binds` | Every column's value as the builder holds it, in column order (Rails `attributes_for_database` of an unsaved record). |

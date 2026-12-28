@@ -430,7 +430,7 @@ async fn replace_answers_links_added(db: &Db) -> Result<()> {
     ];
     let has_many = ann.assoc(Author::books);
     let ids = |rows: Vec<Book>| rows.iter().map(|b| b.id).collect::<Vec<_>>();
-    // `replace` answers the collection as it now is, in the order given
+    // `replace` answers the collection as it now is: the members that stayed, then the new ones
     assert_eq!(
         ids(has_many.replace(&books[..2]).on(db).await?),
         [books[0].id, books[1].id]

@@ -95,6 +95,37 @@ async fn an_unsaved_record_reads_the_later_of_two_values() {
     }
 }
 
+/// Rails `Post.select(:id, :author_id).first.author`, and the error when the select left out `author_id`.
+#[tokio::test]
+async fn a_row_in_part_reads_its_relations() {
+    for db in blog("own_lk_partial").await {
+        let db = &db;
+        Post::new()
+            .set(Post::author_id, Id::new(2))
+            .create()
+            .on(db)
+            .await
+            .unwrap();
+        let rows = Post::query()
+            .order(Post::id)
+            .select_partial((Post::id, Post::author_id));
+        let rows = rows.all().on(db).await.unwrap();
+        let none = rows[0].related(Post::author).unwrap().first().on(db).await;
+        assert!(none.unwrap().is_none());
+        let author = rows[1].related(Post::author).unwrap().first().on(db).await;
+        assert_eq!(author.unwrap().map(|a| a.id), Some(Id::new(2)));
+        let bare = Post::query().select_partial(Post::id).first().on(db).await;
+        let refused = bare.unwrap().unwrap().related(Post::author).err();
+        assert!(matches!(
+            refused,
+            Some(Error::MissingAttribute {
+                column: "author_id",
+                ..
+            })
+        ));
+    }
+}
+
 /// Rails `relation.load.sole` and `.ids`; and `last` of a model that only names `query_constraints`.
 #[tokio::test]
 async fn loaded_rows_and_rows_without_a_key() {

@@ -1949,6 +1949,22 @@ where
         self.take(db, None, Some(Dependent::Delete)).await
     }
 
+    /// Destroy the children with these keys (Rails `post.comments.destroy(1, 2)`): they are read within the
+    /// collection, then deleted through their own delete in one transaction, whatever `dependent` says. A key that
+    /// is not in the collection is left alone, where Rails raises `RecordNotFound`. Answers the records destroyed.
+    pub async fn destroy_ids<E, K>(
+        &self,
+        keys: impl IntoIterator<Item = K> + Send,
+        db: &E,
+    ) -> Result<Vec<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        K: Into<<R::Target as Keyed>::Key>,
+    {
+        let keys: Vec<<R::Target as Keyed>::Key> = keys.into_iter().map(Into::into).collect();
+        self.take(db, Some(&keys), Some(Dependent::Delete)).await
+    }
+
     async fn take<E: Executor>(
         &self,
         db: &E,
@@ -2027,12 +2043,42 @@ where
 
     /// Make the collection exactly `children` (`post.comments = [..]`): the current ones that
     /// are not in the list leave as `dependent` says, the others join. Answers the collection
-    /// as it now is (Rails returns the target), in the order of `children`.
+    /// as it now is (Rails returns the target): the ones that stayed, in the order they had, then
+    /// the ones that joined, in the order of `children`.
     pub async fn replace<E>(&self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         Ok(self.replace_counting(children, true, db).await?.1)
+    }
+
+    /// [`replace`](Self::replace) for an owner that already holds the collection (`car.bulbs` loaded):
+    /// `held` is that target, and the members are not read. The ones of `held` that are not in
+    /// `children` leave, the ones that are not in `held` join, and with neither no statement is
+    /// sent. Answers the collection as it now is, in the order `replace` gives; a member that
+    /// stayed is the record given in `children`, as in Rails.
+    pub async fn replace_over<E>(
+        &self,
+        held: &[R::Target],
+        children: &[R::Target],
+        db: &E,
+    ) -> Result<Vec<R::Target>>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+    {
+        let has = |rows: &[R::Target], row: &R::Target| rows.iter().any(|r| r.key() == row.key());
+        let same = held.iter().all(|h| has(children, h)) && children.iter().all(|c| has(held, c));
+        let mut now = if same {
+            report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
+            each_once(children.to_vec())
+        } else {
+            self.replace_counting_with(children, Vec::new(), Members::Held(held), true, db)
+                .await?
+                .1
+        };
+        let place = |row: &R::Target| held.iter().position(|h| h.key() == row.key());
+        now.sort_by_key(|row| place(row).unwrap_or(held.len()));
+        Ok(now)
     }
 
     /// [`replace`](Self::replace) with the number of children that were added; `read_back` reads the collection again.
@@ -2045,7 +2091,7 @@ where
     where
         E: Executor,
     {
-        self.replace_counting_with(children, Vec::new(), false, read_back, db)
+        self.replace_counting_with(children, Vec::new(), Members::Read, read_back, db)
             .await
     }
 
@@ -2055,7 +2101,7 @@ where
     /// member that cannot be saved (a failed validation, a stopping hook) is
     /// [`Error::ReplaceNotSaved`], and the whole replacement, the leavers included, is undone.
     /// A leaver that `dependent: :destroy` cannot destroy is [`Error::NotDestroyed`]. Answers the
-    /// collection as it now is: the stored members in the order of `children`, then the new ones.
+    /// collection as it now is, in the order [`replace`](Self::replace) gives, then the new ones.
     pub async fn replace_with<E, N, I>(
         &self,
         children: &[R::Target],
@@ -2074,7 +2120,7 @@ where
         let fresh = crate::password::settled_rows::<R::Target, _>(fresh).await?;
         let fresh = fresh.into_iter().map(Built::new).collect();
         Ok(self
-            .replace_counting_with(children, fresh, false, true, db)
+            .replace_counting_with(children, fresh, Members::Read, true, db)
             .await?
             .1)
     }
@@ -2084,7 +2130,7 @@ where
         &self,
         children: &[R::Target],
         fresh: Vec<Built<R::Target>>,
-        fresh_owner: bool,
+        held: Members<'_, R::Target>,
         read_back: bool,
         db: &E,
     ) -> Result<(u64, Vec<R::Target>)>
@@ -2179,7 +2225,7 @@ where
             key: &R::Key,
             children: &[R::Target],
             fresh: &[Built<R::Target>],
-            fresh_owner: bool,
+            held: Members<'_, R::Target>,
             read_back: bool,
             db: &E,
         ) -> Result<(u64, Vec<R::Target>)>
@@ -2191,10 +2237,9 @@ where
         {
             let hop = one_hop::<R>();
             let wanted: Vec<_> = children.iter().map(Keyed::key).collect();
-            let current = if fresh_owner {
-                Vec::new()
-            } else {
-                members::<R, E>(owner, key, None, db).await?
+            let current = match held {
+                Members::Held(rows) => rows.to_vec(),
+                Members::Read => members::<R, E>(owner, key, None, db).await?,
             };
             let leaving: Vec<R::Target> = current
                 .iter()
@@ -2214,13 +2259,20 @@ where
             let mut ast = member_query::<R>(owner, key, Some(&wanted));
             (ast.limit, ast.offset) = (None, None);
             let mut now = fetch_models::<R::Target, E>(ast, db).await?;
-            now.sort_by_key(|c| wanted.iter().position(|w| *w == c.key()));
+            // Rails takes the leavers out of its target and appends the ones that join.
+            now.sort_by_key(|c| {
+                let stayed = current.iter().position(|m| m.key() == c.key());
+                let given = wanted.iter().position(|w| *w == c.key());
+                (stayed.is_none(), stayed.or(given))
+            });
             Ok((added, now))
         }
         let key = self.key();
         self.moves.lose();
         watch::seen::<R::Target, _>(
-            with_owner::<R, _>(self.owner, async { in_tx_nested!(db, run::<R, _>; self.owner, &key, children, &fresh, fresh_owner, read_back) }),
+            with_owner::<R, _>(self.owner, async {
+                in_tx_nested!(db, run::<R, _>; self.owner, &key, children, &fresh, held, read_back)
+            }),
             |watch, (_, records)| records.iter_mut().for_each(|r| watch.refresh(r)),
         )
         .await
@@ -2253,11 +2305,25 @@ where
     ) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
         let rows = rows_for_ids::<R::Target, E>(ids, db).await?;
+        let held = if fresh {
+            Members::Held(&[])
+        } else {
+            Members::Read
+        };
         Ok(self
-            .replace_counting_with(&each_once(rows), Vec::new(), fresh, false, db)
+            .replace_counting_with(&each_once(rows), Vec::new(), held, false, db)
             .await?
             .0)
     }
+}
+
+/// The members a `replace` compares with.
+#[derive(Clone, Copy)]
+enum Members<'a, T> {
+    /// Read them first.
+    Read,
+    /// These, already in memory.
+    Held(&'a [T]),
 }
 
 /// Take `found` out of `owner`'s collection as `how` says, each child between `before_remove`
@@ -4822,6 +4888,23 @@ where
         Ok(row.await?.map(Entry::Stored))
     }
 
+    /// The last `n` members of the target, in its order (Rails `last(n)`); see [`Collection::nth`].
+    pub async fn last_n<E: Executor>(&mut self, n: usize, db: &E) -> Result<Vec<Entry<R::Target>>>
+    where
+        R::Target: Clone,
+    {
+        if self.find_from_target() {
+            self.__in_load(db).await?;
+            let stored = self.iter().cloned().map(Entry::Stored);
+            let built = self.built.iter().cloned().map(Entry::Built);
+            let before = (self.len() + self.built.len()).saturating_sub(n);
+            return Ok(stored.chain(built).skip(before).collect());
+        }
+        self.may_load(db)?;
+        let rows = self.stored().last_n_unchecked(n as u64, db);
+        Ok(rows.await?.into_iter().map(Entry::Stored).collect())
+    }
+
     /// The first `n` members of the target (Rails `take(n)`), in no order of its own when they are
     /// read ([`Query::take_n`]); see [`Collection::nth`].
     pub async fn take<E: Executor>(&mut self, n: usize, db: &E) -> Result<Vec<Entry<R::Target>>>
@@ -5008,6 +5091,116 @@ where
         self.built.iter().any(|b| std::ptr::eq(b, shape))
     }
 
+    /// The first member of the target, or a new one built from `new`, kept in the target and not
+    /// written (Rails `comments.first_or_initialize`).
+    pub async fn first_or_initialize<E, N>(&mut self, new: N, db: &E) -> Result<Entry<R::Target>>
+    where
+        E: Executor,
+        N: PartialRow<R::Target>,
+        R::Target: Clone,
+    {
+        if let Some(first) = self.__in_nth(0, db).await? {
+            return Ok(first);
+        }
+        Ok(Entry::Built(self.build(new).clone()))
+    }
+
+    /// The first stored member `condition` matches, or a new one built from `new` and
+    /// `condition`'s equalities, kept in the target and not written (Rails
+    /// `comments.where(..).first_or_initialize`). The lookup is a query, also when the rows are
+    /// loaded.
+    pub async fn find_or_initialize_by<E, N, C, I>(
+        &mut self,
+        condition: C,
+        new: N,
+        db: &E,
+    ) -> Result<Entry<R::Target>>
+    where
+        E: Executor,
+        N: PartialRow<R::Target>,
+        C: crate::expr::IntoCond<R::Target, I>,
+        R::Target: Clone,
+    {
+        let matching = self.stored().filter(condition);
+        if let Some(found) = matching.clone().__in_first(db).await? {
+            return Ok(Entry::Stored(found));
+        }
+        let started = matching.build(new);
+        Ok(Entry::Built(self.build(started).clone()))
+    }
+
+    /// The first member of the target, or a new one created from `new`, which joins the rows in
+    /// memory when they are loaded (Rails `comments.first_or_create`). `true` when it was created.
+    /// A new one that cannot be saved is the error, and does not join.
+    pub async fn first_or_create<E, N>(
+        &mut self,
+        new: N,
+        db: &E,
+    ) -> Result<(Entry<R::Target>, bool)>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        N: PartialRow<R::Target>,
+        R::Target: Clone,
+    {
+        if let Some(first) = self.__in_nth(0, db).await? {
+            return Ok((first, false));
+        }
+        Ok((Entry::Stored(self.create_member(new, db).await?), true))
+    }
+
+    /// The first stored member `condition` matches, or a new one created from `new` and
+    /// `condition`'s equalities, which joins the rows in memory when they are loaded (Rails
+    /// `comments.where(..).first_or_create`). `true` when it was created. The lookup is a query,
+    /// also when the rows are loaded; a new one that cannot be saved is the error, and does not join.
+    pub async fn find_or_create_by<E, N, C, I>(
+        &mut self,
+        condition: C,
+        new: N,
+        db: &E,
+    ) -> Result<(R::Target, bool)>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        N: PartialRow<R::Target>,
+        C: crate::expr::IntoCond<R::Target, I>,
+        R::Target: Clone,
+    {
+        let matching = self.stored().filter(condition);
+        if let Some(found) = matching.clone().__in_first(db).await? {
+            return Ok((found, false));
+        }
+        let started = matching.build(new);
+        Ok((self.create_member(started, db).await?, true))
+    }
+
+    /// Insert a record made from `new`; it joins the rows in memory.
+    #[allow(clippy::expect_used, reason = "the line above built one")]
+    async fn create_member<E, N>(&mut self, new: N, db: &E) -> Result<R::Target>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        N: PartialRow<R::Target>,
+        R::Target: Clone,
+    {
+        self.build(new);
+        let shape = self.built.pop().expect("just built"); // reason: the line above built one
+        let row = self.save_shape(shape, db).await?;
+        self.append(row.clone());
+        Ok(row)
+    }
+
+    /// Insert `shape` and, over a join table, link it to the owner.
+    async fn save_shape<E: Executor>(&self, shape: Built<R::Target>, db: &E) -> Result<R::Target>
+    where
+        E: Suits<<R::Target as Model>::Write>,
+    {
+        self.moves.note(1);
+        let row = shape.__in_create(db).await?;
+        if R::hops().len() > 1 {
+            let hops = through_hops::<R>(db.dialect())?;
+            habtm_link(&hops, &self.key.to_bind(), vec![row.key().to_bind()], db).await?;
+        }
+        Ok(row)
+    }
+
     /// Save the new records of the target (what saving the owner does with Rails' built children):
     /// each is inserted, validated, with its callbacks, and joins the rows in memory when they are loaded.
     pub async fn save_built<E>(&mut self, db: &E) -> Result<usize>
@@ -5016,17 +5209,8 @@ where
     {
         let built = std::mem::take(&mut self.built);
         let count = built.len();
-        let hops = if R::hops().len() == 1 {
-            None
-        } else {
-            Some(through_hops::<R>(db.dialect())?)
-        };
         for shape in built {
-            self.moves.note(1);
-            let row = shape.__in_create(db).await?;
-            if let Some(hops) = &hops {
-                habtm_link(hops, &self.key.to_bind(), vec![row.key().to_bind()], db).await?;
-            }
+            let row = self.save_shape(shape, db).await?;
             self.append(row);
         }
         Ok(count)
