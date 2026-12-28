@@ -103,6 +103,7 @@ const RECORD_METHODS: &[&str] = &[
     "destroy_saved",
     "destroy_with",
     "encrypt",
+    "encrypted_attribute",
     "eq",
     "errors",
     "force_destroy",
