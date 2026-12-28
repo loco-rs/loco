@@ -12,6 +12,7 @@ error[E0277]: the trait bound `AttributeInput: std::convert::From<Object>` is no
             std::convert::From<Vec<u8>>
             std::convert::From<bool>
             std::convert::From<chrono::naive::date::NaiveDate>
+            std::convert::From<chrono::naive::time::NaiveTime>
             std::convert::From<chrono::time_delta::TimeDelta>
             std::convert::From<f64>
             std::convert::From<i128>
@@ -19,6 +20,7 @@ error[E0277]: the trait bound `AttributeInput: std::convert::From<Object>` is no
             std::convert::From<i64>
             std::convert::From<loco_orm::Decimal>
             std::convert::From<loco_orm::NaiveDateTime>
+            std::convert::From<loco_orm::Uuid>
             std::convert::From<serde_json::value::Value>
             std::convert::From<std::string::String>
   = note: required for `Object` to implement `Into<AttributeInput>`

@@ -12,7 +12,7 @@ error[E0277]: column `loco_orm::col::Col<Client, client::__names::firm_id, 0, 2>
              `i16` implements `loco_orm::expr::Operand<X, i16>`
              `i32` implements `loco_orm::expr::Operand<X, i32>`
              `i64` implements `loco_orm::expr::Operand<X, i64>`
-   = note: required for `loco_orm::col::Col<Client, client::__names::firm_id, 0, 2>` to implement `loco_orm::write::ChangeKey<Client, {integer}, (loco_orm::expr::Plain, (Client, _), loco_orm::scope::Both<loco_orm::scope::Same, _>)>`
+   = note: required for `loco_orm::col::Col<Client, client::__names::firm_id, 0, 2>` to implement `loco_orm::write::ChangeKey<Client, {integer}, (loco_orm::expr::Plain, (Client, _), loco_orm::scope::Both<loco_orm::scope::Same, _>), OneRow>`
 note: required by a bound in `_::<impl ClientChangeset<T>>::set`
   --> tests/ui/associations__belongs_to_associations__test_type_mismatch.rs:13:1
    |
@@ -45,7 +45,7 @@ help: the following other types implement trait `loco_orm::expr::Operand<X, T>`
    | |             $($($w)*)?
    | |             X: IntoExpr<Type = Self>,
    | |_____________________________________^ `loco_orm::Id<M, K>`
-   = note: required for `loco_orm::col::Col<Client, client::__names::firm_id, 0, 2>` to implement `loco_orm::write::ChangeKey<Client, loco_orm::Id<Project>, (loco_orm::expr::Plain, (Client, _), loco_orm::scope::Both<loco_orm::scope::Same, _>)>`
+   = note: required for `loco_orm::col::Col<Client, client::__names::firm_id, 0, 2>` to implement `loco_orm::write::ChangeKey<Client, loco_orm::Id<Project>, (loco_orm::expr::Plain, (Client, _), loco_orm::scope::Both<loco_orm::scope::Same, _>), OneRow>`
 note: required by a bound in `_::<impl ClientChangeset<T>>::set`
   --> tests/ui/associations__belongs_to_associations__test_type_mismatch.rs:13:1
    |

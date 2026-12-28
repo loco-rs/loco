@@ -23,7 +23,7 @@ help: the following other types implement trait `loco_orm::expr::Operand<X, T>`
    | |             $($($w)*)?
    | |             X: IntoExpr<Type = Self>,
    | |_____________________________________^ `loco_orm::Id<M, K>`
-   = note: required for `loco_orm::col::Col<admin::RegionalUser, regional_user::__names::region_id, 0, 1>` to implement `loco_orm::write::ChangeKey<admin::RegionalUser, loco_orm::Id<Region>, (loco_orm::expr::Plain, (admin::RegionalUser, _), loco_orm::scope::Both<loco_orm::scope::Same, _>)>`
+   = note: required for `loco_orm::col::Col<admin::RegionalUser, regional_user::__names::region_id, 0, 1>` to implement `loco_orm::write::ChangeKey<admin::RegionalUser, loco_orm::Id<Region>, (loco_orm::expr::Plain, (admin::RegionalUser, _), loco_orm::scope::Both<loco_orm::scope::Same, _>), OneRow>`
 note: required by a bound in `admin::_::<impl RegionalUserChangeset<T>>::set`
   --> tests/ui/associations__belongs_to_associations__test_raises_type_mismatch_with_namespaced_class.rs:15:5
    |
