@@ -376,12 +376,6 @@ async fn arel__nodes__not__test_not_makes_a_not_node() {
     let sql = written(&cx, async { q.all().on(cx.db()).await }).await;
     let inner = condition(&sql).strip_prefix("NOT ").expect("a negation");
     check_node_sql("L14", &text(inner));
-
-    let opposite = !User::id.eq(Id::new(10));
-    assert!(is_node(&opposite.to_dot(), "NotEqual"));
-    let q = User::filter(opposite).select(User::id);
-    let sql = written(&cx, async { q.all().on(cx.db()).await }).await;
-    assert_eq!(condition(&sql), r#""users"."id" <> 10"#);
 }
 
 /// `InfixOperation.new(:+, 1, 2).as("zomg")`: an `As` over the operation (`1 + 2`).

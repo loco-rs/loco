@@ -30,6 +30,22 @@ fn two_operators_in_front_are_no_comment() {
     assert_eq!(text.unwrap(), "SELECT - (- (1))");
 }
 
+/// `!` on a comparison with a value takes the opposite operator; on one with a raw SQL expression it is a `Not`.
+#[test]
+fn a_negated_comparison_takes_the_opposite_operator() {
+    let opposite = !Shop::rank.eq(10);
+    let dot = opposite.to_dot();
+    assert!(dot.contains("Arel::Nodes::NotEqual\""), "{dot}");
+    let sql = Shop::filter(opposite)
+        .to_sql_inline(Dialect::Sqlite)
+        .unwrap();
+    assert!(sql.ends_with(r#"WHERE "shops"."rank" <> 10"#), "{sql}");
+
+    let kept = !Shop::rank.eq(raw_expr("10"));
+    let dot = kept.to_dot();
+    assert!(dot.contains("Arel::Nodes::Not\""), "{dot}");
+}
+
 /// Rails' `Arel::Visitors::Dot` names the condition of a join, each group and an aliased table.
 #[test]
 fn the_graph_shows_the_join_condition_the_groups_and_the_alias() {
