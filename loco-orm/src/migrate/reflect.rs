@@ -1625,10 +1625,10 @@ impl SchemaReader<'_> {
             .collect()
     }
 
-    /// Rails `pk_and_sequence_for(table)` (PostgreSQL): the primary key's column and the
-    /// sequence its default draws from, found through the column default (`nextval(..)`), so an
-    /// unowned sequence is found as well as a `serial`'s. A key whose default is `gen_random_uuid()` or an
-    /// `uuid_generate_..()` has a column and no sequence. `None` when the table has neither key.
+    /// Rails `pk_and_sequence_for(table)` (PostgreSQL): the primary key's column and its sequence: the one
+    /// the column owns (a `serial`, a `GENERATED .. AS IDENTITY`), else the one its default draws from
+    /// (`nextval(..)`). A key whose default is `gen_random_uuid()` or an `uuid_generate_..()` has a column
+    /// and no sequence. `None` when the table has neither key.
     /// `table` may be schema-qualified (`schema.table`).
     #[boxed]
     pub async fn pk_and_sequence_for(&self, table: &str) -> Result<Option<PkSequence>> {
@@ -1642,16 +1642,20 @@ impl SchemaReader<'_> {
         let sql = "SELECT a.attname::text, sn.nspname::text, sc.relname::text \
              FROM pg_index i \
              JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] \
-             JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
+             LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
              LEFT JOIN (pg_depend dep \
-                  JOIN pg_class sc ON sc.oid = dep.refobjid AND sc.relkind = 'S' \
+                  JOIN pg_class sc ON sc.relkind = 'S' AND sc.oid = CASE dep.classid \
+                       WHEN 'pg_class'::regclass THEN dep.objid ELSE dep.refobjid END \
                   JOIN pg_namespace sn ON sn.oid = sc.relnamespace) \
-                  ON dep.classid = 'pg_attrdef'::regclass AND dep.objid = d.oid \
-                  AND dep.refclassid = 'pg_class'::regclass \
-                  AND pg_get_expr(d.adbin, d.adrelid) LIKE '%nextval(%' \
+                  ON (dep.classid = 'pg_class'::regclass AND dep.refclassid = 'pg_class'::regclass \
+                       AND dep.refobjid = a.attrelid AND dep.refobjsubid = a.attnum) \
+                  OR (dep.classid = 'pg_attrdef'::regclass AND dep.objid = d.oid \
+                       AND dep.refclassid = 'pg_class'::regclass \
+                       AND pg_get_expr(d.adbin, d.adrelid) LIKE '%nextval(%') \
              WHERE i.indrelid = to_regclass($1::text) AND i.indisprimary \
                   AND (sc.oid IS NOT NULL \
-                  OR pg_get_expr(d.adbin, d.adrelid) ~* 'uuid_generate|gen_random_uuid')";
+                  OR pg_get_expr(d.adbin, d.adrelid) ~* 'uuid_generate|gen_random_uuid') \
+             ORDER BY sc.oid IS NULL, dep.classid = 'pg_class'::regclass DESC LIMIT 1";
         Ok(
             crate::raw::query::<(String, Option<String>, Option<String>)>(sql)
                 .bind(crate::render::ddl::quote_table(table))

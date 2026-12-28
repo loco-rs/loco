@@ -105,25 +105,16 @@ impl RawExecute {
         if self.portable {
             self.sql = portable_sql(&self.sql, db.dialect());
         }
-        let defines_type = db.dialect() == crate::error::Dialect::Postgres && {
-            let head = self.sql.trim_start().to_ascii_uppercase();
-            head.starts_with("CREATE TYPE") || head.starts_with("DROP TYPE")
-        };
-        let ran = db
-            .__execute(Statement {
-                label: raw_label(self.name),
-                ..Statement::raw(self.sql, self.binds)
-            })
-            .await?;
-        if defines_type {
-            reload_type_map(db).await?;
-        }
-        Ok(ran)
+        db.__execute(Statement {
+            label: raw_label(self.name),
+            ..Statement::raw(self.sql, self.binds)
+        })
+        .await
     }
 }
 
-/// Rails' `reload_type_map`: PostgreSQL's types are read again, after a type was created or dropped and once for each
-/// result type the adapter does not recognize.
+/// Rails' `reload_type_map`: PostgreSQL's types are read again, once for each result type the adapter does not
+/// recognize.
 async fn reload_type_map<E: Executor>(db: &E) -> Result<()> {
     db.__fetch(Statement::raw(
         "SELECT t.oid, t.typname, t.typelem, t.typdelim, t.typtype FROM pg_type AS t",
