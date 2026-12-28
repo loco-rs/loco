@@ -652,7 +652,7 @@ impl Generator<'_> {
                 let ty = &target.ty;
                 let held = target.primary_key.as_ref().map_or_else(
                     || quote!(#p::Keyed::key(__record)),
-                    |column| quote!(::core::clone::Clone::clone(&__record.#column)),
+                    |column| quote!(::std::string::ToString::to_string(&__record.#column)),
                 );
                 quote! {
                     impl ::core::convert::From<&#ty> for #key_enum {

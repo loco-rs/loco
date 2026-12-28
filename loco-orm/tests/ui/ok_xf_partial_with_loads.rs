@@ -16,8 +16,7 @@ pub struct Book {
 }
 
 // Rails `includes(:author).select(:title)` preloads the author, or raises `MissingAttributeError` when
-// the foreign key is not selected. A `Partial` holds no associations, so the combination does not
-// compile: select a typed tuple, or preload from whole records.
+// the foreign key is not selected. A `Partial` holds no associations: the author is not loaded.
 #[allow(dead_code)]
 fn case() {
     let _ = Book::query().includes(Book::author).select_partial((Book::title, Book::author_id));
