@@ -36,8 +36,12 @@ async fn fixture_set__file__test_open_with_block() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // The block runs once and `called` is true (L20): there is no block form to call.
     check("L18", &accounts().labels::<Account>().len());
+    oracle::unchecked(
+        "L20",
+        &["assert"],
+        "a fixture file is read into a value: there is no form that takes a block to call",
+    );
 }
 
 #[tokio::test]
@@ -200,8 +204,8 @@ async fn fixture_set__file__test_independent_render_contexts() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // The first file defines `leaked_method` in its own render context; each `Fixtures` (each file) renders with a context of its own, so the
-    // second file, rendered with a context that does not define the name, cannot see it.
+    // The first file defines `leaked_method` in its own render context. What a file can name is the hook of its `Fixtures`: the second
+    // has none, and what the first was rendered with is not seen there.
     let defines = |expr: &str| match expr {
         "leaked_method" => Ok("leak".to_owned()),
         other => Err(loco_orm::Error::Configuration(format!(
@@ -211,13 +215,7 @@ async fn fixture_set__file__test_independent_render_contexts() {
     let first = Fixtures::new()
         .with_template(defines)
         .table::<Account>("one:\n  name: <%= leaked_method %>\n");
-    let second = Fixtures::new()
-        .with_template(|expr| {
-            Err(loco_orm::Error::Configuration(format!(
-                "undefined local variable or method `{expr}'"
-            )))
-        })
-        .table::<Account>("one:\n  name: <%= leaked_method %>\n");
     first.unwrap();
+    let second = Fixtures::new().table::<Account>("one:\n  name: <%= leaked_method %>\n");
     check_err("L130", &second.map(|_| ()));
 }

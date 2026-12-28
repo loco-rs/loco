@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use loco_orm::fixtures::{identify, Fixtures};
 use loco_orm_conformance::ar::assoc::xo::{
     Breed, Computer, ComputersDeveloper, Developer, LiveParrot, Matey, Pirate, Ship, Treasure,
-    TreasureLooter, TreasureRow,
+    TreasureLooterRecord, TreasureRow,
 };
 use loco_orm_conformance::oracle::{self, check_held, check_holds, Instants};
 use loco_orm_conformance::prelude::*;
@@ -345,16 +345,21 @@ async fn fixtures__test_supports_label_interpolation_for_integer_label() {
 #[tokio::test]
 async fn fixtures__test_supports_polymorphic_belongs_to() {
     setup!(tx, fx);
-    let sapphire: Treasure = fx.get("sapphire").on(&tx).await.unwrap();
-    let TreasureLooter::Pirate(id) = sapphire.looter else {
+    // `treasures(:sapphire).looter`: the association, whose class the stored type names.
+    let looted = |label: &str| {
+        let id = Id::new(loco_orm::fixtures::identify(label));
+        Treasure::query().includes(Treasure::looter).find(id)
+    };
+    let sapphire = looted("sapphire").on(&tx).await.unwrap();
+    let TreasureLooterRecord::Pirate(pirate) = sapphire.looter() else {
         panic!("the looter is a pirate")
     };
-    check("L1464", &Pirate::find(id).on(&tx).await.unwrap());
-    let ruby: Treasure = fx.get("ruby").on(&tx).await.unwrap();
-    let TreasureLooter::LiveParrot(id) = ruby.looter else {
+    check("L1464", pirate);
+    let ruby = looted("ruby").on(&tx).await.unwrap();
+    let TreasureLooterRecord::LiveParrot(parrot) = ruby.looter() else {
         panic!("the looter is a parrot")
     };
-    check("L1465", &LiveParrot::find(id).on(&tx).await.unwrap());
+    check("L1465", parrot);
 }
 
 #[tokio::test]

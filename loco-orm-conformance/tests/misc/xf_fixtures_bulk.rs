@@ -98,11 +98,14 @@ async fn fixtures__test_bulk_insert_with_a_multi_statement_query_in_a_nested_tra
         ("long_state".into(), serde_json::json!(["a"])),
     ];
     let set = [("traffic_lights", vec![us])];
-    // `open_transactions` is 1 before (L141) and after (L143): the set is a savepoint of the open transaction, as in
-    // Rails, and what it opens it closes (`SAVEPOINT`, `RELEASE`).
+    // `open_transactions` is 1 before (L141) and after (L143). Rails' trace records neither line, as both stand inside the
+    // `assert_difference`, so they are part of L138: the transaction is open on both sides, and the set, a savepoint of it
+    // as in Rails, ends what it begins (`SAVEPOINT`, `RELEASE`).
+    let open = || tx.state() == loco_orm::TransactionState::Open;
+    let open_before = open();
     let (loaded, _, control) = capture_counted(insert_fixtures_set(&tx, &set, &[])).await;
     loaded.unwrap();
+    let held = open_before && open() && control == 2;
     let after = TrafficLight::query().count().on(&tx).await.unwrap();
-    // The row counts only when that holds.
-    check("L138", &if control == 2 { after - before } else { -1 });
+    check("L138", &if held { after - before } else { -1 });
 }

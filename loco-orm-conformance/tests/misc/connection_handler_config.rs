@@ -229,17 +229,23 @@ async fn connection_adapters__connection_handler__test_establish_connection_with
     if rails_skipped() {
         return;
     }
-    let cx = Cx::new(&[]).await;
-    let configs = DatabaseConfigs::new().named("primary", "primary", db("test/db/primary.sqlite3"));
-    configs
-        .find_db_config("primary", "default_env")
-        .expect("the configuration named primary");
+    let _cx = Cx::new(&[]).await;
+    let root = std::env::temp_dir().join(format!("loco_orm_primary_{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let file = root.join("primary.sqlite3?mode=rwc").display().to_string();
+    let configs = DatabaseConfigs::new().named("primary", "primary", db(&file));
     // The name "primary" is an owner like any other: its connection is retrieved and its pool removed.
     let primary = Base("primary");
-    let handler = Registry::new().connect(primary, ShardKey::DEFAULT, cx.db().clone());
-    let retrieved = match handler.route(primary, &Scope::new()) {
-        Ok(routed) => routed.db().acquire().await.is_ok(),
-        Err(_) => false,
+    let handler = establish(
+        Registry::new(),
+        &configs,
+        ("primary", "default_env"),
+        primary,
+    )
+    .await;
+    let retrieved = match handler.retrieve_connection_pool(primary, ShardKey::DEFAULT) {
+        Some(pool) => pool.acquire().await.is_ok(),
+        None => false,
     };
     let handler = handler.remove_connection_pool(primary, ShardKey::DEFAULT);
     check("L128", &(retrieved && pool(&handler, "primary").is_none()));
@@ -397,13 +403,20 @@ async fn connection_adapters__connection_handler__test_clean_up_connection_handl
         std::fs::create_dir_all(&dir).unwrap();
         format!("sqlite://{}/x.db?mode=rwc", dir.display())
     };
-    // 25 pools of 5 connections each, every one closed in turn: the server never sees "too many clients".
-    let mut rounds = 0;
+    // 25 pools of 5 connections each, registered for the reading role; before the next one the handler lets go of what
+    // this one opened, so that the server never sees "too many clients". The pools themselves stay (`leaked_pools`).
+    let (mut rounds, mut leaked) = (0, Vec::new());
     for _ in 0..25 {
-        let pool =
-            loco_orm::Db::connect_with(loco_orm::ConnectOptions::new(&url).max_connections(5))
-                .await
-                .unwrap();
+        let options = ConnectOptions::new(&url).max_connections(5);
+        let handler = Registry::new().connect_named(
+            ACTIVE_RECORD_BASE,
+            ShardKey::DEFAULT,
+            "reading",
+            Db::connect_with(options).await.unwrap(),
+        );
+        let reading = Scope::new().role(Role::Named("reading"));
+        let pool = handler.route(ACTIVE_RECORD_BASE, &reading).unwrap();
+        let pool = pool.db().clone();
         let mut held = Vec::new();
         for _ in 0..5 {
             held.push(pool.acquire().await.unwrap());
@@ -416,8 +429,8 @@ async fn connection_adapters__connection_handler__test_clean_up_connection_handl
                 .unwrap();
         }
         drop(held);
-        pool.close().await;
-        rounds += 1;
+        leaked.push(pool);
+        rounds += usize::from(handler.disconnect_all().await == 5);
     }
     check("L345", &rounds);
 }

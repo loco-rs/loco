@@ -82,10 +82,11 @@ fn payload_name<M: Model>(seen: &Seen) -> String {
 }
 
 /// The `(level, message)` lines a test logger collected.
-type Lines = Arc<Mutex<Vec<(tracing::Level, String)>>>;
+pub type Lines = Arc<Mutex<Vec<(tracing::Level, String)>>>;
 
-/// `ActiveRecord::Base.logger` at `level`: what the `loco_orm::sql` target wrote.
+/// `ActiveRecord::Base.logger` at `level`: what `target` wrote (`loco_orm::sql` for the statements).
 struct Logger {
+    target: &'static str,
     level: tracing::Level,
     lines: Lines,
 }
@@ -116,7 +117,7 @@ impl tracing::Subscriber for Logger {
     fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
     fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
     fn event(&self, event: &tracing::Event<'_>) {
-        if event.metadata().target() != loco_orm::exec::SQL_LOG_TARGET {
+        if event.metadata().target() != self.target {
             return;
         }
         let mut message = Message(String::new());
@@ -133,12 +134,22 @@ impl tracing::Subscriber for Logger {
 /// `@logger = ActiveSupport::Logger.new; logger.level = level`, with the SQL log on `db`.
 /// The guard keeps the logger installed for this test's thread; `logged(:debug)` is `debugs`.
 fn install_logger(db: &Db, level: tracing::Level) -> (tracing::subscriber::DefaultGuard, Lines) {
+    let installed = logged_to(loco_orm::exec::SQL_LOG_TARGET, level);
+    db.log_statements();
+    installed
+}
+
+/// A logger at `level` for this test's thread, and what `target` writes to it while the guard is held.
+pub fn logged_to(
+    target: &'static str,
+    level: tracing::Level,
+) -> (tracing::subscriber::DefaultGuard, Lines) {
     let lines: Lines = Arc::default();
     let guard = tracing::subscriber::set_default(Logger {
+        target,
         level,
         lines: Arc::clone(&lines),
     });
-    db.log_statements();
     (guard, lines)
 }
 
@@ -871,7 +882,8 @@ async fn structured_event_subscriber__test_binary_data_hash() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let log = subscribe(cx.db());
-    // `{ a: 1 }` is stored as the text `{:a=>1}`: seven bytes.
+    // Rails is given the Hash `{ a: 1 }` and stores its `to_s`, `{:a=>1}`. A binary field takes bytes, so the test gives it that
+    // text's: that a Hash is made into text is not checked, that seven bytes are reported by their number is.
     Binary::new()
         .set(Binary::data, b"{:a=>1}".to_vec())
         .create()

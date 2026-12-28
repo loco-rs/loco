@@ -69,24 +69,21 @@ async fn pooled_connections__test_pooled_connection_remove() {
 async fn connection_adapters__standalone_connection__test_async_fallback() {
     let cx = Cx::isolated(&["posts"]).await;
     // A standalone connection has no pool to run a query in the background on: `select_all(.., async: true)` is
-    // `FutureResult::Complete`, the rows already there.
+    // `FutureResult::Complete`, the rows already there. Every connection here comes from a pool, so this is one taken
+    // out of it: a statement on it runs there and then as well.
     let conn = cx.db().acquire().await.unwrap();
-    let mut loading = Post::query()
-        .select(Post::id)
-        .order(Post::id.asc())
-        .limit(1)
+    let mut loading = loco_orm::raw::query::<(i64,)>("SELECT 1")
         .load_async()
         .on(&conn)
         .await
         .unwrap();
     check_held("L29", &["assert_instance_of"], !loading.is_background());
-    // `SELECT 1` there; here the first post's id.
     let rows: Vec<_> = loading
         .get()
         .await
         .unwrap()
         .iter()
-        .map(|id| vec![*id])
+        .map(|(one,)| vec![*one])
         .collect();
     check("L30", &rows);
 }

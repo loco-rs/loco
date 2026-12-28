@@ -441,7 +441,7 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
     if rails_skipped() {
         return;
     }
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let configs = DatabaseConfigs::new()
         .named("default_env", "primary", db("test/db/primary.sqlite3"))
         .named(
@@ -449,7 +449,10 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
             "primary_shard_one",
             db("test/db/primary_shard_one.sqlite3"),
         );
-    let (default, shard_one) = (with_replica(&cx).await, with_replica(&cx).await);
+    let config = |name| configs.find_db_config(name, "default_env").unwrap();
+    let (default, shard_one) = (config("primary"), config("primary_shard_one"));
+    let default = two_databases("shards", &default, &default).await;
+    let shard_one = two_databases("shards", &shard_one, &shard_one).await;
     let reg = Registry::new()
         .connect(BASE, ShardKey::DEFAULT, default)
         .with_config(
@@ -476,9 +479,8 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
         &["assert_equal"],
         same_pool(&base_pool, &default_pool).is_some(),
     );
-    let cfg = default_pool.db_config(&reg).unwrap();
-    check("L50", &cfg.database);
-    check("L51", &cfg.name);
+    check("L50", &open_file(&default_pool).await);
+    check("L51", &default_pool.db_config(&reg).unwrap().name);
     let one = route(ShardKey("shard_one"));
     check_held(
         "L53",
@@ -486,9 +488,8 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
         reg.retrieve_connection_pool(BASE, ShardKey("shard_one"))
             .is_some(),
     );
-    let cfg = one.db_config(&reg).unwrap();
-    check("L54", &cfg.database);
-    check("L55", &cfg.name);
+    check("L54", &open_file(&one).await);
+    check("L55", &one.db_config(&reg).unwrap().name);
 }
 
 #[tokio::test]
@@ -497,7 +498,7 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
     if rails_skipped() {
         return;
     }
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let configs = DatabaseConfigs::new()
         .named("default_env", "primary", db("test/db/primary.sqlite3"))
         .named_hidden(
@@ -528,8 +529,10 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
             "primary_shard_one_replica",
         ),
     ] {
+        let config = |name| configs.find_db_config(name, "default_env").unwrap();
+        let db = two_databases("replicas", &config(writing), &config(reading)).await;
         reg = reg
-            .connect(BASE, shard, with_replica(&cx).await)
+            .connect(BASE, shard, db)
             .with_config(BASE, shard, Role::Writing, named(&configs, writing))
             .with_config(BASE, shard, Role::Reading, named(&configs, reading));
     }
@@ -538,10 +541,9 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
             .unwrap()
     };
     let base = |role| reg.route(BASE, &Scope::new().role(role)).unwrap();
-    let report = |keys: [&str; 3], r: &loco_orm::Routed, reg: &Registry| {
-        let cfg = r.db_config(reg).unwrap();
-        check(keys[1], &cfg.database);
-        check(keys[2], &cfg.name);
+    let report = async |[database, name]: [&str; 2], r: loco_orm::Routed| {
+        check(database, &open_file(&r).await);
+        check(name, &r.db_config(&reg).unwrap().name);
     };
     check_held(
         "L83",
@@ -552,11 +554,7 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
         )
         .is_some(),
     );
-    report(
-        ["", "L84", "L85"],
-        &route(Role::Writing, ShardKey::DEFAULT),
-        &reg,
-    );
+    report(["L84", "L85"], route(Role::Writing, ShardKey::DEFAULT)).await;
     check_held(
         "L89",
         &["assert_equal"],
@@ -566,11 +564,7 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
         )
         .is_some(),
     );
-    report(
-        ["", "L90", "L91"],
-        &route(Role::Reading, ShardKey::DEFAULT),
-        &reg,
-    );
+    report(["L90", "L91"], route(Role::Reading, ShardKey::DEFAULT)).await;
     check_held(
         "L93",
         &["refute_nil"],
@@ -582,11 +576,8 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
         )
         .is_ok(),
     );
-    report(
-        ["", "L94", "L95"],
-        &route(Role::Writing, ShardKey("shard_one")),
-        &reg,
-    );
+    let one = ShardKey("shard_one");
+    report(["L94", "L95"], route(Role::Writing, one)).await;
     check_held(
         "L97",
         &["refute_nil"],
@@ -598,11 +589,7 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
         )
         .is_ok(),
     );
-    report(
-        ["", "L98", "L99"],
-        &route(Role::Reading, ShardKey("shard_one")),
-        &reg,
-    );
+    report(["L98", "L99"], route(Role::Reading, one)).await;
 }
 
 #[tokio::test]

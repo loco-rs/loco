@@ -13,15 +13,36 @@ async fn fixtures__test_logger_level_invariant() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let root: PathBuf = oracle::root().join("tests/fixture_files");
-    // The level a logger with no output starts at (Rails' `Logger.new(nil).level` is DEBUG, 0): the filter in force now.
-    let level = tracing::level_filters::LevelFilter::current();
     let fx = Fixtures::new()
         .table_named::<Topic>(root, "topics")
         .unwrap();
+    // The logger of the statements, at the level Rails' suite has its own (DEBUG, 0). Another level is read back first,
+    // to see that the number is the logger's.
+    let (guard, _) =
+        super::instrumentation::logged_to(loco_orm::exec::SQL_LOG_TARGET, tracing::Level::WARN);
+    let warn = logger_level() == 2;
+    drop(guard);
+    let (_guard, _) =
+        super::instrumentation::logged_to(loco_orm::exec::SQL_LOG_TARGET, tracing::Level::DEBUG);
     fx.load().on(&tx).await.unwrap();
-    let after = tracing::level_filters::LevelFilter::current();
-    // `assert_equal level, logger.level`: the level read back is the one set before; Rails' trace has both at 0.
-    check("L500", &i64::from(after != level));
+    check("L500", &warn.then(logger_level));
+}
+
+/// `ActiveRecord::Base.logger.level`: the lowest level the logger in force takes of the statements, by Ruby's number.
+fn logger_level() -> i64 {
+    use loco_orm::exec::SQL_LOG_TARGET;
+    use tracing::{enabled, Level};
+    if enabled!(target: SQL_LOG_TARGET, Level::TRACE) {
+        -1
+    } else if enabled!(target: SQL_LOG_TARGET, Level::DEBUG) {
+        0
+    } else if enabled!(target: SQL_LOG_TARGET, Level::INFO) {
+        1
+    } else if enabled!(target: SQL_LOG_TARGET, Level::WARN) {
+        2
+    } else {
+        3
+    }
 }
 
 /// `ENV["DATABASE_URL"] = "sqlite3::memory:"` with no configurations: the URL alone is the configuration (a value here),
@@ -240,28 +261,30 @@ async fn fixtures__test_no_rollback_in_teardown_unless_transaction_active() {
     let cx = Cx::new(&[]).await;
     let open = || async { i64::from(cx.db().acquire().await.unwrap().transaction_open()) };
     check("L1245", &open().await);
-    // `load_fixtures` raises ("argh"): setting the fixtures up fails, here as a template that cannot render.
-    let setup = Fixtures::new()
-        .with_template(|_| Err(loco_orm::Error::Configuration("argh".to_owned())))
-        .table::<Topic>("one:\n  title: <%= argh %>\n")
-        .map(|_| ());
+    // `load_fixtures` raises ("argh"): the setup fails on its connection, after a set was written.
+    let one = Fixtures::new()
+        .table::<Topic>("one:\n  id: 990001\n  title: a\n")
+        .unwrap();
+    let setup = cx
+        .db()
+        .transaction(async |tx| {
+            one.load().on(tx).await?;
+            Err::<(), _>(loco_orm::Error::Configuration("argh".to_owned()))
+        })
+        .await;
     loco_orm_conformance::oracle::check_err("L1246", &setup);
     check("L1247", &open().await);
-    // The teardown has nothing to roll back: a set that fails on the database (one key twice) has rolled back its own
-    // transaction, and the connection still answers.
-    let twice = Fixtures::new()
-        .table::<Topic>("one:\n  id: 990001\n  title: a\ntwo:\n  id: 990001\n  title: b\n")
-        .unwrap()
-        .load_atomic()
-        .on(cx.db())
-        .await;
+    // `teardown_fixtures`: the setup has already taken back its own transaction, with the row, and the clean-up, which
+    // removes the set, has nothing to roll back and raises nothing.
     let left = Topic::filter(Topic::id.eq(Id::new(990_001)))
         .count()
         .on(cx.db())
+        .await
+        .unwrap();
+    let torn_down = Topic::filter(Topic::id.eq(Id::new(990_001)))
+        .delete_all()
+        .on(cx.db())
         .await;
-    check_holds(
-        "L1248",
-        twice.is_err() && open().await == 0 && left.is_ok_and(|n| n == 0),
-    );
+    check_holds("L1248", left == 0 && torn_down.is_ok_and(|n| n == 0));
     check("L1249", &open().await);
 }

@@ -147,7 +147,15 @@ async fn base__test_find_by_slug_with_range() {
     )
     .await;
     check_relation_sql("L598", &sql);
-    rows.unwrap();
+    // `assert_equal` of two relations compares their rows: those of the slugs are those of 1 to 2.
+    let numbers = Topic::filter(Topic::id.between(Id::new(1), Id::new(2)));
+    let numbers = numbers.all().on(&tx).await.unwrap();
+    let rows = rows.unwrap();
+    check_held(
+        "L598#0",
+        &["assert_equal"],
+        rows.len() == 2 && rows == numbers,
+    );
 }
 
 // A row that was `na(R13)` (unit XN, D3303): `ensuring_owner_was` is a valid option with

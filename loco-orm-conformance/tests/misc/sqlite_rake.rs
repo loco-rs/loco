@@ -3,7 +3,7 @@
 //! plus a newline); `structure_dump/load` is `structure::dump/load`. Rails stubs `File.exist?`,
 //! `FileUtils.rm` and `Kernel.system`; here the files are real, in a scratch directory, and the
 //! assertion on a stubbed call is "the effect the call stood for happened".
-use loco_orm::migrate::{DatabaseTasks, DbConfig};
+use loco_orm::migrate::{DatabaseTasks, DbConfig, TaskMessage};
 use loco_orm::structure::{self, IgnoreTable, StructureDump};
 use loco_orm::{raw, Db};
 use loco_orm_conformance::prelude::*;
@@ -31,8 +31,18 @@ async fn adapters__sqlite3__sqlite_rake__test_db_checks_database_exists() {
     DatabaseTasks::create_reported(&config("db_create.sqlite3", &root))
         .await
         .unwrap();
-    // `File.exist?(database)` was asked, found nothing, and the database was made.
-    check("L25", &(missing && file.exists()));
+    let made = missing && file.exists();
+    // `File.exist?(database)` is asked: what the task does depends on the answer. A file that is there is reported and
+    // left as it is.
+    std::fs::write(&file, b"keep").unwrap();
+    let again = DatabaseTasks::create_reported(&config("db_create.sqlite3", &root))
+        .await
+        .unwrap();
+    let found = matches!(again, TaskMessage::AlreadyExists(_));
+    check(
+        "L25",
+        &(made && found && std::fs::read(&file).unwrap() == b"keep"),
+    );
 }
 
 #[tokio::test]
@@ -75,10 +85,11 @@ async fn adapters__sqlite3__sqlite_rake__test_db_create_with_file_does_nothing()
     DatabaseTasks::create_reported(&config("db_create.sqlite3", &root))
         .await
         .unwrap();
-    // `assert_not_called(establish_connection)`: the file was not opened or rewritten, so the
-    // count of connections made is nil; a connection would have changed what was there.
-    let connections = i64::from(std::fs::read(&file).unwrap() != b"keep");
-    check("L49", &connections);
+    // `assert_not_called(establish_connection)`. Nothing reports the connections a task makes, so they are not counted.
+    // What is checked is that the task did nothing to the file, which is no database, and raised nothing: a task that
+    // set the database up would have failed on it or changed it.
+    let touched = i64::from(std::fs::read(&file).unwrap() != b"keep");
+    check("L49", &touched);
 }
 
 #[tokio::test]

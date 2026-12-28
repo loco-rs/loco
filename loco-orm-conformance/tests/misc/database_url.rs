@@ -27,13 +27,13 @@ async fn connection_adapters__merge_and_resolve_default_url_config__test_resolve
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // A URL asked for by name is the whole answer: neither `DATABASE_URL` nor an entry is laid under it.
-    let config = DatabaseConfigs::new()
-        .env("production", abstract_database("also_not_foo"))
-        .env_url("default_env", "postgres://localhost/foo")
-        .unwrap();
+    // A URL in place of a name is the whole answer: neither `DATABASE_URL` nor an entry is laid under it.
+    let config = DatabaseConfigs::new().env("production", abstract_database("also_not_foo"));
     let env = Env::url("abstract://not-localhost/not_foo");
-    check("L124", &env.resolve_db_config("default_env", &config));
+    check(
+        "L124",
+        &env.resolve_db_config("postgres://localhost/foo", &config),
+    );
 }
 
 #[tokio::test]
@@ -102,8 +102,9 @@ async fn connection_adapters__merge_and_resolve_default_url_config__test_url_wit
         host: Some("localhost".into()),
         ..abstract_database("not_foo")
     };
-    let url = DatabaseUrl::parse_any("ibm-db://localhost/foo", &Adapters::new()).unwrap();
-    check("L176", &rails_hash(&url.over(entry)));
+    let config = DatabaseConfigs::new().env("default_env", entry);
+    let env = Env::url("ibm-db://localhost/foo");
+    check("L176", &env.resolve_db_config("default_env", &config));
 }
 
 #[tokio::test]

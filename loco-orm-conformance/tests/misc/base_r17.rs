@@ -20,18 +20,19 @@ const NOT_DELETED: &str =
 async fn base__test_new_record_returns_boolean() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // `Topic.new.persisted?`: a draft is a type of its own (`Topic::new()`, `Unsaved<Topic>`) and never has a row, so
+    // it has no such question; the one type that may hold a new record and says so without a write is this one.
     let new = Topic::filter(Topic::id.eq(Id::new(-1)))
         .first_or_initialize(Topic::new())
         .on(&tx)
         .await
         .unwrap();
     check("L942", &new.persisted());
-    let first = Topic::filter(Topic::id.eq(Id::new(1)))
-        .first_or_initialize(Topic::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L943", &first.persisted());
+    // `Topic.find(1).persisted?`: a plain `Topic` was read, and has no such question either; its state is told by
+    // `Saved`, here of an update that sets nothing and so sends nothing.
+    let found = Topic::find(Id::new(1)).on(&tx).await.unwrap();
+    let found = found.change().update_saved().on(&tx).await.unwrap();
+    check("L943", &found.persisted());
 }
 
 #[tokio::test]

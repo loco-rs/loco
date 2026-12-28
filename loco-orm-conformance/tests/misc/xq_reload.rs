@@ -2,7 +2,7 @@
 //! two assignments (`remove_const` + `load`, a development-mode reload); a Rust model is not
 //! reloaded at run time, so that step has no counterpart. What the row observes after it is
 //! ported: a pet assigned an owner reads back that owner.
-use loco_orm::{ByKey, Model as _};
+use loco_orm::Model as _;
 use loco_orm_conformance::ar::assoc::t1::hmt::{Owner, Pet};
 use loco_orm_conformance::prelude::*;
 
@@ -12,22 +12,14 @@ async fn reload_models__test_has_one_with_reload() {
     let tx = cx.tx().await;
     let find_pet = || Pet::filter(Pet::name.eq("parrot")).take().on(&tx);
     let find_owner = || Owner::filter(Owner::name.eq("ashley")).take().on(&tx);
-    // `pet.owner = Owner.find_by_name("ashley")`, twice (the second after Rails' class reload).
+    // `pet.owner = Owner.find_by_name("ashley")`, twice (the second after Rails' class reload). The pet assigned to is
+    // the one that comes back.
+    let mut pet = find_pet().await.unwrap().unwrap();
     for _ in 0..2 {
-        let pet = find_pet().await.unwrap().unwrap();
         let owner = find_owner().await.unwrap().unwrap();
-        pet.assoc(Pet::owner).set(&owner).on(&tx).await.unwrap();
+        pet = pet.assoc(Pet::owner).set(&owner).on(&tx).await.unwrap();
     }
-    let pet = find_pet().await.unwrap().unwrap();
-    let read = pet
-        .related(Pet::owner)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let ashley = find_owner().await.unwrap().unwrap();
-    // `assert_equal pet.owner, Owner.find_by_name("ashley")`: Rails' record `==` (by key).
-    let same = ByKey(read) == ByKey(ashley.clone());
-    check("L25", &same.then_some(ashley));
+    // `assert_equal pet.owner, Owner.find_by_name("ashley")`
+    let read = pet.related(Pet::owner).first().on(&tx).await.unwrap();
+    check("L25", &read);
 }

@@ -204,15 +204,22 @@ async fn connection_adapters__connection_handlers_multi_db__test_connects_to_ret
         Some("development_readonly"),
     )
     .await;
-    // The pools `connects_to` established, writing first.
-    let mut pools = Vec::new();
+    // The pools `connects_to` established, writing first, are those the roles route to.
+    let (mut pools, mut routed_ids) = (Vec::new(), Vec::new());
     for role in [Role::Writing, Role::Reading] {
         let routed = reg.route(BASE, &Scope::new().role(role)).unwrap();
         let mut pool = loco_orm_conformance::ser::pool(&routed);
         pool["database"] = open_file(&routed).await.into();
         pools.push(pool);
+        routed_ids.push(routed.pool_id());
     }
     check("L309", &pools);
+    let established = reg.pool_ids(None);
+    check_held(
+        "L309#0",
+        &["assert_equal"],
+        established == routed_ids && established.len() == 2,
+    );
 }
 
 // ---- sharding ----------------------------------------------------------------------------------

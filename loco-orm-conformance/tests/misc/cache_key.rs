@@ -1041,6 +1041,8 @@ async fn integration__test_to_param_class_method_uses_default_if_not_persisted()
     check("L94", &firm.to_param());
 }
 
+/// `Firm.to_param` of the class, which Rails makes for `belongs_to` in routes: `Module#to_param` answers the class name. A
+/// Rust type has no `to_param`; the name Rails answers is the constant `Model::NAME`, and that is what is checked.
 #[tokio::test]
 async fn integration__test_to_param_with_no_arguments() {
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
