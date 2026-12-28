@@ -679,8 +679,7 @@ async fn asked(
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
-    let answer = *answer.lock().unwrap();
-    answer
+    *answer.lock().unwrap()
 }
 
 /// `t.index_exists?(:bar)`. Rails' mock answers `nil` and the test asserts that it was asked (L13);
