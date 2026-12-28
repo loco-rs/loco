@@ -83,7 +83,7 @@ async fn base__test_default_values_are_deeply_dupped() {
     let tx = cx.tx().await;
     let mut first = Company::new().unsaved(&tx).await.unwrap();
     first.change_in_place(Company::description, |description| {
-        description.get_or_insert_default().push_str("foo");
+        description.push_str("foo");
     });
     let changed = first.get(Company::description).as_deref() == Some("foo");
     let second = Company::new().unsaved(&tx).await.unwrap();

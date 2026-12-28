@@ -41,7 +41,7 @@ fn a_negated_comparison_takes_the_opposite_operator() {
         .unwrap();
     assert!(sql.ends_with(r#"WHERE "shops"."rank" <> 10"#), "{sql}");
 
-    let kept = !Shop::rank.eq(raw_expr("10"));
+    let kept = !Shop::rank.eq(raw_expr::<i64>("10"));
     let dot = kept.to_dot();
     assert!(dot.contains("Arel::Nodes::Not\""), "{dot}");
 }
