@@ -169,8 +169,8 @@ impl DatabaseUrl {
             let web = ["http", "https"]
                 .iter()
                 .any(|s| scheme.eq_ignore_ascii_case(s));
-            !known.iter().any(|s| scheme.eq_ignore_ascii_case(s))
-                && !(web && rest.starts_with("//"))
+            let known = known.iter().any(|s| scheme.eq_ignore_ascii_case(s));
+            !(known || web && rest.starts_with("//"))
         });
         if unknown {
             return Self::parse_any(url, &Adapters::default());
