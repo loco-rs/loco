@@ -150,3 +150,68 @@ async fn a_row_built_for_a_polymorphic_association_knows_its_owner() {
         db.close().await;
     }
 }
+
+#[model(table_name = "own_clubs")]
+#[has_many(players: ClubPlayer, foreign_key = club_id)]
+pub struct Club {
+    pub id: Id<Club>,
+    pub name: String,
+}
+
+#[model(table_name = "own_club_players")]
+#[belongs_to(club: Club)]
+#[has_secure_password(algorithm = argon2id, cost = 4)]
+pub struct ClubPlayer {
+    pub id: Id<ClubPlayer>,
+    pub club_id: Option<Id<Club>>,
+    #[validate(uniqueness)]
+    pub email: String,
+}
+
+/// A refused `save_built` keeps the new records with their passwords, and the next one saves them.
+#[tokio::test]
+async fn built_records_keep_their_passwords() {
+    for options in targets("own_qb_passwords").await {
+        let db = Db::connect_with(options).await.unwrap();
+        let key = match db.dialect() {
+            Dialect::Postgres => "bigserial PRIMARY KEY",
+            _ => "INTEGER PRIMARY KEY",
+        };
+        for sql in [
+            format!("CREATE TABLE own_clubs (id {key}, name text NOT NULL)"),
+            format!(
+                "CREATE TABLE own_club_players (id {key}, club_id bigint, email text NOT NULL, \
+                 password_digest text NOT NULL)"
+            ),
+        ] {
+            run(&db, &sql).await;
+        }
+        let new = |email: &str, password: &str| {
+            ClubPlayer::new()
+                .set(ClubPlayer::email, email)
+                .set(ClubPlayer::password, password)
+        };
+        let taken = new("two@x.io", "taken").create().on(&db).await.unwrap();
+        let club = Club::new().set(Club::name, "chess");
+        let club = club.create().on(&db).await.unwrap();
+        let mut players = club.assoc(Club::players).collection();
+        players.build(new("one@x.io", "first"));
+        players.build(new("two@x.io", "second"));
+
+        let refused = players.save_built().on(&db).await;
+        assert!(matches!(refused, Err(Error::Validation(_))), "{refused:?}");
+        assert_eq!(players.built().len(), 2);
+        assert_eq!(ClubPlayer::query().count().on(&db).await.unwrap(), 1);
+
+        taken.delete().on(&db).await.unwrap();
+        assert_eq!(players.save_built().on(&db).await.unwrap(), 2);
+        assert!(players.built().is_empty());
+        for (email, password) in [("one@x.io", "first"), ("two@x.io", "second")] {
+            let row = ClubPlayer::find_by(ClubPlayer::email.eq(email));
+            let row = row.on(&db).await.unwrap().unwrap();
+            assert_eq!(row.club_id, Some(club.id));
+            assert!(row.authenticate(password), "{email}");
+        }
+        db.close().await;
+    }
+}

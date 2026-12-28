@@ -5227,6 +5227,20 @@ where
         Ok(row)
     }
 
+    /// Hash the passwords of the new records before a connection is taken.
+    async fn settle_built(&mut self) -> Result<()> {
+        if const { R::Target::PASSWORDS.is_empty() } {
+            return Ok(());
+        }
+        let values = self.built.iter().map(|b| b.clone().into_values());
+        let values = crate::password::settled_rows::<R::Target, _>(values.collect()).await?;
+        for (shape, values) in self.built.iter_mut().zip(values) {
+            shape.values = values;
+            shape.settled = std::sync::OnceLock::new();
+        }
+        Ok(())
+    }
+
     /// Save the new records of the target (what saving the owner does with Rails' built children, and
     /// `comments.concat(new, other)`): each is inserted, validated, with its callbacks, and joins the
     /// rows in memory when they are loaded. They are saved in one transaction: when one fails, none
@@ -5251,6 +5265,7 @@ where
         if self.built.is_empty() {
             return Ok(0);
         }
+        self.settle_built().await?;
         let rows = in_tx_nested!(db, run::<R, _>; self)?;
         self.built.clear();
         let count = rows.len();
