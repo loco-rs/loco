@@ -946,6 +946,7 @@ impl<T: Keyed + Writable> Pending<T> for Destroyed<T> {
         Some(&self.0)
     }
 
+    #[allow(clippy::unused_async_trait_impl, reason = "trait method is async")]
     async fn __persist<E: Executor>(
         self,
         _inject: Vec<(&'static str, Bind)>,

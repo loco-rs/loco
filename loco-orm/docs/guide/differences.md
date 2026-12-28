@@ -56,6 +56,7 @@ Writing a row:
 
 Saving a `Graph`:
 
+- `targets` lists the records nested directly under the graph's own record. In Rails the records nested below those can be read before the save too.
 - The `before_add` and `after_add` callbacks of a record attached to a graph run when the save starts. Rails runs them when the record is built.
 - Attached records are saved in the order you attached them. Rails uses the order in which the associations are declared.
 - A stored record you attach is saved, with its callbacks and rules, even when it has no change of its own or its relation has no `autosave`. Rails leaves such a record out, and the new records under it.
