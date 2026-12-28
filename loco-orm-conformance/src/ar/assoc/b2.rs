@@ -148,8 +148,9 @@ pub struct BComment {
 }
 crate::ser_model!(BComment);
 
-/// `Book` (`books`).
+/// `Book`: `has_many :citations, inverse_of: :book`.
 #[model(table_name = "books")]
+#[has_many(citations: BCitation, foreign_key = book1_id, inverse_of = book)]
 pub struct BBook {
     pub id: Id<BBook>,
 }
