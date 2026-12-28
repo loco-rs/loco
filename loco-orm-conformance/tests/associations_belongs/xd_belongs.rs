@@ -297,6 +297,8 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_c
     let tx = cx.tx().await;
     let before = Tagging::query().count().on(&tx).await.unwrap();
     // `tagging = Tagging.new; tag = tagging.create_tag`: the tag is stored, the tagging is not.
+    // An unsaved row has no association to create through, so the tag is created and then assigned;
+    // that `create_tag` itself links the tag to an unsaved owner is not checked (D6432).
     let tag = Tag::new().create().on(&tx).await.unwrap();
     let tagging = Tagging::new().set(Tagging::tag, &tag);
     let after = Tagging::query().count().on(&tx).await.unwrap();
@@ -377,11 +379,23 @@ async fn associations__belongs_to_associations__test_custom_attribute_with_selec
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_association_class() {
-    use loco_orm_conformance::ar::assoc::ag::{AgSponsor, AgSponsorable, AgSponsorableRecord};
+    use loco_orm_conformance::ar::assoc::ag::AgSponsor;
     use loco_orm_conformance::ar::assoc::ah::AhMember;
     let cx = Cx::new(&["sponsors", "members"]).await;
     let tx = cx.tx().await;
-    // `Sponsor.new`: no `sponsorable_type`; `association(:sponsorable).reload` reads nothing.
+    /// The class the columns of an unsaved sponsor's reference name (Rails `association(:sponsorable).klass`).
+    fn klass(
+        assigned: Vec<(&str, Option<loco_orm::__private::Bind>)>,
+    ) -> Option<serde_json::Value> {
+        let (_, name) = assigned
+            .into_iter()
+            .find(|(column, _)| *column == "sponsorable_type")?;
+        name.map(|name| serde_json::json!({ "__class": loco_orm_conformance::ser::bind(&name) }))
+    }
+    check(
+        "L568",
+        &klass(Graph::create(AgSponsor::new()).assigned_morph(AgSponsor::sponsorable)),
+    );
     let sponsor = AgSponsor::new().create().on(&tx).await.unwrap();
     let load = |id| {
         AgSponsor::query()
@@ -391,9 +405,9 @@ async fn associations__belongs_to_associations__test_polymorphic_association_cla
             .on(&tx)
     };
     let loaded = load(sponsor.id).await.unwrap().unwrap();
-    check("L568", &loaded.sponsorable().map(|_| 1));
     check("L570", &loaded.sponsorable().map(|_| 1));
-    // `sponsor.sponsorable_type = ""`: an empty type names no class.
+    // `sponsor.sponsorable_type = ""`: an empty type names no class. The type and the key are one
+    // value here, so the empty type is written with SQL and the reference is read back.
     loco_orm::raw::execute(&format!(
         "UPDATE sponsors SET sponsorable_type = '', sponsorable_id = 1 WHERE id = {}",
         sponsor.id.get()
@@ -402,42 +416,18 @@ async fn associations__belongs_to_associations__test_polymorphic_association_cla
     .on(&tx)
     .await
     .unwrap();
+    let reference = AgSponsor::find(sponsor.id).on(&tx).await.unwrap();
+    check("L573", &reference.sponsorable.map(|_| 1));
     let loaded = load(sponsor.id).await.unwrap().unwrap();
-    check("L573", &loaded.sponsorable().map(|_| 1));
     check("L575", &loaded.sponsorable().map(|_| 1));
-    // `sponsor.sponsorable = Member.new(..)`: the association's class is `Member`.
-    let member = AhMember::new()
-        .set(AhMember::name, "Bert")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
-        .change()
-        .set(AgSponsor::sponsorable, AgSponsorable::AhMember(member.id))
-        .update_all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let loaded = load(sponsor.id).await.unwrap().unwrap();
-    let class = loaded.sponsorable().map(|target| match target {
-        AgSponsorableRecord::AhMember(_) => "AhMember",
-    });
-    // The class Rails names is the stored `sponsorable_type` (`Member`).
-    let stored = loco_orm::raw::query::<(String,)>(&format!(
-        "SELECT sponsorable_type FROM sponsors WHERE id = {}",
-        sponsor.id.get()
-    ))
-    .all()
-    .on(&tx)
-    .await
-    .unwrap();
-    let stored = stored.into_iter().next().map(|(t,)| t);
+    // `sponsor.sponsorable = Member.new(name: "Bert")`: neither record is stored.
+    let sponsor = Graph::create(AgSponsor::new()).belongs_to_morph(
+        AgSponsor::sponsorable,
+        AhMember::new().set(AhMember::name, "Bert"),
+    );
     check(
         "L578",
-        &class
-            .and(stored)
-            .map(|name| serde_json::json!({ "__class": name })),
+        &klass(sponsor.assigned_morph(AgSponsor::sponsorable)),
     );
 }
 

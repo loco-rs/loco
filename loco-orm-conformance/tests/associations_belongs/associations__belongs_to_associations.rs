@@ -328,7 +328,9 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
 async fn associations__belongs_to_associations__test_association_assignment_sticks() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = Post::query().first().on(&tx).await.unwrap().unwrap();
+    // `post.author` is read first, so the post holds its old author when the key changes.
+    let post = Post::query().includes(Post::author).first().on(&tx);
+    let post = post.await.unwrap().unwrap();
     let authors = Author::query()
         .order(Author::id)
         .limit(2)
@@ -338,8 +340,10 @@ async fn associations__belongs_to_associations__test_association_assignment_stic
         .unwrap();
     check("L1072", &authors.first());
     check("L1073", &authors.get(1));
+    post.author().expect("the author read with the post");
     let id = post.id;
-    post.change()
+    post.into_model()
+        .change()
         .set(Post::author_id, authors[1].id)
         .update()
         .on(&tx)
@@ -837,14 +841,13 @@ async fn associations__belongs_to_associations__test_belongs_to_with_primary_key
     check("L681", &replies_count(debate.id, &tx).await);
     check("L682", &replies_count(debate2.id, &tx).await);
     // `assert_no_queries { reply.topic_with_primary_key = debate }`: the change is not saved.
-    let (_unsaved, sql) = capture(async {
-        reply
-            .clone()
-            .change()
-            .set(PkReply::parent_title, debate.title.clone())
+    let (assigned, sql) = capture(async {
+        Graph::update(reply.clone().change())
+            .belongs_to(PkReply::topic_with_primary_key, Graph::of(&debate))
     })
     .await;
     check("L684", &sql.statements.len());
+    drop(assigned);
     check("L688", &replies_count(debate.id, &tx).await);
     check("L689", &replies_count(debate2.id, &tx).await);
     let reply = reply
@@ -893,9 +896,12 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_rea
     check("L711", &replies_size(topic1.id, &tx).await);
     check("L712", &replies_size(topic2.id, &tx).await);
     // `assert_no_queries { reply1.topic = topic2 }`: the change is not saved.
-    let (_unsaved, sql) =
-        capture(async { reply1.clone().change().set(Reply::parent_id, topic2.id) }).await;
+    let (assigned, sql) = capture(async {
+        Graph::update(reply1.clone().change()).belongs_to(Reply::topic, Graph::of(&topic2))
+    })
+    .await;
     check("L716", &sql.statements.len());
+    drop(assigned);
     let reply1 = reply1
         .assoc(Reply::topic)
         .set(&topic2)
@@ -921,10 +927,49 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_rea
     check("L739", &replies_size(topic2.id, &tx).await);
 }
 
+/// `module Web`: `Topic`, and `Reply < Web::Topic` with a counter on it.
+mod web {
+    use loco_orm_conformance::prelude::*;
+
+    #[db_enum]
+    pub enum Kind {
+        #[stored("Web::Reply")]
+        Reply,
+    }
+
+    #[model(table_name = "topics", sti(column = type_))]
+    #[has_many(replies: Reply, foreign_key = parent_id, dependent = delete, counter_cache = replies_count)]
+    pub struct Topic {
+        pub id: Id<Topic>,
+        pub title: Option<String>,
+        #[column(default)]
+        pub replies_count: Option<i32>,
+        pub parent_id: Option<Id<Topic>>,
+        #[column(name = "type")]
+        pub type_: Option<Kind>,
+    }
+
+    #[model(table_name = "topics", sti(column = type_, kinds = [Kind::Reply], within = [Topic]))]
+    #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = replies_count)]
+    pub struct Reply {
+        pub id: Id<Reply>,
+        pub title: Option<String>,
+        #[column(default)]
+        pub replies_count: Option<i32>,
+        pub parent_id: Option<Id<Topic>>,
+        #[column(name = "type")]
+        pub type_: Kind,
+    }
+}
+
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_reassign_with_namespaced_models_and_counters(
 ) {
-    // `Web::Topic` / `Web::Reply` are the same `topics` rows under another module name.
+    use web::{Reply, Topic};
+    async fn replies_size(id: Id<Topic>, tx: &impl Primary) -> i64 {
+        let topic = Topic::find(id).on(tx).await.unwrap();
+        topic.assoc(Topic::replies).size().on(tx).await.unwrap()
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic1 = Topic::new()
@@ -2030,23 +2075,28 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
         "an association holds no loaded target that could be stale: a read asks the database",
     );
     check("L1352", &sponsor.sponsorable());
-    AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
+    // The record in hand takes the other reference; nothing is saved.
+    let sponsor = sponsor
+        .into_model()
         .change()
         .set(
             AgSponsorMf::sponsorable,
             AgSponsorMfTarget::AhMember(Id::<AhMember>::new(2)),
         )
-        .update_all()
-        .on(&tx)
-        .await
+        .unsaved()
         .unwrap();
-    let sponsor_after = load().await.unwrap().unwrap();
     unchecked(
         "L1356",
         &["assert_predicate"],
         "an association holds no loaded target that could be stale: a read asks the database",
     );
-    check("L1357", &sponsor_after.sponsorable());
+    let read = Preloader::on(vec![sponsor])
+        .includes(AgSponsorMf::sponsorable)
+        .run()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L1357", &read[0].sponsorable());
 }
 
 #[tokio::test]
@@ -2071,23 +2121,28 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
         "an association holds no loaded target that could be stale: a read asks the database",
     );
     check("L1367", &sponsor.sponsorable());
-    AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
+    // The record in hand takes the other reference; nothing is saved.
+    let sponsor = sponsor
+        .into_model()
         .change()
         .set(
             AgSponsorMf::sponsorable,
             AgSponsorMfTarget::EgFirm(Id::<EgFirm>::new(1)),
         )
-        .update_all()
-        .on(&tx)
-        .await
+        .unsaved()
         .unwrap();
-    let sponsor_after = load().await.unwrap().unwrap();
     unchecked(
         "L1371",
         &["assert_predicate"],
         "an association holds no loaded target that could be stale: a read asks the database",
     );
-    check("L1372", &sponsor_after.sponsorable());
+    let read = Preloader::on(vec![sponsor])
+        .includes(AgSponsorMf::sponsorable)
+        .run()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L1372", &read[0].sponsorable());
 }
 
 // ---- XA / D2007: `build_x` then the owner's save. A built belongs_to target is saved with its owner
@@ -2118,6 +2173,9 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_s
     use loco_orm_conformance::ar::assoc::{Client as XClient, Company as XCompany};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // Rails saves the firm (`firm.save`) and the client in memory takes its key. A row here is a value
+    // that saving another row does not change, so the client is saved with its built firm and the
+    // client that save answers is read; that the first client in hand changes is not checked (D6432).
     let client = XClient::new()
         .set(Client::name, "fuu")
         .create()
@@ -2138,6 +2196,9 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_s
     use loco_orm_conformance::ar::assoc::{Client as XClient, Company as XCompany};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // Rails saves the firm (`firm.save`) and the client in memory takes its key. A row here is a value
+    // that saving another row does not change, so the client is saved with its built firm and the
+    // client that save answers is read; that the first client in hand changes is not checked (D6432).
     let client = XClient::new()
         .set(Client::name, "fuu")
         .create()
@@ -2177,9 +2238,9 @@ async fn associations__belongs_to_associations__test_assigning_nil_on_an_associa
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let book = BBook::new().create().on(&tx).await.unwrap();
-    let citation = BCitation::new()
-        .set(BCitation::book1_id, Some(book.id))
-        .create()
+    let citation = book
+        .assoc(BBook::citations)
+        .create(BCitation::new())
         .on(&tx)
         .await
         .unwrap();
@@ -2191,14 +2252,7 @@ async fn associations__belongs_to_associations__test_assigning_nil_on_an_associa
         .unwrap()
         .map(|b| b.id);
     check_held("L1312", &["assert_same"], read == Some(book.id));
-    let cleared = Graph::update(
-        citation
-            .change()
-            .set(BCitation::book1_id, None::<Id<BBook>>),
-    )
-    .save()
-    .on(&tx)
-    .await;
+    let cleared = citation.assoc(BCitation::book).clear().on(&tx).await;
     check_held("L1314", &["assert_nothing_raised"], cleared.is_ok());
 }
 
@@ -2243,8 +2297,9 @@ async fn associations__belongs_to_associations__test_polymorphic_stale_state_han
     use loco_orm_conformance::ar::assoc::xi::{XiAttachment, XiBlob, XiDocument};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    // `Attachment.create!(record: klass.build, record_type: "Document")`: a record that is not
-    // stored yet, under the other type name.
+    // `Attachment.create!(record: klass.build, record_type: "Document")`: Rails gives a `Blob` and
+    // overrides the type name with `Document`. The variant of the reference decides the type here, so
+    // the two cannot differ: the record is a `Document`, and the mismatch is not checked (D6432).
     let attachment = Graph::create(XiAttachment::new())
         .belongs_to_morph(XiAttachment::record, XiDocument::new())
         .save()
@@ -2286,10 +2341,7 @@ async fn associations__belongs_to_associations__test_counter_cache_double_destro
             .unwrap();
     }
     check("L1008", &replies_count(topic.id, &tx).await);
-    check(
-        "L1009",
-        &topic.related(Topic::replies).count().on(&tx).await.unwrap(),
-    );
+    check("L1009", &replies_size(topic.id, &tx).await);
     let reply = topic
         .related(Topic::replies)
         .first()
@@ -2302,8 +2354,5 @@ async fn associations__belongs_to_associations__test_counter_cache_double_destro
     // The second destroy finds the row gone (an error here, no-op in Rails) and moves nothing.
     reply.destroy().on(&tx).await.unwrap_err();
     check("L1017", &replies_count(topic.id, &tx).await);
-    check(
-        "L1018",
-        &topic.related(Topic::replies).count().on(&tx).await.unwrap(),
-    );
+    check("L1018", &replies_size(topic.id, &tx).await);
 }

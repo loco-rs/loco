@@ -308,8 +308,19 @@ async fn associations__belongs_to_associations__test_dont_find_target_when_savin
         .on(&tx)
         .await
         .unwrap();
+    // The client holds the firm it was created with when the key changes.
+    let client = Client::query()
+        .includes(Client::firm_with_basic_id)
+        .find(client.id)
+        .on(&tx)
+        .await
+        .unwrap();
+    client
+        .firm_with_basic_id()
+        .expect("the firm read with the client");
     let (_, sql) = capture(
         client
+            .into_model()
             .change()
             .set(Client::firm_id, firm.id)
             .update()
@@ -836,10 +847,10 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_upda
     // The attached member that is not stored has no key to hand the sponsor.
     let sponsor =
         Graph::create(AgSponsor::new()).belongs_to_morph(AgSponsor::sponsorable, AhMember::new());
-    let attached = sponsor
-        .morph_target::<_, AhMember>(AgSponsor::sponsorable)
-        .expect("the new member");
-    check("L1146", &attached.get(AhMember::id).map(|id| *id.get()));
+    let link = sponsor.assigned_morph(AgSponsor::sponsorable);
+    let key = link.iter().find(|(column, _)| *column == "sponsorable_id");
+    let key = key.expect("the key column the member sets").1.as_ref();
+    check("L1146", &key.map(loco_orm_conformance::ser::bind));
 }
 
 #[tokio::test]
@@ -854,12 +865,11 @@ async fn associations__belongs_to_associations__test_assignment_updates_foreign_
         .await
         .unwrap();
     // `client.firm = saved_firm`, read before any save.
-    let client = Client::new()
-        .set(Client::client_of, firm.id)
-        .unsaved(&tx)
-        .await
-        .unwrap();
-    check("L1155", &client.get(Client::client_of).map(|id| *id.get()));
+    let client = Client::new().set(Client::firm, &firm);
+    check(
+        "L1155",
+        &client.attribute(Client::client_of).map(|id| *id.get()),
+    );
     let client = Graph::create(Client::new()).belongs_to(Client::firm, Company::new());
     let link = client.assigned_link(Client::firm);
     check_held(
@@ -894,10 +904,10 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
         .unwrap();
     check("L1167", &stored.writer_id);
     let essay = Graph::create(AhEssay::new()).belongs_to_morph(AhEssay::writer, Author::new());
-    let attached = essay
-        .morph_target::<_, Author>(AhEssay::writer)
-        .expect("the new author");
-    check("L1170", &attached.get(Author::name));
+    let link = essay.assigned_morph(AhEssay::writer);
+    let key = link.iter().find(|(column, _)| *column == "writer_id");
+    let key = key.expect("the key column the author sets").1.as_ref();
+    check("L1170", &key.map(loco_orm_conformance::ser::bind));
 }
 
 #[tokio::test]
@@ -1014,5 +1024,5 @@ async fn associations__belongs_to_associations__test_missing_attribute_error_is_
         .await
         .unwrap()
         .unwrap();
-    check_err("L96", &client.get(Client::client_of));
+    check_err("L96", &client.related(Client::firm).map(|_| ()));
 }

@@ -6,9 +6,7 @@
 
 use loco_orm_conformance::ar::assoc::ck::CkOrder;
 use loco_orm_conformance::ar::assoc::i2::*;
-use loco_orm_conformance::ar::cd::{
-    CdAircraft, CdBulb, CdCar, CdEngine, CdWheel, CdWheelWheelable,
-};
+use loco_orm_conformance::ar::cd::{CdAircraft, CdBulb, CdCar, CdEngine, CdWheel};
 use loco_orm_conformance::ar::cr::CrOrder;
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
@@ -769,9 +767,10 @@ async fn counter_cache__test_update_counters_in_a_polymorphic_relationship() {
         )
     };
     let before = wheels(&tx).await;
-    CdWheel::new()
-        .set(CdWheel::wheelable, CdWheelWheelable::from(aircraft.id))
-        .create()
+    let wheel = CdWheel::new().create().on(&tx).await.unwrap();
+    aircraft
+        .assoc(CdAircraft::wheels)
+        .push(&wheel)
         .on(&tx)
         .await
         .unwrap();
