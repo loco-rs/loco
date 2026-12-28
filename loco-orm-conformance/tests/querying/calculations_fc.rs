@@ -280,17 +280,12 @@ async fn calculations__test_ids_for_a_composite_primary_key_on_loaded_relation()
         .await
         .unwrap();
     let title = book.title.clone().unwrap();
-    // `relation.to_a`, then `relation.ids` reads the loaded rows. `loaded?` (L1094) has no
-    // counterpart: the handle is the rows (D178); its window holds the load's statement.
     let (loaded, sql) = capture(CpkBook::filter(CpkBook::title.eq(title)).load().on(&tx)).await;
-    let keys = loaded
-        .unwrap()
-        .records()
-        .iter()
-        .map(|b| (b.author_id, b.id))
-        .collect::<Vec<_>>();
-    check("L1095", &keys);
+    let loaded = loaded.unwrap();
+    check_held("L1094", &["assert_predicate"], loaded.loaded());
     check_sql_tail("L1094", &sql);
+    let keys: Vec<_> = loaded.ids().into_iter().map(|key| key.0).collect();
+    check("L1095", &keys);
 }
 
 // ---- polymorphic relations (`ship_part.trinkets`) ---------------------------------------------
@@ -353,62 +348,54 @@ async fn calculations__test_grouped_calculation_with_polymorphic_relation() {
 // ---- loaded relations: `pluck` / `pick` read the rows in hand --------------------------------
 
 /// `Company.order(:id).limit(3).load`: the three rows and the statement that read them.
-async fn three_companies(tx: &Transaction<'_>) -> (Loaded<Company>, Sql) {
-    let (loaded, sql) = capture(
-        Company::query()
-            .order(Company::id.asc())
-            .limit(3)
-            .load()
-            .on(tx),
-    )
-    .await;
-    (loaded.unwrap(), sql)
+async fn three_companies(tx: &Transaction<'_>) -> Loaded<Company> {
+    Company::query()
+        .order(Company::id.asc())
+        .limit(3)
+        .load()
+        .on(tx)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
 async fn calculations__test_pluck_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (companies, sql) = three_companies(&tx).await;
-    // The read is the load's one statement; the pluck is the rows' `name` (no statement, D178).
-    let names: Vec<_> = companies.records().iter().map(|c| c.name.clone()).collect();
-    check("L1390/0:assert_equal", &names);
-    check_sql("L1390", &sql);
+    let companies = three_companies(&tx).await;
+    let (names, sql) = capture(async { companies.pluck(Company::name) }).await;
+    check("L1390/0:assert_equal", &names.unwrap());
+    check("L1390/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn calculations__test_pluck_loaded_relation_multiple_columns() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (companies, sql) = three_companies(&tx).await;
-    let pairs: Vec<_> = companies
-        .records()
-        .iter()
-        .map(|c| (c.id, c.name.clone()))
-        .collect();
-    check("L1398/0:assert_equal", &pairs);
-    check_sql("L1398", &sql);
+    let companies = three_companies(&tx).await;
+    let (pairs, sql) = capture(async { companies.pluck((Company::id, Company::name)) }).await;
+    check("L1398/0:assert_equal", &pairs.unwrap());
+    check("L1398/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn calculations__test_pick_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (companies, sql) = three_companies(&tx).await;
-    // `pick(:name)` is the first row's `name`.
-    let picked = companies.records().first().map(|c| c.name.clone());
-    check("L1447/0:assert_equal", &picked.flatten());
-    check_sql("L1447", &sql);
+    let companies = three_companies(&tx).await;
+    let (name, sql) = capture(async { companies.pick(Company::name) }).await;
+    check("L1447/0:assert_equal", &name.unwrap());
+    check("L1447/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
 async fn calculations__test_pick_loaded_relation_multiple_columns() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (companies, sql) = three_companies(&tx).await;
-    let picked = companies.records().first().map(|c| (c.id, c.name.clone()));
-    check("L1455/0:assert_equal", &picked);
-    check_sql("L1455", &sql);
+    let companies = three_companies(&tx).await;
+    let (pair, sql) = capture(async { companies.pick((Company::id, Company::name)) }).await;
+    check("L1455/0:assert_equal", &pair.unwrap());
+    check("L1455/3:assert_equal", &sql.statements.len());
 }
 
 // ---- plucks, groups and raw statements --------------------------------------------------------
@@ -467,19 +454,13 @@ async fn calculations__test_calculation_with_query_cache() {
     let first = tx
         .cached(async |cache| {
             let count = ShipPart::query().count().on(cache).await?;
-            let asked = ShipPart::query()
-                .count_async()
-                .on(cache)
-                .await
-                .unwrap()
-                .wait()
-                .await?;
+            let started = ShipPart::query().count_async().on(cache).await.unwrap();
+            check("L1370#0", &started.is_async());
+            let asked = started.wait().await?;
             Ok::<_, loco_orm::Error>((count, asked))
         })
         .await;
     let (count, asked) = first.unwrap();
-    // Rails' `async_count` skips the query cache (two `COUNT` statements); a `Cached` handle
-    // answers the second read from memory (one), so only the values are compared.
     check("L1370#1", &count);
     check("L1370#1", &asked);
     // `count = ShipPart.async_count; assert_async_equal count.value, ShipPart.async_count`
@@ -487,13 +468,9 @@ async fn calculations__test_calculation_with_query_cache() {
         .cached(async |cache| {
             let started = ShipPart::query().count_async().on(cache).await.unwrap();
             let value = started.wait().await?;
-            let asked = ShipPart::query()
-                .count_async()
-                .on(cache)
-                .await
-                .unwrap()
-                .wait()
-                .await?;
+            let started = ShipPart::query().count_async().on(cache).await.unwrap();
+            check("L1375#0", &started.is_async());
+            let asked = started.wait().await?;
             Ok::<_, loco_orm::Error>((value, asked))
         })
         .await;
@@ -537,11 +514,9 @@ async fn calculations__test_should_reference_correct_aliases_while_joining_table
     let (counted, sql) = capture(
         developer
             .related(DevR::ratings)
-            .left_join_alias::<CommentsRatings, _, _>(DevRating::comment)
-            .left_join_on::<DevPost, _, _>(
-                DevPost::id.eq(CommentsRatings::col(DevComment::post_id)),
-            )
-            .filter(DevPost::id.eq(Id::<DevPost>::new(1)))
+            .eager_load(DevRating::comment.eager_load(DevComment::post))
+            // A nested table is named in SQL: the typed conditions reach the tables of this query's own joins.
+            .filter(raw::condition("posts.id = ?").bind(1_i64))
             .count()
             .on(&tx),
     )
@@ -648,19 +623,20 @@ const AVG_BY_FIRM: &str = "SELECT firm_id, AVG(credit_limit) AS avg_credit_limit
 async fn calculations__test_select_avg_with_group_by_as_virtual_attribute_with_sql() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let text = format!("{AVG_BY_FIRM}{} GROUP BY firm_id LIMIT 1", first_bind());
     let (found, sql) = capture(
-        raw::query::<(Option<i64>, Decimal)>(&format!(
-            "{AVG_BY_FIRM}{} GROUP BY firm_id LIMIT 1",
-            first_bind()
-        ))
-        .bind(fixtures::companies::RAILS_CORE)
-        .first()
-        .on(&tx),
+        raw::query::<(Option<i64>, Decimal)>(&text)
+            .bind(fixtures::companies::RAILS_CORE)
+            .first()
+            .on(&tx),
     )
     .await;
     let (firm_id, avg) = found.unwrap().unwrap();
-    // `id` was not selected: a raw row has no such field (L1648).
     check_sql_tail("L1648", &sql);
+    // `account.id`: it was not selected, and the row read by name has none.
+    let rows = raw::select_all(&text).bind(fixtures::companies::RAILS_CORE);
+    let row = rows.run().on(&tx).await.unwrap().first().unwrap();
+    check("L1648", &row.get("id"));
     let firm = DependentFirm::find(Id::new(firm_id.unwrap()))
         .on(&tx)
         .await
@@ -669,26 +645,42 @@ async fn calculations__test_select_avg_with_group_by_as_virtual_attribute_with_s
     check("L1654", &avg_as_rails(avg));
 }
 
+/// `Account`: `belongs_to :firm`, and the virtual attribute the select adds.
+#[model(table_name = "accounts")]
+pub struct AverageAccount {
+    pub id: Id<AverageAccount>,
+    pub firm_id: Option<i64>,
+    pub credit_limit: Option<i32>,
+    #[transient]
+    pub avg_credit_limit: Option<f64>,
+}
+
 #[tokio::test]
 async fn calculations__test_select_avg_with_group_by_as_virtual_attribute_with_ar() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let _rails_core = Id::<DependentFirm>::new(fixtures::companies::RAILS_CORE);
     // `select(:firm_id, "AVG(credit_limit) AS avg_credit_limit").where(firm: rails_core).group(:firm_id).take!`
-    let row = Account::filter(Account::firm_id.eq(fixtures::companies::RAILS_CORE))
-        .group(Account::firm_id)
-        .select((Account::firm_id, avg(Account::credit_limit)))
-        .one()
-        .on(&tx)
-        .await
-        .unwrap();
-    // `id` was not selected: the row has no such field (L1668).
-    let firm = DependentFirm::find(Id::new(row.0.unwrap()))
-        .on(&tx)
-        .await
-        .unwrap();
+    let account =
+        AverageAccount::filter(AverageAccount::firm_id.eq(fixtures::companies::RAILS_CORE))
+            .group_records(AverageAccount::firm_id)
+            .select_partial((
+                AverageAccount::firm_id,
+                avg(AverageAccount::credit_limit).read_as(AverageAccount::avg_credit_limit),
+            ))
+            .one()
+            .on(&tx)
+            .await
+            .unwrap();
+    check("L1668", &account.read(AverageAccount::id));
+    let firm_id = account.read(AverageAccount::firm_id).unwrap();
+    let firm = DependentFirm::find(Id::new(firm_id)).on(&tx).await.unwrap();
     check("L1671", &AsClass(&firm));
-    check("L1674", &row.1.map(avg_f64_as_rails));
+    check(
+        "L1674",
+        &account
+            .read(AverageAccount::avg_credit_limit)
+            .map(avg_f64_as_rails),
+    );
 }
 
 #[tokio::test]
@@ -719,36 +711,47 @@ async fn calculations__test_select_avg_with_joins_and_group_by_as_virtual_attrib
     check("L1696", &avg);
 }
 
+/// `DependentFirm`: `has_one :account, foreign_key: "firm_id"`.
+#[model(table_name = "companies")]
+#[has_one(account: Account, foreign_key = firm_id)]
+pub struct AccountedFirm {
+    pub id: Id<AccountedFirm>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    pub description: Option<String>,
+    pub status: Option<i32>,
+}
+loco_orm_conformance::ser_model!(AccountedFirm);
+
 #[tokio::test]
 async fn calculations__test_select_avg_with_joins_and_group_by_as_virtual_attribute_with_ar() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rails_core = Id::<DependentFirm>::new(fixtures::companies::RAILS_CORE);
+    let rails_core = Id::<AccountedFirm>::new(fixtures::companies::RAILS_CORE);
     // `select("companies.*", "AVG(accounts.credit_limit) AS avg_credit_limit").where(id: rails_core)
-    // .joins(:account).group(:id).take!`: the firm's key and name, and the aggregate.
-    let row = DependentFirm::filter(DependentFirm::id.eq(rails_core))
-        .join_on::<Account, _, _>(Account::firm_id.eq(DependentFirm::id.raw()))
-        .group(DependentFirm::id)
-        .select((
-            DependentFirm::id,
-            DependentFirm::name,
-            avg(Account::credit_limit),
-        ))
-        .one()
+    // .joins(:account).group(:id).take!`: the firm with the average beside it.
+    let rows = AccountedFirm::filter(AccountedFirm::id.eq(rails_core))
+        .joins(AccountedFirm::account)
+        .group_records(AccountedFirm::id)
+        .limit(1)
+        .all_with(avg(Account::credit_limit))
         .on(&tx)
         .await
         .unwrap();
-    let firm = DependentFirm::find(row.0).on(&tx).await.unwrap();
-    let avg = row.2.map(avg_f64_as_rails);
-    let record = AsClass(&firm).ser();
+    let [(firm, avg)] = rows.as_slice() else {
+        panic!("one firm: {rows:?}");
+    };
+    let avg = avg.map(avg_f64_as_rails).expect("the group has an average");
     check(
         "L1710",
-        &with_virtual(
-            record,
-            "avg_credit_limit",
-            avg.clone().expect("the group has an average"),
-        ),
+        &with_virtual(AsClass(firm).ser(), "avg_credit_limit", avg.clone()),
     );
-    check("L1711", &row.1);
+    check("L1711", &firm.name);
     check("L1714", &avg);
 }

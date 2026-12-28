@@ -758,11 +758,8 @@ async fn finder__test_find_by_association_subquery() {
         .on(&tx)
         .await
         .unwrap();
-    let in_firm = || {
-        Company::filter(Company::type_.eq("Firm"))
-            .filter(Company::id.eq(first_firm.id))
-            .select(Company::id)
-    };
+    let in_firm =
+        || Company::filter(Company::type_.eq("Firm")).filter(Company::id.eq(first_firm.id));
     // `firm.account`, and `Account.find_by(firm: Firm.where(id: firm))`.
     let own = first_firm
         .related(Company::account)
@@ -772,7 +769,7 @@ async fn finder__test_find_by_association_subquery() {
         .unwrap()
         .unwrap();
     let by_assoc = Account::query()
-        .find_by(Account::firm_id.in_query(in_firm()))
+        .find_by(Account::firm.in_query(in_firm()).unwrap())
         .on(&tx)
         .await
         .unwrap()
@@ -781,7 +778,7 @@ async fn finder__test_find_by_association_subquery() {
     check("L776#0", &AsRails(&own));
     // `Account.find_by(firm_id: Firm.where(id: firm))`: the same subquery over the key column.
     let by_key = Account::query()
-        .find_by(Account::firm_id.in_query(in_firm()))
+        .find_by(Account::firm_id.in_query(in_firm().select(Company::id)))
         .on(&tx)
         .await
         .unwrap()
@@ -855,31 +852,24 @@ async fn finder__test_sole_record_exceeded_record_accessor() {
 
 #[tokio::test]
 async fn finder__test_sole_on_loaded_relation() {
-    // `Topic.where("title = 'The First Topic'").load`, then `topics(:first)`: the block's two
-    // statements; `relation.sole` runs on the loaded rows and cannot send one (D178).
+    // `relation = Topic.where("title = 'The First Topic'").load`, then `topics(:first)` and `relation.sole`: the
+    // block's two statements are the first two.
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let (rows, sql) = Box::pin(capture(async {
         let loaded = Topic::filter(Topic::title.eq("The First Topic"))
-            .all()
+            .load()
             .on(&tx)
             .await?;
         let first = Topic::find(Id::<Topic>::new(fixtures::topics::FIRST))
             .on(&tx)
             .await?;
-        Ok::<_, loco_orm::Error>((loaded, first))
+        let sole = loaded.sole()?.clone();
+        Ok::<_, loco_orm::Error>((sole, first))
     }))
     .await;
-    let (relation, expected) = rows.unwrap();
-    let sole = match relation.as_slice() {
-        [one] => Some(one),
-        _ => None,
-    };
-    check_held(
-        "L847/0:assert_equal",
-        &["assert_equal"],
-        sole == Some(&expected),
-    );
+    let (sole, expected) = rows.unwrap();
+    check_held("L847/0:assert_equal", &["assert_equal"], sole == expected);
     check_sql("L847", &sql);
 }
 

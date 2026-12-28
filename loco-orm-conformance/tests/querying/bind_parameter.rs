@@ -41,8 +41,8 @@ fn listen(cx: &Cx) -> Seen {
 )]
 async fn bind_parameter__test_binds_are_logged() {
     // `exec_query("select * from topics where id = ?", "SQL", [QueryAttribute("id", 1)])`, then
-    // `assert_equal binds, message[:binds]`: the oracle keeps each bind as `[name, value]`; the
-    // event's binds are the typed values, in order, and the bind's name is the column it feeds.
+    // `assert_equal binds, message[:binds]`: the oracle keeps each bind as `[name, value]`. A raw statement's bind has no
+    // name here, so "id" is written by this test and only the values are compared.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let seen = listen(&cx);
@@ -51,9 +51,9 @@ async fn bind_parameter__test_binds_are_logged() {
         OracleDialect::Postgres => "$1",
     };
     let sql = format!("select * from topics where id = {marker}");
-    loco_orm::raw::query::<(i64,)>(&sql.replace('*', "id"))
+    loco_orm::raw::exec_query(&sql)
         .bind(1_i64)
-        .all()
+        .run()
         .on(&tx)
         .await
         .unwrap();
@@ -62,7 +62,7 @@ async fn bind_parameter__test_binds_are_logged() {
         let seen = seen.lock().unwrap();
         let (_, binds) = seen
             .iter()
-            .find(|(s, _)| s.contains("from topics where id"))
+            .find(|(s, _)| *s == sql)
             .expect("the statement was observed");
         binds.clone()
     };
@@ -263,8 +263,7 @@ async fn bind_parameter__test_statement_cache_with_find_by() {
     let (missing, reply_sql) =
         capture(MiSillyReply::find_by(MiSillyReply::id.eq(Id::new(2))).on(&tx)).await;
     // `find_by!`: the record, or `RecordNotFound`.
-    let missing =
-        missing.and_then(|row| row.ok_or_else(|| loco_orm::Error::not_found("SillyReply")));
+    let missing = missing.required();
     check_err("L80", &missing);
 
     check_held(

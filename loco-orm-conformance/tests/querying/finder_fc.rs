@@ -423,21 +423,25 @@ async fn finder__test_find_with_nil_inside_set_passed_for_one_attribute() {
 async fn finder__test_with_limiting_with_custom_select() {
     let cx = Cx::new(J1_POSTS).await;
     let tx = cx.tx().await;
-    // `includes: :author`, `select: 'posts.*, authors.id as "author_id"'`, a limit and an order: the
-    // posts with their authors from one statement, each with the author's key beside it.
-    let rows = j1::Post::query()
-        .eager_load(j1::Post::author)
-        .order(j1::Post::id.asc())
-        .limit(3)
-        .all_with(j1::Author::id)
+    // `includes: :author`, `references(:authors)`, a limit and an order.
+    let first = || j1::Post::query().order(j1::Post::id.asc()).limit(3);
+    let rows = first().eager_load(j1::Post::author).all().on(&tx).await;
+    check("L1882", &rows.unwrap().len());
+    // `select: 'posts.*, authors.id as "author_id"'`: the author's key takes the place of the post's own `author_id`.
+    // A record read in part has no relations (D1947), so the authors are joined here and not loaded.
+    let rows = first()
+        .left_joins(j1::Post::author)
+        .select_partial((
+            j1::Post::id,
+            j1::Post::title,
+            j1::Author::id.read_as(j1::Post::author_id),
+        ))
+        .all()
         .on(&tx)
         .await
         .unwrap();
-    check("L1882", &rows.len());
-    check(
-        "L1883",
-        &rows.iter().map(|(_, author)| *author).collect::<Vec<_>>(),
-    );
+    let authors = rows.iter().map(|post| post.read(j1::Post::author_id));
+    check("L1883", &authors.collect::<Vec<_>>());
 }
 
 // ---- rows loco-orm answers differently by design, or cannot answer yet -------------------------
@@ -530,32 +534,19 @@ async fn finder__test_find_some_message_with_custom_primary_key() {
 
 #[tokio::test]
 async fn finder__test_custom_select_takes_precedence_over_original_value() {
-    // `Post.select("UPPER(title) AS title")`, also under `preload(:comments)` and
-    // `eager_load(:comments)`: a typed projection reads the computed value in each case.
     let cx = Cx::new(J1_POSTS).await;
     let tx = cx.tx().await;
-    let posts = || {
-        j1::Post::query()
-            .select(upper(j1::Post::title))
-            .order(j1::Post::id.asc())
-    };
-    check("L1888", &posts().first().on(&tx).await.unwrap());
-    check(
-        "L1889",
-        &posts()
-            .preload(j1::Post::comments)
-            .first()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L1890",
-        &posts()
-            .eager_load(j1::Post::comments)
-            .first()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    let posts = || j1::Post::query().order(j1::Post::id.asc());
+    // `Post.select("UPPER(title) AS title").first.title`: the record's title is the computed one.
+    let shouted = upper(j1::Post::title).read_as(j1::Post::title);
+    let first = posts().select_partial(shouted).first().on(&tx).await;
+    check("L1888", &first.unwrap().unwrap().read(j1::Post::title));
+    // The same under `preload(:comments)` and `eager_load(:comments)`. A record read in part has no relations (D1947),
+    // so here the select answers the value itself, not a record.
+    let preloaded = posts().preload(j1::Post::comments);
+    let title = preloaded.pick(upper(j1::Post::title)).on(&tx).await;
+    check("L1889", &title.unwrap());
+    let joined = posts().eager_load(j1::Post::comments);
+    let title = joined.pick(upper(j1::Post::title)).on(&tx).await;
+    check("L1890", &title.unwrap());
 }

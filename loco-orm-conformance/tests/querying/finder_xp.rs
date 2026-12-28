@@ -28,7 +28,7 @@ async fn finder__test_find_with_group_and_sanitized_having_method() {
     // `Developer.group(:salary).having("sum(salary) > ?", 10000).select("salary")`
     let salaries: Vec<Option<i32>> = Developer::query()
         .group(Developer::salary)
-        .having(sum(Developer::salary).gt(10_000))
+        .having(condition("sum(salary) > ?").bind(10_000_i64))
         .select(Developer::salary)
         .all()
         .on(&tx)
@@ -234,18 +234,21 @@ async fn finder__test_include_on_unloaded_relation_with_having_referencing_alias
     }
     let tx = cx.tx().await;
     // `Author.select("COUNT(*) as total_posts", "authors.*").joins(:posts).group(:id)
-    // .having("total_posts > 2").include?(author)`: the select alias is the projection's field.
-    let totals = RAuthor::query()
-        .joins(RAuthor::posts)
-        .group(RAuthor::id)
-        .having(condition("total_posts > 2"))
-        .select_as::<AuthorPostTotal>()
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let bob = totals.iter().any(|t| t.id == Id::new(3));
-    let mary = totals.iter().any(|t| t.id == Id::new(2));
-    check("L524", &bob);
-    check("L525", &mary);
+    // .having("total_posts > 2").include?(author)`: the select alias is the projection's field, and `include?` asks
+    // whether the relation has a row with the author's key.
+    for (line, label) in [
+        ("L524", fixtures::authors::BOB),
+        ("L525", fixtures::authors::MARY),
+    ] {
+        let author = RAuthor::find(Id::new(label)).on(&tx).await.unwrap();
+        let included = RAuthor::filter(RAuthor::id.eq(author.id))
+            .joins(RAuthor::posts)
+            .group(RAuthor::id)
+            .having(condition("total_posts > 2"))
+            .select_as::<AuthorPostTotal>()
+            .exists()
+            .on(&tx)
+            .await;
+        check(line, &included.unwrap());
+    }
 }

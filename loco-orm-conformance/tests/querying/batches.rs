@@ -1018,21 +1018,27 @@ async fn batches__test_in_batches_destroy_all_should_not_destroy_records_in_othe
 async fn batches__test_in_batches_when_loaded_iterates_using_custom_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ordered = Post::query()
-        .order(Post::id.desc())
-        .all()
+    loco_orm::raw::execute("CREATE UNIQUE INDEX posts_by_title ON posts (title)")
+        .run()
         .on(&tx)
         .await
         .unwrap();
-    // `cursor: :id` is the key; the unique index on `title` Rails adds only proves the
-    // cursor is unique, which the primary key always is.
+    let ordered = Post::query()
+        .order(Post::id.desc())
+        .load()
+        .on(&tx)
+        .await
+        .unwrap();
+    // `cursor: :id` is the key, which is the cursor of every walk over loaded rows (D6207).
     let (batches, sql) = capture(async {
-        loco_orm::loaded_batches(ordered.clone(), 1, None, None, BatchOrder::Desc)
+        let batches = ordered.in_batches(1).unwrap();
+        batches.order(BatchOrder::Desc).all()
     })
     .await;
     check("L578", &sent(&sql));
     let posts: Vec<Post> = batches.into_iter().flatten().collect();
     check("L584", &posts);
+    check("L584#0", &ordered.records());
 }
 
 #[tokio::test]
@@ -1126,17 +1132,17 @@ async fn batches__test_find_each_bypasses_the_query_cache_for_its_own_queries() 
 
 #[tokio::test]
 async fn batches__test_find_each_does_not_disable_the_query_cache_inside_the_given_block() {
+    use loco_orm_conformance::ar::assoc::Post;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = Box::pin(capture(async {
-        Post::filter(Post::id.eq(Id::new(1)))
-            .find_each(async |post| {
-                let comments = || {
-                    Comment::filter(Comment::post_id.eq(Id::new(*post.id.get())))
-                        .count()
-                        .on(&cache)
-                };
+        Post::query()
+            .in_batches()
+            .start(1)
+            .finish(1)
+            .each_record(async |post| {
+                let comments = || post.related(Post::comments).count().on(&cache);
                 comments().await?;
                 comments().await.map(|_| ())
             })
@@ -1169,17 +1175,19 @@ async fn batches__test_find_in_batches_bypasses_the_query_cache_for_its_own_quer
 
 #[tokio::test]
 async fn batches__test_find_in_batches_does_not_disable_the_query_cache_inside_the_given_block() {
+    use loco_orm_conformance::ar::assoc::Post;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let (_, sql) = Box::pin(capture(async {
-        Post::filter(Post::id.eq(Id::new(1)))
-            .find_in_batches(async |batch| {
-                let comments = || {
-                    Comment::filter(Comment::post_id.eq(Id::new(*batch[0].id.get())))
-                        .count()
-                        .on(&cache)
-                };
+        Post::query()
+            .in_batches()
+            .load(true)
+            .start(1)
+            .finish(1)
+            .each(async |batch| {
+                let first = &batch.rows().unwrap()[0];
+                let comments = || first.related(Post::comments).count().on(&cache);
                 comments().await?;
                 comments().await.map(|_| ())
             })

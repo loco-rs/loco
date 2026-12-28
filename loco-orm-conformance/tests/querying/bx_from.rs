@@ -4,7 +4,6 @@
 //! keep their place among the binds of the outer statement.
 
 use loco_orm_conformance::ar::ij::Author;
-use loco_orm_conformance::models::TestWithKeywordColumnName;
 use loco_orm_conformance::prelude::*;
 
 /// `bind_parameter_test.rb`'s `fixtures :topics, :authors, :author_addresses, :posts`.
@@ -26,6 +25,16 @@ async fn bind_parameter__test_bind_from_join_in_subquery() {
     check("L134", &count.unwrap());
 }
 
+/// `alias_attribute :description, :desc`.
+#[model(
+    table_name = "test_with_keyword_column_name",
+    alias_attribute(description = "desc")
+)]
+pub struct Described {
+    pub id: Id<Described>,
+    pub desc: Option<String>,
+}
+
 /// `klass.select(:description).from(klass.all)` and the `reselect` spelling: `description` is
 /// `alias_attribute :description, :desc`, and the column is quoted (`desc` is a keyword) inside and
 /// outside the derived table.
@@ -33,24 +42,23 @@ async fn bind_parameter__test_bind_from_join_in_subquery() {
 async fn relation__test_selecting_aliased_attribute_quotes_column_name_when_from_is_used() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    let description = TestWithKeywordColumnName::desc;
-    TestWithKeywordColumnName::new()
-        .set(description, "foo")
+    Described::new()
+        .set(Described::description, "foo")
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let selected = TestWithKeywordColumnName::query()
-        .from_query(TestWithKeywordColumnName::query())
-        .select(description)
+    let selected = Described::query()
+        .from_query(Described::query())
+        .select(Described::description)
         .all()
         .on(&tx)
         .await
         .unwrap();
     check("L325", &selected);
-    let reselected = TestWithKeywordColumnName::query()
-        .from_query(TestWithKeywordColumnName::query())
-        .reselect(description)
+    let reselected = Described::query()
+        .from_query(Described::query())
+        .reselect(Described::description)
         .all()
         .on(&tx)
         .await

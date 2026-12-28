@@ -115,6 +115,7 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 | `distinct` | `distinct` |
 | `lock` | `lock`, `for_no_key_update`, `for_share`, `for_key_share`, then `skip_locked` / `nowait` ([section 12.2](#122-pessimistic-locking)) |
 | `where(id: Model.select(..))`, `where.exists` | `in_query`, `not_in_query`, `exists`, `not_exists` ([section 3.6](#36-lists-and-subqueries)) |
+| `where(author: Author.where(..))` | `Book::author.in_query(Author::filter(..))?`: the link is compared with the key of the query's rows |
 | `Arel` `union`, `intersect`, `except`; `with`, `with_recursive` | `union`, `union_all`, `intersect`, `except`, `cte`, `recursive_cte`, `with_cte` ([section 24](#24-set-operations-and-common-table-expressions)) |
 | `to_sql` | `to_sql(dialect)` ([section 18](#18-method-chaining)) |
 | `none` | `Book::none()` |
@@ -2194,7 +2195,8 @@ assert_eq!((page[0].id, page[1].id, sorted[0].id), (Id::new(1), Id::new(2), Id::
 `find(["4", "2"])` (string keys) is the same call with the keys cast to `Id`; there is no
 string-key form. `include?`, `member?`, `ids`, `pluck` and `pick` on a loaded relation are the
 `Vec` you already hold: `rows.iter().any(..)`, `rows.iter().map(..)` and `rows.first()` send no
-statement. A `Loaded` handle ([section 75](#75-relation-state-size-many-load)) has `pluck` and `pick`.
+statement. A `Loaded` handle ([section 75](#75-relation-state-size-many-load)) has `pluck`, `pick`,
+`ids` and `sole`.
 
 ## 75. Relation state: `size`, `many`, `load`
 
@@ -3782,7 +3784,7 @@ attributes, `val(1).read_as(Topic::virtual_field)`). By name there are `Model::h
 
 ## 563. Grouped `offset` and calculations over joins and eager loads
 
-`Query::group(..)` takes `.offset(n)` next to `.limit(n)` (Rails `group(..).limit(1).offset(1)`): the groups after the first `n`, in the query's order. A calculation over a joined or `eager_load`ed query counts as Rails does: `count()` counts the joined rows, `count_distinct(Order::id)` the parents, `count_of(col)` skips NULLs (a left join's missing side), and `eager_load(..).count().on(db)` counts distinct parent keys, with a filter on the loaded table, a limit and `ids`. An empty set answers `0` (a sum, a count), `None` (average, minimum, maximum), `[]` (a group, a pluck, `ids`) and `false` (`exists`).
+`Query::group(..)` takes `.offset(n)` next to `.limit(n)` (Rails `group(..).limit(1).offset(1)`): the groups after the first `n`, in the query's order. A calculation over a joined or `eager_load`ed query counts as Rails does: `count()` counts the joined rows, `count_distinct(Order::id)` the parents, `count_of(col)` skips NULLs (a left join's missing side), and `eager_load(..).count().on(db)` counts distinct parent keys, with a filter on the loaded table, a limit and `ids`. An empty set answers `0` (a sum, a count), `None` (average, minimum, maximum), `[]` (a group, a pluck, `ids`) and `false` (`exists`). `group(..).size()` counts the rows of each group whatever the select list holds (Rails `group(..).count(:all)`).
 
 ## 580. Names of bulk-write statements
 

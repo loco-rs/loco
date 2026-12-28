@@ -1171,7 +1171,7 @@ impl<S, T: SqlType> OneValue for Select<S, Option<T>> {
     type Type = T;
 }
 
-fn in_query_node(expr: Node, mut query: SelectAst, negated: bool) -> Node {
+pub fn in_query_node(expr: Node, mut query: SelectAst, negated: bool) -> Node {
     if query.answers_nothing() {
         return Node::Const(negated);
     }

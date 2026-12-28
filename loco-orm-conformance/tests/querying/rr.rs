@@ -16,7 +16,10 @@ use loco_orm_conformance::prelude::*;
 pub struct RoundTripValue(pub String);
 
 impl RoundTripValue {
-    fn cast(_value: &str) -> Self {
+    fn cast(value: &str) -> Self {
+        if value != "value from user" {
+            panic!("{value}");
+        }
         Self("cast value".to_owned())
     }
 }
@@ -28,10 +31,16 @@ impl Codec for RoundTrip {
     // `attribute :body, EnsureRoundTripTypeCasting.new` is a plain attribute type, not `serialize`:
     // a value equal to `load(nil)` is not written as NULL.
     const NULL_FOR_DEFAULT: bool = false;
-    fn dump(_value: &RoundTripValue) -> Option<String> {
+    fn dump(value: &RoundTripValue) -> Option<String> {
+        if value.0 != "cast value" {
+            panic!("{}", value.0);
+        }
         Some("type cast for database".to_owned())
     }
-    fn load(_text: Option<&str>) -> Result<RoundTripValue, String> {
+    fn load(text: Option<&str>) -> Result<RoundTripValue, String> {
+        if text != Some("type cast for database") {
+            return Err(format!("{text:?}"));
+        }
         Ok(RoundTripValue("type cast from database".to_owned()))
     }
 }

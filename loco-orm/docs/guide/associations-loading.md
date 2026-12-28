@@ -2152,8 +2152,8 @@ let rows = Comment::query()
 # Ok(()) }
 ```
 
-A column of another model, an expression or a name does not compile (use `select` for a tuple of
-typed values). A `Partial` has no write API. A grouped read keeps its typed tuple:
+An expression is read as one of the columns: `select_partial((Comment::id, upper(Comment::body).read_as(Comment::body)))`.
+A column of another model or a name does not compile (use `select` for a tuple of typed values). A `Partial` has no write API. A grouped read keeps its typed tuple:
 `firm.related(Firm::clients).group(Client::firm_id).select(Client::firm_id)`, whose `count` is
 Rails `size` (which loads the target for a grouped relation; the count is the same number) and whose
 `all().len()` is `length`.
@@ -2224,7 +2224,9 @@ let rows = Post::query()
 
 **A loaded relation reads its rows.** `let loaded = query.load().on(&db).await?;` then
 `loaded.pluck(Company::new_name)?` and `loaded.pick(..)?` send no statement; an aliased attribute is a second
-const of the column, and a NULL in a column typed NOT NULL is `Error::Decode`.
+const of the column, and a NULL in a column typed NOT NULL is `Error::Decode`. Both take a tuple of columns,
+`loaded.pluck((Company::id, Company::new_name))?`. `loaded.ids()` is the key of each row and `loaded.sole()?` the only
+row; rows with loaded relations are read the same way.
 
 ## 136. Eager loading and preload statement shape
 
@@ -2849,6 +2851,9 @@ Conditions on the query narrow the rows counted. A group whose key is `NULL` or 
 Rails has it under `nil`; keys of several missing records are a `None` each, where Rails' hash keeps the last count. The
 relation's key must be the target's key; a `through` relation is an `Unsupported` error.
 
+`calculate_by_relation` answers another aggregate of each group, or a tuple of them (Rails `group(:shop).sum(:price)`):
+`Item::query().calculate_by_relation(Item::shop, sum(Item::price)).on(&tx)`.
+
 ## 163. Through relations: a link-table filter and `inverse_of`
 
 ```rust
@@ -3133,7 +3138,8 @@ query before as optional: project only the alias's columns, or read the others a
 is `AS NOT MATERIALIZED (..)` (the planner may inline it). `bare_select` renders the select with no projection at all
 (`SELECT FROM ..`, as Arel does); it is compile-only, databases reject it.
 
-**Conditions and defaults.** `invert_where` negates every condition as one, `NOT (a AND b)`; a query with no condition is
+**Conditions and defaults.** `invert_where` negates every condition as one, `NOT (a AND b)`; a single
+condition takes the opposite operator, `title <> 'x'` for `title = 'x'`, and so does `!condition`; a query with no condition is
 an `Error::Unsupported` (Rails sends `WHERE NOT ()`). `first_or_create_many` is `first_or_create([{..}, {..}])`: the first matching row alone, else every shape created
 through the query. A `ScopeForCreate` is the column values a new row of a query starts with (`scope_for_create`): the
 equality conditions, then the `create_with` values over them; `without_create_with` forgets every one (`create_with(nil)`).

@@ -87,6 +87,8 @@ async fn relation__test_relation_with_annotation_filters_sql_comment_delimiters(
 async fn relation__test_relation_with_annotation_includes_comment_in_count_query() {
     let cx = Cx::new(FIXTURES_POSTS).await;
     let tx = cx.tx().await;
+    let all_count = Post::query().all().on(&tx).await.unwrap().len();
+    check("L372/0:assert_equal", &all_count);
     let (count, sql) = capture(Post::query().annotate("foo").count().on(&tx)).await;
     queries_match("L372", 3, &sql, r"/\* foo \*/");
     check(
@@ -99,6 +101,8 @@ async fn relation__test_relation_with_annotation_includes_comment_in_count_query
 async fn relation__test_relation_with_annotation_includes_comment_in_update_all_query() {
     let cx = Cx::new(FIXTURES_POSTS).await;
     let tx = cx.tx().await;
+    let all_count = Post::query().all().on(&tx).await.unwrap().len();
+    check("L380/0:assert_equal", &all_count);
     let (updated, sql) = capture(
         Post::query()
             .all_rows()
@@ -120,6 +124,8 @@ async fn relation__test_relation_with_annotation_includes_comment_in_update_all_
 async fn relation__test_relation_with_annotation_includes_comment_in_delete_all_query() {
     let cx = Cx::new(FIXTURES_POSTS).await;
     let tx = cx.tx().await;
+    let all_count = Post::query().all().on(&tx).await.unwrap().len();
+    check("L388/0:assert_equal", &all_count);
     let (deleted, sql) = capture(
         Post::query()
             .all_rows()

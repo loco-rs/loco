@@ -2554,7 +2554,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         reason = "`_relation`/`_column` is a type witness, never read"
     )]
     pub async fn group_by_relation<R, E>(
-        mut self,
+        self,
         _relation: R,
         db: &E,
     ) -> Result<Vec<(Option<R::Target>, i64)>>
@@ -2565,6 +2565,64 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
         E: Executor,
     {
+        let mut ast = self.resolved().ast;
+        let count = counted_per_group(&mut ast, crate::facts::facts::<M>(), db.dialect())?;
+        Self::per_target::<R, i64, E>(
+            ast,
+            vec![count],
+            |row, at| Ok(<i64 as SqlType>::decode(row, at)?.unwrap_or(0)),
+            db,
+        )
+        .await
+    }
+
+    /// `GROUP BY` the foreign key of a `belongs_to` and answer the *associated records* with an
+    /// aggregate of their group (Rails `Model.group(:association).sum(:column)`):
+    /// `calculate_by_relation(Account::firm, sum(Account::credit_limit))`, or a tuple of
+    /// aggregates. The rest is as [`group_by_relation`](Self::group_by_relation) has it.
+    #[allow(
+        clippy::no_effect_underscore_binding,
+        clippy::used_underscore_binding,
+        reason = "`_relation` is a type witness, never read"
+    )]
+    pub async fn calculate_by_relation<R, P, I, E>(
+        mut self,
+        _relation: R,
+        aggregate: P,
+        db: &E,
+    ) -> Result<Vec<(Option<R::Target>, P::Output)>>
+    where
+        R: Relation<Source = M>,
+        R::Target: Keyed + Clone,
+        M: Model,
+        L: LoadSet<M>,
+        P: Projection<S, I>,
+        E: Executor,
+    {
+        self = self.resolved();
+        join_loads::<M, L>(&mut self.ast, &mut self.loads);
+        let mut nodes = Vec::new();
+        aggregate.nodes(&mut nodes);
+        let read: DecodeFn<P::Output> = decoder::<S, I, P>();
+        Self::per_target::<R, P::Output, E>(self.ast, nodes, |row, at| read(row, &mut { at }), db)
+            .await
+    }
+
+    /// The groups of `R`'s foreign key, each with its record and what `read` finds in the columns
+    /// `values` add, which start at the index it is given.
+    async fn per_target<R, T, E>(
+        mut ast: SelectAst,
+        values: Vec<Node>,
+        read: impl Fn(&Row, usize) -> Result<T> + Send,
+        db: &E,
+    ) -> Result<Vec<(Option<R::Target>, T)>>
+    where
+        R: Relation<Source = M>,
+        R::Target: Keyed + Clone,
+        M: Model,
+        T: Send,
+        E: Executor,
+    {
         let hops = R::hops();
         let [hop] = hops.as_slice() else {
             return Err(Error::Unsupported {
@@ -2572,45 +2630,21 @@ impl<M: Model, S, L> Query<M, S, L> {
                 dialect: db.dialect(),
             });
         };
-        let width = hop.source_cols().len();
-        self = self.resolved();
-        let mut ast = self.ast;
-        let mut columns = Vec::new();
-        let Node::Row(parts) = hop.source_node(M::TABLE) else {
-            let one = hop.source_node(M::TABLE);
-            ast.group_by = vec![one.clone()];
-            columns.push(one);
-            return Self::finish_group::<R, E>(ast, columns, hop, width, db).await;
+        let mut columns = match hop.source_node(M::TABLE) {
+            Node::Row(parts) => parts,
+            one => vec![one],
         };
-        ast.group_by = parts.clone();
-        columns.extend(parts);
-        Self::finish_group::<R, E>(ast, columns, hop, width, db).await
-    }
-
-    async fn finish_group<R, E>(
-        mut ast: SelectAst,
-        mut columns: Vec<Node>,
-        hop: &crate::load::Hop,
-        width: usize,
-        db: &E,
-    ) -> Result<Vec<(Option<R::Target>, i64)>>
-    where
-        R: Relation<Source = M>,
-        R::Target: Keyed + Clone,
-        M: Model,
-        E: Executor,
-    {
-        let count = counted_per_group(&mut ast, crate::facts::facts::<M>(), db.dialect())?;
-        columns.push(count);
+        let width = columns.len();
+        ast.group_by.clone_from(&columns);
+        columns.extend(values);
         ast.columns = columns;
         let statement =
             crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
-        let mut groups: Vec<(Option<Bind>, i64)> = Vec::new();
+        let mut groups: Vec<(Option<Bind>, T)> = Vec::new();
         for row in &rows {
-            let key = hop.key.map(|read| read(row, 0)).transpose()?.flatten();
-            let n = <i64 as SqlType>::decode(row, width)?.unwrap_or(0);
-            groups.push((key, n));
+            let key = hop.key.map(|key| key(row, 0)).transpose()?.flatten();
+            groups.push((key, read(row, width)?));
         }
         let keys: Vec<Bind> = groups.iter().filter_map(|(key, _)| key.clone()).collect();
         let targets = if keys.is_empty() {
@@ -2625,9 +2659,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         };
         Ok(groups
             .into_iter()
-            .map(|(key, n)| {
+            .map(|(key, value)| {
                 let target = key.and_then(|key| targets.iter().find(|t| t.key().to_bind() == key));
-                (target.cloned(), n)
+                (target.cloned(), value)
             })
             .collect())
     }
@@ -4665,6 +4699,18 @@ impl<S, M, K> Grouped<S, M, K> {
         let count = Expr::<crate::scope::Agg<()>, i64, crate::types::NotNull>::from_node(count);
         self.per_group::<_, (ByExpr<InAgg<NoScope>>,), _, E>((count,), db, |(n,)| n)
             .await
+    }
+
+    /// The rows in each group (Rails `count(:all)` and `size` of a grouped relation): `COUNT(*)`,
+    /// a narrowed select list not read, where [`count`](Self::count) counts its column.
+    pub async fn size<E: Executor>(mut self, db: &E) -> Result<HashMap<K, i64>>
+    where
+        M: Model,
+        K: Eq + std::hash::Hash + Send + 'static,
+    {
+        self.ast.columns.clear();
+        self.ast.narrowed = false;
+        self.__in_count(db).await
     }
 
     /// `SUM(expr)` in each group (Rails `Order.group(:status).sum(:total)`), `SUM(DISTINCT expr)` after `distinct`.

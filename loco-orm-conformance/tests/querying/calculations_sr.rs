@@ -3,6 +3,7 @@
 
 use loco_orm::__private::{arithmetic, Arith};
 use loco_orm::raw;
+use loco_orm::sql::raw_expr;
 use loco_orm_conformance::ar::{assoc, Account};
 use loco_orm_conformance::models::{Company, Post, Topic};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -126,10 +127,11 @@ async fn calculations__test_should_count_with_manual_distinct_select_and_distinc
 async fn calculations__test_should_count_manual_select_with_group_with_count_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `count(:all)` drops the select list.
+    // `count(:all)` does not read the select list.
     let actual = Account::query()
+        .narrow_select(raw_expr::<i64>("DISTINCT accounts.firm_id"))
         .group(Account::firm_id)
-        .count()
+        .size()
         .on(&tx)
         .await
         .map(grouped::map);
@@ -191,21 +193,21 @@ async fn calculations__test_should_order_by_calculation() {
 async fn calculations__test_pluck_with_selection_clause() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut distinct = Account::query()
-        .select(Account::credit_limit)
-        .distinct()
-        .all()
-        .on(&tx)
-        .await;
-    if let Ok(v) = distinct.as_mut() {
-        v.sort();
+    for (line, text) in [
+        ("L1036", "DISTINCT credit_limit"),
+        ("L1037", "DISTINCT accounts.credit_limit"),
+        ("L1038", "DISTINCT(credit_limit)"),
+    ] {
+        let mut limits = Account::query()
+            .pluck(raw_expr::<i32>(text))
+            .on(&tx)
+            .await
+            .unwrap();
+        limits.sort_unstable();
+        check(line, &limits);
     }
-    check("L1036", &distinct);
-    check("L1037", &distinct);
-    check("L1038", &distinct);
     let total = Account::query()
-        .select(sum_distinct(Account::credit_limit))
-        .all()
+        .pluck(raw_expr::<i64>("SUM(DISTINCT(credit_limit))"))
         .on(&tx)
         .await;
     check("L1039", &total);
@@ -233,7 +235,8 @@ async fn calculations__test_pluck_with_multiple_columns_and_selection_clause() {
     let tx = cx.tx().await;
     let rows = Account::query()
         .order(Account::id)
-        .select((Account::id, Account::credit_limit))
+        // `"id, credit_limit"`: a text per column, as every value read has a type.
+        .select((raw_expr::<i64>("id"), raw_expr::<i32>("credit_limit")))
         .all()
         .on(&tx)
         .await;
@@ -246,7 +249,8 @@ async fn calculations__test_pluck_with_line_endings() {
     let tx = cx.tx().await;
     let rows = Account::query()
         .order(Account::id)
-        .select((Account::id, Account::credit_limit))
+        // `"id, credit_limit\n"`: a text per column, as every value read has a type.
+        .select((raw_expr::<i64>("id"), raw_expr::<i32>("credit_limit\n")))
         .all()
         .on(&tx)
         .await;
@@ -260,8 +264,8 @@ async fn calculations__test_pluck_functions_with_alias() {
     let rows = Topic::query()
         .order(Topic::id)
         .select((
-            coalesce(Topic::id, Id::<Topic>::new(0)),
-            coalesce(Topic::title, "untitled"),
+            raw_expr::<i64>("COALESCE(id, 0) id"),
+            raw_expr::<String>("COALESCE(title, 'untitled') title"),
         ))
         .all()
         .on(&tx)
@@ -309,13 +313,12 @@ async fn calculations__test_should_group_by_multiple_fields_having_functions() {
     check("L204", &at!(c, "[\"Carl\", \"Reply\"]"));
 }
 
-async fn grouped_by_upper_type(lines: [&str; 4]) {
+async fn grouped_by_upper_type(lines: [&str; 4], group: &str) {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let c = Company::query()
-        .group(upper(Company::type_))
-        .select((upper(Company::type_), count()))
-        .all()
+        .group(raw_expr::<String>(group))
+        .count()
         .on(&tx)
         .await
         .map(grouped::map);
@@ -327,12 +330,16 @@ async fn grouped_by_upper_type(lines: [&str; 4]) {
 
 #[tokio::test]
 async fn calculations__test_should_calculate_grouped_by_function() {
-    grouped_by_upper_type(["L587", "L588", "L589", "L590"]).await;
+    grouped_by_upper_type(["L587", "L588", "L589", "L590"], r#"UPPER("type")"#).await;
 }
 
 #[tokio::test]
 async fn calculations__test_should_calculate_grouped_by_function_with_table_alias() {
-    grouped_by_upper_type(["L595", "L596", "L597", "L598"]).await;
+    grouped_by_upper_type(
+        ["L595", "L596", "L597", "L598"],
+        r#"UPPER(companies."type")"#,
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -354,10 +361,12 @@ async fn calculations__test_distinct_count_with_group_by_and_order_and_limit() {
 
 #[tokio::test]
 async fn calculations__test_should_group_by_summed_field_through_association_and_having() {
+    use loco_orm_conformance::ar::assoc::Company;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `companies(:rails_core).companies` is the companies whose `client_of` is the firm (id 6).
-    let c = Company::filter(Company::client_of.eq(6))
+    let rails_core = Company::find(Id::new(6)).on(&tx).await.unwrap();
+    let c = rails_core
+        .related(Company::companies)
         .group(Company::name)
         .having(sum(Company::id.raw()).gt(7))
         .select((Company::name, sum(Company::id.raw())))
@@ -383,14 +392,23 @@ async fn calculations__test_should_count_manual_select_with_include() {
     check("L669", &n);
 }
 
+/// The name Rails gives `count("posts"."id")`.
+#[model(table_name = "post_counts", primary_key = none)]
+pub struct PostCounts {
+    pub count_posts_id: i64,
+}
+
 #[tokio::test]
 async fn calculations__test_group_by_with_quoted_count_and_order_by_alias() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     let c = Post::query()
         .group(Post::type_)
-        .select((Post::type_, count_of(Post::id)))
-        .order(count_of(Post::id).asc())
+        .select((
+            Post::type_,
+            count_of(Post::id).as_(PostCounts::count_posts_id),
+        ))
+        .order(raw_expr::<i64>("count_posts_id"))
         .all()
         .on(&tx)
         .await

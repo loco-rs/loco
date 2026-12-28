@@ -106,9 +106,11 @@ fn conditions_nested_too_deep_are_an_error() {
                 _ => a | Shop::rank.eq(n),
             })
         };
-        let negated = |levels: i64| (0..levels).fold(Shop::rank.eq(1), |a, _| !a);
+        // One comparison would take the opposite operator, so the innermost condition has two.
+        let two = || Shop::rank.eq(1) & Shop::rank.ne(9);
+        let negated = |levels: i64| (0..levels).fold(two(), |a, _| !a);
         for db in shops("own_qb_long_deep").await {
-            for cond in [nested(900), nested(900).clone(), negated(900)] {
+            for cond in [nested(900), nested(900).clone(), negated(898)] {
                 assert!(cond.to_dot().len() > 900);
                 assert_eq!(names(&db, cond).await, ["North"], "{:?}", db.dialect());
             }

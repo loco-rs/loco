@@ -8,14 +8,14 @@ error[E0277]: the trait bound `(loco_orm::col::Col<Thing, thing::__names::id, 0,
    |
    = help: the trait `query::partial::PartialColumns<Thing>` is not implemented for `(loco_orm::col::Col<Thing, thing::__names::id, 0, 0>, loco_orm::col::Col<Other, other::__names::label, 0, 1>)`
    = help: the following other types implement trait `query::partial::PartialColumns<M>`:
-             (C1, C2)
-             (C1, C2, C3)
-             (C1, C2, C3, C4)
-             (C1, C2, C3, C4, C5)
-             (C1, C2, C3, C4, C5, C6)
-             (C1, C2, C3, C4, C5, C6, C7)
-             (C1, C2, C3, C4, C5, C6, C7, C8)
-             (C1,)
+             (A, B)
+             (A, B, C)
+             (A, B, C, D)
+             (A, B, C, D, E)
+             (A, B, C, D, E, F)
+             (A, B, C, D, E, F, G)
+             (A, B, C, D, E, F, G, H)
+             (A,)
 note: required by a bound in `query::partial::<impl Query<M, S>>::select_partial`
   --> src/query/partial.rs
    |

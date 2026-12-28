@@ -27,6 +27,8 @@ fn check_holds(key: &str, held: bool) {
 async fn relation__where__test_where_with_table_name_and_empty_hash() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
+    // `where(posts: {})` is `1=0`. A condition names its column, not a table with conditions under it, so the empty
+    // list is written without the name (D6214).
     let n = Post::filter(Cond::<Post>::any_of([])).count().on(&tx).await;
     check("L385", &n);
 }
@@ -36,6 +38,8 @@ async fn relation__where__test_where_with_table_name_and_empty_hash() {
 async fn relation__where__test_where_with_empty_hash_and_no_foreign_key() {
     let cx = Cx::new(&["edges"]).await;
     let tx = cx.tx().await;
+    // `where(sink: {})` is `1=0`. An association is compared with a record or a query here, never with a list of
+    // conditions, so the empty list is written without `sink` (D6214).
     let n = Edge::filter(Cond::<Edge>::any_of([])).count().on(&tx).await;
     check("L393", &n);
 }
@@ -69,7 +73,7 @@ async fn associations__has_many_associations__test_find_should_append_to_associa
 /// the reorder replaces the association's order, and the statement is valid SQL.
 #[tokio::test]
 async fn associations__has_many_associations__test_should_generate_valid_sql() {
-    use loco_orm_conformance::ar::assoc::xc::XcAuthor;
+    use loco_orm_conformance::ar::assoc::{k1, xc::XcAuthor};
     let cx = Cx::new(&[
         "authors",
         "posts",
@@ -86,8 +90,10 @@ async fn associations__has_many_associations__test_should_generate_valid_sql() {
     let last = david
         .related(XcAuthor::posts_with_comments_sorted_by_comment_id)
         .filter(raw::condition("comments.id > 0"))
-        .reorder(loco_orm::sql::raw_expr::<i64>(
-            "posts.legacy_comments_count DESC, posts.tags_count DESC",
+        // `comments_count` is an alias of `legacy_comments_count`. `last` turns both terms round.
+        .reorder((
+            k1::Post::legacy_comments_count.desc(),
+            k1::Post::tags_count.desc(),
         ))
         .last()
         .on(&tx)

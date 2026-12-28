@@ -188,16 +188,20 @@ async fn calculations__test_count_with_eager_loading_and_custom_order() {
 async fn calculations__test_count_with_eager_loading_and_custom_select_and_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // Rails ignores `select(:type)` and `order("comments.id")` when it counts an eager load: a
-    // typed `select` ends the eager load, so the query is the eager load itself.
+    // `count` and `count(:all)`, which is `size`, of an eager load leave the select list and the order out.
+    let posts = Post::query()
+        .eager_load(Post::comments)
+        .order(Comment::id.asc())
+        .narrow_select(Post::type_);
     for occurrence in 0..2 {
-        let (n, sql) = capture(
-            Post::query()
-                .eager_load(Post::comments)
-                .order(Comment::id.asc())
-                .count()
-                .on(&tx),
-        )
+        let (n, sql) = capture(async {
+            if occurrence == 0 {
+                posts.clone().count().on(&tx).await
+            } else {
+                let size = posts.clone().size().on(&tx).await?;
+                Ok(i64::try_from(size).unwrap())
+            }
+        })
         .await;
         let key = format!("L{}#0", 392 + occurrence);
         check(&key, &sql.statements.len());
@@ -341,10 +345,8 @@ async fn calculations__test_should_count_scoped_select_with_options() {
 async fn calculations__test_should_count_field_of_root_table_with_conflicting_group_by_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `group(:post_id)` and `group("comments.post_id")` are the same column (the one Loco
-    // spelling, a typed column); the third form's `select("DISTINCT posts.author_id")` is
-    // dropped by `count(:all)`, so it is the same count.
-    for line in ["L757", "L758", "L759"] {
+    // `group(:post_id)` and `group("comments.post_id")` are the same typed column.
+    for line in ["L757", "L758"] {
         let counts = Post::query()
             .joins(Post::comments)
             .group(Comment::post_id)
@@ -353,14 +355,23 @@ async fn calculations__test_should_count_field_of_root_table_with_conflicting_gr
             .await;
         check(line, &counts.map(grouped::map));
     }
+    // `count(:all)` does not read the select list.
+    let counts = Post::query()
+        .joins(Post::comments)
+        .narrow_select(loco_orm::sql::raw_expr::<i64>("DISTINCT posts.author_id"))
+        .group(Comment::post_id)
+        .size()
+        .on(&tx)
+        .await;
+    check("L759", &counts.map(grouped::map));
 }
 
 #[tokio::test]
 async fn calculations__test_async_pluck_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `relation = Topic.order(:id).load`: the plucked ids come from the loaded rows, and the
-    // async pluck is a promise of the same ids.
+    // `relation = Topic.order(:id).load`: `relation.pluck(:id)` comes from the loaded rows. `async_pluck` is asked of a
+    // copy of the relation, which is not loaded: Rails sends a statement for it, and so does the query here.
     let relation = Topic::query().order(Topic::id.asc());
     let loaded = relation.clone().load().on(&tx).await.unwrap();
     let mut promise = relation
@@ -521,14 +532,11 @@ async fn calculations__test_ids_on_relation() {
 async fn calculations__test_ids_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `loaded_companies.ids` on a loaded relation is a read of the loaded rows (D178): the
-    // value is what Rails asserts inside `assert_queries_count(0)`. Rails sorts both sides, so
-    // the sorted ids are the asserted value.
-    let loaded = Company::query().all().on(&tx).await.unwrap();
-    check(
-        "L1112#0/0:assert_equal",
-        &sorted(loaded.iter().map(|c| c.id).collect()),
-    );
+    let loaded = Company::query().load().on(&tx).await.unwrap();
+    // `assert_queries_count(0) { assert_equal company_ids.sort, loaded_companies.ids.sort }`
+    let (ids, sql) = capture(async { loaded.ids() }).await;
+    check("L1112#0", &sql.statements.len());
+    check("L1112#0/0:assert_equal", &sorted(ids));
 }
 
 #[tokio::test]
@@ -537,14 +545,13 @@ async fn calculations__test_ids_on_loaded_relation_with_scope() {
     let tx = cx.tx().await;
     let scoped = [Id::<Company>::new(1), Id::new(2)];
     let loaded = Company::filter(Company::id.in_list(scoped))
-        .all()
+        .load()
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L1121#0/0:assert_equal",
-        &sorted(loaded.iter().map(|c| c.id).collect()),
-    );
+    let (ids, sql) = capture(async { loaded.ids() }).await;
+    check("L1121#0", &sql.statements.len());
+    check("L1121#0/0:assert_equal", &sorted(ids));
 }
 
 #[tokio::test]
@@ -707,18 +714,16 @@ async fn calculations__test_ids_on_loaded_relation_with_includes_and_table_scope
         .on(&tx)
         .await
         .unwrap();
-    // Reading the loaded rows' ids sends no statement (D178); the value is what Rails asserts.
     let loaded = Company::query()
         .eager_load(Company::contracts)
         .filter(Contract::id.eq(contract.id))
-        .all()
+        .load()
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L1196#0/0:assert_equal",
-        &loaded.iter().map(|c| c.id).collect::<Vec<_>>(),
-    );
+    let (ids, sql) = capture(async { loaded.ids() }).await;
+    check("L1196#0", &sql.statements.len());
+    check("L1196#0/0:assert_equal", &ids);
 }
 
 #[tokio::test]
@@ -848,10 +853,8 @@ fn counted_for(counts: &[(Option<Company>, i64)], company: &Company) -> Option<i
 async fn calculations__test_should_group_by_summed_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `group(:firm).sum`: the sums by foreign key, looked up by the firm's key.
     let c = Account::query()
-        .group(Account::firm_id)
-        .sum(Account::credit_limit)
+        .calculate_by_relation(Account::firm, sum(Account::credit_limit))
         .on(&tx)
         .await
         .unwrap();
@@ -861,7 +864,8 @@ async fn calculations__test_should_group_by_summed_association() {
         ("L492", company_fixtures::FIRST_CLIENT),
     ] {
         let firm = Company::find(Id::new(label)).on(&tx).await.unwrap();
-        check(line, &c.get(&Some(firm.id)));
+        let of_firm = c.iter().find(|(key, _)| key.as_ref() == Some(&firm));
+        check(line, &of_firm.map(|(_, sum)| sum));
     }
 }
 
@@ -1049,12 +1053,13 @@ async fn calculations__test_async_pluck_none_relation() {
 async fn calculations__test_ids_async_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `loaded_companies.ids` reads the loaded rows; `async_ids` is a promise of the same ids.
+    // `loaded_companies.ids` reads the loaded rows. `async_ids` is asked of a copy of the relation, which is not loaded:
+    // Rails sends a statement for it, and so does the query here.
     let companies = Company::query().order(Company::id.asc());
     let loaded = companies.clone().load().on(&tx).await.unwrap();
     let mut promise = companies.ids_async().on(&tx).await.unwrap();
     check("L1128#0", &promise.is_async());
-    check("L1128#1", &loaded.pluck(Company::id));
+    check("L1128#1", &loaded.ids());
     check("L1128#1", promise.get().await.unwrap());
 }
 
@@ -1084,8 +1089,8 @@ async fn calculations__test_pluck_with_hash_argument_with_multiple_tables() {
 async fn calculations__test_pluck_with_qualified_name_on_loaded() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `pluck("topics.id", "replies.id")` before and after `topics.load`: the typed select reads
-    // the same columns either way.
+    // `pluck("topics.id", "replies.id")` before and after `topics.load`. `replies.id` is no attribute of the loaded
+    // topics, so Rails asks the database both times, and so does the query here.
     let topics = Topic::query()
         .join_alias::<RepliesTopics, _, _>(Topic::replies)
         .order(Topic::id.asc());

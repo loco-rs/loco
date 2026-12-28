@@ -7,10 +7,7 @@ async fn relations__test_find_all_using_where_with_relation_with_no_selects_and_
     use loco_orm_conformance::ar::cr::CrOrder;
     let cx = Cx::new(&["cpk_orders"]).await;
     let tx = cx.tx().await;
-    // `cpk_groceries_order_1`: `Cpk::Order.where(id: subquery.select(:id))`. A subquery that
-    // selects nothing (`where(id: subquery)`, Rails' ArgumentError "Cannot map composite primary
-    // key [..] to id") does not compile: `in_query` takes a select of one column (probe
-    // `ck_subquery_no_select`).
+    // `cpk_groceries_order_1`: `Cpk::Order.where(id: subquery.select(:id))`.
     let subquery = CrOrder::query()
         .filter_keys([(979_687_674, 885_633_525)])
         .select(CrOrder::id);
@@ -22,11 +19,17 @@ async fn relations__test_find_all_using_where_with_relation_with_no_selects_and_
         .await
         .unwrap();
     check("L970", &rows);
+    // `where(id: subquery)`: Rails' ArgumentError "Cannot map composite primary key [..] to id".
+    let reason =
+        "a subquery without a select does not compile (`tests/ui/ck_subquery_no_select.rs`)";
+    unchecked("L974", &["assert_raises"], reason);
+    unchecked("L978", &["assert_equal"], reason);
 }
 
 // ---- real ports (D212) ---------------------------------------------------------------------------
 
 use loco_orm_conformance::ar::assoc::Author;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 /// The message of the `ArgumentError` Rails raised.

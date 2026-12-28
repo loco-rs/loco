@@ -32,31 +32,39 @@ async fn relations__test_preloading_with_associations_default_scopes_and_merges(
     let rel = PostWithPreloadDefaultScope::query()
         .joins(PostWithPreloadDefaultScope::readers)
         .filter(PostWithPreloadDefaultScope::title.eq("Uhuu"))
-        // Rails' `preload_values` is a set: `preload(:readers)` over the default `preload(:readers)`
-        // is one load. A typed list names each relation once, so the receiver's list is the one.
-        .unscope_loads();
+        // Rails' `preload_values` is a set: `preload(:readers)` over the default `preload(:readers)` of both sides
+        // is one load. The type of a query lists each load, and `readers()` reads the one there is, so it is
+        // on this side alone (D6210).
+        .unscope_loads()
+        .preload(PostWithPreloadDefaultScope::readers);
     let result = PostWithPreloadDefaultScope::query()
+        .unscope_loads()
         .merge(rel)
         .all()
         .on(&tx)
         .await
         .unwrap();
-    // `assert_no_queries { assert_equal [reader], result_post.readers.to_a }`: `readers()` is
-    // there only because the load list carried through the merge.
-    check("L744/0:assert_equal", &result[0].readers().to_vec());
-    let _ = &reader;
+    // `assert_no_queries { assert_equal [reader], result_post.readers.to_a }`
+    let (readers, sql) = capture(async { result[0].readers().to_vec() }).await;
+    check("L744/0:assert_equal", &readers);
+    check("L744/0:assert_equal", &[&reader]);
+    check("L744/3:assert_equal", &sql.statements.len());
 
     // `PostWithIncludesDefaultScope.all.merge(includes(:readers).where(title: "Uhuu"))`.
     let rel = PostWithIncludesDefaultScope::query()
         .filter(PostWithIncludesDefaultScope::title.eq("Uhuu"))
-        .unscope_loads();
+        .unscope_loads()
+        .includes(PostWithIncludesDefaultScope::readers);
     let result = PostWithIncludesDefaultScope::query()
+        .unscope_loads()
         .merge(rel)
         .all()
         .on(&tx)
         .await
         .unwrap();
-    check("L751/0:assert_equal", &result[0].readers().to_vec());
+    let (readers, sql) = capture(async { result[0].readers().to_vec() }).await;
+    check("L751/0:assert_equal", &readers);
+    check("L751/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -103,19 +111,16 @@ async fn relations__test_find_or_initialize_by_with_cpk_association() {
         .on(&tx)
         .await
         .unwrap();
-    // `Cpk::Book.find_or_initialize_by(order: order2)`: no book of order2, so one is built from the
-    // order's composite key; `book.order` reads it back through `(shop_id, order_id)`.
-    let book = order2
-        .related(KqOrder::books)
-        .first_or_initialize(KqBook::new())
+    // `Cpk::Book.find_or_initialize_by(order: order2)`: no book of order2, so one is built with the order's
+    // composite key, and `book.order` reads it.
+    let book = KqBook::query()
+        .find_or_initialize_by(KqBook::order.is(&order2).unwrap(), KqBook::new())
         .on(&tx)
         .await
         .unwrap();
-    let loaded = KqOrder::find((
-        book.get(KqBook::shop_id),
-        book.get(KqBook::order_id).unwrap(),
-    ))
-    .on(&tx)
-    .await;
-    check("L1743", &loaded);
+    let OrNew::New(book) = book else {
+        panic!("a book of order2 was found");
+    };
+    let order = book.related(KqBook::order).take().on(&tx).await.unwrap();
+    check("L1743", &order);
 }

@@ -15,6 +15,7 @@ Reading:
 - `merge` on a `disable_joins` relation cannot replace the condition that ties the records to their owner.
 - `find` on the base of a single-table family answers the base type, not the subtype.
 - A raw query through a subtype fails with `Error::Decode` when it returns a row of another type. Rails answers the record.
+- A migration does not empty the cache of a `Cached` handle, which may answer rows it read before. Rails runs both on one connection and the migration empties the cache.
 
 Writing a row:
 
