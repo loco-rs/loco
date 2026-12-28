@@ -672,6 +672,15 @@ async fn scoping__default_scoping__test_unscope_overrides_default_scope() {
 async fn scoping__default_scoping__test_unscope_after_reordering_and_combining() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // Rows that earlier tests wrote and rolled back can move the ones read without an order below; Rails'
+    // answer has them by id.
+    if cx.db().dialect() == loco_orm::Dialect::Postgres {
+        loco_orm::raw::execute("CLUSTER developers USING developers_pkey")
+            .run()
+            .on(&tx)
+            .await
+            .expect("rows in id order");
+    }
     let expected = Developer::query()
         .order(Developer::id.desc())
         .order(Developer::name.desc())

@@ -52,7 +52,11 @@ async fn arel__visitors__dot__test_klass_name_gsub_2() {
     let by_name = User::query().group(User::name).select(User::name);
     let joined = User::query().join_as::<UsersFoo, _, _>(User::id.eq(UsersFoo::col(User::id)));
     let dots = [
-        ((!User::name.eq("a")).to_dot(), "Arel::Nodes::Not"),
+        // `!` on one comparison takes the opposite operator, so the negated condition is one that has none.
+        (
+            (!(User::name.eq("a") | User::name.eq("b"))).to_dot(),
+            "Arel::Nodes::Not",
+        ),
         (by_name.to_dot(), "Arel::Nodes::Group"),
         (joined.to_dot(), "Arel::Nodes::On"),
         (

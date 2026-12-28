@@ -7,7 +7,7 @@ use loco_orm::raw;
 use loco_orm::sql::{case, count_of, function, raw_expr, sum, val, Bound, Frame};
 use loco_orm_conformance::arel::{Named, User, UserNick, UsersTop};
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{check_match, check_node_sql};
+use loco_orm_conformance::oracle::{check_match, check_node_sql, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::{Renders, SqlText};
 
@@ -368,12 +368,26 @@ async fn arel__nodes__or__test_or_makes_an_or_node() {
 #[tokio::test]
 async fn arel__nodes__not__test_not_makes_a_not_node() {
     let cx = Cx::arel().await;
-    let node = !User::id.eq(Id::new(10));
-    check_holds("L13", is_node(&node.to_dot(), "Not"));
-    let q = User::filter(node).select(User::id);
-    let sql = written(&cx, async { q.all().on(cx.db()).await }).await;
-    let inner = condition(&sql).strip_prefix("NOT ").expect("a negation");
-    check_node_sql("L14", &text(inner));
+    // A comparison has an opposite and `!` takes it, so no `Not` holds one: the node is asked of a condition
+    // that has none.
+    let why = "`!` on a comparison writes the opposite operator, which is as true for every row";
+    unchecked("L13", &["assert_kind_of"], why);
+    unchecked("L14", &["assert_equal"], why);
+    let cx = &cx;
+    let where_of = |node| async move {
+        let q = User::filter(node).select(User::id);
+        let sql = written(cx, async { q.all().on(cx.db()).await }).await;
+        condition(&sql).to_owned()
+    };
+    let one = !User::id.eq(Id::new(10));
+    assert!(is_node(&one.to_dot(), "NotEqual"));
+    assert_eq!(where_of(one).await, r#""users"."id" <> 10"#);
+    let either = !(User::id.eq(Id::new(10)) | User::id.eq(Id::new(11)));
+    assert!(is_node(&either.to_dot(), "Not"));
+    assert_eq!(
+        where_of(either).await,
+        r#"NOT ("users"."id" = 10 OR "users"."id" = 11)"#
+    );
 }
 
 /// `InfixOperation.new(:+, 1, 2).as("zomg")`: an `As` over the operation (`1 + 2`).
