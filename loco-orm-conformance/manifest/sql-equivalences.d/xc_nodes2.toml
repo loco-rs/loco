@@ -1,0 +1,7 @@
+[[equivalent]]
+test = "arel__nodes__not__test_not_makes_a_not_node"
+key = "L14"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = '"users"."id" = 10'
+loco = '"users"."id" = (10)'
