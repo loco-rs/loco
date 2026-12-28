@@ -37,8 +37,7 @@ pub struct QueryValues {
     pub reordering: Option<bool>,
     /// `skip_query_cache_value`.
     pub skip_query_cache: Option<bool>,
-    /// `strict_loading_value`: a query's strictness is a type marker (`Query::strict_loading`), so the snapshot of a
-    /// fresh or unmarked query reads `None`.
+    /// `strict_loading_value`: `Some(true)` after `Query::strict_loading`.
     pub strict_loading: Option<bool>,
     /// `reverse_order_value`: `Some(true)` once the query was reversed on its implicit order.
     pub reverse_order: Option<bool>,
@@ -88,8 +87,14 @@ fn values_of(ast: &SelectAst) -> QueryValues {
 impl<M: Model, S, L> Query<M, S, L> {
     /// Rails `relation.values`: a snapshot of what the query holds.
     #[must_use]
-    pub fn values(&self) -> QueryValues {
-        values_of(&self.ast)
+    pub fn values(&self) -> QueryValues
+    where
+        L: crate::load::LoadSet<M>,
+    {
+        QueryValues {
+            strict_loading: L::STRICT.then_some(true),
+            ..values_of(&self.ast)
+        }
     }
 
     /// Rails `create_with_value`: the column values a new row of this query starts with, by column name.

@@ -24,48 +24,34 @@ async fn relation__structural_compatibility__test_compatible_values() {
 
 #[tokio::test]
 async fn relation__structural_compatibility__test_incompatible_single_value_relations() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let compatible = Post::query()
-        .distinct()
-        .filter(Post::id.eq(Id::new(1)))
-        .or(Post::filter(Post::id.in_list([Id::new(2), Id::new(3)])))
-        .all()
-        .on(&tx)
-        .await
-        .is_ok();
+    let _cx = Cx::new(FIXTURES).await;
+    let left = Post::query().distinct().filter(Post::id.eq(Id::new(1)));
+    let right = Post::filter(Post::id.in_list([Id::new(2), Id::new(3)]));
+    let compatible = left.structurally_compatible(&right);
     check("L21", &compatible);
 }
 
 #[tokio::test]
 async fn relation__structural_compatibility__test_incompatible_multi_value_relations() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let compatible = Post::query()
+    let _cx = Cx::new(FIXTURES).await;
+    let left = Post::query()
         .order(Post::body.asc())
-        .filter(Post::id.eq(Id::new(1)))
-        .or(Post::filter(Post::id.in_list([Id::new(2), Id::new(3)])).order(Post::id.desc()))
-        .all()
-        .on(&tx)
-        .await
-        .is_ok();
+        .filter(Post::id.eq(Id::new(1)));
+    let right = Post::filter(Post::id.in_list([Id::new(2), Id::new(3)])).order(Post::id.desc());
+    let compatible = left.structurally_compatible(&right);
     check("L28", &compatible);
 }
 
 #[tokio::test]
 async fn relation__structural_compatibility__test_incompatible_unscope() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let compatible = Post::query()
+    let _cx = Cx::new(FIXTURES).await;
+    let left = Post::query()
         .order(Post::body.asc())
         .filter(Post::id.eq(Id::new(1)))
-        .unscope(loco_orm::Clause::Order)
-        .or(Post::query()
-            .order(Post::body.asc())
-            .filter(Post::id.eq(Id::new(2))))
-        .all()
-        .on(&tx)
-        .await
-        .is_ok();
+        .unscope(loco_orm::Clause::Order);
+    let right = Post::query()
+        .order(Post::body.asc())
+        .filter(Post::id.eq(Id::new(2)));
+    let compatible = left.structurally_compatible(&right);
     check("L35", &compatible);
 }

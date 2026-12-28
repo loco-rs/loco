@@ -260,14 +260,17 @@ async fn relation__order__test_order_with_association() {
     let cx = cx().await;
     let tx = cx.tx().await;
     books(&tx).await;
-    let included = || HyBook::query().eager_load(HyBook::author);
+    // `includes(:author)` with an order on `authors` is read through a join. A typed order needs the table in the
+    // query's type (D6100), so the terms on it are text; `references` names it where Rails' term is not a string.
+    let included = || HyBook::query().includes(HyBook::author);
+    let referenced = || included().references(HyBook::author);
     // `order(authors: { name: :asc }, books: { name: :asc })`.
     check(
         "L55",
         &relation(
             "Book",
-            &included()
-                .order((RqAuthor::name.asc(), HyBook::name.asc()))
+            &referenced()
+                .order((raw_expr::<String>("authors.name ASC"), HyBook::name.asc()))
                 .all()
                 .on(&tx)
                 .await,
@@ -305,8 +308,8 @@ async fn relation__order__test_order_with_association() {
         "L58",
         &relation(
             "Book",
-            &included()
-                .order((RqAuthor::name.asc(), HyBook::name))
+            &referenced()
+                .order((raw_expr::<String>("authors.name ASC"), HyBook::name))
                 .all()
                 .on(&tx)
                 .await,
@@ -317,8 +320,8 @@ async fn relation__order__test_order_with_association() {
         "L59",
         &relation(
             "Book",
-            &included()
-                .order((RqAuthor::name, HyBook::name))
+            &referenced()
+                .order((raw_expr::<String>("authors.name"), HyBook::name))
                 .all()
                 .on(&tx)
                 .await,
@@ -329,8 +332,8 @@ async fn relation__order__test_order_with_association() {
         "L63",
         &relation(
             "Book",
-            &included()
-                .order((RqAuthor::name.desc(), HyBook::name.asc()))
+            &referenced()
+                .order((raw_expr::<String>("authors.name DESC"), HyBook::name.asc()))
                 .all()
                 .on(&tx)
                 .await,
@@ -353,8 +356,8 @@ async fn relation__order__test_order_with_association() {
         "L65",
         &relation(
             "Book",
-            &included()
-                .order((RqAuthor::name.desc(), HyBook::name.asc()))
+            &referenced()
+                .order((raw_expr::<String>("authors.name DESC"), HyBook::name.asc()))
                 .all()
                 .on(&tx)
                 .await,
@@ -365,8 +368,8 @@ async fn relation__order__test_order_with_association() {
         "L66",
         &relation(
             "Book",
-            &included()
-                .order((RqAuthor::name.desc(), HyBook::name))
+            &referenced()
+                .order((raw_expr::<String>("authors.name DESC"), HyBook::name))
                 .all()
                 .on(&tx)
                 .await,
@@ -379,7 +382,8 @@ async fn relation__order__test_order_with_association_alias() {
     let cx = cx().await;
     let tx = cx.tx().await;
     books(&tx).await;
-    // The include is joined under the association's name.
+    // Rails joins the include because the order names it, under the association's name. Here the join and its name are
+    // asked for (`eager_load_as`), so that the order alone brings them is not checked.
     let included = || HyBook::query().eager_load_as::<BookAuthor, _, _>(HyBook::author);
     let author_name = || BookAuthor::col(RqAuthor::name);
     // `order(author: { name: :asc }, books: { name: :asc })`.

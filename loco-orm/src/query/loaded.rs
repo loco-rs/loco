@@ -5,8 +5,12 @@
 //! a [`Loaded`] handle, where `size`, `is_empty`, `many`, `none` and `exactly_one` read the rows
 //! and send nothing (Rails: a loaded relation's `size` is `records.size`).
 
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+
 use crate::error::{Asked, Error, Result};
-use crate::exec::Executor;
+use crate::exec::{Current, Executor, Run};
 use crate::load::LoadSet;
 use crate::model::{Column, Keyed, Model};
 use crate::query::{count_rows, count_to_two, Counting, LazyReads, Query};
@@ -75,23 +79,45 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub async fn load<E: Executor>(self, db: &E) -> Result<Loaded<L::Output>>
     where
         L: LoadSet<M>,
+        S: 'static,
     {
+        let query = self.clone();
         Ok(Loaded {
             rows: Some(self.__in_all(db).await?),
+            again: Some(Arc::new(move |db| {
+                let query = query.clone();
+                Box::pin(async move { query.__in_all(&db).await })
+            })),
         })
     }
 }
 
 /// A loaded relation: the rows, and whether they are still there (Rails `loaded?`, `reset`).
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Loaded<T> {
     rows: Option<Vec<T>>,
+    /// Reads the query's rows again.
+    again: Option<Again<T>>,
+}
+
+type Rows<T> = Pin<Box<dyn Future<Output = Result<Vec<T>>> + Send>>;
+type Again<T> = Arc<dyn Fn(Current) -> Rows<T> + Send + Sync>;
+
+impl<T: std::fmt::Debug> std::fmt::Debug for Loaded<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Loaded")
+            .field("rows", &self.rows)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Not loaded (Rails: a relation nobody has read).
 impl<T> Default for Loaded<T> {
     fn default() -> Self {
-        Self { rows: None }
+        Self {
+            rows: None,
+            again: None,
+        }
     }
 }
 
@@ -105,6 +131,25 @@ impl<T> Loaded<T> {
     /// Forget the rows (Rails `reset`).
     pub fn reset(&mut self) {
         self.rows = None;
+    }
+
+    /// Forget the rows and read the query again (Rails `reload`): the same handle, with the rows there are now. After a
+    /// failed read it is not loaded.
+    ///
+    /// # Errors
+    /// The query's own, and `Error::Configuration` for a handle no query loaded (`Loaded::default()`).
+    pub fn reload(&mut self) -> Run<impl Future<Output = Result<&mut Self>> + Send>
+    where
+        T: Send + Sync,
+    {
+        Run::__new(async move {
+            self.rows = None;
+            let again = self.again.clone().ok_or_else(|| {
+                crate::error::Error::Configuration("reload: no query loaded this handle".to_owned())
+            })?;
+            self.rows = Some(again(Current::get()?).await?);
+            Ok(self)
+        })
     }
 
     /// The rows (Rails `records` / `to_a`); empty after `reset`.
@@ -258,6 +303,14 @@ impl<T: LazyReads> Loaded<T> {
             }),
         }
     }
+}
+
+/// The values of `columns` in each of `rows`.
+pub(super) fn pluck_rows<M: Model, C: RecordValues<M>>(
+    rows: &[M],
+    columns: C,
+) -> Result<Vec<C::Values>> {
+    rows.iter().map(|row| columns.read(row)).collect()
 }
 
 /// A column of `M`, or a tuple of them, read from a record: what [`Loaded::pluck`] takes.

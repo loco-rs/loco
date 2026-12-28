@@ -1,6 +1,8 @@
 //! The structural-compatibility rows of `relation/or_test.rb` (D118): `Query::or` rejects
 //! two queries that differ in more than their conditions.
 
+use loco_orm::raw;
+use loco_orm::sql::raw_expr;
 use loco_orm_conformance::ar::assoc::Post;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -89,10 +91,11 @@ async fn relation__or__test_structurally_incompatible_values() {
         .preload(author)
         .or(post().preload(author));
     check("L168/0:assert", &preload.all().on(&tx).await.is_ok());
-    // `group(:author_id).group(:author_id)`: one `group` takes the list. A grouped query selects.
+    // `group(:author_id).group(:author_id).or(group(:author_id))`: each `group_records` adds its key.
     let group = post()
-        .group((Post::author_id, Post::author_id))
-        .or(post().group((Post::author_id, Post::author_id)))
+        .group_records(Post::author_id)
+        .group_records(Post::author_id)
+        .or(post().group_records(Post::author_id))
         .select(Post::author_id);
     check("L168/0:assert", &group.all().on(&tx).await.is_ok());
     let joins = post().joins(author).joins(author).or(post().joins(author));
@@ -128,32 +131,47 @@ const fn id_of(n: i64) -> Id<Post> {
     Id::new(n)
 }
 
+/// `Post.where(sql)`, the text both databases read.
+fn where_text(sql: &str) -> Query<Post> {
+    Post::filter(raw::condition(sql))
+}
+
+/// `where(sql).sort_by(&:id)`.
+async fn sorted(query: Query<Post>, tx: &impl Executor) -> Vec<Post> {
+    let mut rows = query.all().on(tx).await.unwrap();
+    rows.sort_by_key(|post| post.id);
+    rows
+}
+
 /// `scope :containing_the_letter_a, -> { where("body LIKE '%a%'") }`.
-fn containing_the_letter_a() -> Query<Post> {
-    Post::filter(Post::body.contains("a"))
+fn containing_the_letter_a(posts: Query<Post>) -> Query<Post> {
+    posts.filter(raw::condition("body LIKE '%a%'"))
 }
 
 /// `scope :titled_with_an_apostrophe, -> { where("title LIKE '%''%'") }`.
-fn titled_with_an_apostrophe() -> Query<Post> {
-    Post::filter(Post::title.contains("'"))
+fn titled_with_an_apostrophe(posts: Query<Post>) -> Query<Post> {
+    posts.filter(raw::condition("title LIKE '%''%'"))
 }
 
 /// `scope :typographically_interesting, -> { containing_the_letter_a.or(titled_with_an_apostrophe) }`.
-fn typographically_interesting() -> Query<Post> {
-    containing_the_letter_a().or(titled_with_an_apostrophe())
+fn typographically_interesting(posts: Query<Post>) -> Query<Post> {
+    containing_the_letter_a(posts.clone()).or(titled_with_an_apostrophe(posts))
 }
 
 #[tokio::test]
 async fn relation__or__test_or_with_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // The other side of the assertion is a query of its own: both are the recorded rows.
+    let expected = where_text("id = 1 or id = 2").all().on(&tx).await;
     let rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::filter(Post::id.eq(id_of(2))))
         .all()
         .on(&tx)
         .await
         .unwrap();
-    check("L16", &rows);
+    check("L16#0", &expected);
+    check("L16#0", &rows);
 }
 
 #[tokio::test]
@@ -254,6 +272,12 @@ async fn relation__or__test_or_without_right_where() {
 async fn relation__or__test_or_preserves_other_querying_methods() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // The other side of the assertion is a query of its own: both are the recorded rows.
+    let expected = where_text("id = 1 or id = 2 or id = 3")
+        .order(Post::body.asc())
+        .all()
+        .on(&tx)
+        .await;
     let partial = || Post::query().order(Post::body.asc());
     let rows = partial()
         .filter(Post::id.eq(id_of(1)))
@@ -262,7 +286,8 @@ async fn relation__or__test_or_preserves_other_querying_methods() {
         .on(&tx)
         .await
         .unwrap();
-    check("L61", &rows);
+    check("L61#0", &expected);
+    check("L61#0", &rows);
     let rows = Post::query()
         .order(Post::body.asc())
         .filter(Post::id.eq(id_of(1)))
@@ -273,7 +298,8 @@ async fn relation__or__test_or_preserves_other_querying_methods() {
         .on(&tx)
         .await
         .unwrap();
-    check("L62", &rows);
+    check("L62#0", &expected);
+    check("L62#0", &rows);
 }
 
 #[tokio::test]
@@ -281,6 +307,14 @@ async fn relation__or__test_or_when_grouping() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let groups = || Post::filter(Post::id.lt(id_of(10))).group(Post::body);
+    // The other side of the assertion is a query of its own: both are the recorded rows.
+    let expected = groups()
+        .having(raw::condition("COUNT(*) > 1 OR body like 'Such%'"))
+        .select((Post::body, count()))
+        .all()
+        .on(&tx)
+        .await
+        .map(loco_orm_conformance::grouped::map);
     let counts = groups()
         .having(count().gt(1))
         .or(groups().having(Post::body.starts_with("Such")))
@@ -289,40 +323,53 @@ async fn relation__or__test_or_when_grouping() {
         .on(&tx)
         .await
         .map(loco_orm_conformance::grouped::map);
-    check("L110", &counts);
+    check("L110#0", &expected);
+    check("L110#0", &counts);
 }
 
 #[tokio::test]
 async fn relation__or__test_or_with_named_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // The other side of the assertion is a query of its own: both are the recorded rows.
+    let expected = where_text("id = 1 or body LIKE '%a%'").all().on(&tx).await;
     let rows = Post::filter(Post::id.eq(id_of(1)))
-        .or(containing_the_letter_a())
+        .or(containing_the_letter_a(Post::query()))
         .all()
         .on(&tx)
         .await
         .unwrap();
-    check("L115", &Rel("Post", &rows));
+    check("L115#0", &Rel("Post", &expected.unwrap()));
+    check("L115#0", &Rel("Post", &rows));
 }
 
 #[tokio::test]
 async fn relation__or__test_or_inside_named_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = typographically_interesting()
+    // `Post.order(id: :desc).typographically_interesting`: the scope's own `or` runs on the ordered relation.
+    let expected = where_text("body LIKE '%a%' OR title LIKE '%''%'")
+        .order(raw_expr::<i64>("id DESC"))
+        .all()
+        .on(&tx)
+        .await;
+    check("L120#0", &Rel("Post", &expected.unwrap()));
+    let rows = Post::query()
         .order(Post::id.desc())
+        .scope(typographically_interesting)
         .all()
         .on(&tx)
         .await
         .unwrap();
-    check("L120", &Rel("Post", &rows));
+    check("L120#0", &Rel("Post", &rows));
 }
 
 #[tokio::test]
 async fn relation__or__test_or_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `p.load` then `p.or(..)`: a loaded relation is a value here; `or` builds a new query.
+    // `p.load` then `p.or(..)`: the rows are in a `Loaded` handle and `or` is asked of the query they came from, so
+    // that `or` leaves the loaded rows of its receiver behind is not asked: the handle has no `or`.
     let p = Post::filter(Post::id.eq(id_of(1)));
     let loaded = p.clone().load().on(&tx).await.unwrap();
     check("L132", &loaded.loaded());
@@ -339,14 +386,13 @@ async fn relation__or__test_or_on_loaded_relation() {
 async fn relation__or__test_or_with_references_inequality() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
-    // `includes(:author).where(authors: {id: 1}).or(includes(:author).where(title: ..))`: a condition
-    // on the included table makes `includes` an `eager_load`.
-    let mut rows = Post::query()
-        .eager_load(Post::author)
-        .filter(Author::id.eq(Id::<Author>::new(1)))
-        .or(Post::query()
-            .eager_load(Post::author)
-            .filter(Post::title.eq("I don't have any comments")))
+    // `includes(:author).where(authors: {id: 1}).or(includes(:author).where(title: ..))`: only the left side refers to
+    // the included table (D6100: its condition is text, with the reference named).
+    let joined = || Post::query().includes(Post::author);
+    let mut rows = joined()
+        .references(Post::author)
+        .filter(raw::condition("authors.id = ?").bind(1_i64))
+        .or(joined().filter(Post::title.eq("I don't have any comments")))
         .all()
         .on(&tx)
         .await
@@ -356,7 +402,14 @@ async fn relation__or__test_or_with_references_inequality() {
         .iter()
         .map(|p| Borrow::<Post>::borrow(p).clone())
         .collect();
-    check("L149", &posts);
+    // `Author.find(1).posts + Post.where(title: ..)`, the other side.
+    let author = Author::find(Id::new(1)).on(&tx).await.unwrap();
+    let mut expected = author.related(Author::posts).all().on(&tx).await.unwrap();
+    let titled = Post::filter(Post::title.eq("I don't have any comments"));
+    expected.extend(titled.all().on(&tx).await.unwrap());
+    expected.sort_by_key(|p| p.id);
+    check("L149#0", &expected);
+    check("L149#0", &posts);
 }
 
 #[tokio::test]
@@ -398,6 +451,14 @@ mod sti {
     async fn relation__or__test_or_with_sti_relation() {
         let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
         let tx = cx.tx().await;
+        // `Post.where("id = 1 or id = 2").sort_by(&:id)`, the other side.
+        let mut expected = Post::filter(loco_orm::raw::condition("id = 1 or id = 2"))
+            .all()
+            .on(&tx)
+            .await
+            .unwrap();
+        expected.sort_by_key(|p| p.id.into_inner());
+        check("L125#0", &expected);
         let mut rows = Post::query()
             .filter(Post::id.eq(Id::<Post>::new(1)))
             .or(SpecialPost::query().widen::<Post>())
@@ -406,7 +467,7 @@ mod sti {
             .await
             .unwrap();
         rows.sort_by_key(|p| p.id.into_inner());
-        check("L125", &rows);
+        check("L125#0", &rows);
     }
 }
 
@@ -416,6 +477,8 @@ mod sti {
 async fn relation__or__test_or_with_unscope_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // The other side of the assertion is a query of its own: both are the recorded rows.
+    let expected = sorted(where_text("id = 1 or id = 2"), &tx).await;
     let partial = || Post::filter(Post::id.eq(Id::new(1)) & Post::id.ne(Id::new(2)));
     let mut rows = partial()
         .or(partial()
@@ -426,7 +489,8 @@ async fn relation__or__test_or_with_unscope_where() {
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id);
-    check("L84", &rows);
+    check("L84#0", &expected);
+    check("L84#0", &rows);
 }
 
 #[tokio::test]
@@ -448,6 +512,8 @@ async fn relation__or__test_or_with_unscope_where_column() {
 async fn relation__or__test_or_with_unscope_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // The other side of the assertion is a query of its own: both are the recorded rows.
+    let expected = sorted(where_text("id = 1 or id = 2"), &tx).await;
     let mut rows = Post::query()
         .order(Post::body.asc())
         .filter(Post::id.eq(Id::new(1)))
@@ -458,7 +524,8 @@ async fn relation__or__test_or_with_unscope_order() {
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id);
-    check("L95", &rows);
+    check("L95#0", &expected);
+    check("L95#0", &rows);
     let mut rows = Post::query()
         .order(Post::id.asc())
         .filter(Post::id.eq(Id::new(1)))
@@ -471,5 +538,6 @@ async fn relation__or__test_or_with_unscope_order() {
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id);
-    check("L96", &rows);
+    check("L96#0", &expected);
+    check("L96#0", &rows);
 }

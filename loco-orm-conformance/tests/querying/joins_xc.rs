@@ -171,15 +171,35 @@ macro_rules! from_row {
     };
 }
 
+/// `relation.pluck(:id)` and `subquery.pluck(:id)`.
+macro_rules! from_pluck_row {
+    ($name:ident, $key:literal, $from:literal) => {
+        #[tokio::test]
+        async fn $name() {
+            let cx = Cx::new(COMMENT_FIXTURES).await;
+            let tx = cx.tx().await;
+            let relation = || {
+                Comment::query()
+                    .joins(Comment::post)
+                    .order(Comment::id.asc())
+            };
+            let plain = relation().pluck(Comment::id).on(&tx).await;
+            check($key, &plain.unwrap());
+            let subquery = relation().from_raw($from);
+            check($key, &subquery.pluck(Comment::id).on(&tx).await.unwrap());
+        }
+    };
+}
+
 // `Comment.from("comments /*! USE INDEX (PRIMARY) */").joins(:post).select(:id).order(:id)`, and its `pluck(:id)`.
 from_row!(
     relations__test_select_with_from_includes_original_table_name,
     "L197",
     "comments /*! USE INDEX (PRIMARY) */"
 );
-from_row!(
+from_pluck_row!(
     relations__test_pluck_with_from_includes_original_table_name,
-    "L203",
+    "L203#0",
     "comments /*! USE INDEX (PRIMARY) */"
 );
 from_row!(
@@ -187,9 +207,9 @@ from_row!(
     "L209",
     "\"comments\" /*! USE INDEX (PRIMARY) */"
 );
-from_row!(
+from_pluck_row!(
     relations__test_pluck_with_from_includes_quoted_original_table_name,
-    "L215",
+    "L215#0",
     "\"comments\" /*! USE INDEX (PRIMARY) */"
 );
 

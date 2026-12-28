@@ -322,6 +322,16 @@ pub trait ChangeSetMany: ChangeSet<Rows = ManyRows, Model: Writable> {
         Self::__wrap(self.__unwrap().rekey_with(expr))
     }
 
+    /// Move a counter column of every row the query names by `by`, a NULL counted as 0 (Rails
+    /// `relation.update_counters(replies_count: 1)`): `col = COALESCE(col, 0) + by`, written by
+    /// [`update_all`](Self::update_all). `Model::counters` does it for keys in hand.
+    ///
+    /// # Errors
+    /// `Error::Configuration` for a delta the column's type does not hold.
+    fn add<C: Column<Model = Self::Model>>(self, column: C, by: i64) -> Result<Self> {
+        Ok(Self::__wrap(self.__unwrap().add(column, by)?))
+    }
+
     /// Leave the lock version where it is in this `update_all`: Rails' string form
     /// (`update_all("hits = hits + 1")`) does not move it, its hash form does.
     #[must_use]

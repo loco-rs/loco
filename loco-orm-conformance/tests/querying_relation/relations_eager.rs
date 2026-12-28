@@ -73,7 +73,12 @@ async fn relations__test_to_sql_on_eager_join() {
     let query = EPost::query()
         .eager_load(EPost::last_comment)
         .order(loco_orm::sql::raw_expr::<i64>("comments.id DESC"));
-    check_relation_sql("L776", &Sql::of(&query, cx.db().dialect()));
+    check_relation_sql("L776#0", &Sql::of(&query, cx.db().dialect()));
+    // `capture_sql { relation.to_a }.first`, the other side: the statement the read sends.
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(query.all().on(&tx)).await;
+    rows.unwrap();
+    check_relation_sql("L776#0", &sql);
 }
 
 /// Whether the statement a relation sends is the JOIN form (Rails `eager_loading?`: `includes` + a reference to the table).
@@ -86,30 +91,22 @@ fn joined(query: &impl loco_orm_conformance::sql::Renders, cx: &Cx) -> bool {
 #[tokio::test]
 async fn relations__test_references_triggers_eager_loading() {
     let cx = Cx::new(FIXTURES).await;
+    let scope = EPost::query().includes(EPost::comments);
+    check("L1896#0", &!scope.eager_loading());
     // `includes(:comments)` alone preloads: no JOIN.
-    check(
-        "L1896",
-        &!joined(&EPost::query().includes(EPost::comments), &cx),
-    );
-    // `.references(:comments)` joins it.
-    check(
-        "L1897",
-        &joined(
-            &EPost::query()
-                .includes(EPost::comments)
-                .references(EPost::comments),
-            &cx,
-        ),
-    );
+    check("L1896#0", &!joined(&scope, &cx));
+    let scope = scope.references(EPost::comments);
+    check("L1897#0", &scope.eager_loading());
+    check("L1897#0", &joined(&scope, &cx));
 }
 
 #[tokio::test]
 async fn relations__test_references_doesnt_trigger_eager_loading_if_reference_not_included() {
     let cx = Cx::new(FIXTURES).await;
-    check(
-        "L1902",
-        &!joined(&EPost::query().references(EPost::comments), &cx),
-    );
+    let scope = EPost::query().references(EPost::comments);
+    check("L1902#0", &!scope.eager_loading());
+    // No table is joined either.
+    check("L1902#0", &!joined(&scope, &cx));
 }
 
 #[tokio::test]

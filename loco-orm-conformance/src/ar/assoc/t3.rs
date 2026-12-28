@@ -83,6 +83,7 @@ topic! {
     /// `Topic`: the base class; `has_many :replies, foreign_key: "parent_id"`.
     #[model(table_name = "topics", sti(column = type_))]
     #[has_many(replies: Reply, foreign_key = parent_id)]
+    #[has_many(open_replies: Reply, foreign_key = parent_id, scope = |q| q.filter(Reply::approved.eq(true)))]
     Topic, Option<WhichTopic>
 }
 
@@ -92,6 +93,36 @@ topic! {
     #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = replies_count)]
     #[belongs_to(regexp_topic: Topic, foreign_key = parent_id, scope = |q| q.filter(Topic::title.regexp("rails")))]
     Reply, WhichTopic
+}
+
+#[scopes]
+impl Topic {
+    /// `scope :rejected, -> { where(approved: false) }`.
+    #[scope]
+    pub fn rejected(q: Query<Topic>) -> Query<Topic> {
+        q.filter(Topic::approved.eq(false))
+    }
+
+    /// `def self.nested_scoping(scope); scope.base; end`, with `scope :base, -> { all }`: the relation given.
+    #[scope]
+    pub fn nested_scoping(_q: Query<Topic>, scope: Query<Reply>) -> Query<Reply> {
+        scope
+    }
+}
+
+#[scopes]
+impl Reply {
+    /// `scope :approved, -> { where(approved: true) }`.
+    #[scope]
+    pub fn approved_only(q: Query<Reply>) -> Query<Reply> {
+        q.filter(Reply::approved.eq(true))
+    }
+
+    /// `scope :ordered, -> { Reply.order(:id) }`: a relation of its own, whatever it is called on.
+    #[scope]
+    pub fn ordered(_q: Query<Reply>) -> Query<Reply> {
+        Reply::query().order(Reply::id.asc())
+    }
 }
 
 topic! {

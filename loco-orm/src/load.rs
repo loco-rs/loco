@@ -6859,13 +6859,7 @@ pub trait RelationOps: Relation {
     /// link column equals the target's `primary_key` column. A relation of one link only; a
     /// `through` chain is `Error::Unsupported`.
     fn is(self, target: &Self::Target) -> Result<Cond<Self::Source>> {
-        let hops = Self::hops();
-        let [hop] = hops.as_slice() else {
-            return Err(Error::Configuration(format!(
-                "`{}::is` needs a relation of one link; `through` chains have more",
-                Self::NAME
-            )));
-        };
+        let hop = one_link::<Self>("is")?;
         let mut sets = Vec::new();
         for (to, from) in hop.to_cols().into_iter().zip(hop.source_cols()) {
             let value = crate::model::bind_of(target, to).ok_or_else(|| {
@@ -6879,31 +6873,81 @@ pub trait RelationOps: Relation {
         Ok(Cond::from_node(eq_sets(hop.from_table, sets)))
     }
 
-    /// Source rows whose link points at a row of `targets` (Rails `where(author: Author.where(..))`):
-    /// the link column `IN (SELECT ..)` of the target's `primary_key` column. A relation of one
-    /// link only, as [`is`](RelationOps::is).
-    fn in_query<S, L>(
+    /// Source rows whose link points at one of `targets` (Rails `where(author: [a, b])`): `IN (..)` over the link column,
+    /// one equality for a single target, and for a composite key the targets' conditions joined with `OR`. No targets
+    /// match nothing.
+    ///
+    /// # Errors
+    /// As [`is`](Self::is).
+    fn is_any<'t>(
         self,
-        targets: crate::query::Query<Self::Target, S, L>,
+        targets: impl IntoIterator<Item = &'t Self::Target>,
     ) -> Result<Cond<Self::Source>>
     where
-        L: LoadSet<Self::Target>,
+        Self::Target: 't,
     {
-        let hops = Self::hops();
-        let [hop] = hops.as_slice() else {
-            return Err(Error::Configuration(format!(
-                "`{}::in_query` needs a relation of one link; `through` chains have more",
-                Self::NAME
-            )));
-        };
-        let mut query = targets.resolved().into_ast();
-        query.columns = match hop.to_node(<Self::Target as Model>::TABLE) {
-            Node::Row(parts) => parts,
-            one => vec![one],
-        };
+        let hop = one_link::<Self>("is_any")?;
+        let mut each = targets
+            .into_iter()
+            .map(|target| self.is(target).map(Cond::node))
+            .collect::<Result<Vec<Node>>>()?;
+        if each.len() == 1 {
+            return Ok(Cond::from_node(each.remove(0)));
+        }
+        // One column and a key in every target is an `IN`; a target without a key is the link `IS NULL`.
+        let one_column = hop.source_cols().len() == 1;
+        if one_column && !each.is_empty() && each.iter().all(|n| matches!(n, Node::Binary(..))) {
+            let keys = each
+                .into_iter()
+                .filter_map(|node| match node {
+                    Node::Binary(_, _, key) => Some(*key),
+                    _ => None,
+                })
+                .collect();
+            let link = hop.source_node(hop.from_table);
+            return Ok(Cond::from_node(Node::within(link, keys, false)));
+        }
+        Ok(Cond::from_node(if each.is_empty() {
+            Node::Const(false)
+        } else {
+            balanced_or(each)
+        }))
+    }
+
+    /// Source rows whose link points at no target (Rails `where(author: nil)`): the link column `IS NULL`, and every column of
+    /// a composite key. No join is written; [`missing`](Self::missing) also finds a link to a row that is gone.
+    ///
+    /// # Errors
+    /// `Error::Configuration` for a `through` chain.
+    fn is_null(self) -> Result<Cond<Self::Source>> {
+        let hop = one_link::<Self>("is_null")?;
+        Ok(Cond::from_node(
+            hop.source_cols()
+                .into_iter()
+                .map(|from| Node::IsNull(Box::new(Node::column(hop.from_table, from))))
+                .reduce(Node::and)
+                .unwrap_or(Node::Const(true)),
+        ))
+    }
+
+    /// Source rows whose link points at a row of `query` (Rails `where(author: Author.where(..))`, and from the other side
+    /// `where(essays: Essay.where(..))`): the link column `IN` a select of the column it is compared with. A query with a
+    /// select list of its own (`.select(Author::name)`) is taken with it.
+    ///
+    /// # Errors
+    /// `Error::Configuration` for a `through` chain.
+    fn in_query<Q: TargetRows<Self::Target>>(self, query: Q) -> Result<Cond<Self::Source>> {
+        let hop = one_link::<Self>("in_query")?;
+        let mut rows = query.key_select(&hop.to_cols());
+        // An `as =` relation: the rows of this owner's type only.
+        if let Some((table, column, stored)) = hop.extra.filter(|(table, ..)| *table == rows.table)
+        {
+            let kind = Node::Bind(Bind::Text(stored.to_owned()));
+            rows.and_filter(Node::column(table, column).binary(BinOp::Eq, kind));
+        }
         Ok(Cond::from_node(crate::query::compose::in_query_node(
             hop.source_node(hop.from_table),
-            query,
+            rows,
             false,
         )))
     }
@@ -6924,6 +6968,41 @@ pub trait RelationOps: Relation {
 }
 
 impl<R: Relation> RelationOps for R {}
+
+/// The only link of `R`, for the conditions that read the source's own columns.
+fn one_link<R: Relation>(method: &str) -> Result<Hop> {
+    let mut hops = R::hops();
+    if hops.len() == 1 {
+        return Ok(hops.remove(0));
+    }
+    Err(Error::Configuration(format!(
+        "`{}::{method}` needs a relation of one link; `through` chains have more",
+        R::NAME
+    )))
+}
+
+/// The rows [`RelationOps::in_query`] looks a link up in: a query of `N`, or a select from one.
+#[doc(hidden)]
+pub trait TargetRows<N> {
+    #[doc(hidden)]
+    fn key_select(self, key: &[&'static str]) -> SelectAst;
+}
+
+impl<N: Model, S, L: LoadSet<N>> TargetRows<N> for Query<N, S, L> {
+    fn key_select(self, key: &[&'static str]) -> SelectAst {
+        let mut ast = self.resolved().into_ast();
+        if !ast.narrowed {
+            ast.columns = key.iter().map(|c| Node::column(N::TABLE, c)).collect();
+        }
+        ast
+    }
+}
+
+impl<N, S, T> TargetRows<N> for crate::query::Select<S, T> {
+    fn key_select(self, _key: &[&'static str]) -> SelectAst {
+        self.into_select_ast()
+    }
+}
 
 /// `missing` over `hops`: `NOT EXISTS` of the first link, or a first-link row for which the rest
 /// is missing in turn (the `LEFT JOIN` chain keeps a row whose path stops at any link).

@@ -646,6 +646,23 @@ impl Generator<'_> {
                         }
                     }
                 });
+            // `eq(&author)`, `any_of([&author])` and `set(field, &author)`: what the reference holds of the record.
+            let from_records = morph.targets.iter().map(|target| {
+                let variant = &target.variant;
+                let ty = &target.ty;
+                let held = target.primary_key.as_ref().map_or_else(
+                    || quote!(#p::Keyed::key(__record)),
+                    |column| quote!(::core::clone::Clone::clone(&__record.#column)),
+                );
+                quote! {
+                    impl ::core::convert::From<&#ty> for #key_enum {
+                        #[inline]
+                        fn from(__record: &#ty) -> Self {
+                            #key_enum::#variant(#held)
+                        }
+                    }
+                }
+            });
             // Serde as `{"type": "Book", "id": 1}`, so a model holding the reference can derive
             // `Serialize`/`Deserialize`. The bounds are higher-ranked: a target key without serde
             // leaves the impl absent rather than failing the model.
@@ -683,6 +700,7 @@ impl Generator<'_> {
                 #vis use #module::{#nested_name, #loaded_name};
 
                 #(#conversions)*
+                #(#from_records)*
 
                 impl #p::MorphView for #record_enum {
                     type View<'a> = &'a #record_enum;

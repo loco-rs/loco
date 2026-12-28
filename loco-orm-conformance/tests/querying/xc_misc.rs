@@ -107,14 +107,16 @@ async fn associations__has_many_associations__test_should_generate_valid_sql() {
 /// without its eager columns, read as `Comment`.
 #[tokio::test]
 async fn relations__test_finding_with_subquery_with_eager_loading_in_from() {
-    use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
+    use loco_orm_conformance::ar::assoc::r3::RComment;
     use loco_orm_conformance::oracle::check_held;
     let cx = Cx::new(&["posts", "comments", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
+    // The include is read through a join because of the condition on its table (D6100: as text).
     let relation = || {
         RComment::query()
-            .eager_load(RComment::post)
-            .filter(RPost::type_.eq("Post"))
+            .includes(RComment::post)
+            .references(RComment::post)
+            .filter(loco_orm::raw::condition("posts.type = ?").bind("Post".to_owned()))
             .order(RComment::id.asc())
     };
     let want: Vec<RComment> = relation()

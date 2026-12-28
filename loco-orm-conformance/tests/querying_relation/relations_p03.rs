@@ -135,7 +135,7 @@ async fn relations__test_find_with_preloaded_associations() {
     for key in ["L634", "L639"] {
         let (posts, sql) = capture(
             RPost::query()
-                .includes(RPost::comments)
+                .preload(RPost::comments)
                 .order(RPost::id.asc())
                 .all()
                 .on(&tx),
@@ -148,7 +148,7 @@ async fn relations__test_find_with_preloaded_associations() {
     for key in ["L644", "L649"] {
         let (posts, sql) = capture(
             RPost::query()
-                .includes(RPost::author)
+                .preload(RPost::author)
                 .order(RPost::id.asc())
                 .all()
                 .on(&tx),
@@ -160,8 +160,8 @@ async fn relations__test_find_with_preloaded_associations() {
 
     let (posts, sql) = capture(
         RPost::query()
-            .includes(RPost::author)
-            .includes(RPost::comments)
+            .preload(RPost::author)
+            .preload(RPost::comments)
             .order(RPost::id.asc())
             .all()
             .on(&tx),

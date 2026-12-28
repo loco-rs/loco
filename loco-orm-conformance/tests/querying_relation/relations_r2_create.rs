@@ -67,8 +67,11 @@ async fn relations__test_first_or_create_with_no_parameters() {
     );
     let refused = matches!(parrot, Err(loco_orm::Error::Validation(_)));
     let stored = YBird::query().count().on(&tx).await.unwrap();
-    check("L1406", &(refused && stored == 0));
-    check("L1407", &green().scope_for_create().get(YBird::color));
+    check("L1406#0", &(refused && stored == 0));
+    // The unsaved bird itself, with the scope's color, is what `build` gives.
+    let unsaved = loco_orm::OrNew::New(green().build(YBird::new()));
+    check("L1406#0", &unsaved.new_record());
+    check("L1407", &unsaved.get(YBird::color));
 }
 
 #[tokio::test]

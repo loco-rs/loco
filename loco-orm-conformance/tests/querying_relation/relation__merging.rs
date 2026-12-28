@@ -290,10 +290,11 @@ async fn relation__merging__test_merge_doesnt_duplicate_same_clauses() {
         &["assert_equal"],
         is_david(rows.unwrap()),
     );
-    // `Author.where("authors.id IN (?)", david)` is a raw SQL fragment; the typed equivalent
-    // is the same condition without Rails' parentheses around the fragment.
-    // `in_list` of one value is `= ?` (Rails' `ArrayHandler`); the raw fragment's `IN (?)` is this form.
-    let only_david = || Author::filter(Author::id.in_list_nullable([Some(david.id)]));
+    // `Author.where("authors.id IN (?)", david)`: a SQL text with a value.
+    let only_david = || {
+        let text = r#""authors"."id" IN (?)"#;
+        Author::filter(loco_orm::raw::condition(text).bind(*david.id.get()))
+    };
     let (rows, sql) = capture(only_david().merge(only_david()).all().on(&tx)).await;
     check_sql("L160", &sql);
     check_held(
@@ -312,7 +313,8 @@ async fn relation__merging__test_relation_merging() {
         .merge(Developer::query().limit(2))
         .merge(Developer::filter(Developer::id.lt(Id::new(3))).order(Developer::id.asc()));
     check("L167", &DevRows(&devs.all().on(&tx).await.unwrap(), false));
-    // `.merge(Developer.select("developers.*"))`: a `Query` always reads its model's columns.
+    // `.merge(Developer.select("developers.*"))` is left out: a merge takes a query of records, which reads its model's
+    // columns (`merge_select` merges a select list, and answers tuples).
     let dev_with_count = Developer::query()
         .limit(1)
         .merge(Developer::query().order(Developer::id.desc()));
@@ -368,9 +370,15 @@ async fn relation__merging__test_relation_merging_with_eager_load() {
         .on(&tx)
         .await
         .unwrap();
-    for posts in [first, second] {
+    // `Post.find(1).last_comment`, read by itself, is the other side.
+    let post = RPost::find(Id::new(1)).on(&tx).await.unwrap();
+    let last_comment = post.related(RPost::last_comment).first().on(&tx).await;
+    let last_comment = last_comment.unwrap();
+    for (i, posts) in [first, second].into_iter().enumerate() {
         let post = posts.into_iter().find(|p| p.id.into_inner() == 1).unwrap();
-        check("L207", &post.last_comment());
+        let key = format!("L207#{i}");
+        check(&key, &last_comment);
+        check(&key, &post.last_comment());
     }
 }
 
@@ -537,31 +545,33 @@ async fn relation__merging__test_merging_compares_symbols_and_strings_as_equal()
     let (comment, _) = post
         .related(AfterSavePost::comments)
         .filter(AlteringComment::body.eq("First comment!"))
-        .first_or_create(AlteringComment::new().set(AlteringComment::body, "First comment!"))
+        .first_or_create(AlteringComment::new())
         .on(&tx)
         .await
         .unwrap();
     check("L267", &comment.body);
 }
 
-/// Whether a query reads from a derived table (`Relation#from_clause` is not empty).
-fn has_from<M: loco_orm::Model, S, L: loco_orm::load::LoadSet<M>>(
-    query: &Query<M, S, L>,
-    dialect: loco_orm::Dialect,
-) -> bool {
-    Sql::of(query, dialect).only().contains(" FROM (SELECT ")
+/// `relation.from_clause` as Rails records it: the source text, `nil` for the model's own table.
+struct FromClause<'a>(Option<&'a str>);
+
+impl Ser for FromClause<'_> {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({
+            "__object": "ActiveRecord::Relation::FromClause",
+            "ivars": { "@value": self.0, "@name": null },
+        })
+    }
 }
 
-/// `Post.all.merge(Post.from("posts"))`: the merged relation's `from` is taken (the typed
-/// spelling of a `from` is a query of the same model, `from_query`).
+/// `Post.all.merge(Post.from("posts"))`: the merged relation's `from` is taken.
 #[tokio::test]
 async fn relation__merging__test_merging_with_from_clause() {
-    let cx = Cx::new(FIXTURES).await;
-    let dialect = cx.db().dialect();
+    let _cx = Cx::new(FIXTURES).await;
     let relation = Post::query();
-    check("L272/1:assert", &!has_from(&relation, dialect));
-    let relation = relation.merge(Post::query().from_query(Post::query()));
-    check("L274/1:refute", &!has_from(&relation, dialect));
+    check("L272", &FromClause(relation.source_text()));
+    let relation = relation.merge(Post::query().from_text("posts"));
+    check("L274", &FromClause(relation.source_text()));
 }
 
 /// `Comment.joins(:post).merge(Post.from("posts")).first`: another class's `from` is not taken,
@@ -573,7 +583,7 @@ async fn relation__merging__test_merging_with_from_clause_on_different_class() {
     let (comment, sql) = capture(
         Comment::query()
             .joins(Comment::post)
-            .merge_joined(Post::query().from_query(Post::query()))
+            .merge_joined(Post::query().from_text("posts"))
             .first()
             .on(&tx),
     )
@@ -621,7 +631,8 @@ async fn relation__merging__test_merging_duplicated_annotations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = || Post::query().annotate("foo");
-    // `posts.merge(posts).uniq!(:annotate)`: a merge keeps an annotation once, no call removes repeats.
+    // `posts.merge(posts).uniq!(:annotate)`: a merge keeps an annotation once, so there is no `uniq!` to call and this
+    // case is the next one again; what `uniq!` removes is not checked.
     let (_, sql) = capture(posts().merge(posts()).all().on(&tx)).await;
     check_sql("L305", &sql);
     let (_, sql) = capture(posts().merge(posts()).all().on(&tx)).await;
@@ -868,13 +879,6 @@ async fn relation__merging__test_relation_to_sql() {
     check_relation_sql("L176", &sql);
 }
 
-/// The `ORDER BY` text of a merged relation (Rails `order_values`, one string per order term).
-fn order_terms(query: &impl loco_orm_conformance::sql::Renders, cx: &Cx) -> Vec<String> {
-    let sql = loco_orm_conformance::sql::Sql::of(query, cx.db().dialect());
-    let text = sql.only().to_owned();
-    vec![text.rsplit_once(" ORDER BY ").unwrap().1.to_owned()]
-}
-
 #[tokio::test]
 async fn relation__merging__test_merging_with_order_with_binds() {
     let cx = Cx::new(FIXTURES).await;
@@ -885,7 +889,7 @@ async fn relation__merging__test_merging_with_order_with_binds() {
         .unwrap();
     let relation =
         Post::query().merge(Post::query().order(loco_orm::sql::raw_expr::<String>(&text)));
-    check("L283", &order_terms(&relation, &cx));
+    check("L283", &relation.order_values(cx.db().dialect()));
 }
 
 #[tokio::test]
@@ -893,5 +897,5 @@ async fn relation__merging__test_merging_with_order_without_binds() {
     let cx = Cx::new(FIXTURES).await;
     let relation = Post::query()
         .merge(Post::query().order(loco_orm::sql::raw_expr::<String>("title LIKE '%?'")));
-    check("L288", &order_terms(&relation, &cx));
+    check("L288", &relation.order_values(cx.db().dialect()));
 }

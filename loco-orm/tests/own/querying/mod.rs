@@ -15,6 +15,7 @@ mod support;
 
 mod array_values;
 mod asked;
+mod background;
 mod based;
 mod binds;
 mod blank;
@@ -44,8 +45,10 @@ mod long;
 mod masked;
 mod morphs;
 mod moved;
+mod narrowed;
 mod owned;
 mod pg_json;
+mod pointed;
 mod quoted;
 mod ranges;
 mod refused_values;

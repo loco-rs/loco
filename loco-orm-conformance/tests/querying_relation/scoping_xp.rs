@@ -3,7 +3,7 @@
 //! 2)` hash over an included table the typed condition on the joined column.
 
 use loco_orm::raw::condition;
-use loco_orm_conformance::ar::assoc::t3::{Developer as TDeveloper, Project as TProject};
+use loco_orm_conformance::ar::assoc::t3::Developer as TDeveloper;
 use loco_orm_conformance::models::Developer;
 use loco_orm_conformance::oracle::{check_held, check_match};
 use loco_orm_conformance::prelude::*;
@@ -15,12 +15,12 @@ async fn scoping__relation_scoping__test_scoped_find_include() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Developer.includes(:projects).scoping { Developer.where("projects.id" => 2).to_a }`
-    let scope = TDeveloper::query()
-        .eager_load(TDeveloper::projects)
-        .scoping();
+    let scope = TDeveloper::query().includes(TDeveloper::projects).scoping();
     let scoped = scope
         .all()
-        .filter(TProject::id.eq(Id::new(2)))
+        // The condition on its table turns the include into a join (D6100: as text).
+        .filter(condition("projects.id = ?").bind(2_i64))
+        .references(TDeveloper::projects)
         .all()
         .on(&tx)
         .await

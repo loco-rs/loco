@@ -813,6 +813,7 @@ impl Db {
                 pool,
                 replica: None,
                 async_destroyer: from.async_destroyer.clone(),
+                async_queries: from.async_queries,
                 clock: from.clock.clone(),
                 dialect: from.dialect,
                 hooks: from.hooks.clone(),

@@ -22,6 +22,17 @@ fn posts_with_comments() -> Query<RqPostsWithComments, RqPostsWithComments, ()> 
     )))
 }
 
+/// The columns of a post the common tables of this file carry (`SELECT *`).
+fn carried(
+    q: Query<RqPost, RqPost, ()>,
+) -> loco_orm::Select<RqPost, (Id<RqPost>, Option<i32>, Option<i32>)> {
+    q.select((
+        RqPost::id,
+        RqPost::tags_count,
+        RqPost::legacy_comments_count,
+    ))
+}
+
 /// `Post.where("tags_count > 0")` as the common table `posts_with_tags`.
 fn posts_with_tags() -> Query<RqPostsWithTags, RqPostsWithTags, ()> {
     RqPost::with_tags_cte()
@@ -46,35 +57,31 @@ async fn relation__with__test_with_when_hash_with_multiple_elements_of_different
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // posts_with_tags -> posts_with_tags_and_truthy (`WHERE 1=1`) -> posts_with_tags_and_comments
-    // (`tags_count > 0`) -> posts_with_tags_and_multiple_comments (`legacy_comments_count > 1`):
-    // each table is read from the one before it.
-    let truthy = Query::<RqPostsWithTagsAndTruthy>::cte(posts_with_tags().select((
-        RqPostsWithTags::id,
-        RqPostsWithTags::tags_count,
-        RqPostsWithTags::legacy_comments_count,
-    )));
-    let with_comments = Query::<RqPostsWithTagsAndComments>::cte(
-        truthy
-            .filter(RqPostsWithTagsAndTruthy::tags_count.gt(0))
-            .select((
-                RqPostsWithTagsAndTruthy::id,
-                RqPostsWithTagsAndTruthy::tags_count,
-                RqPostsWithTagsAndTruthy::legacy_comments_count,
-            )),
-    );
-    let multiple = Query::<RqPostsWithTagsAndMultipleComments>::cte(
-        with_comments
-            .filter(RqPostsWithTagsAndComments::legacy_comments_count.gt(1))
-            .select((
-                RqPostsWithTagsAndComments::id,
-                RqPostsWithTagsAndComments::tags_count,
-                RqPostsWithTagsAndComments::legacy_comments_count,
-            )),
-    );
-    let ids = multiple
-        .order(RqPostsWithTagsAndMultipleComments::id.asc())
-        .select(RqPostsWithTagsAndMultipleComments::id)
+    // An Arel select, two SQL texts and a relation with a `from`, each reading the one before it. A text body takes no
+    // binds, so the `?` of the third is written in place.
+    let ids = RqPost::query()
+        .from_table("posts_with_tags_and_multiple_comments")
+        .order(RqPost::id)
+        .select(RqPost::id)
+        .with_text_cte(
+            "posts_with_tags",
+            carried(RqPost::filter(RqPost::tags_count.gt(0))),
+        )
+        .with_text_cte_sql(
+            "posts_with_tags_and_truthy",
+            "SELECT * FROM posts_with_tags WHERE 1=1",
+        )
+        .with_text_cte_sql(
+            "posts_with_tags_and_comments",
+            "SELECT * FROM posts_with_tags_and_truthy WHERE tags_count > 0",
+        )
+        .with_text_cte(
+            "posts_with_tags_and_multiple_comments",
+            carried(
+                RqPost::filter(RqPost::legacy_comments_count.gt(1))
+                    .from_table("posts_with_tags_and_comments"),
+            ),
+        )
         .all()
         .on(&tx)
         .await
@@ -86,20 +93,20 @@ async fn relation__with__test_with_when_hash_with_multiple_elements_of_different
 async fn relation__with__test_multiple_with_calls() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `.with(posts_with_tags: ..).from("posts_with_tags_and_comments AS posts").with(
-    // posts_with_tags_and_comments: SELECT * FROM posts_with_tags WHERE legacy_comments_count > 0)`.
-    let both = Query::<RqPostsWithTagsAndComments>::cte(
-        posts_with_tags()
-            .filter(RqPostsWithTags::legacy_comments_count.gt(0))
-            .select((
-                RqPostsWithTags::id,
-                RqPostsWithTags::tags_count,
-                RqPostsWithTags::legacy_comments_count,
-            )),
-    );
-    let ids = both
-        .order(RqPostsWithTagsAndComments::id.asc())
-        .select(RqPostsWithTagsAndComments::id)
+    // `Post.with(posts_with_tags: ..).from("posts_with_tags_and_comments AS posts").with(..)`: two `with` calls on one
+    // relation, the second a SQL text that reads the first.
+    let ids = RqPost::query()
+        .from_table("posts_with_tags_and_comments")
+        .order(RqPost::id)
+        .select(RqPost::id)
+        .with_text_cte(
+            "posts_with_tags",
+            carried(RqPost::filter(RqPost::tags_count.gt(0))),
+        )
+        .with_text_cte_sql(
+            "posts_with_tags_and_comments",
+            "SELECT * FROM posts_with_tags WHERE legacy_comments_count > 0",
+        )
         .all()
         .on(&tx)
         .await
@@ -139,7 +146,9 @@ async fn relation__with__test_count_after_with_call() {
     // `Post.with(posts_with_comments: ..)`: the table is defined, the count reads `posts`.
     let relation = RqPost::query().with_cte(&posts_with_comments());
     check("L69", &relation.clone().count().on(&tx).await);
-    check("L70", &posts_with_comments().count().on(&tx).await);
+    // `relation.from("posts_with_comments AS posts")`.
+    let from = relation.clone().from_table("posts_with_comments");
+    check("L70", &from.count().on(&tx).await);
     // `joins("JOIN posts_with_comments ON posts_with_comments.id = posts.id")`.
     let joined = relation
         .join_on::<RqPostsWithComments, _, _>(RqPostsWithComments::id.eq(RqPost::id))
@@ -168,17 +177,13 @@ async fn relation__with__test_with_when_passing_arrays() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // Three selects under one name are a `UNION ALL`: a post in two of them is listed twice.
-    let rows = |q: Query<RqPost, RqPost, ()>| {
-        q.select((
-            RqPost::id,
-            RqPost::tags_count,
-            RqPost::legacy_comments_count,
-        ))
-    };
+    // The middle one is a SQL text in Rails: its condition is one here.
     let all = Query::<RqPostsSpecialOrTagsOrComments>::cte(
-        rows(RqPost::filter(RqPost::type_.eq("SpecialPost")))
-            .union_all(rows(RqPost::filter(RqPost::tags_count.gt(0))))
-            .union_all(rows(RqPost::filter(RqPost::legacy_comments_count.gt(0)))),
+        carried(RqPost::filter(RqPost::type_.eq("SpecialPost")))
+            .union_all(carried(RqPost::filter(loco_orm::raw::condition(
+                "tags_count > 0",
+            ))))
+            .union_all(carried(RqPost::filter(RqPost::legacy_comments_count.gt(0)))),
     );
     let ids = all
         .order(RqPostsSpecialOrTagsOrComments::id.asc())
@@ -283,28 +288,28 @@ async fn relation__with__test_with_left_joins() {
 }
 
 /// `Post.with(posts_with_comments: ..).unscope(:with)`: the common table is gone from the
-/// statement and the count is the plain `COUNT(*)`. Rails reads `relation.values[:with]`
-/// (L163, L165); the typed query has no such hash, so the same two facts are read off the
-/// statement the count sends.
+/// query's values and the count is the plain `COUNT(*)`.
 #[tokio::test]
 async fn relation__with__test_unscoping() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let relation = RqPost::query().with_cte(&posts_with_comments());
-    let (_, with) = capture(relation.clone().count().on(&tx)).await;
-    check("L163", &with.only().contains("posts_with_comments"));
+    check(
+        "L163",
+        &relation.values().with.contains(&"posts_with_comments"),
+    );
     let relation = relation.unscope(Clause::With);
+    let with = relation.values().with;
+    check("L165", &(!with.is_empty()).then_some(with));
     // `assert_equal Post.count, relation.count`: both counts are sent.
     let (count, without) = Box::pin(capture(async {
-        RqPost::query().count().on(&tx).await?;
+        let all = RqPost::query().count().on(&tx).await?;
         let count = relation.count().on(&tx).await?;
-        Ok::<_, loco_orm::Error>(count)
+        Ok::<_, loco_orm::Error>((all, count))
     }))
     .await;
-    check(
-        "L165",
-        &Option::<bool>::None.or_else(|| without.nth(1).only().contains("WITH").then_some(true)),
-    );
-    check("L166", &count.unwrap());
+    let (all, count) = count.unwrap();
+    check("L166#0", &all);
+    check("L166#0", &count);
     check_sql("L166", &without);
 }

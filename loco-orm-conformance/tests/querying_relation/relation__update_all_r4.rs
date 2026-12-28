@@ -50,20 +50,14 @@ async fn relation__update_all__test_update_all_with_scope() {
         .await
         .unwrap()
         .unwrap();
-    // `scope :tagged_with, ->(id) { joins(:taggings).where(taggings: { tag_id: id }) }`.
-    let tagged = || {
-        R4Post::query()
-            .joins(R4Post::taggings)
-            .filter(R4Tagging::tag_id.eq(tag.id))
-    };
-    tagged()
+    R4Post::tagged_with(tag.id)
         .change()
         .set(R4Post::title, "rofl")
         .update_all()
         .on(&tx)
         .await
         .unwrap();
-    let posts = tagged().all().on(&tx).await.unwrap();
+    let posts = R4Post::tagged_with(tag.id).all().on(&tx).await.unwrap();
     check("L41", &n(posts.len() as u64));
     for post in &posts {
         check("L42", &post.title);
@@ -88,38 +82,26 @@ async fn relation__update_all__test_update_all_with_group_by() {
         .on(&tx)
         .await
         .unwrap();
-    let ids = most_commented(2)
-        .select(R4Post::id)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L62", &n(ids.len() as u64));
+    let posts = most_commented(2).records().all().on(&tx).await.unwrap();
+    check("L62", &n(posts.len() as u64));
     let mut commented = true;
-    let mut renamed = true;
-    for id in &ids {
-        let comments = R4Comment::filter(R4Comment::post_id.eq(*id))
-            .count()
-            .on(&tx)
-            .await
-            .unwrap();
-        commented &= comments >= 2;
-        renamed &= R4Post::find(*id).on(&tx).await.unwrap().title == "ig";
+    for post in &posts {
+        let comments = post.related(R4Post::comments).all().on(&tx).await;
+        commented &= comments.unwrap().len() >= 2;
     }
     check("L63", &commented);
-    check("L64", &renamed);
+    check("L64", &posts.iter().all(|post| post.title == "ig"));
     // `.having("count(comments.id) < 2").first`
-    let ids = R4Post::query()
+    let post = R4Post::query()
         .joins(R4Post::comments)
         .group(R4Post::id)
         .having(count_of(R4Comment::id).lt(2))
-        .select(R4Post::id)
-        .order(R4Post::id.asc())
-        .all()
+        .records()
+        .first()
         .on(&tx)
         .await
+        .unwrap()
         .unwrap();
-    let post = R4Post::find(ids[0]).on(&tx).await.unwrap();
     check("L67", &post.title);
 }
 
@@ -232,8 +214,13 @@ async fn relation__update_all__test_dynamic_update_all_with_one_joined_table() {
         .on(&tx)
         .await;
     check("L120", &updated.map(n));
-    for toy in toys().order(Toy::toy_id.asc()).all().on(&tx).await.unwrap() {
-        check("L123", &toy.name);
+    let rows = toys().order(Toy::toy_id.asc()).all().on(&tx).await.unwrap();
+    for (i, toy) in rows.iter().enumerate() {
+        // `toy.pet.name`, then `toy.name`.
+        let pet = toy.related(Toy::pet).first().on(&tx).await;
+        let key = format!("L123#{i}");
+        check(&key, &pet.unwrap().map(|pet| pet.name));
+        check(&key, &toy.name);
     }
 }
 
@@ -252,8 +239,14 @@ async fn relation__update_all__test_dynamic_update_all_with_one_join_on_the_targ
         .on(&tx)
         .await;
     check("L146", &updated.map(n));
-    for toy in toys().order(Toy::toy_id.asc()).all().on(&tx).await.unwrap() {
-        check("L149", &toy.name);
+    let rows = toys().order(Toy::toy_id.asc()).all().on(&tx).await.unwrap();
+    for (i, toy) in rows.iter().enumerate() {
+        // `toy.pet.owner.name`, then `toy.name`.
+        let pet = toy.related(Toy::pet).first().on(&tx).await.unwrap();
+        let owner = pet.unwrap().related(Pet::owner).first().on(&tx).await;
+        let key = format!("L149#{i}");
+        check(&key, &owner.unwrap().map(|owner| owner.name));
+        check(&key, &toy.name);
     }
 }
 
@@ -264,10 +257,11 @@ async fn relation__update_all__test_update_all_with_left_outer_joins_can_referen
     // `Pet.left_outer_joins(:toys).where(toys: { name: ["Bone", nil] })`.
     let pets = || {
         Pet::query()
-            .left_joins(Pet::toys)
+            .left_outer_joins(Pet::toys)
             .filter(Toy::name.eq("Bone") | Toy::name.is_null())
     };
     check("L193", &pets().exists().on(&tx).await);
+    check("L194#0", &pets().count().on(&tx).await);
     // `name: Arel.sql("COALESCE(toys.name, 'Toyless')")`.
     let updated = pets()
         .change()
@@ -275,7 +269,7 @@ async fn relation__update_all__test_update_all_with_left_outer_joins_can_referen
         .update_all()
         .on(&tx)
         .await;
-    check("L194", &updated.map(n));
+    check("L194#0", &updated.map(n));
     let missing = Pet::query()
         .filter(!Pet::toys.exists())
         .first()
@@ -290,21 +284,21 @@ async fn relation__update_all__test_update_all_with_left_outer_joins_can_referen
 async fn relation__update_all__test_dynamic_update_all_with_a_through_join() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pet = loco_orm_conformance::fixtures::pets::PARROT;
+    let pet = R4Pet::find(Id::new(fixtures::pets::PARROT))
+        .on(&tx)
+        .await
+        .unwrap();
     let diamond = loco_orm_conformance::fixtures::treasures::DIAMOND;
     R4PetTreasure::new()
-        .set(R4PetTreasure::pet_id, i32::try_from(pet).unwrap())
+        .set(R4PetTreasure::pet_id, pet.pet_id)
         .set(R4PetTreasure::treasure_id, Id::new(diamond))
         .create()
         .on(&tx)
         .await
         .unwrap();
-    // `pet.treasures.left_joins(:ship)`: the pet's treasures through `pets_treasures`.
-    let treasures = R4Treasure::query()
-        .joins(R4Treasure::pet_treasures)
+    let updated = pet
+        .related(R4Pet::treasures)
         .left_joins(R4Treasure::ship)
-        .filter(R4PetTreasure::pet_id.eq(i32::try_from(pet).unwrap()));
-    let updated = treasures
         .change()
         .set(R4Treasure::name, "Gold")
         .update_all()
@@ -341,38 +335,41 @@ async fn relation__update_all__test_dynamic_update_all_with_two_joins_on_the_tar
             .await
             .unwrap();
     }
-    let developers = || {
+    let joined_developers = || {
         R4Developer::query()
             .joins(R4Developer::firm)
             .joins(R4Developer::mentor)
             .all_rows()
     };
-    check("L175", &developers().count().on(&tx).await);
-    let updated = developers()
+    check("L175", &joined_developers().count().on(&tx).await);
+    let updated = joined_developers()
         .change()
         .set(R4Developer::name, joined::<R4Developer, _>(R4Mentor::name))
         .update_all()
         .on(&tx)
         .await;
     check("L176", &updated.map(n));
-    // `developers.each` has no ORDER BY, so the engine decides the order: Rails read SQLite in id order
-    // and PostgreSQL in heap order after the updates (a different order on each trace). The three
-    // names are compared as a set: they are put in the order the recorded dialect gave them.
-    let mut names: Vec<Option<String>> = developers()
+    // `developers.each` has no ORDER BY: Rails read SQLite in id order and PostgreSQL in heap order after the updates,
+    // so the rows are put in the order the recorded dialect gave them.
+    let mut rows = joined_developers()
+        .includes(R4Developer::mentor)
         .all()
         .on(&tx)
         .await
-        .unwrap()
-        .into_iter()
-        .map(|developer| developer.name)
-        .collect();
-    let recorded: [&str; 3] = match cx.dialect() {
-        OracleDialect::Sqlite => ["Goliath", "John", "Doe"],
-        OracleDialect::Postgres => ["John", "Goliath", "Doe"],
+        .unwrap();
+    let recorded = match cx.dialect() {
+        OracleDialect::Sqlite => [developers::DAVID, developers::JAMIS, developers::POOR_JAMIS],
+        OracleDialect::Postgres => [developers::JAMIS, developers::DAVID, developers::POOR_JAMIS],
     };
-    names.sort_by_key(|name| recorded.iter().position(|r| Some(*r) == name.as_deref()));
-    for name in &names {
-        check("L179", name);
+    rows.sort_by_key(|developer| recorded.iter().position(|id| developer.id == Id::new(*id)));
+    for (i, developer) in rows.iter().enumerate() {
+        // `developer.name`, then `developer.mentor.name`.
+        let key = format!("L179#{i}");
+        check(&key, &developer.name);
+        check(
+            &key,
+            &developer.mentor().and_then(|mentor| mentor.name.clone()),
+        );
     }
 }
 
@@ -393,6 +390,7 @@ async fn relation__update_all__test_update_all_with_self_left_joins_can_referenc
             .filter(R4Comment::parent_id.is_not_null())
     };
     check("L212", &lvl2().exists().on(&tx).await);
+    check("L213#0", &lvl2().count().on(&tx).await);
     // `body: Arel.sql("COALESCE(parent.body, posts.title)")`.
     let body = joined::<R4Comment, _>(coalesce_of(Parent::col(R4Comment::body), R4Post::title));
     let updated = lvl2()
@@ -401,7 +399,7 @@ async fn relation__update_all__test_update_all_with_self_left_joins_can_referenc
         .update_all()
         .on(&tx)
         .await;
-    check("L213", &updated.map(n));
+    check("L213#0", &updated.map(n));
 }
 
 // ---- optimistic locking and the class-level forms ---------------------------------------------
@@ -418,8 +416,24 @@ fn ids() -> [Id<Person>; 3] {
     [people::MICHAEL, people::DAVID, people::SUSAN].map(Id::new)
 }
 
-/// What the three locking rows read after the write: `[now] * 3` and `expected` versions.
-async fn locked_people(line: [&str; 2], now: loco_orm::Timestamp, tx: &loco_orm::Transaction<'_>) {
+/// `people.pluck(:lock_version).map { |version| version + 1 }`, read before the write.
+async fn next_versions(tx: &loco_orm::Transaction<'_>) -> Vec<i64> {
+    let versions = Person::filter(Person::id.in_list(ids()))
+        .order(Person::id.asc())
+        .pluck(Person::lock_version)
+        .on(tx)
+        .await
+        .unwrap();
+    versions.into_iter().map(|v| i64::from(v) + 1).collect()
+}
+
+/// What the locking rows read after the write: `[now] * 3` and the versions, which are `expected`.
+async fn locked_people(
+    line: [&str; 2],
+    now: loco_orm::Timestamp,
+    expected: &[i64],
+    tx: &loco_orm::Transaction<'_>,
+) {
     let people = || Person::filter(Person::id.in_list(ids())).order(Person::id.asc());
     let stamps = people().select(Person::updated_at).all().on(tx).await;
     for stamp in stamps.unwrap() {
@@ -427,7 +441,9 @@ async fn locked_people(line: [&str; 2], now: loco_orm::Timestamp, tx: &loco_orm:
         check_instants(&key, Instants::Equal, now.naive_utc(), stamp);
     }
     let versions = people().select(Person::lock_version).all().on(tx).await;
-    check(line[1], &versions);
+    let key = format!("{}#0", line[1]);
+    check(&key, expected);
+    check(&key, &versions);
 }
 
 #[tokio::test]
@@ -442,6 +458,7 @@ async fn relation__update_all__test_update_all_cares_about_optimistic_locking() 
         now.naive_utc(),
         david.updated_at,
     );
+    let expected = next_versions(&tx).await;
     Person::filter(Person::id.in_list(ids()))
         .change()
         .set(Person::updated_at, now.naive_utc())
@@ -449,7 +466,7 @@ async fn relation__update_all__test_update_all_cares_about_optimistic_locking() 
         .on(&tx)
         .await
         .unwrap();
-    locked_people(["L393", "L394"], now, &tx).await;
+    locked_people(["L393", "L394"], now, &expected, &tx).await;
     // `david.touch(time: now)` on a record loaded before the bulk write.
     check_err("L396", &david.touch_at(now).on(&tx).await);
 }
@@ -467,13 +484,14 @@ async fn relation__update_all__test_update_counters_cares_about_optimistic_locki
         david.updated_at,
     );
     // `people.update_counters(touch: { time: now })`.
+    let expected = next_versions(&tx).await;
     Person::counters(ids())
         .touch_at(now)
         .update()
         .on(&tx)
         .await
         .unwrap();
-    locked_people(["L414", "L415"], now, &tx).await;
+    locked_people(["L414", "L415"], now, &expected, &tx).await;
     check_err("L417", &david.touch_at(now).on(&tx).await);
 }
 
@@ -489,13 +507,14 @@ async fn relation__update_all__test_touch_all_cares_about_optimistic_locking() {
         now.naive_utc(),
         david.updated_at,
     );
+    let expected = next_versions(&tx).await;
     Person::filter(Person::id.in_list(ids()))
         .change()
         .touch_all(Some(now))
         .on(&tx)
         .await
         .unwrap();
-    locked_people(["L435", "L436"], now, &tx).await;
+    locked_people(["L435", "L436"], now, &expected, &tx).await;
     check_err("L438", &david.touch_at(now).on(&tx).await);
 }
 
@@ -603,7 +622,7 @@ async fn relation__update_all__test_update_all_doesnt_ignore_order() {
     check_match(
         "L502",
         sql.only(),
-        r"(?is)\AUPDATE .+ \(SELECT .* ORDER BY .* DESC\)\z",
+        r#"(?is)\AUPDATE .+ \(SELECT .* ORDER BY "authors"\."id" DESC\)\z"#,
     );
 }
 
@@ -640,6 +659,7 @@ async fn relation__update_all__test_update_all_with_left_joins_composite_primary
             .filter(CrOrderAgreement::order_id.is_null())
     };
     check("L219", &orders().exists().on(&tx).await);
+    check("L220#0", &orders().count().on(&tx).await);
     let updated = orders()
         .change()
         .set(
@@ -649,13 +669,14 @@ async fn relation__update_all__test_update_all_with_left_joins_composite_primary
         .update_all()
         .on(&tx)
         .await;
-    check("L220", &updated.map(n));
+    check("L220#0", &updated.map(n));
     let orphans = CrOrder::query()
         .filter(CrOrder::status.eq("orphan"))
         .count()
         .on(&tx)
         .await;
-    check("L221", &orphans);
+    check("L221#0", &orders().count().on(&tx).await);
+    check("L221#0", &orphans);
 }
 
 async fn topic_by(tx: &Transaction<'_>, id: Id<UpdateCallbackTopic>) -> UpdateCallbackTopic {
@@ -684,7 +705,12 @@ async fn relation__update_all__test_update_on_relation() {
         .on(&tx)
         .await
         .unwrap();
-    check("L329", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
+    let count = UpdateCallbackTopic::query().count().on(&tx).await;
+    check("L329#0", &count);
+    check(
+        "L329#0",
+        &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst),
+    );
     check("L331", &topic_by(&tx, t1.id).await.title);
     check("L332", &topic_by(&tx, t2.id).await.title);
     check("L334", &topic_by(&tx, t1.id).await.author_name);
@@ -716,7 +742,12 @@ async fn relation__update_all__test_update_with_ids_on_relation() {
         .on(&tx)
         .await
         .unwrap();
-    check("L347", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
+    let count = UpdateCallbackTopic::query().count().on(&tx).await;
+    check("L347#0", &count);
+    check(
+        "L347#0",
+        &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst),
+    );
     check("L349", &topic_by(&tx, t1.id).await.title);
     check("L350", &topic_by(&tx, t2.id).await.title);
     check("L352", &topic_by(&tx, t1.id).await.author_name);
@@ -751,7 +782,12 @@ async fn relation__update_all__test_update_bang_on_relation() {
         .on(&tx)
         .await
         .unwrap();
-    check("L370", &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst));
+    let count = UpdateCallbackTopic::query().count().on(&tx).await;
+    check("L370#0", &count);
+    check(
+        "L370#0",
+        &UPDATE_CALLBACK_TOPIC_COUNT.load(Ordering::SeqCst),
+    );
     check("L372", &topic_by(&tx, t1.id).await.title);
     check("L373", &topic_by(&tx, t2.id).await.title);
     check("L374", &topic_by(&tx, t3.id).await.title);

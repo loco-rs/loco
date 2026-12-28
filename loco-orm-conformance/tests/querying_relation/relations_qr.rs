@@ -29,25 +29,22 @@ async fn relations__test_dynamic_find_by_attributes() {
     let tx = cx.tx().await;
     let david = Author::find(1).on(&tx).await.unwrap();
     let found = Author::query()
-        .includes(Author::taggings)
+        .preload(Author::taggings)
         .find_by(Author::id.eq(david.id))
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    // `taggings(:welcome_general, :thinking_general)` are 1 and 2.
     // `assert_no_queries { author.taggings.uniq.sort_by(&:id) }`: preloaded.
-    let (ids, reads) = capture(async {
-        let mut ids: Vec<_> = found.taggings().iter().map(|t| t.id).collect();
-        ids.sort();
-        ids.dedup();
-        ids
+    let (taggings, reads) = capture(async {
+        let mut taggings = found.taggings().to_vec();
+        taggings.sort_by_key(|t| t.id);
+        taggings.dedup_by_key(|t| t.id);
+        taggings
     })
     .await;
-    check(
-        "L796",
-        &silent(reads.statements.is_empty() && ids.iter().map(|id| *id.get()).eq([1, 2])),
-    );
+    check("L796", &reads.statements.len());
+    check("L796/0:assert_equal", &taggings);
     let both = || async {
         Author::query()
             .find_by(Cond::all_of([
@@ -90,8 +87,6 @@ async fn relations__test_find_by_id_with_list_of_ar() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = Author::query().first().on(&tx).await.unwrap().unwrap();
-    let found = Author::find_by(Author::id.in_list([author.id]))
-        .on(&tx)
-        .await;
+    let found = Author::find_by(Author::id.in_list([&author])).on(&tx).await;
     check("L882", &found);
 }

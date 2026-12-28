@@ -585,6 +585,7 @@ pub trait SqlType: Clone + Send + Sync + 'static {
         encryption: Self::ENCRYPTION,
         changed: Self::CHANGED,
         inspect: Self::INSPECT,
+        read: ReadColumn(read_column::<Self>),
     };
     /// The bind for this value.
     #[doc(hidden)]
@@ -629,6 +630,44 @@ pub struct TypeFacts {
     pub(crate) encryption: Option<EncryptedColumn>,
     pub(crate) changed: Option<ChangedFn>,
     pub(crate) inspect: Option<InspectFn>,
+    pub(crate) read: ReadColumn,
+}
+
+/// Reads the column at an index of a row as the value it binds; the flag is whether the column accepts NULL. It
+/// follows from the column's type, so two compare equal.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct ReadColumn(pub(crate) fn(&Row, usize, bool) -> Result<Option<Bind>>);
+
+impl ReadColumn {
+    /// The reader of a polymorphic reference's column: its type name, or a key of the type `logical` stands for.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __of(logical: LogicalType) -> Self {
+        match logical {
+            LogicalType::BigInt => i64::FACTS.read,
+            LogicalType::Integer => i32::FACTS.read,
+            LogicalType::Uuid => uuid::Uuid::FACTS.read,
+            _ => String::FACTS.read,
+        }
+    }
+}
+
+impl PartialEq for ReadColumn {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for ReadColumn {}
+
+fn read_column<T: SqlType>(row: &Row, index: usize, nullable: bool) -> Result<Option<Bind>> {
+    let value = if nullable {
+        T::decode_optional(row, index)?
+    } else {
+        T::decode(row, index)?
+    };
+    Ok(value.map(SqlType::into_bind))
 }
 
 /// A value `raw::query(..).bind(..)` accepts: any [`SqlType`], and `&str` as text.

@@ -292,15 +292,7 @@ fn statement<M: Writable>(
 ) -> Result<Option<UpdateAst>> {
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for (column, by) in deltas {
-        let wide = wide::<M>(column);
-        let amount = fit(wide, by.checked_abs(), *by)?;
-        let zero = if wide { Bind::I64(0) } else { Bind::I32(0) };
-        let base = Node::Func(
-            Func::Coalesce,
-            vec![Node::column(M::TABLE, column), Node::Bind(zero)],
-        );
-        let op = if *by < 0 { BinOp::Sub } else { BinOp::Add };
-        sets.push((column, base.binary(op, Node::Bind(amount))));
+        sets.push((column, shifted::<M>(column, *by)?));
     }
     crate::ast::narrow(&mut sets, M::COLUMNS);
     for (column, count) in resets {
@@ -386,6 +378,19 @@ pub fn added<M: Model>(record: &M, column: &'static str, by: i64) -> Result<Bind
         Some(LogicalType::BigInt) => Ok(Bind::I64(sum)),
         _ => i32::try_from(sum).map(Bind::I32).map_err(|_| too_big()),
     }
+}
+
+/// `COALESCE(column, 0) + by`, or `-` for a negative delta.
+pub(super) fn shifted<M: Model>(column: &'static str, by: i64) -> Result<Node> {
+    let wide = wide::<M>(column);
+    let amount = fit(wide, by.checked_abs(), by)?;
+    let zero = if wide { Bind::I64(0) } else { Bind::I32(0) };
+    let base = Node::Func(
+        Func::Coalesce,
+        vec![Node::column(M::TABLE, column), Node::Bind(zero)],
+    );
+    let op = if by < 0 { BinOp::Sub } else { BinOp::Add };
+    Ok(base.binary(op, Node::Bind(amount)))
 }
 
 fn wide<M: Model>(column: &str) -> bool {

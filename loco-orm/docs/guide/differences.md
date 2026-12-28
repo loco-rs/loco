@@ -16,6 +16,12 @@ Reading:
 - `find` on the base of a single-table family answers the base type, not the subtype.
 - A raw query through a subtype fails with `Error::Decode` when it returns a row of another type. Rails answers the record.
 - A migration does not empty the cache of a `Cached` handle, which may answer rows it read before. Rails runs both on one connection and the migration empties the cache.
+- A query does not keep rows. `relation.first` twice is one statement in Rails and two here; keep the row, or the `Loaded` that `load()` answers.
+- A `where` on an included table is a typed condition only after `eager_load` or `joins`. With `includes` it is text, with `references`.
+- A scope of a model takes and answers a plain `Query<Model>`. One that adds an `includes` or a join changes the type of the query, so it comes last in a chain.
+- A model has no default scope from another model. Where a Rails subclass inherits one, name it on both models.
+- `first_or_create` with values the validations refuse is `Err(Error::Validation(..))`. Rails answers the record, unsaved.
+- The event of a background query is delivered on the thread that ran it. Rails keeps it for the thread that reads the relation.
 
 Writing a row:
 

@@ -32,7 +32,13 @@ pub struct ScComment {
 }
 crate::ser_model!(ScComment);
 
-/// `ThreadsafeDeveloper`: `def self.default_scope; ..; limit(1); end`.
+thread_local! {
+    /// `Thread.current[:default_scope_delay]`: what the default scope of [`ThreadsafeDeveloper`] waits for.
+    pub static DEFAULT_SCOPE_DELAY: std::cell::RefCell<Option<Box<dyn Fn()>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// `ThreadsafeDeveloper`: `def self.default_scope; Thread.current[:default_scope_delay].call; limit(1); end`.
 #[model(table_name = "developers", default_scope = limit_one)]
 pub struct ThreadsafeDeveloper {
     pub id: Id<ThreadsafeDeveloper>,
@@ -42,7 +48,12 @@ pub struct ThreadsafeDeveloper {
 }
 crate::ser_model!(ThreadsafeDeveloper);
 
-const fn limit_one(q: Query<ThreadsafeDeveloper>) -> Query<ThreadsafeDeveloper> {
+fn limit_one(q: Query<ThreadsafeDeveloper>) -> Query<ThreadsafeDeveloper> {
+    DEFAULT_SCOPE_DELAY.with_borrow(|delay| {
+        if let Some(wait) = delay {
+            wait();
+        }
+    });
     q.limit(1)
 }
 
@@ -328,18 +339,17 @@ crate::ser_model!(ReferencedDeveloper);
 fn references_developer(
     q: Query<CommentWithDefaultScopeReferencesAssociation>,
 ) -> Query<CommentWithDefaultScopeReferencesAssociation> {
-    // `includes(:developer).order("developers.name").references(:developer)`: the reference makes
-    // the include a join, so the order reads the joined table.
-    requery(
-        q.left_joins(CommentWithDefaultScopeReferencesAssociation::developer)
-            .order(ReferencedDeveloper::name.asc()),
-    )
+    // `includes(:developer).order("developers.name").references(:developer)`: the include is the model's
+    // `default_load`; the reference makes it a join, so the order reads the joined table.
+    q.order(loco_orm::sql::raw_expr::<String>("developers.name"))
+        .references(CommentWithDefaultScopeReferencesAssociation::developer)
 }
 
 /// `CommentWithDefaultScopeReferencesAssociation < Comment`.
 #[model(
     table_name = "comments",
     default_scope = references_developer,
+    default_load = [developer],
     sti(column = type_, kinds = [ReferencesCommentKind::CommentWithDefaultScopeReferencesAssociation])
 )]
 #[belongs_to(developer: ReferencedDeveloper, foreign_key = developer_id)]

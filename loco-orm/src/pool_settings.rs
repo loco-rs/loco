@@ -32,7 +32,8 @@ pub struct PoolSettings {
     pub threads: Option<u32>,
     /// Least threads (`min_threads`). Default 0.
     pub min_threads: u32,
-    /// `max_threads: 0`: the pool runs no asynchronous queries on a multi-thread executor.
+    /// `max_threads: 0`: the pool's asynchronous queries run in the foreground
+    /// ([`ConnectOptions::async_queries`]).
     pub threads_disabled: bool,
     /// Open `min_connections` while connecting (`preconnect: true`). Default false.
     pub preconnect: bool,
@@ -235,7 +236,8 @@ impl PoolSettings {
             .slot_keepalive(self.keepalive)
             .reaping_frequency(self.reaping_frequency)
             .max_age_jitter(self.pool_jitter)
-            .unlimited_connections(self.max_connections.is_none());
+            .unlimited_connections(self.max_connections.is_none())
+            .async_queries(!self.threads_disabled);
         options
     }
 }

@@ -350,6 +350,20 @@ impl<S, M, K> Grouped<S, M, K> {
     }
 }
 
+/// Whether two lists hold the same values in the same order, a repeated value counted at its first place.
+fn same_once<T: PartialEq>(left: &[T], right: &[T]) -> bool {
+    let once = |list: &[T]| -> Vec<usize> {
+        (0..list.len())
+            .filter(|i| !list[..*i].contains(&list[*i]))
+            .collect()
+    };
+    if left == right {
+        return true;
+    }
+    let (a, b) = (once(left), once(right));
+    a.len() == b.len() && a.iter().zip(&b).all(|(i, j)| left[*i] == right[*j])
+}
+
 /// The names of the clauses in which two queries differ, Rails
 /// `structurally_incompatible_values_for`. A clause the left side sets and the right leaves
 /// empty is not a difference.
@@ -360,19 +374,20 @@ fn incompatible(left: &SelectAst, right: &SelectAst) -> Vec<&'static str> {
             names.push(name);
         }
     };
+    // Rails compares the values of a clause once each (`uniq`): one given twice is no difference.
     check(
         "joins",
-        left.joins == right.joins,
+        same_once(&left.joins, &right.joins),
         !left.joins.is_empty() && right.joins.is_empty(),
     );
     check(
         "order",
-        left.order == right.order,
+        same_once(&left.order, &right.order),
         !left.order.is_empty() && right.order.is_empty(),
     );
     check(
         "group",
-        left.group_by == right.group_by,
+        same_once(&left.group_by, &right.group_by),
         !left.group_by.is_empty() && right.group_by.is_empty(),
     );
     check("limit", left.limit == right.limit, false);
@@ -519,12 +534,15 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Replace the conditions on the columns this condition tests, then add it: `where`
-    /// after `unscope(where: column)` (Rails `rewhere`).
+    /// after `unscope(where: column)` (Rails `rewhere`). `None` takes every condition off, as Rails' `rewhere(nil)`.
     pub fn rewhere<C, I>(mut self, condition: C) -> Self
     where
         C: IntoCond<S, I>,
     {
         self.ast.refined();
+        if condition.is_absent() {
+            return self.unscope(Clause::Where);
+        }
         self.rewhere_node(condition.into_cond_node())
     }
 
@@ -571,12 +589,19 @@ impl<M: Model, S, L> Query<M, S, L> {
             Clause::With,
             Clause::OptimizerHints,
             Clause::From,
+            Clause::Select,
         ] {
             if !keep.contains(&clause) {
                 clause.apply(&mut self.ast);
             }
         }
         self
+    }
+
+    /// Whether `or` and `and` take `other` (Rails `structurally_compatible?`): the two differ only in their conditions.
+    #[must_use]
+    pub fn structurally_compatible<S2, L2>(&self, other: &Query<M, S2, L2>) -> bool {
+        incompatible(&self.ast, &other.ast).is_empty()
     }
 
     /// `self` and `other` both: Rails `and`. The queries must differ only in their conditions;

@@ -994,7 +994,7 @@ let db = Db::connect_with(pool.apply(ConnectOptions::new(url))).await?;
 `keepalive` 600 s; `checkout_timeout` 5 s; `reaping_frequency` 20 s, lowered to `keepalive`;
 `idle_timeout` 300 s (`<= 0` is none). `pool` is the legacy name of `max_connections`; setting it to
 a different value, or beside `min_connections`, is an `Error::Configuration`. `max_threads()` and
-`max_queue()` (four per thread) are derived: without a `max_threads` key it is `max_connections`, but no more than 5. Each `reaping_frequency` the pool pings
+`max_queue()` (four per thread) are derived: without a `max_threads` key it is `max_connections`, but no more than 5. `max_threads` 0 is a pool with no background queries (`ConnectOptions::async_queries(false)`, [section 65](querying.md#65-batches-as-relations-and-queries-that-load-in-the-background)). Each `reaping_frequency` the pool pings
 the idle connections that have been silent longer than `keepalive` and closes the dead ones. These are the defaults of
 `PoolSettings`; a bare `ConnectOptions` allows 10 connections, idle for 10 minutes and alive for 30.
 

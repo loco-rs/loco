@@ -1,5 +1,6 @@
 //! `relation/select_test.rb` (D118).
 
+use loco_orm::sql::raw_expr;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -13,15 +14,24 @@ async fn relation__select__test_merging_select_from_different_model() {
         .joins(Post::comments)
         .select((Post::id, Post::title));
     let comments = Comment::filter(Comment::body.eq("Thank you for the welcome"));
-    for n in 0..2 {
-        let ((id, title), body) = posts
-            .clone()
-            .merge_select(comments.clone().select(Comment::body))
-            .first()
-            .on(&tx)
-            .await
-            .unwrap()
-            .unwrap();
+    // `comments.select(:body)`, then `comments.select("comments.body")`, whose text is read as nullable.
+    let by_column = posts
+        .clone()
+        .merge_select(comments.clone().select(Comment::body))
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let by_text = posts
+        .merge_select(comments.select(raw_expr::<String>("comments.body")))
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let found = [(by_column.0, Some(by_column.1)), by_text];
+    for (n, ((id, title), body)) in found.into_iter().enumerate() {
         let sfx = if n == 0 {
             String::new()
         } else {
@@ -50,7 +60,10 @@ async fn relation__select__test_reselect() {
     let q = Post::query()
         .select((Post::title, Post::body))
         .reselect(Post::title);
-    check("L120", &q.to_sql_inline(tx.dialect()));
+    // Both sides are the recorded text: the plain select and the reselected one.
+    let expected = Post::query().select(Post::title);
+    check("L120#0", &expected.to_sql_inline(tx.dialect()));
+    check("L120#0", &q.to_sql_inline(tx.dialect()));
 }
 
 #[tokio::test]
@@ -59,7 +72,10 @@ async fn relation__select__test_reselect_with_default_scope_select() {
     let tx = cx.tx().await;
     // `PostWithDefaultSelect`: `default_scope { select(:author_id) }`; `reselect(:title)` replaces it.
     let q = PostWithDefaultSelect::query().reselect(PostWithDefaultSelect::title);
-    check("L127", &q.to_sql_inline(tx.dialect()));
+    // Both sides are the recorded text: the plain select and the reselected one.
+    let expected = Post::query().select(Post::title);
+    check("L127#0", &expected.to_sql_inline(tx.dialect()));
+    check("L127#0", &q.to_sql_inline(tx.dialect()));
 }
 
 #[tokio::test]
@@ -71,7 +87,10 @@ async fn relation__select__test_reselect_with_hash_argument() {
     let q = Post::query()
         .select((Post::title, Post::body))
         .reselect((Post::title, Post::title.as_(TitleAs::post_title)));
-    check("L133", &q.to_sql_inline(tx.dialect()));
+    // Both sides are the recorded text: the plain select and the reselected one.
+    let expected = Post::query().select((Post::title, Post::title.as_(TitleAs::post_title)));
+    check("L133#0", &expected.to_sql_inline(tx.dialect()));
+    check("L133#0", &q.to_sql_inline(tx.dialect()));
 }
 
 #[tokio::test]
@@ -84,7 +103,10 @@ async fn relation__select__test_reselect_with_one_level_hash_argument() {
         .select((Post::title, Post::body))
         .reselect(Post::title)
         .reselect((Post::title, Post::title.as_(TitleAs::post_title)));
-    check("L139", &q.to_sql_inline(tx.dialect()));
+    // Both sides are the recorded text: the plain select and the reselected one.
+    let expected = Post::query().select((Post::title, Post::title.as_(TitleAs::post_title)));
+    check("L139#0", &expected.to_sql_inline(tx.dialect()));
+    check("L139#0", &q.to_sql_inline(tx.dialect()));
 }
 
 // ---- the hash argument and the extra select (unit HY, D242) -----------------------------------

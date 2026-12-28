@@ -15,6 +15,12 @@ use loco_orm_conformance::prelude::*;
 /// `fixtures :posts, :authors, :author_addresses, :comments` (`where_chain_test.rb:9`).
 const FIXTURES: &[&str] = &["posts", "authors", "author_addresses", "comments"];
 
+/// `Author.find(1).posts.count`, the side every merge row compares with.
+async fn posts_of_author(tx: &impl Executor) -> i64 {
+    let author = Author::find(Id::new(1)).on(tx).await.unwrap();
+    author.related(Author::posts).count().on(tx).await.unwrap()
+}
+
 macro_rules! associated {
     ($name:ident, $line:literal, $post:expr) => {
         #[tokio::test]
@@ -26,7 +32,9 @@ macro_rules! associated {
                 .joins(Post::author)
                 .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
             let n = merged.count().on(&tx).await.unwrap();
-            check($line, &n);
+            let key = concat!($line, "#0");
+            check(key, &posts_of_author(&tx).await);
+            check(key, &n);
         }
     };
 }
@@ -42,7 +50,9 @@ macro_rules! missing {
                 .left_joins(Post::author)
                 .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
             let n = merged.count().on(&tx).await.unwrap();
-            check($line, &n);
+            let key = concat!($line, "#0");
+            check(key, &posts_of_author(&tx).await);
+            check(key, &n);
         }
     };
 }
@@ -58,7 +68,9 @@ macro_rules! associated_after_join {
                 .filter(Post::author.exists())
                 .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
             let n = merged.count().on(&tx).await.unwrap();
-            check($line, &n);
+            let key = concat!($line, "#0");
+            check(key, &posts_of_author(&tx).await);
+            check(key, &n);
         }
     };
 }
@@ -73,7 +85,9 @@ macro_rules! missing_after_join {
                 .filter(Post::author.missing())
                 .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
             let n = merged.count().on(&tx).await.unwrap();
-            check($line, &n);
+            let key = concat!($line, "#0");
+            check(key, &posts_of_author(&tx).await);
+            check(key, &n);
         }
     };
 }
@@ -151,13 +165,14 @@ mod extended {
             .extended()
             .joins(Post::author)
             .unscope(Clause::Where)
-            .filter(Author::id.is_not_null())
+            .filter(Post::author.exists())
             .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
             .count()
             .on(&tx)
             .await
             .unwrap();
-        check("L61", &n);
+        check("L61#0", &super::posts_of_author(&tx).await);
+        check("L61#0", &n);
     }
 
     #[tokio::test]
@@ -168,14 +183,15 @@ mod extended {
         let n = Post::query()
             .joins(Post::author)
             .unscope(Clause::Where)
-            .filter(Author::id.is_not_null())
+            .filter(Post::author.exists())
             .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
             .extended()
             .count()
             .on(&tx)
             .await
             .unwrap();
-        check("L65", &n);
+        check("L65#0", &super::posts_of_author(&tx).await);
+        check("L65#0", &n);
     }
 
     #[tokio::test]
@@ -185,15 +201,16 @@ mod extended {
         let tx = cx.tx().await;
         let n = Post::query()
             .extended()
+            .joins(Post::author)
             .unscope(Clause::Where)
-            .left_joins(Post::author)
-            .filter(Author::id.is_null())
+            .filter(Post::author.missing())
             .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
             .count()
             .on(&tx)
             .await
             .unwrap();
-        check("L172", &n);
+        check("L172#0", &super::posts_of_author(&tx).await);
+        check("L172#0", &n);
     }
 
     #[tokio::test]
@@ -202,16 +219,17 @@ mod extended {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let n = Post::query()
+            .joins(Post::author)
             .unscope(Clause::Where)
-            .left_joins(Post::author)
-            .filter(Author::id.is_null())
+            .filter(Post::author.missing())
             .merge_joined(Author::filter(Author::id.eq(Id::new(1))))
             .extended()
             .count()
             .on(&tx)
             .await
             .unwrap();
-        check("L176", &n);
+        check("L176#0", &super::posts_of_author(&tx).await);
+        check("L176#0", &n);
     }
 }
 
@@ -506,7 +524,7 @@ mod r3 {
         let first = RAuthor::query()
             .order(RAuthor::id.desc())
             .joins(RAuthor::reading_listing)
-            .filter(RBook::id.is_not_null())
+            .filter(RAuthor::reading_listing.exists())
             .extended()
             .first()
             .on(&tx)
@@ -546,8 +564,7 @@ mod r3 {
         let first = RAuthor::query()
             .order(RAuthor::id.desc())
             .joins(RAuthor::reading_listing)
-            .left_join_alias::<UnreadListing, _, _>(RAuthor::unread_listing)
-            .filter(UnreadListing::col(RBook::id).is_null())
+            .filter(RAuthor::unread_listing.missing())
             .extended()
             .first()
             .on(&tx)
@@ -571,6 +588,10 @@ mod r3 {
             .on(&tx)
             .await
             .unwrap();
+        // `exists()` tests the link column of the joined book where Rails tests its whole key: after the inner join both
+        // are there. Rails' own text is the join written out below.
+        let associated = CrAuthor::query().filter(CrAuthor::books.exists());
+        check("L121#0", &associated.exists().on(&tx).await);
         let (any, sql) = capture(
             CrAuthor::query()
                 .join_alias::<CpkBooks, _, _>(CrAuthor::books)
@@ -582,7 +603,7 @@ mod r3 {
                 .on(&tx),
         )
         .await;
-        check("L121", &any);
+        check("L121#0", &any);
         check_sql_tail("L121", &sql);
     }
 
@@ -599,6 +620,10 @@ mod r3 {
             .on(&tx)
             .await
             .unwrap();
+        // `missing()` joins the table under its own name, where Rails names the join `author`: its text is the join
+        // written out below.
+        let missing = CrBook::query().filter(CrBook::author.missing());
+        check("L202#0", &missing.exists().on(&tx).await);
         let (any, sql) = capture(
             CrBook::query()
                 .left_join_alias::<CpkAuthor, _, _>(CrBook::author)
@@ -607,7 +632,7 @@ mod r3 {
                 .on(&tx),
         )
         .await;
-        check("L202", &any);
+        check("L202#0", &any);
         check_sql_tail("L202", &sql);
     }
 }
@@ -718,18 +743,29 @@ mod rewhere {
 
     #[tokio::test]
     async fn relation__where_chain__test_rewhere_with_polymorphic_association() {
-        let cx = Cx::new(FIXTURES).await;
+        use loco_orm_conformance::ar::assoc::ag::{AgAuthor, AgEssay, AgHuman};
+        let cx = Cx::new(&["authors", "author_addresses", "essays", "humans"]).await;
         let tx = cx.tx().await;
-        // `where(writer: author)` is the pair `writer_type = 'Author' AND writer_id = '1'`;
-        // both columns are replaced by the human's.
-        let rows = DsEssay::filter(DsEssay::writer_type.eq("Author") & DsEssay::writer_id.eq("1"))
-            .rewhere(DsEssay::writer_type.eq("Human") & DsEssay::writer_id.eq("Steve"))
-            .order(DsEssay::id.asc())
-            .all()
+        let david = AgAuthor::find(Id::new(loco_orm_conformance::fixtures::authors::DAVID))
             .on(&tx)
             .await
             .unwrap();
-        check("L290", &rows);
+        let steve = AgHuman::find(Id::new(loco_orm_conformance::fixtures::humans::STEVE))
+            .on(&tx)
+            .await
+            .unwrap();
+        // The writer is kept by name (`primary_key: :name`): both columns of the reference are replaced.
+        let rows = AgEssay::filter(AgEssay::writer.eq(&david))
+            .rewhere(AgEssay::writer.eq(&steve))
+            .all()
+            .on(&tx)
+            .await;
+        let expected = AgEssay::filter(AgEssay::writer.eq(&steve))
+            .all()
+            .on(&tx)
+            .await;
+        check("L290#0", &expected);
+        check("L290#0", &rows);
     }
 
     #[tokio::test]
@@ -795,9 +831,8 @@ mod rewhere {
     async fn relation__where_chain__test_rewhere_with_nil() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        // `rewhere(nil)` is `unscope(:where)`.
         let rows = DsPost::filter(DsPost::comments_count.eq(16))
-            .unscope(Clause::Where)
+            .rewhere(None::<loco_orm::Cond<DsPost>>)
             .order(DsPost::id.asc())
             .all()
             .on(&tx)
@@ -827,6 +862,7 @@ async fn relation__where_chain__test_association_not_eq() {
     let _tx = cx.tx().await;
     // `Post.joins(:comments).where.not(comments: { title: "hello" })`: the condition on `comments`, as Rails
     // prints `where_clause.ast` (a placeholder for the value).
+    // Rails turns the negation of one equality into `!=`; `!` writes `NOT (..)` here, and `ne` is that `!=`.
     let q = TitledPost::query()
         .joins(TitledPost::comments)
         .filter(TitledComment::title.ne("hello"));

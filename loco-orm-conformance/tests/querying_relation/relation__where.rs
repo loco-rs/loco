@@ -44,26 +44,36 @@ async fn relation__where__test_belongs_to_shallow_where() {
 async fn relation__where__test_belongs_to_nil_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let q = Post::filter(Post::author_id.is_null());
-    check("L189", &q.to_sql_inline(tx.dialect()));
+    // `Post.where(author_id: nil)`, then `Post.where(author: nil)`.
+    let by_column = Post::filter(Post::author_id.is_null());
+    check("L189#0", &by_column.to_sql_inline(tx.dialect()));
+    let by_association = Post::filter(Post::author.is_null().unwrap());
+    check("L189#0", &by_association.to_sql_inline(tx.dialect()));
 }
 
 #[tokio::test]
 async fn relation__where__test_belongs_to_array_value_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let q = Post::filter(Post::author_id.in_list([Id::new(1), Id::new(2)]));
-    check("L193", &q.to_sql_inline(tx.dialect()));
+    // `Post.where(author_id: [1, 2])`, then `Post.where(author: [1, 2])`, whose members are records here.
+    let by_column = Post::filter(Post::author_id.in_list([Id::new(1), Id::new(2)]));
+    check("L193#0", &by_column.to_sql_inline(tx.dialect()));
+    let one = Author::find(Id::new(1)).on(&tx).await.unwrap();
+    let two = Author::find(Id::new(2)).on(&tx).await.unwrap();
+    let by_association = Post::filter(Post::author.is_any([&one, &two]).unwrap());
+    check("L193#0", &by_association.to_sql_inline(tx.dialect()));
 }
 
 #[tokio::test]
 async fn relation__where__test_belongs_to_nested_relation_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Post.where(author: Author.where(id: [1, 2]))`: the author keys as a subselect.
-    let authors = Author::filter(Author::id.in_list([Id::new(1), Id::new(2)])).select(Author::id);
-    let q = Post::filter(Post::author_id.in_query(authors));
-    check("L200", &q.to_sql_inline(tx.dialect()));
+    let authors = || Author::filter(Author::id.in_list([Id::new(1), Id::new(2)]));
+    // `Post.where(author_id: authors)`, then `Post.where(author: authors)`.
+    let by_column = Post::filter(Post::author_id.in_query(authors().select(Author::id)));
+    check("L200#0", &by_column.to_sql_inline(tx.dialect()));
+    let by_association = Post::filter(Post::author.in_query(authors()).unwrap());
+    check("L200#0", &by_association.to_sql_inline(tx.dialect()));
 }
 
 #[tokio::test]
@@ -91,6 +101,10 @@ mod poly {
         Id::new(id)
     }
 
+    const fn hidden(id: i64) -> Id<R4HiddenTreasure> {
+        Id::new(id)
+    }
+
     /// What `PriceEstimate.all.sort_by(&:id).map(&:estimate_of)` yields, as records.
     async fn of_records(q: Query<R4PriceEstimate>, db: &impl Executor) -> serde_json::Value {
         let rows = q
@@ -103,6 +117,7 @@ mod poly {
         rows.iter()
             .map(|r| match r.estimate_of() {
                 OfRecord::R4Treasure(t) => t.ser(),
+                OfRecord::R4HiddenTreasure(t) => t.ser(),
                 OfRecord::R4Car(c) => c.ser(),
             })
             .collect()
@@ -116,12 +131,12 @@ mod poly {
         check("L229", &q.to_sql_inline(tx.dialect()));
     }
 
-    /// `HiddenTreasure` is the `treasures` table: its polymorphic name is `Treasure`.
+    /// `HiddenTreasure` is a subclass of `Treasure`: its polymorphic name is `Treasure`.
     #[tokio::test]
     async fn relation__where__test_polymorphic_sti_shallow_where() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let q = R4PriceEstimate::filter(R4PriceEstimate::estimate_of.eq(treasure(1)));
+        let q = R4PriceEstimate::filter(R4PriceEstimate::estimate_of.eq(hidden(1)));
         check("L318", &q.to_sql_inline(tx.dialect()));
     }
 
@@ -130,7 +145,7 @@ mod poly {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let q = R4PriceEstimate::filter(
-            R4PriceEstimate::estimate_of.any_of([treasure(1), treasure(2)]),
+            R4PriceEstimate::estimate_of.any_of([Of::from(treasure(1)), Of::from(hidden(2))]),
         );
         check("L280", &q.to_sql_inline(tx.dialect()));
     }
@@ -164,7 +179,7 @@ mod poly {
         let tx = cx.tx().await;
         let q = R4Treasure::query()
             .joins(R4Treasure::price_estimates_of_thing)
-            .filter(R4PriceEstimateOfThing::estimate_of.eq(treasure(1)));
+            .filter(R4PriceEstimateOfThing::estimate_of.eq(hidden(1)));
         check("L338", &q.to_sql_inline(tx.dialect()));
     }
 
@@ -184,13 +199,19 @@ mod poly {
     async fn relation__where__test_where_not_polymorphic_id_and_type_as_nand() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        // The hash spelling of the same pair: both columns negated together.
-        let sapphire = treasure(treasures::SAPPHIRE);
+        // The two columns of the reference as two conditions, negated together.
+        let sapphire = || {
+            R4PriceEstimateColumns::estimate_of_type.eq("Treasure")
+                & R4PriceEstimateColumns::estimate_of_id.eq(treasures::SAPPHIRE)
+        };
+        let estimates = |ids| R4PriceEstimate::filter(R4PriceEstimate::id.in_list::<Vec<_>>(ids));
         check("L250", &of_records(R4PriceEstimate::query(), &tx).await);
-        let actual = R4PriceEstimate::filter(!R4PriceEstimate::estimate_of.eq(sapphire));
-        let only = R4PriceEstimate::filter(R4PriceEstimate::estimate_of.eq(sapphire));
-        check("L256", &of_records(actual, &tx).await);
-        check("L257", &of_records(only, &tx).await);
+        let actual = R4PriceEstimateColumns::filter(!sapphire());
+        let actual = actual.pluck(R4PriceEstimateColumns::id).on(&tx).await;
+        let only = R4PriceEstimateColumns::filter(sapphire());
+        let only = only.pluck(R4PriceEstimateColumns::id).on(&tx).await;
+        check("L256", &of_records(estimates(actual.unwrap()), &tx).await);
+        check("L257", &of_records(estimates(only.unwrap()), &tx).await);
     }
 
     #[tokio::test]
@@ -453,23 +474,6 @@ mod rows {
         check("L526", &first.map(|p| p.map(|p| *p.id.get())));
     }
 
-    /// `enum :label, [:default, :child]` (`comment.rb`).
-    #[db_enum(int)]
-    pub enum Label {
-        Default = 0,
-        Child = 1,
-    }
-
-    #[model(table_name = "comments")]
-    #[belongs_to(post: R4Post, counter_cache = legacy_comments_count)]
-    pub struct LabelledComment {
-        pub id: Id<LabelledComment>,
-        pub post_id: Id<R4Post>,
-        pub body: String,
-        #[column(default)]
-        pub label: Option<Label>,
-    }
-
     #[tokio::test]
     async fn relation__where__test_nested_conditional_on_enum() {
         let cx = Cx::new(FIXTURES).await;
@@ -481,19 +485,19 @@ mod rows {
             .await
             .unwrap()
             .unwrap();
-        LabelledComment::new()
-            .set(LabelledComment::label, Label::Default)
-            .set(LabelledComment::post_id, post.id)
-            .set(LabelledComment::body, "Nice weather today")
+        R4LabelledComment::new()
+            .set(R4LabelledComment::label, R4Label::Default)
+            .set(R4LabelledComment::post_id, post.id)
+            .set(R4LabelledComment::body, "Nice weather today")
             .create()
             .on(&tx)
             .await
             .unwrap();
         let rows = R4Post::query()
-            .join_on::<LabelledComment, _, _>(LabelledComment::post_id.eq(R4Post::id))
+            .joins(R4Post::labelled_comments)
             .filter(
-                LabelledComment::label.eq(Label::Default)
-                    & LabelledComment::body.eq("Nice weather today"),
+                R4LabelledComment::label.eq(R4Label::Default)
+                    & R4LabelledComment::body.eq("Nice weather today"),
             )
             .all()
             .on(&tx)
@@ -507,31 +511,43 @@ mod rows {
         rows.ser()
     }
 
-    /// `Essay.where(writer: author)`: `belongs_to :writer, polymorphic: true, primary_key: :name`.
-    fn written_by(name: &str) -> Query<Essay> {
-        Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.eq(name))
+    use loco_orm_conformance::ar::assoc::ag::{AgAuthor, AgEssay};
+
+    /// `authors(:david)`, whose essays keep their writer by name (`belongs_to :writer, primary_key: :name,
+    /// polymorphic: true`).
+    async fn david(tx: &impl Executor) -> AgAuthor {
+        let id = Id::new(loco_orm_conformance::fixtures::authors::DAVID);
+        AgAuthor::find(id).on(tx).await.unwrap()
+    }
+
+    /// `Author.where(id: author.id)`.
+    fn only(author: &AgAuthor) -> Query<AgAuthor> {
+        AgAuthor::filter(AgAuthor::id.eq(author.id))
     }
 
     #[tokio::test]
     async fn relation__where__test_where_on_association_with_custom_primary_key() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let essay = written_by("David").first().on(&tx).await;
-        check("L447", &modest_proposal(&essay));
+        let author = david(&tx).await;
+        let essay = AgEssay::filter(AgEssay::writer.eq(&author))
+            .first()
+            .on(&tx)
+            .await;
+        check("L447", &essay);
     }
 
     #[tokio::test]
     async fn relation__where__test_where_on_association_with_custom_primary_key_with_relation() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let david = loco_orm_conformance::fixtures::authors::DAVID;
-        let names = R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::name);
-        let essay =
-            Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_query(names))
-                .first()
-                .on(&tx)
-                .await;
-        check("L454", &modest_proposal(&essay));
+        let author = david(&tx).await;
+        let names = only(&author).select(AgAuthor::name);
+        let essay = AgEssay::filter(AgEssay::writer.in_query::<AgAuthor, _, _>(names))
+            .first()
+            .on(&tx)
+            .await;
+        check("L454", &essay);
     }
 
     #[tokio::test]
@@ -539,11 +555,24 @@ mod rows {
     ) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let david = loco_orm_conformance::fixtures::authors::DAVID;
-        let names = R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::name);
         // `author = authors(:david)` is the first statement, then the one-statement block.
         let (rows, sql) = Box::pin(capture(async {
-            R4Author::find(Id::new(david)).on(&tx).await?;
+            let author = david(&tx).await;
+            let names = only(&author).select(AgAuthor::name);
+            AgEssay::filter(AgEssay::writer.in_query::<AgAuthor, _, _>(names))
+                .all()
+                .on(&tx)
+                .await
+        }))
+        .await;
+        rows.unwrap();
+        // The lookup of the author, then one statement.
+        check("L460/1:assert_equal", &(sql.statements.len() - 1));
+        // The columns of a typed reference are listed type first, so the text is compared on the plain columns.
+        use loco_orm_conformance::models::Essay;
+        let (rows, sql) = Box::pin(capture(async {
+            let author = david(&tx).await;
+            let names = only(&author).select(AgAuthor::name);
             Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_query(names))
                 .all()
                 .on(&tx)
@@ -559,13 +588,13 @@ mod rows {
     {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        // `Essay.where(writer: [author])`: the writer's `name` (its primary key for the association).
-        let essay =
-            Essay::filter(Essay::writer_type.eq("Author") & Essay::writer_id.in_list(["David"]))
-                .first()
-                .on(&tx)
-                .await;
-        check("L469", &modest_proposal(&essay));
+        let author = david(&tx).await;
+        // `Essay.where(writer: [author])`.
+        let essay = AgEssay::filter(AgEssay::writer.any_of([&author]))
+            .first()
+            .on(&tx)
+            .await;
+        check("L469", &essay);
     }
 
     #[tokio::test]
@@ -585,9 +614,9 @@ mod rows {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let modest = loco_orm_conformance::fixtures::essays::DAVID_MODEST_PROPOSAL;
-        // `has_many :essays, primary_key: :name, foreign_key: :writer_id`.
-        let writers = Essay::filter(Essay::id.eq(Id::new(modest))).select(Essay::writer_id);
-        let author = R4Author::filter(R4Author::name.in_query(writers))
+        // `Author.where(essays: Essay.where(id: essay.id))`: `has_many :essays, primary_key: :name, as: :writer`.
+        let essays = AgEssay::filter(AgEssay::id.eq(Id::new(modest)));
+        let author = AgAuthor::filter(AgAuthor::essays.in_query(essays).unwrap())
             .first()
             .on(&tx)
             .await;
@@ -599,9 +628,9 @@ mod rows {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let david = loco_orm_conformance::fixtures::authors::DAVID;
-        let addresses =
-            R4Author::filter(R4Author::id.eq(Id::new(david))).select(R4Author::author_address_id);
-        let address = R4AuthorAddress::filter(R4AuthorAddress::id.in_query(addresses))
+        // `AuthorAddress.where(author: Author.where(id: author.id))`, the `has_one :author`.
+        let authors = R4Author::filter(R4Author::id.eq(Id::new(david)));
+        let address = R4AuthorAddress::filter(R4AuthorAddress::author.in_query(authors).unwrap())
             .first()
             .on(&tx)
             .await;
@@ -612,22 +641,23 @@ mod rows {
     async fn relation__where__test_where_on_association_with_select_relation() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        // `Essay.where(author: Author.where(name: "David").select(:name))`: `author_id` holds the name.
-        let names = R4Author::filter(R4Author::name.eq("David")).select(R4Author::name);
-        let essay = Essay::filter(Essay::author_id.in_query(names))
-            .first()
+        // `Essay.where(author: Author.where(name: "David").select(:name)).take`: `belongs_to :author, primary_key: :name`.
+        let names = AgAuthor::filter(AgAuthor::name.eq("David")).select(AgAuthor::name);
+        let essay = AgEssay::filter(AgEssay::author.in_query(names).unwrap())
+            .take()
             .on(&tx)
             .await;
-        check("L493", &modest_proposal(&essay));
+        check("L493", &essay);
     }
 
     #[tokio::test]
     async fn relation__where__test_where_on_association_with_collection_polymorphic_relation() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        // `Treasure.where(name: [..], price_estimates: PriceEstimate.all)`: the treasures that have an estimate.
+        // `Treasure.where(name: [..], price_estimates: PriceEstimate.all)`.
+        let estimates = R4Treasure::price_estimates.in_query(R4PriceEstimate::query());
         let rows = R4Treasure::filter(
-            R4Treasure::name.in_list(["diamond", "emerald"]) & R4Treasure::price_estimates.exists(),
+            R4Treasure::name.in_list(["diamond", "emerald"]) & estimates.unwrap(),
         )
         .order(R4Treasure::id.asc())
         .all()
@@ -758,18 +788,16 @@ async fn relation__where__test_where_with_tuple_syntax_and_association_syntax_co
     // `where(order: order)` is the composite foreign key `(shop_id, order_id)` of the order.
     let tuple = || (KqBook::shop_id, KqBook::order_id).in_list([(1, 2)]);
     // `Cpk::Book.where([:shop_id, :order_id] => [[1, 2]], order: order)`.
-    let rows = order
-        .related(KqOrder::books)
-        .filter(tuple())
+    let rows = KqBook::filter(tuple())
+        .filter(KqBook::order.is(&order).unwrap())
         .all()
         .on(&tx)
         .await;
     check("L146", &relation("Cpk::Book", &rows));
     // The same with the arguments reversed.
     let (rows, sql) = capture(
-        KqBook::filter(tuple())
-            .filter(KqBook::shop_id.eq(1))
-            .filter(KqBook::order_id.eq(2_i64))
+        KqBook::filter(KqBook::order.is(&order).unwrap())
+            .filter(tuple())
             .all()
             .on(&tx),
     )
@@ -818,21 +846,18 @@ async fn relation__where__test_where_with_nil_cpk_association() {
         .await
         .unwrap();
     // `assert_includes Cpk::Book.where(order: order), book`.
-    let (rows, sql) = capture(order.related(KqOrder::books).all().on(&tx)).await;
+    let (rows, sql) = capture(
+        KqBook::filter(KqBook::order.is(&order).unwrap())
+            .all()
+            .on(&tx),
+    )
+    .await;
     check_relation_sql("L175", &sql);
     check("L175/1:assert", &rows.map(|rows| rows.contains(&book)));
     // `book.update!(order: nil)`, then `assert_includes Cpk::Book.where(order: nil), book`.
-    let book = book
-        .change()
-        .set(KqBook::order_id, None)
-        .set(KqBook::shop_id, None)
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
+    let book = book.assoc(KqBook::order).clear().on(&tx).await.unwrap();
     let (rows, sql) = capture(
-        KqBook::filter(KqBook::shop_id.is_null())
-            .filter(KqBook::order_id.is_null())
+        KqBook::filter(KqBook::order.is_null().unwrap())
             .all()
             .on(&tx),
     )

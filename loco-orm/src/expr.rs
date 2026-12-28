@@ -293,6 +293,11 @@ pub trait IntoCond<S, I>: Sized {
     fn plain_node(&self) -> Option<&Node> {
         None
     }
+    /// Whether there is no condition at all (`None`).
+    #[doc(hidden)]
+    fn is_absent(&self) -> bool {
+        false
+    }
     /// The condition with the association tests a `filter` joins split off.
     #[doc(hidden)]
     fn into_cond_parts(self) -> (Node, Vec<Lift>) {
@@ -336,6 +341,9 @@ impl<S> IntoCond<S, RawFragment> for crate::raw::RawCond {
 }
 
 impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
+    fn is_absent(&self) -> bool {
+        self.is_none()
+    }
     fn into_cond_node(self) -> Node {
         match self {
             Some(cond) => cond.node,
@@ -399,6 +407,24 @@ impl<X: IntoExpr, V: Operand<X, X::Type>> Comparand<X, Plain> for V {
     }
     fn compares_as_text_array() -> bool {
         V::compares_as_text_array()
+    }
+}
+
+/// Witness: a record compared by its key.
+#[doc(hidden)]
+pub struct ByKey;
+
+/// A record where its key is asked for (Rails `where(author_id: author)`).
+#[diagnostic::do_not_recommend]
+impl<X, M, K> Comparand<X, ByKey> for &M
+where
+    M: crate::model::Keyed<Key = K>,
+    K: SqlType,
+    X: IntoExpr<Type = K>,
+{
+    type Out = X::Scope;
+    fn comparand_node(self) -> Fragment {
+        Fragment(Node::Bind(self.key().to_bind()))
     }
 }
 
@@ -790,6 +816,18 @@ where
 impl<X, M: 'static, K: SqlType> Value<X, Id<M, K>> for &Id<M, K> {
     fn into_bind(self) -> Bind {
         self.to_bind()
+    }
+}
+
+/// Records where their keys are asked for (Rails `where(author_id: [a, b])`).
+#[diagnostic::do_not_recommend]
+impl<X, M, K> Value<X, K> for &M
+where
+    M: crate::model::Keyed<Key = K>,
+    K: SqlType,
+{
+    fn into_bind(self) -> Bind {
+        self.key().to_bind()
     }
 }
 

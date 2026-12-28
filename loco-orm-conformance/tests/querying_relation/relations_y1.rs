@@ -37,7 +37,11 @@ async fn relations__test_create() {
         &["assert_kind_of"],
         "`create` of an invalid row returns the validation error, not an unsaved record",
     );
-    check("L1319", &sparrow.is_err());
+    let blank = match &sparrow {
+        Err(loco_orm::Error::Validation(errors)) => errors.to_string().contains("name"),
+        _ => false,
+    };
+    check("L1319", &blank);
     let hen = YBird::query()
         .filter(YBird::name.eq("hen"))
         .create(YBird::new())
@@ -120,17 +124,15 @@ async fn relations__test_find_or_create_by_with_create_with() {
     let tx = cx.tx().await;
     // `Bird.find_by(name: "bob")`.
     let none = Bird::query()
-        .filter(Bird::name.eq("bob"))
-        .first()
+        .find_by(Bird::name.eq("bob"))
         .on(&tx)
         .await
         .unwrap();
     check("L1565", &none);
     // `Bird.create_with(color: "green").find_or_create_by(name: "bob")`.
     let (bird, created) = Bird::query()
-        .filter(Bird::name.eq("bob"))
         .create_with(Bird::new().set(Bird::color, "green"))
-        .first_or_create(Bird::new())
+        .find_or_create_by(Bird::name.eq("bob"), Bird::new())
         .on(&tx)
         .await
         .unwrap();
@@ -138,9 +140,8 @@ async fn relations__test_find_or_create_by_with_create_with() {
     check("L1569", &bird.color);
     // The same call with another colour finds the row that is there.
     let (again, created) = Bird::query()
-        .filter(Bird::name.eq("bob"))
         .create_with(Bird::new().set(Bird::color, "blue"))
-        .first_or_create(Bird::new())
+        .find_or_create_by(Bird::name.eq("bob"), Bird::new())
         .on(&tx)
         .await
         .unwrap();
@@ -154,9 +155,9 @@ async fn relations__test_explicit_create_with() {
     let tx = cx.tx().await;
     let _ = &tx;
     let hens = Bird::query().filter(Bird::name.eq("hen"));
-    check("L1748", &hens.scope_for_create().get(Bird::name));
+    check("L1748", &hens.build(Bird::new()).get(Bird::name));
     let hens = hens.create_with(Bird::new().set(Bird::name, "cock"));
-    check("L1751", &hens.scope_for_create().get(Bird::name));
+    check("L1751", &hens.build(Bird::new()).get(Bird::name));
 }
 
 // ---- relation_test.rb --------------------------------------------------------------------
@@ -223,14 +224,10 @@ async fn relation__test_empty_where_values_hash() {
     let _tx = cx.tx().await;
     check("L71", &pinned(&Post::query()));
     // `where!(id.not_eq(10))` and `where!(id.is_distinct_from(10))` pin nothing.
-    check(
-        "L74",
-        &pinned(&Post::query().filter(Post::id.ne(Id::new(10)))),
-    );
-    check(
-        "L77",
-        &pinned(&Post::query().filter(Post::id.is_distinct_from(Id::new(10)))),
-    );
+    let relation = Post::query().filter(Post::id.ne(Id::new(10)));
+    check("L74", &pinned(&relation));
+    let relation = relation.filter(Post::id.is_distinct_from(Id::new(10)));
+    check("L77", &pinned(&relation));
 }
 
 #[tokio::test]
@@ -248,10 +245,18 @@ async fn relation__test_values_wrong_table() {
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
     // `where! Comment.arel_table[:id].eq(10)`: a condition on another table pins no column of posts.
-    let q = Post::query().filter(loco_orm::raw::condition(
-        "comments.id IN (SELECT comments.id FROM comments WHERE comments.id = 10)",
-    ));
-    check("L96", &pinned(&q));
+    // (A typed condition needs the table in the query, so it is joined.)
+    use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
+    let hash = RPost::query()
+        .joins(RPost::comments)
+        .filter(RComment::id.eq(Id::new(10)))
+        .where_values_hash();
+    let pinned = hash.get(RPost::id).map(|id| ("id".to_owned(), id.ser()));
+    let mut pinned: serde_json::Map<_, _> = pinned.into_iter().collect();
+    if hash.len() > pinned.len() {
+        pinned.insert("__other".to_owned(), serde_json::Value::Null);
+    }
+    check("L96", &serde_json::Value::Object(pinned));
 }
 
 #[tokio::test]

@@ -1,6 +1,7 @@
 //! `relation/delete_all_test.rb` (unit RQ, D196): `delete_all` over a relation that groups, joins
 //! or limits (`DELETE .. WHERE key IN (SELECT key ..)`), and over a composite key.
 
+use loco_orm::raw;
 use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
 use loco_orm_conformance::ar::rq::*;
 use loco_orm_conformance::fixtures;
@@ -88,16 +89,20 @@ fn most_commented(
 async fn relation__delete_all__test_destroy_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `davids.to_a` loads the relation: `loaded?` (L21, L30) is a state a Rust query has no
-    // handle on (D60), each `all` is its own read.
-    check("L20", &davids().order(RqAuthor::id).all().on(&tx).await);
+    // The loaded relation is a `Loaded` handle; `destroy_all` runs on the query, and the handle is read again after it
+    // (Rails' relation resets itself and `to_a` reads again).
+    let mut loaded = davids().order(RqAuthor::id).load().on(&tx).await.unwrap();
+    check("L20", loaded.records());
+    check("L21", &loaded.loaded());
     let before = authors(&tx).await.unwrap();
-    // `destroyed.first.frozen?` (L26): the destroyed rows are plain values, with no such state.
     let destroyed = davids().destroy_all().on(&tx).await.unwrap();
     let after = authors(&tx).await.unwrap();
     check("L23/0:assert_equal", &destroyed);
+    // `assert_predicate destroyed.first, :frozen?` (L26) is not asked: a destroyed row is a plain value.
     check("L23", &(after - before));
-    check("L29", &davids().order(RqAuthor::id).all().on(&tx).await);
+    loaded.reload().on(&tx).await.unwrap();
+    check("L29", loaded.records());
+    check("L30", &loaded.loaded());
 }
 
 #[tokio::test]
@@ -135,20 +140,26 @@ async fn relation__delete_all__test_delete_all_with_index_hint() {
     expect_eq("deleted", &n(deleted), &1);
     check("L52", &(after - before));
     check_sql("L52", &sql);
+    unchecked("L53", &["refute_predicate"], NO_ROWS);
 }
 
 #[tokio::test]
 async fn relation__delete_all__test_delete_all_loaded() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L60", &davids().order(RqAuthor::id).all().on(&tx).await);
+    let mut loaded = davids().order(RqAuthor::id).load().on(&tx).await.unwrap();
+    check("L60", loaded.records());
+    check("L61", &loaded.loaded());
     let before = authors(&tx).await.unwrap();
     let deleted = davids().delete_all().on(&tx).await;
     let after = authors(&tx).await.unwrap();
     expect_eq("deleted", &deleted.unwrap(), &1);
     check("L63", &(after - before));
-    // `davids.to_a` after `delete_all` reads again (a loaded relation stays loaded, L66).
-    check("L65", &davids().order(RqAuthor::id).all().on(&tx).await);
+    // `delete_all` runs on the query, not on the handle, so the handle is read again (Rails resets the relation and
+    // `to_a` loads it).
+    loaded.reload().on(&tx).await.unwrap();
+    check("L65", loaded.records());
+    check("L66", &loaded.loaded());
 }
 
 #[tokio::test]
@@ -260,11 +271,11 @@ async fn relation__delete_all__test_delete_all_with_joins_and_where_part_is_hash
 async fn relation__delete_all__test_delete_all_with_joins_and_where_part_is_not_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `where("toys.name = ?", "Bone")`, as a typed condition on the joined table.
+    // `where("toys.name = ?", "Bone")`.
     let pets = || {
         RqPet::query()
             .joins(RqPet::toys)
-            .filter(RqToy::name.eq("Bone"))
+            .filter(raw::condition("toys.name = ?").bind("Bone".to_owned()))
     };
     check("L122", &pets().exists().on(&tx).await);
     let ids_before = pet_ids(&tx).await;
@@ -313,12 +324,13 @@ async fn relation__delete_all__test_delete_all_with_left_joins() {
 async fn relation__delete_all__test_delete_all_with_includes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Pet.includes(:toys).where(toys: { name: "Bone" })` references the table, so it is an
-    // `eager_load`: the same `LEFT OUTER JOIN`, and a `DELETE` that selects the pets' keys.
+    // `Pet.includes(:toys).where(toys: { name: "Bone" })` references the table, so the include is read through a
+    // `LEFT OUTER JOIN`. A typed condition needs the table in the query's type (D6100): the same condition is text here.
     let pets = || {
         RqPet::query()
-            .eager_load(RqPet::toys)
-            .filter(RqToy::name.eq("Bone"))
+            .includes(RqPet::toys)
+            .references(RqPet::toys)
+            .filter(raw::condition("toys.name = ?").bind("Bone".to_owned()))
     };
     check("L136", &pets().exists().on(&tx).await);
     let ids_before = pet_ids(&tx).await;

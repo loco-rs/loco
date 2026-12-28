@@ -59,12 +59,7 @@ async fn relations__test_do_not_double_quote_string_id() {
     check("L40", &van);
     check_sql("L40", &sql);
     let van = van.unwrap();
-    let (found, sql) = capture(
-        Minivan::filter(Minivan::minivan_id.eq(van.minivan_id.as_str()))
-            .all()
-            .on(&tx),
-    )
-    .await;
+    let (found, sql) = capture(Minivan::filter(Minivan::minivan_id.eq(&van)).all().on(&tx)).await;
     check("L41", &found.unwrap().first().map(|v| v.minivan_id.clone()));
     check_sql("L41", &sql);
 }
@@ -78,13 +73,14 @@ async fn relations__test_do_not_double_quote_string_id_with_array() {
     check("L46", &van);
     check_sql("L46", &sql);
     let van = van.unwrap();
-    // Rails sends `= ?` for a one-element array, loco-orm `IN (?)`: the value is the check.
-    let found = Minivan::filter(Minivan::minivan_id.in_list([van.minivan_id.clone()]))
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L47", &found.into_iter().next());
+    let (found, sql) = capture(
+        Minivan::filter(Minivan::minivan_id.in_list([&van]))
+            .all()
+            .on(&tx),
+    )
+    .await;
+    check("L47", &found.unwrap().into_iter().next());
+    check_sql("L47", &sql);
 }
 
 #[tokio::test]
@@ -102,19 +98,32 @@ async fn relations__test_scoped() {
     check_sql("L74", &sql);
 }
 
+/// `Bird` as an application serializes it.
+#[model(table_name = "birds")]
+#[derive(serde::Serialize)]
+pub struct JsonBird {
+    pub id: Id<JsonBird>,
+    pub name: Option<String>,
+    pub color: Option<String>,
+}
+
 #[tokio::test]
 async fn relations__test_to_json() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Bird.all.to_json` and `Bird.all.to_a.to_json` serialise the same rows: the table is empty.
-    let (rows, sql) = capture(Bird::query().all().on(&tx)).await;
-    let json = serde_json::Value::Array(rows.unwrap().iter().map(Ser::ser).collect()).to_string();
-    check("L78", &json);
+    let spec = loco_orm::Spec::<JsonBird>::new();
+    // `Bird.all.to_json`: the table is empty.
+    let (loaded, sql) = capture(Bird::query().load().on(&tx)).await;
+    loaded.unwrap();
     check_sql("L78", &sql);
+    let birds = JsonBird::query().load().on(&tx).await.unwrap();
+    check("L78", &loco_orm::to_json_list(birds.records(), &spec, None));
+    // `Bird.all.to_a.to_json`.
     let (rows, sql) = capture(Bird::query().all().on(&tx)).await;
-    let json = serde_json::Value::Array(rows.unwrap().iter().map(Ser::ser).collect()).to_string();
-    check("L79", &json);
+    rows.unwrap();
     check_sql("L79", &sql);
+    let birds = JsonBird::query().all().on(&tx).await.unwrap();
+    check("L79", &loco_orm::to_json_list(&birds, &spec, None));
 }
 
 #[tokio::test]
@@ -155,7 +164,8 @@ async fn relations__test_reload() {
     let tx = cx.tx().await;
     let (first, sql) = capture(Topic::query().load().on(&tx)).await;
     check_sql("L159", &sql);
-    let topics = first.unwrap();
+    let mut topics = first.unwrap();
+    let original_size = topics.size();
     check_held("L163", &["assert_predicate"], topics.loaded());
     Topic::new()
         .set(Topic::title, "fake")
@@ -163,11 +173,12 @@ async fn relations__test_reload() {
         .on(&tx)
         .await
         .unwrap();
-    let (second, sql) = capture(Topic::query().load().on(&tx)).await;
+    let (reloaded, sql) = capture(async { topics.reload().on(&tx).await.map(|_| ()) }).await;
+    reloaded.unwrap();
     let count = i64::try_from(sql.statements.len()).unwrap();
     check("L168/1:assert_equal", &count);
-    let topics = second.unwrap();
-    check("L169", &topics.size());
+    check("L169#0", &(original_size + 1));
+    check("L169#0", &topics.size());
     check_held("L170", &["assert_predicate"], topics.loaded());
 }
 
@@ -244,7 +255,7 @@ async fn relations__test_last() {
     let tx = cx.tx().await;
     let (last, sql) = Box::pin(capture(async {
         Author::query().find(3).on(&tx).await.unwrap();
-        Author::query().order(Author::id.asc()).last().on(&tx).await
+        Author::query().last().on(&tx).await
     }))
     .await;
     check("L1012", &last.unwrap());
@@ -401,7 +412,6 @@ async fn relations__test_find_all_using_where_with_relation_does_not_alter_selec
     let (david, before) = capture(Author::query().find(1).on(&tx)).await;
     let david = david.unwrap();
     let subquery = Author::filter(Author::id.eq(david.id));
-    let untouched = subquery.clone();
     let (rows, block) = capture(
         Author::filter(Author::id.in_query(subquery.clone().select(Author::id)))
             .all()
@@ -411,10 +421,7 @@ async fn relations__test_find_all_using_where_with_relation_does_not_alter_selec
     check("L986/0:assert_equal", &rows.unwrap());
     check("L986", &block.statements.len());
     check_sql("L986", &joined(&before, &block));
-    // `subquery.select_values.size`: `select` answers another query, so the subquery still reads
-    // its records and nothing was added to it.
-    let sql = |q: &Query<Author>| q.to_sql(tx.dialect()).unwrap();
-    check("L991", &usize::from(sql(&subquery) != sql(&untouched)));
+    check("L991", &subquery.select_values().len());
 }
 
 #[tokio::test]
@@ -613,6 +620,7 @@ async fn relations__test_first_or_create_with_block() {
         .await
         .unwrap();
     // The block asserts that the canary is findable while the parrot is built.
+    // The build closure is not async, so the lookup Rails makes inside the block runs just before it.
     let found = YBird::query()
         .find_by(YBird::name.eq("canary"))
         .on(&tx)
@@ -650,6 +658,7 @@ async fn relations__test_first_or_create_bang_with_valid_block() {
         .on(&tx)
         .await
         .unwrap();
+    // The build closure is not async, so the lookup Rails makes inside the block runs just before it.
     let found = YBird::query()
         .find_by(YBird::name.eq("canary"))
         .on(&tx)
@@ -744,11 +753,12 @@ async fn relations__test_finding_with_subquery_with_eager_loading_in_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Comment.includes(:post).where("posts.type": "Post")`: the condition on `posts` makes the
-    // include a join.
+    // include a join (D6100: as text, with the reference named).
     let relation = || {
         RComment::query()
-            .eager_load(RComment::post)
-            .filter(RPost::type_.eq("Post"))
+            .includes(RComment::post)
+            .references(RComment::post)
+            .filter(condition("posts.type = ?").bind("Post".to_owned()))
     };
     let loaded = relation().all().on(&tx).await.unwrap();
     let mut rows: Vec<RComment> = loaded.iter().map(|c| (**c).clone()).collect();
@@ -776,11 +786,17 @@ async fn relations__test_loading_with_one_association_with_non_preload() {
         .await
         .unwrap();
     let post = posts.iter().find(|p| *p.id.get() == 1).unwrap();
-    check("L788", &post.last_comment().cloned());
+    check("L788#0", &post.last_comment().cloned());
+    // `Post.find(1).last_comment`, read by itself.
+    let post = e4::LastPost::find(Id::new(1)).on(&tx).await.unwrap();
+    let last_comment = post.related(e4::LastPost::last_comment).first();
+    check("L788#0", &last_comment.on(&tx).await);
 }
 
 #[tokio::test]
 async fn relations__test_preload_applies_to_all_chained_preloaded_scopes() {
+    // A scope takes `Query<Model>`, so one that loads a relation cannot be called on the
+    // result of another (D6102): each is written out as the load it adds.
     // `scope :with_comments, -> { preload(:comments) }` and `scope :with_tags, -> { preload(:taggings) }`.
     macro_rules! with_comments {
         ($q:expr) => {
@@ -808,6 +824,7 @@ async fn relations__test_preload_applies_to_all_chained_preloaded_scopes() {
 async fn relations__test_extracted_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // There is no `extract_associated`: the preload and the collect it stands for are written out.
     // `Post.all.extract_associated(:author)` and `Post.extract_associated(:author)`: one
     // preload each, the posts' authors in post order.
     let authors = || {
@@ -827,9 +844,10 @@ async fn relations__test_extracted_association() {
     };
     let (relation_authors, sql) = Box::pin(authors()).await;
     check("L669", &sql.statements.len());
-    let (_, sql) = Box::pin(authors()).await;
+    let (root_authors, sql) = Box::pin(authors()).await;
     check("L670", &sql.statements.len());
-    check("L671", &relation_authors);
+    check("L671#0", &relation_authors);
+    check("L671#0", &root_authors);
     // `Post.all.collect(&:author)`: each post's author read by an explicit statement.
     let posts = f1::Post::query()
         .order(f1::Post::id.asc())
@@ -884,26 +902,27 @@ async fn relations__test_select_with_subquery_in_from_uses_original_table_name()
 async fn relations__test_pluck_with_subquery_in_from_uses_original_table_name() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `pluck(:id)` is the key list of the query.
-    let (ids, sql) = Box::pin(capture(async {
-        RComment::query()
+    let ((plain, ids), sql) = Box::pin(capture(async {
+        let plain = RComment::query()
             .joins(RComment::post)
             .order(RComment::id.asc())
-            .ids()
+            .pluck(RComment::id)
             .on(&tx)
             .await
             .unwrap();
-        RComment::query()
+        let from = RComment::query()
             .from_query(RComment::query())
             .joins(RComment::post)
             .order(RComment::id.asc())
-            .ids()
+            .pluck(RComment::id)
             .on(&tx)
             .await
-            .unwrap()
+            .unwrap();
+        (plain, from)
     }))
     .await;
-    check("L228", &ids);
+    check("L228#0", &plain);
+    check("L228#0", &ids);
     check_sql("L228", &sql);
 }
 
@@ -916,6 +935,8 @@ async fn relations__test_two_scopes_with_includes_should_not_drop_any_include() 
     // reads of the loaded collections.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // A scope takes `Query<Model>`, so one that loads a relation cannot be called on the
+    // result of another (D6102): each is written out as the load it adds.
     // `scope :incl_engines, -> { includes(:engines) }` and `scope :incl_tires, -> { includes(:tires) }`.
     macro_rules! incl_engines {
         ($q:expr) => {
@@ -962,7 +983,15 @@ async fn relations__test_group_with_subquery_in_from_does_not_use_original_table
         .filter_map(|(_, average)| *average)
         .collect();
     values.sort_by(f64::total_cmp);
-    check("L240", &values);
+    check("L240#0", &values);
+    // `relation.map(&:post_count).sort`, the other side.
+    let counted = counts().all().on(&tx).await.unwrap();
+    let mut counted: Vec<f64> = counted
+        .iter()
+        .map(|(count, _)| f64::from(i32::try_from(*count).unwrap()))
+        .collect();
+    counted.sort_by(f64::total_cmp);
+    check("L240#0", &counted);
 }
 
 #[tokio::test]
@@ -1012,7 +1041,8 @@ async fn relations__test_finding_with_desc_order_with_string() {
 
 #[tokio::test]
 async fn relations__test_support_upper_and_lower_case_directions() {
-    // `order(id: direction)`: a direction that arrives as text picks the typed order.
+    // `order(id: direction)`: loco-orm has the two typed orders only, so the reading of the text in either case is this
+    // port's own and the eight cases are those two.
     fn ordered(direction: &str) -> Query<Topic> {
         if direction.eq_ignore_ascii_case("asc") {
             Topic::query().order(Topic::id.asc())
@@ -1049,7 +1079,11 @@ async fn relations__test_typecasting_where_with_array() {
         .iter()
         .map(|a| a.id)
         .collect();
-    // `"#{id}-as-a-slug"`: each slug is cast to its key (Ruby's `String#to_i`).
+    // `Author.where(id: ids)`, the other side.
+    let by_id = Author::filter(Author::id.in_list(ids.clone()));
+    check("L917#0", &by_id.all().on(&tx).await);
+    // `"#{id}-as-a-slug"`: a key column takes keys, not text, so each slug is cast by the caller (Ruby's `String#to_i`)
+    // and that `where` casts it is not checked.
     let slugs: Vec<Id<Author>> = ids
         .iter()
         .map(|id| format!("{}-as-a-slug", id.get()))
@@ -1060,5 +1094,5 @@ async fn relations__test_typecasting_where_with_array() {
         .on(&tx)
         .await
         .unwrap();
-    check("L917", &by_slug);
+    check("L917#0", &by_slug);
 }
