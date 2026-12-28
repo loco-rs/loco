@@ -291,7 +291,7 @@ pub struct Hooks {
 /// table's schema is first looked for and not held.
 #[derive(Default)]
 pub struct SchemaFile {
-    path: std::sync::OnceLock<std::path::PathBuf>,
+    path: std::sync::Mutex<Option<std::path::PathBuf>>,
     /// `check_schema_cache_dump_version(false)`.
     unchecked: std::sync::atomic::AtomicBool,
     /// Whether the cache was read, or cleared: the file is not looked at again.
@@ -302,11 +302,23 @@ pub struct SchemaFile {
 
 impl SchemaFile {
     pub fn set(&self, path: Option<std::path::PathBuf>, checked: bool) {
-        if let Some(path) = path {
-            let _ = self.path.set(path);
-        }
+        *self.path() = path;
         self.unchecked
             .store(!checked, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Another file from here on, not read yet.
+    fn replace(&self, path: std::path::PathBuf) {
+        *self.path() = Some(path);
+        self.forgotten().clear();
+        self.loaded
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    fn path(&self) -> std::sync::MutexGuard<'_, Option<std::path::PathBuf>> {
+        self.path
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     pub fn checked(&self) -> bool {
@@ -318,16 +330,16 @@ impl SchemaFile {
     }
 
     /// The file, for the one caller that is to load it.
-    pub fn take(&self) -> Option<&std::path::Path> {
+    pub fn take(&self) -> Option<std::path::PathBuf> {
         if self.loaded.swap(true, std::sync::atomic::Ordering::SeqCst) {
             return None;
         }
-        self.path.get().map(std::path::PathBuf::as_path)
+        self.path().clone()
     }
 
     /// The schema of `table` is not what the file says.
     fn forget(&self, table: &str) {
-        if self.path.get().is_some() && !self.loaded() {
+        if !self.loaded() && self.path().is_some() {
             self.forgotten().push(table.to_owned());
         }
     }
@@ -823,6 +835,12 @@ impl Hooks {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .len();
         columns + indexes + defaults
+    }
+
+    /// Rails' `pool.schema_reflection = SchemaReflection.new(path)`.
+    pub fn set_schema_cache_path(&self, path: std::path::PathBuf) {
+        self.clear_schema_cache();
+        self.schema_file.replace(path);
     }
 
     /// Rails' `schema_cache.clear!`: what the file holds is out of date too, so it is not read any more.
