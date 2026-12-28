@@ -71,22 +71,24 @@ async fn base__test_ignored_columns_are_stored_as_an_array_of_string() {
     );
     check(
         "L1863",
-        &<BmDeveloper as Model>::IGNORED_COLUMN_NAMES.to_vec(),
+        &<SymbolIgnoredDeveloper as Model>::IGNORED_COLUMN_NAMES.to_vec(),
     );
 }
 
 #[tokio::test]
 async fn base__test_when_assigning_new_ignored_columns_it_invalidates_cache_for_column_names() {
     let _cx = Cx::new(&[]).await;
-    // A model that ignores `name` has no `name` column; the declaration is the "assignment".
+    // A model that ignores `name` has no `name` column. What Rails' test is named after is not checked: the columns are
+    // part of the declaration, so nothing is cached before it that ignoring a column would have to drop.
     check_match("L1886", &model_columns::<R10Developer>(), "^name$");
 }
 
 #[tokio::test]
 async fn base__test_attribute_names_on_table_not_exists() {
     let cx = Cx::new(&[]).await;
-    // `NonExistentTable.attribute_names` is `[]`: none of the declared attributes has a live column
-    // (Rails reads columns only for a table that exists; `connection.columns` itself raises on SQLite).
+    // `NonExistentTable.attribute_names` is `[]`: Rails asks the table. A model here names its attributes itself, table
+    // or no table, so `NonExistentTable::ATTRIBUTES` is not empty and that is not checked. What is: the database has
+    // none of them, and reading the columns of the table is an error.
     let schema = cx.db().schema();
     let mut names: Vec<&str> = Vec::new();
     for name in NonExistentTable::ATTRIBUTES {

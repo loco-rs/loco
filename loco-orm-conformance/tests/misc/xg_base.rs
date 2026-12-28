@@ -45,6 +45,8 @@ async fn base__test_dup_with_aggregate_of_same_name_as_attribute() {
     let dup = Developer::new_from(&dev);
     let held = dup.clone().unsaved(&tx).await;
     check_held("L1017", &["assert_nothing_raised"], held.is_ok());
+    // A value object is composed of a record, and a copy that is not stored is none: `dup.salary` is not checked as a
+    // read of the aggregate, only made of the column the copy holds.
     let of_dup = dup
         .attribute(Developer::salary)
         .map(|amount| DeveloperSalary { amount });

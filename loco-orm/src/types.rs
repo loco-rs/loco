@@ -634,6 +634,17 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     fn decode_optional(row: &Row, index: usize) -> Result<Option<Self>> {
         Self::decode(row, index)
     }
+    /// The bind of the value at a column position, for a row that keeps binds. A coded column's is what
+    /// is stored: its value is loaded from it once, when it is read.
+    #[doc(hidden)]
+    fn read_bind(row: &Row, index: usize, nullable: bool) -> Result<Option<Bind>> {
+        let value = if nullable {
+            Self::decode_optional(row, index)?
+        } else {
+            Self::decode(row, index)?
+        };
+        Ok(value.map(|value| value.to_bind()))
+    }
     /// The value a bind of this type carries; `None` for NULL or another type.
     #[doc(hidden)]
     fn from_bind(bind: &Bind) -> Option<Self>;

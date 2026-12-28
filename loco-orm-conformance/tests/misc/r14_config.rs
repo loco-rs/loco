@@ -19,11 +19,22 @@ async fn connection_adapters__connection_handler__test_validates_db_configuratio
 #[tokio::test]
 async fn database_configurations__hash_config__test_validate_checks_the_adapter_exists() {
     let _cx = Cx::new(&[]).await;
-    // `config.validate!` resolves the adapter by its name.
+    // `HashConfig.new("default_env", "primary", adapter: ..).validate!`
     let adapters = AdapterRegistry::default();
-    check("L280", &adapters.resolve("abstract").is_ok());
-    check_err("L282", &adapters.resolve("potato"));
-    // A URL that names it is refused as well.
+    let config = |adapter: &str| {
+        loco_orm::database_url::DatabaseConfigs::new()
+            .named_url(
+                "default_env",
+                "primary",
+                &format!("{adapter}://localhost/app"),
+            )
+            .unwrap()
+            .configurations()
+            .remove(0)
+    };
+    check("L280", &config("abstract").validate(&adapters).is_ok());
+    check_err("L282", &config("potato").validate(&adapters));
+    // A URL to connect to that names it is refused as well.
     check_err(
         "L282#0",
         &loco_orm::database_url::DatabaseUrl::parse("potato://localhost/app").map(|_| ()),
@@ -33,20 +44,27 @@ async fn database_configurations__hash_config__test_validate_checks_the_adapter_
 #[tokio::test]
 async fn database_configurations__hash_config__test_inspect_does_not_show_secrets() {
     let _cx = Cx::new(&[]).await;
-    // Rails shows the environment, the name and the adapter; `Debug` shows every setting but the password's value.
-    let url = loco_orm::database_url::DatabaseUrl::parse("postgres://:hunter2@/").unwrap();
+    // `HashConfig.new("default_env", "primary", { adapter: "abstract", password: "hunter2" }).inspect`
     let config = loco_orm::database_url::DatabaseConfigs::new()
-        .named("default_env", "primary", url)
+        .named_url("default_env", "primary", "abstract://:hunter2@/")
+        .unwrap()
         .configurations()
         .remove(0);
+    let shown = config.inspect(&AdapterRegistry::default()).unwrap();
+    // The two class names, as Rails has them.
+    let shown = shown
+        .replace(
+            "#<EnvConfig ",
+            "#<ActiveRecord::DatabaseConfigurations::HashConfig ",
+        )
+        .replace(
+            "=AbstractAdapter>",
+            "=ActiveRecord::ConnectionAdapters::AbstractAdapter>",
+        );
+    // The configuration has the password, and neither it nor its `{:?}` shows it.
     let given = config.url.password.as_deref() == Some("hunter2");
-    let shown = format!("{config:?}");
-    let named = ["default_env", "primary", "Postgres"];
-    check_held(
-        "L289",
-        &["assert_equal"],
-        given && named.iter().all(|part| shown.contains(part)) && !shown.contains("hunter2"),
-    );
+    let hidden = given && !format!("{config:?}").contains("hunter2");
+    check("L289", &hidden.then_some(shown));
 }
 
 #[tokio::test]

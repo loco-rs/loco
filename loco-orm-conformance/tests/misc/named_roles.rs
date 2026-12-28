@@ -51,42 +51,50 @@ async fn connection_adapters__connection_handlers_multi_db__test_multiple_connec
     let _cx = Cx::new(&[]).await;
     let (writing, secondary) = (file_db("w").await, file_db("s").await);
     let reg = Registry::new()
-        .connect(SECONDARY, ShardKey::DEFAULT, writing.clone())
-        .connect_named(SECONDARY, ShardKey::DEFAULT, "secondary", secondary.clone());
-    for (db, role) in [(&writing, "writing"), (&secondary, "reading")] {
-        loco_orm::raw::execute(
-            "CREATE TABLE multi_connection_test_models (connection_role VARCHAR (255))",
-        )
-        .run()
-        .on(db)
-        .await
-        .unwrap();
-        loco_orm::raw::execute(&format!(
-            "INSERT INTO multi_connection_test_models VALUES ('{role}')"
-        ))
-        .run()
-        .on(db)
-        .await
-        .unwrap();
-    }
-    let read = |scope: Scope| {
-        let reg = reg.clone();
-        async move {
-            let routed = reg.route(SECONDARY, &scope).unwrap();
-            loco_orm::raw::query::<(String,)>(
-                "SELECT connection_role from multi_connection_test_models",
-            )
-            .one()
-            .on(&routed)
-            .await
-            .unwrap()
-            .0
+        .connect(SECONDARY, ShardKey::DEFAULT, writing)
+        .connect_named(SECONDARY, ShardKey::DEFAULT, "secondary", secondary);
+    let default = reg.route(SECONDARY, &Scope::new()).unwrap();
+    let in_secondary = Scope::new().role(Role::Named("secondary"));
+    let in_secondary = reg.route(SECONDARY, &in_secondary).unwrap();
+    for (routed, role) in [(&default, "writing"), (&in_secondary, "reading")] {
+        let insert = format!("INSERT INTO multi_connection_test_models VALUES ('{role}')");
+        let create = "CREATE TABLE multi_connection_test_models (connection_role VARCHAR (255))";
+        for sql in [create, insert.as_str()] {
+            let ran = loco_orm::raw::execute(sql).run().on(routed).await;
+            ran.unwrap();
         }
+    }
+    // The role of the block it runs in: the statement names no database.
+    let read = async || {
+        loco_orm::raw::query::<(String,)>(
+            "SELECT connection_role from multi_connection_test_models",
+        )
+        .one()
+        .await
+        .unwrap()
+        .0
     };
-    // The thread reads the default (writing) database while the main thread is inside `connected_to(role: :secondary)`.
-    let thread = tokio::spawn(read(Scope::new()));
-    let in_secondary = read(Scope::new().role(Role::Named("secondary"))).await;
-    check("L63", &in_secondary);
+    let inside = std::sync::Arc::new(tokio::sync::Notify::new());
+    let done = std::sync::Arc::new(tokio::sync::Notify::new());
+    // The thread reads while the main thread is inside `connected_to(role: :secondary)`, which waits for it.
+    let thread = tokio::spawn({
+        let (inside, done) = (inside.clone(), done.clone());
+        default.scope(async move {
+            inside.notified().await;
+            let role = read().await;
+            done.notify_one();
+            role
+        })
+    });
+    let role = in_secondary
+        .scope(async {
+            inside.notify_one();
+            let role = read().await;
+            done.notified().await;
+            role
+        })
+        .await;
+    check("L63", &role);
     check("L57", &thread.await.unwrap());
 }
 

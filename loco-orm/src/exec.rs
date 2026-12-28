@@ -3723,6 +3723,14 @@ impl Db {
         self.inner.pool.clear_copy_types();
     }
 
+    /// Rails `pool.schema_reflection = SchemaReflection.new(path)`: forget the schema the pool holds and
+    /// load it from the dump at `path` when a table's schema is next needed, as
+    /// [`ConnectOptions::schema_cache_path`] does for a new pool. With no file there, the pool reads the database.
+    pub fn set_schema_cache_path(&self, path: impl Into<std::path::PathBuf>) {
+        self.inner.hooks.set_schema_cache_path(path.into());
+        self.inner.pool.clear_copy_types();
+    }
+
     /// A fresh query cache over this pool, sized by its [`QueryCacheSetting`] (what Rails'
     /// `QueryCache` middleware turns on for a pool): a pool configured `Disabled` gives a handle
     /// that does not cache.

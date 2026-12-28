@@ -121,7 +121,7 @@ async fn base__test_not_permitted_columns_have_not_attribute_methods() {
     }
 }
 
-/// `primary_keys_test.rb:48` (`na(R11)` re-triaged to `port`): a model whose key is not called
+/// `primary_keys_test.rb:48` (`na(R11)` re-triaged to `port`): a record whose key is not called
 /// `id` has no `id` attribute to read, so `read_attribute(:id)` is nil.
 #[tokio::test]
 async fn primary_keys__test_read_attribute_with_custom_primary_key_does_not_return_it_when_reading_the_id_attribute(
@@ -129,9 +129,11 @@ async fn primary_keys__test_read_attribute_with_custom_primary_key_does_not_retu
     if rails_skipped() {
         return;
     }
-    let _cx = Cx::new(&[]).await;
-    check(
-        "L52",
-        &has::<loco_orm_conformance::models::Keyboard>("id").then_some(1_i64),
-    );
+    use loco_orm_conformance::models::Keyboard;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let created = Keyboard::new().create().on(&tx).await.unwrap();
+    let keyboard = Keyboard::find(created.key_number).on(&tx).await.unwrap();
+    let id = loco_orm::write::tracked::read_attribute(&keyboard, "id");
+    check("L52", &id.map(|value| format!("{value:?}")));
 }

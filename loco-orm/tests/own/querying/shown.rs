@@ -4,7 +4,9 @@ use std::sync::{Arc, Mutex};
 
 use loco_orm::attributes::{Attribute, Typed};
 use loco_orm::crypto::Key;
-use loco_orm::database_url::{ConfigsFor, DatabaseConfigs, DatabaseUrl, DbConsoleOptions};
+use loco_orm::database_url::{
+    AdapterRegistry, ConfigsFor, DatabaseConfigs, DatabaseUrl, DbConsoleOptions,
+};
 use loco_orm::encryption::EncryptionConfig;
 use loco_orm::exec::{ExplainBind, ExplainPayload, ExplainRegistry};
 use loco_orm::filter::{set_default, AttrFilter};
@@ -409,4 +411,52 @@ fn no_debug_shows_a_key_or_a_password() {
         ..StructureLoad::default()
     };
     hidden("a structure load", &load);
+}
+
+/// Rails' `inspect` and `validate!` of a configuration: its adapter's class and none of its settings.
+#[test]
+fn a_configuration_is_inspected_and_validated_by_its_adapter() {
+    let adapters = AdapterRegistry::default();
+    let config = |url: &str| {
+        let configs = DatabaseConfigs::new()
+            .named_url("test", "primary", url)
+            .unwrap();
+        configs.configurations().remove(0)
+    };
+    let known = config("postgres://me:s3cret@h/app");
+    known.validate(&adapters).unwrap();
+    assert_eq!(
+        known.inspect(&adapters).unwrap(),
+        "#<EnvConfig env_name=test name=primary adapter_class=PostgreSQLAdapter>"
+    );
+    let unknown = config("ibm-db://me:s3cret@h/app");
+    assert_eq!(unknown.adapter(), Some("ibm_db"));
+    let refused = unknown.validate(&adapters).unwrap_err().to_string();
+    assert!(
+        refused.contains("nonexistent 'ibm_db' adapter"),
+        "{refused}"
+    );
+    assert!(unknown.inspect(&adapters).is_err());
+}
+
+/// The parts of an entry's `url:` win over its other keys, which stay; a URL is resolved as it is.
+#[test]
+fn a_url_beside_other_keys_is_laid_over_them() {
+    let entry = DatabaseUrl::parse("postgres://base/app?max_connections=3").unwrap();
+    let configs = DatabaseConfigs::new()
+        .env_url_over("test", "postgres://other", entry)
+        .unwrap();
+    let found = configs
+        .resolve("test", Some("postgres://unused/unused"))
+        .unwrap();
+    assert_eq!(found.host.as_deref(), Some("other"));
+    assert_eq!(found.database.as_deref(), Some("app"));
+    assert_eq!(found.param("max_connections"), Some("3"));
+    let given = configs
+        .resolve("sqlite3:own.db", Some("postgres://unused/unused"))
+        .unwrap();
+    assert_eq!(
+        (given.dialect, given.database.as_deref()),
+        (Some(Dialect::Sqlite), Some("own.db"))
+    );
 }

@@ -252,29 +252,44 @@ async fn fixtures__test_inserts() {
 
 #[tokio::test]
 async fn fixtures__test_yml_file_in_subdirectory() {
-    use loco_orm_conformance::models::Category;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let fx = set::<Category>("categories").unwrap();
+    let fx = set::<t3::Category>("categories").unwrap();
     fx.load().on(&tx).await.unwrap();
-    let category: Category = fx.get("sub_special_1").on(&tx).await.unwrap();
+    let category: t3::Category = fx.get("sub_special_1").on(&tx).await.unwrap();
     check("L583", &category.name);
-    // `categories(:sub_special_1).class`: the STI class the `type` column names.
-    let class = category.type_.as_deref().unwrap_or("Category");
-    check("L584", &json!({ "__class": class }));
+    check("L584", &class_of_category(category));
 }
 
 #[tokio::test]
 async fn fixtures__test_subsubdir_file_with_arbitrary_name() {
-    use loco_orm_conformance::models::Category;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let fx = set::<Category>("categories").unwrap();
+    let fx = set::<t3::Category>("categories").unwrap();
     fx.load().on(&tx).await.unwrap();
-    let category: Category = fx.get("sub_special_3").on(&tx).await.unwrap();
+    let category: t3::Category = fx.get("sub_special_3").on(&tx).await.unwrap();
     check("L588", &category.name);
-    let class = category.type_.as_deref().unwrap_or("Category");
-    check("L589", &json!({ "__class": class }));
+    check("L589", &class_of_category(category));
+}
+
+use loco_orm_conformance::ar::assoc::t3;
+
+/// A `categories` row as its own class.
+#[sti_enum(base = t3::Category, kind = t3::WhichCategory, column = type_)]
+enum AnyCategory {
+    #[base]
+    Untyped(t3::Category),
+    Category(t3::Category),
+    SpecialCategory(t3::SpecialCategory),
+}
+
+/// `category.class`: the class the row was read as.
+fn class_of_category(category: t3::Category) -> Value {
+    let class = match AnyCategory::from_base(category).unwrap() {
+        AnyCategory::Untyped(_) | AnyCategory::Category(_) => "Category",
+        AnyCategory::SpecialCategory(_) => "SpecialCategory",
+    };
+    json!({ "__class": class })
 }
 
 #[tokio::test]

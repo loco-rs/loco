@@ -299,8 +299,9 @@ async fn connection_pool__test_sets_pool_schema_reflection() {
     let db = cx.db();
     db.columns_hash("posts").await.unwrap();
     check_held("L1151", &["assert"], db.columns_hash_cached("posts"));
-    // `pool.schema_reflection = SchemaReflection.new("does-not-exist")`: the pool starts over with an empty cache.
-    db.clear_schema_cache();
+    // `pool.schema_reflection = SchemaReflection.new("does-not-exist")`: the pool starts over from another cache file,
+    // here one that is not there.
+    db.set_schema_cache_path("does-not-exist");
     check_held("L1154", &["refute"], !db.columns_hash_cached("posts"));
     db.columns_hash("posts").await.unwrap();
     check_held("L1157", &["assert"], db.columns_hash_cached("posts"));

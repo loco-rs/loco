@@ -202,6 +202,9 @@ use loco_orm::fixtures::{composite_identify, identify, identify_uuid};
 let ids = composite_identify("david", 2);
 assert_eq!(ids[0], identify("david"));
 assert_eq!(ids.len(), 2);
+// With the key columns named, as Rails' hash has them.
+let named = loco_orm::fixtures::composite_identify_columns("david", &["shop_id", "id"]);
+assert_eq!(named, [("shop_id", ids[0]), ("id", ids[1])]);
 // Stable across runs, as Rails' `ActiveRecord::FixtureSet.identify(:david, :uuid)`.
 assert_eq!(identify_uuid("david"), identify_uuid("david"));
 assert_ne!(identify_uuid("david"), identify_uuid("mary"));

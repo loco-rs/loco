@@ -1682,7 +1682,7 @@ an explicit `table_name = ".."` is used as written.
 ## 165. `alias_attribute`, `has_attribute` and a table alias for `from`
 
 `#[model(alias_attribute(new_name = "column"))]` names a second spelling of a column; a text that is no column is a compile error. `Model::has_attribute(name)` is
-true for a column, a `#[transient]` field or an alias, and false for anything else (Rails `has_attribute?`).
+true for a column, a `#[transient]` field or an alias, and false for anything else (Rails `has_attribute?`). A new record answers the same question: `Company::new().new_record(&db).await?.has_attribute("name")`.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -2170,7 +2170,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 | Name | What it is |
 |---|---|
 | `AbstractModel` | Rails `self.abstract_class = true`: a parent that maps no table. |
-| `ByKey` | A model with a single-column primary key. |
+| `ByKey` | A stored record compared the way Rails compares records (`==`, `eql?`, `hash` and `<=>`): by model and key, whatever its other values. |
 | `Instantiable` | A class that can be instantiated (Rails `new`): every writable `#[model]`. |
 | `NPlusOneRecord` | A record in Rails' `strict_loading!(mode: :n_plus_one_only)`. |
 | `attribute_inspect` | Rails' `attribute_for_inspect(:name)`: the column's value as `inspect` writes it (a string over 50 characters is cut and ends in `...`, a NULL is `nil`, a filtered column `[FILTERED]`). |

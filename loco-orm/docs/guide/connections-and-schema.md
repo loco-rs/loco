@@ -971,7 +971,9 @@ let animals = configs.find_db_config("animals", "production");
 # Ok(()) }
 ```
 
-`named_url(env, name, url)` is an entry given as a URL: no variable is laid over it.
+`named_url(env, name, url)` is an entry given as a URL: no variable is laid over it. An entry with a `url:` beside other keys is `env_url_over(name, url, config)`: the parts of the URL win, the other keys of `config` stay. `configs.resolve("postgres://localhost/foo", None)?` takes a URL in place of a name.
+
+A configuration may name an adapter this crate does not have (`abstract://`, `ibm-db://`): it keeps the name, in `EnvConfig::adapter`, and `config.validate(&AdapterRegistry::default())?` (Rails `validate!`) is the check. `config.inspect(&adapters)?` is Rails' `inspect`: the environment, the name and the adapter's class, without the settings.
 
 ## 174. Pool keys as values, `PoolSettings`
 
@@ -1597,7 +1599,7 @@ db.on_statement(|e| println!("{} retry={}", e.sql(), e.allow_retry()));
 
 `DatabaseUrl::parse` reads an IPv6 host in brackets (`postgres://[::1]:5454/foo` gives host `::1`, port
 5454), accepts a hyphenated scheme (an unknown one such as `ibm-db://` is a configuration error naming
-`ibm_db`), and `DatabaseConfigs::resolve("test", Some("foo"))` over an existing entry treats a URL with no
+`ibm_db`; in a `DatabaseConfigs` it is the adapter's name), and `DatabaseConfigs::resolve("test", Some("foo"))` over an existing entry treats a URL with no
 scheme as the database name; with no entry it is an invalid URL.
 
 ## 452. Structure dump and load
@@ -1862,7 +1864,7 @@ assert!(!ledger.table_exists(&db).await?);
 
 `db.columns_hash("items")` (Rails `schema_cache.columns_hash`) reads a table's columns once and keeps them: name, SQL type, nullability, default text, primary-key flag. `db.column_names("items")` is the names. A column added behind the cache's back (`ALTER TABLE .. ADD COLUMN` through `raw::execute`) does not show until `db.reset_column_information("items")` (Rails `Model.reset_column_information`) or `db.clear_schema_cache()`. A migration run through `Migrator::up` clears the whole cache, as `db:migrate` does.
 
-`db.add_all_to_schema_cache().await?` reads every table (what Rails' `dump_to` does first); `db.dump_schema_cache().await?` then holds the columns beside the indexes and defaults, and `load_schema_cache(&text).await?` on a fresh pool answers `column_names` for those tables without a statement. Keep the text in a file and `ConnectOptions::schema_cache_path` loads it, when a table's schema is first needed.
+`db.add_all_to_schema_cache().await?` reads every table (what Rails' `dump_to` does first); `db.dump_schema_cache().await?` then holds the columns beside the indexes and defaults, and `load_schema_cache(&text).await?` on a fresh pool answers `column_names` for those tables without a statement. Keep the text in a file and `ConnectOptions::schema_cache_path` loads it, when a table's schema is first needed. An open pool takes another dump with `db.set_schema_cache_path(path)` (Rails `pool.schema_reflection =`): what it held is forgotten.
 
 A dump holds the schema version the database was at. When the database is at another one, the dump is ignored and the log has a warning, as in Rails: `load_schema_cache` answers `false`, and the pool reads the database. That costs one or two small statements per pool. `ConnectOptions::check_schema_cache_dump_version(false)` uses the dump without comparing. A dump without a version, written by an earlier release, counts as current: write it again.
 

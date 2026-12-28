@@ -195,6 +195,14 @@ pub fn composite_identify(label: &str, width: usize) -> Vec<i64> {
         .collect()
 }
 
+/// [`composite_identify`] with the key columns named, as Rails' answers it: each of `columns` and its id.
+/// The ids depend on the label and the position alone, not on the names.
+#[must_use]
+pub fn composite_identify_columns<'a>(label: &str, columns: &[&'a str]) -> Vec<(&'a str, i64)> {
+    let ids = composite_identify(label, columns.len());
+    columns.iter().copied().zip(ids).collect()
+}
+
 /// The uuid Rails gives a fixture with this label for a uuid primary key
 /// (`ActiveRecord::FixtureSet.identify(label, :uuid)`): a version-5 UUID of the label in
 /// `Digest::UUID::OID_NAMESPACE`.

@@ -228,6 +228,14 @@ impl Relay {
             .collect()
     }
 
+    /// How many connections sent `statement`.
+    fn times(&self, statement: &str) -> usize {
+        let sent = self.sent.lock().unwrap();
+        sent.iter()
+            .filter(|sent| String::from_utf8_lossy(sent).contains(statement))
+            .count()
+    }
+
     /// Whether a connection sent `statement`.
     fn saw(&self, statement: &str) -> bool {
         let sent = self.sent.lock().unwrap();
@@ -263,13 +271,9 @@ async fn adapters__postgresql__postgresql_rake__test_establishes_connection_to_p
     DatabaseTasks::create_reported(&DbConfig::primary(&u))
         .await
         .unwrap();
-    // `establish_connection(database: "postgres")`, then `establish_connection(db_config)`: loco-orm keeps no
-    // connection of its own, so the application opens the second one.
-    Db::connect(&u).await.unwrap().close().await;
-    check(
-        "L35",
-        &(relay.databases() == ["postgres".to_owned(), name("conn")]),
-    );
+    // `establish_connection(database: "postgres")`, then `establish_connection(db_config)`: the task opens the first.
+    // The second is not checked: loco-orm keeps no connection of its own, so the task connects the process to nothing.
+    check("L35", &(relay.databases() == ["postgres"]));
     gone("conn").await;
 }
 
@@ -467,7 +471,7 @@ async fn purged(tag: &str) -> (bool, Relay) {
     DatabaseTasks::purge(&DbConfig::primary(&relay.url(tag)))
         .await
         .unwrap();
-    let fresh = Db::connect(&relay.url(tag)).await.unwrap();
+    let fresh = Db::connect(&url(tag)).await.unwrap();
     let tables: Vec<(String,)> =
         raw::query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
             .all()
@@ -486,9 +490,14 @@ async fn adapters__postgresql__postgresql_rake__test_clears_active_connections()
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // `clear_active_connections!` is called once: the purge works with a pool still open.
-    let (purged, _) = purged("purge1").await;
-    check("L211", &i64::from(purged));
+    // `clear_active_connections!` is called once. A task here has no pool of the process to clear: it has the server
+    // end every session of the database as it drops it, the one of the pool still open among them.
+    let (purged, relay) = purged("purge1").await;
+    let ended = relay.times(&format!(
+        "DROP DATABASE IF EXISTS \"{}\" WITH (FORCE)",
+        name("purge1")
+    ));
+    check("L211", &if purged { ended } else { 0 });
 }
 
 #[tokio::test]
@@ -499,13 +508,9 @@ async fn adapters__postgresql__postgresql_rake__test_establishes_connection_to_p
     }
     let _cx = Cx::new(&[]).await;
     // Rails drops and creates over one connection to `postgres`; loco-orm opens it once for each. Rails' task then
-    // connects the process to the database. This one connects nothing: the last connection is the one `purged` opens with
-    // the same configuration.
+    // connects the process to the database: that half is not checked, as this task connects the process to nothing.
     let (_, relay) = purged("purge2").await;
-    check(
-        "L231",
-        &(relay.databases() == ["postgres".to_owned(), "postgres".to_owned(), name("purge2")]),
-    );
+    check("L231", &(relay.databases() == ["postgres", "postgres"]));
 }
 
 #[tokio::test]
@@ -541,13 +546,9 @@ async fn adapters__postgresql__postgresql_rake__test_establishes_connection() {
     }
     let _cx = Cx::new(&[]).await;
     // Rails drops and creates over one connection to `postgres`; loco-orm opens it once for each. Rails' task then
-    // connects the process to the database. This one connects nothing: the last connection is the one `purged` opens with
-    // the same configuration.
+    // connects the process to the database: that half is not checked, as this task connects the process to nothing.
     let (_, relay) = purged("purge5").await;
-    check(
-        "L271",
-        &(relay.databases() == ["postgres".to_owned(), "postgres".to_owned(), name("purge5")]),
-    );
+    check("L271", &(relay.databases() == ["postgres", "postgres"]));
 }
 
 // ---- charset and collation ----------------------------------------------------------------
@@ -747,11 +748,14 @@ async fn adapters__postgresql__postgresql_rake__test_structure_dump_with_ignore_
     };
     // Rails lists the tables a pattern matches (`-T prefix_foo`); loco-orm hands `pg_dump` the pattern
     // (`-T prefix_*`). The dump is the same.
+    let flags = ["-T", "prefix_*", "-T", "ignored_foo"];
+    let called = dumps_with("dignoreflags", APP, options.clone(), &[], &flags).await;
     let text = dumped("dignore", &options).await;
     check(
         "L447",
         &text.is_some_and(|t| {
-            !t.contains("prefix_foo")
+            called
+                && !t.contains("prefix_foo")
                 && !t.contains("ignored_foo")
                 && t.contains("TABLE public.foo ")
                 && t.contains("TABLE public.bar ")

@@ -1,6 +1,6 @@
 //! Values that are more than one bind, or a bind with a type of its own.
 use super::*;
-use loco_orm::raw;
+use loco_orm::{raw, ByKey};
 
 #[model(table_name = "places", primary_key = (row_no, col_no))]
 pub struct Place {
@@ -290,4 +290,44 @@ async fn a_new_record_becomes_one_with_its_own_attributes() {
         assert_eq!(large.get(LargeFirm::size), Some(50));
         assert_eq!(large.get(LargeFirm::note).as_deref(), Some("mine"));
     }
+}
+
+/// Rails' `<=>` of two records is that of their keys.
+#[test]
+fn records_by_key_are_put_in_order() {
+    let place = |row_no, col_no, name: &str| {
+        let name = name.to_owned();
+        ByKey(Place {
+            row_no,
+            col_no,
+            name,
+        })
+    };
+    let mut places = [place(2, 1, "a"), place(1, 2, "b"), place(1, 1, "c")];
+    places.sort();
+    assert_eq!(places.map(|p| p.0.name), ["c", "b", "a"]);
+    assert!(place(1, 1, "z") < place(1, 2, "a"));
+}
+
+#[model(table_name = "own_qk_named", alias_attribute(heading = "name"))]
+pub struct Named {
+    pub id: Id<Named>,
+    pub name: String,
+    #[transient]
+    pub note: String,
+}
+
+/// Rails' `has_attribute?` of a new record: its columns, transients and aliases.
+#[tokio::test]
+async fn an_unsaved_record_knows_its_attributes() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    let new = Named::new()
+        .set(Named::name, "a")
+        .new_record(&db)
+        .await
+        .unwrap();
+    for name in ["id", "name", "note", "heading"] {
+        assert!(new.has_attribute(name), "{name}");
+    }
+    assert!(!new.has_attribute("title"));
 }

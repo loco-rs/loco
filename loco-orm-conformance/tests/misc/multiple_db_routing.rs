@@ -109,10 +109,11 @@ async fn multiple_db__test_exception_contains_connection_pool() {
     let cx = Cx::with_second(&[]).await;
     let registry = registry(&cx);
     let routed = MdCourse::routed(&registry, &Scope::new()).unwrap();
-    // `Course.where(wrong_column: "wrong").first!`: a column the table does not have, as SQL.
-    let result = raw::query::<(i64,)>("SELECT * FROM courses WHERE wrong_column = 'wrong' LIMIT 1")
-        .all()
-        .on(routed.db())
+    // `Course.where(wrong_column: "wrong").first!`: a column the table does not have can only be named as SQL.
+    let result = MdCourse::query()
+        .filter(raw::condition("wrong_column = 'wrong'"))
+        .first()
+        .on(&routed)
         .await;
     check_err("L114", &result);
     check_held(

@@ -70,11 +70,11 @@ async fn adapters__sqlite3__sqlite3_adapter__test_database_should_get_created_wh
     // `drop_table "ex", if_exists: true` on a database that does not exist yet: Rails returns
     // the table names it was given.
     let db = Db::connect(&url(&path)).await.unwrap();
-    raw::execute(r#"DROP TABLE IF EXISTS "ex""#)
-        .run()
-        .on(&db)
-        .await
-        .unwrap();
+    migrate(&db, |s| {
+        s.drop_table_if_exists("ex");
+    })
+    .await
+    .unwrap();
     let gone = raw::query::<(i64,)>("SELECT count(*) FROM sqlite_master WHERE name = 'ex'")
         .one()
         .on(&db)
@@ -336,11 +336,16 @@ async fn adapters__sqlite3__sqlite3_adapter__test_setting_invalid_pragma() {
     let _cx = Cx::new(&[]).await;
     // Rails warns on stderr and connects without the pragma.
     let o = ConnectOptions::new("sqlite::memory:").pragma("invalid", "1");
-    let stderr = o
-        .warnings()
-        .iter()
-        .fold(String::new(), |all, w| all + &format!("{w}\n"));
+    // The warnings loco-orm logged while it connected, one per line.
+    let (guard, lines) =
+        super::instrumentation::logged_to("loco_orm::driver::sqlite", tracing::Level::WARN);
     let db = Db::connect_with(o).await.unwrap();
+    drop(guard);
+    let stderr = lines
+        .lock()
+        .unwrap()
+        .iter()
+        .fold(String::new(), |all, (_, line)| all + &format!("{line}\n"));
     raw::query::<(i64,)>("PRAGMA foreign_keys")
         .one()
         .on(&db)
@@ -391,12 +396,23 @@ async fn readonly_pair(tag: &str, read_only: Option<bool>) -> Db {
     Db::connect_with(o).await.unwrap()
 }
 
-async fn writable(db: &Db) -> bool {
-    raw::execute("INSERT INTO ar_ro(name) VALUES ('x')")
+/// `raw_connection.readonly?`, asked with a write: SQLite takes it, or refuses it as a write to a read-only database.
+/// Any other failure is no answer.
+async fn readonly(db: &Db) -> bool {
+    let wrote = raw::execute("INSERT INTO ar_ro(name) VALUES ('x')")
         .run()
         .on(db)
-        .await
-        .is_ok()
+        .await;
+    match wrote {
+        Ok(_) => false,
+        Err(e)
+            if e.to_string()
+                .contains("attempt to write a readonly database") =>
+        {
+            true
+        }
+        Err(e) => panic!("the write failed for another reason: {e}"),
+    }
 }
 
 #[tokio::test]
@@ -408,7 +424,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readon
     let _cx = Cx::new(&[]).await;
     check(
         "L1016",
-        &writable(&readonly_pair("rof", Some(false)).await).await,
+        &!readonly(&readonly_pair("rof", Some(false)).await).await,
     );
 }
 
@@ -419,7 +435,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readon
         return;
     }
     let _cx = Cx::new(&[]).await;
-    check("L1026", &writable(&readonly_pair("rou", None).await).await);
+    check("L1026", &!readonly(&readonly_pair("rou", None).await).await);
 }
 
 #[tokio::test]
@@ -430,7 +446,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_db_is_readonly_when_readonly_o
     let _cx = Cx::new(&[]).await;
     check(
         "L1037",
-        &!writable(&readonly_pair("rot", Some(true)).await).await,
+        &readonly(&readonly_pair("rot", Some(true)).await).await,
     );
 }
 

@@ -79,8 +79,8 @@ async fn core__test_inspect_includes_attributes_from_attributes_for_inspect() {
 
 #[tokio::test]
 async fn core__test_inspect_instance_with_lambda_date_formatter() {
-    // `Time::DATE_FORMATS[:inspect]` (a Ruby global formatter) does not reach a date: the date
-    // reads `"2004-04-15"` whatever the time formatter is.
+    // Rails sets `Time::DATE_FORMATS[:inspect]` to a lambda and sees that it does not reach a date. There is no formatter
+    // to set here, for a time or a date, so that step is not done: what is checked is how `inspect` writes a date.
     let _lock = INSPECT.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

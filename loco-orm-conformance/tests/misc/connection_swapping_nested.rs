@@ -42,8 +42,16 @@ fn name(reg: &Registry, base: Base, scope: &Scope) -> String {
     format!("{stem}{shard}{replica}")
 }
 
-fn role(reg: &Registry, base: Base, scope: &Scope) -> Sym {
-    let routed = reg.route(base, scope).expect("the scope routes");
+/// `ModelInheritingFromNonConnectionAbstractClass < NonConnectionAbstractClass < SecondaryBase`: a model of the secondary
+/// database.
+#[model(table_name = "people", database = "SecondaryBase")]
+pub struct SecondaryModel {
+    pub id: Id<SecondaryModel>,
+}
+
+/// `ModelInheritingFromNonConnectionAbstractClass.current_role`
+fn model_role(reg: &Registry, scope: &Scope) -> Sym {
+    let routed = SecondaryModel::routed(reg, scope).expect("the scope routes");
     Sym::new(if routed.role() == Role::Reading {
         "reading"
     } else {
@@ -73,12 +81,12 @@ async fn connection_adapters__connection_swapping_nested__test_roles_can_be_swap
     check("L76", &name(&reg, s, &reading));
     // Switch only secondary to writing
     let secondary_writing = reading.on(&[s]).role(Role::Writing);
-    check("L80", &role(&reg, s, &secondary_writing));
+    check("L80", &model_role(&reg, &secondary_writing));
     check("L81", &name(&reg, p, &secondary_writing));
     check("L82", &name(&reg, s, &secondary_writing));
     // Switch only secondary to reading
     let secondary_reading = reading.on(&[s]).role(Role::Reading);
-    check("L87", &role(&reg, s, &secondary_reading));
+    check("L87", &model_role(&reg, &secondary_reading));
     check("L88", &name(&reg, p, &secondary_reading));
     check("L89", &name(&reg, s, &secondary_reading));
     // Ensure restored to global reading

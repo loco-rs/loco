@@ -64,7 +64,8 @@ async fn database_configurations__resolver__test_url_sub_key_merges_correctly() 
             params: vec![("max_connections".into(), "3".into())],
             ..DatabaseUrl::default()
         };
-        let u = parse(url).over(base);
+        let configs = DatabaseConfigs::new().env_url_over("production", url, base);
+        let u = configs.unwrap().resolve("production", None).unwrap();
         check("L49", &rails_hash(&u));
     }
 }

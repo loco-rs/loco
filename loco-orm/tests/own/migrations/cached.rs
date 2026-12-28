@@ -269,3 +269,31 @@ async fn a_dumped_column_knows_its_type() {
         assert_eq!(found.as_deref(), Some("integer"));
     }
 }
+
+/// Another dump on an open pool: what the pool held is gone, and the file is read when a table is next needed.
+#[tokio::test]
+async fn an_open_pool_takes_another_schema_cache_file() {
+    let dir = Dir::new("other");
+    let path = dir.0.join("schema_cache.json");
+    for options in databases(&dir, "own_ca_other").await {
+        let (db, dump) = dumped(&options).await;
+        // A dump that says something the database does not, so that its use can be seen.
+        let mut given: serde_json::Value = serde_json::from_str(&dump).unwrap();
+        let columns = given["columns"]["parcels"].as_array_mut().unwrap();
+        columns.pop();
+        let fewer = columns.len();
+        std::fs::write(&path, given.to_string()).unwrap();
+
+        let pool = Db::connect_with(options.clone()).await.unwrap();
+        assert_eq!(pool.column_names("parcels").await.unwrap().len(), fewer + 1);
+        pool.set_schema_cache_path(&path);
+        assert!(!pool.columns_hash_cached("parcels"));
+        assert_eq!(pool.column_names("parcels").await.unwrap().len(), fewer);
+        // No such file: the pool reads the database.
+        pool.set_schema_cache_path(dir.0.join("does-not-exist"));
+        assert!(!pool.columns_hash_cached("parcels"));
+        assert_eq!(pool.column_names("parcels").await.unwrap().len(), fewer + 1);
+        pool.close().await;
+        db.close().await;
+    }
+}

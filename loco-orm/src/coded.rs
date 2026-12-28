@@ -229,6 +229,11 @@ impl<C: Codec> SqlType for Coded<C> {
             .map(|v| Some(Self(v)))
             .map_err(|e| Error::decode(index, e))
     }
+    fn read_bind(row: &Row, index: usize, _nullable: bool) -> Result<Option<Bind>> {
+        let text = row.get_string(index)?;
+        C::load(text.as_deref()).map_err(|e| Error::decode(index, e))?;
+        Ok(Some(text.map_or(Bind::Null(LogicalType::Text), Bind::Text)))
+    }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
             Bind::Text(text) => C::load(Some(text)).ok().map(Self),

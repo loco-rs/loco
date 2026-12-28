@@ -161,6 +161,23 @@ impl DatabaseUrl {
         Ok(parsed)
     }
 
+    /// The URL of a configuration entry: one of a scheme this crate has no adapter for keeps that adapter's
+    /// name, and is refused where it is connected to or validated, as in Rails.
+    fn configured(url: &str) -> Result<Self> {
+        let unknown = split_scheme(url).is_some_and(|(scheme, rest)| {
+            let known = ["postgres", "postgresql", "sqlite", "sqlite3", "jdbc"];
+            let web = ["http", "https"]
+                .iter()
+                .any(|s| scheme.eq_ignore_ascii_case(s));
+            let known = known.iter().any(|s| scheme.eq_ignore_ascii_case(s));
+            !(known || web && rest.starts_with("//"))
+        });
+        if unknown {
+            return Self::parse_any(url, &Adapters::default());
+        }
+        Self::parse(url)
+    }
+
     fn parse_parts(rest: &str, dialect: Option<Dialect>) -> Result<Self> {
         let (rest, query) = rest.split_once('?').map_or((rest, ""), |(a, b)| (a, b));
         let mut out = Self {
@@ -465,6 +482,39 @@ impl EnvConfig {
     pub fn database(&self) -> Option<&str> {
         self.url.database_name()
     }
+
+    /// Its adapter's name (Rails `adapter`): `postgresql`, `sqlite3` or the one its settings name; `None`
+    /// when they name none.
+    #[must_use]
+    pub fn adapter(&self) -> Option<&str> {
+        match self.url.dialect {
+            Some(Dialect::Sqlite) => Some("sqlite3"),
+            Some(_) => Some("postgresql"),
+            None => self.url.adapter.as_deref(),
+        }
+    }
+
+    /// Rails `validate!`: the adapter it names is one of `adapters`. A configuration that names none passes.
+    ///
+    /// # Errors
+    /// `Error::Configuration` with Rails' `AdapterNotFound` message.
+    pub fn validate(&self, adapters: &AdapterRegistry) -> Result<()> {
+        self.adapter()
+            .map_or(Ok(()), |name| adapters.resolve(name).map(|_| ()))
+    }
+
+    /// Rails `inspect`: the environment, the name and the adapter's class, and none of the settings.
+    /// (`{:?}` shows the settings, with the password hidden.)
+    ///
+    /// # Errors
+    /// `Error::Configuration` when `adapters` has no adapter of its name.
+    pub fn inspect(&self, adapters: &AdapterRegistry) -> Result<String> {
+        let class = (self.adapter()).map_or(Ok(""), |name| adapters.resolve(name))?;
+        Ok(format!(
+            "#<EnvConfig env_name={} name={} adapter_class={class}>",
+            self.env_name, self.name
+        ))
+    }
 }
 
 /// What `configs_for` filters by (Rails `configs_for(env_name:, name:, include_hidden:)`). The current environment
@@ -654,7 +704,19 @@ impl DatabaseConfigs {
     /// # Errors
     /// `Error::Configuration` when `url` does not parse.
     pub fn env_url(mut self, name: &str, url: &str) -> Result<Self> {
-        let config = DatabaseUrl::parse(url)?;
+        let config = DatabaseUrl::configured(url)?;
+        self.envs.retain(|(n, ..)| n != name);
+        self.envs.push((name.to_owned(), config, true));
+        Ok(self)
+    }
+
+    /// An entry with a `url:` among other keys (Rails `{ url: .., max_connections: 3 }`): the parts of `url` are
+    /// laid over `config`, and no environment variable over the result.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when `url` does not parse.
+    pub fn env_url_over(mut self, name: &str, url: &str, config: DatabaseUrl) -> Result<Self> {
+        let config = laid_over(url, config)?;
         self.envs.retain(|(n, ..)| n != name);
         self.envs.push((name.to_owned(), config, true));
         Ok(self)
@@ -666,7 +728,7 @@ impl DatabaseConfigs {
     /// # Errors
     /// `Error::Configuration` when `url` does not parse.
     pub fn named_url(mut self, env: &str, name: &str, url: &str) -> Result<Self> {
-        let mut config = EnvConfig::plain(env, name, DatabaseUrl::parse(url)?);
+        let mut config = EnvConfig::plain(env, name, DatabaseUrl::configured(url)?);
         config.from_url = true;
         self.named.push(config);
         Ok(self)
@@ -697,7 +759,7 @@ impl DatabaseConfigs {
         if !known {
             if let Some(url) = url_of("primary") {
                 self.envs
-                    .push((current.to_owned(), DatabaseUrl::parse(&url)?, true));
+                    .push((current.to_owned(), DatabaseUrl::configured(&url)?, true));
             }
             return Ok(self);
         }
@@ -750,12 +812,16 @@ impl DatabaseConfigs {
 
     /// The settings of environment `name` with `url` (the `DATABASE_URL` the caller found, or
     /// a `url:` key) laid over them. An environment of [`named`](Self::named) configurations resolves to its `primary`, one
-    /// with no entry to the URL alone.
+    /// with no entry to the URL alone. A `name` that is a URL itself (`postgres://localhost/foo`) is the whole
+    /// answer, as it is for Rails' `resolve`.
     ///
     /// # Errors
     /// `Error::Configuration` when `url` does not parse, or when neither an entry nor a URL
     /// exists for `name`.
     pub fn resolve(&self, name: &str, url: Option<&str>) -> Result<DatabaseUrl> {
+        if split_scheme(name).is_some() {
+            return DatabaseUrl::configured(name);
+        }
         let base = self
             .envs
             .iter()
@@ -776,7 +842,7 @@ impl DatabaseConfigs {
         match (base, url) {
             (Some(base), Some(url)) => laid_over(url, base),
             (Some(base), None) => Ok(base),
-            (None, Some(url)) => DatabaseUrl::parse(url),
+            (None, Some(url)) => DatabaseUrl::configured(url),
             (None, None) => Err(bad(format!(
                 "no database configuration for environment `{name}`"
             ))),
@@ -792,7 +858,7 @@ fn laid_over(url: &str, mut base: DatabaseUrl) -> Result<DatabaseUrl> {
         base.database = Some(url.to_owned());
         return Ok(base);
     }
-    Ok(DatabaseUrl::parse(url)?.over(base))
+    Ok(DatabaseUrl::configured(url)?.over(base))
 }
 
 /// The database adapters a configuration can name (Rails `ActiveRecord::ConnectionAdapters.register` /

@@ -467,12 +467,19 @@ async fn unconnected__test_underlying_adapter_no_longer_active() {
         return;
     }
     let cx = Cx::new(&[]).await;
-    let pool = cx.db().connection_pool();
+    let base = loco_orm::Base("ActiveRecord::Base");
+    let shard = loco_orm::ShardKey::DEFAULT;
+    let handler = loco_orm::Registry::new().connect(base, shard, cx.db().clone());
+    let pool = handler.retrieve_connection_pool(base, shard).unwrap();
+    let pool = pool.connection_pool();
     let underlying = pool.lease_connection().await.unwrap();
-    // `remove_connection` disconnects the pool: its adapter is no longer active.
+    // `remove_connection` disconnects the pool it takes out of the handler. Here the two are apart: `disconnect_all` and
+    // `remove_connection_pool`, and a connection in use is given back first.
     pool.release_connection();
-    pool.disconnect().await.unwrap();
-    let active = underlying.info().is_some_and(|i| i.connected);
+    handler.disconnect_all().await;
+    let handler = handler.remove_connection_pool(base, shard);
+    let removed = handler.retrieve_connection_pool(base, shard).is_none();
+    let active = !removed || underlying.info().is_some_and(|i| i.connected);
     // `refute adapter.active?`: Rails records `false` on PostgreSQL and `nil` on SQLite.
     if cx.db().dialect() == loco_orm::Dialect::Postgres {
         check("L44", &active);

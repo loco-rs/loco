@@ -1,7 +1,7 @@
 //! `fixtures_test.rb`: `ActiveRecord::FixtureSet.identify` and `composite_identify` (unit XN,
 //! D3300). Symbols and strings are the same `&str` here, so `identifies_symbols` repeats the
 //! string check.
-use loco_orm::fixtures::{composite_identify, identify, identify_uuid};
+use loco_orm::fixtures::{composite_identify, composite_identify_columns, identify, identify_uuid};
 use loco_orm::model::Keyed;
 use loco_orm_conformance::ar::cr::CrOrder as CpkOrder;
 use loco_orm_conformance::oracle;
@@ -89,9 +89,14 @@ async fn fixtures__test_composite_identify_hashes_one_label_to_same_values_irres
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // The values depend only on the label and the width; the key names are the caller's.
-    check("L1862", &composite_identify("order", 2));
-    check("L1863", &CpkOrder::KEY_COLUMNS.to_vec());
+    let one = composite_identify_columns("order", &["first_attribute", "second_attribute"]);
+    let two = composite_identify_columns("order", CpkOrder::KEY_COLUMNS);
+    let (names, values): (Vec<_>, Vec<_>) = one.into_iter().unzip();
+    let (two_names, two_values): (Vec<_>, Vec<_>) = two.into_iter().unzip();
+    check("L1862", &two_values);
+    oracle::check_held("L1862#0", &["assert_equal"], values == two_values);
+    check("L1863", &two_names);
+    oracle::check_held("L1863#0", &["refute_equal"], names != two_names);
 }
 
 #[tokio::test]
