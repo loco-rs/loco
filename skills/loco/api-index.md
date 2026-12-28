@@ -2058,6 +2058,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Argument** — An argument that a command or task needs is missing or cannot be used
 - `variant` **Axum**
 - `variant` **AxumFormRejection**
+- `variant` **AxumQueryRejection**
 - `variant` **BadRequest**
 - `variant` **Cache**
 - `variant` **CustomError**
