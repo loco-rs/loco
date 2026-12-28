@@ -23,12 +23,15 @@ cargo loco generate model post title:string! content:text
 # a full CRUD resource: model + migration + views + controller + routes + tests
 cargo loco generate scaffold post title:string! user:references
 
-# controller only, no model/migration (an `index` action is always generated,
-# so name only the extra actions you want)
-cargo loco generate controller posts show publish
+# controller only, no model/migration, with the actions you name
+cargo loco generate controller posts index show publish
+
+# in a namespace: src/controllers/admin/posts.rs
+cargo loco generate controller admin/posts index
 
 # non-DB generators
 cargo loco generate task cleanup_old_sessions
+cargo loco generate task posts publish   # the task `posts:publish`
 cargo loco generate job send_digest
 cargo loco generate mailer user welcome
 cargo loco generate scheduler
@@ -48,11 +51,11 @@ Every generator writes files relative to your project root and prints what it cr
 | `authentication` | yes | Sign-in by email and password; a new app with a database already has it |
 | `attachments` | yes | The tables and routes of [file attachments](/docs/how-to/attach-files) |
 | `oauth` | no | [Sign-in with GitHub, Google or another OAuth2 provider](/docs/how-to/oauth-sign-in) |
-| `controller` | no | Controller + routes + tests, no model |
+| `controller` | no | Controller + routes + tests, no model, and a page for each action in an app that renders them |
 | `task` | no | One-off/CLI task stub, registered automatically |
 | `scheduler` | no | `config/scheduler.yaml` starter |
 | `job` | no | A `Job` and its test, registered in `Hooks::jobs` |
-| `mailer` | no | Mailer struct + an HTML and a text template for each mail you name |
+| `mailer` | no | Mailer struct + an HTML and a text template and a test for each mail you name |
 | `notifier` | no | [A notification](/docs/how-to/send-notifications) to Slack, webhooks and email |
 | `data` | no | Data-loader struct + a static `data/<name>/data.json` |
 | `deployment` | no | `docker`, `nginx`, or `lambda` deployment files |

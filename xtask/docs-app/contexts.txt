@@ -117,6 +117,15 @@ fn resize(image: &[u8]) -> String { image.len().to_string() }
 fn my_tower_layer() -> axum::Extension<()> { axum::Extension(()) }
 fn my_other_layer() -> axum::Extension<()> { axum::Extension(()) }
 {{body}}
+=== docs/how-to/add-controller.md: controllers::admin::posts::index
+mod controllers {
+    pub mod admin {
+        pub mod posts {
+            pub async fn index() {}
+        }
+    }
+}
+{{snippet}}
 === docs/how-to/add-middleware.md: pub trait MiddlewareLayer
 use axum::Router as AXRouter;
 {{snippet}}

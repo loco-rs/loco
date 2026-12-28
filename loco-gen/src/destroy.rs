@@ -277,10 +277,12 @@ pub fn destroy(
         }
     }
     let mut writes = BTreeMap::new();
-    let (parents, rest): (Vec<_>, Vec<_>) = record
+    // The deepest folder first: whether its list goes decides on its line in the one above.
+    let (mut parents, rest): (Vec<_>, Vec<_>) = record
         .changed
         .iter()
         .partition(|(file, _)| declared_list(file, "").is_some());
+    parents.sort_by_key(|(file, _)| std::cmp::Reverse(file.matches('/').count()));
     for (file, hunks) in rest {
         // The first mailer sets the mails up for all of them: that goes with the last one.
         let heir = others
@@ -301,33 +303,14 @@ pub fn destroy(
         }
     }
 
-    let mut keep = |file: &str, users: &[String], hand_over: &dyn Fn(&mut Record)| {
-        // Whichever run still needs it takes it along when it is undone.
-        let heir = others.iter_mut().find(|(_, other, _)| {
-            other.changed.contains_key(file)
-                || users.iter().any(|user| other.created.contains_key(user))
-        });
-        if let Some((_, other, touched)) = heir {
-            hand_over(other);
-            *touched = true;
-        }
+    let files = if record.shared.is_empty() {
+        BTreeMap::new()
+    } else {
+        Snapshot::take(root)?.files
     };
-    if !record.shared.is_empty() {
-        let files = Snapshot::take(root)?.files;
-        for (file, skeleton) in &record.shared {
-            let Some(now) = writes.get(file).or_else(|| files.get(file)) else {
-                continue;
-            };
-            let users = users_of(file, &files, &done.deleted);
-            if digest(now) == *skeleton && users.is_empty() {
-                writes.remove(file);
-                done.restored.retain(|restored| restored != file);
-                done.deleted.push(file.clone());
-            } else {
-                keep(file, &users, &|heir| {
-                    heir.shared.insert(file.clone(), skeleton.clone());
-                });
-            }
+    for file in record.shared.keys() {
+        if !parents.iter().any(|(parent, _)| *parent == file) {
+            settle(file, &record, &files, &mut others, &mut done, &mut writes);
         }
     }
     for (file, hunks) in parents {
@@ -340,7 +323,7 @@ pub fn destroy(
                 .filter(|list| root.join(list).exists() && !done.deleted.contains(list));
             // The module it declares is still there.
             if let Some(list) = list {
-                keep(&list, &[], &|heir| {
+                hand_over(&mut others, &list, &[], |heir| {
                     let hunks = heir.changed.entry(file.clone()).or_default();
                     hunks.insert(0, hunk.clone());
                 });
@@ -349,6 +332,7 @@ pub fn destroy(
             }
         }
         take_out(root, file, &own, name, &mut done, &mut edited, &mut writes);
+        settle(file, &record, &files, &mut others, &mut done, &mut writes);
     }
     if !edited.is_empty() && !force {
         return Err(DestroyError::Edited(edited));
@@ -362,12 +346,50 @@ pub fn destroy(
     Ok(done)
 }
 
-/// The providers of `generate oauth` share the controller and the table the first one made.
-fn needed_by_another(
-    generator: &str,
+/// Every record but the one being undone, and whether it was changed.
+type Others = [(PathBuf, Record, bool)];
+
+/// Lets whichever run still needs `file` take it along when it is undone.
+fn hand_over(others: &mut Others, file: &str, users: &[String], give: impl Fn(&mut Record)) {
+    let heir = others.iter_mut().find(|(_, other, _)| {
+        other.changed.contains_key(file)
+            || users.iter().any(|user| other.created.contains_key(user))
+    });
+    if let Some((_, other, touched)) = heir {
+        give(other);
+        *touched = true;
+    }
+}
+
+/// Deletes a file that every run shares when nothing is left in it.
+fn settle(
+    file: &String,
     record: &Record,
-    others: &[(PathBuf, Record, bool)],
-) -> Option<DestroyError> {
+    files: &BTreeMap<String, String>,
+    others: &mut Others,
+    done: &mut Destroyed,
+    writes: &mut BTreeMap<String, String>,
+) {
+    let Some(skeleton) = record.shared.get(file) else {
+        return;
+    };
+    let Some(now) = writes.get(file).or_else(|| files.get(file)) else {
+        return;
+    };
+    let users = users_of(file, files, &done.deleted);
+    if digest(now) == *skeleton && users.is_empty() {
+        writes.remove(file);
+        done.restored.retain(|restored| restored != file);
+        done.deleted.push(file.clone());
+    } else {
+        hand_over(others, file, &users, |heir| {
+            heir.shared.insert(file.clone(), skeleton.clone());
+        });
+    }
+}
+
+/// The providers of `generate oauth` share the controller and the table the first one made.
+fn needed_by_another(generator: &str, record: &Record, others: &Others) -> Option<DestroyError> {
     const CONTROLLER: &str = "src/controllers/oauth.rs";
     if generator != "oauth" || !record.created.contains_key(CONTROLLER) {
         return None;
@@ -635,16 +657,26 @@ fn declared(line: &str) -> Option<&str> {
 
 /// The list of the folder `module`, for a file that declares folders.
 fn declared_list(file: &str, module: &str) -> Option<String> {
-    match file {
-        "src/lib.rs" => Some(format!("src/{module}/mod.rs")),
-        "tests/mod.rs" => Some(format!("tests/{module}/mod.rs")),
-        _ => None,
-    }
+    let folder = match file {
+        "src/lib.rs" => "src",
+        "tests/mod.rs" => "tests",
+        // These have a folder for each namespace.
+        _ if file.starts_with("src/controllers/") || file.starts_with("tests/requests/") => {
+            file.strip_suffix("/mod.rs")?
+        }
+        _ => return None,
+    };
+    Some(format!("{folder}/{module}/mod.rs"))
 }
 
 /// Whether a line is about the thing called `name`.
 fn mentions(line: &str, name: Option<&str>) -> bool {
     let Some(name) = name else { return false };
+    // `admin/posts` is `admin::posts` in code.
+    let parts: Vec<String> = name.split('/').map(ToSnakeCase::to_snake_case).collect();
+    if parts.len() > 1 && line.contains(&parts.join("::")) {
+        return true;
+    }
     let snake = name.to_snake_case();
     let singular = snake.to_singular();
     let plural = snake.to_plural();

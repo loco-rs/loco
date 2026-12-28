@@ -7,7 +7,7 @@ logger:
   # Enable pretty backtrace (as RUST_BACKTRACE=1)
   pretty_backtrace: true
   # Log level, options: trace, debug, info, warn or error.
-  level: <%= get_env(name="LOG_LEVEL", default="debug") %>
+  level: <%= get_env(name="LOG_LEVEL", default=get_env(name="RAILS_LOG_LEVEL", default="debug")) %>
   # Define the logging format. options: rails, compact, pretty or json
   # `rails` prints one block per request with its SQL.
   format: rails

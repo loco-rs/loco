@@ -17,10 +17,12 @@ A controller is a file of `pub` handlers in `src/controllers/`. Which path runs 
 cargo loco generate controller <NAME> [ACTION ...]
 ```
 
-Controllers are generated as JSON API controllers; there is no kind flag to pick. Additional positional arguments become extra actions (a handler and a route each) alongside the default `index`. In an app with authentication the routes need a signed-in user; `--no-auth` opens them to anyone.
+Each action you name gets a handler and a route; without one the controller is empty. There is no kind flag: in an app that renders HTML the actions are [pages](#a-page-for-each-action), and in any other they answer JSON under `/api`. In an app with authentication the routes need a signed-in user; `--no-auth` opens them to anyone.
+
+In an app with a JSON API:
 
 ```sh
-cargo loco generate controller notes archive
+cargo loco generate controller notes index archive
 ```
 
 This:
@@ -41,7 +43,23 @@ pub fn draw(routes: &mut RouteSet) {
 }
 ```
 
-Edit the handler bodies and the verbs to fit your endpoint. Controllers return JSON by default; to render server-side HTML, see [Render server-side views](/docs/how-to/render-views).
+Edit the handler bodies and the verbs to fit your endpoint.
+
+### A page for each action
+
+In an app from `loco new --assets serverside`, `cargo loco generate controller pages about` answers `GET /pages/about` with the template `assets/views/pages/about.html`, which it writes too. An [Inertia app](/docs/how-to/build-an-inertia-app) gets a component, `frontend/src/pages/pages/About.tsx`. The path has the name as you typed it, singular or plural. `create`, `update` and `destroy` get a handler and a route, and no page. See [Render server-side views](/docs/how-to/render-views).
+
+### A controller in a namespace
+
+`cargo loco generate controller admin/posts index` writes `src/controllers/admin/posts.rs` and draws it in a namespace, at `/admin/posts` (`/api/admin/posts` for JSON):
+
+```rust
+pub fn draw(routes: &mut RouteSet) {
+    routes.namespace("admin", |admin| {
+        admin.get("/posts", controllers::admin::posts::index);
+    });
+}
+```
 
 ## 2. Confirm the routes are drawn
 

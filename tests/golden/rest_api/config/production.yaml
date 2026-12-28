@@ -19,7 +19,7 @@ logger:
   # costs performance and puts source paths into your logs.
   pretty_backtrace: false
   # Log level, options: trace, debug, info, warn or error.
-  level: <%= get_env(name="LOG_LEVEL", default="info") %>
+  level: <%= get_env(name="LOG_LEVEL", default=get_env(name="RAILS_LOG_LEVEL", default="info")) %>
   # Define the logging format. options: compact, pretty or json
   # `json` is the machine-readable one, for a log aggregator.
   format: json
@@ -128,7 +128,7 @@ database:
   min_connections: <%= get_env(name="DB_MIN_CONNECTIONS", default="1") %>
   # Maximum number of connections for a pool. Serving real traffic on the
   # development default of 1 serializes every request behind one connection.
-  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="10") %>
+  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default=get_env(name="RAILS_MAX_THREADS", default="10")) %>
   # Run migration up when application loaded.
   # Of several instances that start together one migrates and the others wait.
   # Turn it off if you migrate as a separate release step.

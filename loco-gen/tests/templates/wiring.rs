@@ -134,7 +134,7 @@ fn body(source: &str, name: &str) -> String {
 #[case::brace_below("use crate::controllers;\npub fn draw(routes: &mut RouteSet)\n{\n}\n")]
 fn routes_are_drawn_inside_draw(#[case] routes: &str) {
     for (component, route) in [
-        (controller(), "controllers::pages::index"),
+        (controller(), "controllers::pages::about"),
         (scaffold("post"), "controllers::posts"),
         (Component::Authentication {}, "controllers::sessions"),
         (

@@ -450,10 +450,10 @@ fn digits_stay_with_their_word(#[case] parent: &str, #[case] child: &str) {
 
 /// The routes a controller or scaffold draws, or its file, may be there already.
 #[rstest]
-#[case("controller post", "scaffold post title:string", "`/api/posts`")]
+#[case("controller post index", "scaffold post title:string", "`/api/posts`")]
 #[case("controller posts", "scaffold post title:string", "already exists")]
 #[case("scaffold post title:string", "controller post", "`/api/posts`")]
-#[case("controller posts", "controller post", "`/api/posts`")]
+#[case("controller posts index", "controller post index", "`/api/posts`")]
 fn routes_are_not_drawn_twice(#[case] first: &str, #[case] second: &str, #[case] why: &str) {
     let tree = app("postgres");
     run(&tree.root, first).unwrap();
@@ -467,14 +467,14 @@ fn routes_are_not_drawn_twice(#[case] first: &str, #[case] second: &str, #[case]
 #[test]
 fn the_routes_of_a_deleted_controller_are_not_drawn_twice() {
     let tree = app("postgres");
-    run(&tree.root, "controller posts").unwrap();
+    run(&tree.root, "controller posts index").unwrap();
     // A run over what is there changes nothing.
     let before = files(&tree.root);
-    run(&tree.root, "controller posts").unwrap();
+    run(&tree.root, "controller posts index").unwrap();
     assert_eq!(files(&tree.root), before);
 
     fs::remove_file(tree.root.join("src/controllers/posts.rs")).unwrap();
-    let error = run(&tree.root, "controller posts").unwrap_err();
+    let error = run(&tree.root, "controller posts index").unwrap_err();
     assert!(error.contains("already draws `/api/posts`"), "{error}");
 }
 
@@ -669,7 +669,7 @@ fn public_routes_are_written_as_rustfmt_does() {
     run(&tree.root, "controller pages show").unwrap();
     let routes = &files(&tree.root)["src/routes.rs"];
     assert!(
-        routes.contains("routes.allow_unauthenticated(|open| {\n"),
+        routes.contains("routes.allow_unauthenticated(|routes| {\n"),
         "{routes}"
     );
 }

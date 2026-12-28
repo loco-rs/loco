@@ -4,7 +4,6 @@
 
 #[cfg(feature = "with-db")]
 use std::collections::BTreeMap;
-#[cfg(feature = "with-db")]
 use std::path::Path;
 
 use heck::ToSnakeCase;
@@ -17,10 +16,14 @@ use regex::Regex;
 use crate::{
     column::{self, ColumnKind, ScalarType},
     files,
-    inflect::{table_name, Inflect},
+    inflect::table_name,
     model,
 };
-use crate::{AppInfo, Component, Error, RRgen, Result};
+use crate::{
+    controller::{self, Name},
+    inflect::Inflect,
+    AppInfo, Component, Error, RRgen, Result,
+};
 
 /// The words of Rust that cannot name a module, a field or a function.
 const KEYWORDS: [&str; 52] = [
@@ -175,8 +178,6 @@ const fn refuse_second<T>(message: String) -> Result<T> {
 
 /// Checks every name of `component`, and that what it adds is not there yet.
 pub fn check(rrgen: &RRgen, component: &Component, appinfo: &AppInfo) -> Result<()> {
-    #[cfg(not(feature = "with-db"))]
-    let _ = (rrgen, appinfo);
     match component {
         #[cfg(feature = "with-db")]
         Component::Model { name, fields, .. } => {
@@ -211,11 +212,11 @@ pub fn check(rrgen: &RRgen, component: &Component, appinfo: &AppInfo) -> Result<
             check_arrays(fields, &appinfo.working_dir)
         }
         Component::Controller { name, actions, .. } => {
-            let file = module("controller", name, "posts")?;
+            module("controller", name, "posts")?;
             for action in actions {
                 function(action)?;
             }
-            check_controller(rrgen, &file)
+            check_controller(rrgen, name, actions, &appinfo.working_dir)
         }
         Component::Task { name } => typed(
             "task",
@@ -265,24 +266,56 @@ fn names_its_folder(file: &str) -> bool {
 }
 
 /// A controller whose routes are not drawn yet. One that is there is skipped by the templates.
-fn check_controller(rrgen: &RRgen, file: &str) -> Result<()> {
-    if names_its_folder(file) {
+fn check_controller(rrgen: &RRgen, typed: &str, actions: &[String], root: &Path) -> Result<()> {
+    let name = Name::parse(typed);
+    if name.file.is_empty() || typed.starts_with(['/', ':']) || typed.ends_with(['/', ':']) {
         return refuse(format!(
-            "`{file}` cannot be the name of a controller: its folder is called that. Pick another, \
+            "`{typed}` cannot be the name of a controller: write the folders before it, like \
+             `admin/posts`"
+        ));
+    }
+    for part in name.folders.iter().chain([&name.file]) {
+        module("controller", part, "posts")?;
+    }
+    let file = &name.file;
+    // `controllers::admin::admin` is a module in one of its own name too.
+    if names_its_folder(name.folders.first().unwrap_or(file))
+        || names_its_folder(file)
+        || name.folders.last() == Some(file)
+    {
+        return refuse(format!(
+            "`{typed}` cannot be the name of a controller: its folder is called that. Pick another, \
              like `posts`"
         ));
     }
-    let path = crate::inflect::Inflect::to_plural(file).to_snake_case();
-    if path.is_empty() {
+    if Inflect::to_plural(file).to_snake_case().is_empty() {
         return refuse(format!(
-            "`{file}` cannot be the name of a controller: it is too short to have a plural, which \
+            "`{typed}` cannot be the name of a controller: it is too short to have a plural, which \
              its path is made of. Pick another, like `posts`"
         ));
     }
-    if !rrgen.exists(&format!("src/controllers/{file}.rs"))
-        && let Some(line) = drawn(rrgen, &format!("/api/{path}"), &path)
-    {
-        return refuse_second(already_drawn(&format!("/api/{path}"), &line));
+    if rrgen.exists(&format!("src/controllers/{}.rs", name.path())) {
+        return Ok(());
+    }
+    // A folder of that name holds the controllers of a namespace.
+    if rrgen.exists(&format!("src/controllers/{}/mod.rs", name.path())) {
+        return refuse(format!(
+            "`{typed}` cannot be the name of a controller: `src/controllers/{}/` is a namespace. \
+             Pick another name",
+            name.path()
+        ));
+    }
+    let paths = controller::paths(rrgen, root, &name, actions);
+    // The JSON of `post` is where the scaffold of `post` answers.
+    let module = if name.folders.is_empty() && paths.iter().any(|path| path.starts_with("/api/")) {
+        file.to_plural().to_snake_case()
+    } else {
+        name.module()
+    };
+    for path in paths {
+        if let Some(line) = drawn(rrgen, &path, &module) {
+            return refuse_second(already_drawn(&path, &line));
+        }
     }
     Ok(())
 }

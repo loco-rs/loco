@@ -139,6 +139,14 @@ pub const SPECS: &[Spec] = &[
     ),
     #[cfg(all(feature = "console", loco_db))]
     mutating("runner", OUTPUT),
+    #[cfg(loco_db)]
+    Spec {
+        interactive: true,
+        non_interactive: Some("eval"),
+        ..streaming("dbconsole")
+    },
+    #[cfg(debug_assertions)]
+    spec("test", &[]),
     // `--fix` answers with `fixes`, the file comparison with `files`.
     Spec {
         interactive: true,

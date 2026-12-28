@@ -814,7 +814,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **is_interactive**`(yes: bool) -> bool` — Whether a command may prompt: only when neither `--yes` nor `--json` was
 - `fn` **json_mode**`() -> bool` — Whether the command runs under `--json`
 - `fn` **print_line**`(line: &str)` — Prints a command's result on stdout. A reader that has gone away
-- `fn` **release_stdout** (needs feature `console`)`()` — Undoes `claim_stdout`, for a program that takes this one's place
+- `fn` **release_stdout** (needs feature `postgres` or `sqlite`)`()` — Undoes `claim_stdout`, for a program that takes this one's place
 - `fn` **said**`() -> Vec<String>` — The lines `say!` has printed so far
 - `fn` **say_args**`(args: Arguments)` — Human-readable progress or tables a command prints while it works:
 - `fn` **set_json_mode**`(json: bool)` — Called once by the CLI entry point: under `--json`, `say!` writes to
@@ -1974,6 +1974,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **check_production_safety**`(config: &Config) -> Check` — Flags configuration that is fine in development and harmful in production
 - `fn` **check_published_loco_version**`() -> Result<Check>` — Check for the latest Loco version
 - `fn` **check_queue**`(config: &Config) -> Check` — Checks the queue's connection
+- `fn` **check_rails_variables**`(config: &Config) -> Option<Check>` — Names each variable of Rails that is set and that the configuration does
 - `fn` **check_routes**`() -> Check` — The boot-time route check, without booting: every conflict the router
 - `fn` **check_schema** (needs feature `postgres` or `sqlite`)`(db: &Db) -> Check` — Compares each model of `Hooks::models` with its table
 - `fn` **check_spawn**`(root: &Path) -> Check` — Finds each bare `tokio::spawn` whose future reaches the ORM
@@ -2003,6 +2004,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **ProductionSafety** — Settings that are safe in development and dangerous in production
 - `variant` **PublishedLocoVersion**
 - `variant` **Queue**
+- `variant` **RailsVariables** — Variables Rails reads that are set and that this app does not read
 - `variant` **Rights** — Tables of the models that the database user may not read or write
 - `variant` **Routes** — Route conflicts (which stop the boot) and suspicious routes
 - `variant` **Scheduler** — Scheduled jobs that keep the scheduler from starting
@@ -2182,9 +2184,9 @@ Inherent methods and trait methods are listed under their type; trait
 ### `LogLevel`
 
 - `variant` **Debug** — The "debug" level
-- `variant` **Error** — The "error" level
+- `variant` **Error** — The "error" level; Rails' `fatal` too, which Loco does not tell apart
 - `variant` **Info** — The "info" level
-- `variant` **Off** — The "off" level
+- `variant` **Off** — The "off" level. Rails' `unknown` is above every level Loco logs at
 - `variant` **Trace** — The "trace" level
 - `variant` **Warn** — The "warn" level
 

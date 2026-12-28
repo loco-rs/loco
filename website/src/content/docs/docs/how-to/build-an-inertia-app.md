@@ -12,7 +12,7 @@ This assumes you have Rust, Node 22 or newer and the `loco` command (`cargo inst
 ## 1. Create the app
 
 ```sh
-loco new --name myapp --db sqlite --bg async --assets inertia
+loco new myapp --db sqlite --bg async --assets inertia
 cd myapp
 ```
 

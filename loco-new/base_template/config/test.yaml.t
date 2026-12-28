@@ -179,11 +179,11 @@ database:
   # Maximum number of connections for a pool. More than one, so code that holds
   # a transaction (or a lock) while another query or a background job needs a
   # connection does not stall until `connect_timeout` fails it.
-  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="5") %>
+  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default=get_env(name="RAILS_MAX_THREADS", default="5")) %>
 {%- else %}
   # Maximum number of connections for a pool. One for SQLite: it has a single
   # writer, and a second pooled connection only waits on `busy_timeout`.
-  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="1") %>
+  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default=get_env(name="RAILS_MAX_THREADS", default="1")) %>
 {%- endif %}
   # Run migration up when application loaded
   auto_migrate: true

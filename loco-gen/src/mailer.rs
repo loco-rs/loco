@@ -1,12 +1,12 @@
 //! `cargo loco generate mailer UserMailer welcome`: a mailer struct with one
-//! method and two templates per action, as Rails' generator.
+//! method, two templates and a test per action, as Rails' generator.
 
 use std::path::Path;
 
 use heck::{ToSnakeCase, ToTitleCase, ToUpperCamelCase};
 use serde_json::json;
 
-use super::{render_template, Error, GenerateResults, RRgen, Result};
+use super::{render_template, AppInfo, Error, GenerateResults, RRgen, Result};
 
 /// The module and struct name: `user`, `UserMailer` and `user_mailer` are all
 /// `user_mailer` and `UserMailer`.
@@ -25,7 +25,7 @@ fn names(name: &str) -> (String, String) {
 /// When an action cannot name a function, or a file cannot be written.
 pub fn generate(
     rrgen: &RRgen,
-    root: &Path,
+    appinfo: &AppInfo,
     name: &str,
     actions: &[String],
 ) -> Result<GenerateResults> {
@@ -61,6 +61,7 @@ pub fn generate(
     let vars = json!({
         "module_name": module_name,
         "struct_name": struct_name,
+        "pkg_name": appinfo.app_name,
         "actions": methods
             .iter()
             .map(|(name, locals)| {
@@ -69,6 +70,11 @@ pub fn generate(
             .collect::<Vec<_>>(),
     });
     let mut results = render_template(rrgen, Path::new("mailer/common"), &vars)?;
+    if !methods.is_empty() {
+        let tests = render_template(rrgen, Path::new("mailer/test"), &vars)?;
+        results.rrgen.extend(tests.rrgen);
+        results.local_templates.extend(tests.local_templates);
+    }
     for (action, _) in &methods {
         let vars = json!({
             "module_name": module_name,
@@ -79,7 +85,8 @@ pub fn generate(
         results.rrgen.extend(rendered.rrgen);
         results.local_templates.extend(rendered.local_templates);
     }
-    let (cargo_toml, messages) = crate::oauth::plan_features(root, &["mailer"], &["mailer"], false);
+    let (cargo_toml, messages) =
+        crate::oauth::plan_features(&appinfo.working_dir, &["mailer"], &["mailer"], false);
     if let Some((path, content)) = cargo_toml {
         crate::files::write(&path, content)?;
     }

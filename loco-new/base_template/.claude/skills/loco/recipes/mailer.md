@@ -8,8 +8,8 @@ cargo loco generate mailer account welcome
 ```
 
 That creates `src/mailers/account_mailer.rs` with `AccountMailer::welcome`, and
-its templates in `assets/views/account_mailer/`. `AccountMailer` works as the
-name too. Name several mails to get several.
+its templates in `assets/views/account_mailer/`, and a test of the rendered mail in
+`tests/mailers/account_mailer.rs`. `AccountMailer` works as the name too. Name several mails to get several.
 
 ## The mailer
 

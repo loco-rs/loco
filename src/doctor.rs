@@ -133,6 +133,8 @@ pub enum Resource {
     /// Tables of the models that the database user may not read or write
     /// (PostgreSQL).
     Rights,
+    /// Variables Rails reads that are set and that this app does not read.
+    RailsVariables,
 }
 
 /// Fails when a migration file exists that is not listed. See
@@ -472,6 +474,9 @@ async fn run_all_in(
     let dir = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     checks.insert(Resource::Dotenv, check_dotenv(&dir, production));
     checks.insert(Resource::Routes, check_routes_of(hooks));
+    if let Some(check) = check_rails_variables(&app_context.config) {
+        checks.insert(Resource::RailsVariables, check);
+    }
     checks.insert(Resource::Server, check_server(hooks, app_context).await);
 
     if let Some(check) = check_scheduler(hooks, app_context) {
@@ -749,6 +754,53 @@ pub fn check_production_safety(config: &Config) -> Check {
             description: Some(problems.join("\n   ")),
         }
     }
+}
+
+/// What Loco reads in place of a variable of Rails: the setting, and what new
+/// apps read it from.
+const RAILS_VARIABLES: &[(&str, &str)] = &[
+    (
+        "RAILS_LOG_LEVEL",
+        "logger.level: write `level: <%= get_env(name=\"RAILS_LOG_LEVEL\", default=\"info\") %>` \
+         to use it",
+    ),
+    #[cfg(loco_db)]
+    (
+        "RAILS_MAX_THREADS",
+        "database.max_connections: write `max_connections: <%= get_env(name=\"RAILS_MAX_THREADS\", \
+         default=\"5\") %>` to use it",
+    ),
+    (
+        "SECRET_KEY_BASE",
+        "auth.session.secret, which new apps set from SESSION_SECRET (and auth.jwt.secret, from \
+         JWT_SECRET, for tokens)",
+    ),
+    (
+        "RAILS_MASTER_KEY",
+        "the key of the credentials from LOCO_MASTER_KEY",
+    ),
+];
+
+/// Names each variable of Rails that is set and that the configuration does
+/// not read, with the setting Loco has for it; `None` when there is none.
+#[must_use]
+pub fn check_rails_variables(config: &Config) -> Option<Check> {
+    unread_rails_variables(config, |name| {
+        crate::env_vars::var(name).is_some_and(|value| !value.is_empty())
+    })
+}
+
+fn unread_rails_variables(config: &Config, is_set: impl Fn(&str) -> bool) -> Option<Check> {
+    let unread: Vec<String> = RAILS_VARIABLES
+        .iter()
+        .filter(|(name, _)| is_set(name) && !config.sources.read(name))
+        .map(|(name, instead)| format!("{name} is set and has no effect. Loco reads {instead}."))
+        .collect();
+    (!unread.is_empty()).then(|| Check {
+        status: CheckStatus::NotConfigure,
+        message: "variables of Rails: some are not read".to_string(),
+        description: Some(unread.join("\n   ")),
+    })
 }
 
 /// Reports which `.env*` files config rendering read, and warns when `.env`
@@ -1158,6 +1210,56 @@ mod tests {
         assert_eq!(super::lock_file(&app), root.root.join("Cargo.lock"));
         std::fs::write(app.join("Cargo.lock"), "").unwrap();
         assert_eq!(super::lock_file(&app), app.join("Cargo.lock"));
+    }
+
+    /// Rails' name for a setting works when the config reads it, and is never
+    /// ignored without a word.
+    #[test]
+    fn a_variable_of_rails_that_nothing_reads_is_named() {
+        let folder = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add_file(
+                "test.yaml",
+                "
+logger:
+  enable: true
+  level: <%= get_env(name=\"LOG_LEVEL\", default=get_env(name=\"PATH\", default=\"info\")) | \
+                 replace(from=get_env(name=\"PATH\"), to=\"fatal\") %>
+server: { port: 5150, host: http://localhost, middlewares: {} }
+database:
+  uri: 'sqlite::memory:'
+  enable_logging: false
+  connect_timeout: 500
+  idle_timeout: 500
+  min_connections: 1
+  max_connections: 1
+",
+            )
+            .create()
+            .unwrap();
+        let config =
+            Config::from_folder(&crate::environment::Environment::Test, &folder.root).unwrap();
+        assert!(matches!(
+            config.logger.level,
+            crate::logger::LogLevel::Error
+        ));
+        assert!(config.sources.read("PATH"));
+
+        assert!(super::unread_rails_variables(&config, |_| false).is_none());
+        let check = super::unread_rails_variables(&config, |name| {
+            ["SECRET_KEY_BASE", "RAILS_LOG_LEVEL"].contains(&name)
+        })
+        .expect("both are set");
+        assert_eq!(check.status, CheckStatus::NotConfigure);
+        let text = check.description.unwrap();
+        assert!(
+            text.contains("SECRET_KEY_BASE is set and has no effect"),
+            "{text}"
+        );
+        assert!(text.contains("auth.session.secret"), "{text}");
+        assert!(text.contains("SESSION_SECRET"), "{text}");
+        assert!(text.contains("logger.level"), "{text}");
+        assert!(!text.contains("RAILS_MAX_THREADS"), "{text}");
     }
 
     /// A production config with nothing wrong with it.

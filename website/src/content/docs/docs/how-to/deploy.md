@@ -147,7 +147,7 @@ What it deliberately does **not** contain is any secret or address. Those read f
 | `SUPPORT_EMAIL` | The address users write to for help, in `settings:` | yes |
 | `MAILER_HOST`, `MAILER_USER`, `MAILER_PASSWORD` | SMTP server and credentials | yes, with a mailer |
 | `REDIS_URL` / `QUEUE_URL` | Queue backend | with a Redis queue / a SQL queue outside the app database |
-| `PORT`, `BINDING`, `LOG_LEVEL`, `DB_MAX_CONNECTIONS`, `DB_AUTO_MIGRATE` | Overrides | no, sensible defaults |
+| `PORT`, `BINDING`, `LOG_LEVEL`, `DB_MAX_CONNECTIONS`, `DB_AUTO_MIGRATE` | Overrides | no, sensible defaults. `RAILS_LOG_LEVEL` and `RAILS_MAX_THREADS` are read when `LOG_LEVEL` and `DB_MAX_CONNECTIONS` are not set |
 
 Both secrets need at least 32 random characters; the app does not start with a shorter one, a placeholder, or one from `development.yaml` or `test.yaml`. A missing required variable stops the app at startup with the variable's name, rather than letting it run with a development secret or point at a database that isn't there. That is intentional: a boot failure you can read is better than an app that appears healthy and is signing tokens with a key committed to your repository.
 

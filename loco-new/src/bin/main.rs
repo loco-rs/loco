@@ -31,11 +31,16 @@ struct Cli {
 enum Commands {
     /// Create a new Loco app
     New {
+        /// App name, after the folder to put it in if it has one: `blog`,
+        /// `apps/blog`
+        #[arg(value_name = "NAME", conflicts_with = "name")]
+        app: Option<PathBuf>,
+
         /// Local path to generate into
         #[arg(short, long, default_value = ".")]
         path: PathBuf,
 
-        /// App name
+        /// App name; the same as `loco new <NAME>`
         #[arg(short, long)]
         name: Option<String>,
 
@@ -105,6 +110,19 @@ fn move_into_place(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// `apps/blog` below `path`: the folder and the name.
+fn split_app(path: &Path, app: &Path) -> (PathBuf, Option<String>) {
+    let folder = app.parent().map_or_else(PathBuf::new, Path::to_path_buf);
+    let name = app.file_name().unwrap_or_default();
+    // `join` of nothing would end the path with a slash.
+    let folder = if folder.as_os_str().is_empty() {
+        path.to_path_buf()
+    } else {
+        path.join(folder)
+    };
+    (folder, Some(name.to_string_lossy().into_owned()))
+}
+
 #[allow(clippy::cognitive_complexity)]
 fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -118,6 +136,7 @@ fn main() -> Result<()> {
 
     let res = match cli.command {
         Commands::New {
+            app,
             path,
             db,
             bg,
@@ -129,6 +148,10 @@ fn main() -> Result<()> {
             os,
         } => {
             tracing::debug!(path = ?path, db = ?db, bg=?bg, assets=?assets,name=?name, allow_in_git_repo=allow_in_git_repo, os=?os, "CLI options");
+            let (path, name) = match app {
+                Some(app) => split_app(&path, &app),
+                None => (path, name),
+            };
             if !allow_in_git_repo && is_a_git_repo(path.as_path()).unwrap_or(false) {
                 tracing::debug!("the target directory is a Git repository");
                 wizard::warn_if_in_git_repo()?;
@@ -136,7 +159,10 @@ fn main() -> Result<()> {
 
             let app_name = wizard::app_name(name)?;
 
-            let to: PathBuf = path.canonicalize()?.join(&app_name);
+            let folder = path.canonicalize().map_err(|err| {
+                loco::Error::msg(format!("cannot use the folder '{}': {err}", path.display()))
+            })?;
+            let to: PathBuf = folder.join(&app_name);
 
             if to.exists() {
                 CmdExit::error_with_message(format!(
@@ -274,8 +300,41 @@ impl CmdExit {
 
 #[cfg(test)]
 mod tests {
-    use super::Cli;
-    use clap::CommandFactory;
+    use super::{split_app, Cli, Commands};
+    use clap::{CommandFactory, Parser};
+    use std::path::Path;
+
+    /// `rails new blog`
+    #[test]
+    fn the_name_is_an_argument() {
+        for (args, folder, name) in [
+            (&["blog"][..], ".", "blog"),
+            (&["--name", "blog"], ".", "blog"),
+            (&["apps/blog"], "./apps", "blog"),
+            (
+                &["blog", "--path", "/srv", "--db", "sqlite"],
+                "/srv",
+                "blog",
+            ),
+            (&["/srv/blog"], "/srv", "blog"),
+        ] {
+            let cli = Cli::try_parse_from(["loco", "new"].iter().chain(args))
+                .unwrap_or_else(|err| panic!("{args:?}: {err}"));
+            let Commands::New {
+                app,
+                path,
+                name: named,
+                ..
+            } = cli.command;
+            let (path, named) = match app {
+                Some(app) => split_app(&path, &app),
+                None => (path, named),
+            };
+            assert_eq!(path, Path::new(folder), "{args:?}");
+            assert_eq!(named.as_deref(), Some(name), "{args:?}");
+        }
+        assert!(Cli::try_parse_from(["loco", "new", "blog", "--name", "shop"]).is_err());
+    }
 
     /// Clap only validates the command tree when it is built. Without this, a
     /// duplicated long flag or a conflicting short reaches users as a runtime
@@ -288,8 +347,6 @@ mod tests {
     /// The skill shows how to run `loco new`: every such line has to parse.
     #[test]
     fn the_skill_names_a_command_line_that_exists() {
-        use clap::Parser;
-
         let page = include_str!("../../base_template/.claude/skills/loco/starter-app.md");
         let lines: Vec<_> = page
             .lines()

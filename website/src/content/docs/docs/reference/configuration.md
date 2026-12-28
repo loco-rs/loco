@@ -651,6 +651,8 @@ errors:
 | `LOCO_DATA` | The folder `loco_rs::data` loads files from; default `data` | `src/data.rs` |
 | `LOCO_POSTGRES_DB_OPTIONS` | The options of the `CREATE DATABASE` statement of `cargo loco db create` and `db prepare` on Postgres; default `ENCODING='UTF8'` | `src/db/mod.rs` |
 | `SCHEDULER_CONFIG` | Path to the scheduler config file, used in place of the `scheduler` block | `src/boot.rs` |
+| `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS` | Rails' names for `LOG_LEVEL` and `DB_MAX_CONNECTIONS`. The config files of a new app read them for `logger.level` and `database.max_connections` when those are not set. `fatal` counts as `error`, and `unknown` as `off` | `config/*.yaml` |
+| `SECRET_KEY_BASE`, `RAILS_MASTER_KEY` | Not read: set `auth.session.secret` (`SESSION_SECRET`) and `LOCO_MASTER_KEY`. While a variable of Rails is set and the config does not read it, `cargo loco start` and `cargo loco doctor` say so, with the setting to use | `src/doctor.rs` |
 | `RUST_LOG` | A log filter that wins over `logger.level` and `logger.override_filter` | `src/logger.rs` |
 | `DISABLE_DATABASE_ENVIRONMENT_CHECK` | Set to anything, `db drop`, `reset`, `truncate`, `seed --reset`, `schema load` and the `dangerously_*` switches no longer check which environment the database belongs to, a command no longer asks for `--write` because the database is one of production, and `db migrate` marks the database anew | `src/env_vars.rs` |
 | `RUST_BACKTRACE` | `1` captures backtraces of errors and panics. `logger.pretty_backtrace: true` does the same for Loco's own, and does not set the variable | Rust's standard library |

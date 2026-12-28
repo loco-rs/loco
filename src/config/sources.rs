@@ -118,6 +118,12 @@ impl Sources {
         })
     }
 
+    /// Whether a file reads the environment variable `name`, which is set.
+    pub fn read(&self, name: &str) -> bool {
+        let mut reads = self.files.iter().flat_map(|file| file.reads.keys());
+        reads.any(|variable| matches!(variable, Variable::Env(read) if read == name))
+    }
+
     /// Whether a variable holds text that YAML takes for a comment.
     pub fn any_comment(&self) -> bool {
         self.texts.iter().any(|text| is_comment(text))

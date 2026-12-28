@@ -467,12 +467,52 @@ impl RRgen {
         Ok(())
     }
 
+    /// [`Self::module_list`] for a folder in another one, such as
+    /// `src/controllers/admin/mod.rs`: it is declared in the list of that one.
+    fn nested_module_list(&self, root: &str, folders: &[&str], folder: &str) -> Result<PathBuf> {
+        let parent = format!("{root}/{}", folders.join("/"));
+        let list = format!("{parent}/{folder}/mod.rs");
+        let other = format!("{parent}/{folder}.rs");
+        let list = if !self.exists(&list) && self.exists(&other) {
+            self.path(&other)
+        } else {
+            let list = self.path(&list);
+            if !files::exists(&list) {
+                files::write(&list, "")?;
+            }
+            list
+        };
+        let parent = self.module_list(&format!("{parent}/mod.rs"))?;
+        self.declare(&parent, folder, &format!("pub mod {folder};"))?;
+        Ok(list)
+    }
+
+    /// Adds `declaration`, of the module `name`, to the end of `list`.
+    fn declare(&self, list: &Path, name: &str, declaration: &str) -> Result<()> {
+        let declared = files::read_to_string(list)?;
+        if !wiring::declares(&declared, name) {
+            let sep = if declared.is_empty() || declared.ends_with('\n') {
+                ""
+            } else {
+                "\n"
+            };
+            files::write(list, format!("{declared}{sep}{declaration}\n"))?;
+            self.say("injected", list);
+        }
+        Ok(())
+    }
+
     /// The file that declares the modules of a folder, for the `mod.rs` a
     /// template names: that file, `src/<folder>.rs`, or the `main.rs` of a test
     /// target of its own. A folder the app does not have yet is made, and
     /// declared in `src/lib.rs` or `tests/mod.rs`.
     fn module_list(&self, into: &str) -> Result<PathBuf> {
         let parts: Vec<&str> = into.split('/').collect();
+        if let [root @ ("src" | "tests"), folders @ .., folder, "mod.rs"] = &parts[..]
+            && !folders.is_empty()
+        {
+            return self.nested_module_list(root, folders, folder);
+        }
         let [root @ ("src" | "tests"), folder, "mod.rs"] = parts[..] else {
             return Ok(self.path(into));
         };
@@ -504,16 +544,7 @@ impl RRgen {
         if list.ends_with("main.rs") || !self.exists(parent) {
             return Ok(list);
         }
-        let parent = self.path(parent);
-        let declared = files::read_to_string(&parent)?;
-        if !wiring::declares(&declared, folder) {
-            let sep = if declared.is_empty() || declared.ends_with('\n') {
-                ""
-            } else {
-                "\n"
-            };
-            files::write(&parent, format!("{declared}{sep}{declaration}\n"))?;
-        }
+        self.declare(&self.path(parent), folder, &declaration)?;
         Ok(list)
     }
 }

@@ -22,6 +22,7 @@ it, you want a task.
 
 ```sh
 cargo loco generate task cleanup_sessions
+cargo loco generate task posts publish      # the task `posts:publish`
 ```
 
 ```rust

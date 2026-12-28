@@ -280,7 +280,42 @@ pub fn generate(
         "has_many_targets": targets,
         "enums": enums,
     });
-    render_template(rrgen, Path::new("model"), &vars)
+    let mut results = render_template(rrgen, Path::new("model"), &vars)?;
+    let messages = unnamed_targets(rrgen, &format!("src/models/{module}.rs"));
+    results.rrgen.extend(
+        messages
+            .into_iter()
+            .map(|message| crate::GenResult::Generated {
+                message: Some(message),
+            }),
+    );
+    Ok(results)
+}
+
+/// What is left to write by hand after `references{polymorphic}`, which does
+/// not say which models the reference is to: until then the model does not
+/// compile.
+fn unnamed_targets(rrgen: &RRgen, file: &str) -> Vec<String> {
+    let source = rrgen.read(file).unwrap_or_default();
+    let mut lines = source.lines().map(str::trim).enumerate();
+    let mut messages = Vec::new();
+    while let Some((at, line)) = lines.next() {
+        if line != "#[polymorphic()]" {
+            continue;
+        }
+        let field = lines
+            .next()
+            .and_then(|(_, line)| line.strip_prefix("pub ")?.split(':').next())
+            .unwrap_or_default();
+        messages.push(format!(
+            "The app does not compile yet: `{file}:{}` has to name the models `{field}` can \
+             belong to. Write them into its `#[polymorphic()]`, such as `#[polymorphic(Post, \
+             Article)]`, and import each (`use super::post::Post;`). \
+             `{field}:morph{{Post,Article}}` would have written both.",
+            at + 1
+        ));
+    }
+    messages
 }
 
 #[cfg(test)]

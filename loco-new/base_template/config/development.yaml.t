@@ -8,7 +8,7 @@ logger:
   # Enable pretty backtrace (as RUST_BACKTRACE=1)
   pretty_backtrace: true
   # Log level, options: trace, debug, info, warn or error.
-  level: <%= get_env(name="LOG_LEVEL", default="debug") %>
+  level: <%= get_env(name="LOG_LEVEL", default=get_env(name="RAILS_LOG_LEVEL", default="debug")) %>
   # Define the logging format. options: rails, compact, pretty or json
   # `rails` prints one block per request with its SQL.
   format: rails
@@ -196,11 +196,11 @@ database:
   # Maximum number of connections for a pool. More than one, so code that holds
   # a transaction (or a lock) while another query or a background job needs a
   # connection does not stall until `connect_timeout` fails it.
-  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="5") %>
+  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default=get_env(name="RAILS_MAX_THREADS", default="5")) %>
 {%- else %}
   # Maximum number of connections for a pool. One for SQLite: it has a single
   # writer, and a second pooled connection only waits on `busy_timeout`.
-  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default="1") %>
+  max_connections: <%= get_env(name="DB_MAX_CONNECTIONS", default=get_env(name="RAILS_MAX_THREADS", default="1")) %>
 {%- endif %}
   # End each statement with a comment naming the controller and action.
   query_log_tags: true

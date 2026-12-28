@@ -281,10 +281,10 @@ fn postgres_dev_and_test_pools_have_more_than_one_connection(
     };
     assert_eq!(
         max(DBOption::Postgres),
-        r#"<%= get_env(name="DB_MAX_CONNECTIONS", default="5") %>"#
+        r#"<%= get_env(name="DB_MAX_CONNECTIONS", default=get_env(name="RAILS_MAX_THREADS", default="5")) %>"#
     );
     assert_eq!(
         max(DBOption::Sqlite),
-        r#"<%= get_env(name="DB_MAX_CONNECTIONS", default="1") %>"#
+        r#"<%= get_env(name="DB_MAX_CONNECTIONS", default=get_env(name="RAILS_MAX_THREADS", default="1")) %>"#
     );
 }

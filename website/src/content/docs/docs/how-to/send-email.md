@@ -24,7 +24,10 @@ assets/views/
   layouts/mailer.text.tera
   user_mailer/welcome.html.tera
   user_mailer/welcome.text.tera
+tests/mailers/user_mailer.rs
 ```
+
+The test renders the mail and checks its subject, its recipient and both bodies. Nothing is sent.
 
 A release build reads the templates of a mail once, so restart it after you edit one. A debug build reads them for every mail.
 

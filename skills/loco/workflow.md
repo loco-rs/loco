@@ -70,7 +70,7 @@ cargo loco generate model <name> <field:type>...
 cargo loco generate scaffold <name> <field:type>... [--no-auth] [--without-tz]
 cargo loco generate migration <Name> [field:type]...
 cargo loco generate controller <name> [actions]... [--no-auth]
-cargo loco generate task <name>
+cargo loco generate task <name>                        # `posts publish` is `posts:publish`
 cargo loco generate job <name>
 cargo loco generate mailer <name> [mails]...
 cargo loco generate notifier <name>          # Slack, webhooks, email
@@ -163,10 +163,10 @@ The generator gives you a correct, empty-bodied skeleton. Your work goes
 | After | The file to edit | What goes in it |
 |---|---|---|
 | `generate model post` | `src/models/post.rs` | finders, creation and state transitions on `impl Post`; `#[validate(..)]` on fields; `Callbacks` if needed |
-| `generate controller` | `src/controllers/<name>.rs` | handler bodies; more routes go in `src/routes.rs` |
+| `generate controller` | `src/controllers/<name>.rs` (`admin/posts` is in a namespace), and a page per action in an app that renders them | handler bodies and pages; more routes go in `src/routes.rs` |
 | `generate job` | `src/jobs/<name>_job.rs` | set `type Args` (a model, or `Json<..>` of ids), write `perform` |
 | `generate task` | `src/tasks/<name>.rs` | write `run`; read args from the `Vars` it hands you |
-| `generate mailer` | `src/mailers/<name>_mailer.rs` + `assets/views/<name>_mailer/` | the locals, recipient and subject of each mail, and its html and text templates |
+| `generate mailer` | `src/mailers/<name>_mailer.rs` + `assets/views/<name>_mailer/` + `tests/mailers/<name>_mailer.rs` | the locals, recipient and subject of each mail, and its html and text templates |
 | `generate scaffold` | model **and** controller | logic on the model; leave handlers thin |
 
 Two rules that follow from this:

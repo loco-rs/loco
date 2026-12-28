@@ -8,7 +8,7 @@ Mapping {
     "connect_timeout": String("<%= get_env(name=\"DB_CONNECT_TIMEOUT\", default=\"5000\") %>"),
     "idle_timeout": String("<%= get_env(name=\"DB_IDLE_TIMEOUT\", default=\"300000\") %>"),
     "min_connections": String("<%= get_env(name=\"DB_MIN_CONNECTIONS\", default=\"1\") %>"),
-    "max_connections": String("<%= get_env(name=\"DB_MAX_CONNECTIONS\", default=\"1\") %>"),
+    "max_connections": String("<%= get_env(name=\"DB_MAX_CONNECTIONS\", default=get_env(name=\"RAILS_MAX_THREADS\", default=\"1\")) %>"),
     "query_log_tags": Bool(true),
     "auto_migrate": Bool(true),
     "dangerously_truncate": Bool(false),

@@ -4,10 +4,6 @@ expression: "fs::read_to_string(controllers_path.join(\"movie.rs\")).expect(\"co
 ---
 use loco_rs::prelude::*;
 
-pub async fn index(State(_ctx): State<AppContext>) -> Result<Response> {
-    format::empty()
-}
-
 pub async fn get(State(_ctx): State<AppContext>) -> Result<Response> {
     format::empty()
 }
