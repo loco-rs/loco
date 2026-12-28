@@ -26,6 +26,12 @@ Reading:
 - `first_or_create` with values the validations refuse is `Err(Error::Validation(..))`. Rails answers the record, unsaved.
 - The event of a background query is delivered on the thread that ran it. Rails keeps it for the thread that reads the relation.
 
+Declaring a model:
+
+- A model has the columns, `#[transient]` attributes, aliases and enum bindings it declares itself. In Rails a subclass, also one of a
+  single-table family, has those of its parent. Validations and callbacks are taken over with one line
+  ([section 542](callbacks-and-validations.md#542-saved-changes-inherited-and-skipped-callbacks-destroy-order)).
+
 Writing a row:
 
 - A record keeps its id and its values when the transaction it was written in rolls back. Rails puts them back. Ask the `Saved` of the write:

@@ -7,7 +7,6 @@ use loco_orm_conformance::ar::assoc::xg::round_trip::Topic;
 use loco_orm_conformance::ar::assoc::xg::WireBinary;
 use loco_orm_conformance::oracle::{check_held, check_sequence_ids};
 use loco_orm_conformance::prelude::*;
-use loco_orm_conformance::ser::record;
 
 const FIXTURES: &[&str] = &["topics", "authors", "author_addresses", "posts"];
 
@@ -88,12 +87,14 @@ async fn yaml_serialization__test_deserializing_rails_4_2_0_yaml() {
     check("L131", &message);
 }
 
-/// The attributes of a record as the trace holds them. Rails packs a new record there; loco-orm packs a saved one,
-/// so its id is left out.
-fn unsaved_attributes<M: loco_orm::Model>(saved: &M) -> serde_json::Value {
-    let mut attributes = record(saved)["attributes"].take();
-    attributes["id"] = serde_json::Value::Null;
-    attributes
+/// `roundtrip(record).attributes` of a new record: its attributes, `None` when they are not those of `record`.
+fn round_trip_unsaved<M: loco_orm::Model>(
+    record: &loco_orm::write::Unsaved<M>,
+) -> Option<serde_json::Value> {
+    let bytes = MessagePackRecord::dump_unsaved(record).unwrap();
+    let read = MessagePackRecord::load_unsaved::<M>(&bytes).unwrap();
+    let same = read.attributes() == record.attributes();
+    same.then(|| loco_orm_conformance::ser::record_of::<M>(read.__binds())["attributes"].take())
 }
 
 #[tokio::test]
@@ -135,14 +136,10 @@ async fn message_pack__test_roundtrips_binary_attribute() {
     let tx = cx.tx().await;
     let binary = WireBinary::new()
         .set(WireBinary::data, b"\x04\x08I\"\tdata\x06:\x06ET".to_vec())
-        .create()
-        .on(&tx)
+        .new_record(&tx)
         .await
         .unwrap();
-    let loaded =
-        MessagePackRecord::load::<WireBinary>(&MessagePackRecord::dump(&binary).unwrap()).unwrap();
-    let same = loaded == binary;
-    check("L68", &same.then(|| unsaved_attributes(&loaded)));
+    check("L68", &round_trip_unsaved(&binary));
 }
 
 #[tokio::test]
@@ -150,19 +147,14 @@ async fn message_pack__test_roundtrips_time_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::new()
-        .set(Topic::content, Coded(String::new()))
         .set(
             Topic::bonus_time,
-            chrono::NaiveTime::from_hms_opt(9, 30, 0).unwrap(),
+            loco_orm::types::cast::time("09:30:00").unwrap(),
         )
-        .create()
-        .on(&tx)
+        .new_record(&tx)
         .await
         .unwrap();
-    let loaded =
-        MessagePackRecord::load::<Topic>(&MessagePackRecord::dump(&topic).unwrap()).unwrap();
-    let same = loaded == topic;
-    check("L73", &same.then(|| unsaved_attributes(&loaded)));
+    check("L73", &round_trip_unsaved(&topic));
 }
 
 /// `Post`, `Author` and `Comment` of `message_pack_test.rb`.
@@ -256,7 +248,8 @@ async fn message_pack__test_roundtrips_record_and_cached_associations() {
     check("L38", &same.then_some(sql.statements.len()));
 }
 
-/// `create_author!` on a new post saves the post, so `new_record?` is false on both sides.
+/// `create_author!` on a new post saves the post with its author: Rails recorded `new_record?` as false for both. `load`
+/// answers stored records alone, so the loaded post and author are not new by their type.
 #[tokio::test]
 async fn message_pack__test_roundtrips_new_record_status() {
     let cx = Cx::new(FIXTURES).await;
@@ -306,29 +299,25 @@ async fn attribute_methods__test_should_unserialize_attributes_for_frozen_record
     check("L737", &topic.content.0);
 }
 
+/// `Topic.new(id: 1)` with `written_on = "Jan 01 00:00:00 2014"`. Rails recorded midnight UTC: `Topic` was not zone-aware in
+/// this run, so the text is cast by the plain datetime type and the zone of the block changes nothing.
 #[tokio::test]
 async fn attribute_methods__test_yaml_dumping_a_record_with_time_zone_aware_attribute() {
-    let _cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
     let pacific = loco_orm::zone::TimeZone::named("Pacific Time (US & Canada)").unwrap();
     loco_orm::zone::with_zone(pacific, async {
-        // `Topic.new(id: 1)`: an unsaved record is its column values.
         let record = Topic::new()
             .set(Topic::id, Id::new(1))
-            .set(
-                Topic::written_on,
-                chrono::NaiveDate::from_ymd_opt(2014, 1, 1)
-                    .unwrap()
-                    .and_hms_opt(0, 0, 0)
-                    .unwrap(),
-            )
-            .attribute_binds();
-        let payload = RailsYaml::dump_binds::<Topic>(&record, true).unwrap();
-        let loaded = RailsYaml::load_binds::<Topic>(&payload).unwrap();
-        let of = loco_orm_conformance::ser::record_of::<Topic>;
-        check(
-            "L901",
-            &(of(loaded.clone()) == of(record)).then(|| of(loaded)),
-        );
+            .assign(Topic::written_on, "Jan 01 00:00:00 2014")
+            .unwrap()
+            .new_record(&tx)
+            .await
+            .unwrap();
+        let payload = RailsYaml::dump_unsaved(&record).unwrap();
+        let loaded = RailsYaml::load_unsaved::<Topic>(&payload).unwrap();
+        // Records are equal by class and id.
+        check("L901", &(loaded == record).then_some(loaded));
     })
     .await;
 }
@@ -351,7 +340,9 @@ async fn yaml_serialization__test_psych_roundtrip_new_object() {
 }
 
 // ---- coders/yaml_column_test.rb: classes a column's YAML may hold ---------------------------------
-// The column's Rust type is the permitted class list: a document of another kind fails the model read.
+// Rails' options (`permitted_classes:`, `unsafe_load:` and the two global settings) say which Ruby classes a document may
+// build. `Yaml<T>` builds a `T` and nothing else, so there is no such option: a time or a symbol is text to a column that
+// holds any document, a tag that names a class is refused, and a document of another shape than `T` fails the read.
 
 async fn set_content(tx: &impl loco_orm::Primary, yaml: &str) {
     loco_orm::raw::execute(&format!(
@@ -385,105 +376,114 @@ async fn coders__yaml_column__test_load_doesnt_handle_undefined_class_or_module_
     check("L155", &YamlTopic::find(1).on(&tx).await.map(|_| true));
 }
 
-/// A time and a symbol YAML load into a column that holds any document.
-async fn loads_time_and_symbol(tx: &impl loco_orm::Primary) -> bool {
-    use loco_orm_conformance::ar::assoc::xq::YamlTopic;
-    set_content(tx, TIME_YAML).await;
-    let time = YamlTopic::find(1).on(tx).await.is_ok();
-    set_content(tx, SYMBOL_YAML).await;
-    let symbol = YamlTopic::find(1).on(tx).await.is_ok();
-    time && symbol
+/// `coder.load` of a time and of a symbol, with a coder that takes any document.
+fn loads_time_and_symbol() -> bool {
+    use loco_orm::Codec;
+    let time = Yaml::<serde_json::Value>::load(Some(TIME_YAML));
+    let symbol = Yaml::<serde_json::Value>::load(Some(SYMBOL_YAML));
+    time.is_ok() && symbol.is_ok()
 }
 
+/// `ActiveRecord.yaml_column_permitted_classes = [Symbol, Time]` has no counterpart: nothing has to be permitted.
 #[tokio::test]
 async fn coders__yaml_column__test_yaml_column_permitted_classes_are_consumed_by_safe_load() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    check_held(
-        "L96",
-        &["assert_nothing_raised"],
-        loads_time_and_symbol(&tx).await,
-    );
+    let _cx = Cx::new(FIXTURES).await;
+    check_held("L96", &["assert_nothing_raised"], loads_time_and_symbol());
 }
 
+/// `permitted_classes: [Time]` has no counterpart: nothing has to be permitted.
 #[tokio::test]
 async fn coders__yaml_column__test_yaml_column_permitted_classes_option() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    check_held(
-        "L120",
-        &["assert_nothing_raised"],
-        loads_time_and_symbol(&tx).await,
-    );
+    let _cx = Cx::new(FIXTURES).await;
+    check_held("L120", &["assert_nothing_raised"], loads_time_and_symbol());
 }
 
+/// `unsafe_load: true` has no counterpart: no document can build an object.
 #[tokio::test]
 async fn coders__yaml_column__test_yaml_column_unsafe_load_option() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    check_held(
-        "L134",
-        &["assert_nothing_raised"],
-        loads_time_and_symbol(&tx).await,
-    );
+    let _cx = Cx::new(FIXTURES).await;
+    check_held("L134", &["assert_nothing_raised"], loads_time_and_symbol());
 }
 
+/// `unsafe_load: false` has no counterpart, so a time is refused by a column whose type is not one: a list of strings.
 #[tokio::test]
 async fn coders__yaml_column__test_yaml_column_override_unsafe_load_option() {
     use loco_orm_conformance::ar::assoc::xg::TagsTopic;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // A column typed as a list of strings does not permit a time.
     set_content(&tx, TIME_YAML).await;
     check("L147", &TagsTopic::find(1).on(&tx).await.map(|_| true));
 }
 
-#[tokio::test]
-async fn yaml_serialization__test_types_of_virtual_columns_are_not_changed_on_round_trip() {
-    use loco_orm_conformance::ar::assoc::sr::{SrAuthor, SrPost};
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `Author.select("authors.*, count(posts.id) as posts_count").joins(:posts).group("authors.id").first`: the
-    // grouped row carries the count beside the author's columns.
-    let rows = SrAuthor::query()
-        .joins(SrAuthor::posts)
-        .group(SrAuthor::id)
-        .order(SrAuthor::id.asc())
-        .limit(1)
-        .select((SrAuthor::id, SrAuthor::name, count_of(SrPost::id)))
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let author = rows.first().unwrap();
-    check("L89", &author.2);
-    let dumped: (Id<SrAuthor>, String, i64) =
-        serde_yaml::from_str(&serde_yaml::to_string(author).unwrap()).unwrap();
-    check("L90", &dumped.2);
+/// The column `Author.select` adds.
+#[derive(Row, serde::Serialize, serde::Deserialize)]
+struct PostsCount {
+    posts_count: i64,
 }
 
+/// `Author.select("authors.*, count(posts.id) as posts_count").joins(:posts).group("authors.id").first`.
 #[tokio::test]
-async fn serialized_attribute__test_serialized_attribute_works_under_concurrent_initial_access() {
-    use loco_orm_conformance::ar::assoc::xg::GroupTopic;
+async fn yaml_serialization__test_types_of_virtual_columns_are_not_changed_on_round_trip() {
+    use loco_orm::raw::WithValues;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = GroupTopic::new()
-        .set(GroupTopic::group_, Coded(serde_json::json!(1)))
-        .create()
-        .on(&tx)
+    let author = loco_orm::raw::query::<WithValues<WireAuthor, PostsCount>>(
+        "SELECT authors.*, count(posts.id) AS posts_count FROM authors \
+         INNER JOIN posts ON posts.author_id = authors.id \
+         GROUP BY authors.id ORDER BY authors.id ASC LIMIT 1",
+    )
+    .one()
+    .on(&tx)
+    .await
+    .unwrap();
+    let text = RailsYaml::dump_with_values(&author).unwrap();
+    let dumped = RailsYaml::load_with_values::<WireAuthor, PostsCount>(&text).unwrap();
+    check("L89", &author.values.posts_count);
+    check("L90", &dumped.values.posts_count);
+}
+
+/// `Topic` before `serialize :group`: the column is text.
+#[model(table_name = "topics")]
+struct PlainGroupTopic {
+    id: Id<PlainGroupTopic>,
+    #[column(name = "group")]
+    group_: Option<String>,
+}
+
+/// `Topic` with `serialize :group, coder: JSON`. Only the test below uses it, so its threads are the first to do so.
+#[model(table_name = "topics")]
+struct JsonGroupTopic {
+    id: Id<JsonGroupTopic>,
+    #[column(name = "group")]
+    group_: Option<Coded<loco_orm::JsonText>>,
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn serialized_attribute__test_serialized_attribute_works_under_concurrent_initial_access() {
+    let cx = Cx::isolated_file(&[]).await;
+    let topic = PlainGroupTopic::new().create().on(cx.db()).await.unwrap();
+    topic
+        .change()
+        .set(PlainGroupTopic::group_, Some("1".to_owned()))
+        .update()
+        .on(cx.db())
         .await
         .unwrap();
-    // Four readers at once: each one decodes the column the same way.
-    let read = || async {
-        topic
-            .clone()
-            .reload()
-            .on(&tx)
-            .await
-            .unwrap()
-            .group_
-            .map(|g| g.0)
-    };
-    let (a, b, c, d) = tokio::join!(read(), read(), read(), read());
-    check("L592", &vec![a, b, c, d]);
+    let id = *topic.id.get();
+    let start = std::sync::Arc::new(tokio::sync::Barrier::new(4));
+    let threads: Vec<_> = (0..4)
+        .map(|_| {
+            let (db, start) = (cx.db().clone(), start.clone());
+            tokio::spawn(async move {
+                start.wait().await;
+                let topic = JsonGroupTopic::find(id).on(&db).await.unwrap();
+                topic.group_.map(|group| group.0)
+            })
+        })
+        .collect();
+    let mut read = Vec::new();
+    for thread in threads {
+        read.push(thread.await.unwrap());
+    }
+    check("L592", &read);
 }

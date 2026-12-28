@@ -10,7 +10,10 @@
 
 use std::collections::BTreeMap;
 
+use loco_orm::attributes::ValueType;
 use loco_orm::prelude::*;
+use loco_orm::types::AttributeInput;
+use loco_orm::zone::Zoned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -54,14 +57,23 @@ macro_rules! topic {
         topic!(@model $(#[$doc])* $name, $content, String, $bin);
     };
     (@model $(#[$doc:meta])* $name:ident, $content:ty, $imp:ty, $bin:ty $(, $gen:ident)?) => {
+        topic!(@full { table_name = "topics" }, { Option<String> }, NaiveDateTime,
+            $(#[$doc])* $name, $content, $imp, $bin $(, $gen)?);
+    };
+    ($(#[$doc:meta])* $name:ident, $content:ty, zoned) => {
+        topic!(@full { table_name = "topics" }, { Option<String> }, Zoned,
+            $(#[$doc])* $name, $content, String, Vec<u8>);
+    };
+    (@full { $($args:tt)* }, { $($kind:tt)* }, $time:ty,
+        $(#[$doc:meta])* $name:ident, $content:ty, $imp:ty, $bin:ty $(, $gen:ident)?) => {
         $(#[$doc])*
-        #[model(table_name = "topics")]
+        #[model($($args)*)]
         pub struct $name {
             pub id: Id<$name>,
             pub title: Option<String>,
             pub author_name: Option<String>,
             pub author_email_address: Option<String>,
-            pub written_on: Option<NaiveDateTime>,
+            pub written_on: Option<$time>,
             pub bonus_time: Option<Time>,
             pub last_read: Option<Date>,
             $(#[column(generate = $gen)])?
@@ -77,7 +89,7 @@ macro_rules! topic {
             pub parent_id: Option<i32>,
             pub parent_title: Option<String>,
             #[column(name = "type")]
-            pub type_: Option<String>,
+            pub type_: $($kind)*,
             #[column(name = "group")]
             pub group_: Option<String>,
             #[timestamp(created)]
@@ -156,11 +168,48 @@ topic!(
     TimeTopic,
     Json<NaiveDateTime>
 );
+
+/// The classes stored in `topics.type`.
+#[db_enum]
+pub enum TopicKind {
+    #[stored("SerializedAttributeTest::ImportantTopic")]
+    ImportantTopic,
+}
+
 topic!(
-    /// `ImportantTopic < Topic`: `serialize :important, type: Hash` on top of `serialize :content, type: Hash`.
+    @full { table_name = "topics", sti(column = type_) }, { Option<TopicKind> }, NaiveDateTime,
+    /// `Topic` with `serialize :content, type: Hash`, the base class of `ImportantTopic`.
+    BaseTopic,
+    Json<Hash>,
+    String,
+    Vec<u8>
+);
+topic!(
+    @full { table_name = "topics", sti(column = type_, kinds = [TopicKind::ImportantTopic], within = [BaseTopic]) },
+    { TopicKind }, NaiveDateTime,
+    /// `ImportantTopic < Topic`: `serialize :important, type: Hash`. A struct has the fields it
+    /// names, so the parent's `content` is named here again.
     ImportantTopic,
     Json<Hash>,
-    important = Json<Hash>
+    Json<Hash>,
+    Vec<u8>
+);
+topic!(
+    /// `Topic.serialize(:content, type: MyObject)` with time-zone-aware attributes.
+    ZonedObjectTopic,
+    Json<MyObject>,
+    zoned
+);
+topic!(
+    /// `Topic.serialize(:content, type: Hash)` with time-zone-aware attributes.
+    ZonedHashTopic,
+    Serialized<Hash>,
+    zoned
+);
+topic!(
+    /// `Topic` with the text of `content` as the column holds it.
+    TextTopic,
+    String
 );
 
 topic!(
@@ -190,8 +239,7 @@ loco_orm_conformance::ser_model!(
     DefaultedTopic,
     CustomDefaultTopic,
     StringTopic,
-    TimeTopic,
-    ImportantTopic
+    TimeTopic
 );
 
 /// A topic whose `binary_content` is an Array document: Ruby shows the document, the column
@@ -255,19 +303,17 @@ macro_rules! ser_text_content {
 ser_text_content!(TextArrayTopic, TextHashTopic);
 
 /// `Class.new(ActiveRecord::Base) { alias_attribute :object, :content; serialize :object, type: MyObject }`.
-#[model(table_name = "topics")]
+#[model(table_name = "topics", alias_attribute(object = "content"))]
 pub struct AliasObjectTopic {
     pub id: Id<AliasObjectTopic>,
-    #[column(name = "content")]
-    pub object: Json<MyObject>,
+    pub content: Json<MyObject>,
 }
 
 /// `alias_attribute :object, :content; serialize :object, type: Hash`.
-#[model(table_name = "topics")]
+#[model(table_name = "topics", alias_attribute(object = "content"))]
 pub struct AliasHashTopic {
     pub id: Id<AliasHashTopic>,
-    #[column(name = "content")]
-    pub object: Json<Hash>,
+    pub content: Json<Hash>,
 }
 
 /// `TrafficLight`: `serialize :state, type: Array` and `serialize :long_state, type: Array`
@@ -387,24 +433,19 @@ impl loco_orm::types::AttributeType for JsonText {
     }
 }
 
+/// Encrypts (`1`) or decrypts (`-1`) a text. This reversible shift stands for `MessageEncryptor`.
+fn shift(text: &str, by: i16) -> String {
+    text.chars()
+        .map(|c| {
+            char::from_u32(u32::try_from(i32::from(c as u16) + i32::from(by)).unwrap()).unwrap_or(c)
+        })
+        .collect()
+}
+
 /// `EncryptedType` (`serialized_attribute_test.rb:471`), a decorator over a `subtype`:
 /// `serialize` encrypts what the subtype serializes and `deserialize` decrypts before the subtype
-/// deserializes. The cipher (a reversible byte shift) stands for `MessageEncryptor`.
-/// `attribute :content, :encrypted, subtype: type_for_attribute(:content)` and
-/// `decorate_attributes([:content]) { |_, type| EncryptedType.new(subtype: type) }` are both
-/// `Attr<Encrypted<JsonText>>`.
+/// deserializes.
 pub struct Encrypted<T>(std::marker::PhantomData<T>);
-
-impl<T> Encrypted<T> {
-    fn shift(text: &str, by: i16) -> String {
-        text.chars()
-            .map(|c| {
-                char::from_u32(u32::try_from(i32::from(c as u16) + i32::from(by)).unwrap())
-                    .unwrap_or(c)
-            })
-            .collect()
-    }
-}
 
 impl<T: loco_orm::types::AttributeType<Db = String>> loco_orm::types::AttributeType
     for Encrypted<T>
@@ -415,10 +456,10 @@ impl<T: loco_orm::types::AttributeType<Db = String>> loco_orm::types::AttributeT
         T::cast(input)
     }
     fn deserialize(db: String) -> T::Value {
-        T::deserialize(Self::shift(&db, -1))
+        T::deserialize(shift(&db, -1))
     }
     fn serialize(value: &T::Value) -> String {
-        Self::shift(&T::serialize(value), 1)
+        shift(&T::serialize(value), 1)
     }
 }
 
@@ -428,32 +469,80 @@ topic!(
     loco_orm::types::Attr<Encrypted<JsonText>>
 );
 
-/// `attribute :foo, type` + `serialize :foo, coder: coder` (`serialized_attribute_test.rb:534`):
-/// the type appends `" serialized"` and the coder `" encoded"`, each stripped on the way back.
-pub struct Layered;
+/// `EncryptedType` for an attribute declared while the program runs: its subtype is a value.
+#[derive(Debug)]
+pub struct EncryptedType {
+    pub subtype: std::sync::Arc<dyn ValueType>,
+}
 
-impl loco_orm::types::AttributeType for Layered {
+impl ValueType for EncryptedType {
+    /// `ActiveModel::Type::Helpers::Mutable#cast`.
+    fn cast(&self, input: AttributeInput) -> loco_orm::Result<AttributeInput> {
+        self.deserialize(self.serialize_value(input)?)
+    }
+    fn deserialize(&self, raw: AttributeInput) -> loco_orm::Result<AttributeInput> {
+        match raw {
+            AttributeInput::Text(text) => self.subtype.deserialize(shift(&text, -1).into()),
+            other => Ok(other),
+        }
+    }
+    fn serialize_value(&self, value: AttributeInput) -> loco_orm::Result<AttributeInput> {
+        Ok(match self.subtype.serialize_value(value)? {
+            AttributeInput::Text(text) => shift(&text, 1).into(),
+            other => other,
+        })
+    }
+}
+
+/// The type of `attribute :foo, type` (`serialized_attribute_test.rb:544`): `serialize` appends
+/// `" serialized"`, `deserialize` takes it off.
+pub struct Suffixed;
+
+impl loco_orm::types::AttributeType for Suffixed {
     type Value = String;
     type Db = String;
-    fn cast(input: loco_orm::types::AttributeInput) -> loco_orm::Result<Option<String>> {
+    fn cast(input: AttributeInput) -> loco_orm::Result<Option<String>> {
         Ok(match input {
-            loco_orm::types::AttributeInput::Text(t) => Some(t),
+            AttributeInput::Text(t) => Some(t),
             _ => None,
         })
     }
     fn deserialize(db: String) -> String {
-        db.replace(" encoded", "").replace(" serialized", "")
+        db.replace(" serialized", "")
     }
     fn serialize(value: &String) -> String {
-        format!("{value} serialized encoded")
+        format!("{value} serialized")
     }
 }
 
-topic!(
-    /// The model of `test_mutation_detection_does_not_double_serialize`, on `content`.
-    LayeredTopic,
-    loco_orm::types::Attr<Layered>
-);
+/// `serialize :foo, coder: coder` over the type `T`: the coder's `dump` appends `" encoded"` and `T`
+/// serializes that; its `load` takes it off what `T` deserialized.
+pub struct Encoded<T>(std::marker::PhantomData<T>);
+
+impl<T: loco_orm::types::AttributeType<Value = String>> loco_orm::types::AttributeType
+    for Encoded<T>
+{
+    type Value = String;
+    type Db = T::Db;
+    fn cast(input: AttributeInput) -> loco_orm::Result<Option<String>> {
+        T::cast(input)
+    }
+    fn deserialize(db: T::Db) -> String {
+        T::deserialize(db).replace(" encoded", "")
+    }
+    fn serialize(value: &String) -> T::Db {
+        T::serialize(&format!("{value} encoded"))
+    }
+}
+
+/// `Class.new(Topic) { attribute :foo, type; serialize :foo, coder: coder }`: no column holds `foo`.
+#[model(table_name = "topics")]
+pub struct FooTopic {
+    pub id: Id<FooTopic>,
+    pub title: Option<String>,
+    #[transient]
+    pub foo: Option<loco_orm::types::Attr<Encoded<Suffixed>>>,
+}
 
 topic!(
     /// `Topic.serialize :content, type: Hash`, where a Hash keeps its insertion order: the

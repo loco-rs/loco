@@ -8,9 +8,11 @@ use loco_orm::types::{Attr, AttributeInput};
 use loco_orm::zone::{
     with_zone, TimeWithZone, TimeZone, ZonedAttr, ZonedTimeAttr, ZonedTimeOfDayAttr,
 };
-use loco_orm_conformance::oracle::{check_passes, rails_skipped};
+use loco_orm_conformance::oracle::{check_passes, rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
+
+use crate::models::AtTopic;
 
 /// A Ruby class in the trace: `{"__class": name}`.
 struct Class(&'static str);
@@ -243,11 +245,27 @@ async fn attribute_methods__test_removing_time_zone_aware_types() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // `with_time_zone_aware_types(:datetime)`: a `time` column is not aware, so it is a UTC time on 2000-01-01.
+    // `with_time_zone_aware_types(:datetime)`: `bonus_time` is a plain `time` attribute, which `AtTopic` declares
+    // as `Time`, so the zone of the thread does not move `Topic.new(bonus_time: "10:00:00")`.
     with_zone(pacific(), async {
-        let t = TimeZone::utc().parse_time_of_day("10:00:00").unwrap();
-        check("L954", &t.utc());
-        check("L955", &(t.time_zone() == TimeZone::utc()));
+        let record = AtTopic::new()
+            .assign(AtTopic::bonus_time, "10:00:00")
+            .unwrap();
+        let bonus_time = record.attribute(AtTopic::bonus_time);
+        check(
+            "L954",
+            &bonus_time.map(|t| {
+                NaiveDate::from_ymd_opt(2000, 1, 1)
+                    .unwrap()
+                    .and_time(t)
+                    .and_utc()
+            }),
+        );
+        unchecked(
+            "L955",
+            &["assert_predicate"],
+            "a time of day without a zone has none to ask for",
+        );
     })
     .await;
 }

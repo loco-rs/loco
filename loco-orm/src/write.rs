@@ -6,7 +6,9 @@ mod row;
 mod steps;
 pub use build::{put_morph, Build, BuildValue, SetKey};
 mod changeset;
+mod input;
 pub use changeset::{ChangeSet, ChangeSetMany, ChangeSetOne};
+pub use input::{cast_enum, AssembledInput, CastInput, ComposedParts};
 mod assoc;
 pub(crate) mod counters;
 pub(crate) mod fields;
@@ -57,7 +59,7 @@ use crate::model::{
 };
 use crate::names::Names;
 use crate::query::Projection;
-use crate::types::{Bind, LogicalType, SqlType, Timestamp};
+use crate::types::{AttributeInput, Bind, EnumLabels, LogicalType, SqlType, Timestamp};
 use crate::validate::{DecimalInput, Number};
 use dirty::{AttributeChange, ColumnRef, Key, Saved, Wrote};
 use row::{
@@ -1230,6 +1232,23 @@ fn protected_encryption_rule(
     }
 }
 
+/// `inclusion` for an enum column that [`Build::assign_validated`] gave a value which names no variant.
+fn unknown_label_rule(
+    draft: &crate::model::DraftCore<'_>,
+    errors: &mut crate::error::ValidationErrors,
+) {
+    for column in draft.unknown_labels() {
+        errors.push_named(column, crate::error::ErrorKind::Inclusion);
+    }
+}
+
+/// Whether [`unknown_label_rule`] has something to check.
+fn has_unknown_label<T>(values: &[(&'static str, T)]) -> bool {
+    values
+        .iter()
+        .any(|(name, _)| *name == crate::validate::UNKNOWN)
+}
+
 /// `Ok` for no errors, else the (strict) validation failure.
 fn validation_result(errors: crate::error::ValidationErrors) -> Result<()> {
     if errors.is_empty() {
@@ -1264,6 +1283,7 @@ fn rule_errors(checked: Result<()>) -> Result<(), crate::error::ValidationErrors
 fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
     let mut errors = crate::error::ValidationErrors::new();
     protected_encryption_rule(&draft.__core, &mut errors);
+    unknown_label_rule(&draft.__core, &mut errors);
     if M::VALIDATED {
         M::__validate(draft, &mut errors);
     }
@@ -1333,6 +1353,7 @@ async fn validation_phase(
 fn plain_validation(draft: &crate::model::DraftCore<'_>) -> Result<()> {
     let mut errors = crate::error::ValidationErrors::new();
     protected_encryption_rule(draft, &mut errors);
+    unknown_label_rule(draft, &mut errors);
     validation_result(errors)
 }
 
@@ -1432,6 +1453,7 @@ async fn check_all(kind: &Kind, draft: &mut dyn steps::Drafted, db: &Erased<'_>)
     let chain = kind.chain();
     let mut errors = crate::error::ValidationErrors::new();
     protected_encryption_rule(&draft.core(), &mut errors);
+    unknown_label_rule(&draft.core(), &mut errors);
     if errors.is_empty() && !kind.validated && !kind.query_rules && chain.is_none() {
         return Ok(());
     }
@@ -1855,7 +1877,7 @@ async fn insert_body(new: &mut dyn Create, given: Values, db: Erased<'_>) -> Res
         stamped.extend(given[own..].iter().map(|(name, _)| *name));
         new.before(&mut given, db).await?;
     }
-    if !skip && kind.validates {
+    if !skip && (kind.validates || has_unknown_label(&given)) {
         let core = DraftCore::new(DraftSlot::Create(&mut given), None, model);
         let core = core.in_contexts(contexts).built_for(owner.as_ref());
         let mut checked = steps::validation(kind, core, None, db).await;
@@ -3863,6 +3885,8 @@ pub struct Changes<M, T> {
     /// The condition of a `Scoped` that applies to all queries (`scoping(all_queries: true)`), added to the record's `WHERE`.
     /// Boxed: few writes have one, and every setter moves the changeset.
     scope: Option<Box<Node>>,
+    /// The untyped values given with `assign`.
+    inputs: input::Inputs,
     _target: PhantomData<fn() -> T>,
 }
 
@@ -3883,6 +3907,7 @@ impl<M: Clone, T> Clone for Changes<M, T> {
             cascades: self.cascades.clone(),
             lift_readonly: self.lift_readonly,
             scope: self.scope.clone(),
+            inputs: self.inputs.clone(),
             _target: PhantomData,
         }
     }
@@ -3904,6 +3929,7 @@ impl<M: Model, T> Changes<M, T> {
             cascades: Vec::new(),
             lift_readonly: false,
             scope: None,
+            inputs: input::Inputs::default(),
             target,
             _target: PhantomData,
         }
@@ -4078,13 +4104,141 @@ impl<M: Model, T> Changes<M, T> {
         V::compose(&self.unsaved()?)
     }
 
+    /// Set a column by an untyped value, cast as Rails casts what is assigned (see [`Build::assign`]).
+    ///
+    /// # Errors
+    /// For a value the column's type refuses.
+    pub fn assign<C>(self, _column: C, input: impl Into<AttributeInput>) -> Result<Self>
+    where
+        C: Column<Model = M, Type: CastInput> + crate::col::Settable,
+    {
+        let input = input.into();
+        let value = input::cast::<C>(input.clone())?;
+        Ok(self.put_input(C::NAME, Some(input), value))
+    }
+
+    /// [`assign`](Self::assign) of an enum column that takes any value: one that names no variant is an
+    /// `inclusion` error of the next validation (see [`Build::assign_validated`]).
+    pub fn assign_validated<C>(self, column: C, input: impl Into<AttributeInput>) -> Result<Self>
+    where
+        C: Column<Model = M, Type: CastInput + EnumLabels> + crate::col::Settable,
+    {
+        let input = input.into();
+        match input::cast::<C>(input.clone()) {
+            Err(Error::UnstorableValue { .. }) => {
+                let null = input::Cast::<C::Type>::NIL;
+                let mut changes = self.put_input(C::NAME, Some(input), null);
+                changes.sets_mut().push((
+                    crate::validate::UNKNOWN,
+                    Node::Bind(Bind::Text(C::NAME.to_owned())),
+                ));
+                Ok(changes)
+            }
+            _ => self.assign(column, input),
+        }
+    }
+
+    /// Set a date or time by its parts (see [`Build::assign_parts`]).
+    ///
+    /// # Errors
+    /// [`Error::MultiparameterAssignment`] for parts that make no value.
+    pub fn assign_parts<C, K, V>(
+        self,
+        _column: C,
+        pairs: impl IntoIterator<Item = (K, V)>,
+    ) -> Result<Self>
+    where
+        C: Column<Model = M, Type: AssembledInput> + crate::col::Settable,
+        K: AsRef<str>,
+        V: AsRef<str>,
+    {
+        Ok(match input::assembled::<C, K, V>(pairs)? {
+            Some(value) => self.put_input(C::NAME, None, value),
+            None => self,
+        })
+    }
+
+    /// Set the columns of a value object by its parts (see [`Build::assign_composed_parts`]).
+    ///
+    /// # Errors
+    /// [`Error::MultiparameterAssignment`] for parts that make no value object.
+    pub fn assign_composed_parts<V, K, P>(
+        self,
+        pairs: impl IntoIterator<Item = (K, P)>,
+    ) -> Result<Self>
+    where
+        V: ComposedParts<M>,
+        K: AsRef<str>,
+        P: AsRef<str>,
+    {
+        Ok(match input::composed_parts::<M, V, K, P>(pairs)? {
+            Some(parts) => self.__parts(parts),
+            None => self,
+        })
+    }
+
+    fn put_input<C: SqlType>(
+        mut self,
+        column: &'static str,
+        given: Option<AttributeInput>,
+        value: input::Cast<C>,
+    ) -> Self {
+        let bind = value.bind();
+        self.inputs.note(column, given, bind.clone(), value);
+        self.put_node(column, Node::Bind(bind))
+    }
+
+    /// The value `column` holds once written, `None` for an expression.
+    fn held(&self, column: &str) -> Option<Bind> {
+        let set = self.sets.iter().rev().find(|(name, _)| *name == column);
+        if let Some((_, node)) = set {
+            return match node {
+                Node::Bind(bind) => Some(bind.clone()),
+                _ => None,
+            };
+        }
+        let accepted = self.accepted.iter().rev().find(|(name, _)| *name == column);
+        if let Some((_, bind)) = accepted {
+            return Some(bind.clone());
+        }
+        let Target::Record(record) = &self.target else {
+            return None;
+        };
+        let transient = || {
+            let all = record.__transient_binds();
+            all.into_iter().find(|(name, _)| *name == column)
+        };
+        crate::model::bind_of(record, column).or_else(|| transient().map(|(_, bind)| bind))
+    }
+
+    /// Rails `<attr>_before_type_cast`: the value [`assign`](Self::assign) was given for the column, else what the
+    /// column holds, as the database stores it.
+    #[must_use]
+    pub fn before_type_cast<C: Column<Model = M>>(&self, _column: C) -> AttributeInput {
+        self.held(C::NAME).map_or(AttributeInput::Nil, |now| {
+            self.inputs.before_type_cast(C::NAME, &now)
+        })
+    }
+
+    /// Rails `<attr>_came_from_user?`: the column was set, and not from parts.
+    #[must_use]
+    pub fn came_from_user<C: Column<Model = M>>(&self, _column: C) -> bool {
+        let set = self.sets.iter().rev().find(|(name, _)| *name == C::NAME);
+        set.is_some_and(|(_, node)| match node {
+            Node::Bind(now) => !self.inputs.assembled(C::NAME, now),
+            _ => true,
+        })
+    }
+
     /// Set a column of this model (Rails `post.title = ..` before `save`): a NOT NULL column
     /// takes a value or an expression that cannot be NULL, a nullable one also `Some(..)` and
     /// `None`. A polymorphic reference takes its target (`None` clears kind and key), a decimal
     /// column a [`DecimalInput`](crate::validate::DecimalInput) cast as Rails' decimal attribute.
+    /// A [`Key`](crate::write::dirty::Key) that [`writes`](crate::write::dirty::Key::writes) changes that key of the
+    /// document, in the changeset of one record.
     /// The key, the lock version and a readonly column cannot be set.
     #[must_use]
-    pub fn set<K: ChangeKey<M, V, W>, V, W>(self, key: K, value: V) -> Self {
+    pub fn set<K: ChangeKey<M, V, W, T>, V, W>(self, key: K, value: V) -> Self {
         key.__change(value, self)
     }
 }
@@ -4098,28 +4252,41 @@ impl<M: Model, T> Changes<M, T> {
     label = "not a settable column of `{M}`, or not a value of its type",
     note = "the key and the lock version have no setter, nor has a `#[column(readonly)]` column"
 )]
-pub trait ChangeKey<M: Model, V, W> {
+pub trait ChangeKey<M: Model, V, W, T> {
     #[doc(hidden)]
-    fn __change<T>(self, value: V, changes: Changes<M, T>) -> Changes<M, T>;
+    fn __change(self, value: V, changes: Changes<M, T>) -> Changes<M, T>;
 }
 
-impl<C: Column + crate::col::Settable, V, W, O, I> ChangeKey<C::Model, V, (W, O, I)> for C
+#[diagnostic::do_not_recommend]
+impl<M, D, V, X> ChangeKey<M, X, dirty::Writes, OneRow> for dirty::Key<M, D, V, dirty::Writes>
+where
+    M: Model,
+    D: Default,
+    X: Into<V>,
+{
+    fn __change(self, value: X, changes: Changes<M, OneRow>) -> Changes<M, OneRow> {
+        let bind = self.written(changes.held(self.column_name()).as_ref(), value.into());
+        changes.put_node(self.column_name(), Node::Bind(bind))
+    }
+}
+
+impl<C: Column + crate::col::Settable, V, W, O, I, T> ChangeKey<C::Model, V, (W, O, I), T> for C
 where
     V: crate::upsert::SetValue<C, C::Type, C::Null, (W, O)>,
     O: crate::scope::Within<C::Model, I>,
 {
-    fn __change<T>(self, value: V, changes: Changes<C::Model, T>) -> Changes<C::Model, T> {
+    fn __change(self, value: V, changes: Changes<C::Model, T>) -> Changes<C::Model, T> {
         changes.put_node(C::NAME, value.set_node())
     }
 }
 
 /// Rails `post.author = author`: the foreign key of the record it points at.
-impl<'t, R> ChangeKey<R::Source, &'t R::Target, ()> for R
+impl<'t, R, T> ChangeKey<R::Source, &'t R::Target, (), T> for R
 where
     R: crate::load::Relation + for<'a> assoc::Assoc<Proxy<'a> = BelongsToOf<'a, R>>,
     R::Target: Keyed,
 {
-    fn __change<T>(
+    fn __change(
         self,
         target: &'t R::Target,
         changes: Changes<R::Source, T>,
@@ -4131,8 +4298,10 @@ where
     }
 }
 
-impl<P: Morph, V: crate::expr::MorphAssign<P::Key, W>, W> ChangeKey<P::Model, V, [W; 1]> for P {
-    fn __change<T>(self, value: V, changes: Changes<P::Model, T>) -> Changes<P::Model, T> {
+impl<P: Morph, V: crate::expr::MorphAssign<P::Key, W>, W, T> ChangeKey<P::Model, V, [W; 1], T>
+    for P
+{
+    fn __change(self, value: V, changes: Changes<P::Model, T>) -> Changes<P::Model, T> {
         // Kind and key together; `None` clears both.
         let (kind, ids) = match value.into_morph() {
             Some(key) => {
@@ -4154,10 +4323,10 @@ impl<P: Morph, V: crate::expr::MorphAssign<P::Key, W>, W> ChangeKey<P::Model, V,
     }
 }
 
-impl<C: Column<Type = crate::types::Decimal> + crate::col::Settable>
-    ChangeKey<C::Model, DecimalInput, DecimalInput> for C
+impl<C: Column<Type = crate::types::Decimal> + crate::col::Settable, T>
+    ChangeKey<C::Model, DecimalInput, DecimalInput, T> for C
 {
-    fn __change<T>(self, value: DecimalInput, to: Changes<C::Model, T>) -> Changes<C::Model, T> {
+    fn __change(self, value: DecimalInput, to: Changes<C::Model, T>) -> Changes<C::Model, T> {
         let cast = C::Model::__cast_decimal(C::NAME, value.clone());
         let floats = value.floats(&cast);
         let mut to = to.put_node(C::NAME, Node::Bind(cast.clone()));
@@ -4581,15 +4750,18 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// Whether the changeset changes the key of a document column (Rails `color_changed?` of a store
     /// accessor): the column changes and the key reads a different value in the new document.
     #[must_use]
-    pub fn will_save_change_to_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> bool {
+    pub fn will_save_change_to_key<T: Default, V: PartialEq, A>(
+        &self,
+        key: Key<M, T, V, A>,
+    ) -> bool {
         self.attribute_change_key(key).is_some()
     }
 
     /// The key's value before and after (Rails `color_change`); `None` when the key does not change.
     #[must_use]
-    pub fn attribute_change_key<T: Default, V: PartialEq>(
+    pub fn attribute_change_key<T: Default, V: PartialEq, A>(
         &self,
-        key: Key<M, T, V>,
+        key: Key<M, T, V, A>,
     ) -> Option<(V, V)> {
         key.of_changes(&self.changes())
     }
@@ -4597,7 +4769,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// The key's value in the stored document (Rails `color_was`); `None` when the changeset does not
     /// change the column (Rails returns `nil` there too).
     #[must_use]
-    pub fn attribute_was_key<T: Default, V: PartialEq>(&self, key: Key<M, T, V>) -> Option<V> {
+    pub fn attribute_was_key<T: Default, V: PartialEq, A>(
+        &self,
+        key: Key<M, T, V, A>,
+    ) -> Option<V> {
         key.was_of_changes(&self.changes())
     }
 
@@ -4625,7 +4800,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             &self.sets
         };
         match sets.iter().find(|(name, _)| *name == C::NAME) {
-            Some((_, Node::Bind(bind))) => assigned::<M, C>(bind),
+            Some((_, Node::Bind(bind))) => {
+                let given = self.inputs.value(C::NAME, bind);
+                given.or_else(|| assigned::<M, C>(bind))
+            }
             Some(_) => None,
             None => match self.accepted.iter().find(|(name, _)| *name == C::NAME) {
                 Some((_, bind)) => assigned::<M, C>(bind),
@@ -5019,7 +5197,7 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
     if kind.hooked {
         row.before(&mut sets, db).await?;
     }
-    if !skip_validation && kind.validates {
+    if !skip_validation && (kind.validates || has_unknown_label(&sets)) {
         // Rails validates the whole record on every save: the stored values and what this write
         // sets, `on: :update` rules over untouched columns included.
         let record = row.record();

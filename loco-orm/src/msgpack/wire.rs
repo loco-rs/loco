@@ -11,12 +11,17 @@
 
 use std::fmt::Write as _;
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
+
 use crate::error::{Error, Result};
 use crate::load::{
     Cardinality, CollectionMark, CountName, Include, Inverse, JoinedNested, Load, LoadSet,
     LooseMark, NPlusOneMark, Relation, Seeded, StrictMark, WireRow, WithCount,
 };
 use crate::model::Model;
+use crate::query::Partial;
+use crate::raw::WithValues;
 use crate::types::{Bind, Date, Decimal, LogicalType, NaiveDateTime, Time, Timestamp, Uuid};
 use crate::write::tracked::Tracked;
 use crate::write::unsaved::Unsaved;
@@ -267,47 +272,107 @@ struct Document {
 
 /// The document of the column values `binds`, assigned over `base` where they differ.
 fn document<M: Model>(binds: &[Bind], base: &[Bind], new_record: bool) -> Result<String> {
-    let mut out = format!("--- !ruby/object:{}\nconcise_attributes:\n", M::NAME);
+    let mut out = document_head::<M>();
     for ((column, bind), was) in M::COLUMNS.iter().zip(binds).zip(base) {
         let same = crate::write::same_value(crate::facts::facts::<M>(), column.name, bind, was);
-        let (now, was) = (scalar(bind)?, scalar(was)?);
-        let kind = if same { "FromDatabase" } else { "FromUser" };
-        let name = column.name;
-        let _ = writeln!(
-            out,
-            "- !ruby/object:ActiveModel::Attribute::{kind}\n  name: {name}"
-        );
-        if let Some(value) = now {
-            let _ = writeln!(out, "  value_before_type_cast: {value}");
-        }
-        if !same {
-            let _ = writeln!(
-                out,
-                "  original_attribute: !ruby/object:ActiveModel::Attribute::FromDatabase\n    name: {name}"
-            );
-            if let Some(value) = was {
-                let _ = writeln!(out, "    value_before_type_cast: {value}");
-            }
-        }
+        let was = if same {
+            Loaded::Same
+        } else {
+            Loaded::With(scalar(was)?)
+        };
+        attribute_lines(&mut out, column.name, scalar(bind)?, &was);
     }
+    document_end(&mut out, new_record);
+    Ok(out)
+}
+
+fn document_head<M: Model>() -> String {
+    format!("--- !ruby/object:{}\nconcise_attributes:\n", M::NAME)
+}
+
+fn document_end(out: &mut String, new_record: bool) {
     let _ = write!(
         out,
         "new_record: {new_record}\nactive_record_yaml_version: {}\n",
         RailsYaml::VERSION
     );
-    Ok(out)
+}
+
+/// What an attribute was loaded with.
+enum Loaded {
+    /// The value it has.
+    Same,
+    /// Another one; it was assigned since.
+    With(Option<String>),
+}
+
+/// The attribute `name` that holds `now`.
+fn attribute_lines(out: &mut String, name: &str, now: Option<String>, was: &Loaded) {
+    let kind = match was {
+        Loaded::Same => "FromDatabase",
+        Loaded::With(_) => "FromUser",
+    };
+    let _ = writeln!(
+        out,
+        "- !ruby/object:ActiveModel::Attribute::{kind}\n  name: {name}"
+    );
+    if let Some(value) = now {
+        let _ = writeln!(out, "  value_before_type_cast: {value}");
+    }
+    if let Loaded::With(was) = was {
+        let _ = writeln!(
+            out,
+            "  original_attribute: !ruby/object:ActiveModel::Attribute::FromDatabase\n    name: {name}"
+        );
+        if let Some(value) = was {
+            let _ = writeln!(out, "    value_before_type_cast: {value}");
+        }
+    }
+}
+
+/// A value beside the model's columns, from its JSON form.
+fn extra_cell(value: &serde_json::Value) -> Result<Cell> {
+    Ok(match value {
+        serde_json::Value::Null => Cell::Nil,
+        serde_json::Value::Bool(b) => Cell::Bool(*b),
+        serde_json::Value::Number(n) => match (n.as_i64(), n.as_f64()) {
+            (Some(n), _) => Cell::Int(n),
+            (None, Some(n)) => Cell::Float(n),
+            (None, None) => return Err(unsupported("this number")),
+        },
+        serde_json::Value::String(text) => Cell::Text(text.clone()),
+        _ => return Err(unsupported("a list or an object beside the columns")),
+    })
+}
+
+fn cell_json(cell: &Cell) -> serde_json::Value {
+    match cell {
+        Cell::Nil => serde_json::Value::Null,
+        Cell::Bool(b) => (*b).into(),
+        Cell::Int(n) => (*n).into(),
+        Cell::Float(n) => (*n).into(),
+        Cell::Text(t) | Cell::TimeOfDay(t) => t.as_str().into(),
+        Cell::Bytes(b) => b.as_slice().into(),
+    }
 }
 
 /// A value as a YAML scalar, `None` for NULL.
 fn scalar(bind: &Bind) -> Result<Option<String>> {
-    Ok(match cell_of(bind)? {
+    Ok(cell_scalar(&cell_of(bind)?))
+}
+
+fn cell_scalar(cell: &Cell) -> Option<String> {
+    match cell {
         Cell::Nil => None,
-        Cell::Bool(b) => Some(i64::from(b).to_string()),
+        Cell::Bool(b) => Some(i64::from(*b).to_string()),
         Cell::Int(n) => Some(n.to_string()),
         Cell::Float(n) => Some(n.to_string()),
-        Cell::Text(t) | Cell::TimeOfDay(t) => Some(yaml_scalar(&t)),
-        Cell::Bytes(b) => Some(yaml_scalar(&String::from_utf8_lossy(&b))),
-    })
+        Cell::Text(t) | Cell::TimeOfDay(t) => Some(yaml_scalar(t)),
+        Cell::Bytes(b) => Some(match std::str::from_utf8(b) {
+            Ok(text) => yaml_scalar(text),
+            Err(_) => format!("!binary '{}'", STANDARD.encode(b)),
+        }),
+    }
 }
 
 /// The column values the pairs hold, in column order.
@@ -360,9 +425,7 @@ impl RailsYaml {
     pub fn load_tracked<M: Model>(text: &str) -> Result<Tracked<M>> {
         let document = Self::document(text)?;
         if document.new_record {
-            return Err(Error::Configuration(
-                "the YAML holds a new record: read it with `RailsYaml::load_unsaved`".to_owned(),
-            ));
+            return Err(new_record_refused());
         }
         Ok(Tracked::changed_from(
             record_of(&document.original)?,
@@ -410,14 +473,129 @@ impl RailsYaml {
         binds_of::<M>(&Self::document(text)?.pairs)
     }
 
+    /// `YAML.dump` of a list of records, such as the rows of a query (Rails `[Topic.all].to_yaml`).
+    ///
+    /// # Errors
+    /// `Error::Configuration` for a column type the format cannot carry.
+    pub fn dump_list<'a, M: Model>(records: impl IntoIterator<Item = &'a M>) -> Result<String> {
+        let mut out = String::from("---");
+        for record in records {
+            let document = Self::dump(record)?;
+            let lines = document.strip_prefix("--- ").unwrap_or(&document).lines();
+            for (at, line) in lines.enumerate() {
+                let start = if at == 0 { "- " } else { "  " };
+                let _ = write!(out, "\n{start}{line}");
+            }
+        }
+        out.push_str(if out == "---" { " []\n" } else { "\n" });
+        Ok(out)
+    }
+
+    /// The records of [`dump_list`](Self::dump_list).
+    ///
+    /// # Errors
+    /// As [`load`](Self::load).
+    pub fn load_list<M: Model>(text: &str) -> Result<Vec<M>> {
+        let list: serde_yaml::Value = serde_yaml::from_str(text).map_err(|_| refused())?;
+        let list = untag(&list).as_sequence().ok_or_else(refused)?;
+        list.iter()
+            .map(|item| record_of::<M>(&Self::document_of(item)?.pairs))
+            .collect()
+    }
+
+    /// `YAML.dump` of a record that was loaded with some of its columns
+    /// (`Topic::query().select_partial(Topic::title)`): the document has those attributes only.
+    ///
+    /// # Errors
+    /// `Error::Configuration` for a column type the format cannot carry.
+    pub fn dump_partial<M: Model>(record: &Partial<M>) -> Result<String> {
+        let mut out = document_head::<M>();
+        for (name, bind) in record.cells() {
+            let value = bind.as_ref().map(scalar).transpose()?.flatten();
+            attribute_lines(&mut out, name, value, &Loaded::Same);
+        }
+        document_end(&mut out, false);
+        Ok(out)
+    }
+
+    /// The record of [`dump_partial`](Self::dump_partial): it has the columns the document has.
+    ///
+    /// # Errors
+    /// As [`load`](Self::load), and for the document of a record that was never saved.
+    pub fn load_partial<M: Model>(text: &str) -> Result<Partial<M>> {
+        let document = Self::document(text)?;
+        if document.new_record {
+            return Err(new_record_refused());
+        }
+        let mut cells = Vec::with_capacity(document.pairs.len());
+        for (name, cell) in &document.pairs {
+            if let Some(column) = crate::model::column_info(M::COLUMNS, name) {
+                let bind = bind_of(column.logical, cell)?;
+                cells.push((
+                    column.name,
+                    (!matches!(bind, Bind::Null(_))).then_some(bind),
+                ));
+            }
+        }
+        Ok(Partial::of_cells(cells))
+    }
+
+    /// `YAML.dump` of a record with values beside its columns (`authors.*, count(posts.id) AS posts_count`): the
+    /// fields of the values struct follow the model's columns.
+    ///
+    /// # Errors
+    /// `Error::Configuration` for a type the format cannot carry, and for values that are no struct.
+    pub fn dump_with_values<M: Model, V: serde::Serialize>(
+        row: &WithValues<M, V>,
+    ) -> Result<String> {
+        let mut out = document_head::<M>();
+        for (column, bind) in M::COLUMNS.iter().zip(row.model.__binds()) {
+            attribute_lines(&mut out, column.name, scalar(&bind)?, &Loaded::Same);
+        }
+        let values = serde_json::to_value(&row.values)
+            .map_err(|error| Error::Configuration(error.to_string()))?;
+        let values = values
+            .as_object()
+            .ok_or_else(|| unsupported("values without names: use a struct"))?;
+        for (name, value) in values {
+            attribute_lines(
+                &mut out,
+                name,
+                cell_scalar(&extra_cell(value)?),
+                &Loaded::Same,
+            );
+        }
+        document_end(&mut out, false);
+        Ok(out)
+    }
+
+    /// The record of [`dump_with_values`](Self::dump_with_values), with its values.
+    ///
+    /// # Errors
+    /// As [`load`](Self::load), and for values that are not those of `V`.
+    pub fn load_with_values<M: Model, V: serde::de::DeserializeOwned>(
+        text: &str,
+    ) -> Result<WithValues<M, V>> {
+        let pairs = Self::document(text)?.pairs;
+        let beside = (pairs.iter())
+            .filter(|(name, _)| crate::model::column_index(M::COLUMNS, name).is_none())
+            .map(|(name, cell)| (name.clone(), cell_json(cell)))
+            .collect();
+        let values = serde_json::from_value(serde_json::Value::Object(beside))
+            .map_err(|error| Error::Configuration(error.to_string()))?;
+        Ok(WithValues {
+            model: record_of(&pairs)?,
+            values,
+        })
+    }
+
     fn document(text: &str) -> Result<Document> {
-        let refuse = || {
-            Error::Configuration(
-                "Active Record doesn't know how to load YAML with this format.".to_owned(),
-            )
-        };
-        let doc: serde_yaml::Value = serde_yaml::from_str(text).map_err(|_| refuse())?;
-        let map = untag(&doc).as_mapping().ok_or_else(refuse)?;
+        Self::document_of(&serde_yaml::from_str(text).map_err(|_| refused())?)
+    }
+
+    fn document_of(doc: &serde_yaml::Value) -> Result<Document> {
+        let refuse = refused;
+        let map = untag(doc).as_mapping().ok_or_else(refuse)?;
         let get = |key: &str| map.get(serde_yaml::Value::from(key)).map(untag);
         let mut pairs: Vec<(String, Cell)> = Vec::new();
         let mut original: Vec<(String, Cell)> = Vec::new();
@@ -468,6 +646,16 @@ impl RailsYaml {
     }
 }
 
+fn refused() -> Error {
+    Error::Configuration("Active Record doesn't know how to load YAML with this format.".to_owned())
+}
+
+fn new_record_refused() -> Error {
+    Error::Configuration(
+        "the YAML holds a new record: read it with `RailsYaml::load_unsaved`".to_owned(),
+    )
+}
+
 fn untag(v: &serde_yaml::Value) -> &serde_yaml::Value {
     match v {
         serde_yaml::Value::Tagged(t) => untag(&t.value),
@@ -476,6 +664,13 @@ fn untag(v: &serde_yaml::Value) -> &serde_yaml::Value {
 }
 
 fn yaml_cell(v: &serde_yaml::Value) -> Cell {
+    if let serde_yaml::Value::Tagged(tagged) = v
+        && tagged.tag.to_string().ends_with("binary")
+        && let Some(text) = tagged.value.as_str()
+    {
+        let text: String = text.split_whitespace().collect();
+        return STANDARD.decode(text).map_or(Cell::Nil, Cell::Bytes);
+    }
     match untag(v) {
         serde_yaml::Value::Bool(b) => Cell::Bool(*b),
         serde_yaml::Value::Number(n) => n
@@ -487,23 +682,31 @@ fn yaml_cell(v: &serde_yaml::Value) -> Cell {
 }
 
 fn yaml_scalar(text: &str) -> String {
-    let plain = !text.is_empty()
-        && text
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '.' | '_' | '@' | '-'))
-        && !text.starts_with(' ')
-        && !text.ends_with(' ')
-        && !text.starts_with('-')
-        && text.parse::<f64>().is_err()
-        && !matches!(
-            text,
-            "true" | "false" | "null" | "yes" | "no" | "on" | "off"
-        );
-    if plain {
-        text.to_owned()
-    } else {
-        format!("'{}'", text.replace('\'', "''"))
+    let shown = |c: char| c.is_ascii_alphanumeric() || matches!(c, ' ' | '.' | '_' | '@' | '-');
+    // Plain when it reads as this very text, and not as a number, a boolean or null.
+    if text.chars().all(shown)
+        && matches!(serde_yaml::from_str(text), Ok(serde_yaml::Value::String(read)) if read == text)
+        && !matches!(text, "yes" | "no" | "on" | "off")
+    {
+        return text.to_owned();
     }
+    let breaks = |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}' | '\u{feff}');
+    if !text.chars().any(breaks) {
+        return format!("'{}'", text.replace('\'', "''"));
+    }
+    // Single quotes fold a line break into a space, and what is not printable has to be escaped.
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' | '\\' => out.extend(['\\', c]),
+            c if breaks(c) => {
+                let _ = write!(out, "\\u{:04x}", u32::from(c));
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 // ---- MessagePack ------------------------------------------------------------------------------
@@ -535,7 +738,7 @@ impl MessagePackRecord {
         let (record, values) = row.__parts();
         let mut associations = Vec::new();
         <T::Loads as WireSet<T::Model>>::write(values, &mut associations)?;
-        record_bytes(class, record, &associations)
+        Ok(record_bytes(class, cells_of(record)?, false, &associations))
     }
 
     /// The record the bytes hold. `T` says which of the associations come with it: `Post` none of them,
@@ -552,6 +755,35 @@ impl MessagePackRecord {
         let (record, associations) = read_record::<T::Model>(bytes)?;
         let values = <T::Loads as WireSet<T::Model>>::read(&associations)?;
         Ok(T::__join(record, values))
+    }
+
+    /// The bytes of a record that is not saved (`Post::new().unsaved(&db)`).
+    ///
+    /// # Errors
+    /// `Error::Configuration` for a column type the format cannot carry.
+    pub fn dump_unsaved<M: Model>(record: &Unsaved<M>) -> Result<Vec<u8>> {
+        let (binds, _) = record.columns();
+        let cells = (M::COLUMNS.iter().zip(binds))
+            .map(|(column, bind)| Ok((column.name, cell_of(bind)?)))
+            .collect::<Result<_>>()?;
+        Ok(record_bytes(M::NAME, cells, true, &[]))
+    }
+
+    /// The new record of [`dump_unsaved`](Self::dump_unsaved): still not saved, and unchanged, as the format holds
+    /// no earlier values.
+    ///
+    /// # Errors
+    /// As [`load`](Self::load), and for the bytes of a stored record.
+    pub fn load_unsaved<M: Model>(bytes: &[u8]) -> Result<Unsaved<M>> {
+        let packed = packed::<M>(bytes)?;
+        if !packed.new_record {
+            return Err(Error::Configuration(
+                "the bytes hold a stored record: read them with `MessagePackRecord::load`"
+                    .to_owned(),
+            ));
+        }
+        let binds = binds_of::<M>(&packed.pairs)?;
+        Ok(Unsaved::of_columns(binds.clone(), binds))
     }
 
     /// The extension types [`dump`](Self::dump) uses for `record`, sorted: Rails' `registered_types`.
@@ -585,16 +817,16 @@ fn not_a_record(model: &'static str, message: &str) -> Error {
     }
 }
 
-fn record_bytes<M: Model>(
+fn record_bytes(
     class: &str,
-    record: &M,
+    cells: Vec<(&'static str, Cell)>,
+    new_record: bool,
     associations: &[(String, Vec<u8>)],
-) -> Result<Vec<u8>> {
+) -> Vec<u8> {
     let mut body = Vec::new();
     array_header(&mut body, if associations.is_empty() { 3 } else { 4 });
     str_bytes(&mut body, class);
-    body.push(0xc2); // new_record: false
-    let cells = cells_of(record)?;
+    body.push(if new_record { 0xc3 } else { 0xc2 });
     map_header(&mut body, cells.len());
     for (name, cell) in cells {
         str_bytes(&mut body, name);
@@ -609,10 +841,28 @@ fn record_bytes<M: Model>(
     }
     let mut out = Vec::new();
     ext(&mut out, EXT_RECORD, &body);
-    Ok(out)
+    out
+}
+
+/// What the bytes of a record hold.
+struct Packed {
+    pairs: Vec<(String, Cell)>,
+    new_record: bool,
+    associations: Associations,
 }
 
 fn read_record<M: Model>(bytes: &[u8]) -> Result<(M, Associations)> {
+    let packed = packed::<M>(bytes)?;
+    if packed.new_record {
+        return Err(Error::Configuration(
+            "the bytes hold a new record: read them with `MessagePackRecord::load_unsaved`"
+                .to_owned(),
+        ));
+    }
+    Ok((record_of(&packed.pairs)?, packed.associations))
+}
+
+fn packed<M: Model>(bytes: &[u8]) -> Result<Packed> {
     let bad = |m: &str| not_a_record(M::NAME, m);
     let mut r = Reader { bytes, at: 0 };
     let (kind, body) = r.ext().ok_or_else(|| bad("not a MessagePack extension"))?;
@@ -628,7 +878,7 @@ fn read_record<M: Model>(bytes: &[u8]) -> Result<(M, Associations)> {
             "MissingClassError: the record class `{class}` no longer exists"
         )));
     }
-    r.skip_one(); // new_record
+    let new_record = r.cell() == Some(Cell::Bool(true));
     let n = r.map_len().ok_or_else(|| bad("no attributes"))?;
     let mut pairs = Vec::with_capacity(n);
     for _ in 0..n {
@@ -644,7 +894,11 @@ fn read_record<M: Model>(bytes: &[u8]) -> Result<(M, Associations)> {
             associations.push((name, value.to_vec()));
         }
     }
-    Ok((record_of(&pairs)?, associations))
+    Ok(Packed {
+        pairs,
+        new_record,
+        associations,
+    })
 }
 
 /// The value of the association `name`.
@@ -717,7 +971,7 @@ where
         let (record, values) = L::unwrap(item);
         let mut nested = Vec::new();
         L::write(values, &mut nested)?;
-        bytes.extend(record_bytes(T::NAME, &record, &nested)?);
+        bytes.extend(record_bytes(T::NAME, cells_of(&record)?, false, &nested));
     }
     to.push((name.to_owned(), bytes));
     Ok(())
@@ -972,10 +1226,6 @@ impl<'a> Reader<'a> {
             _ => return None,
         };
         String::from_utf8(self.take(n)?.to_vec()).ok()
-    }
-
-    const fn skip_one(&mut self) {
-        self.at += 1;
     }
 
     fn cell(&mut self) -> Option<Cell> {

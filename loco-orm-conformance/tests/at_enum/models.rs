@@ -35,7 +35,12 @@ macro_rules! named {
 }
 
 /// `enum :status, [:proposed, :written, :published]`.
-#[db_enum(int, on(EBook::status), on(AliasBook::aliased_status))]
+#[db_enum(
+    int,
+    on(EBook::status),
+    on(AliasBook::aliased_status),
+    on(SubBook1::status)
+)]
 pub enum BStatus {
     Proposed = 0,
     Written = 1,
@@ -130,7 +135,16 @@ pub fn last_read_label(v: Option<LastRead>) -> &'static str {
     v.map_or("forgotten", LastRead::name)
 }
 
-/// `Book` (`book.rb`), every column. `boolean_status` stays a plain boolean.
+/// `enum :boolean_status, { enabled: true, disabled: false }`.
+#[db_enum(bool, on(EBook::boolean_status))]
+pub enum BooleanStatus {
+    #[stored(true)]
+    Enabled,
+    #[stored(false)]
+    Disabled,
+}
+
+/// `Book` (`book.rb`), every column.
 #[model(table_name = "books")]
 pub struct EBook {
     pub id: Id<EBook, i32>,
@@ -163,7 +177,7 @@ pub struct EBook {
     pub external_id: Option<String>,
     pub original_name: Option<String>,
     pub published_on: Option<NaiveDateTime>,
-    pub boolean_status: Option<bool>,
+    pub boolean_status: Option<BooleanStatus>,
     #[column(default)]
     pub tags_count: Option<i32>,
     #[timestamp(none)]
@@ -173,6 +187,16 @@ pub struct EBook {
     pub updated_on: Option<Date>,
 }
 loco_orm_conformance::ser_model!(EBook);
+
+/// Rails generates `Book.forgotten` from `forgotten: nil`. An enum here has no label for NULL, so the
+/// model writes the scope.
+#[scopes]
+impl EBook {
+    #[scope]
+    pub fn forgotten(q: Query<Self>) -> Query<Self> {
+        q.filter(Self::last_read.is_null())
+    }
+}
 
 /// `Author` (`author.rb`): `has_many :unpublished_books, -> { where(status: [:proposed, :written]) }`.
 #[model(table_name = "authors")]
@@ -204,7 +228,7 @@ pub struct Klass1 {
 }
 
 /// `enum :status, [:drafted, :uploaded]`.
-#[db_enum(int)]
+#[db_enum(int, on(SubBook2::status))]
 pub enum Status2 {
     Drafted = 0,
     Uploaded = 1,
@@ -214,6 +238,22 @@ named!(Status2 { Drafted => "drafted", Uploaded => "uploaded" });
 #[model(table_name = "books")]
 pub struct Klass2 {
     pub id: Id<Klass2, i32>,
+    pub status: Option<Status2>,
+}
+
+/// `Class.new(Book)`: the subclass has the enum of `Book`.
+#[model(table_name = "books")]
+pub struct SubBook1 {
+    pub id: Id<SubBook1, i32>,
+    #[column(default)]
+    pub status: Option<BStatus>,
+}
+
+/// `Class.new(Book) { enum :status, [:drafted, :uploaded] }`: its own enum over the same column.
+#[model(table_name = "books")]
+pub struct SubBook2 {
+    pub id: Id<SubBook2, i32>,
+    #[column(default)]
     pub status: Option<Status2>,
 }
 
@@ -280,14 +320,17 @@ pub struct OptBook {
     pub last_read: Option<OptionNames>,
 }
 
-/// `enum :language, [:🇺🇸, :🇪🇸, :🇫🇷]`.
-#[db_enum(int)]
+/// `enum :language, [:🇺🇸, :🇪🇸, :🇫🇷]`. No Rust method can be called `🇺🇸`: the emoji is the label, and the
+/// scopes and predicates take the variant's name.
+#[db_enum(int, on(FlagBook::language))]
 pub enum Flag {
+    #[label("🇺🇸")]
     Us = 0,
+    #[label("🇪🇸")]
     Es = 1,
+    #[label("🇫🇷")]
     Fr = 2,
 }
-named!(Flag { Us => "\u{1F1FA}\u{1F1F8}", Es => "\u{1F1EA}\u{1F1F8}", Fr => "\u{1F1EB}\u{1F1F7}" });
 
 #[model(table_name = "books")]
 pub struct FlagBook {
@@ -304,13 +347,17 @@ pub enum Warranty {
 }
 named!(Warranty { ExtendedSilver => "extendedSilver", ExtendedGold => "extendedGold" });
 
-/// `enum :timezone, [:"Etc/GMT+1", :"Etc/GMT-1"]`.
-#[db_enum(int)]
+/// `enum :timezone, [:"Etc/GMT+1", :"Etc/GMT-1"]`. `+` and `-` are in no Rust name: they are in the label, and
+/// the method names spell them out.
+#[db_enum(int, on(ZComputer::timezone))]
 pub enum Zone {
+    #[label("Etc/GMT+1")]
+    #[method_name("Etc_GMT_plus_1")]
     EtcGmtPlus1 = 0,
+    #[label("Etc/GMT-1")]
+    #[method_name("Etc_GMT_minus_1")]
     EtcGmtMinus1 = 1,
 }
-named!(Zone { EtcGmtPlus1 => "Etc/GMT+1", EtcGmtMinus1 => "Etc/GMT-1" });
 
 #[model(table_name = "computers")]
 pub struct WComputer {
@@ -339,7 +386,7 @@ pub struct ZComputer {
 
 /// `enum :rating, { low: 0.0, medium: 0.5, high: 1.0 }, prefix: true` over the float column
 /// `books.rating` (`enum_test.rb:515`).
-#[db_enum(float)]
+#[db_enum(float, on(RatedBook::rating, prefix = true))]
 pub enum Rating {
     #[stored(0.0)]
     Low,
@@ -367,4 +414,39 @@ pub struct DefaultedBook {
     pub id: Id<DefaultedBook, i32>,
     #[column(initial = published)]
     pub status: Option<BStatus>,
+}
+
+/// `enum :status, { proposed => 0, written => 1 }` whose keys are `Struct.new(:to_s)` objects.
+#[db_enum(int, on(KeyBook::status))]
+pub enum KeyStatus {
+    Proposed = 0,
+    Written = 1,
+}
+
+/// The Struct key the label stands for.
+impl Ser for KeyStatus {
+    fn ser(&self) -> Value {
+        json!({ "__struct": "anonymous#1", "members": { "to_s": self.label() } })
+    }
+}
+
+#[model(table_name = "books")]
+pub struct KeyBook {
+    pub id: Id<KeyBook, i32>,
+    #[column(default)]
+    pub status: Option<KeyStatus>,
+}
+
+/// `attribute :my_genre, :integer; enum :my_genre, [:adventure, :comic]`: no column is called `my_genre`.
+#[db_enum(int)]
+pub enum Genre {
+    Adventure = 0,
+    Comic = 1,
+}
+
+#[model(table_name = "books")]
+pub struct GenreBook {
+    pub id: Id<GenreBook, i32>,
+    #[transient]
+    pub my_genre: Option<Genre>,
 }

@@ -1,20 +1,19 @@
 //! `enum_test.rb` rows that were `na(R17)` and have a typed form (D3018): `validate:` on an enum
-//! and a value named `id` under a prefix. A name outside the declared variants cannot be built
-//! (`from_name` answers `None`), which is where Rails' `validate: { allow_nil: true }` rejects it.
+//! and a value named `id` under a prefix. `assign_validated` keeps a label no variant has for the validation.
 use super::models::*;
 use loco_orm::prelude::*;
 use loco_orm::types::DbIntEnum;
 use loco_orm_conformance::oracle::check_holds;
 use loco_orm_conformance::prelude::*;
 
-/// Rails `validate: true`: the value must be one of the declared ones, nil is not.
+/// Rails `validate: true`: nil is not one of the declared values.
 fn declared(v: &Validator<'_, ValidatedBook>) {
     if v.get(ValidatedBook::status).is_none() {
         v.error(ValidatedBook::status, "is not included in the list");
     }
 }
 
-/// `enum :status, [:proposed, :written], validate: true`: nil (and so an unknown name) is invalid.
+/// `enum :status, [:proposed, :written], validate: true`.
 #[model(table_name = "books", validate = declared)]
 pub struct ValidatedBook {
     pub id: Id<ValidatedBook, i32>,
@@ -50,7 +49,11 @@ pub struct IdBook {
 async fn enum__test_validation_with_validate_true_option() {
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
-    let named = |n: &str| ValidatedBook::new().set(ValidatedBook::status, Status1::from_name(n));
+    let named = |n: &str| {
+        ValidatedBook::new()
+            .assign_validated(ValidatedBook::status, n)
+            .unwrap()
+    };
     check("L323", &named("proposed").validate().is_ok());
     check("L326", &named("written").validate().is_ok());
     check("L329", &ValidatedBook::new().validate().is_err());
@@ -61,12 +64,15 @@ async fn enum__test_validation_with_validate_true_option() {
 async fn enum__test_validation_with_validate_hash_option() {
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
-    let named = |n: &str| NilOkBook::new().set(NilOkBook::status, Status1::from_name(n));
+    let named = |n: &str| {
+        NilOkBook::new()
+            .assign_validated(NilOkBook::status, n)
+            .unwrap()
+    };
     check("L342", &named("proposed").validate().is_ok());
     check("L345", &named("written").validate().is_ok());
     check("L348", &NilOkBook::new().validate().is_ok());
-    // "unknown" is no variant: the cast has nothing to hand the column.
-    check("L351", &Status1::from_name("unknown").is_none());
+    check("L351", &named("unknown").validate().is_err());
 }
 
 #[tokio::test]

@@ -4,15 +4,19 @@
 //! reader of `Topic.new` is `shape.attribute(col)`, the reader of a stored row is `change()
 //! .attribute(col)` or the field. `alias_attribute` is a second const of the column
 //! (`AtTopic::heading`), so a read through an alias is a read through that const; the writer
-//! of a column is its own setter (there is no setter by alias). `serialize :content` is the
-//! JSON text of the text column, written and read by the port.
+//! of a column is its own setter (there is no setter by alias). `serialize :content` is
+//! the `Coded<Yaml<..>>` column of `YamlTopic`.
+use loco_orm::model::{Column, Model};
+use loco_orm::write::tracked::Tracked;
+use loco_orm::{Build, Coded, NewRow};
+use loco_orm_conformance::ar::assoc::xq::YamlTopic;
 use loco_orm_conformance::ar::assoc::DevelopersProject;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{BookIdentifier, Computer};
-use loco_orm_conformance::oracle::{self, check_instants, check_passes, Instants};
+use loco_orm_conformance::oracle::{self, check_instants, check_passes, unchecked, Instants};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::models::{AtCpkOrder, AtTopic, ToBeLoadedFirst, ToBeLoadedSecond};
 
@@ -26,14 +30,16 @@ const FIXTURES: &[&str] = &[
     "book_identifiers",
 ];
 
-/// `topic.content = value; topic.save`: the document as the column's text.
-fn doc<T: serde::Serialize>(value: &T) -> String {
-    serde_json::to_string(value).expect("serialise")
+/// `read_attribute_for_database(name)` of a new record: the value its column is written with.
+fn for_database<C: Column>(record: &Build<C::Model>, _column: C) -> Option<Value> {
+    let columns = <C::Model as Model>::COLUMNS;
+    let at = columns.iter().position(|column| column.name == C::NAME)?;
+    record.attribute_binds().get(at).map(ser::bind)
 }
 
-/// `topic.content` of a stored or unsaved topic: the document the text holds.
-fn read_doc<T: serde::de::DeserializeOwned>(text: Option<String>) -> Option<T> {
-    text.and_then(|t| serde_json::from_str(&t).ok())
+/// `array.push(text)`
+fn push(array: &mut Value, text: &str) {
+    array.as_array_mut().expect("array").push(text.into());
 }
 
 #[tokio::test]
@@ -132,12 +138,12 @@ async fn attribute_methods__test_boolean_attributes() {
         .on(&tx)
         .await
         .unwrap();
-    check("L205", &!first.approved.unwrap_or(false));
+    check("L205", &!first.predicate(AtTopic::approved));
     let second = AtTopic::find(Id::new(fixtures::topics::SECOND))
         .on(&tx)
         .await
         .unwrap();
-    check("L206", &second.approved.unwrap_or(false));
+    check("L206", &second.predicate(AtTopic::approved));
 }
 
 #[tokio::test]
@@ -184,37 +190,23 @@ async fn attribute_methods__test_array_content() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `topic.content = %w( one two three ); topic.save`
-    let content = vec!["one", "two", "three"];
-    let topic = AtTopic::new()
-        .set(AtTopic::content, doc(&content))
+    let topic = YamlTopic::new()
+        .set(YamlTopic::content, Coded(json!(["one", "two", "three"])))
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let found = AtTopic::find(topic.id).on(&tx).await.unwrap();
-    check("L281", &read_doc::<Vec<String>>(found.content));
+    let found = YamlTopic::find(topic.id).on(&tx).await.unwrap();
+    check("L281", &found.content.0);
 }
 
 #[tokio::test]
 async fn attribute_methods__test_read_attribute_for_database() {
     let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `Topic.new(content: ["ok"]).read_attribute_for_database("content")`: the column text the
-    // coder dumps. Typed form: write through the YAML-list coder, read the raw text back.
-    let saved = crate::models::YamlTopic::new()
-        .set(
-            crate::models::YamlTopic::content,
-            loco_orm::coded::Coded(vec!["ok".to_string()]),
-        )
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let raw = AtTopic::find(Id::new(saved.id.into_inner()))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L314", &raw.content);
+    // `Topic.new(content: ["ok"]).read_attribute_for_database("content")`: what the write binds.
+    let topic = YamlTopic::new().set(YamlTopic::content, Coded(json!(["ok"])));
+    check("L314", &for_database(&topic, YamlTopic::content));
+    drop(cx);
 }
 
 #[tokio::test]
@@ -222,7 +214,7 @@ async fn attribute_methods__test_read_attribute_for_database_with_aliased_attrib
     let cx = Cx::new(FIXTURES).await;
     // `Topic.new(title: "Hello").read_attribute_for_database(:heading)`
     let topic = AtTopic::new().set(AtTopic::title, "Hello");
-    check("L319", &topic.attribute(AtTopic::heading));
+    check("L319", &for_database(&topic, AtTopic::heading));
     drop(cx);
 }
 
@@ -231,69 +223,40 @@ async fn attribute_methods__test_hash_content() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `topic.content = { "one" => 1, "two" => 2 }; topic.save`
-    let content = serde_json::json!({ "one": 1, "two": 2 });
-    let topic = AtTopic::new()
-        .set(AtTopic::content, doc(&content))
+    let topic = YamlTopic::new()
+        .set(YamlTopic::content, Coded(json!({ "one": 1, "two": 2 })))
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let found = AtTopic::find(topic.id).on(&tx).await.unwrap();
-    let stored: Option<Value> = read_doc(found.content);
-    check(
-        "L356",
-        &stored
-            .as_ref()
-            .and_then(|v| v.get("two"))
-            .and_then(Value::as_i64),
-    );
+    let id = topic.id;
+    let found = YamlTopic::find(id).on(&tx).await.unwrap();
+    check("L356", &found.content.0["two"]);
 
     // `topic.content_will_change!; topic.content["three"] = 3; topic.save`
-    let mut grown = stored.expect("document");
-    grown["three"] = Value::from(3);
-    topic
-        .clone()
-        .change()
-        .will_change(AtTopic::content)
-        .set(AtTopic::content, doc(&grown))
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    let found = AtTopic::find(topic.id).on(&tx).await.unwrap();
-    let stored: Option<Value> = read_doc(found.content);
-    check(
-        "L362",
-        &stored
-            .as_ref()
-            .and_then(|v| v.get("three"))
-            .and_then(Value::as_i64),
-    );
+    let mut topic = Tracked::new(topic);
+    topic.will_change(YamlTopic::content);
+    topic.content.0["three"] = json!(3);
+    topic.change().update().on(&tx).await.unwrap();
+    let found = YamlTopic::find(id).on(&tx).await.unwrap();
+    check("L362", &found.content.0["three"]);
 }
 
 #[tokio::test]
 async fn attribute_methods__test_update_array_content() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `topic.content = %w( one two three ); topic.content.push "four"`
-    let mut content = vec!["one".to_owned(), "two".to_owned(), "three".to_owned()];
-    content.push("four".to_owned());
-    let draft = AtTopic::new().set(AtTopic::content, doc(&content));
-    check(
-        "L370",
-        &read_doc::<Vec<String>>(draft.attribute(AtTopic::content)),
-    );
-    let topic = draft.create().on(&tx).await.unwrap();
+    // `topic = Topic.new; topic.content = %w( one two three ); topic.content.push "four"`
+    let mut topic = YamlTopic::new().unsaved(&tx).await.unwrap();
+    topic.set(YamlTopic::content, Coded(json!(["one", "two", "three"])));
+    topic.change_in_place(YamlTopic::content, |content| push(&mut content.0, "four"));
+    check("L370", &topic.get(YamlTopic::content).map(|c| c.0));
+    let topic = topic.into_build().create().on(&tx).await.unwrap();
 
     // `topic = Topic.find(topic.id); topic.content << "five"`
-    let found = AtTopic::find(topic.id).on(&tx).await.unwrap();
-    let mut content: Vec<String> = read_doc(found.content.clone()).expect("document");
-    content.push("five".to_owned());
-    let pending = found.change().set(AtTopic::content, doc(&content));
-    check(
-        "L376",
-        &read_doc::<Vec<String>>(pending.attribute(AtTopic::content)),
-    );
+    let mut topic = YamlTopic::find(topic.id).on(&tx).await.unwrap();
+    push(&mut topic.content.0, "five");
+    check("L376", &topic.content.0);
 }
 
 #[tokio::test]
@@ -322,40 +285,31 @@ async fn attribute_methods__test_case_sensitive_attributes_hash() {
 #[tokio::test]
 async fn attribute_methods__test_attributes_without_primary_key() {
     let cx = Cx::new(FIXTURES).await;
-    // `klass.column_names` of the keyless `developers_projects`.
-    let names: Vec<&str> = DevelopersProject::COLUMNS.iter().map(|c| c.name).collect();
+    let tx = cx.tx().await;
+    // `klass.new.attributes.keys` of the keyless `developers_projects`.
+    let model = DevelopersProject::new().unsaved(&tx).await.unwrap();
+    let names: Vec<&str> = (model.attributes().iter()).map(|(name, _)| *name).collect();
     check("L389", &names);
-    // `klass.new.has_attribute?("id")`
-    check(
-        "L390",
-        &DevelopersProject::COLUMNS.iter().any(|c| c.name == "id"),
-    );
-    drop(cx);
+    // `klass.new.has_attribute?("id")`: every record of a model has the same attributes.
+    check("L390", &DevelopersProject::has_attribute("id"));
 }
 
 #[tokio::test]
 async fn attribute_methods__test_hashes_are_not_mangled() {
     let cx = Cx::new(FIXTURES).await;
+    let content = |topic: &Build<YamlTopic>| topic.attribute(YamlTopic::content).map(|c| c.0);
     // `Topic.new("title" => "New Topic", "content" => { "key" => "First value" })`
-    let first = serde_json::json!({ "key": "First value" });
-    let topic = AtTopic::new()
-        .set(AtTopic::title, "New Topic")
-        .set(AtTopic::content, doc(&first));
-    check("L398", &topic.attribute(AtTopic::title));
-    check(
-        "L399",
-        &read_doc::<Value>(topic.attribute(AtTopic::content)),
-    );
+    let topic = YamlTopic::new()
+        .set(YamlTopic::title, "New Topic")
+        .set(YamlTopic::content, Coded(json!({ "key": "First value" })));
+    check("L398", &topic.attribute(YamlTopic::title));
+    check("L399", &content(&topic));
     // `topic.attributes = { "title" => "AnotherTopic", "content" => { "key" => "Second value" } }`
-    let second = serde_json::json!({ "key": "Second value" });
     let topic = topic
-        .set(AtTopic::title, "AnotherTopic")
-        .set(AtTopic::content, doc(&second));
-    check("L402", &topic.attribute(AtTopic::title));
-    check(
-        "L403",
-        &read_doc::<Value>(topic.attribute(AtTopic::content)),
-    );
+        .set(YamlTopic::title, "AnotherTopic")
+        .set(YamlTopic::content, Coded(json!({ "key": "Second value" })));
+    check("L402", &topic.attribute(YamlTopic::title));
+    check("L403", &content(&topic));
     drop(cx);
 }
 
@@ -506,21 +460,25 @@ async fn attribute_methods__test_write_nil_to_time_attribute() {
 #[tokio::test]
 async fn attribute_methods__test_global_methods_are_overwritten() {
     let cx = Cx::new(FIXTURES).await;
-    // `computer.system` of a new `computers` record is its (unset) column, not `Kernel#system`:
-    // the column reads as a value only after it is set.
-    let unset = Computer::new();
-    check("L1097", &unset.attribute(Computer::system).is_some());
-    check("L1099", &unset.attribute(Computer::system));
-    drop(cx);
+    let tx = cx.tx().await;
+    unchecked(
+        "L1097",
+        &["refute"],
+        "Rails asks whether a method `system` stops it from defining the reader; a field needs no such question",
+    );
+    // `computer.system` of a new `computers` record is its (unset) column, not `Kernel#system`.
+    let computer = Computer::new().unsaved(&tx).await.unwrap();
+    check("L1099", &computer.get(Computer::system));
 }
 
 #[tokio::test]
 async fn attribute_methods__test_attribute_names_on_a_new_record() {
     let cx = Cx::new(FIXTURES).await;
-    // `@target.column_names` is the model's columns, in table order.
-    let names: Vec<&str> = AtTopic::COLUMNS.iter().map(|c| c.name).collect();
+    let tx = cx.tx().await;
+    // `@target.new.attribute_names`
+    let model = AtTopic::new().unsaved(&tx).await.unwrap();
+    let names: Vec<&str> = (model.attributes().iter()).map(|(name, _)| *name).collect();
     check("L1343", &names);
-    drop(cx);
 }
 
 #[tokio::test]
@@ -712,7 +670,8 @@ async fn attribute_methods__test_id_value_alias_is_defined_if_id_column_exist() 
 async fn attribute_methods__test_id_value_alias_does_not_accumulate_duplicates_when_table_name_is_reassigned(
 ) {
     let _cx = Cx::new(&[]).await;
-    // `topics`, then `authors`, then `topics` again: each class reads its table's aliases.
+    // Rails gives one class three table names in turn. A model has one table for good, so nothing could add a
+    // second alias: this reads the lists of two models, the first one twice.
     let _ = aliases_of::<AtTopic>("id");
     let _ = aliases_of::<loco_orm_conformance::models::Author>("id");
     check("L70", &aliases_of::<AtTopic>("id"));

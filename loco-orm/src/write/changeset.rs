@@ -8,12 +8,12 @@
 use std::future::Future;
 
 use super::dirty::{self, AttributeChange, ColumnRef, Key, Saved};
-use super::{Changes, ManyRows, OneRow, StampColumns};
+use super::{AssembledInput, CastInput, Changes, ComposedParts, ManyRows, OneRow, StampColumns};
 use crate::col::Settable;
 use crate::error::{Result, ValidationErrors};
 use crate::exec::{Executor, Suits};
 use crate::model::{Column, Keyed, Model, Writable};
-use crate::types::Timestamp;
+use crate::types::{AttributeInput, EnumLabels, Timestamp};
 
 /// A model's changeset type: a [`Changes`] behind a newtype that carries the column setters.
 pub trait ChangeSet: Sized + Send + Sync {
@@ -176,26 +176,26 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
     }
 
     /// Whether it changes the key of a document column (`color_changed?`).
-    fn will_save_change_to_key<T: Default, V: PartialEq>(
+    fn will_save_change_to_key<T: Default, V: PartialEq, A>(
         &self,
-        key: Key<Self::Model, T, V>,
+        key: Key<Self::Model, T, V, A>,
     ) -> bool {
         self.__inner().will_save_change_to_key(key)
     }
 
     /// The key's value before and after (`color_change`).
-    fn attribute_change_key<T: Default, V: PartialEq>(
+    fn attribute_change_key<T: Default, V: PartialEq, A>(
         &self,
-        key: Key<Self::Model, T, V>,
+        key: Key<Self::Model, T, V, A>,
     ) -> Option<(V, V)> {
         self.__inner().attribute_change_key(key)
     }
 
     /// The key's value in the stored document (`color_was`); `None` when the column is
     /// unchanged.
-    fn attribute_was_key<T: Default, V: PartialEq>(
+    fn attribute_was_key<T: Default, V: PartialEq, A>(
         &self,
-        key: Key<Self::Model, T, V>,
+        key: Key<Self::Model, T, V, A>,
     ) -> Option<V> {
         self.__inner().attribute_was_key(key)
     }
@@ -214,6 +214,82 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
     /// The value the column holds once written (the one set, else stored).
     fn attribute<C: Column<Model = Self::Model>>(&self, column: C) -> Option<C::Type> {
         self.__inner().attribute(column)
+    }
+
+    /// Set a column by an untyped value, cast as Rails casts what is assigned: `"12"` in an integer column is
+    /// 12, `"0"` in a boolean one is `false`, an enum takes its label or its stored value.
+    /// [`before_type_cast`](Self::before_type_cast) answers `input` from then on. The error is for a value the
+    /// column's type refuses, such as a label no variant of an enum has.
+    fn assign<C>(self, column: C, input: impl Into<AttributeInput>) -> Result<Self>
+    where
+        C: Column<Model = Self::Model, Type: CastInput> + Settable,
+    {
+        self.__unwrap().assign(column, input).map(Self::__wrap)
+    }
+
+    /// [`assign`](Self::assign) of an enum column that takes any value (Rails `enum .., validate: true`): one that names
+    /// no variant makes the column NULL, and is an `inclusion` error of [`validate`](Self::validate) and of the update.
+    fn assign_validated<C>(self, column: C, input: impl Into<AttributeInput>) -> Result<Self>
+    where
+        C: Column<Model = Self::Model, Type: CastInput + EnumLabels> + Settable,
+    {
+        self.__unwrap()
+            .assign_validated(column, input)
+            .map(Self::__wrap)
+    }
+
+    /// Set a date or time by its parts, as an HTML form sends them (Rails' multiparameter attributes):
+    /// `post.change().assign_parts(Post::written_on, [("written_on(1i)", "2004"), ("written_on(2i)", "6"), ..])?`. The
+    /// pairs of other attributes are left alone; blank parts make NULL, and parts that make no value are
+    /// [`Error::MultiparameterAssignment`](crate::Error::MultiparameterAssignment). A [`Zoned`](crate::zone::Zoned) column
+    /// reads them in the current zone, any other in UTC.
+    fn assign_parts<C, K, V>(
+        self,
+        column: C,
+        pairs: impl IntoIterator<Item = (K, V)>,
+    ) -> Result<Self>
+    where
+        C: Column<Model = Self::Model, Type: AssembledInput> + Settable,
+        K: AsRef<str>,
+        V: AsRef<str>,
+    {
+        self.__unwrap()
+            .assign_parts(column, pairs)
+            .map(Self::__wrap)
+    }
+
+    /// Set the columns of a value object by its parts (Rails `"address(1)" => "The Street"` of a
+    /// `composed_of :address`), see [`ComposedParts`].
+    fn assign_composed_parts<V, K, P>(self, pairs: impl IntoIterator<Item = (K, P)>) -> Result<Self>
+    where
+        V: ComposedParts<Self::Model>,
+        K: AsRef<str>,
+        P: AsRef<str>,
+    {
+        self.__unwrap()
+            .assign_composed_parts::<V, K, P>(pairs)
+            .map(Self::__wrap)
+    }
+
+    /// Rails `<attr>_before_type_cast`: the value [`assign`](Self::assign) was given for the column, else what the
+    /// column holds, as the database stores it.
+    fn before_type_cast<C: Column<Model = Self::Model>>(&self, column: C) -> AttributeInput {
+        self.__inner().before_type_cast(column)
+    }
+
+    /// Rails `<attr>_came_from_user?`: the column was set, and not from parts.
+    fn came_from_user<C: Column<Model = Self::Model>>(&self, column: C) -> bool {
+        self.__inner().came_from_user(column)
+    }
+
+    /// Rails `attribute_present?` of the record with these changes.
+    fn present<C: Column<Model = Self::Model>>(&self, column: C) -> bool {
+        crate::present::Attribute::present(&self.attribute(column))
+    }
+
+    /// Rails `title?` of the record with these changes.
+    fn predicate<C: Column<Model = Self::Model>>(&self, column: C) -> bool {
+        crate::present::Attribute::predicate(&self.attribute(column))
     }
 
     /// Drop the pending change of a column (`restore_attribute!`).

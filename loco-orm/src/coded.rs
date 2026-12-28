@@ -193,6 +193,15 @@ where
 
 wrapper_impls!(Coded, Codec);
 
+impl<C: Codec> Default for Coded<C>
+where
+    C::Value: Default,
+{
+    fn default() -> Self {
+        Self(C::Value::default())
+    }
+}
+
 impl<C: Codec> SqlType for Coded<C> {
     const LOGICAL: LogicalType = LogicalType::Text;
     const INSPECT: Option<crate::types::InspectFn> = Some(crate::types::InspectFn(|bind| {

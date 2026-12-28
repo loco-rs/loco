@@ -7,7 +7,7 @@
 use loco_orm::model::{Column, Model};
 use loco_orm::reflect::Reflect;
 use loco_orm::types::registry::{Options, TypeRegistry};
-use loco_orm::types::{Attr, AttributeType, DateTimeAttr};
+use loco_orm::types::{Attr, AttributeInput, AttributeType, DateTimeAttr};
 use loco_orm::write::NewRow as _;
 use loco_orm_conformance::ar::vi::*;
 use loco_orm_conformance::prelude::*;
@@ -320,14 +320,14 @@ async fn attributes__test_procs_for_default_values_are_evaluated_even_after_colu
 async fn attributes__test_procs_are_memoized_before_type_casting() {
     let _cx = Cx::new(&[]).await;
     let model = ViCounterC::new();
-    check(
-        "L253",
-        &model.attribute(ViCounterC::overloaded_float).map(|a| a.0),
-    );
-    check(
-        "L254",
-        &model.attribute(ViCounterC::overloaded_float).map(|a| a.0),
-    );
+    // `model.counter_before_type_cast`: the default ran once, for this record. A default has the attribute's type
+    // already, so its value before the cast is the value.
+    let counter = || match model.before_type_cast(ViCounterC::overloaded_float) {
+        AttributeInput::Float(n) => Some(n.trunc() as i64),
+        other => panic!("{other:?}"),
+    };
+    check("L253", &counter());
+    check("L254", &counter());
 }
 
 #[tokio::test]
@@ -427,7 +427,9 @@ async fn attributes__test_user_provided_defaults_are_persisted_even_if_unchanged
 #[tokio::test]
 async fn attributes__test_immutable_strings_by_default_retains_limit_information() {
     let cx = Cx::new(&[]).await;
-    // There is no immutable string type to switch to; the plain string column has its limit.
+    // `immutable_strings_by_default` makes an attribute's string one that cannot be changed through another name of
+    // it. Rust's `String` has one owner, so there is no other kind to switch to (D6342): what is left of the test is
+    // that a string column has its limit.
     check(
         "L400",
         &column_limit(&cx, ViOverloaded::inferred_string).await,

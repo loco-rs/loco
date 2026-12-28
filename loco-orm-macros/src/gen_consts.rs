@@ -324,6 +324,7 @@ impl Generator<'_> {
             .iter()
             .map(|f| f.ident.unraw().to_string())
             .collect();
+        let transient_types = self.transients.iter().map(|f| &f.ty);
         let attribute_names = (!transient_names.is_empty()).then(|| {
             quote! {
                 /// The column names, then the attributes no column backs (`#[transient]`): Rails
@@ -338,15 +339,13 @@ impl Generator<'_> {
                 }
 
                 /// Rails `attribute_types`: every attribute (the columns, then the `#[transient]` ones) with its
-                /// logical type; a transient is typed by its own declaration, text here.
+                /// logical type; a transient's is that of its field.
                 #[must_use]
                 #[inline]
                 pub fn attribute_types() -> ::std::vec::Vec<(&'static str, #p::LogicalType)> {
                     let mut types: ::std::vec::Vec<(&'static str, #p::LogicalType)> =
                         <#model as #p::Model>::COLUMNS.iter().map(|c| (c.name, c.logical)).collect();
-                    for name in [#(#transient_names),*] {
-                        types.push((name, #p::LogicalType::Text));
-                    }
+                    types.extend([#((#transient_names, <#transient_types as #p::SqlType>::LOGICAL)),*]);
                     types
                 }
 
