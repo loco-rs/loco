@@ -75,11 +75,13 @@ crate::ser_model!(Parrot);
 #[has_one(account: Account, foreign_key = firm_id, validate)]
 #[has_one(plain_account: Account, foreign_key = firm_id)]
 #[has_one(unvalidated_account: Account, foreign_key = firm_id, validate = false)]
+#[has_one(account_using_primary_key: Account, foreign_key = firm_id, primary_key = firm_id)]
 pub struct Firm {
     pub id: Id<Firm>,
     #[column(name = "type")]
     pub type_: Option<String>,
     pub name: Option<String>,
+    pub firm_id: Option<i64>,
 }
 crate::ser_model!(Firm);
 

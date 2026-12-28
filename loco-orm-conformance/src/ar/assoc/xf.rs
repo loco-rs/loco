@@ -65,12 +65,13 @@ pub struct XfHuman {
 }
 crate::ser_model!(XfHuman);
 
-/// `Interest`, `zine_id` numeric.
+/// `Interest` with `validates_numericality_of :zine_id`.
 #[model(table_name = "interests", params)]
 pub struct XfInterest {
     pub id: Id<XfInterest>,
     pub topic: Option<String>,
     pub human_id: Option<Id<XfHuman>>,
+    #[validate(numericality)]
     pub zine_id: Option<i32>,
 }
 crate::ser_model!(XfInterest);

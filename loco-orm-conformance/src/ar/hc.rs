@@ -11,7 +11,8 @@ use loco_orm::prelude::*;
 // ---- nested attributes on a has_and_belongs_to_many (D223) -------------------------------------
 
 /// `Pirate`: `has_and_belongs_to_many :parrots` with `accepts_nested_attributes_for :parrots,
-/// allow_destroy: true, reject_if: proc(&:empty?)`; `parrots_limited` is the `limit: 2` the
+/// allow_destroy: true, reject_if: proc(&:empty?)`; `parrots_limited`, `parrots_limited_of` and
+/// `parrots_limited_fn` are the `limit: 2`, `limit: :parrots_limit` and `limit: proc { 2 }` the
 /// limit tests re-declare.
 #[allow(
     clippy::too_long_first_doc_paragraph,
@@ -20,6 +21,8 @@ use loco_orm::prelude::*;
 #[model(table_name = "pirates")]
 #[has_and_belongs_to_many(parrots: Parrot, join_table = "parrots_pirates", nested(allow_destroy, reject_empty))]
 #[has_and_belongs_to_many(parrots_limited: Parrot, join_table = "parrots_pirates", nested(limit = 2, allow_destroy, reject_empty))]
+#[has_and_belongs_to_many(parrots_limited_of: Parrot, join_table = "parrots_pirates", nested(limit_of = parrots_limit))]
+#[has_and_belongs_to_many(parrots_limited_fn: Parrot, join_table = "parrots_pirates", nested(limit_fn = two_parrots))]
 pub struct Pirate {
     pub id: Id<Pirate>,
     #[validate(presence)]
@@ -29,7 +32,22 @@ pub struct Pirate {
 }
 crate::ser_model!(Pirate);
 
-#[model(table_name = "parrots", params)]
+/// `limit: :parrots_limit`, a method of the pirate: 2 for a pirate that has a catchphrase.
+const fn parrots_limit(pirate: &Pirate) -> usize {
+    if pirate.catchphrase.is_some() {
+        2
+    } else {
+        0
+    }
+}
+
+/// `limit: proc { 2 }`.
+const fn two_parrots() -> usize {
+    2
+}
+
+/// `Parrot` (`parrot.rb`): the whole row, `before_update :increment_updated_count`.
+#[model(table_name = "parrots", params, callbacks)]
 #[has_and_belongs_to_many(pirates: Pirate, join_table = "parrots_pirates")]
 pub struct Parrot {
     pub id: Id<Parrot>,
@@ -38,8 +56,41 @@ pub struct Parrot {
     #[column(default)]
     pub breed: Option<i32>,
     pub color: Option<String>,
+    pub parrot_sti_class: Option<String>,
+    pub killer_id: Option<i64>,
+    #[column(default)]
+    pub updated_count: Option<i32>,
+    #[column(default)]
+    pub integer: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(created)]
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_on: Option<NaiveDateTime>,
+    /// `attribute :cancel_save_from_callback` (`parrot.rb`): virtual, `nil` until assigned.
+    #[transient]
+    pub cancel_save_from_callback: Option<bool>,
 }
-crate::ser_model!(Parrot);
+
+impl Callbacks for Parrot {
+    fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
+        let count = changes.get(Self::updated_count).unwrap_or_default();
+        changes.set(Self::updated_count, count + 1);
+        Ok(())
+    }
+}
+
+impl crate::ser::Ser for Parrot {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::record(self);
+        v["attributes"]["cancel_save_from_callback"] =
+            serde_json::json!(self.cancel_save_from_callback);
+        v
+    }
+}
 
 // ---- set_ids in the update's transaction (D223) ----------------------------------------------------
 

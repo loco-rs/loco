@@ -101,10 +101,31 @@ pub struct XfFaceRow {
     pub polymorphic_human_type: Option<String>,
 }
 
-/// `SuperHuman` (`humans`): `has_one :polymorphic_face, as: :polymorphic_human`.
-#[model(table_name = "humans")]
-#[has_one(polymorphic_face: XfFace, as = polymorphic_human)]
+/// The class names of the family.
+#[db_enum]
+pub enum XfHumanKind {
+    #[stored("Human")]
+    Human,
+    #[stored("SuperHuman")]
+    Super,
+}
+
+/// `Human`, the base class. Rails' `humans` has no `type` column and `Class.new(Human)` is a
+/// subclass without one; a subtype here is declared by its column, which the test adds.
+#[model(table_name = "humans", sti(column = type_))]
 pub struct XfHuman {
     pub id: Id<XfHuman>,
+    #[column(name = "type")]
+    pub type_: Option<XfHumanKind>,
+    pub name: Option<String>,
+}
+
+/// `SuperHuman < Human`: `has_one :polymorphic_face, as: :polymorphic_human`.
+#[model(table_name = "humans", sti(column = type_, kinds = [XfHumanKind::Super], within = [XfHuman]))]
+#[has_one(polymorphic_face: XfFace, as = polymorphic_human)]
+pub struct XfSuperHuman {
+    pub id: Id<XfSuperHuman>,
+    #[column(name = "type")]
+    pub type_: XfHumanKind,
     pub name: Option<String>,
 }
