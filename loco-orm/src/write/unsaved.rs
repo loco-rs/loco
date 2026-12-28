@@ -179,6 +179,17 @@ impl<M: Model> Unsaved<M> {
             .collect()
     }
 
+    /// Rails `has_attribute?` of the record: a column or a `#[transient]` attribute it holds, or an
+    /// `alias_attribute` name of one.
+    #[must_use]
+    pub fn has_attribute(&self, name: &str) -> bool {
+        let name = (M::ALIASES.iter())
+            .find(|(alias, _)| *alias == name)
+            .map_or(name, |(_, column)| *column);
+        let held = self.attributes().iter().any(|(column, _)| *column == name);
+        held || (self.extra.iter()).any(|(column, _)| column.trim_start_matches('~') == name)
+    }
+
     /// Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists.
     #[must_use]
     pub fn full_inspect(&self) -> String {

@@ -257,7 +257,6 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Self::COLUMNS.iter().filter(content).collect()
     }
 
-    /// `#[model(filter_attributes = [..])]`: the model's own filters, replacing the default.
     /// Rails `has_attribute?`: a column, a `#[transient]` attribute or an `alias_attribute`
     /// name.
     #[must_use]
@@ -2258,11 +2257,9 @@ impl Error {
 /// Implemented by `#[model]`.
 pub trait Ordered: Model {}
 
-/// A model with a single-column primary key.
-// A composite key (`#[model(primary_key = (a, b))]`) or `primary_key = none` model is `Ordered` but not `Keyed`.
-/// A stored record compared the way Rails compares records (`==`, `eql?` and `hash`): by model
+/// A stored record compared the way Rails compares records (`==`, `eql?`, `hash` and `<=>`): by model
 /// and key, whatever its other values. `HashSet<ByKey<Topic>>` holds a row once however often it
-/// was read, and `a == b` holds for two reads of the same row.
+/// was read, `a == b` holds for two reads of the same row, and sorting a list of them orders it by key.
 #[derive(Clone, Debug)]
 pub struct ByKey<M>(pub M);
 
@@ -2273,6 +2270,25 @@ impl<M: Keyed> PartialEq for ByKey<M> {
 }
 
 impl<M: Keyed> Eq for ByKey<M> {}
+
+/// By key, as Rails' `<=>`. Records of two models do not compare: that is a type error here, `nil` in Rails.
+impl<M: Keyed> PartialOrd for ByKey<M>
+where
+    M::Key: Ord,
+{
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl<M: Keyed> Ord for ByKey<M>
+where
+    M::Key: Ord,
+{
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.0.key().cmp(&other.0.key())
+    }
+}
 
 impl<M: Keyed> Hash for ByKey<M> {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
