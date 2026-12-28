@@ -557,6 +557,20 @@ async fn a_held_collection_takes_in_what_it_makes_first() {
         let stored = project.assoc(Project::jobs).collection();
         assert_eq!(stored.size().on(&db).await.unwrap(), before);
 
+        // `many?` and `one?` count the new records too, read or not.
+        let mut few = project
+            .assoc(Project::jobs)
+            .scoped(|q| q.filter(Job::id.eq(made.id)))
+            .collection();
+        assert!(!few.many().on(&db).await.unwrap() && few.exactly_one().on(&db).await.unwrap());
+        few.build(shape("a"));
+        assert!(few.many().on(&db).await.unwrap() && !few.exactly_one().on(&db).await.unwrap());
+        few.build(shape("b"));
+        assert!(few.many().on(&db).await.unwrap() && !few.exactly_one().on(&db).await.unwrap());
+        few.load().on(&db).await.unwrap();
+        assert_eq!(few.size().on(&db).await.unwrap(), 3);
+        assert!(few.many().on(&db).await.unwrap() && !few.exactly_one().on(&db).await.unwrap());
+
         // `last(n)`: from memory, the new records last; unloaded, a query.
         jobs.reload().on(&db).await.unwrap();
         jobs.build(shape("z"));

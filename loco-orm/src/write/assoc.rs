@@ -4965,6 +4965,31 @@ where
         self.__in_empty(db).await
     }
 
+    /// Rails `many?`: more than one member, new records in the target included. Without rows in
+    /// memory or a `counter_cache` (see [`size`](Self::size)) it is one `COUNT` of at most two rows.
+    pub async fn many<E: Executor>(&self, db: &E) -> Result<bool> {
+        if self.rows.is_some() || self.counted().is_some() {
+            return Ok(self.__in_size(db).await? > 1);
+        }
+        match self.built.len() {
+            0 => self.stored().__in_many(db).await,
+            1 => self.stored().__in_exists(db).await,
+            _ => Ok(true),
+        }
+    }
+
+    /// Rails `one?`: exactly one member, counted as [`many`](Self::many) does.
+    pub async fn exactly_one<E: Executor>(&self, db: &E) -> Result<bool> {
+        if self.rows.is_some() || self.counted().is_some() {
+            return Ok(self.__in_size(db).await? == 1);
+        }
+        match self.built.len() {
+            0 => self.stored().__in_exactly_one(db).await,
+            1 => Ok(!self.stored().__in_exists(db).await?),
+            _ => Ok(false),
+        }
+    }
+
     /// The new records in the target, in the order they were built (Rails `target.select(&:new_record?)`).
     pub fn built(&self) -> &[Built<R::Target>] {
         &self.built

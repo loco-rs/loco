@@ -579,7 +579,7 @@ books.delete_all(Dependent::DeleteAll).on(db).await?;
   `append` and `remove` (keep the snapshot in step with a write you just made), `into_vec`.
   `proxy.collection()` is a `Collection` with nothing read, which is what Rails' `loaded?` asks about.
   `build` on a `Collection` holds a new record beside the rows (Rails `post.comments.build`):
-  `size`, `nth`, `take`, `last_n` and `last_entry` count it, and `save_built` inserts it.
+  `size`, `many`, `exactly_one`, `nth`, `take`, `last_n` and `last_entry` count it, and `save_built` inserts it.
   `first_or_initialize(new)` and `first_or_create(new)` answer the first member, or a new one that joins the collection;
   `find_or_initialize_by(condition, new)` and `find_or_create_by(condition, new)` look up a stored member first
   (Rails `books.where(..).first_or_create`).
