@@ -1365,32 +1365,33 @@ impl<'a> Migrator<'a> {
     /// As `check_pending`.
     #[boxed]
     pub async fn check_all_pending(migrators: &[Migrator<'_>]) -> Result<()> {
-        let mut versions = Vec::new();
+        let mut pending = Vec::new();
         for migrator in migrators {
-            versions.extend(migrator.pending().await?);
+            pending.extend(migrator.pending().await?);
         }
-        Self::pending_error(versions)
+        Self::pending_error(pending)
     }
 
-    /// The versions in the code that are not applied.
-    async fn pending(&self) -> Result<Vec<i64>> {
+    /// The migrations in the code that are not applied: version and name.
+    async fn pending(&self) -> Result<Vec<(i64, String)>> {
         let entries = self.entries()?;
         self.with_rows(|rows| {
             dirty_error(rows)?;
             Ok(entries
                 .iter()
-                .map(|e| e.version)
-                .filter(|v| !rows.contains_key(v))
+                .filter(|e| !rows.contains_key(&e.version))
+                .map(|e| (e.version, e.name.clone()))
                 .collect())
         })
         .await
     }
 
-    fn pending_error(versions: Vec<i64>) -> Result<()> {
-        if versions.is_empty() {
+    fn pending_error(pending: Vec<(i64, String)>) -> Result<()> {
+        if pending.is_empty() {
             Ok(())
         } else {
-            Err(Error::PendingMigrations { versions })
+            let (versions, names) = pending.into_iter().unzip();
+            Err(Error::PendingMigrations { versions, names })
         }
     }
 

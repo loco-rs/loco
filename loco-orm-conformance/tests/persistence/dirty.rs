@@ -198,13 +198,13 @@ async fn dirty__test_saved_change_to_attribute_returns_whether_a_change_occurred
     );
     check("L843", &!person.saved_change_to_attribute(Person::gender));
     let from_nil = || person.saved_change_from(Person::first_name, None);
-    let from = |name: &str| person.saved_change_from(Person::first_name, name);
+    let was = |name: &str| person.saved_change_from(Person::first_name, name);
     let to = |name: &str| person.saved_change_into(Person::first_name, name);
     check("L844", &(from_nil() && to("Sean")));
     check("L845", &from_nil());
     check("L846", &to("Sean"));
-    check("L847", &(from("Jim") && to("Sean")));
-    check("L848", &from("Jim"));
+    check("L847", &(was("Jim") && to("Sean")));
+    check("L848", &was("Jim"));
     check("L849", &to("Jim"));
 }
 

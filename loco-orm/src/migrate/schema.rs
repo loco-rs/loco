@@ -1012,7 +1012,8 @@ impl ForeignKeyBuilder {
                 keys => keys.iter().map(|key| format!("{stem}_{key}")).collect(),
             };
         }
-        if def.columns.len() != def.ref_columns.len() {
+        // A key found by its name or its column alone names no referenced table.
+        if !def.ref_table.is_empty() && def.columns.len() != def.ref_columns.len() {
             errors.push(format!(
                 "For composite primary keys, specify :column and :primary_key, where :column must \
                  reference all the :primary_key columns from {:?} (table '{}': ({}) for ({}))",
@@ -1886,19 +1887,18 @@ impl TableBuilder {
     /// [`TableBuilder::column_exists`]. Indexes added or removed above this call count.
     #[must_use]
     pub fn index_exists(&self, columns: impl Columns) -> bool {
-        let wanted = columns.__columns();
-        self.now().indexes.iter().any(|i| i.columns == wanted)
+        self.index_exists_with(columns, |_| true)
     }
 
-    /// `change_table` only: Rails `t.index_exists?(columns, unique: true)`, an index on exactly
-    /// these columns that is unique.
+    /// `change_table` only: Rails `t.index_exists?(columns, unique: true, ..)`, an index on exactly
+    /// these columns that `with` says yes to: `t.index_exists_with("email", |i| i.unique)`.
     #[must_use]
-    pub fn unique_index_exists(&self, columns: impl Columns) -> bool {
-        let wanted = columns.__columns();
-        self.now()
-            .indexes
-            .iter()
-            .any(|i| i.unique && i.columns == wanted)
+    pub fn index_exists_with(
+        &self,
+        columns: impl Columns,
+        with: impl Fn(&super::reflect::DbIndex) -> bool,
+    ) -> bool {
+        self.now().index_on(&columns.__columns(), with)
     }
 
     /// `change_table` only: Rails `t.foreign_key_exists?(to_table)`; see
@@ -3984,19 +3984,19 @@ impl Schema {
     /// [`Schema::column_exists`].
     #[must_use]
     pub fn index_exists(&self, table: &str, columns: impl Columns) -> bool {
-        let wanted = columns.__columns();
-        self.table_state(table)
-            .is_some_and(|state| state.indexes.iter().any(|i| i.columns == wanted))
+        self.index_exists_with(table, columns, |_| true)
     }
 
-    /// Rails `index_exists?(table, columns, unique: true)`; see [`Schema::column_exists`].
+    /// Rails `index_exists?(table, columns, unique: true, ..)`; see [`TableBuilder::index_exists_with`].
     #[must_use]
-    pub fn unique_index_exists(&self, table: &str, columns: impl Columns) -> bool {
-        let wanted = columns.__columns();
-        self.table_state(table).is_some_and(|state| {
-            let mut indexes = state.indexes.iter();
-            indexes.any(|i| i.unique && i.columns == wanted)
-        })
+    pub fn index_exists_with(
+        &self,
+        table: &str,
+        columns: impl Columns,
+        with: impl Fn(&super::reflect::DbIndex) -> bool,
+    ) -> bool {
+        self.table_state(table)
+            .is_some_and(|state| state.index_on(&columns.__columns(), with))
     }
 
     /// The table as the live schema has it, with what this migration recorded so far done to it:

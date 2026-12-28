@@ -1334,6 +1334,8 @@ pub enum Error {
     PendingMigrations {
         /// The versions that are not applied, in the order they would run.
         versions: Vec<i64>,
+        /// The name of each, in the same order.
+        names: Vec<String>,
     },
     /// `SeaORM` migrated this database (Loco 1.x) and the ledger records none of the
     /// migrations it applied, so they would run again. Nothing was changed;
@@ -1981,10 +1983,10 @@ impl fmt::Display for Error {
                 "Invalid timestamp {version} for migration file: {name}. Timestamp must be in \
                  form YYYYMMDDHHMMSS, and less than {limit}."
             ),
-            Self::PendingMigrations { versions } => {
+            Self::PendingMigrations { versions, names } => {
                 f.write_str("migrations are pending; run them before continuing:")?;
-                for version in versions {
-                    write!(f, " {version}")?;
+                for (version, name) in versions.iter().zip(names) {
+                    write!(f, " {version}_{name}")?;
                 }
                 Ok(())
             }

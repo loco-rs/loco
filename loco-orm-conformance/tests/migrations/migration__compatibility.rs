@@ -336,12 +336,15 @@ async fn migration__compatibility__test_disable_extension_on_7_0() {
 #[tokio::test]
 async fn migration__compatibility__test_change_table_allows_if_exists_option_on_7_0() {
     let mut m = setup().await;
-    // `t.remove :foo, if_exists: true`: 7.0 takes the option and ignores it, later versions raise. `remove` has no
-    // such option here, so that it is taken is not checked.
+    // `t.remove :foo, if_exists: true`: the condition of a column is the caller's in a `change_table`
+    // block (D6431). An index takes the option there, and only at this level: later ones refuse it.
     m.apply(|s| {
         s.compat(Compat::V7_0);
         s.change_table("testings", |t| {
-            t.remove("foo");
+            if t.column_exists("foo") {
+                t.remove("foo");
+            }
+            t.remove_index("bar").if_exists();
         });
     })
     .await
@@ -1346,6 +1349,8 @@ async fn migration__compatibility__test_rename_table_on_7_0() {
 #[tokio::test]
 async fn migration__compatibility__test_change_column_null_with_non_boolean_arguments_does_not_raise_in_old_rails_versions(
 ) {
+    // `from: true, to: false` is a hash where a boolean belongs, which old migrations read as `true`.
+    // Here it does not compile at any level, so the port gives what Rails read.
     let mut m = setup().await;
     // `change_column_null :testings, :name, from: true, to: false`: `Migration[7.0]` reads the
     // hash as true. `change_column_null` takes a `bool`, so the port gives the value it reads.
@@ -1442,6 +1447,8 @@ async fn migration__compatibility__test_remove_foreign_key_on_8_0() {
         })
         .await;
     check_err("L706", &r);
+    // `match: /Table 'sub_testings' has no foreign key for testings$/`. Rails removes one of the two
+    // keys and says it of the second call; here the first call says it, with the way out after it.
     let text = r.err().map_or_else(String::new, |e| e.to_string());
     check_held(
         "L706#0",

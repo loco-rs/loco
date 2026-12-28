@@ -666,47 +666,63 @@ async fn delete_me(unique: bool) -> loco_orm_conformance::mig::Mig {
     m
 }
 
-/// What `question` answers inside `change_table :delete_me`.
+/// What `ask` answers inside `change_table("delete_me", ..)`. The body is recorded more than once: the
+/// last answer counts.
 async fn asked(
     m: &mut loco_orm_conformance::mig::Mig,
-    question: impl Fn(&loco_orm::migrate::TableBuilder) -> bool + Send + Sync + 'static,
-) -> bool {
+    ask: fn(&mut TableBuilder) -> bool,
+) -> Option<bool> {
     let answer = std::sync::Arc::new(std::sync::Mutex::new(None));
-    let seen = std::sync::Arc::clone(&answer);
-    // The body is recorded more than once; the last recording knows the live table.
+    let log = answer.clone();
     m.apply(move |s| {
-        s.change_table("delete_me", |t| {
-            *seen.lock().unwrap() = Some(question(t));
-        });
+        s.change_table("delete_me", |t| *log.lock().unwrap() = Some(ask(t)));
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
     let answer = *answer.lock().unwrap();
-    answer.unwrap_or_else(|| panic!("the block did not run"))
+    answer
 }
 
-/// `t.index_exists?(:bar)`: the mock answers `:bar`, the table has the index.
+/// `t.index_exists?(:bar)`. Rails' mock answers `nil` and the test asserts that it was asked (L13);
+/// here the answer is the database's, which has the index.
 #[tokio::test]
 async fn migration__change_table__test_index_exists() {
     let mut m = delete_me(false).await;
     check("L13", &asked(&mut m, |t| t.index_exists("bar")).await);
+    let other = asked(&mut m, |t| t.index_exists("id")).await;
+    check_held("L13#0", &["assert"], other == Some(false));
 }
 
 /// `t.index_exists?(:bar, unique: true)`.
 #[tokio::test]
 async fn migration__change_table__test_index_exists_with_options() {
+    let unique = |t: &mut TableBuilder| t.index_exists_with("bar", |i| i.unique);
     let mut m = delete_me(true).await;
-    let unique = asked(&mut m, |t| t.unique_index_exists("bar")).await;
-    check("L13", &unique);
+    check("L13", &asked(&mut m, unique).await);
+    m.apply(|s| {
+        s.remove_index("delete_me", "bar");
+        s.add_index("delete_me", "bar");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
+    let plain = asked(&mut m, unique).await;
+    check_held("L13#0", &["assert"], plain == Some(false));
 }
 
 /// `t.check_constraint_exists?(name: "price_check")` on a table with no such check.
 #[tokio::test]
 async fn migration__change_table__test_check_constraint_exists() {
+    let ask = |t: &mut TableBuilder| t.check_constraint_exists("price_check");
     let mut m = delete_me(false).await;
-    let exists = asked(&mut m, |t| t.check_constraint_exists("price_check")).await;
     // `assert_not`: Rails' mock answers nil.
-    check("L362", &exists.then_some(true));
+    let exists = asked(&mut m, ask).await;
+    check("L362", &exists.filter(|yes| *yes));
+    // Once the check exists the answer is yes: a "no" to everything would not pass.
+    m.apply(|s| s.add_check_constraint("delete_me", "price_check", "bar > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
+    let now = asked(&mut m, ask).await;
+    check_held("L362#0", &["refute"], now == Some(true));
 }
 
 // ---- `unique_constraint` / `exclusion_constraint` in `change_table` (D229) -------------

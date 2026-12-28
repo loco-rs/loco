@@ -2701,7 +2701,7 @@ pub enum Error {
     Irreversible { version: i64, operation: String, reason: Option<&'static str> },
     MigrationLocked,
     MigrationDirty { version: i64, completed_operations: u32 },
-    PendingMigrations { versions: Vec<i64> },
+    PendingMigrations { versions: Vec<i64>, names: Vec<String> },
     UnknownMigrationVersion { version: i64 },
     // -- of an application's own: `Error::other(e)`
     Other(Arc<dyn std::error::Error + Send + Sync>),
@@ -3087,7 +3087,7 @@ impl<'a> Migrator<'a> {
     pub async fn down(&self, steps: u32) -> Result<Vec<Applied>>;
     pub async fn down_to(&self, version: i64) -> Result<Vec<Applied>>;
     pub async fn run(&self, version: i64, direction: Direction) -> Result<Option<Applied>>;  // one migration (Rails db:migrate:up/down VERSION=x)
-    pub async fn check_pending(&self) -> Result<()>;           // Error::PendingMigrations { versions } (Rails check_pending!)
+    pub async fn check_pending(&self) -> Result<()>;           // Error::PendingMigrations { versions, names } (Rails check_pending!)
     pub async fn check_all_pending(migrators: &[Migrator<'_>]) -> Result<()>;   // the same for several databases, one error
     pub async fn forward(&self, steps: u32) -> Result<Vec<Applied>>;   // the next n pending (Rails db:forward STEP=n)
     pub async fn redo(&self, steps: u32) -> Result<Vec<Applied>>;      // down then up
@@ -3146,7 +3146,7 @@ pub struct Applied { pub version: i64, pub name: String, pub direction: Directio
   whatever else is pending, `Ok(None)` when it is already in that state; a version not
   in the code, `0` included, is `UnknownMigrationVersion` (Rails `Migrator#run`).
 - **Pending check.** `check_pending()` is `Ok(())` when every migration in the code is
-  applied and `Error::PendingMigrations { versions }` (ascending) otherwise; a dirty
+  applied and `Error::PendingMigrations { versions, names }` (ascending) otherwise; a dirty
   row is `MigrationDirty`. An app calls it at boot (Rails `check_all_pending!`, the
   `CheckPending` middleware).
 - **Multiple databases.** A `Migrator` is bound to one `Db` and one `Migrations`

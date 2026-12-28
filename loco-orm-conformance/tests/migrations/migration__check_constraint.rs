@@ -6,6 +6,7 @@
 //! `db.schema()` where the row is about it. `remove_check_constraint` takes the expression as well as the name, so the
 //! removal can be reversed and SQLite can rebuild the table without it.
 use crate::catx;
+use loco_orm::reflect::Reflect;
 use loco_orm_conformance::mig::{self, Mig};
 use loco_orm_conformance::oracle::{check_holds, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
@@ -202,8 +203,6 @@ async fn migration__check_constraint__test_remove_constraint_from_change_table_w
 }
 
 // ---- reflection rows (D120): `db.schema().check_constraints(..)` -----------------------
-
-use loco_orm::reflect::Reflect;
 
 /// `connection.check_constraints(table)`, read through `db.schema()`.
 async fn reflected(m: &Mig, table: &str) -> Vec<loco_orm::reflect::DbCheck> {

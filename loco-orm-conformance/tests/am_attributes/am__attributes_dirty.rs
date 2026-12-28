@@ -87,14 +87,14 @@ async fn am__attributes_dirty__test_checking_if_an_attribute_has_changed_to_a_pa
     let mut model = new_model();
     model.name = text("Ringo");
     let from_nil = || model.attribute_changed_from(DirtyModel::name, None);
-    let from = |name: &str| model.attribute_changed_from(DirtyModel::name, name);
+    let was = |name: &str| model.attribute_changed_from(DirtyModel::name, name);
     let to = |name: &str| model.attribute_changed_into(DirtyModel::name, name);
     check("L45", &(from_nil() && to("Ringo")));
-    check("L46", &(from("Pete") && to("Ringo")));
+    check("L46", &(was("Pete") && to("Ringo")));
     check("L47", &to("Ringo"));
     check("L48", &to("Pete"));
     check("L49", &from_nil());
-    check("L50", &from("Pete"));
+    check("L50", &was("Pete"));
 }
 
 #[tokio::test]

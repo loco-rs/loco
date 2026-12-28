@@ -466,14 +466,14 @@ async fn an_index_or_a_key_is_asked_for_with_options() {
         up(db, 1, library).await.unwrap();
         up(db, 2, |s: &mut Schema| {
             s.change_table("books", |t| {
-                let before = !t.unique_index_exists("title");
+                let before = !t.index_exists_with("title", |i| i.unique);
                 t.remove_index("title");
                 t.index("title").unique();
-                let after = t.unique_index_exists("title");
+                let after = t.index_exists_with("title", |i| i.unique);
                 SEEN.with_borrow_mut(|seen| *seen = vec![("before", before), ("after", after)]);
             });
-            let outside = s.unique_index_exists("books", "title")
-                && !s.unique_index_exists("books", ["title", "author_id"]);
+            let outside = s.index_exists_with("books", "title", |i| i.unique)
+                && !s.index_exists_with("books", ["title", "author_id"], |i| i.unique);
             SEEN.with_borrow_mut(|seen| seen.push(("outside", outside)));
         })
         .await

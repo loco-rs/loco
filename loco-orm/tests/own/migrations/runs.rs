@@ -566,13 +566,13 @@ async fn pending_migrations_of_several_databases_are_one_error() {
     ];
     let pending = Migrator::check_all_pending(&migrators).await;
     assert!(
-        matches!(&pending, Err(Error::PendingMigrations { versions }) if *versions == [1, 3, 2]),
+        matches!(&pending, Err(Error::PendingMigrations { versions, .. }) if *versions == [1, 3, 2]),
         "{pending:?}"
     );
     migrators[0].up().await.unwrap();
     let pending = Migrator::check_all_pending(&migrators).await;
     assert!(
-        matches!(&pending, Err(Error::PendingMigrations { versions }) if *versions == [2]),
+        matches!(&pending, Err(Error::PendingMigrations { versions, .. }) if *versions == [2]),
         "{pending:?}"
     );
     migrators[1].up().await.unwrap();

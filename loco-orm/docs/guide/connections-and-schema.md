@@ -139,11 +139,8 @@ primary_key, auto_increment, comment, .. }` in table order. A default is a
 `nextval(..)`). `tables`, `views`, `view_exists`, `data_source_exists`, `column_exists`,
 `index_exists(table, &[cols])`, `index_named`, `foreign_key_exists`,
 `foreign_key_exists_on(table, column)`, `foreign_key_name_exists`, `check_constraint_name_exists` and
-`unique_constraints` (PostgreSQL) answer the `..exists?` questions. For Rails' options
-(`index_exists?(:books, :title, unique: true)`) the `_with` forms take a closure:
-`index_exists_with("books", &["title"], |i| i.unique)`, where no columns means any index of the table, and
-`foreign_key_exists_with("books", |k| k.to_table == "authors" && k.primary_keys == ["id"])`, and so do
-`column_exists_with("books", "title", |c| c.limit == Some(100))` and `check_constraint_exists_with("books", |c| c.validated)`. SQLite has no catalog for
+`unique_constraints` (PostgreSQL) answer the `..exists?` questions; the `_with` forms
+(`index_exists_with(table, &[cols], |i| i.unique)`) answer those with options ([Reading the schema back](migrations.md#reading-the-schema-back)). SQLite has no catalog for
 unique constraints (they are indexes) and reports a foreign key's name only when the table was
 created with one. `unique_constraints` also reports `nulls_not_distinct` (PostgreSQL 15+) and a
 check's `validated`; a check added with `add_check_constraint_not_valid` is validated later by

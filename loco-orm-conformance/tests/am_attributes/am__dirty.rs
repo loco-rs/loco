@@ -89,14 +89,14 @@ async fn am__dirty__test_checking_if_an_attribute_has_changed_to_a_particular_va
     let mut model = new_model();
     model.name = text("Ringo");
     let from_nil = || model.attribute_changed_from(DirtyModel::name, None);
-    let from = |name: &str| model.attribute_changed_from(DirtyModel::name, name);
+    let was = |name: &str| model.attribute_changed_from(DirtyModel::name, name);
     let to = |name: &str| model.attribute_changed_into(DirtyModel::name, name);
     check("L72", &(from_nil() && to("Ringo")));
-    check("L73", &(from("Pete") && to("Ringo")));
+    check("L73", &(was("Pete") && to("Ringo")));
     check("L74", &to("Ringo"));
     check("L75", &to("Pete"));
     check("L76", &from_nil());
-    check("L77", &from("Pete"));
+    check("L77", &was("Pete"));
 }
 
 #[tokio::test]
@@ -197,14 +197,14 @@ async fn am__dirty__test_checking_if_an_attribute_was_previously_changed_to_a_pa
     model.name = text("Ringo");
     model.changes_applied();
     let from_nil = || model.attribute_previously_changed_from(DirtyModel::name, None);
-    let from = |name: &str| model.attribute_previously_changed_from(DirtyModel::name, name);
+    let was = |name: &str| model.attribute_previously_changed_from(DirtyModel::name, name);
     let to = |name: &str| model.attribute_previously_changed_into(DirtyModel::name, name);
     check("L157", &(from_nil() && to("Ringo")));
-    check("L158", &(from("Pete") && to("Ringo")));
+    check("L158", &(was("Pete") && to("Ringo")));
     check("L159", &to("Ringo"));
     check("L160", &to("Pete"));
     check("L161", &from_nil());
-    check("L162", &from("Pete"));
+    check("L162", &was("Pete"));
 }
 
 #[tokio::test]

@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::catx;
 use loco_orm::migrate::{Migrations, Migrator, OnDelete, Schema, TableNames};
-use loco_orm::reflect::Reflect;
+use loco_orm::reflect::{DbForeignKey, Reflect};
 use loco_orm_conformance::mig::{self, Mig, Step, Sym};
 use loco_orm_conformance::oracle::{self, check_passes, Dialect};
 use loco_orm_conformance::prelude::*;
@@ -36,6 +36,56 @@ async fn setup() -> Mig {
     .unwrap_or_else(|e| panic!("setup: {e}"));
     m
 }
+
+/// `Rocket` and `Astronaut` under the table name affixes of one class, which are part of a model here:
+/// `launch` is what each test starts with, `rocket` its `Rocket.first.name`.
+macro_rules! rockets {
+    ($module:ident, $prefix:tt, $suffix:tt) => {
+        mod $module {
+            use super::*;
+
+            #[model(table_prefix = $prefix, table_suffix = $suffix)]
+            #[has_many(astronauts: Astronaut)]
+            pub struct Rocket {
+                pub id: Id<Rocket>,
+                pub name: Option<String>,
+            }
+
+            #[model(table_prefix = $prefix, table_suffix = $suffix)]
+            #[belongs_to(rocket: Rocket)]
+            pub struct Astronaut {
+                pub id: Id<Astronaut>,
+                pub name: Option<String>,
+                pub rocket_id: Option<Id<Rocket>>,
+            }
+
+            /// `rocket = Rocket.create!(name: "myrocket"); rocket.astronauts << Astronaut.create!`
+            pub async fn launch(db: &loco_orm::Db) -> loco_orm::Result<()> {
+                let rocket = Rocket::new()
+                    .set(Rocket::name, "myrocket")
+                    .create()
+                    .on(db)
+                    .await?;
+                let astronaut = Astronaut::new().create().on(db).await?;
+                rocket
+                    .assoc(Rocket::astronauts)
+                    .push(&astronaut)
+                    .on(db)
+                    .await?;
+                Ok(())
+            }
+
+            /// `Rocket.first.name`.
+            pub async fn rocket(db: &loco_orm::Db) -> loco_orm::Result<Option<String>> {
+                let first = Rocket::query().order(Rocket::id.asc()).first().on(db);
+                Ok(first.await?.and_then(|rocket| rocket.name))
+            }
+        }
+    };
+}
+rockets!(plain, "", "");
+rockets!(with_prefix, "p_", "");
+rockets!(with_suffix, "", "_s");
 
 /// `ForeignKeyChangeColumnTest` and the two subclasses that run its tests again: the class to
 /// read from the trace, and the `table_name_prefix` and `table_name_suffix` it sets.
@@ -85,28 +135,24 @@ async fn changed(m: &mut Mig, class: usize, change: fn(&mut Schema)) -> Changed 
         .up()
         .await
         .unwrap_or_else(|e| panic!("CreateRocketsMigration: {e}"));
-    let rockets = format!("{prefix}rockets{suffix}");
     let astronauts = format!("{prefix}astronauts{suffix}");
-    for sql in [
-        format!("INSERT INTO {rockets} (name) VALUES ('myrocket')"),
-        format!("INSERT INTO {astronauts} (rocket_id) VALUES (1)"),
-    ] {
-        m.execute(&sql)
-            .await
-            .unwrap_or_else(|e| panic!("{sql}: {e}"));
-    }
+    let launched = match class {
+        0 => plain::launch(m.db()).await,
+        1 => with_prefix::launch(m.db()).await,
+        _ => with_suffix::launch(m.db()).await,
+    };
+    launched.unwrap_or_else(|e| panic!("Rocket.create!: {e}"));
     Migrator::new(m.db(), base.add(version + 2, "change", Step::new(change)))
         .up()
         .await
         .unwrap_or_else(|e| panic!("change: {e}"));
     let keys = catx::foreign_keys(m, &astronauts).await;
-    let sql = format!("SELECT name FROM {rockets} ORDER BY id");
-    let rocket = loco_orm::raw::query::<(Option<String>,)>(&sql)
-        .first()
-        .on(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("rocket: {e}"))
-        .and_then(|r| r.0);
+    let rocket = match class {
+        0 => plain::rocket(m.db()).await,
+        1 => with_prefix::rocket(m.db()).await,
+        _ => with_suffix::rocket(m.db()).await,
+    }
+    .unwrap_or_else(|e| panic!("Rocket.first: {e}"));
     Changed { keys, rocket }
 }
 
@@ -159,17 +205,22 @@ async fn fk_test_setup() -> Mig {
 /// the source lines of the size, from-table, to-table, column, primary-key and
 /// name assertions.
 async fn check_fk_test(m: &Mig, lines: [&str; 6]) {
-    let fks = m.db().schema().foreign_keys("fk_test_has_fk").await;
-    let fks = fks.unwrap_or_else(|e| panic!("foreign_keys: {e}"));
+    let fks: Vec<DbForeignKey> = m
+        .db()
+        .schema()
+        .foreign_keys("fk_test_has_fk")
+        .await
+        .unwrap_or_else(|e| panic!("foreign_keys: {e}"));
     check(lines[0], &fks.len());
     let fk = fks.first();
     check(lines[1], &fk.map(|f| f.from_table.clone()));
     check(lines[2], &fk.map(|f| f.to_table.clone()));
-    check(lines[3], &fk.map(|f| f.columns.join(",")));
-    check(lines[4], &fk.map(|f| f.primary_keys.join(",")));
+    check(lines[3], &fk.map(|f| f.column().to_owned()));
+    // One column, as Rails' `primary_key` is a string for such a key.
+    check(lines[4], &fk.map(|f| f.primary_keys.join(", ")));
     // The key's name is not asserted on SQLite, which does not report it.
     if matches!(m.dialect(), Dialect::Postgres) {
-        check(lines[5], &fk.map(|f| f.name.clone()));
+        check(lines[5], &fk.and_then(|f| f.name.clone()));
     }
 }
 
@@ -679,7 +730,6 @@ async fn migration__foreign_key__test_remove_foreign_key_by_column_in_change_tab
     let mut m = Mig::new().await;
     for class in 0..CHANGE_CLASSES.len() {
         let after = changed(&mut m, class, |s| {
-            // `t.remove_foreign_key column: :rocket_id`
             s.change_table("astronauts", |t| {
                 t.remove_foreign_key_on("rocket_id");
             });
@@ -1634,9 +1684,7 @@ async fn migration__foreign_key__test_validate_foreign_key_by_column() {
     }
     validate_by(
         None,
-        |s| {
-            s.validate_foreign_key_on("astronauts", "rocket_id");
-        },
+        |s| s.validate_foreign_key_on("astronauts", "rocket_id"),
         ["L515", "L518"],
     )
     .await;
@@ -1650,9 +1698,7 @@ async fn migration__foreign_key__test_validate_foreign_key_by_symbol_column() {
     // `column: :rocket_id` and `column: "rocket_id"` are one name in Rust.
     validate_by(
         None,
-        |s| {
-            s.validate_foreign_key_on("astronauts", "rocket_id");
-        },
+        |s| s.validate_foreign_key_on("astronauts", "rocket_id"),
         ["L523", "L526"],
     )
     .await;
@@ -1795,7 +1841,8 @@ async fn migration__foreign_key__test_remove_foreign_key_with_prefix() {
     let names = TableNames::new("p_", "");
     let (mut m, keys) = keys_under(&names, None, "p_classes").await;
     check("L814", &keys.len());
-    // `@connection.remove_foreign_key :p_classes`: the key of the one table it has.
+    // `@connection.remove_foreign_key :p_classes` takes whichever key is first. A removal here says
+    // which one it means (D6430), so the port names the table; the prefix is what is tested.
     let remove = Migrations::new()
         .table_names(&names)
         .add(1, "create_schools_and_classes", schools_and_classes())
@@ -1828,6 +1875,7 @@ async fn migration__foreign_key__test_remove_foreign_key_with_suffix() {
     let names = TableNames::new("", "_s");
     let (mut m, keys) = keys_under(&names, None, "classes_s").await;
     check("L830", &keys.len());
+    // The table is named, as in the test above.
     let remove = Migrations::new()
         .table_names(&names)
         .add(1, "create_schools_and_classes", schools_and_classes())

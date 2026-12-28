@@ -516,7 +516,7 @@ fn adapter_name(config: &DbConfig) -> &str {
 }
 
 /// The tasks loco-orm has built in: SQLite and PostgreSQL, over the functions on
-/// [`DatabaseTasks`] and in [`structure`](crate::structure).
+/// [`DatabaseTasks`] and [`structure`](crate::structure).
 #[derive(Debug)]
 struct BuiltinTask;
 
@@ -720,7 +720,9 @@ impl DatabaseTasks {
             .await
     }
 
-    /// Rails `DatabaseTasks.structure_load(config, filename, extra_flags)`.
+    /// Rails `DatabaseTasks.structure_load(config, filename, extra_flags)`: the built-in
+    /// tasks run [`structure::load_with`](crate::structure::load_with), with `extra_flags` as one
+    /// more argument of `psql`.
     #[boxed]
     pub async fn structure_load(
         &self,

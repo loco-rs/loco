@@ -240,13 +240,7 @@ impl Entry {
                 table,
                 TableState {
                     columns: columns.into_iter().map(|c| c.name).collect(),
-                    indexes: indexes
-                        .into_iter()
-                        .map(|i| probe::IndexState {
-                            columns: i.columns,
-                            unique: i.unique,
-                        })
-                        .collect(),
+                    indexes,
                     foreign_keys: foreign_keys
                         .iter()
                         .map(|k| live::foreign_key(&k.from_table, k))

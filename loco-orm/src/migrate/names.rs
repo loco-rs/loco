@@ -58,7 +58,7 @@ impl TableNames {
     fn foreign_key(&self, mut fk: ForeignKeyDef) -> ForeignKeyDef {
         let derived = fk.name == fk_name(&fk.table, &fk.columns);
         fk.table = self.table(&fk.table);
-        // A key removed by its name or its columns names no table.
+        // A key found by its name or its column alone names no referenced table.
         if !fk.ref_table.is_empty() {
             fk.ref_table = self.table(&fk.ref_table);
         }
