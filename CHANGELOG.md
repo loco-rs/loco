@@ -230,6 +230,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `loco_rs::orm::attributes`: attribute sets with types given at run time, like `ActiveModel::Attributes`. `loco_rs::orm::model_callbacks`: callbacks on a type that is no model.
 - On a record: `slice`, `values_at`, `to_key`, `to_partial_path`, `serializable_hash`, `as_json` and `from_json`; on a model `model_name()`, with `#[model(model_name = "Blog::Post")]` to change it.
 - PostgreSQL behind PgBouncer: transaction mode works with `max_prepared_statements` above 0. Loco refuses to connect through a pooler that would mix up the statements of its clients. One in session mode needs `session_pooler: true`, in `database` and in `queue`. See [Behind PgBouncer](https://loco.rs/docs/how-to/deploy#behind-pgbouncer).
+- Without prepared statements (`Db::unprepared_statement`, or `prepared_statements(false)` on the connection) a value is written into the SQL quoted, and only where a bind stands: a `?` or `$1` in a comment, a dollar quote or an `E'..'` string stays as it is.
 - `server.max_connections`, off by default, and in development a warning when a request blocks a server thread for more than 250 ms.
 - `#[derive(FilteredDebug)]`: `Debug` that hides the fields `logger.filter_parameters` names.
 - `queue.process` settings for worker heartbeats and recovery, `Transaction::scope`, `Savepoint::scope` and `Db::pinned_protected`.
