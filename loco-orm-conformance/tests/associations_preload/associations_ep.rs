@@ -5,8 +5,7 @@ use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::k1::Author as K1Author;
 use loco_orm_conformance::ar::assoc::t4::{Category, Essay};
 use loco_orm_conformance::ar::ep::{
-    take_instance_count, EpAuthor, EpClub, EpComment, EpCountedDeveloper, EpCountedJoin,
-    EpMembership, EpPost, EpPostesque, PostsExtension,
+    EpAuthor, EpClub, EpComment, EpMembership, EpPost, EpPostesque, PostsExtension,
 };
 use loco_orm_conformance::ar::na::Author as NaAuthor;
 use loco_orm_conformance::prelude::*;
@@ -97,9 +96,9 @@ async fn associations__eager__test_including_duplicate_objects_from_has_many() {
     // `includes: { posts: :comments }` where `posts.id`: the join keeps the one post, whose
     // comments are the new one, for each of the two categories.
     let categories = HbCategory::query()
-        .eager_load(HbCategory::posts.eager_load(HbPost::comments))
-        .filter(HbPost::id.eq(car_post.id))
-        .order(HbCategory::id)
+        .includes(HbCategory::posts.includes(HbPost::comments))
+        .filter(loco_orm::raw::condition("posts.id = ?").bind(car_post.id.into_inner()))
+        .references(HbCategory::posts)
         .all()
         .on(&tx)
         .await
@@ -119,7 +118,7 @@ async fn associations__eager__test_order_on_join_table_with_include_and_limit() 
     let tx = cx.tx().await;
     // `includes: "projects", order: "developers_projects.joined_on DESC", limit: 5`
     let developers = Developer::query()
-        .eager_load(Developer::projects)
+        .includes(Developer::projects)
         .order(loco_orm::sql::raw_expr::<String>(
             "developers_projects.joined_on DESC",
         ))
@@ -437,10 +436,11 @@ async fn associations__eager__test_dont_create_temporary_active_record_instances
     // limit: 5).to_a.count`, against `Developer.instance_count`, which `after_find` counts.
     INSTANCES.with(|n| n.set(0));
     let developers = CountedDeveloper::query()
-        .eager_load(CountedDeveloper::projects)
+        .includes(CountedDeveloper::projects)
         .filter(loco_orm::raw::condition(
             "developers_projects.access_level = 1",
         ))
+        .references(CountedDeveloper::projects)
         .limit(5)
         .all()
         .on(&tx)
@@ -451,23 +451,35 @@ async fn associations__eager__test_dont_create_temporary_active_record_instances
     check("L1176", &(count == developers).then_some(count));
 }
 
+/// `Owner` with `belongs_to :last_pet, class_name: "Pet"`, whose key is a selected column.
+#[model(table_name = "owners")]
+#[belongs_to(last_pet: loco_orm_conformance::ar::ht::HtPet, foreign_key = last_pet_id)]
+pub struct OwnerWithLastPet {
+    #[primary_key]
+    pub owner_id: Id<OwnerWithLastPet>,
+    pub last_pet_id: Option<Id<loco_orm_conformance::ar::ht::HtPet>>,
+}
+
 #[tokio::test]
 async fn associations__eager__test_including_association_based_on_sql_condition_and_no_database_column(
 ) {
-    use loco_orm_conformance::ar::ht::HtOwner;
     let cx = Cx::new(&["owners", "pets"]).await;
     let tx = cx.tx().await;
-    // `including_last_pet`: a subselect picks the first pet by `name desc` for each owner, and
-    // `includes(:last_pet)` loads it. Here the preload itself takes one pet per owner in that order.
-    let owner = HtOwner::query()
-        .includes(HtOwner::pets.limit_per_parent(1))
+    // `Owner.including_last_pet`: `select("owners.*, (select ..) as last_pet_id").includes(:last_pet)`. The
+    // query reads its rows from that select, so `last_pet_id`, which no table has, is a column of the
+    // rows and the key the include loads by.
+    let owner = OwnerWithLastPet::query()
+        .from_raw(
+            "(SELECT owners.*, (SELECT p.pet_id FROM pets p WHERE p.owner_id = owners.owner_id \
+             ORDER BY p.name DESC LIMIT 1) AS last_pet_id FROM owners) owners",
+        )
+        .includes(OwnerWithLastPet::last_pet)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let pets = owner.pets();
-    check("L1502", &(pets.len() == 1).then(|| pets[0].clone()));
+    check("L1502", &owner.last_pet());
 }
 
 #[tokio::test]
@@ -488,7 +500,7 @@ async fn associations__eager__test_association_loading_notification() {
         .lock()
         .unwrap()
         .iter()
-        .filter(|(model, _)| model == "EpCountedDeveloper")
+        .filter(|(model, _)| model == "CountedDeveloper")
         .map(|(_, rows)| *rows)
         .collect();
     check_held("L1148#0", &["refute_empty"], !events.is_empty());
@@ -524,9 +536,12 @@ async fn associations__eager__test_associations_with_extensions_are_not_instance
 /// `Developer.all.merge!(includes: "projects", where: { "developers_projects.access_level" => 1 },
 /// limit: 5).to_a.count`: the condition on the join table makes it one joined read.
 async fn eager_developers(db: &impl loco_orm::Executor) -> usize {
-    EpCountedDeveloper::query()
-        .eager_load(EpCountedDeveloper::developers_projects.eager_load(EpCountedJoin::project))
-        .filter(EpCountedJoin::access_level.eq(1))
+    CountedDeveloper::query()
+        .includes(CountedDeveloper::projects)
+        .filter(loco_orm::raw::condition(
+            "developers_projects.access_level = 1",
+        ))
+        .references(CountedDeveloper::projects)
         .limit(5)
         .all()
         .on(db)
