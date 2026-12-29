@@ -127,9 +127,9 @@ area = "validations"
 ruby = "test_aliased_attribute"
 class = "NumericalityValidationTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3032"
-tags = ["was:na(R11)", "spec:type-guaranteed:numericality-text"]
+status = "port"
+decision = "D6480"
+tags = ["was:na(R11)", "t04:was:compile-fail"]
 
 [[test]]
 id = "validations__numericality_validation__test_allow_nil_works_for_casted_value"

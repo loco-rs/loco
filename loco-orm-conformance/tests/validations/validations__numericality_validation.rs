@@ -75,3 +75,32 @@ mod casted {
         check("L173", &subject.validate().is_ok());
     }
 }
+
+/// `alias_attribute :new_bank_balance, :bank_balance; validates_numericality_of(:new_bank_balance)`. (Rails'
+/// test gives a bound under a name that is no option, so only "is a number" is asked.)
+#[model(
+    table_name = "numeric_data",
+    alias_attribute(new_bank_balance = "bank_balance")
+)]
+pub struct AliasedBalance {
+    pub id: Id<AliasedBalance>,
+    #[validate(numericality)]
+    pub bank_balance: Option<Decimal>,
+}
+
+#[tokio::test]
+async fn validations__numericality_validation__test_aliased_attribute() {
+    use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+    // A decimal column takes a text through `DecimalInput`, which casts "abcd" to 0 before the rule looks at it.
+    if known_gap(OracleDialect::Sqlite, "decimal-text-not-a-number")
+        || known_gap(OracleDialect::Postgres, "decimal-text-not-a-number")
+    {
+        return;
+    }
+    let _cx = Cx::new(FIXTURES).await;
+    let subject = AliasedBalance::new().set(
+        AliasedBalance::new_bank_balance,
+        loco_orm::validate::DecimalInput::from("abcd"),
+    );
+    check_held("L165", &["refute_predicate"], subject.validate().is_err());
+}

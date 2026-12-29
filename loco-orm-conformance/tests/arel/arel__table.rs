@@ -6,6 +6,7 @@ use loco_orm_conformance::oracle::check_node_sql;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::SqlText;
 
+use super::arel__select_manager::check_join;
 use super::xc_nodes2::written;
 
 #[tokio::test]
@@ -235,4 +236,56 @@ async fn arel__table__test_alias_should_create_a_node_that_proxies_to_a_table() 
     // `node[:id].relation` is the aliased table.
     let q = User::query().from_alias::<Users2>();
     check_node_sql("L110", &from_of(&cx, &q));
+}
+
+#[tokio::test]
+async fn arel__table__test_should_create_join_nodes() {
+    let cx = Cx::arel().await;
+    // `@relation.create_join "foo", "bar"`
+    let q = User::query().join_as::<Users2, _, _>(loco_orm::raw::condition("bar").into());
+    check_join(
+        &cx,
+        &compiled(&cx, &q),
+        "INNER JOIN",
+        ["L13", "L14", "L15"],
+    );
+}
+
+#[tokio::test]
+async fn arel__table__test_should_create_join_nodes_with_a_klass() {
+    let cx = Cx::arel().await;
+    // `@relation.create_join "foo", "bar", Arel::Nodes::FullOuterJoin`
+    let q = User::query().full_join_as::<Users2, _, _>(loco_orm::raw::condition("bar").into());
+    check_join(
+        &cx,
+        &compiled(&cx, &q),
+        "FULL OUTER JOIN",
+        ["L20", "L21", "L22"],
+    );
+}
+
+#[tokio::test]
+async fn arel__table__test_should_create_join_nodes_with_a_klass_2() {
+    let cx = Cx::arel().await;
+    // `@relation.create_join "foo", "bar", Arel::Nodes::OuterJoin`
+    let q = User::query().left_join_as::<Users2, _, _>(loco_orm::raw::condition("bar").into());
+    check_join(
+        &cx,
+        &compiled(&cx, &q),
+        "LEFT OUTER JOIN",
+        ["L27", "L28", "L29"],
+    );
+}
+
+#[tokio::test]
+async fn arel__table__test_should_create_join_nodes_with_a_klass_3() {
+    let cx = Cx::arel().await;
+    // `@relation.create_join "foo", "bar", Arel::Nodes::RightOuterJoin`
+    let q = User::query().right_join_as::<Users2, _, _>(loco_orm::raw::condition("bar").into());
+    check_join(
+        &cx,
+        &compiled(&cx, &q),
+        "RIGHT OUTER JOIN",
+        ["L34", "L35", "L36"],
+    );
 }

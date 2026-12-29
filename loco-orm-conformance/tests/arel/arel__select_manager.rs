@@ -1089,7 +1089,7 @@ fn alone(cx: &Cx, text: &'static str) -> String {
 
 /// `create_join "foo", "bar"[, class]`: `sql` must have exactly one join, `kind`, whose left side is
 /// the joined table and whose right side is the condition as it was given.
-fn check_join(cx: &Cx, sql: &loco_orm_conformance::sql::Sql, kind: &str, keys: [&str; 3]) {
+pub(super) fn check_join(cx: &Cx, sql: &loco_orm_conformance::sql::Sql, kind: &str, keys: [&str; 3]) {
     let (_, join) = sql.statements[0]
         .split_once(" FROM \"users\" ")
         .expect("a join");

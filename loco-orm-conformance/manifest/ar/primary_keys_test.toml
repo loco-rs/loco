@@ -278,8 +278,9 @@ area = "persistence"
 ruby = "test_quoted_primary_key_after_set_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "compile-fail"
-tags = ["was:na(R10)", "t1e:was:port"]
+status = "port"
+decision = "D6480"
+tags = ["was:na(R10)", "t1e:was:port", "t04:was:compile-fail"]
 
 [[test]]
 id = "primary_keys__test_auto_detect_primary_key_from_schema"
@@ -329,8 +330,9 @@ area = "persistence"
 ruby = "test_reconfiguring_primary_key_resets_composite_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "compile-fail"
-tags = ["was:na(R10)", "t1e:was:port", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(runtime-primary-key-reconfig)"]
+status = "port"
+decision = "D6480"
+tags = ["was:na(R10)", "t1e:was:port", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(runtime-primary-key-reconfig)", "t04:was:compile-fail"]
 
 [[test]]
 id = "primary_keys__test_primary_key_values_present"

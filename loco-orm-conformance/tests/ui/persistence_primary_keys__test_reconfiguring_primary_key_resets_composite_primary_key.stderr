@@ -1,7 +1,0 @@
-error[E0070]: invalid left-hand side of assignment
-  --> tests/ui/persistence_primary_keys__test_reconfiguring_primary_key_resets_composite_primary_key.rs:13:34
-   |
-13 |     <Book as Keyed>::KEY_COLUMNS = &["id"];
-   |     ---------------------------- ^
-   |     |
-   |     cannot assign to this expression

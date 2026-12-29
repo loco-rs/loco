@@ -12,3 +12,4 @@
 | D6268 | repair_ports | `where.not` is checked twice, by its text and by its other spelling | [D6268](../decisions/D6268.md) |
 | D6269 | repair_ports | a value that Rails puts on the record is read beside it | [D6269](../decisions/D6269.md) |
 | D6270 | repair_ports | records in place of keys, and conditions with no counterpart | [D6270](../decisions/D6270.md) |
+| D6480 | repair_ports | tests that did not compile in one spelling and do in another | [D6480](../decisions/D6480.md) |
