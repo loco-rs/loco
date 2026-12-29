@@ -215,7 +215,7 @@ fn covers(general: &[Segment], specific: &[Segment]) -> bool {
     general.len() == specific.len()
 }
 
-/// The parameters of the route's path that its handler does not read, when that is sure and looks
+/// The last parameter of the route's path when its handler surely does not read it, which looks
 /// like a slip. One at the end of a scope (`/{locale}/about`) may be there for a layer, a glob is
 /// often a page for all that is left, and `{_id}` says that it is meant.
 pub(super) fn unread(route: &Route) -> Option<String> {
@@ -338,7 +338,7 @@ pub fn check(routes: &[Route]) -> RouteCheck {
                 .errors
                 .push(format!("{}: {problem}", describe(route)));
         }
-        report.warnings.extend(unread(route));
+        report.errors.extend(unread(route));
         for constraint in route.constraints() {
             if let Constraint::Param { name, regex } = constraint {
                 if let Err(err) = anchored(regex) {
@@ -881,7 +881,7 @@ mod tests {
                     info.param()
                 )
             }
-            pub async fn by_slug() -> &'static str {
+            pub async fn by_slug(_: RouteInfo) -> &'static str {
                 "by_slug"
             }
             pub async fn new() -> &'static str {
@@ -1049,12 +1049,14 @@ mod tests {
         let mut routes = RouteSet::new();
         routes.get("/posts", posts::index).name("posts");
         routes.get("/posts", posts::create).name("posts");
-        routes.get("/a/{x}", posts::index);
-        routes.get("/a/{y}", posts::index);
+        routes.get("/a/{x}", posts::by_slug);
+        routes.get("/a/{y}", posts::by_slug);
         routes.get("/old/:id", posts::index);
         routes.redirect("/r", "/posts/{id}", 301);
         routes.redirect("/s", "/", 200);
-        routes.get("/c/{id}", posts::index).constraint("id", "(");
+        routes
+            .get("/c/{id}", posts::by_slug)
+            .constraint("id", "(");
         routes.on(Verbs::NONE, "/none", posts::index);
         let check = routes.check();
         let errors = check.errors().join("\n");
@@ -1270,7 +1272,10 @@ mod tests {
             .get("/m/{locale}/{page}", info)
             .name("page")
             .layer(header("x-page", "yes"));
-        routes.put("/m/{locale}/{page}", |body: String| async move { body });
+        routes.put(
+            "/m/{locale}/{page}",
+            |_: Path<(String, String)>, body: String| async move { body },
+        );
         routes.get("/app/x", posts::new);
         routes.mount(
             "/app",
@@ -1312,7 +1317,7 @@ mod tests {
     }
 
     #[test]
-    fn a_parameter_the_handler_does_not_read_is_a_warning() {
+    fn a_last_parameter_the_handler_does_not_read_is_an_error() {
         async fn none() {}
         async fn reads(Path(_): Path<String>) {}
 
@@ -1323,12 +1328,12 @@ mod tests {
         routes.get("/d/{*rest}", none);
         routes.get("/{locale}/about", none);
         let check = routes.check();
-        assert!(check.is_ok(), "{check}");
-        let warnings = check.warnings();
-        assert_eq!(warnings.len(), 1, "{check}");
-        assert!(warnings[0].contains("does not read `{id}`"), "{check}");
-        assert!(warnings[0].contains("compile.rs:"), "{check}");
-        assert_eq!(routes.unread_parameters(), warnings);
+        assert!(check.warnings().is_empty(), "{check}");
+        let errors = check.errors();
+        assert_eq!(errors.len(), 1, "{check}");
+        assert!(errors[0].contains("does not read `{id}`"), "{check}");
+        assert!(errors[0].contains("compile.rs:"), "{check}");
+        assert_eq!(routes.unread_parameters(), errors);
     }
 
     #[test]
@@ -1382,8 +1387,7 @@ mod tests {
 
         let mut fits = RouteSet::new();
         fits.get("/a", none);
-        // A parameter nobody reads is fine, as in Rails.
-        fits.get("/b/{id}", none);
+        fits.get("/b/{_id}", none);
         fits.get("/c/{id}", one);
         fits.get("/d/{*rest}", text);
         fits.get("/e/{id}", uuid);
@@ -1566,7 +1570,7 @@ mod tests {
             ("/escaped/{v}", r"\\d"),
             ("/letters/{v}", r"\p{L}+"),
         ] {
-            routes.get(path, posts::index).constraint("v", regex);
+            routes.get(path, posts::by_slug).constraint("v", regex);
         }
         let app = serve(routes).await;
         // `%D9%A3` is the Arabic digit three, `%C3%A9` is `é`, `%C2%A0` a

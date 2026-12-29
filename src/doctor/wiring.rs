@@ -672,11 +672,11 @@ fn draws_check(root: &Path) -> Option<Check> {
     })
 }
 
-/// The parameters of routes that their handlers do not read, as a warning: Rails allows it.
+/// The parameters of routes that their handlers do not read, as an error: the boot refuses them.
 fn unread_check(unread: &[String]) -> Option<Check> {
     (!unread.is_empty()).then(|| {
         make_check(
-            CheckStatus::NotConfigure,
+            CheckStatus::NotOk,
             format!("Wiring: {} route parameter(s) nobody reads", unread.len()),
             Some(unread.join("\n   ")),
         )
@@ -705,7 +705,7 @@ mod tests {
     const JOB: &str = "impl Job for DigestJob {}";
 
     #[test]
-    fn a_route_parameter_nobody_reads_is_a_warning() {
+    fn a_route_parameter_nobody_reads_is_an_error() {
         struct Unread;
         impl crate::app::Hooks for Unread {
             fn app_name() -> &'static str {
@@ -726,7 +726,7 @@ mod tests {
             .filter(|check| check.to_string().contains("does not read `{id}`"))
             .collect();
         assert_eq!(found.len(), 1, "{checks:#?}");
-        assert!(found[0].valid(), "it fails nothing");
+        assert!(!found[0].valid(), "the boot refuses it too");
     }
 
     #[test]

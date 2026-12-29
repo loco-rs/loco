@@ -309,15 +309,14 @@ Route problems are found at boot, all of them in one error, each with its
 `file:line`: the same verb and path drawn twice, two patterns that match the
 same requests, a name taken twice, an axum 0.7 segment (`/:id`, `/*rest`), a
 constraint on a parameter the path lacks, a handler whose `Path<i64>`,
-`Path<(i64, String)>` or `Record<Post>` the path cannot fill. This happens before
+`Path<(i64, String)>` or `Record<Post>` the path cannot fill, a last `{param}`
+its handler does not read (name it `{_param}` if that is meant). This happens before
 `auto_migrate` touches the database. The fields of a `Path<Struct>` cannot be
 checked: with a wrong one every request answers 400. Nor can the values of
 `path(posts::show, ..)`: a wrong number of them is a 500 at the request that
 builds the link, so cover each `path(..)` with a request test.
 
-Logged as warnings: a route that is never reached, a route whose last `{param}`
-its handler does not read (name it `{_param}` if that is meant), and two routes
-that Rails would try in the other order. `cargo loco routes` and `cargo loco
+Logged as warnings: a route that is never reached, and two routes that Rails would try in the other order. `cargo loco routes` and `cargo loco
 doctor` print the same report without booting.
 
 How a request finds its route:

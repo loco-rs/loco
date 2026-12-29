@@ -15,7 +15,7 @@ use super::{
     route::{Constraint, LayerFn, Route},
     verbs::Verbs,
 };
-use crate::{app::AppContext, Error, Result};
+use crate::{app::AppContext, environment::Environment, Error, Result};
 
 /// One open `scope` or `namespace`: what it adds to the routes drawn inside.
 #[derive(Clone)]
@@ -523,9 +523,9 @@ impl RouteSet {
     /// Runs every check the boot runs: errors (a verb and path drawn twice,
     /// paths axum refuses, duplicate names, a redirect target with params
     /// the source lacks, a constraint on a param the path lacks, a handler
-    /// whose `Path` or `Record` the path cannot fill) and warnings (a route
-    /// that is never reached, two that Rails would try in the other order, a
-    /// parameter the handler does not read), each with the routes' `file:line`. A
+    /// whose `Path` or `Record` the path cannot fill, a last parameter the
+    /// handler does not read) and warnings (a route that is never reached,
+    /// two that Rails would try in the other order), each with the routes' `file:line`. A
     /// `Path<Struct>` is not checked: its fields are not known here.
     #[must_use]
     pub fn check(&self) -> RouteCheck {
@@ -548,14 +548,17 @@ impl RouteSet {
     /// The set boot serves: the set-wide scope applied, with the framework's
     /// own routes ([`monitoring`](crate::controller::monitoring)) before the
     /// app's, except at the paths the app draws itself. The app's scope does
-    /// not cover them, so a login layer on every route leaves them open.
+    /// not cover them, so a login layer on every route leaves them open. The
+    /// jobs dashboard exists in development only.
     #[must_use]
-    pub(crate) fn with_framework_routes(mut self) -> Self {
+    pub(crate) fn with_framework_routes(mut self, environment: &Environment) -> Self {
         let linked = std::mem::take(&mut self.linked);
         let app = self.into_routes();
         let mut framework = Self::new();
         crate::controller::monitoring::draw(&mut framework);
-        crate::controller::jobs_dashboard::draw(&mut framework);
+        if *environment == Environment::Development {
+            crate::controller::jobs_dashboard::draw(&mut framework);
+        }
         let mut routes = framework.into_routes();
         routes.retain(|route| !app.iter().any(|drawn| drawn.path() == route.path()));
         routes.extend(app);

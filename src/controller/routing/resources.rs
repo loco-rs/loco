@@ -735,16 +735,12 @@ mod tests {
 
     macro_rules! controller {
         ($($action:ident),*) => {
-            $(#[allow(dead_code)] pub async fn $action() -> &'static str { stringify!($action) })*
+            $(#[allow(dead_code)] pub async fn $action(_: crate::controller::RouteInfo) -> &'static str { stringify!($action) })*
         };
     }
     mod controllers {
         pub mod posts {
-            controller!(index, create, new, edit, update, destroy, publish, search);
-
-            pub async fn show(_: crate::controller::RouteInfo) -> &'static str {
-                "show"
-            }
+            controller!(index, create, new, edit, show, update, destroy, publish, search);
         }
         pub mod comments {
             controller!(index, create, new, edit, show, update, destroy, like);

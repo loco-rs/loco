@@ -32,12 +32,13 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
   | `loco_shrine` | use [attachments](https://loco.rs/docs/how-to/attach-files) |
   | `loco-extras` | remove it; it was made for Loco 0.4 |
   | `opensearch-client`, `rustbasic-passport` | turn off their Loco feature and use them without it |
-  | `activeadmin`, `loco-admin`, `muy-loco-admin`, `vein-admin`, `reefadmin` | no replacement; they are also built on SeaORM entities |
+  | `activeadmin`, `activeadmin-loco`, `loco-admin`, `muy-loco-admin`, `vein-admin`, `reefadmin` | no replacement; they are also built on SeaORM entities |
   | `loco-openapi`, `rhai-loco`, `dynamic-config-loco`, `memdet-loco`, `fhir-loco`, `openehr-loco` | no replacement |
   | `loco_ransack`, `rust_llm_loco` | no replacement; they need SeaORM entities |
 
 - The minimum Rust version is 1.95.
-- Primary and foreign keys are typed: `Id<Post>`, not `i32` or `i64`. Write `Path<Id<Post>>` in a handler, `Id::new(1)` to make one, and `id.into_inner()` for the number. JSON is unchanged.
+- `format::json`, `format::respond_with` and `RenderBuilder::json` take a `JsonBody`, which every `Serialize` type is. No call changes; generic code of your own that passes a `T: Serialize` on compiles as before.
+- Primary and foreign keys are typed: `Id<Post>`, not `i32` or `i64`. Write `Record<Post>` in a handler, as the generators do, or `Path<Id<Post>>` for the key alone (`Path<i64>` still works, with `Id::new(id)`), `Id::new(1)` to make one, and `id.into_inner()` for the number. JSON is unchanged.
 - Rules that `validator` checked in `Validatable` for a model move to `#[validate(..)]` on the `#[model]` fields, with Rails' names: `length(min = 2)` is `length(minimum = 2)`, `max` is `maximum`, `equal` is `is`, `custom(function = "f")` is `custom = f`, `regex` is `format`, and `code` is gone. The default messages and codes are Rails' too. `length`, `range`, `numericality`, `comparison`, `inclusion` and `format` refuse a `NULL`, where `validator` skipped a `None`: add `allow_nil` on a column that may be empty. A params struct that derives `validator::Validate` keeps `validator`'s names.
 - A failed validation answers `422 {"error", "description", "errors": {field: [messages]}}`. In 1.x it was `400 {"errors": {field: [{code, message}]}}`. Adapt the clients, or set `errors: { validation_response: bad_request }` to keep the old answer.
 - A body that cannot be read answers with an error that fits the status: `payload_too_large` for `413`, `unsupported_media_type` for `415` and `unprocessable_entity` for `422`, each with a `description`. All three were `{"error":"Bad Request"}`, which only `400` still is. A query, path or form that an axum extractor refuses answers in this JSON shape too, on every route drawn in `src/routes.rs`; it was plain text that could repeat what was sent. `Valid<Query<T>>` does the same, with the new `Error::AxumQueryRejection`.
@@ -159,7 +160,8 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `contains`, `starts_with` and `ends_with` tell upper from lower case on SQLite too, so a search there may find fewer rows; `ilike("%a%")` ignores case. `%` in the value is no wildcard.
 - A `serde_json::Value` keeps the order of its keys, where 1.x sorted them: responses made with `json!` and snapshots change.
 - A write with a value the database cannot give back unchanged is refused with `orm::Error::UnstorableValue`, a `400` in a response.
-- PostgreSQL behind PgBouncer in session mode needs `session_pooler: true`, in `database` and in `queue`; without it Loco does not connect.
+- **PostgreSQL behind PgBouncer** in transaction mode needs `max_prepared_statements` above 0 in PgBouncer's own config, or 2.0 does not connect. One in session mode needs `session_pooler: true`, in `database` and in `queue`. See [Behind PgBouncer](https://loco.rs/docs/how-to/deploy#behind-pgbouncer).
+- `/posts/` answers as `/posts`. Remove an axum route `/posts/` of your own that is merged beside a drawn `/posts`: axum refuses the two together, and the app does not start.
 - A mistake in the routes, such as a constraint on a parameter the path lacks, stops the boot.
 - The request line in production has the count and time of the SQL statements, not their text; `RUST_LOG=info,loco_rs::sql=debug` logs them.
 - The log event `controller_error` is gone where the log has a request line. An alert on it must look at `status` in the lines whose `event` is `request`.
@@ -230,7 +232,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - More of Rails' validation on models: `confirmation`, `with = MyValidator`, `inclusion` in a text or an open range, `format(without = ..)`, `when` and `unless` with lists and closures, and contexts of your own with `#[model(contexts = [..])]`, `on` and `except_on`. `strict = MyError` on a rule returns your own error, `numericality` works on text columns, `uniqueness(within = Base)` looks among the rows of the base model of a shared table, and `validate::Context::None` checks a record without the rules of `create` and `update`.
 - `loco_rs::orm::attributes`: attribute sets with types given at run time, like `ActiveModel::Attributes`. `loco_rs::orm::model_callbacks`: callbacks on a type that is no model.
 - On a record: `slice`, `values_at`, `to_key`, `to_partial_path`, `serializable_hash`, `as_json` and `from_json`; on a model `model_name()`, with `#[model(model_name = "Blog::Post")]` to change it.
-- PostgreSQL behind PgBouncer: transaction mode works with `max_prepared_statements` above 0. Loco refuses to connect through a pooler that would mix up the statements of its clients. One in session mode needs `session_pooler: true`, in `database` and in `queue`. See [Behind PgBouncer](https://loco.rs/docs/how-to/deploy#behind-pgbouncer).
+- PostgreSQL behind PgBouncer works in transaction mode. Loco refuses to connect through a pooler that would mix up the statements of its clients; the settings are under Breaking.
 - Without prepared statements (`Db::unprepared_statement`, or `prepared_statements(false)` on the connection) a value is written into the SQL quoted, and only where a bind stands: a `?` or `$1` in a comment, a dollar quote or an `E'..'` string stays as it is.
 - `server.max_connections`, off by default, and in development a warning when a request blocks a server thread for more than 250 ms.
 - `#[derive(FilteredDebug)]`: `Debug` that hides the fields `logger.filter_parameters` names.
@@ -280,7 +282,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - Routes are drawn in `src/routes.rs`, like Rails' `config/routes.rb`: `Hooks::routes(routes: &mut RouteSet)` with `get`/`post`/.., `resources!` and `resource!`, `namespace`, `scope`, `member`, `collection`, `nest`, constraints, defaults, redirects, mounts and per-scope layers. Every mistake in them (a verb and path drawn twice, a name taken twice, an axum 0.7 `/:id` segment, a constraint on a parameter the path lacks, a `Path` or `Record` argument the path cannot fill) is one boot error with file and line. `cargo loco routes` prints Rails' table (Prefix, Verb, URI Pattern, Controller#Action) with `-c`, `-g`, `--expanded` and `--format json`; `cargo loco doctor` runs the check. New dependency: `matchit` (pinned to the version axum uses).
   - `/posts/` answers as `/posts`, as in Rails, and shares its rate limit.
   - `Record<T>` with an integer key reads `/posts/1-first-post` as post 1, as Rails does, so `to_param` links work. A key that is not UTF-8 answers `400` instead of `500`.
-  - A request that the most specific path has no route for (another verb, or a constraint that refuses it) goes to the next route that matches, as in Rails: with `POST /v/search` and `GET /v/{id}`, `GET /v/search` shows `search`. `cargo loco routes` and the boot warn about two routes that Rails would try in the other order, and about a last `{param}` the handler does not read. The routes are checked before `auto_migrate` runs.
+  - A request that the most specific path has no route for (another verb, or a constraint that refuses it) goes to the next route that matches, as in Rails: with `POST /v/search` and `GET /v/{id}`, `GET /v/search` shows `search`. `cargo loco routes` and the boot warn about two routes that Rails would try in the other order. A last `{param}` that the handler does not read stops the boot (name it `{_param}` if that is meant); Rails allows it. The routes are checked before `auto_migrate` runs.
   - `.subdomain("admin")` on a route, a scope or a resource is Rails' `constraints subdomain: "admin"`. `loco_rs::controller::routing::subdomain(parts, tld_length)` is `request.subdomain`.
   - `\d`, `\w` and `\s` in a route constraint match ASCII only, as in Ruby.
 - URLs are built from the handler, like Rails' route helpers: `path(posts::show, id)` in a handler, `ctx.path(..)` / `ctx.url_for(..)` anywhere, `ctx.routes.path_named("post", id)` by route name, and `{{ path(to='posts::show', id=post.id) }}` in Tera. A renamed handler is a compile error instead of a dead link. `ctx.routes` is filled in every process: server, workers, tasks, seeds, the scheduler and the playground. `path()` refuses `.` and `..` values.
@@ -290,7 +292,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - Fixtures: a reference to an unknown label is an error that names the row, the key and the label, and an unknown column is an error too. A PostgreSQL array column takes a list. `Fixtures::names` and `name` name the sets by their files. For a model declared `strict_loading_by_default`, `app.fixture` gives the type `<Model as loco_rs::orm::Model>::OfFixture`, which is not strict.
 - The message of `generate controller` lists the routes it drew and says where to change them.
 - `generate controller admin/posts` writes a controller in a namespace, and `generate task posts publish` the task `posts:publish`. `generate mailer` writes a test for each mail. `generate model` with `references{polymorphic}` prints the line to fill in before the app compiles.
-- `cargo loco dbconsole` opens `psql` or `sqlite3` on the app's database, read-only in production unless `--write` is given, and `cargo loco test` runs `cargo test`.
+- `cargo loco dbconsole` opens `psql` or `sqlite3` on the app's database (in production without `--write`, `sqlite3` is read-only and `psql` does not start), and `cargo loco test` runs `cargo test`.
 - `loco new blog` takes the name as an argument, next to `--name`.
 - The config of a new app reads `RAILS_LOG_LEVEL` and `RAILS_MAX_THREADS` when `LOG_LEVEL` and `DB_MAX_CONNECTIONS` are not set. `start` and `doctor` name a variable of Rails, such as `SECRET_KEY_BASE`, that is set and not read, with the setting Loco has for it.
 - `generate` stops before it writes a file when the result could not work: routes that `src/routes.rs` already draws, a mailer or a join table the app has, a model whose migration lacks its columns, a name a type or a method already has.
@@ -1040,6 +1042,8 @@ an empty string. Add `| default(value="")` to those references.
   a line — with the auth argument gone, three handler signatures fit on one —
   and a generated app runs `cargo fmt --check` in its own CI, so non-canonical
   output would have failed a user's build on code they did not write.
+  A file that was not as rustfmt leaves it before gets the new lines and keeps
+  its own order.
 - **`cargo loco jobs retry`** moves failed jobs back to `queued` — with
   `--id <ID>` for one, or bare for all of them. No queue driver has automatic
   retry or backoff, so a failed job used to be terminal: `requeue`, the verb

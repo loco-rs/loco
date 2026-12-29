@@ -1151,7 +1151,7 @@ pub async fn create_context_on(
     // Every process has the route table, not just the server: a task, a seed,
     // the scheduler or the playground sends the same mail with the same
     // `ctx.url_for(..)` links.
-    let routes = route_table(hooks, &config);
+    let routes = route_table(hooks, &config, environment);
     let ctx = AppContext::from(crate::app::Components {
         environment: environment.clone(),
         #[cfg(loco_db)]
@@ -1293,7 +1293,7 @@ async fn run_app_in(
     }
     // A context made with the builder has no route table yet.
     if app_context.routes.is_empty() {
-        app_context.routes = route_table(hooks, &app_context.config);
+        app_context.routes = route_table(hooks, &app_context.config, &app_context.environment);
     }
     app_context
         .db_scope(|| hooks.before_run(&app_context))
@@ -1403,7 +1403,7 @@ async fn setup_routes_scoped(
     let app = hooks.before_routes(app_context).await?;
     let mounted = mount_routes(
         hooks,
-        drawn_routes_of(hooks),
+        drawn_routes_in(hooks, &app_context.environment),
         app_context.clone(),
         app,
         false,
@@ -1454,24 +1454,34 @@ pub async fn register_workers(hooks: AnyApp, app_context: &AppContext) -> Result
     Ok(())
 }
 
-/// The routes boot serves: what [`Hooks::routes`] draws, and the framework's
-/// own monitoring routes.
+/// The routes boot serves in development: what [`Hooks::routes`] draws, and the
+/// framework's own, the monitoring routes and the jobs dashboard. Elsewhere it
+/// serves them without the dashboard.
 #[must_use]
 pub fn drawn_routes<H: Hooks>() -> RouteSet {
     drawn_routes_of(hooks_of::<H>())
 }
 
 pub(crate) fn drawn_routes_of(hooks: AnyApp) -> RouteSet {
+    drawn_routes_in(hooks, &Environment::Development)
+}
+
+/// The routes boot serves in `environment`.
+pub(crate) fn drawn_routes_in(hooks: AnyApp, environment: &Environment) -> RouteSet {
     let mut routes = RouteSet::new();
     hooks.routes(&mut routes);
-    routes.with_framework_routes()
+    routes.with_framework_routes(environment)
 }
 
 /// The table of [`drawn_routes`], building URLs on the configured host. It is
 /// drawn when it is first read: at start in a server or worker ([`run_app`]
 /// looks whether it is empty), in a command only if it builds a URL.
-fn route_table(hooks: AnyApp, config: &Config) -> RouteTable {
-    RouteTable::lazy(move || drawn_routes_of(hooks), config.server.full_url())
+fn route_table(hooks: AnyApp, config: &Config, environment: &Environment) -> RouteTable {
+    let environment = environment.clone();
+    RouteTable::lazy(
+        move || drawn_routes_in(hooks, &environment),
+        config.server.full_url(),
+    )
 }
 
 /// Serves `routes` alone the way boot serves an app's.
@@ -1784,11 +1794,11 @@ mod tests {
     fn framework_routes_come_first_and_the_app_can_replace_them() {
         struct Drawn;
         impl Drawn {
-            fn set(draw: impl FnOnce(&mut RouteSet)) -> Vec<String> {
+            fn set(draw: impl FnOnce(&mut RouteSet), environment: &Environment) -> Vec<String> {
                 let mut routes = RouteSet::new();
                 draw(&mut routes);
                 routes
-                    .with_framework_routes()
+                    .with_framework_routes(environment)
                     .entries()
                     .iter()
                     .map(|route| {
@@ -1806,7 +1816,7 @@ mod tests {
         let paths = Drawn::set(|routes| {
             routes.layer(tower::layer::util::Identity::new());
             routes.get("/mine", verify);
-        });
+        }, &Environment::Development);
         // Loco's own: three health checks, `/up` and the two dashboard pages.
         assert_eq!(paths.len(), 7, "{paths:?}");
         assert!(
@@ -1820,10 +1830,17 @@ mod tests {
 
         let paths = Drawn::set(|routes| {
             routes.get("/_health", verify);
-        });
+        }, &Environment::Development);
         let health: Vec<_> = paths.iter().filter(|p| p.starts_with("/_health")).collect();
         assert_eq!(health.len(), 1, "{paths:?}");
         assert!(!health[0].contains("loco_health"), "{paths:?}");
+
+        // The dashboard exists in development only, unless the app draws it.
+        let paths = Drawn::set(|_| {}, &Environment::Production);
+        assert_eq!(paths.len(), 4, "{paths:?}");
+        assert!(!paths.iter().any(|p| p.contains("jobs")), "{paths:?}");
+        let paths = Drawn::set(|routes| _ = routes.get("/_loco/jobs", verify), &Environment::Production);
+        assert_eq!(paths.len(), 5, "{paths:?}");
     }
 
     #[tokio::test]

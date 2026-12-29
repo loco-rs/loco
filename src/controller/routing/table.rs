@@ -760,7 +760,7 @@ mod tests {
             api.get("/posts/{id}", posts::show);
             api.resolve::<Post, _>(posts::show);
         });
-        let table = RouteTable::from_routes(&routes.with_framework_routes());
+        let table = RouteTable::from_routes(&routes.with_framework_routes(&crate::environment::Environment::Development));
         assert_eq!(table.path_for(&Post(5)).unwrap(), "/api/posts/5");
     }
 

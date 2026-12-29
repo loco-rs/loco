@@ -2375,6 +2375,7 @@ async fn without_connecting(
         } => {
             let (routes, check) = show_list_endpoints(
                 hooks,
+                environment,
                 &crate::controller::routing::RouteFilter { controller, grep },
                 expanded,
                 format,

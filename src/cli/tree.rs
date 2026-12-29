@@ -8,11 +8,12 @@ use colored::Colorize;
 
 use crate::{
     app::object::AnyApp,
-    boot::drawn_routes_of,
+    boot::drawn_routes_in,
     controller::{
         routing::{RouteFilter, RouteReport},
         RouteCheck, RouteTable,
     },
+    environment::Environment,
 };
 
 /// How `cargo loco routes` prints.
@@ -26,11 +27,12 @@ pub enum RoutesFormat {
 
 pub fn show_list_endpoints(
     hooks: AnyApp,
+    environment: &Environment,
     filter: &RouteFilter,
     expanded: bool,
     format: RoutesFormat,
 ) -> (serde_json::Value, RouteCheck) {
-    let routes = drawn_routes_of(hooks);
+    let routes = drawn_routes_in(hooks, environment);
     let report = RouteReport::of(&RouteTable::from_routes(&routes)).filtered(filter);
     match (format, expanded) {
         (RoutesFormat::Json, _) => say!("{}", report.json()),

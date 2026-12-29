@@ -280,7 +280,7 @@ The app does not start when a constraint names a parameter the path does not hav
 
 The routes are checked before `auto_migrate` changes the database.
 
-A route whose last segment is a parameter that its handler does not read, `routes.get("/notes/{id}", index)` say, works as in Rails, but the boot logs a warning, and so do `cargo loco routes` and `cargo loco doctor --wiring`. Name the parameter `{_id}` if that is meant.
+A route whose last segment is a parameter that its handler does not read, `routes.get("/notes/{id}", index)` say, also stops the boot. Rails allows it. Name the parameter `{_id}` if that is meant, for example when a middleware reads it.
 
 ### How a request finds its route
 

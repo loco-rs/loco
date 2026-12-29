@@ -266,7 +266,7 @@ mod tests {
             });
         });
         let app = boot::build_router::<AppHook>(
-            routes.with_framework_routes(),
+            routes.with_framework_routes(&ctx.environment),
             ctx.clone(),
             axum::Router::new(),
         )
