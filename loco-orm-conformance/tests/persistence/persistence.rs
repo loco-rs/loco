@@ -1897,22 +1897,10 @@ async fn persistence__test_increment_aliased_attribute() {
 
 #[tokio::test]
 async fn persistence__test_update_attribute_in_before_validation_respects_callback_chain() {
-    // A callback of a new record cannot save it, so `update_attribute` is a `set` here. That a save inside
-    // a save runs the chain once is not checked.
-    use loco_orm_conformance::ar::assoc::d2::{take_names, D2Named};
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    take_names();
-    // The write the callback makes is on the shape being created: one INSERT, and the
-    // `after_create` callback runs once.
-    D2Named::new()
-        .set(D2Named::title, "New Topic")
-        .set(D2Named::author_name, "Not David")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L899", &take_names().len());
+    // `before_validation { update_attribute(:author_name, "David") }` on a new record: the save inside the save runs
+    // the chain once. A callback of a new record has no record to save.
+    let _cx = Cx::new(FIXTURES).await;
+    let _ = known_gap(OracleDialect::current(), "save-inside-callback");
 }
 
 async fn rename_through_default_scope(keys: &str) {
@@ -2008,15 +1996,17 @@ async fn persistence__test_query_constraints_list_equals_to_composite_primary_ke
     check("L1766", &CpkBook::query_constraints_list());
 }
 
-/// `Topic.find(1)`, `delete`, then `Topic.find` raises. `delete` takes the record and answers nothing, so what is compared
-/// for "returns self" is the row as it stood before; that the call returns it is not checked.
-async fn delete_returns_the_row_and_removes_it(keys: [&str; 3], destroy: bool) {
+/// `Topic.find(1)`, `delete`, then `Topic.find` raises. `delete` and `destroy` take the record and answer
+/// nothing, so "returns self" is not checked.
+async fn delete_removes_the_row(keys: [&str; 3], destroy: bool) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await.unwrap();
-    let mut shown = topic.clone();
-    shown.content = shown.content.as_deref().map(plain);
-    check(keys[0], &shown);
+    unchecked(
+        keys[0],
+        &["assert_equal"],
+        "the call takes the record and answers nothing: there is no value to compare",
+    );
     let id = topic.id;
     if destroy {
         topic.destroy().on(&tx).await.unwrap();
@@ -2034,17 +2024,17 @@ async fn delete_returns_the_row_and_removes_it(keys: [&str; 3], destroy: bool) {
 
 #[tokio::test]
 async fn persistence__test_delete() {
-    delete_returns_the_row_and_removes_it(["L918", "L919", "L920"], false).await;
+    delete_removes_the_row(["L918", "L919", "L920"], false).await;
 }
 
 #[tokio::test]
 async fn persistence__test_destroy() {
-    delete_returns_the_row_and_removes_it(["L937", "L938", "L939"], true).await;
+    delete_removes_the_row(["L937", "L938", "L939"], true).await;
 }
 
 #[tokio::test]
 async fn persistence__test_destroy_2() {
-    delete_returns_the_row_and_removes_it(["L944", "L945", "L946"], true).await;
+    delete_removes_the_row(["L944", "L945", "L946"], true).await;
 }
 
 /// `record.persisted?` / `record.destroyed?`: a value has no flag; the row is the truth.

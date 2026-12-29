@@ -329,7 +329,7 @@ async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_ta
 async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_loaded_and_callback_loads_target(
 ) {
     // The assignment is made to a graph, which does not read the collection loaded here: that the callback
-    // finds it loaded is not checked.
+    // finds it loaded is the known gap.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
@@ -337,4 +337,5 @@ async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_ta
     let mut target = pirate.assoc(AuPirate::birds_with_add_load).collection();
     target.load().on(&tx).await.unwrap();
     assignment_affects_records_load(&pirate, &birds);
+    let _ = known_gap(OracleDialect::current(), "nested-attributes-loaded-target");
 }

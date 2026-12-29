@@ -6,7 +6,7 @@ use loco_orm::reflect::Reflect;
 use loco_orm::types::AttributeInput;
 use loco_orm::NewRow;
 use loco_orm_conformance::ar::ds::DsPost;
-use loco_orm_conformance::oracle::{check_held, rails_skipped};
+use loco_orm_conformance::oracle::{check_held, inheritance_gap, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::{Category, CpkBook};
 use loco_orm_conformance::schema::p::Project;
@@ -66,7 +66,7 @@ async fn base__test_sequence_name_with_abstract_class() {
     }
     let cx = Cx::new(&[]).await;
     // A sequence name is read from the schema and kept nowhere: `reset_sequence_name` is to read it again. A model has no
-    // abstract parent here, so that one changes nothing is not checked.
+    // abstract parent here, so that one changes nothing is the known gap.
     let reflect = cx.db().schema();
     let first = reflect.sequence_name::<Project>().await.unwrap();
     let again = reflect.sequence_name::<Project>().await.unwrap();
@@ -77,6 +77,7 @@ async fn base__test_sequence_name_with_abstract_class() {
         Some(format!("{again:?} != {first:?}"))
     };
     check("L1372", &same);
+    let _ = inheritance_gap();
 }
 
 /// `Topic` with the `updated_at` Rails stamps.

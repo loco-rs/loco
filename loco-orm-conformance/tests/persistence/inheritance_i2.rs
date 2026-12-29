@@ -11,7 +11,7 @@ use loco_orm_conformance::ar::assoc::t2::{
     AnyCompany, Cabbage, Client, Company, Firm, GreenCabbage, KingCole, NamespacedCompany,
     SpecialClient, Vegetable, VerySpecialClient, WhichCompany,
 };
-use loco_orm_conformance::oracle::{check_match, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::{check_match, inheritance_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
@@ -96,8 +96,9 @@ async fn inheritance__test_eager_load_belongs_to_primary_key_quoting() {
 async fn inheritance__test_inherits_custom_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
-    // `Subscriber.primary_key == SpecialSubscriber.primary_key`: both are keyed on `nick`.
-    check("L487", &<SpecialSubscriber as Keyed>::KEY_COLUMN);
+    // `Subscriber.primary_key == SpecialSubscriber.primary_key`: a model declares its own key, so there is none to
+    // inherit and reading back the `nick` it declares would show nothing.
+    let _ = inheritance_gap();
 }
 
 #[tokio::test]

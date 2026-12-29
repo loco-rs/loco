@@ -53,17 +53,14 @@ fn moment(record: &AttributeSet, name: &str) -> Option<TimeWithZone> {
         .map(|value| value.0)
 }
 
-fn small(v: Option<i64>) -> Option<i32> {
-    v.and_then(|n| i32::try_from(n).ok())
-}
-
 #[tokio::test]
 async fn attribute_methods__test_integers_as_nil() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `AutoId.create(value: "")`: a blank string casts to nil.
     let made = AutoIdTest::new()
-        .set(AutoIdTest::value, small(cast::integer("")))
+        .assign(AutoIdTest::value, "")
+        .unwrap()
         .create()
         .on(&tx)
         .await
@@ -178,11 +175,11 @@ async fn attribute_methods__test_read_attribute_when_true() {
 async fn attribute_methods__test_boolean_attributes_writing_and_reading() {
     let _cx = Cx::new(FIXTURES).await;
     for (key, text) in [("L500", "false"), ("L503", "false")] {
-        let t = AtTopic::new().set(AtTopic::approved, cast::boolean(text));
+        let t = AtTopic::new().assign(AtTopic::approved, text).unwrap();
         check(key, &t.predicate(AtTopic::approved));
     }
     for (key, text) in [("L506", "true"), ("L509", "true")] {
-        let t = AtTopic::new().set(AtTopic::approved, cast::boolean(text));
+        let t = AtTopic::new().assign(AtTopic::approved, text).unwrap();
         check(key, &t.predicate(AtTopic::approved));
     }
 }

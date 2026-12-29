@@ -18,6 +18,7 @@ use loco_orm_conformance::ar::assoc::sr::SrPost;
 use loco_orm_conformance::ar::rq::expect_eq;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::oracle::inheritance_gap;
 use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
@@ -696,7 +697,7 @@ async fn serialized_attribute__test_serialized_attribute_can_be_defined_in_abstr
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // Rails declares `serialize` in an abstract parent class. A struct has no parent to take a field
-    // from, so the model declares the type of `content` itself, and inheriting it is not checked.
+    // from, so the model declares the type of `content` itself: inheriting it is the known gap.
     let foo = hash_of([("foo", json!(1))]);
     TextAbstractSubTopic::new()
         .set(TextAbstractSubTopic::content, AsText(Json(foo.clone())))
@@ -721,6 +722,7 @@ async fn serialized_attribute__test_serialized_attribute_can_be_defined_in_abstr
         })
         .collect();
     check("L460", &topics);
+    let _ = inheritance_gap();
 }
 
 #[tokio::test]

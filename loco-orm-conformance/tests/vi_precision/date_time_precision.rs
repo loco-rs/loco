@@ -341,7 +341,6 @@ async fn foos_happened_at() -> Mig {
 
 #[tokio::test]
 async fn date_time_precision__test_writing_a_blank_attribute() {
-    use loco_orm::types::cast;
     use loco_orm_conformance::ar::assoc::xn::XnFoo;
     let m = foos_happened_at().await;
     // `Foo.create!(happened_at: nil)` and `happened_at: ""`: a blank string casts to nil.
@@ -353,10 +352,8 @@ async fn date_time_precision__test_writing_a_blank_attribute() {
         .unwrap();
     check("L180", &nil.happened_at);
     let blank = XnFoo::new()
-        .set(
-            XnFoo::happened_at,
-            cast::datetime("").map(|t| t.naive_utc()),
-        )
+        .assign(XnFoo::happened_at, "")
+        .unwrap()
         .create()
         .on(m.db())
         .await
@@ -402,7 +399,6 @@ async fn foos_happened_at_tz() -> Option<Mig> {
 
 #[tokio::test]
 async fn date_time_precision__test_writing_a_blank_attribute_timestamptz() {
-    use loco_orm::types::cast;
     use loco_orm_conformance::ar::assoc::xn::XnFooTz;
     let Some(m) = foos_happened_at_tz().await else {
         return;
@@ -415,7 +411,8 @@ async fn date_time_precision__test_writing_a_blank_attribute_timestamptz() {
         .unwrap();
     check("L200", &nil.happened_at);
     let blank = XnFooTz::new()
-        .set(XnFooTz::happened_at, cast::datetime(""))
+        .assign(XnFooTz::happened_at, "")
+        .unwrap()
         .create()
         .on(m.db())
         .await

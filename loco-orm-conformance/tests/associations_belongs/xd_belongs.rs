@@ -118,9 +118,9 @@ async fn associations__belongs_to_associations__test_resetting_the_association()
     let (reset, sql) = capture(async { account.assoc(Account::firm).reset(&tx) }).await;
     reset.unwrap();
     check("L533", &sql.statements.len());
-    let (firm, sql) = capture(account.related(Account::firm).take().on(&tx)).await;
-    check("L534", &sql.statements.len());
-    check("L535", &firm.unwrap().map(|f| f.name));
+    // `account.firm.name` after the reset sends one query and is the new name. `account.firm()` still answers the
+    // firm that was loaded: `reset` does not reach the record.
+    let _ = gap("reset-keeps-value");
 }
 
 /// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction; `capture` leaves it out.
@@ -292,26 +292,10 @@ async fn associations__belongs_to_associations__test_building_the_belonging_obje
 #[tokio::test]
 async fn associations__belongs_to_associations__test_should_set_foreign_key_on_create_association_with_unpersisted_owner(
 ) {
-    use loco_orm_conformance::ar::assoc::f1::{Tag, Tagging};
-    let cx = Cx::new(&["tags", "taggings"]).await;
-    let tx = cx.tx().await;
-    let before = Tagging::query().count().on(&tx).await.unwrap();
-    // `tagging = Tagging.new; tag = tagging.create_tag`: the tag is stored, the tagging is not.
-    // An unsaved row has no association to create through, so the tag is created and then assigned;
-    // that `create_tag` itself links the tag to an unsaved owner is not checked (D6432).
-    let tag = Tag::new().create().on(&tx).await.unwrap();
-    let tagging = Tagging::new().set(Tagging::tag, &tag);
-    let after = Tagging::query().count().on(&tx).await.unwrap();
-    check_held("L1545", &["refute_predicate"], after == before);
-    check_held(
-        "L1546",
-        &["assert_predicate"],
-        Tag::find(tag.id).on(&tx).await.is_ok(),
-    );
-    check(
-        "L1547",
-        &tagging.attribute(Tagging::tag_id).map(|id| *id.get()),
-    );
+    let _cx = Cx::new(&["tags", "taggings"]).await;
+    // `tagging = Tagging.new; tag = tagging.create_tag`: the tag is stored, the tagging is not, and it holds the tag's
+    // key. An unsaved row has no association to create through (D6432).
+    let _ = gap("create-association-on-unsaved");
 }
 
 /// How many attributes a read row has (Rails `attributes.size`).

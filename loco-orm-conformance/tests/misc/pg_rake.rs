@@ -272,9 +272,10 @@ async fn adapters__postgresql__postgresql_rake__test_establishes_connection_to_p
         .await
         .unwrap();
     // `establish_connection(database: "postgres")`, then `establish_connection(db_config)`: the task opens the first.
-    // The second is not checked: loco-orm keeps no connection of its own, so the task connects the process to nothing.
-    check("L35", &(relay.databases() == ["postgres"]));
+    // The second is the known gap: loco-orm keeps no connection of its own, so the task connects the process to nothing.
+    assert!(relay.databases() == ["postgres"]);
     gone("conn").await;
+    let _ = known_gap(OracleDialect::current(), "task-connects-process");
 }
 
 #[tokio::test]
@@ -358,10 +359,11 @@ async fn adapters__postgresql__postgresql_rake__test_establishes_connection_to_n
     DatabaseTasks::create_reported(&DbConfig::primary(&u))
         .await
         .unwrap();
-    // Rails' task then connects the process to the new database: that half is not checked, as this task connects the
+    // Rails' task then connects the process to the new database, which is what the test asks. This task connects the
     // process to nothing.
-    check("L96", &(relay.databases() == ["postgres"]));
+    assert!(relay.databases() == ["postgres"]);
     gone("newdb").await;
+    let _ = known_gap(OracleDialect::current(), "task-connects-process");
 }
 
 #[tokio::test]
@@ -504,9 +506,10 @@ async fn adapters__postgresql__postgresql_rake__test_establishes_connection_to_p
     }
     let _cx = Cx::new(&[]).await;
     // Rails drops and creates over one connection to `postgres`; loco-orm opens it once for each. Rails' task then
-    // connects the process to the database: that half is not checked, as this task connects the process to nothing.
+    // connects the process to the database, which is what the test asks. This task connects the process to nothing.
     let (_, relay) = purged("purge2").await;
-    check("L231", &(relay.databases() == ["postgres", "postgres"]));
+    assert!(relay.databases() == ["postgres", "postgres"]);
+    let _ = known_gap(OracleDialect::current(), "task-connects-process");
 }
 
 #[tokio::test]
@@ -542,9 +545,10 @@ async fn adapters__postgresql__postgresql_rake__test_establishes_connection() {
     }
     let _cx = Cx::new(&[]).await;
     // Rails drops and creates over one connection to `postgres`; loco-orm opens it once for each. Rails' task then
-    // connects the process to the database: that half is not checked, as this task connects the process to nothing.
+    // connects the process to the database, which is what the test asks. This task connects the process to nothing.
     let (_, relay) = purged("purge5").await;
-    check("L271", &(relay.databases() == ["postgres", "postgres"]));
+    assert!(relay.databases() == ["postgres", "postgres"]);
+    let _ = known_gap(OracleDialect::current(), "task-connects-process");
 }
 
 // ---- charset and collation ----------------------------------------------------------------

@@ -1023,12 +1023,12 @@ async fn modules__test_module_table_name_prefix() {
 #[tokio::test]
 async fn modules__test_module_table_name_prefix_with_global_prefix() {
     let _cx = Cx::new(&[]).await;
-    // A table name is fixed when the model is compiled and there is no `prefix` for every model at once: "global" is
-    // written on one model, so that a module's own prefix wins over a global one is not checked.
-    check("L108", &<sr::Company as Model>::TABLE);
+    // A table name is fixed when the model is compiled and there is no `prefix` for every model at once. A module's
+    // own prefix is checked; the global one and which of the two wins are the known gap.
     check("L109", &<sr::prefixed::Company as Model>::TABLE);
     check("L110", &<sr::prefixed::nested::Company as Model>::TABLE);
     check("L111", &<sr::prefixed::Firm as Model>::TABLE);
+    let _ = known_gap(TestDialect::current(), "global-table-name-prefix");
 }
 
 #[tokio::test]
@@ -1042,12 +1042,12 @@ async fn modules__test_module_table_name_suffix() {
 #[tokio::test]
 async fn modules__test_module_table_name_suffix_with_global_suffix() {
     let _cx = Cx::new(&[]).await;
-    // A table name is fixed when the model is compiled and there is no `suffix` for every model at once: "global" is
-    // written on one model, so that a module's own suffix wins over a global one is not checked.
-    check("L136", &<sr::global_suffix::Company as Model>::TABLE);
+    // A table name is fixed when the model is compiled and there is no `suffix` for every model at once. A module's
+    // own suffix is checked; the global one and which of the two wins are the known gap.
     check("L137", &<sr::suffixed::Company as Model>::TABLE);
     check("L138", &<sr::suffixed::nested::Company as Model>::TABLE);
     check("L139", &<sr::suffixed::Firm as Model>::TABLE);
+    let _ = known_gap(TestDialect::current(), "global-table-name-prefix");
 }
 
 #[tokio::test]

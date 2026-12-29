@@ -20,7 +20,7 @@ use loco_orm_conformance::models::{
     Author, AutoIdTest, Bird, Category, Colnametest, Company, Default as Defaults, Post, Topic,
 };
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
-use loco_orm_conformance::oracle::{check_held, check_sequence_ids, unchecked};
+use loco_orm_conformance::oracle::{check_held, check_sequence_ids, inheritance_gap, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::{record, Ser};
 use serde_json::{json, Value};
@@ -407,12 +407,13 @@ async fn base__test_set_table_name_with_inheritance() {
 }
 
 /// `Photo < PhotoAbstract < ActiveRecord::Base`. A model has no parent, so that the abstract classes add nothing to the
-/// name is not checked (D6313): what is, is the name guessed from the model's own.
+/// name is the known gap (D6313). What is checked is the name guessed from the model's own.
 #[tokio::test]
 async fn base__test_table_name_with_2_abstract_subclasses() {
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
     check("L1662", &<Photo as Model>::TABLE);
+    let _ = inheritance_gap();
 }
 
 // ---- defaults -----------------------------------------------------------------------------------
@@ -828,7 +829,7 @@ async fn base__test_readonly_attributes() {
 }
 
 /// `raise_on_assign_to_attr_readonly = false`: Rails takes a new title and drops it. Here there is no way to give one, so
-/// that it is dropped is not checked: only the body changes.
+/// that it is dropped is the known gap: only the body changes.
 #[tokio::test]
 async fn base__test_readonly_attributes_when_configured_to_not_raise() {
     let cx = Cx::new(FIXTURES).await;
@@ -857,10 +858,11 @@ async fn base__test_readonly_attributes_when_configured_to_not_raise() {
         unchecked(title, &["assert_equal"], NO_TITLE_SETTER);
         check(body, &post.body);
     }
+    let _ = known_gap(OracleDialect::current(), "readonly-write-ignored");
 }
 
 /// `ReadonlyTitlePostWithAbstractParent < ReadonlyTitleAbstractPost`, whose `attr_readonly :title` it inherits. A model
-/// has no parent and marks the column itself, so the inheritance is not checked (D6313).
+/// has no parent and marks the column itself, so the inheritance is the known gap (D6313).
 #[tokio::test]
 async fn base__test_readonly_attributes_in_abstract_class_descendant() {
     let cx = Cx::new(FIXTURES).await;
@@ -879,6 +881,7 @@ async fn base__test_readonly_attributes_in_abstract_class_descendant() {
         .unsaved(&tx)
         .await;
     check("L793", &built);
+    let _ = inheritance_gap();
 }
 
 // ---- weird column names -------------------------------------------------------------------------

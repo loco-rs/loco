@@ -4,6 +4,7 @@
 //! model and an attribute path. A column or its name (`:name`, `"name"`) asks the same thing.
 
 use loco_orm::messages::Messages;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
 
@@ -61,14 +62,9 @@ async fn am__translation__test_translated_model_attributes_using_default_option(
 
 #[tokio::test]
 async fn am__translation__test_translated_model_attributes_using_default_option_as_symbol() {
-    // A default is a text here. The port looks the key's text up itself; that the name's own lookup does
-    // it is not checked.
+    // `default: :key` is looked up as a translation. A default is a text here, not a key.
     let _cx = Cx::active_model().await;
-    let catalog = Messages::new().text("default_name", "name default attribute");
-    check(
-        "L32",
-        &catalog.human_attribute::<Person>("name", catalog.text_of("default_name")),
-    );
+    let _ = known_gap(OracleDialect::current(), "translation-default-key");
 }
 
 #[tokio::test]
@@ -83,14 +79,9 @@ async fn am__translation__test_translated_model_attributes_falling_back_to_defau
 #[tokio::test]
 async fn am__translation__test_translated_model_attributes_using_default_option_as_symbol_and_falling_back_to_default(
 ) {
-    // A default is a text here. The port looks the key's text up itself; that the name's own lookup does
-    // it is not checked.
+    // `default: :key` is looked up as a translation. A default is a text here, not a key.
     let _cx = Cx::active_model().await;
-    let catalog = Messages::new();
-    check(
-        "L40",
-        &catalog.human_attribute::<Person>("name", catalog.text_of("default_name")),
-    );
+    let _ = known_gap(OracleDialect::current(), "translation-default-key");
 }
 
 #[tokio::test]
@@ -228,16 +219,9 @@ async fn am__translation__test_translated_model_with_default_value_when_missing_
 
 #[tokio::test]
 async fn am__translation__test_translated_model_with_default_key_when_missing_both_translations() {
-    // A default is a text here. The port looks the key's text up itself; that the name's own lookup does
-    // it is not checked.
+    // `default: :key` is looked up as a translation. A default is a text here, not a key.
     let _cx = Cx::active_model().await;
-    // A default given as a key: its text when there is one, else the model's own name.
-    let catalog = Messages::new();
-    let name = match catalog.text_of("this_key_does_not_exist") {
-        Some(text) => catalog.human_model_name_or::<Person>(text),
-        None => catalog.human_model_name::<Person>(),
-    };
-    check("L126", &name);
+    let _ = known_gap(OracleDialect::current(), "translation-default-key");
 }
 
 #[tokio::test]

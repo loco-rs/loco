@@ -1,11 +1,13 @@
 //! `activemodel/test/cases/errors_test.rb`: 87 manifest rows.
 //!
 //! Where a Ruby test names an attribute by a string (`errors["name"]`) the port uses the column again:
-//! a column is the only key. A `Proc` given as a type or message is called by the caller here.
+//! a column is the only key. A `Proc` given as a type or message is the
+//! known gap `error-message-proc` (D6281).
 
 use crate::support::{all_details, error, hash, or_nil, set, sym};
 use loco_orm::error::{ErrorFilter, ErrorKind, ValidationError, ValidationErrors};
 use loco_orm::messages::Messages;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::oracle::{check_pair_equal, check_passes, unchecked};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
@@ -267,23 +269,16 @@ async fn am__errors__test_add_with_type_as_nil() {
 
 #[tokio::test]
 async fn am__errors__test_add_with_type_as_proc_which_evaluates_to_string() {
-    // The ORM takes a message, not a Proc: the port calls it (D6281).
+    // The message of an error is a text, not a Proc that the ORM calls (D6281).
     let _cx = Cx::active_model().await;
-    let message = || "custom msg";
-    let mut errors = ValidationErrors::new();
-    errors.add(Person::name, message());
-    check("L209", &errors.on(Person::name).to_vec());
+    let _ = known_gap(OracleDialect::current(), "error-message-proc");
 }
 
 #[tokio::test]
 async fn am__errors__test_add_type_being_proc_which_evaluates_to_symbol() {
-    // The ORM takes a kind, not a Proc: the port calls it (D6281).
+    // The type of an error is a kind, not a Proc that the ORM calls (D6281).
     let _cx = Cx::active_model().await;
-    let kind = || ErrorKind::Blank;
-    let mut errors = ValidationErrors::new();
-    errors.add_kind(Person::name, kind());
-    check("L218", &Sym::new(errors.first().unwrap().kind().code()));
-    check("L219", &errors.on(Person::name).to_vec());
+    let _ = known_gap(OracleDialect::current(), "error-message-proc");
 }
 
 #[tokio::test]
@@ -296,25 +291,17 @@ async fn am__errors__test_add_an_error_message_on_a_specific_attribute_with_a_de
 
 #[tokio::test]
 async fn am__errors__test_initialize_options_message_as_proc_which_evaluates_to_string() {
-    // The ORM takes a message, not a Proc: the port calls it (D6281).
+    // The message of an error is a text, not a Proc that the ORM calls (D6281).
     let _cx = Cx::active_model().await;
-    let message = || "custom msg";
-    let mut errors = ValidationErrors::new();
-    errors.push(ValidationError::new(Person::name, ErrorKind::Blank).with_message(message()));
-    check("L235", &Sym::new(errors.first().unwrap().kind().code()));
-    check("L236", &errors.on(Person::name).to_vec());
+    let _ = known_gap(OracleDialect::current(), "error-message-proc");
 }
 
 #[tokio::test]
 async fn am__errors__test_add_with_options_message_as_proc_which_evaluates_to_string_where_type_is_nil(
 ) {
-    // The ORM takes a message, not a Proc: the port calls it (D6281).
+    // The message of an error is a text, not a Proc that the ORM calls (D6281).
     let _cx = Cx::active_model().await;
-    let message = || "custom msg";
-    let mut errors = ValidationErrors::new();
-    errors.push(ValidationError::new(Person::name, ErrorKind::default()).with_message(message()));
-    check("L246", &Sym::new(errors.first().unwrap().kind().code()));
-    check("L247", &errors.on(Person::name).to_vec());
+    let _ = known_gap(OracleDialect::current(), "error-message-proc");
 }
 
 #[tokio::test]
@@ -392,12 +379,9 @@ async fn am__errors__test_added_returns_true_when_string_attribute_is_used_with_
 
 #[tokio::test]
 async fn am__errors__test_added_handles_proc_messages() {
-    // The ORM takes a message, not a Proc: the port calls it (D6281).
+    // The message of an error is a text, not a Proc that the ORM calls (D6281).
     let _cx = Cx::active_model().await;
-    let message = || "cannot be blank";
-    let mut errors = ValidationErrors::new();
-    errors.add(Person::name, message());
-    check("L295", &errors.added(&own(message())));
+    let _ = known_gap(OracleDialect::current(), "error-message-proc");
 }
 
 #[tokio::test]
@@ -558,12 +542,9 @@ async fn am__errors__test_of_kind_defaults_message_to_invalid() {
 
 #[tokio::test]
 async fn am__errors__test_of_kind_handles_proc_messages() {
-    // The ORM takes a message, not a Proc: the port calls it (D6281).
+    // The message of an error is a text, not a Proc that the ORM calls (D6281).
     let _cx = Cx::active_model().await;
-    let message = || "cannot be blank";
-    let mut errors = ValidationErrors::new();
-    errors.add(Person::name, message());
-    check("L385", &errors.added_message(Person::name, message()));
+    let _ = known_gap(OracleDialect::current(), "error-message-proc");
 }
 
 #[tokio::test]

@@ -980,7 +980,7 @@ async fn associations__eager__test_type_cast_in_where_references_association_nam
 async fn associations__eager__test_attribute_alias_in_where_references_association_name() {
     // `where("clients.new_name": "Summit")` names the association, and Rails joins it under that name. A typed
     // condition names a table alias, `Clients`, which the join declares, so the join is asked for by
-    // `eager_load_as`: that the condition alone turns an `includes` into a join is not checked here.
+    // `eager_load_as`: that the condition alone turns an `includes` into a join is the known gap.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = JsFirm::query()
@@ -996,6 +996,7 @@ async fn associations__eager__test_attribute_alias_in_where_references_associati
         "L243",
         &relation("Client", &Ok::<_, loco_orm::Error>(firm.clients().to_vec())),
     );
+    let _ = gap("include-joins-under-association-name");
 }
 
 #[tokio::test]

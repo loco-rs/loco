@@ -886,7 +886,7 @@ async fn associations__inverse_associations__test_should_not_try_to_set_inverse_
 
 /// `with_has_many_inversing` (`Human.new`, `Interest.new(human: human)`, `human.interests << interest`): the draft owner's
 /// collection holds the interest once (`:819`). A human without a key cannot be named by the interest too, so the half of the
-/// test that could make a second entry is left out; the two rows after this one have it, with a stored human.
+/// test that could make a second entry is the known gap; the two rows after this one have it, with a stored human.
 #[tokio::test]
 async fn associations__inverse_associations__test_with_has_many_inversing_does_not_add_duplicate_associated_objects(
 ) {
@@ -894,6 +894,7 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
     let graph = Graph::create(Human::new()).has_many(Human::interests, Interest::new());
     let _ = &cx;
     check("L824", &graph.attached(Human::interests));
+    let _ = known_gap(Dialect::current(), "built-record-inverse");
 }
 
 /// A collection that is loaded, then `human.interests << Interest.new(human: human)`: the saved row is in it once (`:828`).

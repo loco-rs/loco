@@ -1,7 +1,6 @@
 //! Rows of `boolean_test.rb`, `date_test.rb` and `date_time_test.rb` that were `na(R04)`
-//! "runtime coercion" (unit XN, D3302): Rails casts the value assigned to an attribute; loco-orm's
-//! setters are typed, so the cast (`loco_orm::types::cast`, Rails' rules for text) comes first and
-//! the typed value is what is assigned, stored and found.
+//! "runtime coercion" (unit XN, D3302): Rails casts the value assigned to an attribute, and so does
+//! `assign`. A finder takes the typed value, so there the cast (`loco_orm::types::cast`) comes first.
 use loco_orm::types::{cast, Attr, AttributeInput};
 use loco_orm::zone::{with_zone, TimeZone, ZonedAttr};
 use loco_orm::CastInput as _;
@@ -27,13 +26,15 @@ async fn boolean__test_find_by_boolean_string() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let b_false = Boolean::new()
-        .set(Boolean::value, cast::boolean("false"))
+        .assign(Boolean::value, "false")
+        .unwrap()
         .create()
         .on(&tx)
         .await
         .unwrap();
     let b_true = Boolean::new()
-        .set(Boolean::value, cast::boolean("true"))
+        .assign(Boolean::value, "true")
+        .unwrap()
         .create()
         .on(&tx)
         .await
@@ -132,7 +133,8 @@ async fn date_time__test_assign_empty_date_time() {
     let _cx = Cx::new(&[]).await;
     // `task.starting = ""`, `task.ending = nil`.
     let task = Task::new()
-        .set(Task::starting, cast::datetime("").map(|t| t.naive_utc()))
+        .assign(Task::starting, "")
+        .unwrap()
         .set(Task::ending, None);
     check("L51", &task.attribute(Task::starting));
     check("L52", &task.attribute(Task::ending));
@@ -171,7 +173,7 @@ async fn date_time__test_assign_bad_date_time_with_timezone() {
 #[tokio::test]
 async fn date_time__test_assign_empty_date() {
     let _cx = Cx::new(&[]).await;
-    let topic = Topic::new().set(Topic::last_read, cast::date(""));
+    let topic = Topic::new().assign(Topic::last_read, "").unwrap();
     check("L66", &topic.attribute(Topic::last_read));
 }
 
@@ -179,7 +181,7 @@ async fn date_time__test_assign_empty_date() {
 async fn date_time__test_assign_empty_time() {
     let _cx = Cx::new(&[]).await;
     // `topic.bonus_time = ""`: a blank string is nil for a time too.
-    let topic = Topic::new().set(Topic::bonus_time, cast::time(""));
+    let topic = Topic::new().assign(Topic::bonus_time, "").unwrap();
     check("L72", &topic.attribute(Topic::bonus_time));
 }
 

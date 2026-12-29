@@ -383,7 +383,7 @@ async fn relation__order__test_order_with_association_alias() {
     let tx = cx.tx().await;
     books(&tx).await;
     // Rails joins the include because the order names it, under the association's name. Here the join and its name are
-    // asked for (`eager_load_as`), so that the order alone brings them is not checked.
+    // asked for (`eager_load_as`), so that the order alone brings them is the known gap.
     let included = || HyBook::query().eager_load_as::<BookAuthor, _, _>(HyBook::author);
     let author_name = || BookAuthor::col(RqAuthor::name);
     // `order(author: { name: :asc }, books: { name: :asc })`.
@@ -482,4 +482,5 @@ async fn relation__order__test_order_with_association_alias() {
                 .await,
         ),
     );
+    let _ = known_gap(Dialect::current(), "include-joins-under-association-name");
 }
