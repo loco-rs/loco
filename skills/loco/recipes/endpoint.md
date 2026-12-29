@@ -333,7 +333,10 @@ How a request finds its route:
 - `Record<Post>` with an integer key reads the number at the front, as Ruby's
   `to_i`: `/posts/1-first-post` is post 1, so links made with `to_param` work.
   `1_0` is post 10, and `1e3` post 1. `Path<i64>` does not: it answers 400.
-- An id that is not UTF-8 (`%FF`) answers 400.
+- An id that is not UTF-8 (`%FF`) answers 400, or 404 when a constraint on it
+  refuses it first. `Record` answers 404 for an id with a NUL character (`1%00`).
+- Behind a layer that requires sign-in, a wrong verb answers 401 to a visitor who
+  has not signed in, not 405.
 - `X-HTTP-Method-Override` is ignored; the `_method` form field works.
 
 ## Building URLs

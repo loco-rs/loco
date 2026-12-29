@@ -286,10 +286,10 @@ A route whose last segment is a parameter that its handler does not read, `route
 
 - `/notes` and `/notes/` are the same route, as in Rails. `/notes//` is not.
 - The most specific route wins, whatever the order: at the first segment where two routes differ, text wins over a parameter, and a parameter over a glob. In Rails the first one drawn wins. So `/{locale}/posts` drawn before `/posts/{id}` gets `/posts/posts` in Rails, and `/posts/{id}` gets it here. The boot and `cargo loco routes` warn about every two routes where the order would matter.
-- When the most specific path has no route for the verb, or none whose constraints pass, the next route that matches gets the request, as in Rails. With `routes.post("/notes/search", ..)` and `routes.get("/notes/{id}", ..)`, `GET /notes/search` shows the note `search`. A request that no route takes answers `404`, or `405` when only its verb is wrong.
+- When the most specific path has no route for the verb, or none whose constraints pass, the next route that matches gets the request, as in Rails. With `routes.post("/notes/search", ..)` and `routes.get("/notes/{id}", ..)`, `GET /notes/search` shows the note `search`. A request that no route takes answers `404`, or `405` when only its verb is wrong. Behind a layer that requires sign-in, both a wrong verb and a right one answer `401` to a visitor who has not signed in.
 - `/files/{*rest}` and `/files/{id}` cannot be drawn together: the boot refuses them. A glob keeps a slash at its end as part of its value.
 - `Record<Note>` with an integer key reads the parameter as Ruby's `to_i` does, so `/notes/1-shopping` (a `to_param` link) is note 1. That is the number at the front, with a sign and with single underscores between its digits, up to the first other character: `1_0` is note 10, and `1e3` and `1.9` are note 1. A parameter that starts with no number, which is `0` in Ruby, answers `404`. A `Path<i64>` answers `400` for it. A text or UUID key is compared whole.
-- A parameter that is not UTF-8 (`/notes/%FF`) answers `400`.
+- A parameter that is not UTF-8 (`/notes/%FF`) answers `400`, or `404` when the route has a constraint on it, because no route takes the request. `Record` answers `404` for a parameter with a NUL character in it (`/notes/1%00`).
 - An empty segment in the middle of a path (`/notes//edit`) fills a parameter with nothing; give the parameter a constraint, or read it as a number, to refuse it.
 - The `X-HTTP-Method-Override` header is ignored. The `_method` form field works, see [middleware](/docs/reference/middleware).
 
