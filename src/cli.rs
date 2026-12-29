@@ -339,7 +339,8 @@ stops the command, and nothing is deleted, unless `--force` is given. Roll back 
         limit: Option<usize>,
     },
     /// Open the database's own prompt, `psql` or `sqlite3`, on the app's
-    /// database. In production it is read-only unless `--write` is given
+    /// database. In production `sqlite3` is read-only, and `psql` does not
+    /// start, unless `--write` is given
     #[cfg(loco_db)]
     Dbconsole {
         /// Give `psql` the password of the config, instead of letting it ask
@@ -968,7 +969,7 @@ impl Commands {
             Self::Eval { write: true, .. } => changes("eval"),
             #[cfg(all(feature = "console", loco_db))]
             Self::Console { .. } | Self::Eval { .. } => Effect::Reads,
-            // Read-only in production, unless `--write` is given.
+            // Read-only or refused in production, unless `--write` is given.
             #[cfg(loco_db)]
             Self::Dbconsole { write: true, .. } => changes("dbconsole"),
             #[cfg(loco_db)]
@@ -2002,7 +2003,8 @@ async fn main_with(hooks: AnyApp, cli: Cli) -> Result<Reply, CliError> {
                 .await
                 .unwrap_or(error))
         }
-        Err(error) if db::names_readonly_file(&error.message) => {
+        // A session refused the write, not the file.
+        Err(error) if error.code != "read_only" && db::names_readonly_file(&error.message) => {
             Err(readonly_file(hooks, &environment.into())
                 .await
                 .unwrap_or(error))
@@ -2108,7 +2110,12 @@ async fn run_command(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
             mode,
             header,
             read_only: (target.is_some() || environment == Environment::Production) && !write,
+            never_ask: matches!(cli.output.format(), OutputFormat::Json),
         };
+        if options.never_ask {
+            dbconsole::run_and_wait(&config.database.uri, &options)?;
+            return Ok(Reply::silent());
+        }
         exit(dbconsole::run(&config.database.uri, &options)?);
     }
     // `runner` compiles a program that boots the app itself.

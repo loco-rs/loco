@@ -105,9 +105,7 @@ pub async fn eval(
                 })
             }
         });
-        if let Some(notice) = &done.held_mail {
-            crate::say::say_err!("{notice}");
-        }
+        let refusals: Vec<String> = done.refusals.into_iter().chain(done.held_mail).collect();
         let lost = session.protection_lost();
         session.close();
         if let Some(why) = lost {
@@ -115,7 +113,7 @@ pub async fn eval(
         }
         match done.value {
             // The value would hide that part of the expression did not run.
-            _ if !done.refusals.is_empty() => Err(refused(done.refusals.join("; "), mode)),
+            _ if !refusals.is_empty() => Err(refused(refusals.join("; "), mode)),
             Ok(Printed { value, more }) => Ok(Evaluated {
                 value,
                 more,

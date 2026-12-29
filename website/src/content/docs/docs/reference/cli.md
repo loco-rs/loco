@@ -148,9 +148,9 @@ The Rails spellings are accepted as well: `db:migrate` for `db migrate`, and so 
 
 #### The database's own prompt
 
-`cargo loco dbconsole` starts `psql` or `sqlite3`, which has to be installed, with the address of `database.uri`. `psql` asks for the password; `--include-password` gives it the one of the config, in the environment and never on the command line. `--mode` and `--header` are for `sqlite3`.
+`cargo loco dbconsole` starts `psql` or `sqlite3`, which has to be installed, with the address of `database.uri`. `psql` asks for the password; `--include-password` gives it the one of the config, in the environment and never on the command line. `--mode` and `--header` are for `sqlite3`. With `--json` what the client prints goes to stderr, and stdout has one object when it ends.
 
-In production, and on a database of production whatever the environment is called, the prompt is read-only, like the console, unless you pass `--write` and set `LOCO_ACTOR`, which records it in the audit file. On PostgreSQL that is the setting `default_transaction_read_only`: it stops a mistake, not somebody who turns it off. A PgBouncer that ignores the startup parameter `options` drops it, so connect past one. `rails db` is not short for it: `cargo loco db` is the group of `db` commands.
+In production, and on a database of production whatever the environment is called, nothing can be changed from the prompt unless you pass `--write` and set `LOCO_ACTOR`, which records it in the audit file. `sqlite3` starts read-only and in its safe mode, without `.shell` and `ATTACH`. `psql` does not start at all, with status 3: anybody at its prompt can turn a read-only setting off. Read with `cargo loco console` or `cargo loco eval 'sql("SELECT ..")'` instead, which refuse every write. `rails db` is not short for it: `cargo loco db` is the group of `db` commands.
 
 Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answer yes to every confirmation), `-e/--environment <ENV>` and `--write` (allow a command that writes to run in production, or on a database of production).
 
@@ -270,7 +270,7 @@ Commands:
   config       Inspect the configuration
   describe     Describe the app: models, columns, associations, scopes, routes, jobs and tasks
   skills       Write the generated files of the `loco` agent skill: `cli.md` from this command line, `app.md` from what `describe` prints
-  dbconsole    Open the database's own prompt, `psql` or `sqlite3`, on the app's database. In production it is read-only unless `--write` is given
+  dbconsole    Open the database's own prompt, `psql` or `sqlite3`, on the app's database. In production `sqlite3` is read-only, and `psql` does not start, unless `--write` is given
   test         Run the app's tests: `cargo test` with the arguments given
   watch        Watch and restart the app [alias: w]
 

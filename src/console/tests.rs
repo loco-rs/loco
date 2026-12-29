@@ -990,6 +990,8 @@ async fn a_refusal_of_eval_exits_3() {
             r#"sql("COMMIT")"#,
             r#"try { sql("DELETE FROM console_posts") } catch { 1 }"#,
             r#"app.post("/posts", #{title: "b"}).status"#,
+            // The handler was told that its mail is sent.
+            r#"app.get("/report/mail").status"#,
         ] {
             let error = super::eval(
                 crate::app::object::hooks_of::<App>(),

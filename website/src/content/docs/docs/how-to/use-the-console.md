@@ -22,6 +22,9 @@ console = ["loco-rs/console"]
 List the models the console can name in `src/app.rs`. `cargo loco generate model` adds the line for you:
 
 ```rust
+use loco_rs::describe::Models;
+
+// in `impl Hooks for App`
 fn models(models: &mut Models) {
     // models-inject (do not remove)
     models.register::<Post>().register::<Comment>();
@@ -88,7 +91,7 @@ What you type is kept in `tmp/console_history`. New apps ignore `tmp/` in `.giti
 - `app` sends only `GET`, `HEAD` and `OPTIONS` requests. Any other gets status 403 without reaching the app.
 - A second database that the app opened with [`multi_db`](/docs/how-to/multi-database) or `loco_rs::db::connect` is held in the same way, also in a spawned task and while the app starts.
 - So is what the app makes with `create_queue_provider`, `create_cache_provider` (Redis) and `create_storage_provider`, and an SMTP mailer of its own refuses to send. This begins before `Hooks::after_context`: an app that queues a job when it starts gets an error there.
-- During a `GET`, mail is kept instead of sent, and a line says how many were not sent. Enqueueing a job, writing to `ctx.storage` and writing to `ctx.cache` fail.
+- During a `GET`, mail is kept instead of sent, and a line says how many were not sent: the session then ends with status 3, as after every refusal. Enqueueing a job, writing to `ctx.storage` and writing to `ctx.cache` fail.
 - If the transaction ends all the same, for example because the connection is lost, the session stops.
 
 A handler that ran into this usually answers 500. The prompt prints the reason under the result, as `refused: ..`, and `eval` fails with it.

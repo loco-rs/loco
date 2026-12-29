@@ -278,13 +278,14 @@ impl Session {
         if let Some(contained) = &self.contained {
             refusals.extend(contained.take());
         }
-        self.refused |= !refusals.is_empty();
+        let held_mail = self.held_mail.as_mut().and_then(HeldMail::notice);
+        self.refused |= !refusals.is_empty() || held_mail.is_some();
         Done {
             value,
             elapsed,
             sql: self.take_sql(),
             refusals,
-            held_mail: self.held_mail.as_mut().and_then(HeldMail::notice),
+            held_mail,
         }
     }
 

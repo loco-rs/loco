@@ -5,7 +5,7 @@ use std::{ffi::OsString, process::Command};
 
 use url::{form_urlencoded, Url};
 
-use super::output::CliError;
+use super::output::{CliError, ExitCode};
 
 /// What the flags of the command say.
 #[derive(Debug, Clone, Default)]
@@ -16,8 +16,10 @@ pub struct Options {
     pub mode: Option<Mode>,
     /// Let `sqlite3` print the names of the columns.
     pub header: bool,
-    /// The database refuses writes.
+    /// Nothing may be changed: neither the database nor, from the prompt, the machine.
     pub read_only: bool,
+    /// Under `--json`: the client asks nothing.
+    pub never_ask: bool,
 }
 
 /// The output modes of `sqlite3` that Rails takes.
@@ -40,6 +42,33 @@ struct Client {
 /// Starts the client in this process's place; returns only when it cannot, or
 /// where a program cannot replace another, with its exit status.
 pub fn run(uri: &str, options: &Options) -> Result<i32, CliError> {
+    launch(uri, options, start)
+}
+
+/// For `--json`: waits for the client, whose output goes where this process's
+/// own does by now, to stderr.
+pub fn run_and_wait(uri: &str, options: &Options) -> Result<(), CliError> {
+    let status = launch(uri, options, |mut command| command.status())?;
+    if status.success() {
+        return Ok(());
+    }
+    // Killed by a signal: no code.
+    let code = status.code().unwrap_or(1);
+    Err(CliError::new(
+        "database_client_failed",
+        format!("the database client ended with status {code}"),
+    )
+    .hint(
+        "what it printed is on stderr; with --json `psql` does not ask for the password, and \
+         `--include-password` gives it the one of the config",
+    ))
+}
+
+fn launch<T>(
+    uri: &str,
+    options: &Options,
+    start: impl FnOnce(Command) -> std::io::Result<T>,
+) -> Result<T, CliError> {
     let client = client(uri, options)?;
     if options.read_only {
         crate::say::say_err!(
@@ -86,6 +115,19 @@ fn client(uri: &str, options: &Options) -> Result<Client, CliError> {
             "`--mode` and `--header` are for a SQLite database, and this one is PostgreSQL",
         ));
     }
+    if options.read_only {
+        // Whoever is at the prompt can take back any setting that makes it read-only, and `\!`
+        // runs a shell.
+        return Err(CliError::new(
+            "read_only",
+            "this is production, and `psql` cannot be kept from writing to it",
+        )
+        .exit(ExitCode::NeedsConfirmation)
+        .hint(
+            "read with `cargo loco console` or `cargo loco eval 'sql(\"SELECT ..\")'`, or rerun with \
+             --write",
+        ));
+    }
     psql(uri, options)
 }
 
@@ -98,7 +140,8 @@ fn sqlite(uri: &str, options: &Options) -> Result<Client, CliError> {
     }
     let mut args: Vec<OsString> = Vec::new();
     if options.read_only {
-        args.push("-readonly".into());
+        // `-safe` takes away `.shell`, the commands that write files, and `ATTACH`.
+        args.extend(["-readonly".into(), "-safe".into()]);
     }
     if let Some(mode) = options.mode {
         args.push(
@@ -178,22 +221,18 @@ fn psql(uri: &str, options: &Options) -> Result<Client, CliError> {
     if let Some(password) = password.filter(|_| options.include_password) {
         envs.push(("PGPASSWORD", password));
     }
-    if options.read_only {
-        startup.push("-c default_transaction_read_only=on".to_string());
-    }
     if !startup.is_empty() {
-        // Those of the config replace the variable's, as they do for the app.
-        if startup.len() == 1
-            && options.read_only
-            && let Ok(own) = std::env::var("PGOPTIONS")
-        {
-            startup.insert(0, own);
-        }
+        // They replace the variable's, as they do for the app.
         envs.push(("PGOPTIONS", startup.join(" ")));
     }
+    let mut args: Vec<OsString> = Vec::new();
+    if options.never_ask {
+        args.push("--no-password".into());
+    }
+    args.push(url.as_str().into());
     Ok(Client {
         program: "psql",
-        args: vec![url.as_str().into()],
+        args,
         envs,
     })
 }
@@ -265,10 +304,10 @@ mod tests {
             read_only: true,
             ..Options::default()
         };
-        let (_, envs) = of(uri, &read_only);
+        let err = client(uri, &read_only).err().unwrap();
         assert_eq!(
-            envs[0].1,
-            "-c search_path=shop -c default_transaction_read_only=on"
+            (&*err.code, err.exit),
+            ("read_only", ExitCode::NeedsConfirmation)
         );
     }
 
@@ -284,7 +323,7 @@ mod tests {
         let file = std::env::current_dir().unwrap().join("db/blog.sqlite");
         assert_eq!(
             args,
-            ["-readonly", "-column", "-header", file.to_str().unwrap()]
+            ["-readonly", "-safe", "-column", "-header", file.to_str().unwrap()]
         );
         assert!(client("sqlite::memory:", &options).is_err());
         assert!(client(URI, &options).is_err());

@@ -1030,9 +1030,43 @@ fn production_eval_and_console_change_nothing_without_the_flag() {
             let ran = app.run(&["eval", source]);
             assert_eq!((ran.code, &*ran.error), (3, "read_only"), "{source}");
         }
+        // SQLite's own guard refuses these where Loco's does not know them for a write.
+        let ran = app.run(&["eval", r#"sql("WITH x AS (SELECT 1) DELETE FROM users")"#]);
+        assert_eq!((ran.code, &*ran.error), (3, "read_only"), "{}", ran.stderr);
+        assert_eq!(app.records().len(), start, "reads are not recorded");
+        // Whoever is at the prompt of `psql` can turn a read-only setting off.
+        if app.uri.starts_with("postgres") {
+            let ran = app.run(&["dbconsole"]);
+            assert_eq!((ran.code, &*ran.error), (3, "read_only"), "{}", ran.stderr);
+            // `psql` prints, and stdout still has the one object.
+            for (flags, input, code) in [
+                (&["--write", "-p"][..], "SELECT 'psql ' || 'ran'", 0),
+                (&["--write"], "", 1),
+            ] {
+                use std::io::Write;
+                let mut child = app
+                    .command(&[&["dbconsole", "--json"], flags].concat())
+                    .env_remove("PGPASSWORD")
+                    .env("PGPASSFILE", app.dir.join("none"))
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::piped())
+                    .spawn()
+                    .unwrap();
+                let _ = child.stdin.take().unwrap().write_all(input.as_bytes());
+                let out = child.wait_with_output().unwrap();
+                let value: Value = serde_json::from_slice(&out.stdout).expect("one object");
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                assert_eq!(value["ok"], code == 0, "{value} {stderr}");
+                assert_eq!(out.status.code(), Some(code), "{value} {stderr}");
+                assert_eq!(stderr.contains("psql ran"), code == 0, "{stderr}");
+            }
+        }
         assert_eq!(app.console(&[], "User::count()\n").code, 0);
         assert_eq!(app.users(), "0");
-        assert_eq!(app.records().len(), start, "reads are not recorded");
+        // The two prompts opened with `--write` are.
+        let opened = if app.uri.starts_with("postgres") { 2 } else { 0 };
+        assert_eq!(app.records().len(), start + opened);
     }
 }
 
