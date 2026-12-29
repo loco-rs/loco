@@ -73,6 +73,8 @@ impl Post {
 
 Ctrl-C stops the line that is running and cancels its query in the database. The prompt comes back with your variables. At the prompt it clears what you typed; leave with `exit` or Ctrl-D.
 
+A script that never ends is stopped too: one line may run 10,000,000 script operations, and then fails with `Too many operations`. That limits loops written in the console, not the work a query does in the database. For more than that, write a [task](/docs/how-to/write-task) or use `cargo loco runner`.
+
 What you type is kept in `tmp/console_history`. New apps ignore `tmp/` in `.gitignore`; add it to yours: the file holds whatever you typed.
 
 ## 3. Choose what it may change

@@ -17,7 +17,7 @@ impl Job for DownloadJob {
     // Drop the `allow` once `perform` awaits something.
     #[allow(unknown_lints, clippy::unused_async_trait_impl)]
     async fn perform(_ctx: &AppContext, Json(_args): Json<DownloadJobArgs>) -> Result<()> {
-        // TODO: Some actual work goes here...
+        // the work goes here
 
         Ok(())
     }
