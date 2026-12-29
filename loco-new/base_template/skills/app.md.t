@@ -11,21 +11,21 @@ Read from the compiled app. `cargo loco describe --json` prints the same as JSON
 ### `Session` (table `sessions`)
 
 - `id`: bigint, primary key, has a default
-- `token`: text
-- `ip_address`: text, nullable
-- `user_agent`: text, nullable
+- `token`: varchar
+- `ip_address`: varchar, nullable
+- `user_agent`: varchar, nullable
 - `user_id`: bigint
-- `created_at`: timestamptz
-- `updated_at`: timestamptz
+- `created_at`: timestamp
+- `updated_at`: timestamp
 - belongs_to `user` → `User`
 
 ### `User` (table `users`)
 
 - `id`: bigint, primary key, has a default
-- `email`: text
-- `created_at`: timestamptz
-- `updated_at`: timestamptz
-- `password_digest`: text
+- `email`: varchar
+- `created_at`: timestamp
+- `updated_at`: timestamp
+- `password_digest`: varchar
 - has_many `sessions` → `Session`
 {%- elif settings.background and settings.background.queue_kind in ["Postgres", "Sqlite"] %}
 

@@ -209,3 +209,43 @@ fn a_name_is_not_empty() {
     let said = refusal(|s| s.create_view("", "SELECT 1"));
     assert!(said.contains("an empty name"), "{said}");
 }
+
+/// `describe` names a column's type from these, with no database.
+#[test]
+fn of_the_types_the_columns_end_up_with() {
+    let all = Migrations::new()
+        .add(
+            1,
+            "create",
+            F(|s| {
+                s.create_table("posts", |t| {
+                    t.id();
+                    t.string("title").limit(200);
+                    t.string("gone");
+                    t.timestamp("published_at");
+                    t.timestamps();
+                });
+                s.create_table("raw", |t| {
+                    t.id();
+                });
+            }),
+        )
+        .add(
+            2,
+            "change",
+            F(|s| {
+                s.rename_column("posts", "title", "name");
+                s.remove_column("posts", "gone");
+                s.add_column("posts", "body", |c| {
+                    c.text();
+                });
+            }),
+        );
+    let types = all.column_types(loco_orm::Dialect::Postgres).unwrap();
+    let of = |column: &str| types.get(&("posts".to_owned(), column.to_owned()));
+    assert_eq!(of("name"), Some(&ColType::String(Some(200))));
+    assert_eq!(of("body"), Some(&ColType::Text));
+    assert_eq!(of("published_at"), Some(&ColType::Timestamp));
+    assert_eq!(of("created_at"), Some(&ColType::DateTime));
+    assert_eq!((of("title"), of("gone")), (None, None));
+}

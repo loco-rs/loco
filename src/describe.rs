@@ -366,7 +366,7 @@ pub struct ModelInfo {
 pub struct ColumnInfo {
     /// The column's name.
     pub name: &'static str,
-    /// Its type, as a migration names it (`text`, `bigint`, `timestamp`).
+    /// Its type, as the migrations made it (`varchar`, `bigint`, `timestamp`).
     #[serde(rename = "type")]
     pub ty: String,
     /// Whether it takes `NULL`.
@@ -489,6 +489,45 @@ pub fn describe<H: Hooks>() -> AppDescription {
     describe_of(hooks_of::<H>())
 }
 
+/// Gives each column the type its migration gave it. One type of field reads several types of
+/// column (`String` a `varchar` and a `text`, `Timestamp` a `timestamp` and a `timestamptz`), so
+/// the model alone cannot tell. A column no migration is known to make keeps its field's type.
+#[cfg(loco_db)]
+fn as_migrated(
+    mut models: Vec<ModelInfo>,
+    migrations: &loco_orm::migrate::Migrations,
+) -> Vec<ModelInfo> {
+    let made = migrations
+        .column_types(Dialect::Postgres)
+        .unwrap_or_default();
+    for model in &mut models {
+        for column in &mut model.columns {
+            let key = (model.table.to_owned(), column.name.to_owned());
+            if let Some(name) = made.get(&key).and_then(type_name) {
+                column.ty = name;
+            }
+        }
+    }
+    models
+}
+
+/// The name of a type that a field's own type does not settle.
+#[cfg(loco_db)]
+fn type_name(ty: &loco_orm::migrate::ColType) -> Option<String> {
+    use loco_orm::migrate::ColType as T;
+    Some(match ty {
+        T::String(None) => "varchar".to_owned(),
+        T::String(Some(length)) => format!("varchar({length})"),
+        T::Char(length) => format!("char({length})"),
+        T::Text => "text".to_owned(),
+        T::Decimal(Some((precision, scale))) => format!("decimal({precision},{scale})"),
+        T::DateTime => "timestamp".to_owned(),
+        T::Timestamp => "timestamptz".to_owned(),
+        T::Jsonb => "jsonb".to_owned(),
+        _ => return None,
+    })
+}
+
 pub(crate) fn describe_of(hooks: AnyApp) -> AppDescription {
     let mut jobs = crate::jobs::Jobs::new();
     hooks.jobs(&mut jobs);
@@ -507,7 +546,7 @@ pub(crate) fn describe_of(hooks: AnyApp) -> AppDescription {
     AppDescription {
         app: hooks.app_name(),
         #[cfg(loco_db)]
-        models: models_of(hooks).entries,
+        models: as_migrated(models_of(hooks).entries, &hooks.migrations()),
         routes: RouteTable::from_routes(&crate::boot::drawn_routes_of(hooks))
             .routes()
             .iter()

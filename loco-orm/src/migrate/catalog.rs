@@ -1278,6 +1278,20 @@ impl Catalog {
         Some(DdlOp::RemoveExclusion(exclusion.clone()))
     }
 
+    /// The type of every column of the tables whose definition is known.
+    pub(super) fn column_types(&self) -> BTreeMap<(String, String), ColType> {
+        self.tables
+            .iter()
+            .filter(|(_, t)| !t.tainted)
+            .flat_map(|(name, t)| {
+                t.def
+                    .columns
+                    .iter()
+                    .map(move |c| ((name.clone(), c.name.clone()), c.ty.clone()))
+            })
+            .collect()
+    }
+
     fn replayed(&self, table: &str) -> Option<&Table> {
         self.tables.get(table).filter(|t| !t.tainted)
     }

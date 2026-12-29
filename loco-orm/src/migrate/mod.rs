@@ -408,6 +408,17 @@ impl Migrations {
             .collect())
     }
 
+    /// The type each column has after every migration, by table and column, read from the
+    /// recorded operations: no database is asked. A table that raw SQL changed is left out.
+    pub fn column_types(
+        &self,
+        dialect: Dialect,
+    ) -> Result<std::collections::BTreeMap<(String, String), ColType>> {
+        Ok(self
+            .catalog_before(i64::MAX, true, dialect)?
+            .column_types())
+    }
+
     fn entry(&self, version: i64) -> Result<&Entry> {
         self.entries
             .iter()
