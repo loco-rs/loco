@@ -16,7 +16,9 @@ Prints one `file:line: message` per violation; exit 1 if any.
 import argparse
 import os
 import re
+import shutil
 import sys
+import tempfile
 
 # Rank: a module may import modules of equal or lower rank (rule 3). Shared = 0.
 # Real modules of loco-orm/src (D63.6). model, load, write, expr, scope and raw are peers that
@@ -131,8 +133,18 @@ def check(crate):
 
 
 def self_test():
+    # The bad example names a crate that does not exist; it stands for sea-query here, so that no source file
+    # of the repository names that crate (D6468).
     fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "testdata", "layers", "loco-orm")
-    got = check(fx)
+    with tempfile.TemporaryDirectory() as tmp:
+        bad = os.path.join(tmp, "loco-orm")
+        shutil.copytree(fx, bad)
+        for d, _, files in os.walk(bad):
+            for f in files:
+                p = os.path.join(d, f)
+                text = open(p).read().replace("no_such_writer", "sea_query").replace("no-such-writer", "sea-query")
+                open(p, "w").write(text)
+        got = check(bad)
     want = [
         "Cargo.toml:5: loco-orm must not depend on `sea-query`",
         "Cargo.toml:6: loco-orm must not depend on `axum`",

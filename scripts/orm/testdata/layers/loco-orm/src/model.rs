@@ -1,3 +1,3 @@
 use crate::{exec::Executor, error::Error};
-use sea_query::Expr;
+use no_such_writer::Expr;
 // use sqlx::Pool;  (comment, ignored)

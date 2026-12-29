@@ -1,5 +1,5 @@
 use crate::driver;
-use sea_query::Query;
+use no_such_writer::Query;
 
 
 fn x() { let _ = sqlx::query("x"); }

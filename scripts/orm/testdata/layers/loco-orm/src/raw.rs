@@ -1,2 +1,2 @@
-use sea_query_sqlx::SqlxBinder;
+use no_such_writer_sqlx::SqlxBinder;
 use sqlx::Row;

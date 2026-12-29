@@ -2,5 +2,5 @@
 name = "loco-orm"
 
 [dependencies]
-sea-query = "1"
+no-such-writer = "1"
 axum = "0.8"
