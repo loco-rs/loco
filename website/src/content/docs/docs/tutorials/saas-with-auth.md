@@ -55,7 +55,7 @@ $ curl --location 'localhost:5150/api/session' \
 }
 ```
 
-A wrong password is `401`, and after 10 tries in 3 minutes the answer is `429`. The token is a JWT that names a row in the `sessions` table.
+A wrong password is `401`, and after 10 sign-ins in 3 minutes, right or wrong, the answer is `429`. The token is a JWT that names a row in the `sessions` table.
 
 ## 4. Call a protected endpoint
 
@@ -115,7 +115,7 @@ The generated tests in `tests/requests/notes.rs` sign a user in with `sign_in_an
 
 ## Next
 
-- [Protect a Route](/docs/how-to/jwt-auth) — strategies, `RequireAuthentication`, and the JWT extractors.
+- [Protect a Route](/docs/how-to/jwt-auth) — strategies, `RequireAuthentication`, and the `CurrentUser` extractor.
 - [Configuration reference](/docs/reference/configuration#auth) — every `auth:` key.
 - [The Tour](/docs/tutorials/the-tour) — models, workers, and tasks end to end.
 - [Add a model](/docs/how-to/add-model) — keep building out `notes`.
