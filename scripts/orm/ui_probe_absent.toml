@@ -251,21 +251,9 @@ why = "Rails raises ArgumentError for columns together with `using_index:`; `add
 names = ["NAN"]
 why = "the test assigns `BigDecimal(\"NaN\")`; a `Decimal` is always a number, so there is no such value"
 
-["loco-orm-conformance/tests/ui/persistence__test_becomes_keeps_extra_attributes"]
-names = ["extra_size"]
-why = "the test reads an attribute of the subclass on a record of the parent class, which has no such column"
-
-["loco-orm-conformance/tests/ui/persistence__test_create_columns_not_equal_attributes"]
-names = ["does_not_exist"]
-why = "the test hands a record an attribute that is no column of its table"
-
 ["loco-orm-conformance/tests/ui/persistence__test_reset_column_information_resets_children"]
 names = ["foo"]
 why = "the test adds a column to the table while the program runs; the model does not declare it"
-
-["loco-orm-conformance/tests/ui/persistence__test_update_columns_not_equal_attributes"]
-names = ["does_not_exist"]
-why = "the test hands a record an attribute that is no column of its table"
 
 ["loco-orm-conformance/tests/ui/persistence_inheritance__test_new_with_invalid_type"]
 names = ["NoSuchKind"]
@@ -294,18 +282,6 @@ why = "Rails raises UnknownAttributeError for the row's `unknown_attribute`: the
 ["loco-orm-conformance/tests/ui/persistence_insert_all__test_upsert_all_has_many_through"]
 names = ["upsert_all"]
 why = "Rails raises ArgumentError for `upsert_all` through a `has_many :through`; the collection of a plain `has_many` has the method"
-
-["loco-orm-conformance/tests/ui/persistence_persistence__test_becomes_keeps_extra_attributes"]
-names = ["extra_size"]
-why = "the test reads an attribute of the subclass on a record of the parent class, which has no such column"
-
-["loco-orm-conformance/tests/ui/persistence_persistence__test_create_columns_not_equal_attributes"]
-names = ["does_not_exist"]
-why = "the test hands a record an attribute that is no column of its table"
-
-["loco-orm-conformance/tests/ui/persistence_persistence__test_update_columns_not_equal_attributes"]
-names = ["does_not_exist"]
-why = "the test hands a record an attribute that is no column of its table"
 
 ["loco-orm-conformance/tests/ui/persistence_primary_keys__test_assign_id_raises_error_if_primary_key_doesnt_exist"]
 names = ["id"]
