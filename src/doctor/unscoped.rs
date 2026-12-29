@@ -220,7 +220,7 @@ pub fn check(root: &Path) -> Check {
         description: Some(format!(
             "{}\n   There is no process-wide default database: a statement outside every scope \
              fails with \"no database in scope\". Wrap the code in `ctx.db.scope(async {{ .. }})` \
-             (in a test, `crate::support::scoped` or `request(..)`), or name the database on the \
+             (in a test, `app.scope(..)`), or name the database on the \
              statement with `.on(&db)`.",
             places.join("\n   ")
         )),
