@@ -211,6 +211,10 @@ possible and Loco took another one.
 | `rails dbconsole`, `rails db` | `cargo loco dbconsole`; in production without `--write`, `sqlite3` is read-only and `psql` does not start | Choice: `db` is the group of `db` commands |
 | `rails test test/models` | `cargo loco test models::`, which is `cargo test` | Rust: a test is chosen by its name, not its file |
 | `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `SECRET_KEY_BASE` | the first two are read; `SESSION_SECRET` for the third, and `doctor` says so | Choice |
+| `RAILS_ENV` | `LOCO_ENV`; `RAILS_ENV` is read when it is not set | Choice of name |
+| `belongs_to :author` refuses a missing author | `#[belongs_to(author: Author)]` leaves that to the foreign key; add `required` for Rails' check and message | Choice: a foreign key in the database refuses such a row already |
+| `dependent: :destroy`, `dependent: :delete_all` | `dependent = delete`, `dependent = delete_all` | Choice of name: `delete` takes each child through its own `delete`, callbacks included, and `delete_all` is one statement |
+| `rails about`, `stats`, `notes`, `secret` | none | Choice: not built |
 | `db:setup` | `db prepare` (`db:setup` runs it) | Choice |
 | `db:migrate VERSION=x`, `db:migrate:up`, `:down`, `:reset` | `db migrate --to x`, `--up x`, `--down x`, `db reset --no-seed`; the Rails spellings are accepted | Choice |
 | `rails destroy` works the file names out again and deletes edited files too | `destroy` reads the record `generate` left in `.loco/generated/` and stops at a file you edited | Choice |
