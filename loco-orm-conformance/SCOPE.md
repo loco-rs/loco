@@ -65,13 +65,13 @@ The reasons for `na` are a closed list, `manifest/reasons.toml`:
 
 ## What passes
 
-The `port` rows in the last full run on both databases, which had 9969 of them. "Skipped by Rails" are tests that Rails
+The `port` rows in the last full run on both databases, which had 9967 of them. "Skipped by Rails" are tests that Rails
 itself does not run on that database. The `compile-fail` rows are checked by `tests/ui.rs`, on no database.
 
 | database | passes | skipped by Rails | known gap | needs PostgreSQL 18, not run | fails | not run |
 |---|---:|---:|---:|---:|---:|---:|
-| SQLite | 8962 | 977 | 30 | 0 | 0 | 0 |
-| PostgreSQL | 9691 | 239 | 32 | 7 | 0 | 0 |
+| SQLite | 8954 | 977 | 36 | 0 | 0 | 0 |
+| PostgreSQL | 9689 | 239 | 39 | 0 | 0 | 0 |
 
 A known gap is a test that Rails passes and loco-orm does not. The port says so and stops, and the name is in
 `research/orm-eval/state/gaps/` or `GAPS-PP.md` there.
@@ -89,9 +89,13 @@ A known gap is a test that Rails passes and loco-orm does not. The port says so 
 | `counter-cache-in-memory` | 1 | 1 | `associations__belongs_to_associations__test_belongs_to_counter_after_touch` |
 | `failed-migration-message` | 3 | 3 | `migration__test_migration_without_transaction`, `migration__test_migrator_one_up_with_exception_and_rollback`, `migration__test_migrator_one_up_with_exception_and_rollback_using_run` |
 | `in-memory-counter` | 6 | 6 | `associations__has_many_associations__test_counter_cache_updates_in_memory_after_concat`, `associations__has_many_associations__test_counter_cache_updates_in_memory_after_create`, `associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_array`, `associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns`, `associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled`, `associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled` |
+| `integral-decimal-literal` | 1 | 1 | `quoting__test_quote_bigdecimal` |
 | `keyless-callbacks` | 1 | 1 | `transactions__test_transaction_rollback_with_primarykeyless_tables` |
+| `model-inheritance` | 4 | 4 | `attribute_methods__test_alias_attribute_method_on_a_sti_class_is_available_on_subclasses`, `attribute_methods__test_alias_attribute_method_on_an_abstract_class_is_available_on_subclasses`, `attributes__test_attributes_added_after_subclasses_load_are_inherited`, `attributes__test_children_inherit_custom_properties` |
 | `private-field-constant` | 1 | 1 | `am__attribute_methods__test_should_not_interfere_with_respond_to_if_the_attribute_has_a_private_protected_method` |
+| `query-remembers-first` | 1 | 1 | `relations__test_scoped_first` |
 | `raw-bind-as-text` | 0 | 5 | `adapters__postgresql__bind_parameter__test_where_with_boolean_for_string_column_using_bind_parameters`, `adapters__postgresql__bind_parameter__test_where_with_decimal_for_string_column_using_bind_parameters`, `adapters__postgresql__bind_parameter__test_where_with_float_for_string_column_using_bind_parameters`, `adapters__postgresql__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters`, `adapters__postgresql__bind_parameter__test_where_with_rational_for_string_column_using_bind_parameters` |
+| `reconnect-waits` | 0 | 1 | `adapter__test_disconnect_and_recover_on_configure_connection_failure` |
 | `reload-forgets-preloads` | 2 | 2 | `strict_loading__test_strict_loading_has_one_reload`, `strict_loading__test_strict_loading_with_has_many_singular_association_and_reload` |
 | `rows-to-xml` | 1 | 1 | `relations__test_to_xml` |
 | `scope-includes-reference` | 1 | 1 | `associations__has_many_through_associations__test_has_many_through_with_through_scope_with_includes` |

@@ -1,10 +1,10 @@
 {
- "rows": 9969,
+ "rows": 9967,
  "sqlite": {
   "counts": {
-   "passed": 8962,
+   "passed": 8954,
    "rails_skipped": 977,
-   "gap": 30,
+   "gap": 36,
    "pg18": 0,
    "failed": 0,
    "missing": 0
@@ -50,11 +50,23 @@
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled",
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled"
    ],
+   "integral-decimal-literal": [
+    "quoting__test_quote_bigdecimal"
+   ],
    "keyless-callbacks": [
     "transactions__test_transaction_rollback_with_primarykeyless_tables"
    ],
+   "model-inheritance": [
+    "attribute_methods__test_alias_attribute_method_on_a_sti_class_is_available_on_subclasses",
+    "attribute_methods__test_alias_attribute_method_on_an_abstract_class_is_available_on_subclasses",
+    "attributes__test_attributes_added_after_subclasses_load_are_inherited",
+    "attributes__test_children_inherit_custom_properties"
+   ],
    "private-field-constant": [
     "am__attribute_methods__test_should_not_interfere_with_respond_to_if_the_attribute_has_a_private_protected_method"
+   ],
+   "query-remembers-first": [
+    "relations__test_scoped_first"
    ],
    "reload-forgets-preloads": [
     "strict_loading__test_strict_loading_has_one_reload",
@@ -78,10 +90,10 @@
  },
  "postgres": {
   "counts": {
-   "passed": 9691,
+   "passed": 9689,
    "rails_skipped": 239,
-   "gap": 32,
-   "pg18": 7,
+   "gap": 39,
+   "pg18": 0,
    "failed": 0,
    "missing": 0
   },
@@ -119,11 +131,23 @@
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled",
     "associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled"
    ],
+   "integral-decimal-literal": [
+    "quoting__test_quote_bigdecimal"
+   ],
    "keyless-callbacks": [
     "transactions__test_transaction_rollback_with_primarykeyless_tables"
    ],
+   "model-inheritance": [
+    "attribute_methods__test_alias_attribute_method_on_a_sti_class_is_available_on_subclasses",
+    "attribute_methods__test_alias_attribute_method_on_an_abstract_class_is_available_on_subclasses",
+    "attributes__test_attributes_added_after_subclasses_load_are_inherited",
+    "attributes__test_children_inherit_custom_properties"
+   ],
    "private-field-constant": [
     "am__attribute_methods__test_should_not_interfere_with_respond_to_if_the_attribute_has_a_private_protected_method"
+   ],
+   "query-remembers-first": [
+    "relations__test_scoped_first"
    ],
    "raw-bind-as-text": [
     "adapters__postgresql__bind_parameter__test_where_with_boolean_for_string_column_using_bind_parameters",
@@ -131,6 +155,9 @@
     "adapters__postgresql__bind_parameter__test_where_with_float_for_string_column_using_bind_parameters",
     "adapters__postgresql__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters",
     "adapters__postgresql__bind_parameter__test_where_with_rational_for_string_column_using_bind_parameters"
+   ],
+   "reconnect-waits": [
+    "adapter__test_disconnect_and_recover_on_configure_connection_failure"
    ],
    "reload-forgets-preloads": [
     "strict_loading__test_strict_loading_has_one_reload",
