@@ -29,7 +29,9 @@ area = "activemodel"
 ruby = "test_casting_objects_without_to_i"
 class = "ActiveModel::Type::IntegerTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+decision = "D6470"
+tags = ["t04:was:compile-fail"]
 
 [[test]]
 id = "am__type__integer__test_casting_nan_and_infinity"

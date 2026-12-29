@@ -47,6 +47,14 @@ async fn am__type__integer__test_random_objects_cast_to_nil() {
 }
 
 #[tokio::test]
+async fn am__type__integer__test_casting_objects_without_to_i() {
+    let _cx = Cx::active_model().await;
+    // `Object.new` is no input of an attribute; a date is one, and has no `to_i` in Ruby either.
+    let date = loco_orm::types::Date::from_ymd_opt(2004, 4, 15).unwrap();
+    check("L32", &cast(date));
+}
+
+#[tokio::test]
 async fn am__type__integer__test_casting_nan_and_infinity() {
     let _cx = Cx::active_model().await;
     check("L37", &cast(f64::NAN));

@@ -101,7 +101,9 @@ area = "activemodel"
 ruby = "test_serializable_hash_should_not_modify_options_passed_in_argument"
 class = "JsonSerializationTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+decision = "D6470"
+tags = ["t04:was:compile-fail"]
 
 [[test]]
 id = "am__serializers__json_serialization__test_as_json_should_serialize_timestamps"

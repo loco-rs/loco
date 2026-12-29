@@ -659,7 +659,9 @@ area = "activemodel"
 ruby = "test_details_retains_original_type_as_error"
 class = "ErrorsTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+decision = "D6470"
+tags = ["t04:was:compile-fail"]
 
 [[test]]
 id = "am__errors__test_group_by_attribute"

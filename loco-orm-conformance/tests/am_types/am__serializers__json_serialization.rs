@@ -6,6 +6,7 @@
 use loco_orm::error::ValidationErrors;
 use loco_orm::serializable::from_json;
 use loco_orm::{Serializable, Spec};
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -230,6 +231,26 @@ async fn am__serializers__json_serialization__test_should_return_hash_for_errors
     errors.add(Contact::name, "is too short (minimum is 2 characters)");
     errors.add(Contact::age, "must be 16 or over");
     check("L121", &serde_json::to_string(&errors).unwrap());
+}
+
+/// The options are the `Serializable` itself: used twice, they still leave out the name and nothing else.
+#[tokio::test]
+async fn am__serializers__json_serialization__test_serializable_hash_should_not_modify_options_passed_in_argument(
+) {
+    let _cx = Cx::active_model().await;
+    let contact = contact();
+    let options = Serializable::new(&contact).except(Contact::name);
+    let first = options.serializable_hash().unwrap();
+    let second = options.serializable_hash().unwrap();
+    // `options[:only]` is still nil: every other column is there.
+    let others = ["age", "created_at", "awesome", "preferences"];
+    check_held(
+        "L128",
+        &["assert_nil"],
+        first == second && others.iter().all(|name| second.contains_key(*name)),
+    );
+    // `options[:except]` is still `:name`.
+    check_held("L129", &["assert_equal"], !second.contains_key("name"));
 }
 
 #[tokio::test]

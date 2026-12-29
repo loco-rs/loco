@@ -4,8 +4,9 @@
 
 use loco_orm_conformance::ar::assoc::i1::{Human, Interest};
 use loco_orm_conformance::ar::assoc::xi::{
-    XiAhFace, XiAhHuman, XiStaleFace, XiStaleHuman, XiStalePost, XiStalePostComment,
+    SelfComment, XiAhFace, XiAhHuman, XiStaleFace, XiStaleHuman, XiStalePost, XiStalePostComment,
 };
+use loco_orm_conformance::fixtures::comments;
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::capture;
@@ -179,4 +180,34 @@ async fn associations__inverse_associations__test_inversed_instance_should_load_
     let held = face.related(XiAhFace::autosave_human).first().on(&tx).await;
     let held: Option<XiAhHuman> = held.unwrap().map(|human| (*human).clone());
     check("L1001", &held);
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_inverse_works_when_the_association_self_references_the_same_object(
+) {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let mut comment = SelfComment::find(comments::GREETINGS)
+        .on(&tx)
+        .await
+        .unwrap();
+    SelfComment::new()
+        .set(SelfComment::parent_id, comment.id)
+        .set(SelfComment::post_id, comment.post_id)
+        .set(SelfComment::body, "New Comment")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    comment.body = "OMG".to_owned();
+    let child = comment
+        .related(SelfComment::children)
+        .order(SelfComment::id.asc())
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // The child's parent is the comment in hand, with the body that was never saved.
+    check("L703", &child.parent().map(|parent| parent.body.clone()));
 }

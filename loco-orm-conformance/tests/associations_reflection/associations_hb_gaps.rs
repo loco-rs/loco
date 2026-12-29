@@ -488,6 +488,31 @@ async fn associations__join_model__test_deleting_by_integer_id_from_has_many_thr
 }
 
 #[tokio::test]
+async fn associations__join_model__test_deleting_by_string_id_from_has_many_through() {
+    use loco_orm_conformance::ar::assoc::j1::{Post, Tag};
+    let cx = Cx::new(&["posts", "authors", "author_addresses", "tags", "taggings"]).await;
+    let tx = cx.tx().await;
+    let post = Post::find(2).on(&tx).await.unwrap();
+    let before = post.related(Post::tags).count().on(&tx).await.unwrap();
+    // `post.tags.delete("1")`: text becomes an id where it is read.
+    let id = "1".parse::<Id<Tag>>().unwrap();
+    let removed = post
+        .assoc(Post::tags)
+        .delete_ids([id])
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L622/0:assert_equal", &removed);
+    let after = post.related(Post::tags).count().on(&tx).await.unwrap();
+    // `assert_difference "post.tags.count", -1`.
+    check("L622", &(after as i64 - before as i64));
+    check(
+        "L626",
+        &post.related(Post::tags).count().on(&tx).await.unwrap(),
+    );
+}
+
+#[tokio::test]
 async fn reflection__test_association_primary_key_uses_explicit_primary_key_option_as_first_priority(
 ) {
     use loco_orm::{RelColumn, RelationInfo};

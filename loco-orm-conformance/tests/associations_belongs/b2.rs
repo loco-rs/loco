@@ -1026,3 +1026,83 @@ async fn associations__belongs_to_associations__test_missing_attribute_error_is_
         .unwrap();
     check_err("L96", &client.related(Client::firm).map(|_| ()));
 }
+
+/// `validates :author_address, presence: true`: a required parent.
+#[model(table_name = "authors")]
+#[belongs_to(author_address: EAddress, required = always)]
+pub struct AddressedAuthor {
+    pub id: Id<AddressedAuthor>,
+    pub name: String,
+    pub author_address_id: Option<Id<EAddress>>,
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_belongs_to_with_out_of_range_value_assigning() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `author.author_address_id = 9223372036854775808`: a typed key cannot be that number, an untyped value can.
+    let author = AddressedAuthor::new()
+        .set(AddressedAuthor::name, "Temp")
+        .assign(
+            AddressedAuthor::author_address_id,
+            9_223_372_036_854_775_808_i128,
+        )
+        .unwrap();
+    let address = author
+        .clone()
+        .related(AddressedAuthor::author_address)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L1595", &address.map(|address| address.id));
+    let errors = match author.create().on(&tx).await {
+        Err(Error::Validation(errors)) => errors,
+        other => panic!("expected a validation error, got {other:?}"),
+    };
+    check_held("L1596", &["refute_predicate"], !errors.is_empty());
+    let details: serde_json::Value = errors
+        .details()
+        .filter(|(name, _, _)| *name == "author_address")
+        .map(|(_, kind, _)| serde_json::json!({ ":error": { "__sym": kind.code() } }))
+        .collect();
+    check("L1597", &details);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_stale_tracking_doesn_t_care_about_the_type() {
+    use loco_orm_conformance::ar::assoc::w1::WFirm;
+    use loco_orm_conformance::ar::assoc::w2::BAccount;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let apple = WFirm::new()
+        .set(WFirm::name, "Apple")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let citibank = BAccount::new()
+        .set(BAccount::credit_limit, 10)
+        .set(BAccount::firm_id, apple.id)
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let loaded = citibank
+        .related(BAccount::firm)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `citibank.firm_id = apple.id.to_s`: the key is the loaded firm's, whichever type it was given in.
+    let change = citibank
+        .change()
+        .assign(BAccount::firm_id, apple.id.to_string())
+        .unwrap();
+    check_held(
+        "L1640",
+        &["refute_predicate"],
+        change.attribute(BAccount::firm_id) == Some(loaded.id),
+    );
+}

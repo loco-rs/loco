@@ -164,3 +164,57 @@ async fn base__test_set_table_name_symbol_converted_to_string() {
     let _cx = Cx::new(&[]).await;
     check("L1343", &<ColdJoke as Model>::TABLE);
 }
+
+// ---- `k.table_name = ..`, given twice to one class: here two models, each with its own table (D6470) ----
+
+/// `klass.table_name = "foo"`.
+#[model(table_name = "foo")]
+pub struct XqFoo {
+    pub id: Id<XqFoo>,
+}
+
+/// `klass.table_name = "bar"`.
+#[model(table_name = "bar")]
+pub struct XqBar {
+    pub id: Id<XqBar>,
+}
+
+#[tokio::test]
+async fn base__test_quoted_table_name_after_set_table_name() {
+    use loco_orm::raw::quoting::quote_table_name;
+    let _cx = Cx::new(&[]).await;
+    check("L1350", &<XqFoo as Model>::TABLE);
+    check("L1351", &quote_table_name(<XqFoo as Model>::TABLE));
+    check("L1354", &<XqBar as Model>::TABLE);
+    check("L1355", &quote_table_name(<XqBar as Model>::TABLE));
+}
+
+#[tokio::test]
+async fn base__test_switching_between_table_name() {
+    use loco_orm_conformance::schema::{c, f::FunnyJoke};
+    let cx = Cx::new(&["funny_jokes"]).await;
+    let tx = cx.tx().await;
+    let before = FunnyJoke::query().count().on(&tx).await.unwrap();
+    // `k.table_name = "cold_jokes"; k.create`, then the same with "funny_jokes": each row goes to its own table.
+    c::ColdJoke::new().create().on(&tx).await.unwrap();
+    FunnyJoke::new().create().on(&tx).await.unwrap();
+    let after = FunnyJoke::query().count().on(&tx).await.unwrap();
+    check("L1291", &(after as i64 - before as i64));
+}
+
+#[tokio::test]
+async fn base__test_clear_cache_when_setting_table_name() {
+    use loco_orm_conformance::schema::{c, f::FunnyJoke};
+    let _cx = Cx::new(&[]).await;
+    let names = |columns: &[loco_orm::model::ColumnInfo]| -> Vec<&'static str> {
+        columns.iter().map(|column| column.name).collect()
+    };
+    let funny = names(<FunnyJoke as Model>::COLUMNS);
+    let cold = names(<c::ColdJoke as Model>::COLUMNS);
+    // The columns belong to the table of the model: nothing is left of the other table's.
+    check_held(
+        "L1311",
+        &["refute_equal"],
+        funny == ["id", "name"] && cold == ["id", "cold_name"],
+    );
+}
