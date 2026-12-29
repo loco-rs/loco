@@ -42,7 +42,7 @@ impl Post {
 
     pub async fn publish(self) -> orm::Result<Self> {
         self.change()
-            .set(Post::published_at, Some(orm::now()?))
+            .set(Post::published_at, Some(loco_rs::clock::now()))
             .update()
             .await
     }

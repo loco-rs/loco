@@ -202,7 +202,7 @@ impl Post {
     pub async fn publish(self) -> orm::Result<Post> {
         self.change()
             .set(Post::status, PostStatus::Published)
-            .set(Post::published_at, Some(orm::now()?))
+            .set(Post::published_at, Some(loco_rs::clock::now()))
             .update()
             .await
     }
@@ -224,7 +224,7 @@ impl Post {
 
     /// Deletes the drafts last touched more than `days` days ago; the number deleted.
     pub async fn prune_drafts(days: i64) -> orm::Result<u64> {
-        let cutoff = orm::now()? - chrono::Duration::days(days);
+        let cutoff = loco_rs::clock::now() - chrono::Duration::days(days);
         Self::filter(Self::status.eq(PostStatus::Draft) & Self::updated_at.lt(cutoff))
             .delete_all()
             .await

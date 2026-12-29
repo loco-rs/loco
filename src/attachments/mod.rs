@@ -372,7 +372,7 @@ pub async fn purge_unattached(older_than: Duration) -> Result<u64> {
 async fn purge_older(older_than: Duration) -> Result<u64> {
     let older_than = chrono::Duration::from_std(older_than)
         .map_err(|_| Error::string("the age is too large"))?;
-    let before = orm::now()? - older_than;
+    let before = crate::clock::now() - older_than;
     let service = current()?;
     let attached: HashSet<i64> = Attachment::query()
         .pluck(Attachment::blob_id)

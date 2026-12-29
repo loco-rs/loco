@@ -94,7 +94,7 @@ impl User {
             .await
             .required()?;
         if let Some(expired_at) = user.magic_link_expiration {
-            if expired_at >= orm::now()? {
+            if expired_at >= loco_rs::clock::now() {
                 Ok(user)
             } else {
                 tracing::debug!(
@@ -123,7 +123,7 @@ impl User {
             .await
             .required()?;
         if let Some(sent_at) = user.reset_sent_at {
-            if sent_at + Duration::minutes(RESET_TOKEN_EXPIRATION_MIN) >= orm::now()? {
+            if sent_at + Duration::minutes(RESET_TOKEN_EXPIRATION_MIN) >= loco_rs::clock::now() {
                 Ok(user)
             } else {
                 tracing::debug!(
@@ -194,7 +194,7 @@ impl User {
     /// when has DB query error
     pub async fn set_email_verification_sent(self) -> orm::Result<Self> {
         self.change()
-            .set(User::email_verification_sent_at, Some(orm::now()?))
+            .set(User::email_verification_sent_at, Some(loco_rs::clock::now()))
             .set(
                 User::email_verification_token,
                 Some(Uuid::new_v4().to_string()),
@@ -211,7 +211,7 @@ impl User {
     /// when has DB query error
     pub async fn set_forgot_password_sent(self) -> orm::Result<Self> {
         self.change()
-            .set(User::reset_sent_at, Some(orm::now()?))
+            .set(User::reset_sent_at, Some(loco_rs::clock::now()))
             .set(User::reset_token, Some(Uuid::new_v4().to_string()))
             .update()
             .await
@@ -224,7 +224,7 @@ impl User {
     /// when has DB query error
     pub async fn verified(self) -> orm::Result<Self> {
         self.change()
-            .set(User::email_verified_at, Some(orm::now()?))
+            .set(User::email_verified_at, Some(loco_rs::clock::now()))
             // Invalidate the verification token so it cannot be replayed after use.
             .set(User::email_verification_token, None)
             .update()
@@ -275,7 +275,7 @@ impl User {
     /// - Returns an error if database update fails
     pub async fn create_magic_link(self) -> orm::Result<Self> {
         let random_str = hash::random_string(MAGIC_LINK_LENGTH as usize);
-        let expired = orm::now()? + Duration::minutes(MAGIC_LINK_EXPIRATION_MIN.into());
+        let expired = loco_rs::clock::now() + Duration::minutes(MAGIC_LINK_EXPIRATION_MIN.into());
         self.change()
             .set(User::magic_link_token, Some(random_str))
             .set(User::magic_link_expiration, Some(expired))

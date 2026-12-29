@@ -2014,10 +2014,11 @@ where
 }
 
 /// The clock time of the database statements run on when none is named ([`Current`]), as
-/// `db.now()` gives it (Rails `Time.current`).
+/// `db.now()` gives it (Rails `Time.current`). An app reads `loco_rs::clock::now()`, the same clock.
 ///
 /// # Errors
 /// `Error::Scope` when no database resolves ([`Current::get`]).
+#[doc(hidden)]
 pub fn now() -> Result<Timestamp> {
     match Current::__peek() {
         Some(current) => Ok(current.now()),
