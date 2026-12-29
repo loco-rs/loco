@@ -1216,16 +1216,9 @@ mod tests {
     /// ignored without a word.
     #[test]
     fn a_variable_of_rails_that_nothing_reads_is_named() {
-        let folder = tree_fs::TreeBuilder::default()
-            .drop(true)
-            .add_file(
-                "test.yaml",
-                "
-logger:
-  enable: true
-  level: <%= get_env(name=\"LOG_LEVEL\", default=get_env(name=\"PATH\", default=\"info\")) | \
-                 replace(from=get_env(name=\"PATH\"), to=\"fatal\") %>
-server: { port: 5150, host: http://localhost, middlewares: {} }
+        // A build without a database refuses the block.
+        let database = if cfg!(any(feature = "sqlite", feature = "postgres")) {
+            "
 database:
   uri: 'sqlite::memory:'
   enable_logging: false
@@ -1233,7 +1226,23 @@ database:
   idle_timeout: 500
   min_connections: 1
   max_connections: 1
-",
+"
+        } else {
+            ""
+        };
+        let folder = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .add_file(
+                "test.yaml",
+                &("
+logger:
+  enable: true
+  level: <%= get_env(name=\"LOG_LEVEL\", default=get_env(name=\"PATH\", default=\"info\")) | \
+                 replace(from=get_env(name=\"PATH\"), to=\"fatal\") %>
+server: { port: 5150, host: http://localhost, middlewares: {} }
+"
+                .to_owned()
+                    + database),
             )
             .create()
             .unwrap();
