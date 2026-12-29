@@ -72,13 +72,13 @@ The reasons for `na` are a closed list, `manifest/reasons.toml`:
 """
 
 RESULTS = """\
-The `port` rows in the last full run on both databases, which had {rows} of them. "Skipped by Rails" are tests that Rails
+The table is the last full run on both databases of {rows} of the {all} Rails tests above, the `port` rows; {outside} of the
+{files} test files are out of scope, with no row that is a port or `compile-fail`. "Skipped by Rails" are tests that Rails
 itself does not run on that database. The `compile-fail` rows are checked by `tests/ui.rs`, on no database.
 
 {table}
 
-A known gap is a test that Rails passes and loco-orm does not. The port says so and stops, and the name is in
-`research/orm-eval/state/gaps/` or `GAPS-PP.md` there.
+A known gap is a test that Rails passes and loco-orm does not. The port says so and stops, and names the gap.
 
 {gaps}"""
 NO_RESULTS = "No run is recorded: `scripts/orm/scope.py --run` reads one."
@@ -144,7 +144,7 @@ def read_run(dirs, ports):
     return out
 
 
-def results_text(results):
+def results_text(results, scope):
     if not results:
         return NO_RESULTS
     table = ["| " + " | ".join(["database"] + [name for _, name in OUTCOMES]) + " |", "|---|" + "---:|" * len(OUTCOMES)]
@@ -161,13 +161,13 @@ def results_text(results):
         ids = sorted({i for v in by.values() for i in v})
         cells = [str(len(by.get(d, []))) for d in DATABASES] + [", ".join(f"`{i}`" for i in ids)]
         lines.append(f"| `{slug}` | " + " | ".join(cells) + " |")
-    return RESULTS.format(rows=results["rows"], table="\n".join(table), gaps="\n".join(lines))
+    return RESULTS.format(**scope, rows=results["rows"], table="\n".join(table), gaps="\n".join(lines))
 
 
 def render(manifest, results=None):
     suites = {name: collections.Counter() for name, _ in SUITES}
     total, reasons, mysql = collections.Counter(), collections.Counter(), collections.Counter()
-    templates = 0
+    templates = outside = 0
     for path in O.shard_paths(manifest):
         doc = O.load_toml(path)
         source, rows = doc["source"], doc.get("test", [])
@@ -175,6 +175,7 @@ def render(manifest, results=None):
         c["files"] += 1
         templates += sum(r.get("kind") in ("define_method", "eval") for r in rows)
         kinds = [r["status"].partition("(") for r in rows]
+        outside += all(status == "na" for status, _, _ in kinds)
         for status, _, arg in kinds:
             if status not in STATUSES:
                 raise ValueError(f"{path}: unknown status {status}")
@@ -195,11 +196,13 @@ def render(manifest, results=None):
         cells = [c["files"] + c["empty"], c["empty"], sum(c[s] for s in STATUSES)] + [c[s] for s in STATUSES]
         lines.append(f"| {name} | `{d}` | " + " | ".join(map(str, cells)) + " |")
     names = O.load_toml(os.path.join(manifest, "reasons.toml"))
+    empty, files = (sum(c[k] for c in suites.values()) for k in ("empty", "files"))
+    scope = {"all": sum(total.values()), "outside": outside + empty, "files": files + empty}
     return TEXT.format(
         templates=templates, suites="\n".join(lines), mysql_files=mysql["files"], mysql_rows=mysql["rows"],
         statuses="\n".join(f"| `{s}` | {MEANING[s]} | {total[s]} |" for s in STATUSES),
         reasons="\n".join(f"| {k} | {v} | {reasons[k]} |" for k, v in names.items()),
-        results=results_text(results))
+        results=results_text(results, scope))
 
 
 def self_test():
@@ -237,7 +240,7 @@ def self_test():
         assert ports == {"t0"}, ports
         run = read_run([os.path.join(m, "run")], ports)
         text = render(m, run)
-        for want in ["| SQLite | 0 | 0 | 1 | 0 | 0 | 0 |", "| PostgreSQL | 1 | 0 | 0 | 0 | 0 | 0 |", "| `x-y` | 1 | 0 | `t0` |"]:
+        for want in ["of 1 of the 9 Rails tests above, the `port` rows; 2 of the\n6 test files are out of scope", "| SQLite | 0 | 0 | 1 | 0 | 0 | 0 |", "| PostgreSQL | 1 | 0 | 0 | 0 | 0 | 0 |", "| `x-y` | 1 | 0 | `t0` |"]:
             assert want in text, (want, text)
         w("run/c.jsonl", line("t0", "sqlite", perturb=True))
         for bad in [lambda: read_run([os.path.join(m, "run")], ports), lambda: read_run([m], ports),

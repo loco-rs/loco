@@ -65,7 +65,8 @@ The reasons for `na` are a closed list, `manifest/reasons.toml`:
 
 ## What passes
 
-The `port` rows in the last full run on both databases, which had 9967 of them. "Skipped by Rails" are tests that Rails
+The table is the last full run on both databases of 9967 of the 11216 Rails tests above, the `port` rows; 59 of the
+490 test files are out of scope, with no row that is a port or `compile-fail`. "Skipped by Rails" are tests that Rails
 itself does not run on that database. The `compile-fail` rows are checked by `tests/ui.rs`, on no database.
 
 | database | passes | skipped by Rails | known gap | needs PostgreSQL 18, not run | fails | not run |
@@ -73,8 +74,7 @@ itself does not run on that database. The `compile-fail` rows are checked by `te
 | SQLite | 8954 | 977 | 36 | 0 | 0 | 0 |
 | PostgreSQL | 9689 | 239 | 39 | 0 | 0 | 0 |
 
-A known gap is a test that Rails passes and loco-orm does not. The port says so and stops, and the name is in
-`research/orm-eval/state/gaps/` or `GAPS-PP.md` there.
+A known gap is a test that Rails passes and loco-orm does not. The port says so and stops, and names the gap.
 
 | known gap | SQLite | PostgreSQL | tests |
 |---|---:|---:|---|
