@@ -112,6 +112,9 @@ debug-assertions = true
 overflow-checks = true
 [profile.dev.package.loco-gen]
 debug-assertions = true
+# `#[debug_handler]` does nothing without them.
+[profile.dev.package.axum-macros]
+debug-assertions = true
 {%- if settings.db %}
 [profile.dev.package.loco-orm]
 opt-level = 0
