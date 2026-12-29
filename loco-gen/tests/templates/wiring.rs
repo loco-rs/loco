@@ -183,6 +183,31 @@ fn every_variant_of_draw_is_wired_and_undone(
     assert_eq!(tree(&app.root), before);
 }
 
+/// rustfmt sorts the modules a run adds, and takes the attribute above one along.
+#[test]
+fn sign_in_is_undone_after_formatting() {
+    let app = app(ROUTES, APP, MIGRATIONS);
+    let requests = app.root.join("tests/requests/mod.rs");
+    fs::create_dir_all(requests.parent().unwrap()).unwrap();
+    fs::write(&requests, "mod home;\n").unwrap();
+    let before = tree(&app.root);
+    let snapshot = loco_gen::destroy::Snapshot::take(&app.root).unwrap();
+    run(&app.root, Component::Authentication {}).unwrap();
+    snapshot
+        .record("authentication", None, |files| {
+            loco_gen::format::files(&app.root, files);
+        })
+        .unwrap();
+    let wired = fs::read_to_string(&requests).unwrap();
+    assert!(
+        wired.contains("mod passwords;\n#[allow(dead_code)]\nmod prepare_data;\n"),
+        "{wired}"
+    );
+
+    loco_gen::destroy::destroy(&app.root, "authentication", None, false).unwrap();
+    assert_eq!(tree(&app.root), before);
+}
+
 /// The same for the hooks, the list of migrations and a model that a reference adds to.
 #[test]
 fn every_variant_of_the_other_places_is_wired_and_undone() {

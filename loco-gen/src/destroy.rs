@@ -69,11 +69,31 @@ impl Record {
 }
 
 impl Hunk {
-    /// Itself, or one hunk for every module when it only declares modules.
+    /// Itself, or one hunk for every module when it only declares modules. The attributes above a
+    /// module stay with it, as they do when rustfmt sorts the list.
     fn declarations(&self) -> Vec<Self> {
-        let only_modules = self.added.iter().all(|line| declared(line).is_some());
-        if self.removed.is_empty() && only_modules {
-            self.added.iter().map(|line| Self::line(line)).collect()
+        let is_attribute = |line: &str| {
+            let line = line.trim();
+            line.starts_with("#[") && line.ends_with(']')
+        };
+        let mut modules: Vec<Self> = Vec::new();
+        let mut attributes: Vec<String> = Vec::new();
+        for line in &self.added {
+            if declared(line).is_some() {
+                let mut added = std::mem::take(&mut attributes);
+                added.push(line.clone());
+                modules.push(Self {
+                    removed: Vec::new(),
+                    added,
+                });
+            } else if is_attribute(line) {
+                attributes.push(line.clone());
+            } else {
+                return vec![self.clone()];
+            }
+        }
+        if self.removed.is_empty() && attributes.is_empty() {
+            modules
         } else {
             vec![self.clone()]
         }
@@ -164,7 +184,8 @@ impl Snapshot {
 
     /// Records what changed since `self` as the work of `generator`.
     ///
-    /// `format` gets the files the run wrote or changed, and runs between the two
+    /// `format` gets the files the run wrote or changed, without the ones that the app keeps in a
+    /// layout of its own, and runs between the two
     /// looks at the app: the wiring is compared
     /// before it, so that lines it moves in the app's own code are not taken
     /// for generated ones, and the new files after it.
@@ -185,7 +206,11 @@ impl Snapshot {
             .filter(|(file, after)| self.files.get(*file) != Some(*after))
             .map(|(file, _)| file.clone())
             .collect();
-        format(&touched);
+        format(&crate::format::kept_tidy(
+            &self.root,
+            touched,
+            &self.files,
+        ));
 
         let path = record_path(&self.root, generator, name);
         let mut record = read_record(&path)?.unwrap_or_default();
@@ -330,7 +355,7 @@ pub fn destroy(
         for hunk in hunks.iter().flat_map(Hunk::declarations) {
             let list = hunk
                 .added
-                .first()
+                .last()
                 .and_then(|line| declared_list(file, declared(line)?))
                 .filter(|list| root.join(list).exists() && !done.deleted.contains(list));
             // The module it declares is still there.
@@ -490,6 +515,7 @@ fn take_out(
     let mut lines: Vec<String> = now.lines().map(str::to_string).collect();
     let mut complete = true;
     // Backwards, so that a hunk built on an earlier one goes first.
+    let hunks: Vec<Hunk> = hunks.iter().flat_map(Hunk::declarations).collect();
     for hunk in hunks.iter().rev() {
         complete &= undo(&mut lines, hunk, name);
     }
@@ -1374,6 +1400,56 @@ mod tests {
         let mut lines = vec!["features = [\"x\"]".to_string()];
         assert!(undo(&mut lines, &hunks[0], None));
         assert_eq!(lines, ["features = []"]);
+    }
+
+    #[test]
+    fn modules_that_rustfmt_sorted_go_with_their_attributes() {
+        let tree = app();
+        let root = &tree.root;
+        write(root, "tests/requests/mod.rs", "mod home;\nmod pages;\n");
+        write(root, "Cargo.toml", "[package]\nedition = \"2021\"\n");
+        let before = Snapshot::take(root).unwrap();
+        let list = "mod home;\nmod pages;\n#[allow(dead_code)]\nmod prepare_data;\nmod \
+                    passwords;\nmod sessions;\n";
+        write(root, "tests/requests/mod.rs", list);
+        before
+            .record("authentication", None, |files| {
+                crate::format::files(root, files);
+            })
+            .unwrap();
+        let sorted = "mod home;\nmod pages;\nmod passwords;\n#[allow(dead_code)]\nmod \
+                      prepare_data;\nmod sessions;\n";
+        assert_eq!(read(root, "tests/requests/mod.rs"), sorted);
+
+        destroy(root, "authentication", None, false).unwrap();
+        assert_eq!(
+            read(root, "tests/requests/mod.rs"),
+            "mod home;\nmod pages;\n"
+        );
+    }
+
+    #[test]
+    fn a_file_the_app_lays_out_its_own_way_is_not_formatted() {
+        let tree = app();
+        let root = &tree.root;
+        let own = "// The one everybody looks for goes first.\npub mod user;\npub mod session;\n";
+        write(root, "src/models/mod.rs", own);
+        let before = Snapshot::take(root).unwrap();
+        write(root, "src/models/mod.rs", &format!("{own}pub mod post;\n"));
+        write(root, "src/models/post.rs", "pub struct  Post ;\n");
+        before
+            .record("model", Some("post"), |files| {
+                crate::format::files(root, files);
+            })
+            .unwrap();
+        assert_eq!(
+            read(root, "src/models/mod.rs"),
+            format!("{own}pub mod post;\n")
+        );
+        assert_eq!(read(root, "src/models/post.rs"), "pub struct Post;\n");
+
+        destroy(root, "model", Some("post"), false).unwrap();
+        assert_eq!(read(root, "src/models/mod.rs"), own);
     }
 
     #[test]

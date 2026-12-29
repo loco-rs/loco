@@ -1,6 +1,7 @@
 //! `rustfmt` over the files a generator wrote, and no other file of the app.
 
 use std::{
+    collections::BTreeMap,
     fs,
     io::Write,
     path::Path,
@@ -28,13 +29,58 @@ pub fn files(root: &Path, files: &[String]) {
     });
 }
 
+/// `touched` without the files that were not as rustfmt leaves them before the run: whoever keeps
+/// a file in an order of their own gets the new lines and no other change. `before` has the files
+/// that were there.
+pub(crate) fn kept_tidy(
+    root: &Path,
+    touched: Vec<String>,
+    before: &BTreeMap<String, String>,
+) -> Vec<String> {
+    let edition = edition(root);
+    let is_tidy = |file: &str| {
+        let is_rust = Path::new(file).extension().is_some_and(|ext| ext == "rs");
+        let Some(source) = before.get(file).filter(|_| is_rust) else {
+            return true;
+        };
+        let folder = root.join(file);
+        folder
+            .parent()
+            .and_then(|folder| rustfmt(source, folder, &edition))
+            .is_some_and(|formatted| formatted == *source)
+    };
+    let tidy: Vec<bool> = thread::scope(|scope| {
+        let checks: Vec<_> = touched
+            .iter()
+            .map(|file| scope.spawn(|| is_tidy(file)))
+            .collect();
+        checks
+            .into_iter()
+            .map(|check| check.join().unwrap_or(false))
+            .collect()
+    });
+    let mut tidy = tidy.into_iter();
+    touched
+        .into_iter()
+        .filter(|_| tidy.next().unwrap_or(false))
+        .collect()
+}
+
 fn format(path: &Path, edition: &str) -> Option<()> {
     let source = fs::read_to_string(path).ok()?;
+    let formatted = rustfmt(&source, path.parent()?, edition)?;
+    (formatted != source)
+        .then(|| fs::write(path, formatted).ok())
+        .flatten()
+}
+
+/// `source` as rustfmt leaves it, with the settings that count in `folder`.
+fn rustfmt(source: &str, folder: &Path, edition: &str) -> Option<String> {
     // Given a path, rustfmt also formats every module the file declares. It does not when it reads
     // the source, and looks for its settings from the folder it runs in.
     let mut rustfmt = Command::new("rustfmt")
         .args(["--edition", edition])
-        .current_dir(path.parent()?)
+        .current_dir(folder)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -45,8 +91,8 @@ fn format(path: &Path, edition: &str) -> Option<()> {
     let output = rustfmt.wait_with_output().ok()?;
     sent.ok()?;
     let formatted = String::from_utf8(output.stdout).ok()?;
-    let formats = output.status.success() && !formatted.is_empty() && formatted != source;
-    formats.then(|| fs::write(path, formatted).ok()).flatten()
+    let formats = output.status.success() && (source.is_empty() || !formatted.is_empty());
+    formats.then_some(formatted)
 }
 
 /// The edition of the app, which may be the one of its workspace.
