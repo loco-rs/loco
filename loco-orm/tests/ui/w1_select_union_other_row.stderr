@@ -11,5 +11,7 @@ error[E0277]: the select returns `loco_orm::Id<Post>`, but `std::string::String`
 note: required by a bound in `query::compose::<impl loco_orm::Select<S, T>>::union`
  --> src/query/compose.rs
   |
+  | impl<S, T> Select<S, T> {
+...
   |     pub fn union<S2, T2: SameRows<T>>(self, other: Select<S2, T2>) -> Self {
   |                          ^^^^^^^^^^^ required by this bound in `query::compose::<impl Select<S, T>>::union`

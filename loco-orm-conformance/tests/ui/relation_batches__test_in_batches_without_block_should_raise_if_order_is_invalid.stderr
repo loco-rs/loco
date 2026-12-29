@@ -9,5 +9,7 @@ error[E0271]: type mismatch resolving `<[&str; 2] as IntoIterator>::Item == Batc
 note: required by a bound in `InBatches::<M, S, L, C>::orders`
  --> $WORKSPACE/loco-orm/src/query/batches.rs
   |
+  | impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L, C> {
+...
   |     pub fn orders(mut self, orders: impl IntoIterator<Item = BatchOrder>) -> Self {
   |                                                       ^^^^^^^^^^^^^^^^^ required by this bound in `InBatches::<M, S, L, C>::orders`

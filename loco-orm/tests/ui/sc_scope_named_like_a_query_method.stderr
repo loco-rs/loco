@@ -7,8 +7,8 @@ error[E0308]: mismatched types
 18 |     pub fn distinct(q: Query<Post>) -> Query<Post> {
    |            ^^^^^^^^ expected fn pointer, found fn item
    |
-   = note: expected fn pointer `fn(loco_orm::Query<Post, query::scoping::Elsewhere<Post>>) -> ScopeNameIsTakenByAMethodOfQuery`
-                 found fn item `fn(loco_orm::Query<Post, query::scoping::Elsewhere<Post>>) -> loco_orm::Query<Post, query::scoping::Elsewhere<Post>> {loco_orm::Query::<Post, query::scoping::Elsewhere<Post>>::distinct}`
+   = note: expected fn pointer `fn(Query<Post, Elsewhere<Post>>) -> ScopeNameIsTakenByAMethodOfQuery`
+                 found fn item `fn(Query<Post, Elsewhere<Post>>) -> loco_orm::Query<Post, query::scoping::Elsewhere<Post>> {loco_orm::Query::<Post, query::scoping::Elsewhere<Post>>::distinct}`
 
 error[E0308]: mismatched types
   --> tests/ui/sc_scope_named_like_a_query_method.rs:24:12

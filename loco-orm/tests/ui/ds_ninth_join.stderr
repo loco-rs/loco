@@ -8,8 +8,9 @@ error[E0277]: `(T9, T8)` is not part of this query (scope `loco_orm::scope::Scop
 note: required by a bound in `Query::<M, S, L>::join_on`
   --> src/query.rs
    |
+   | impl<M: Model, S, L> Query<M, S, L> {
+...
    |     pub fn join_on<N, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<N>, L>
-   |            ------- required by a bound in this associated function
 ...
    |         T: Within<S::Plus<N>, I>,
    |            ^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::join_on`

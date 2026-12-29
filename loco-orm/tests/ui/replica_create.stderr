@@ -23,5 +23,7 @@ error[E0277]: `Replica` cannot run this write
 note: required by a bound in `loco_orm::Run::<F, PrimaryOnly<W>>::on`
  --> src/exec/erased.rs
   |
+  | impl<F: IntoFuture, W> Run<F, PrimaryOnly<W>> {
+...
   |     pub fn on<E: super::Suits<W>>(self, on: &E) -> Run<On<F>, PrimaryOnly<W>> {
   |                  ^^^^^^^^^^^^^^^ required by this bound in `Run::<F, PrimaryOnly<W>>::on`

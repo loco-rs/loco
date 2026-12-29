@@ -16,8 +16,9 @@ error[E0277]: column `loco_orm::col::Col<Topic, topic::__names::title, 0, 1>` is
 note: required by a bound in `between`
   --> $WORKSPACE/loco-orm/src/expr.rs
    |
+   | pub trait Compare: IntoExpr {
+...
    |     fn between<A, B>(self, low: A, high: B) -> Cond<Self::Scope>
-   |        ------- required by a bound in this associated function
    |     where
    |         A: Value<Self, Self::Type>,
    |            ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Compare::between`
@@ -40,8 +41,9 @@ error[E0277]: column `loco_orm::col::Col<Topic, topic::__names::title, 0, 1>` is
 note: required by a bound in `between`
   --> $WORKSPACE/loco-orm/src/expr.rs
    |
+   | pub trait Compare: IntoExpr {
+...
    |     fn between<A, B>(self, low: A, high: B) -> Cond<Self::Scope>
-   |        ------- required by a bound in this associated function
 ...
    |         B: Value<Self, Self::Type>,
    |            ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Compare::between`

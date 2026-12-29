@@ -18,5 +18,7 @@ error[E0277]: `loco_orm::col::Col<Post, post::__names::id, 0, 0>` is not a relat
 note: required by a bound in `RelationInfo::describe`
  --> src/load.rs
   |
+  | impl RelationInfo {
+...
   |     pub fn describe<R: Relation>(_relation: R) -> Self {
   |                        ^^^^^^^^ required by this bound in `RelationInfo::describe`

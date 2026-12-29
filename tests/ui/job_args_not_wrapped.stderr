@@ -22,6 +22,8 @@ help: the following other types implement trait `Keyed`
 note: required by a bound in `loco_rs::prelude::Job::Args`
   --> src/jobs.rs
    |
+   | pub trait Job: Sized + Send + Sync + 'static {
+   |     /// What the job receives. A model record is queued as its id.
    |     type Args: JobArgs;
    |                ^^^^^^^ required by this bound in `Job::Args`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

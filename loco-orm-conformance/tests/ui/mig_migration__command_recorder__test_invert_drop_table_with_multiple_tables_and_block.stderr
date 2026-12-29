@@ -11,6 +11,8 @@ error[E0277]: expected an `FnOnce(&mut TableBuilder)` closure, found `&str`
 note: required by a bound in `Schema::drop_table_with`
  --> $WORKSPACE/loco-orm/src/migrate/schema.rs
   |
+  | impl Schema {
+...
   |     pub fn drop_table_with(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
   |                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Schema::drop_table_with`
 

@@ -24,5 +24,5 @@ note: the trait `Keyed` must be implemented
 help: use associated function syntax instead
    |
 10 -     Matey::query().find(1).on(db).await
-10 +     Query<Matey>::find(1).on(db).await
+10 +     Query::<Matey>::find(1).on(db).await
    |

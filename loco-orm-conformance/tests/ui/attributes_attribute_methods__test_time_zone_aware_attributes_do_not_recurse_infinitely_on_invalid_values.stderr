@@ -23,8 +23,9 @@ error[E0277]: column `loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>` is `
 note: required by a bound in `loco_orm::Build::<M>::set`
   --> $WORKSPACE/loco-orm/src/write/build.rs
    |
+   | impl<M: Model> Build<M> {
+...
    |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
-   |            --- required by a bound in this associated function
    |     where
    |         K: SetKey<M, V, W>,
    |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`
@@ -37,8 +38,8 @@ error[E0277]: column `loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>` is `
    |                          |
    |                          required by a bound introduced by this call
    |
-help: the trait `Value<loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>, chrono::naive::time::NaiveTime>` is not implemented for `i64`
-      but trait `Value<loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>, i64>` is implemented for it
+help: the trait `Value<Col<Topic, bonus_time, 0, 1>, chrono::naive::time::NaiveTime>` is not implemented for `i64`
+      but trait `Value<Col<Topic, bonus_time, 0, 1>, i64>` is implemented for it
   --> $WORKSPACE/loco-orm/src/expr.rs
    |
    |               impl<X> Value<X, $t> for $v {
@@ -59,8 +60,9 @@ help: the trait `Value<loco_orm::col::Col<Topic, __names::bonus_time, 0, 1>, chr
 note: required by a bound in `loco_orm::Build::<M>::set`
   --> $WORKSPACE/loco-orm/src/write/build.rs
    |
+   | impl<M: Model> Build<M> {
+...
    |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
-   |            --- required by a bound in this associated function
    |     where
    |         K: SetKey<M, V, W>,
    |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`

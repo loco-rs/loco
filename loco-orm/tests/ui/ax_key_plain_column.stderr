@@ -11,8 +11,9 @@ error[E0271]: type mismatch resolving `<Col<Member, name, 0, 1> as Column>::Type
 note: required by a bound in `loco_orm::Key::<M, T, V>::new`
   --> src/write/dirty.rs
    |
+   | impl<M: Model, T, V> Key<M, T, V> {
+   |     /// The key `read` of the document column `column`. The column must be a `Json<T>` column of `M`.
    |     pub const fn new<C>(_column: C, read: fn(&T) -> V) -> Self
-   |                  --- required by a bound in this associated function
    |     where
    |         C: Column<Model = M, Type = crate::types::Json<T>>,
    |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Key::<M, T, V>::new`

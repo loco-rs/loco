@@ -84,7 +84,7 @@ error[E0308]: mismatched types
   --> tests/ui/associations__eager__test_eager_loading_with_a_polymorphic_association_won_t_work_consistently.rs:19:5
    |
 19 |     Essay::query().eager_load(Essay::writer).all().on(db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<Vec<Essay>, Error>`, found `Result<Vec<LoadedEssay<(..., ())>>, ...>`
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<Vec<Essay>, Error>`, found `Result<Vec<LoadedEssay<(_, ())>>, Error>`
    |
-   = note: expected enum `std::result::Result<Vec<Essay>, loco_orm::Error>`
-              found enum `std::result::Result<Vec<LoadedEssay<(Include<essay::writer, _>, ())>>, loco_orm::Error>`
+   = note: expected enum `Result<Vec<Essay>, Error>`
+              found enum `Result<Vec<LoadedEssay<(Include<essay::writer, _>, ())>>, Error>`

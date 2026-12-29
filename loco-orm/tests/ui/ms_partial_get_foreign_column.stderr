@@ -9,5 +9,7 @@ error[E0271]: type mismatch resolving `<Col<Other, label, 0, 1> as Column>::Mode
 note: required by a bound in `Partial::<M>::get`
   --> src/query/partial.rs
    |
+   | impl<M: Model> Partial<M> {
+...
    |     pub fn get<C: Column<Model = M>>(
    |                          ^^^^^^^^^ required by this bound in `Partial::<M>::get`

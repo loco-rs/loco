@@ -19,5 +19,7 @@ help: the following other types implement trait `MergedInto<M, S, L>`
 note: required by a bound in `query::merge::<impl Query<M, S, L>>::merge`
   --> $WORKSPACE/loco-orm/src/query/merge.rs
    |
+   | impl<M: Model, S, L> Query<M, S, L> {
+...
    |     pub fn merge<O: MergedInto<M, S, L>>(self, other: O) -> O::Out {
    |                     ^^^^^^^^^^^^^^^^^^^ required by this bound in `query::merge::<impl Query<M, S, L>>::merge`

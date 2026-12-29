@@ -15,8 +15,9 @@ help: the trait `From<&str>` is not implemented for `loco_orm::Id<Tag>`
 note: required by a bound in `ThroughManyOf::<'_, R>::delete_ids`
   --> $WORKSPACE/loco-orm/src/write/assoc.rs
    |
+   | impl<R> ThroughManyOf<'_, R>
+...
    |     pub async fn delete_ids<E, K>(
-   |                  ---------- required by a bound in this associated function
 ...
    |         K: Into<<R::Target as Keyed>::Key>,
    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ThroughManyOf::<'_, R>::delete_ids`

@@ -64,7 +64,7 @@ error[E0308]: mismatched types
   --> tests/ui/associations_reflection__test_includes_accepts_strings.rs:12:5
    |
 12 |     Hotel::query().includes("departments").all().on(db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<Vec<Hotel>, Error>`, found `Result<Vec<LoadedHotel<(..., ())>>, ...>`
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<Vec<Hotel>, Error>`, found `Result<Vec<LoadedHotel<(_, ())>>, Error>`
    |
-   = note: expected enum `std::result::Result<Vec<Hotel>, loco_orm::Error>`
-              found enum `std::result::Result<Vec<LoadedHotel<(Include<&str>, ())>>, loco_orm::Error>`
+   = note: expected enum `Result<Vec<Hotel>, Error>`
+              found enum `Result<Vec<LoadedHotel<(Include<&str>, ())>>, Error>`

@@ -11,5 +11,7 @@ error[E0271]: type mismatch resolving `<[{integer}; 1] as IntoIterator>::Item ==
 note: required by a bound in `loco_orm::RowCompare::in_list`
   --> $WORKSPACE/loco-orm/src/expr.rs
    |
+   | pub trait RowCompare: Sized {
+...
    |     fn in_list<L: IntoIterator<Item = Self::Values>>(self, values: L) -> Cond<Self::Scope> {
    |                                ^^^^^^^^^^^^^^^^^^^ required by this bound in `RowCompare::in_list`

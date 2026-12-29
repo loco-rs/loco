@@ -24,8 +24,9 @@ help: the trait `loco_orm::expr::Value<loco_orm::col::Col<loco_orm_conformance::
 note: required by a bound in `loco_orm::Compare::not_in_list`
   --> $WORKSPACE/loco-orm/src/expr.rs
    |
+   | pub trait Compare: IntoExpr {
+...
    |     fn not_in_list<L>(self, values: L) -> Cond<Self::Scope>
-   |        ----------- required by a bound in this associated function
 ...
    |         L::Item: Value<Self, Self::Type>,
    |                  ^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Compare::not_in_list`

@@ -18,8 +18,9 @@ error[E0277]: column `post::__names::created_at` is `chrono::datetime::DateTime<
 note: required by a bound in `loco_orm::Build::<M>::set`
  --> src/write/build.rs
   |
+  | impl<M: Model> Build<M> {
+...
   |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
-  |            --- required by a bound in this associated function
   |     where
   |         K: SetKey<M, V, W>,
   |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`

@@ -43,7 +43,7 @@ note: required by a bound in `Encrypted::<S>::new`
   |         ^^^^^^ required by this bound in `Encrypted::<S>::new`
   |     /// Wrap plaintext for a write or an equality filter.
   |     pub fn new(plaintext: impl Into<String>) -> Self {
-  |            --- required by a bound in this associated function
+  |
 help: consider further restricting type parameter `S` with trait `Scheme`
   |
 6 | fn takes<S: BinaryScheme + loco_orm::Scheme>() -> Encrypted<S> {

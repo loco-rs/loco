@@ -14,5 +14,7 @@ note: expected this to be `Reviewed`
 note: required by a bound in `holding`
   --> src/validate.rs
    |
+   | pub trait Holding: crate::load::Relation {
+   |     /// The children this owner holds through the relation.
    |     fn holding<T: Valid<Model = Self::Target>>(self, items: &[T]) -> Children<'_, Self, T> {
    |                         ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Holding::holding`

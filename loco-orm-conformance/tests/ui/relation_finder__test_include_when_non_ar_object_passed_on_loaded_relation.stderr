@@ -10,3 +10,24 @@ error[E0308]: mismatched types
               found reference `&&'static str`
 note: method defined here
   --> $RUST/core/src/slice/mod.rs
+note: the `contains` call is resolved to the method in `core::slice::<impl [T]>`, shadowing the methods of the same name on 8 other traits
+  --> tests/ui/relation_finder__test_include_when_non_ar_object_passed_on_loaded_relation.rs:21:15
+   |
+21 |     customers.contains(&"I'm not an AR object")
+   |               ^^^^^^^^ refers to `core::slice::<impl [T]>::contains`
+   = note: additionally, there are 2 other available methods that aren't in scope
+help: you might have meant to call one of the other methods; you can use the fully-qualified path to call one of them explicitly
+   |
+21 -     customers.contains(&"I'm not an AR object")
+21 +     <_ as std::ops::RangeBounds<_>>::contains::<_>(&customers, &"I'm not an AR object")
+   |
+21 -     customers.contains(&"I'm not an AR object")
+21 +     <_ as loco_orm::Text>::contains::<_>(customers, &"I'm not an AR object")
+   |
+21 -     customers.contains(&"I'm not an AR object")
+21 +     <_ as loco_orm::Array>::contains::<_>(customers, &"I'm not an AR object")
+   |
+21 -     customers.contains(&"I'm not an AR object")
+21 +     <_ as loco_orm::JsonDoc>::contains::<_>(customers, &"I'm not an AR object")
+   |
+   = and 6 other candidates

@@ -13,8 +13,9 @@ help: the trait `loco_orm::model::hints::NoSave` is not implemented for `Post`
 note: required by a bound in `loco_orm::model::hints::RailsMethods::save`
  --> src/model/hints.rs
   |
+  | pub trait RailsMethods: Sized {
+  |     /// Rails `post.save`.
   |     fn save(self) -> Run<Ready<Result<()>>>
-  |        ---- required by a bound in this associated function
   |     where
   |         Self: NoSave,
   |               ^^^^^^ required by this bound in `RailsMethods::save`

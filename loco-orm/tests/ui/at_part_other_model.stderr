@@ -9,8 +9,9 @@ error[E0271]: type mismatch resolving `<Col<Comment, body, 0, 3> as Column>::Mod
 note: required by a bound in `Part::<M>::new`
  --> src/query/compose.rs
   |
+  | impl<M: Model> Part<M> {
+  |     /// Write `value` to `column`.
   |     pub fn new<C>(_column: C, value: impl Into<C::Type>) -> Self
-  |            --- required by a bound in this associated function
   |     where
   |         C: crate::model::Column<Model = M> + crate::write::Assignable,
   |                                 ^^^^^^^^^ required by this bound in `Part::<M>::new`

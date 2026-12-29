@@ -7,8 +7,8 @@ error[E0308]: mismatched types
 16 |     pub fn explain(q: Query<Post>) -> Query<Post> {
    |            ^^^^^^^ expected fn pointer, found fn item
    |
-   = note: expected fn pointer `fn(loco_orm::Query<Post, query::scoping::Elsewhere<Post>>) -> ScopeNameIsTakenByAMethodOfQuery`
-                 found fn item `fn(loco_orm::Query<Post, query::scoping::Elsewhere<Post>>) -> loco_orm::Run<impl IntoFuture<Output = Result<std::string::String, loco_orm::Error>, IntoFuture = impl Future<Output = Result<std::string::String, loco_orm::Error>>>> {loco_orm::Query::<Post, query::scoping::Elsewhere<Post>>::explain}`
+   = note: expected fn pointer `fn(Query<Post, Elsewhere<Post>>) -> ScopeNameIsTakenByAMethodOfQuery`
+                 found fn item `fn(Query<Post, Elsewhere<Post>>) -> loco_orm::Run<impl IntoFuture<Output = Result<std::string::String, loco_orm::Error>, IntoFuture = impl Future<Output = Result<std::string::String, loco_orm::Error>>>> {loco_orm::Query::<Post, query::scoping::Elsewhere<Post>>::explain}`
 
 error[E0308]: mismatched types
   --> tests/ui/querying_scoping__named_scoping__test_scopes_name_is_relation_method.rs:21:12

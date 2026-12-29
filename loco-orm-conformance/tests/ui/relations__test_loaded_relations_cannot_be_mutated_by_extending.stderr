@@ -8,7 +8,7 @@ error[E0382]: use of moved value: `relation`
 11 |     let _ = relation.order(Post::id);
    |             ^^^^^^^^ value used here after move
    |
-note: `Query::<M, S, L>::all` takes ownership of the receiver `self`, which moves `relation`
+note: `loco_orm::Query::<M, S, L>::all` takes ownership of the receiver `self`, which moves `relation`
   --> $WORKSPACE/loco-orm/src/query.rs
    |
    |     pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<L::Output>>

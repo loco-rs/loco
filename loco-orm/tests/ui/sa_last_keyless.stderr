@@ -12,8 +12,9 @@ help: the trait `Ordered` is not implemented for `Edge`
 note: required by a bound in `Query::<M, S, L>::last`
   --> src/query.rs
    |
+   | impl<M: Model, S, L> Query<M, S, L> {
+...
    |     pub async fn last<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
-   |                  ---- required by a bound in this associated function
 ...
    |         M: Ordered,
    |            ^^^^^^^ required by this bound in `Query::<M, S, L>::last`
@@ -32,8 +33,9 @@ help: the trait `Ordered` is not implemented for `Edge`
 note: required by a bound in `Query::<M, S, L>::last`
   --> src/query.rs
    |
+   | impl<M: Model, S, L> Query<M, S, L> {
+...
    |     pub async fn last<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
-   |                  ---- required by a bound in this associated function
 ...
    |         M: Ordered,
    |            ^^^^^^^ required by this bound in `Query::<M, S, L>::last`
@@ -52,8 +54,9 @@ help: the trait `Ordered` is not implemented for `Edge`
 note: required by a bound in `Query::<M, S, L>::last`
   --> src/query.rs
    |
+   | impl<M: Model, S, L> Query<M, S, L> {
+...
    |     pub async fn last<E: Executor>(self, db: &E) -> Result<Option<L::Output>>
-   |                  ---- required by a bound in this associated function
 ...
    |         M: Ordered,
    |            ^^^^^^^ required by this bound in `Query::<M, S, L>::last`

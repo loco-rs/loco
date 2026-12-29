@@ -9,8 +9,9 @@ error[E0277]: a model has no `attribute(..)` declaration: its fields are the str
 note: required by a bound in `loco_orm::model::hints::RailsMethods::attribute`
  --> $WORKSPACE/loco-orm/src/model/hints.rs
   |
+  | pub trait RailsMethods: Sized {
+...
   |     fn attribute<A>(_name: A)
-  |        --------- required by a bound in this associated function
   |     where
   |         Self: NoAttribute,
   |               ^^^^^^^^^^^ required by this bound in `RailsMethods::attribute`

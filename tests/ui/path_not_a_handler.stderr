@@ -13,7 +13,6 @@ note: required by a bound in `loco_rs::prelude::path`
   --> src/controller/routing/params.rs
    |
    | pub fn path<H, T>(handler: H, params: impl PathParams) -> Result<String>
-   |        ---- required by a bound in this function
    | where
    |     H: crate::controller::routing::RouteHandler<T>,
    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `path`

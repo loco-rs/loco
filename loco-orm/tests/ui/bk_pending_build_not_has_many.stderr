@@ -14,8 +14,9 @@ note: expected this to be `loco_orm::load::Many`
 note: required by a bound in `loco_orm::Pending::<M>::build`
   --> src/write/callbacks.rs
    |
+   | impl<M: Model + Keyed + Writable> Pending<M> {
+   |     /// Build a record of a `has_many` (Rails `audit_logs.build message: ".."`).
    |     pub fn build<R, G, I>(&mut self, _relation: R, child: G)
-   |            ----- required by a bound in this associated function
    |     where
    |         R: Owns<Source = M, Card = Many>,
    |                             ^^^^^^^^^^^ required by this bound in `Pending::<M>::build`

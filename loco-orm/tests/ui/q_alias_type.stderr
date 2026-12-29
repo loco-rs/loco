@@ -9,8 +9,9 @@ error[E0271]: type mismatch resolving `<Col<Post, votes, 0, 4> as Column>::Type 
 note: required by a bound in `as_`
  --> src/expr.rs
   |
+  | pub trait Alias: IntoExpr {
+...
   |     fn as_<C>(self, name: C) -> Expr<Self::Scope, Self::Type, Self::Null>
-  |        --- required by a bound in this associated function
   |     where
   |         C: Column<Type = Self::Type>,
   |                   ^^^^^^^^^^^^^^^^^ required by this bound in `Alias::as_`

@@ -1,12 +1,14 @@
 error[E0576]: cannot find method or associated constant `some_method_that_is_not_on_super` in trait `Parent`
   --> tests/ui/attributes_attribute_methods__test_calling_super_when_the_parent_does_not_define_method_raises_nomethoderror.rs:16:27
    |
- 6 |     fn some_other_method(&self) {}
-   |     --------------------------- associated function `some_other_method` defined here
-...
 16 |         <Self as Parent>::some_method_that_is_not_on_super(self);
    |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not found in `Parent`
    |
+note: associated function `some_other_method` defined here
+  --> tests/ui/attributes_attribute_methods__test_calling_super_when_the_parent_does_not_define_method_raises_nomethoderror.rs:6:5
+   |
+ 6 |     fn some_other_method(&self) {}
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 help: maybe you meant this associated function
    |
 16 -         <Self as Parent>::some_method_that_is_not_on_super(self);

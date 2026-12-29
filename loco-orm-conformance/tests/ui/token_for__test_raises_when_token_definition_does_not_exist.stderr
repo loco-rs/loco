@@ -20,6 +20,8 @@ help: the trait `TokenFor<<C as Column>::Model>` is implemented for `ResetToken<
 note: required by a bound in `find_by_token_for`
   --> $WORKSPACE/loco-orm/src/model/signed.rs
    |
+   | pub trait GeneratesTokens: Keyed
+...
    |     fn find_by_token_for<P: TokenFor<Self>, E: Executor>(
    |                             ^^^^^^^^^^^^^^ required by this bound in `GeneratesTokens::find_by_token_for`
 
@@ -45,6 +47,8 @@ help: the trait `TokenFor<<C as Column>::Model>` is implemented for `ResetToken<
 note: required by a bound in `find_by_token_for`
   --> $WORKSPACE/loco-orm/src/model/signed.rs
    |
+   | pub trait GeneratesTokens: Keyed
+...
    |     fn find_by_token_for<P: TokenFor<Self>, E: Executor>(
    |                             ^^^^^^^^^^^^^^ required by this bound in `GeneratesTokens::find_by_token_for`
 
@@ -70,6 +74,8 @@ help: the trait `TokenFor<<C as Column>::Model>` is implemented for `ResetToken<
 note: required by a bound in `find_by_token_for`
   --> $WORKSPACE/loco-orm/src/model/signed.rs
    |
+   | pub trait GeneratesTokens: Keyed
+...
    |     fn find_by_token_for<P: TokenFor<Self>, E: Executor>(
    |                             ^^^^^^^^^^^^^^ required by this bound in `GeneratesTokens::find_by_token_for`
 
@@ -95,5 +101,7 @@ help: the trait `TokenFor<<C as Column>::Model>` is implemented for `ResetToken<
 note: required by a bound in `find_by_token_for`
   --> $WORKSPACE/loco-orm/src/model/signed.rs
    |
+   | pub trait GeneratesTokens: Keyed
+...
    |     fn find_by_token_for<P: TokenFor<Self>, E: Executor>(
    |                             ^^^^^^^^^^^^^^ required by this bound in `GeneratesTokens::find_by_token_for`

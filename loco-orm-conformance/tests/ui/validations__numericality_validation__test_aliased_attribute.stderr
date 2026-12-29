@@ -11,8 +11,9 @@ error[E0277]: `.set` takes a column of `loco_orm_conformance::ar::BalancedNumeri
 note: required by a bound in `loco_orm::write::build::Build::<M>::set`
  --> $WORKSPACE/loco-orm/src/write/build.rs
   |
+  | impl<M: Model> Build<M> {
+...
   |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
-  |            --- required by a bound in this associated function
   |     where
   |         K: SetKey<M, V, W>,
   |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`

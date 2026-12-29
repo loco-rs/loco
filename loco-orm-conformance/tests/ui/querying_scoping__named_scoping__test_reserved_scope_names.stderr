@@ -48,5 +48,5 @@ error[E0308]: mismatched types
 22 |     pub fn all(q: Query<Topic>) -> Query<Topic> {
    |            ^^^ expected fn pointer, found fn item
    |
-   = note: expected fn pointer `fn(loco_orm::Query<Topic, query::scoping::Elsewhere<Topic>>) -> ScopeNameIsTakenByAMethodOfQuery`
-                 found fn item `fn(loco_orm::Query<Topic, query::scoping::Elsewhere<Topic>>) -> loco_orm::Run<impl IntoFuture<Output = Result<Vec<<() as loco_orm::load::LoadSet<Topic>>::Output>, loco_orm::Error>, IntoFuture = impl Future<Output = Result<Vec<<() as loco_orm::load::LoadSet<Topic>>::Output>, loco_orm::Error>>>> {loco_orm::Query::<Topic, query::scoping::Elsewhere<Topic>>::all}`
+   = note: expected fn pointer `fn(Query<Topic, Elsewhere<Topic>>) -> ScopeNameIsTakenByAMethodOfQuery`
+                 found fn item `fn(Query<Topic, Elsewhere<Topic>>) -> loco_orm::Run<impl IntoFuture<Output = Result<Vec<<() as loco_orm::load::LoadSet<Topic>>::Output>, loco_orm::Error>, IntoFuture = impl Future<Output = Result<Vec<<() as loco_orm::load::LoadSet<Topic>>::Output>, loco_orm::Error>>>> {loco_orm::Query::<Topic, query::scoping::Elsewhere<Topic>>::all}`

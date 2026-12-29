@@ -25,5 +25,5 @@ note: the candidate is defined in the trait `Model`
 help: use associated function syntax instead
   |
 6 -     let _ = Post::query().lock().count(db).await;
-6 +     let _ = Locked<Post>::count(db).await;
+6 +     let _ = Locked::<Post>::count(db).await;
   |

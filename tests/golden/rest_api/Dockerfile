@@ -3,7 +3,7 @@
 # glibc it was linked with, or a later one.
 #   docker build -t rest_api .
 
-FROM rust:1.98-slim-trixie AS build
+FROM rust:1.100-slim-trixie AS build
 WORKDIR /app
 COPY . .
 # The linker flag makes the binary smaller. It needs glibc 2.36, which this Debian has.

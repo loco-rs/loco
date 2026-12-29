@@ -50,7 +50,7 @@ model structure.
 | `loco-orm-macros` | `#[model]`, `#[db_enum]`, `#[sti_enum]`, `#[derive(Row)]`, `#[projection]`, `#[cte]`, `#[scopes]`, `#[console]`, `#[terminals]`, `migrations!` (`alias!` is a declarative macro of `loco-orm` itself; there is no `loaded!`: the loaded row is named `post::With<(..)>`); re-exported by `loco-orm`, never named by applications |
 
 Pinned: `sqlx` 0.9.1 (no SQL-builder crate: Loco writes its own SQL), edition 2024,
-Rust 1.95 or later (CI runs 1.98). The public types of other crates are `chrono`'s
+Rust 1.95 or later (CI runs 1.100). The public types of other crates are `chrono`'s
 (`Timestamp`, `Date`, `Time` are aliases, `NaiveDateTime` is re-exported), `rust_decimal::Decimal`,
 `uuid::Uuid` and `serde_json::Value` (not re-exported). Nothing from `sqlx` is re-exported.
 

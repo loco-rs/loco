@@ -9,5 +9,7 @@ error[E0271]: type mismatch resolving `<Col<Comment, body, 0, 3> as Column>::Mod
 note: required by a bound in `loco_orm::Attributes::present`
  --> src/present.rs
   |
+  | pub trait Attributes: Model {
+  |     /// Rails `attribute_present?(:title)`.
   |     fn present<C: Column<Model = Self>>(&self, column: C) -> bool {
   |                          ^^^^^^^^^^^^ required by this bound in `Attributes::present`

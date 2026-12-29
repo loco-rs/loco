@@ -23,5 +23,7 @@ help: the following other types implement trait `Task`
 note: required by a bound in `Tasks::register`
  --> src/task.rs
   |
+  | impl Tasks {
+...
   |     pub fn register(&mut self, task: impl Task + 'static) {
   |                                           ^^^^ required by this bound in `Tasks::register`

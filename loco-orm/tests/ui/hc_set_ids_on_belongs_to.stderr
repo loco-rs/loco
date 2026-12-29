@@ -32,8 +32,9 @@ help: the following other types implement trait `loco_orm::write::CollectionIds<
 note: required by a bound in `Graph::<M, K>::set_ids`
   --> src/write/graph.rs
    |
+   | impl<M: Keyed + Writable, K> Graph<M, K> {
+...
    |     pub fn set_ids<R, I>(self, _relation: R, ids: I) -> Graph<M, (SetIds<R>, K)>
-   |            ------- required by a bound in this associated function
 ...
    |         for<'a> R::Proxy<'a>: CollectionIds<R>,
    |                               ^^^^^^^^^^^^^^^^ required by this bound in `Graph::<M, K>::set_ids`

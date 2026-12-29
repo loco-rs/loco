@@ -11,8 +11,9 @@ error[E0277]: expected an `Fn(&mut Draft<'_, loco_orm_conformance::models::Topic
 note: required by a bound in `loco_orm_conformance::prelude::Chain::<M>::before_save`
  --> $WORKSPACE/loco-orm/src/write/callbacks.rs
   |
+  | impl<M: Model> Chain<M> {
+...
   |     pub fn before_save(
-  |            ----------- required by a bound in this associated function
   |         &mut self,
   |         callback: impl Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync + 'static,
   |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Chain::<M>::before_save`
@@ -29,8 +30,9 @@ error[E0277]: expected an `FnOnce(&mut Draft<'_, loco_orm_conformance::models::T
 note: required by a bound in `loco_orm_conformance::prelude::Chain::<M>::before_save`
  --> $WORKSPACE/loco-orm/src/write/callbacks.rs
   |
+  | impl<M: Model> Chain<M> {
+...
   |     pub fn before_save(
-  |            ----------- required by a bound in this associated function
   |         &mut self,
   |         callback: impl Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync + 'static,
   |                                                 ^^^^^^^^^^ required by this bound in `Chain::<M>::before_save`

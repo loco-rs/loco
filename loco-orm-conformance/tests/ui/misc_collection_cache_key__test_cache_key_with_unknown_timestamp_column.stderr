@@ -9,8 +9,9 @@ error[E0271]: type mismatch resolving `<Col<Developer, legacy_updated_at, 0, 1> 
 note: required by a bound in `integration::<impl Query<M, S, L>>::cache_key_with`
   --> $WORKSPACE/loco-orm/src/integration.rs
    |
+   |         impl<$($generics)*> $ty {
+...
    |         pub async fn cache_key_with<C, E>(&self, _column: C, db: &E) -> Result<String>
-   |                      -------------- required by a bound in this associated function
    |         where
    |             C: Column<Model = M>,
    |                       ^^^^^^^^^ required by this bound in `integration::<impl Query<M, S, L>>::cache_key_with`
@@ -29,8 +30,9 @@ error[E0271]: type mismatch resolving `<Col<Developer, legacy_updated_at, 0, 1> 
 note: required by a bound in `integration::<impl Query<M, S, L>>::cache_key_with`
   --> $WORKSPACE/loco-orm/src/integration.rs
    |
+   |         impl<$($generics)*> $ty {
+...
    |         pub async fn cache_key_with<C, E>(&self, _column: C, db: &E) -> Result<String>
-   |                      -------------- required by a bound in this associated function
    |         where
    |             C: Column<Model = M>,
    |                       ^^^^^^^^^ required by this bound in `integration::<impl Query<M, S, L>>::cache_key_with`
@@ -48,8 +50,9 @@ error[E0271]: type mismatch resolving `<Col<Developer, legacy_updated_at, 0, 1> 
 note: required by a bound in `integration::<impl Query<M, S, L>>::cache_key_with`
   --> $WORKSPACE/loco-orm/src/integration.rs
    |
+   |         impl<$($generics)*> $ty {
+...
    |         pub async fn cache_key_with<C, E>(&self, _column: C, db: &E) -> Result<String>
-   |                      -------------- required by a bound in this associated function
    |         where
    |             C: Column<Model = M>,
    |                       ^^^^^^^^^ required by this bound in `integration::<impl Query<M, S, L>>::cache_key_with`

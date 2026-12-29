@@ -11,3 +11,13 @@ note: method defined here
   |
   |     pub fn order(mut self, order: BatchOrder) -> Self {
   |            ^^^^^
+note: the `order` call is resolved to the method in `loco_orm::query::InBatches<M, S, L, C>`, shadowing the method of the same name on trait `loco_orm::RelationOps`
+ --> tests/ui/relation_batches__test_each_should_raise_if_order_is_invalid.rs:9:54
+  |
+9 |     let _ = Post::query().batch_size(1).in_batches().order("invalid");
+  |                                                      ^^^^^ refers to `loco_orm::query::InBatches::<M, S, L, C>::order`
+help: you might have meant to call the other method; you can use the fully-qualified path to call it explicitly
+  |
+9 -     let _ = Post::query().batch_size(1).in_batches().order("invalid");
+9 +     let _ = <_ as loco_orm::RelationOps>::order::<_, _>(Post::query().batch_size(1).in_batches(), "invalid");
+  |

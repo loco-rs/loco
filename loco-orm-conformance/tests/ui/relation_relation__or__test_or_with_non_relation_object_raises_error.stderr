@@ -13,3 +13,13 @@ note: method defined here
    |
    |     pub fn or<S2, L2>(self, other: Query<M, S2, L2>) -> Self {
    |            ^^
+note: the `or` call is resolved to the method in `loco_orm::query::merge::<impl loco_orm::Query<M, S, L>>`, shadowing the method of the same name on trait `loco_orm::pg::TsQueryOps`
+  --> tests/ui/relation_relation__or__test_or_with_non_relation_object_raises_error.rs:21:62
+   |
+21 |     Post::filter(Post::id.in_list([Id::new(1), Id::new(2)])).or(Post::title.eq("Rails"))
+   |                                                              ^^ refers to `loco_orm::query::merge::<impl loco_orm::Query<M, S, L>>::or`
+help: you might have meant to call the other method; you can use the fully-qualified path to call it explicitly
+   |
+21 -     Post::filter(Post::id.in_list([Id::new(1), Id::new(2)])).or(Post::title.eq("Rails"))
+21 +     <_ as loco_orm::pg::TsQueryOps>::or::<_>(Post::filter(Post::id.in_list([Id::new(1), Id::new(2)])), Post::title.eq("Rails"))
+   |

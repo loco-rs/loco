@@ -14,5 +14,7 @@ note: expected this to be `Author`
 note: required by a bound in `loco_orm::Preloader::<M, L>::includes`
   --> src/load.rs
    |
+   | impl<M: Model, L: LoadSet<M>> Preloader<M, L> {
+...
    |     pub fn includes<P: Preload<M>>(self, preload: P) -> Preloader<M, (P::Spec, L)> {
    |                        ^^^^^^^^^^ required by this bound in `Preloader::<M, L>::includes`

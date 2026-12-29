@@ -19,7 +19,7 @@ env:
   # lints on floating stable and beta on a schedule, so a bump is a thing we
   # do deliberately with the breakage already known, not a thing that happens
   # to us mid-review.
-  RUST_TOOLCHAIN: "1.98"
+  RUST_TOOLCHAIN: "1.100"
   TOOLCHAIN_PROFILE: minimal
 
 jobs:

@@ -10,6 +10,8 @@ error[E0277]: expected an `FnOnce(&mut TableBuilder)` closure, found `bool`
 note: required by a bound in `Schema::create_table`
   --> $WORKSPACE/loco-orm/src/migrate/schema.rs
    |
+   | impl Schema {
+...
    |     pub fn create_table(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
    |                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Schema::create_table`
 

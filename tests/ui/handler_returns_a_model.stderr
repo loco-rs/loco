@@ -21,7 +21,9 @@ error[E0277]: `fn(loco_rs::prelude::Path<i64>) -> impl Future<Output = std::resu
   --> tests/ui/handler_returns_a_model.rs:20:12
    |
 20 |     routes.get("/posts/{id}", show);
-   |            ^^^ this function cannot be a route's handler
+   |            ^^^                ---- `fn(loco_rs::prelude::Path<i64>) -> impl Future<Output = std::result::Result<Post, loco_rs::Error>> {show}` doesn't satisfy the trait bound
+   |            |
+   |            this function cannot be a route's handler
    |
    = help: the trait `RouteHandler<_>` is not implemented for fn item `fn(loco_rs::prelude::Path<i64>) -> impl Future<Output = std::result::Result<Post, loco_rs::Error>> {show}`
    = note: put `#[debug_handler]` on the function: the error then points at the argument or the return type that is wrong
@@ -31,8 +33,9 @@ error[E0277]: `fn(loco_rs::prelude::Path<i64>) -> impl Future<Output = std::resu
 note: required by a bound in `loco_rs::prelude::RouteSet::get`
   --> src/controller/routing/set.rs
    |
+   | impl RouteSet {
+...
    |     pub fn get<H, T>(&mut self, path: &str, handler: H) -> &mut Route
-   |            --- required by a bound in this associated function
    |     where
    |         H: crate::controller::routing::RouteHandler<T>,
    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `RouteSet::get`

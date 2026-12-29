@@ -9,8 +9,9 @@ error[E0271]: type mismatch resolving `<[Category; 1] as IntoIterator>::Item == 
 note: required by a bound in `available`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
+   | pub trait RelationOps: Relation {
+...
    |     fn available<P>(self, pool: P) -> Include<Self, ()>
-   |        --------- required by a bound in this associated function
 ...
    |         P: IntoIterator<Item = Self::Target>,
    |                         ^^^^^^^^^^^^^^^^^^^ required by this bound in `RelationOps::available`

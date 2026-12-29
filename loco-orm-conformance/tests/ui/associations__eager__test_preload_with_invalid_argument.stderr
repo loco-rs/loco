@@ -64,10 +64,10 @@ error[E0308]: mismatched types
   --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:13:5
    |
 13 |     Author::query().includes(10).all().on(db).await
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<Vec<Author>, Error>`, found `Result<Vec<LoadedAuthor<...>>, ...>`
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<Vec<Author>, Error>`, found `Result<Vec<LoadedAuthor<_>>, Error>`
    |
-   = note: expected enum `std::result::Result<Vec<Author>, loco_orm::Error>`
-              found enum `std::result::Result<Vec<LoadedAuthor<(Include<{integer}>, ())>>, loco_orm::Error>`
+   = note: expected enum `Result<Vec<Author>, Error>`
+              found enum `Result<Vec<LoadedAuthor<(Include<{integer}>, ())>>, Error>`
 
 error[E0599]: no associated function or constant named `does_not_exists` found for struct `Author` in the current scope
   --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:17:38

@@ -17,5 +17,7 @@ help: the trait `From<{integer}>` is not implemented for `CompositeKey<(i64, loc
 note: required by a bound in `InBatches::<M, S, L, C>::start`
   --> $WORKSPACE/loco-orm/src/query/batches.rs
    |
+   | impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L, C> {
+...
    |     pub fn start(mut self, key: impl Into<C::Key>) -> Self {
    |                                      ^^^^^^^^^^^^ required by this bound in `InBatches::<M, S, L, C>::start`

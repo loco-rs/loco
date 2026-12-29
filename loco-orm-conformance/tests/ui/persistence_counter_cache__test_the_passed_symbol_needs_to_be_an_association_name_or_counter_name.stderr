@@ -15,6 +15,8 @@ help: the trait `Counted` is implemented for `topic::replies`
 note: required by a bound in `Counters::<M, Rs>::reset`
   --> $WORKSPACE/loco-orm/src/write/counters.rs
    |
+   | impl<M: Keyed + Writable, Rs: CounterReset<M>> Counters<M, Rs> {
+...
    |     pub fn reset<R: CounterReset<M>>(self, relations: R) -> Counters<M, R> {
    |                     ^^^^^^^^^^^^^^^ required by this bound in `Counters::<M, Rs>::reset`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

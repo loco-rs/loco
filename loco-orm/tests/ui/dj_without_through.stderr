@@ -7,11 +7,15 @@ error: `disable_joins` goes with `through`: a plain relation has no join to disa
 error[E0425]: cannot find type `Post` in this scope
   --> tests/ui/dj_without_through.rs:11:20
    |
-10 | #[model(table_name = "dj_comments")]
-   | ------------------------------------ similarly named struct `post` defined here
 11 | #[belongs_to(post: Post)]
-   |                    ^^^^
+   |                    ^^^^ not found in this scope
    |
+note: similarly named struct `post` defined here
+  --> tests/ui/dj_without_through.rs:10:1
+   |
+10 | #[model(table_name = "dj_comments")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: a struct with a similar name exists
    |
 11 - #[belongs_to(post: Post)]

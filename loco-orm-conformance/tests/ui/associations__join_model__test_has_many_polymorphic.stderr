@@ -419,7 +419,10 @@ error[E0277]: `tagging::taggable` is not a relation
   --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
    |
 12 | #[model(table_name = "tags")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::taggable` doesn't satisfy the trait bound
+   | not a relation constant
    |
 help: the trait `Relation` is not implemented for `tagging::taggable`
   --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
@@ -446,7 +449,6 @@ note: required by a bound in `loco_orm::load::check_through`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
    | pub fn check_through<D, A, B>(_through: A, _source: B)
-   |        ------------- required by a bound in this function
 ...
    |     B: Relation<Source = A::Target, Target = D>,
    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `check_through`
@@ -536,6 +538,9 @@ error[E0277]: `tagging::taggable` is not a relation
    |
 19 | #[model(table_name = "taggings")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+20 | #[belongs_to(tag: Tag)]
+21 | #[has_many(things: Post, through = taggable)]
+   |                                    -------- `tagging::taggable` doesn't satisfy the trait bound
    |
 help: the trait `Relation` is not implemented for `tagging::taggable`
   --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
@@ -562,7 +567,6 @@ note: required by a bound in `loco_orm::load::check_through`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
    | pub fn check_through<D, A, B>(_through: A, _source: B)
-   |        ------------- required by a bound in this function
    | where
    |     A: Relation,
    |        ^^^^^^^^ required by this bound in `check_through`

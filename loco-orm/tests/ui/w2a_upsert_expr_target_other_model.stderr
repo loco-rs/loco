@@ -9,8 +9,9 @@ error[E0271]: type mismatch resolving `<Expr<Shop, String> as IntoExpr>::Scope =
 note: required by a bound in `Upsert::<M, R>::on_conflict_expr`
   --> src/upsert.rs
    |
+   | impl<M: Writable, R> Upsert<M, R> {
+...
    |     pub fn on_conflict_expr<X>(self, target: X) -> UpsertOn<M, Pending, R>
-   |            ---------------- required by a bound in this associated function
    |     where
    |         X: crate::expr::IntoExpr<Scope = M>,
    |                                  ^^^^^^^^^ required by this bound in `Upsert::<M, R>::on_conflict_expr`

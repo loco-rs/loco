@@ -12,8 +12,9 @@ error[E0277]: `{integer}` is not an iterator
 note: required by a bound in `AttributeSet::assign`
  --> $WORKSPACE/loco-orm/src/attributes.rs
   |
+  | impl AttributeSet {
+...
   |     pub fn assign<N: AsRef<str>, V: Into<AttributeInput>>(
-  |            ------ required by a bound in this associated function
   |         &mut self,
   |         attributes: impl IntoIterator<Item = (N, V)>,
   |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `AttributeSet::assign`

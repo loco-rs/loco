@@ -11,8 +11,9 @@ error[E0277]: expected an `Fn(&loco_orm_conformance::models::Topic)` closure, fo
 note: required by a bound in `loco_orm_conformance::prelude::Chain::<M>::after_save`
  --> $WORKSPACE/loco-orm/src/write/callbacks.rs
   |
+  | impl<M: Model> Chain<M> {
+...
   |     pub fn after_save(
-  |            ---------- required by a bound in this associated function
   |         &mut self,
   |         callback: impl Fn(&M) -> Result<()> + Send + Sync + 'static,
   |                        ^^^^^^^^^^^^^^^^^^^^ required by this bound in `Chain::<M>::after_save`
@@ -29,8 +30,9 @@ error[E0277]: expected an `FnOnce(&loco_orm_conformance::models::Topic)` closure
 note: required by a bound in `loco_orm_conformance::prelude::Chain::<M>::after_save`
  --> $WORKSPACE/loco-orm/src/write/callbacks.rs
   |
+  | impl<M: Model> Chain<M> {
+...
   |     pub fn after_save(
-  |            ---------- required by a bound in this associated function
   |         &mut self,
   |         callback: impl Fn(&M) -> Result<()> + Send + Sync + 'static,
   |                                  ^^^^^^^^^^ required by this bound in `Chain::<M>::after_save`

@@ -13,3 +13,13 @@ note: method defined here
    |
    |     pub fn and<S2, L2>(self, other: Query<M, S2, L2>) -> Self {
    |            ^^^
+note: the `and` call is resolved to the method in `loco_orm::query::merge::<impl loco_orm::Query<M, S, L>>`, shadowing the method of the same name on trait `loco_orm::pg::TsQueryOps`
+  --> tests/ui/relation_relation__and__test_and_with_non_relation_attribute.rs:21:19
+   |
+21 |     Post::query().and(("id", 123))
+   |                   ^^^ refers to `loco_orm::query::merge::<impl loco_orm::Query<M, S, L>>::and`
+help: you might have meant to call the other method; you can use the fully-qualified path to call it explicitly
+   |
+21 -     Post::query().and(("id", 123))
+21 +     <_ as loco_orm::pg::TsQueryOps>::and::<_>(Post::query(), ("id", 123))
+   |

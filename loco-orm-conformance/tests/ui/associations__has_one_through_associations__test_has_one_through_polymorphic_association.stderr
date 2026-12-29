@@ -141,7 +141,10 @@ error[E0277]: `membership::club` is not a relation
   --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:20:1
    |
 20 | #[model(table_name = "members")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `membership::club` doesn't satisfy the trait bound
+   | not a relation constant
    |
 help: the trait `Relation` is not implemented for `membership::club`
   --> tests/ui/associations__has_one_through_associations__test_has_one_through_polymorphic_association.rs:11:1
@@ -165,7 +168,6 @@ note: required by a bound in `loco_orm::load::check_through`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
    | pub fn check_through<D, A, B>(_through: A, _source: B)
-   |        ------------- required by a bound in this function
 ...
    |     B: Relation<Source = A::Target, Target = D>,
    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `check_through`

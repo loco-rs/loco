@@ -16,8 +16,9 @@ help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented fo
 note: required by a bound in `Correlated::<O, S>::filter`
   --> src/query/compose.rs
    |
+   | impl<O, S> Correlated<O, S> {
+...
    |     pub fn filter<C, I>(mut self, condition: C) -> Self
-   |            ------ required by a bound in this associated function
    |     where
    |         C: IntoCond<S, I>,
    |            ^^^^^^^^^^^^^^ required by this bound in `Correlated::<O, S>::filter`

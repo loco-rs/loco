@@ -12,6 +12,8 @@ help: the trait `ChangeRow<Post>` is implemented for `PostChanges`
 note: required by a bound in `Record::update::{anon_assoc#0}`
  --> src/model.rs
   |
+  | pub trait Record: Keyed {
+...
   |         C: crate::write::ChangeRow<Self>,
   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::update::{anon_assoc#0}`
   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
@@ -30,8 +32,9 @@ help: the trait `ChangeRow<Post>` is implemented for `PostChanges`
 note: required by a bound in `loco_orm::Record::update`
  --> src/model.rs
   |
+  | pub trait Record: Keyed {
+...
   |     fn update<E, C>(&self, changes: C, db: &E) -> impl Future<Output = Result<Self>> + Send
-  |        ------ required by a bound in this associated function
 ...
   |         C: crate::write::ChangeRow<Self>,
   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::update`
@@ -51,8 +54,9 @@ help: the trait `ChangeRow<Post>` is implemented for `PostChanges`
 note: required by a bound in `loco_orm::Record::update`
  --> src/model.rs
   |
+  | pub trait Record: Keyed {
+...
   |     fn update<E, C>(&self, changes: C, db: &E) -> impl Future<Output = Result<Self>> + Send
-  |        ------ required by a bound in this associated function
 ...
   |         C: crate::write::ChangeRow<Self>,
   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Record::update`

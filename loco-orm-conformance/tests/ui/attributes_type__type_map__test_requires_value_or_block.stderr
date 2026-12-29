@@ -11,5 +11,5 @@ note: method defined here
   |            ^^^^^^^^
 help: provide the argument
   |
-7 |     map.register(Matcher::Contains("only key".to_owned()), /* std::string::String */);
-  |                                                          +++++++++++++++++++++++++++
+7 |     map.register(Matcher::Contains("only key".to_owned()), /* String */);
+  |                                                          ++++++++++++++

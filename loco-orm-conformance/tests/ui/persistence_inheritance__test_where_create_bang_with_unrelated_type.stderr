@@ -6,8 +6,8 @@ error[E0277]: column `loco_orm::col::Col<Company, __names::type_, 0, 1>` is `Whi
    |                    |
    |                    required by a bound introduced by this call
    |
-help: the trait `Value<loco_orm::col::Col<Company, __names::type_, 0, 1>, WhichCompany>` is not implemented for `WhichAccount`
-      but trait `Value<loco_orm::col::Col<Company, __names::type_, 0, 1>, WhichAccount>` is implemented for it
+help: the trait `Value<Col<Company, type_, 0, 1>, WhichCompany>` is not implemented for `WhichAccount`
+      but trait `Value<Col<Company, type_, 0, 1>, WhichAccount>` is implemented for it
   --> tests/ui/persistence_inheritance__test_where_create_bang_with_unrelated_type.rs:13:1
    |
 13 | #[db_enum]
@@ -19,8 +19,9 @@ help: the trait `Value<loco_orm::col::Col<Company, __names::type_, 0, 1>, WhichC
 note: required by a bound in `loco_orm::Build::<M>::set`
   --> $WORKSPACE/loco-orm/src/write/build.rs
    |
+   | impl<M: Model> Build<M> {
+...
    |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
-   |            --- required by a bound in this associated function
    |     where
    |         K: SetKey<M, V, W>,
    |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`

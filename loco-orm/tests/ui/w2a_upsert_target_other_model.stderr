@@ -10,5 +10,7 @@ error[E0271]: type mismatch resolving `<Col<Shop, name, 0, 1> as Column>::Model 
 note: required by a bound in `Upsert::<M, R>::on_conflict`
   --> src/upsert.rs
    |
+   | impl<M: Writable, R> Upsert<M, R> {
+...
    |     pub fn on_conflict<C: ColumnSet<M>>(self, target: C) -> UpsertOn<M, Pending, R> {
    |                           ^^^^^^^^^^^^ required by this bound in `Upsert::<M, R>::on_conflict`

@@ -11,7 +11,7 @@
 //! and update `PINNED_RUSTC` to the `rustc --version` that produced them.
 
 /// `rustc --version` the `.stderr` snapshots were generated with.
-const PINNED_RUSTC: &str = "rustc 1.98.1 (48a229cea 2026-09-01)";
+const PINNED_RUSTC: &str = "rustc 1.100.0 (0ef1bc386 2026-11-09)";
 
 /// Whether the jobs that `job_not_implemented.stderr` lists are compiled in.
 const JOBS_OF_LOCO: bool = cfg!(all(feature = "mailer", feature = "notifications"));
@@ -34,7 +34,7 @@ fn ui() {
     assert_eq!(
         rustc_version(),
         PINNED_RUSTC,
-        "the snapshots are those of another rustc: run them with `cargo +1.98 test`"
+        "the snapshots are those of another rustc: run them with `cargo +1.100 test`"
     );
     let t = trybuild::TestCases::new();
     let mut cases: Vec<_> = std::fs::read_dir("tests/ui")

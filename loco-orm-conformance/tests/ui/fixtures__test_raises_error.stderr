@@ -5,11 +5,13 @@ error[E0283]: type annotations needed
   |                ^^^ cannot infer type of the type parameter `R` declared on the method `get`
   |
   = note: the type must implement `FixtureRecord`
+  = note: cannot satisfy `<_ as FixtureRecord>::Model == _`
 note: required by a bound in `Fixtures::get`
  --> $WORKSPACE/loco-orm/src/fixtures.rs
   |
+  | impl Fixtures {
+...
   |     pub async fn get<R, E>(&self, label: &str, db: &E) -> Result<R>
-  |                  --- required by a bound in this associated function
   |     where
   |         R: FixtureRecord,
   |            ^^^^^^^^^^^^^ required by this bound in `Fixtures::get`

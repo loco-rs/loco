@@ -16,7 +16,7 @@
 
 /// The rustc the `.stderr` files were recorded with. Another one words some of its messages
 /// differently, so the files say nothing about it.
-const RECORDED_WITH: &str = "rustc 1.98.";
+const RECORDED_WITH: &str = "rustc 1.100.";
 
 /// Whether the active rustc is the one of [`RECORDED_WITH`]. `LOCO_UI_TESTS=1` asks for the
 /// messages to be compared, so with another rustc it is an error.
@@ -30,7 +30,7 @@ fn recorded_with_this_rustc() -> bool {
     let same = version.starts_with(RECORDED_WITH);
     let problem = format!(
         "the compiler messages in tests/ui are those of {RECORDED_WITH}x and this is {version}: \
-         run them with `cargo +1.98 test`"
+         run them with `cargo +1.100 test`"
     );
     assert!(
         same || std::env::var("LOCO_UI_TESTS").as_deref() != Ok("1"),

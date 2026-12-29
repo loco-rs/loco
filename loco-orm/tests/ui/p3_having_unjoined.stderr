@@ -22,8 +22,9 @@ help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented fo
 note: required by a bound in `Grouped::<S, M, K>::having`
  --> src/query.rs
   |
+  | impl<S, M, K> Grouped<S, M, K> {
+...
   |     pub fn having<C, I>(mut self, condition: C) -> Self
-  |            ------ required by a bound in this associated function
   |     where
   |         C: IntoCond<S, I>,
   |            ^^^^^^^^^^^^^^ required by this bound in `Grouped::<S, M, K>::having`

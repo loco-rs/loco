@@ -8,13 +8,13 @@ error: `#[db_enum(int)]` variants cannot hold data
   --> tests/ui/attributes_enum__test_invalid_definition_values_raise_an_argumenterror.rs:19:5
    |
 19 |     Status { proposed: i32, written: i32 },
-   |     ^^^^^^
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error: a `#[db_enum(int)]` discriminant is an integer literal that fits `i32`: `Reading = 2`
   --> tests/ui/attributes_enum__test_invalid_definition_values_raise_an_argumenterror.rs:24:16
    |
 24 |     Proposed = Vec::<i32>::new(),
-   |                ^^^
+   |                ^^^^^^^^^^^^^^^^^
 
 error: expected `enum`
   --> tests/ui/attributes_enum__test_invalid_definition_values_raise_an_argumenterror.rs:29:5

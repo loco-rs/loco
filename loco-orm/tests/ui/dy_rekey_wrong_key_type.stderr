@@ -17,5 +17,7 @@ help: the trait `From<loco_orm::Id<User>>` is not implemented for `loco_orm::Id<
 note: required by a bound in `rekey`
  --> src/write/changeset.rs
   |
+  | pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
+...
   |     fn rekey(self, key: impl Into<<Self::Model as Keyed>::Key>) -> Self {
   |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetOne::rekey`

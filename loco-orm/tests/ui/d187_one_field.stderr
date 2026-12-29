@@ -2,4 +2,4 @@ error: `#[model(primary_key = ..)]` takes `none` or a tuple of fields `(a, b)`; 
  --> tests/ui/d187_one_field.rs:4:9
   |
 4 | #[model(primary_key = (author_id))]
-  |         ^^^^^^^^^^^
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^

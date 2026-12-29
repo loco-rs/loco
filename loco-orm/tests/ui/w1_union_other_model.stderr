@@ -15,5 +15,7 @@ help: the trait `query::compose::SameModel<Post>` is not implemented for `Commen
 note: required by a bound in `query::compose::<impl Query<M, S, L>>::union`
  --> src/query/compose.rs
   |
+  | impl<M: Model, S, L> Query<M, S, L> {
+...
   |     pub fn union<N: SameModel<M>, S2, L2>(self, other: Query<N, S2, L2>) -> Query<M, M, L> {
   |                     ^^^^^^^^^^^^ required by this bound in `query::compose::<impl Query<M, S, L>>::union`

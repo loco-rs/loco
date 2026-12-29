@@ -8,7 +8,7 @@ error[E0382]: use of moved value: `books_tags`
 8 |     books_tags.drop(|_| {});
   |     ^^^^^^^^^^ value used here after move
   |
-note: `JoinTable::<'s, C>::create` takes ownership of the receiver `self`, which moves `books_tags`
+note: `loco_orm::migrate::JoinTable::<'s, C>::create` takes ownership of the receiver `self`, which moves `books_tags`
  --> src/migrate/recorder.rs
   |
   |     pub fn create(mut self, f: impl FnOnce(&mut TableBuilder)) {

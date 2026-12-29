@@ -9,8 +9,9 @@ error[E0271]: type mismatch resolving `<Col<User, name, 0, 2> as Column>::Model 
 note: required by a bound in `col`
  --> src/query/alias.rs
   |
+  | pub trait TableAlias: Sized + 'static {
+...
   |     fn col<C>(column: C) -> Expr<Self, C::Type, C::Null>
-  |        --- required by a bound in this associated function
   |     where
   |         C: Column<Model = Self::Model>,
   |                   ^^^^^^^^^^^^^^^^^^^ required by this bound in `TableAlias::col`

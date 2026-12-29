@@ -2,4 +2,4 @@ error: unknown `#[validate]` rule: expected `presence`, `absence`, `length(..)`,
  --> tests/ui/am__validations__validates__test_validates_with_disabled_unknown_validator.rs:7:16
   |
 7 |     #[validate(unknown = false)]
-  |                ^^^^^^^
+  |                ^^^^^^^^^^^^^^^

@@ -12,8 +12,9 @@ help: the trait `write::changeset::RekeyNeedsOneRow` is not implemented for `Pos
 note: required by a bound in `loco_orm::write::ChangeSetMany::rekey`
  --> src/write/changeset.rs
   |
+  | pub trait ChangeSetMany: ChangeSet<Rows = ManyRows, Model: Writable> {
+...
   |     fn rekey<K>(self, _key: K) -> Self
-  |        ----- required by a bound in this associated function
   |     where
   |         Self: RekeyNeedsOneRow + Sized,
   |               ^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetMany::rekey`

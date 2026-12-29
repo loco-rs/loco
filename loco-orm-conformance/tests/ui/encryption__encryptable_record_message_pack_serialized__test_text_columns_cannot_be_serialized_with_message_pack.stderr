@@ -6,8 +6,8 @@ error[E0277]: column `__names::name` is `Encrypted<Text>` and NOT NULL; it canno
    |                                  |
    |                                  required by a bound introduced by this call
    |
-help: the trait `Value<__names::name, Encrypted<Text>>` is not implemented for `EncryptedBinary<Binary>`
-      but trait `Value<__names::name, EncryptedBinary<Binary>>` is implemented for it
+help: the trait `Value<name, Encrypted<Text>>` is not implemented for `EncryptedBinary<Binary>`
+      but trait `Value<name, EncryptedBinary<Binary>>` is implemented for it
   --> $WORKSPACE/loco-orm/src/expr.rs
    |
    |         impl<X, $($g)*> Value<X, Self> for $ty
@@ -23,8 +23,9 @@ help: the trait `Value<__names::name, Encrypted<Text>>` is not implemented for `
 note: required by a bound in `loco_orm::Build::<M>::set`
   --> $WORKSPACE/loco-orm/src/write/build.rs
    |
+   | impl<M: Model> Build<M> {
+...
    |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
-   |            --- required by a bound in this associated function
    |     where
    |         K: SetKey<M, V, W>,
    |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`

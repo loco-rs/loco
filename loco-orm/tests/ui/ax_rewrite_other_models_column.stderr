@@ -9,5 +9,7 @@ error[E0271]: type mismatch resolving `<Col<Member, name, 0, 1> as Column>::Mode
 note: required by a bound in `ColumnRef::<M>::is`
   --> src/write/dirty.rs
    |
+   | impl<M: Model> ColumnRef<M> {
+...
    |     pub fn is<C: Column<Model = M>>(&self, _column: C) -> bool {
    |                         ^^^^^^^^^ required by this bound in `ColumnRef::<M>::is`

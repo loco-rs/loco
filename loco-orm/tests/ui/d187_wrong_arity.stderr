@@ -16,8 +16,9 @@ help: the trait `From<({integer},)>` is not implemented for `CompositeKey<(i64, 
 note: required by a bound in `loco_orm::Keyed::find`
   --> src/model.rs
    |
+   | pub trait Keyed: Ordered {
+...
    |     fn find<E: Executor>(
-   |        ---- required by a bound in this associated function
    |         key: impl Into<Self::Key> + Send,
    |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`
 
@@ -37,8 +38,9 @@ help: the trait `From<({integer},)>` is not implemented for `CompositeKey<(i64, 
 note: required by a bound in `loco_orm::Keyed::find`
   --> src/model.rs
    |
+   | pub trait Keyed: Ordered {
+...
    |     fn find<E: Executor>(
-   |        ---- required by a bound in this associated function
    |         key: impl Into<Self::Key> + Send,
    |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`
 
@@ -58,8 +60,9 @@ help: the trait `From<({integer},)>` is not implemented for `CompositeKey<(i64, 
 note: required by a bound in `loco_orm::Keyed::find`
   --> src/model.rs
    |
+   | pub trait Keyed: Ordered {
+...
    |     fn find<E: Executor>(
-   |        ---- required by a bound in this associated function
    |         key: impl Into<Self::Key> + Send,
    |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`
 
@@ -79,7 +82,8 @@ help: the trait `From<({integer},)>` is not implemented for `CompositeKey<(i64, 
 note: required by a bound in `loco_orm::Keyed::find`
   --> src/model.rs
    |
+   | pub trait Keyed: Ordered {
+...
    |     fn find<E: Executor>(
-   |        ---- required by a bound in this associated function
    |         key: impl Into<Self::Key> + Send,
    |                   ^^^^^^^^^^^^^^^ required by this bound in `Keyed::find`
