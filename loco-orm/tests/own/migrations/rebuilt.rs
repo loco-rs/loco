@@ -384,3 +384,74 @@ async fn a_table_is_made_again_without_prepared_statements() {
         assert_eq!(left[0], left[1], "{name}");
     }
 }
+
+fn items(s: &mut Schema) {
+    s.create_table("items", |t| {
+        t.id();
+        t.string("name").unique();
+        t.integer("qty").check("qty >= 0").default(1);
+        t.string("kind").default_sql("'a'");
+        t.check_constraint("short", "length(name) < 100");
+    });
+    s.execute("CREATE TRIGGER quiet AFTER INSERT ON items BEGIN SELECT 1; END");
+}
+
+/// A table that `execute` touched is read from the database for a rebuild, which changes none of its words.
+#[tokio::test]
+async fn a_table_read_from_the_database_keeps_its_words() {
+    let db = sqlite().await;
+    let all = || {
+        Migrations::new().add(1, "items", F(items)).add(
+            2,
+            "note",
+            F(|s| _ = s.add_column("items", "note", |c| _ = c.text().null())),
+        )
+    };
+    let made = "SELECT group_concat(sql, ';') FROM (SELECT sql FROM sqlite_master ORDER BY name)";
+    let migrator = Migrator::new(&db, all());
+    migrator.up_to(1).await.unwrap();
+    let first = text(&db, made).await.unwrap();
+    assert!(
+        first.contains(r#""qty" integer DEFAULT 1 NOT NULL CHECK (qty >= 0)"#),
+        "{first}"
+    );
+    migrator.up().await.unwrap();
+    let second = text(&db, made).await;
+    migrator.down(1).await.unwrap();
+    assert_eq!(text(&db, made).await.as_ref(), Some(&first));
+    migrator.up().await.unwrap();
+    assert_eq!(text(&db, made).await, second);
+}
+
+/// `change_column` leaves a unique constraint and a check in place, in both databases.
+#[tokio::test]
+async fn a_changed_column_stays_unique_and_checked() {
+    for db in dbs("rebuilt_unique").await {
+        let all = Migrations::new()
+            .add(
+                1,
+                "items",
+                F(|s| {
+                    s.create_table("items", |t| {
+                        t.string("name").unique();
+                        t.integer("qty").check("qty >= 0");
+                    });
+                }),
+            )
+            .add(
+                2,
+                "wider",
+                F(|s| {
+                    s.change_column("items", "name", |c| _ = c.text());
+                    s.change_column("items", "qty", |c| _ = c.bigint());
+                }),
+            );
+        Migrator::new(&db, all).up().await.unwrap();
+        run(&db, "INSERT INTO items VALUES ('a', 1)").await;
+        let insert = |sql| raw::execute(sql).run().on(&db);
+        let twice = insert("INSERT INTO items VALUES ('a', 2)").await;
+        assert!(matches!(twice, Err(Error::UniqueViolation(_))), "{twice:?}");
+        let below = insert("INSERT INTO items VALUES ('b', -1)").await;
+        assert!(matches!(below, Err(Error::CheckViolation(_))), "{below:?}");
+    }
+}

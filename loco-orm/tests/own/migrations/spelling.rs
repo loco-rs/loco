@@ -21,7 +21,8 @@ async fn spelled(column: Column) -> [String; 2] {
         match Migrator::new(&db, one).plan(Direction::Up, dialect) {
             Ok(lines) => {
                 let (_, after) = lines[1].split_once("\"c\" ").unwrap();
-                after.trim_end().trim_end_matches(')').trim_end().to_owned()
+                let after = after.trim_end();
+                after.strip_suffix(')').unwrap_or(after).trim_end().to_owned()
             }
             Err(e) => e.to_string(),
         }
@@ -82,6 +83,29 @@ async fn a_default_is_written_as_rails_writes_it() {
     ];
     for (column, wanted) in cases {
         assert_eq!(spelled(column).await[0], wanted);
+    }
+}
+
+/// One string given as SQL is a default like any other on SQLite, so that a dump that reads it as one says the same.
+#[tokio::test]
+async fn a_string_given_as_sql_has_no_parentheses_on_sqlite() {
+    let cases: [(Column, &str); 4] = [
+        (
+            |c| _ = c.string().default_sql("'it''s'"),
+            "varchar DEFAULT 'it''s'",
+        ),
+        (
+            |c| _ = c.date().default_sql("'2024-02-29'"),
+            "date DEFAULT '2024-02-29'",
+        ),
+        (
+            |c| _ = c.string().default_sql("'a' || 'b'"),
+            "varchar DEFAULT ('a' || 'b')",
+        ),
+        (|c| _ = c.string().default_sql("'"), "varchar DEFAULT (')"),
+    ];
+    for (column, wanted) in cases {
+        assert_eq!(spelled(column).await[1], wanted);
     }
 }
 

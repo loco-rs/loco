@@ -1,14 +1,14 @@
 //! One spelling for what PostgreSQL prints in two.
 //!
-//! `state IN ('on', 'off')` on a `varchar` is printed as `ARRAY['on'::character varying, ..]::text[]`. Loaded back, it is
-//! printed as `ARRAY['on'::character varying::text, ..]`. A dump that wrote what is printed would differ between a
-//! database that ran the migrations and one that loaded the dump. Both are `ARRAY['on'::text, ..]`, which is printed as
-//! it is written.
+//! `state IN ('on', 'off')` on a `varchar` is printed as `ARRAY['on'::character varying, ..]::text[]`. Loaded back, that is
+//! `ARRAY['on'::character varying::text, ..]`: a cast of an array goes to its values. A database that loaded the dump
+//! would differ from one that ran the migrations. `(ARRAY['on', ..]::character varying[])::text[]` has a second cast to
+//! stop that, and is what `IN` was.
 
 const VARCHAR: &str = "::character varying";
 const TEXT: &str = "::text";
 
-/// `sql` with each such list as an array of `text`; `None` when it has none.
+/// `sql` with each such list as the array `IN` makes; `None` when it has none.
 pub(super) fn settled(sql: &str) -> Option<String> {
     let mut out = String::new();
     let (mut done, mut at) = (0, 0);
@@ -19,10 +19,9 @@ pub(super) fn settled(sql: &str) -> Option<String> {
         }
         if let Some((read, values)) = list(&sql[at..]) {
             out.push_str(&sql[done..at]);
-            let values: Vec<_> = values.iter().map(|v| format!("{v}{TEXT}")).collect();
-            out.push_str("ARRAY[");
+            out.push_str("(ARRAY[");
             out.push_str(&values.join(", "));
-            out.push(']');
+            out.push_str("]::character varying[])::text[]");
             at += read;
             done = at;
             continue;
@@ -101,7 +100,7 @@ mod tests {
 
     #[test]
     fn both_spellings_become_one() {
-        let one = "state::text = ANY (ARRAY['on'::text, 'it''s, ]'::text])";
+        let one = "state::text = ANY ((ARRAY['on', 'it''s, ]']::character varying[])::text[])";
         for printed in [
             "state::text = ANY (ARRAY['on'::character varying, 'it''s, ]'::character varying]::text[])",
             "state::text = ANY ((ARRAY['on'::character varying, 'it''s, ]'::character varying])::text[])",
@@ -114,7 +113,7 @@ mod tests {
         let two = "a::text = ANY (ARRAY['é'::character varying]::text[]) OR b::text <> ALL (ARRAY['y'::character varying]::text[])";
         assert_eq!(
             settled(two).unwrap(),
-            "a::text = ANY (ARRAY['é'::text]) OR b::text <> ALL (ARRAY['y'::text])"
+            "a::text = ANY ((ARRAY['é']::character varying[])::text[]) OR b::text <> ALL ((ARRAY['y']::character varying[])::text[])"
         );
     }
 

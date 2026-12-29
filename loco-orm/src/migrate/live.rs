@@ -15,7 +15,7 @@ use crate::ast::ddl::{
 use crate::ast::Statement;
 use crate::error::{Dialect, Error, Result};
 use crate::exec::{Erased, Executor};
-use crate::render::ddl::{short_name, split_table_name, type_sql, STORED_DEFAULT};
+use crate::render::ddl::{split_table_name, type_sql, STORED_DEFAULT};
 use crate::render::quote::ident;
 use crate::types::Bind;
 
@@ -34,6 +34,8 @@ pub(super) struct Live {
     /// PostgreSQL's constraints of the two kinds.
     pub uniques: Vec<UniqueDef>,
     pub exclusions: Vec<ExclusionDef>,
+    /// The checks written on a column without a name: the name `def.checks` has it under, and the column.
+    pub column_checks: Vec<(String, String)>,
 }
 
 /// The views and triggers that go with a SQLite table, or that name it: a rebuild drops them
@@ -200,7 +202,12 @@ pub(super) async fn read(
             indexes.push(index_def(table, u, true));
         }
     }
+    let column_checks = super::reflect::sqlite_column_checks_in(&sql, table)
+        .into_iter()
+        .map(|(at, column)| (check_name(&db.name, at), column))
+        .collect();
     Ok(Some(Live {
+        column_checks,
         def,
         indexes,
         index_names: db.indexes.iter().map(|i| i.name.clone()).collect(),
@@ -242,6 +249,7 @@ fn described(
             .map(|i| index_def(table, i, false))
             .collect(),
         index_names: Vec::new(),
+        column_checks: Vec::new(),
         uniques: uniques
             .into_iter()
             .map(|u| UniqueDef {
@@ -305,6 +313,11 @@ fn foreign_keys(table: &str, db: &DbTable) -> Vec<ForeignKeyDef> {
         .collect()
 }
 
+/// What a check without a name is called here: the table's check at `at`.
+fn check_name(table: &str, at: usize) -> String {
+    format!("chk_{table}_{}", at + 1)
+}
+
 fn checks(db: &DbTable) -> Vec<CheckDef> {
     db.checks
         .iter()
@@ -313,7 +326,7 @@ fn checks(db: &DbTable) -> Vec<CheckDef> {
             name: c
                 .name
                 .clone()
-                .unwrap_or_else(|| format!("chk_{}_{}", db.name, n + 1)),
+                .unwrap_or_else(|| check_name(&db.name, n)),
             sql: c.expression.clone(),
             if_exists: false,
             undo: false,
@@ -326,7 +339,7 @@ fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex]) -> TableDef {
     let key = db.primary_key();
     let mut columns = Vec::with_capacity(db.columns.len());
     for c in &db.columns {
-        columns.push(column_def(&db.name, c, sql, key.len() == 1, automatic));
+        columns.push(column_def(c, sql, key.len() == 1, automatic));
     }
     TableDef {
         name: db.name.clone(),
@@ -401,26 +414,15 @@ fn normal(s: &str) -> String {
         .to_ascii_lowercase()
 }
 
-/// The column's type: the one Loco would spell the same way, else the declared text.
-/// `loco_range_` / `loco_len_` checks in the table's own SQL say Loco made the column;
-/// without them its type must not gain the range and length checks Loco derives, or the
-/// copy could refuse rows the table holds.
-fn column_type(table: &str, c: &DbColumn, sql: &str) -> ColType {
-    let Some(candidate) = candidate_type(c) else {
-        return ColType::Raw(c.sql_type.clone());
-    };
-    let same = type_sql(&candidate, precision_of(&candidate, c), Dialect::Sqlite)
-        .is_ok_and(|t| normal(&t) == normal(&c.sql_type));
-    let derived = matches!(
-        candidate,
-        ColType::SmallInt | ColType::Integer | ColType::BigInt | ColType::String(Some(_))
-    );
-    let made_by_loco = made_by_loco(table, c, sql);
-    if same && (!derived || made_by_loco || c.identity) {
-        candidate
-    } else {
-        ColType::Raw(c.sql_type.clone())
-    }
+/// The column's type: the one Loco would spell the same way, else the declared text. SQLite reports
+/// `INTEGER` for a column declared `integer`.
+fn column_type(c: &DbColumn) -> ColType {
+    candidate_type(c)
+        .filter(|ty| {
+            type_sql(ty, precision_of(ty, c), Dialect::Sqlite)
+                .is_ok_and(|t| normal(&t) == normal(&c.sql_type))
+        })
+        .unwrap_or_else(|| ColType::Raw(c.sql_type.clone()))
 }
 
 /// The fractional digits the declared type of a time column gives: `datetime` has none, where a
@@ -472,22 +474,13 @@ fn number_type(c: &DbColumn) -> ColType {
     }
 }
 
-/// The table's own SQL names Loco's `loco_range_` or `loco_len_` check on the column.
-fn made_by_loco(table: &str, c: &DbColumn, sql: &str) -> bool {
-    ["range", "len"].iter().any(|kind| {
-        let name = short_name(&format!("loco_{kind}_{table}_{}", c.name));
-        sql.contains(&crate::render::quote::ident(&name))
-    })
-}
-
 fn column_def(
-    table: &str,
     c: &DbColumn,
     sql: &str,
     single_key: bool,
     automatic: &[DbIndex],
 ) -> ColumnDef {
-    let ty = column_type(table, c, sql);
+    let ty = column_type(c);
     let precision = precision_of(&ty, c);
     let mut def = ColumnDef::new(&c.name, ty);
     def.precision = precision;

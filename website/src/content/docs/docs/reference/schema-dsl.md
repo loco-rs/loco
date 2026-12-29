@@ -7,7 +7,7 @@ sidebar:
 
 Migrations are written against loco-orm's schema DSL, `loco_rs::orm::migrate`. A migration file imports `loco_rs::orm::migrate::prelude::*`, which brings `Change`, `Schema`, `Migrations`, `Migrator`, `MigrationState`, `Direction`, `DefaultValue`, `OnDelete`, `Collation`, `Columns`, `Compat` and `Dialect`. It is the Rails migration DSL with Rust closures in place of blocks. loco-orm's own guide (`loco-orm/docs/guide/migrations.md`) is the exhaustive reference; this page covers what a Loco app uses day to day.
 
-The module needs a database feature (`sqlite` or `postgres`). Only PostgreSQL and SQLite are supported; where SQLite cannot alter a table in place, the runner rebuilds it.
+The module needs a database feature (`sqlite` or `postgres`). Only PostgreSQL and SQLite are supported; where SQLite cannot alter a table in place, the runner rebuilds it. The new table has the same columns, constraints and indexes. SQL you wrote with `execute()` is written anew from what it means, so its spacing or the quotes around a name can differ.
 
 ## Where migrations live
 
@@ -121,7 +121,7 @@ All are methods on `s: &mut Schema`, called from `change` (or `up`/`down`).
 | `remove_columns_with(table, ["a", "b"], \|c\| ..)` | removes several columns of one definition, reversibly |
 | `remove_columns(table, ["a", "b"])` | removes several columns; irreversible |
 | `rename_column(table, from, to)` | renames a column, keeping its type and data |
-| `change_column(table, name, \|c\| ..)` | changes type and options; reversible only with `.from(\|c\| ..)`. On SQLite, as in Rails, the column keeps only what you write: repeat `c.not_null()` and `c.default(..)` |
+| `change_column(table, name, \|c\| ..)` | changes type and options; reversible only with `.from(\|c\| ..)`. On SQLite, as in Rails, the column keeps only what you write: repeat `c.not_null()` and `c.default(..)`. A unique constraint or a check stays |
 | `change_column_null(table, name, nullable)` | `.backfill(v)` replaces `NULL`s first |
 | `change_column_default(table, name, from, to)` | always reversible; `change_column_default_to(table, name, v)` is not |
 | `add_reference(table, column, ref_table)` / `remove_reference(..)` | a foreign key column on an existing table |

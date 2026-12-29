@@ -1420,7 +1420,7 @@ impl SchemaReader<'_> {
         let mut out = Vec::new();
         for r in self.rows(Read::Checks, &[None]).await? {
             let table = st(&r, 0)?;
-            for (index, column) in sqlite_table_text(&st(&r, 1)?, &table).on_column {
+            for (index, column) in sqlite_column_checks_in(&st(&r, 1)?, &table) {
                 out.push((table.clone(), index, column));
             }
         }
@@ -2588,6 +2588,11 @@ struct SqliteTableText {
 /// The checks of a table's own SQL, without those that only spell a column's type.
 pub(super) fn sqlite_checks(sql: &str, table: &str) -> Vec<DbCheck> {
     sqlite_table_text(sql, table).checks
+}
+
+/// Those a table's SQL has on a column definition without a name: the index among its checks, and the column.
+pub(super) fn sqlite_column_checks_in(sql: &str, table: &str) -> Vec<(usize, String)> {
+    sqlite_table_text(sql, table).on_column
 }
 
 fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {

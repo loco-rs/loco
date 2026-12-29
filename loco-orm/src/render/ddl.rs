@@ -17,8 +17,6 @@ use super::quote;
 pub use super::quote::{ident as quote, table as quote_table};
 use super::quote::{ident_list as quote_list, text as text_literal};
 
-const MAX_NAME: usize = 63;
-
 pub(super) const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }
 }
@@ -119,24 +117,6 @@ fn split_quoted_parts(name: &str) -> Vec<String> {
         }
     }
     parts
-}
-
-/// An identifier no longer than 63 bytes: a longer one keeps its first 54 bytes and
-/// gains `_` and eight hex digits of its FNV-1a hash.
-pub fn short_name(name: &str) -> String {
-    if name.len() <= MAX_NAME {
-        return name.to_owned();
-    }
-    let mut hash: u32 = 0x811c_9dc5;
-    for byte in name.bytes() {
-        hash ^= u32::from(byte);
-        hash = hash.wrapping_mul(0x0100_0193);
-    }
-    let mut cut = 54;
-    while !name.is_char_boundary(cut) {
-        cut -= 1;
-    }
-    format!("{}_{hash:08x}", &name[..cut])
 }
 
 /// PostgreSQL's text form of an array: `{1,2}`, `{"a","b \"quoted\""}`.
@@ -292,10 +272,19 @@ fn default_sql(default: &DefaultDef, dialect: Dialect) -> Result<String> {
         {
             sql.clone()
         }
+        // So is one string, which `default(..)` writes without parentheses.
+        DefaultDef::Sql(sql) if dialect == Dialect::Sqlite && is_text_literal(sql) => sql.clone(),
         DefaultDef::Sql(sql) => sql
             .strip_prefix(STORED_DEFAULT)
             .map_or_else(|| format!("({sql})"), ToOwned::to_owned),
     })
+}
+
+/// One `'..'` and nothing else.
+fn is_text_literal(sql: &str) -> bool {
+    sql.strip_prefix('\'')
+        .and_then(|s| s.strip_suffix('\''))
+        .is_some_and(|inside| !inside.replace("''", "").contains('\''))
 }
 
 /// `base(n)`, or `base` with no digits.
@@ -2413,11 +2402,6 @@ mod golden {
                 split_table_name(name),
                 quote_table(name)
             ));
-        }
-        let long = "x".repeat(70);
-        let multi = format!("{}é{}", "y".repeat(53), "z".repeat(20));
-        for name in ["short", &"n".repeat(63), &"n".repeat(64), &long, &multi, ""] {
-            out.push_str(&format!("short {} => {}\n", name.len(), short_name(name)));
         }
     }
 

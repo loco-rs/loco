@@ -201,6 +201,6 @@ async fn a_dump_is_the_same_after_a_load() {
         )
         .await;
     }
-    assert_ne!(printed().await, made);
+    assert_eq!(printed().await, made);
     assert_eq!(dumped().await, first);
 }

@@ -1795,6 +1795,15 @@ impl Catalog {
                 column.ty = old.ty.clone();
             }
         }
+        // A check written on a column goes back there. A column takes one.
+        for (name, on) in &live.column_checks {
+            let column = live.def.columns.iter_mut().find(|c| c.name == *on);
+            if let Some(column) = column.filter(|c| c.check.is_none())
+                && let Some(at) = live.def.checks.iter().position(|c| c.name == *name)
+            {
+                column.check = Some(live.def.checks.remove(at).sql);
+            }
+        }
         self.tables.insert(
             live.def.name.clone(),
             Table {
@@ -1994,15 +2003,21 @@ fn validate_derived_names(out: &[DdlOp], dialect: Dialect) -> Result<()> {
     Ok(())
 }
 
-/// `change_column` on one column: the new definition, keeping the old `null` and default when told to.
+/// `change_column` on one column: the new definition, keeping the old `null` and default when told to. A unique
+/// constraint and a check stay, as they do on PostgreSQL.
 fn change_column_to(old: &mut ColumnDef, column: &ColumnDef) {
     let (kept, kept_default) = (old.null, old.default.clone());
+    let (unique, check) = (old.unique, old.check.take());
     *old = column.clone();
     if column.keep_null {
         old.null = kept;
     }
     if column.keep_default {
         old.default = kept_default;
+    }
+    old.unique |= unique;
+    if old.check.is_none() {
+        old.check = check;
     }
 }
 

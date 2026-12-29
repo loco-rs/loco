@@ -109,7 +109,7 @@ END $function$
         t.index(["title", "published_on"]).name("index_books_on_title_and_published_on").desc("published_on");
         t.check_constraint("books_level_check", "level = ANY (ARRAY[1, 2, 3])");
         t.check_constraint("books_price_check", "price >= 0::numeric");
-        t.check_constraint("books_status_check", "status::text = ANY (ARRAY['draft'::text, 'published'::text])");
+        t.check_constraint("books_status_check", "status::text = ANY ((ARRAY['draft', 'published']::character varying[])::text[])");
         t.check_constraint("pages_ok", "pages >= 0 AND pages < 100000");
     });
 

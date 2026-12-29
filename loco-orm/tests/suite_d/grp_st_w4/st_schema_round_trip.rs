@@ -477,7 +477,7 @@ async fn catalog(db: &Db) -> Vec<String> {
                 .replace(&schema, "");
             // SQLite keeps a name as it was typed, quoted or not, and `INT` is `INTEGER`.
             lines.push(if postgres {
-                casts_each(&line)
+                line
             } else {
                 line.replace('"', "").replace(" INT ", " INTEGER ")
             });
@@ -499,15 +499,6 @@ async fn dump(db: &Db) -> String {
         assert_eq!(dump.not_dumped, Vec::<String>::new());
     }
     dump.render()
-}
-
-/// PostgreSQL keeps `status IN ('draft', 'published')` of a varchar as an array that it casts; the dump casts each value,
-/// which reads back as it is written. The meaning is the same.
-fn casts_each(text: &str) -> String {
-    text.replace(
-        "(ARRAY['draft'::character varying, 'published'::character varying])::text[]",
-        "ARRAY['draft'::text, 'published'::text]",
-    )
 }
 
 async fn accepts(db: &Db, sql: &str) -> bool {
