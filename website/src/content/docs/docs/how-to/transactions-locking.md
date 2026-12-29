@@ -83,14 +83,14 @@ To roll back to a point and keep going, name the savepoint and run the statement
 transaction(async |tx| {
     let first = tx.savepoint("first").await?;
     Comment::new()
-        .set(Comment::post_id, post_id)
+        .set(Comment::post_id, post.id)
         .set(Comment::body, "undone")
         .create()
         .on(&first)
         .await?;
     first.rollback_to().await?; // the comment is gone, the savepoint is still open
     Comment::new()
-        .set(Comment::post_id, post_id)
+        .set(Comment::post_id, post.id)
         .set(Comment::body, "stays")
         .create()
         .on(&first)
@@ -130,7 +130,7 @@ For a job-queue style claim — take one row nobody else holds — add `skip_loc
 ```rust
 async fn claim_next_draft() -> Result<Option<Post>> {
     transaction(async |_tx| {
-        let draft = Post::filter(Post::status.eq(PostStatus::Draft))
+        let draft = Post::filter(Post::published_at.is_null())
             .order(Post::id)
             .limit(1)
             .lock()
@@ -143,7 +143,7 @@ async fn claim_next_draft() -> Result<Option<Post>> {
         // Mark it before the commit: the lock ends there.
         let claimed = draft
             .change()
-            .set(Post::status, PostStatus::Published)
+            .set(Post::published_at, Some(loco_rs::clock::now()))
             .update()
             .await?;
         Ok(Some(claimed))

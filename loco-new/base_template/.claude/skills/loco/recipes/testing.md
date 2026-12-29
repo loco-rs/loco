@@ -22,9 +22,10 @@ use myapp::models::user::User;
 #[tokio::test]
 async fn can_sign_in() {
     let app = boot_test::<App>().await.unwrap();
-    app.scope(User::register("test@loco.com", "12341234"))
-        .await
-        .unwrap();
+    let user = User::new()
+        .set(User::email, "test@loco.com")
+        .set(User::password, "12341234");
+    app.scope(user.create()).await.unwrap();
 
     let response = app
         .request
@@ -72,8 +73,10 @@ from the prelude (Devise's `sign_in user`) instead of posting a form:
 
 ```rust
 let mut app = boot_test::<App>().await?;
-let session = app.scope(Session::start(&user, RemoteIP::None, None)).await?;
-sign_in(&mut app.request, &app.ctx, session.token.clone()).await?;
+// the value your `SessionUser::find_by_session_id` looks up; with the generated
+// sign-in, the `token` of `Session::start(&user, RemoteIP::None, None)`
+let session_id = "1";
+sign_in(&mut app.request, &app.ctx, session_id).await?;
 app.request.get("/dashboard").await.assert_status_ok();
 app.request.clear_cookies(); // signed out
 ```
@@ -104,6 +107,7 @@ mailer, so these work without Redis, Postgres queues or `mailer:` config:
 
 ```rust
 let app = boot_test::<App>().await?;
+let params = serde_json::json!({ "title": "Hello", "body": "World" });
 app.request.post("/api/posts").json(&params).await.assert_status_ok();
 
 app.assert_enqueued_jobs(1);
@@ -124,8 +128,7 @@ are only recorded until `perform_enqueued_jobs()`, which is how to test
 
 ## Model tests
 
-`User::register` is in the model that `cargo loco generate authentication`
-writes, and that a new app with a database has:
+Run the model code in `app.scope(..)`:
 
 ```rust
 use loco_rs::testing::prelude::*;
@@ -136,11 +139,11 @@ use myapp::models::user::User;
 async fn can_create_user() {
     let app = boot_test::<App>().await.unwrap();
 
-    let user = app
-        .scope(User::register("new@example.com", "12341234"))
-        .await;
+    let user = User::new()
+        .set(User::email, "new@example.com")
+        .set(User::password, "12341234");
 
-    assert!(user.is_ok());
+    assert!(app.scope(user.create()).await.is_ok());
 }
 ```
 

@@ -16,6 +16,8 @@ are set on `server` (`server.hosts`, `server.csp`).
 ## The `MiddlewareLayer` trait
 
 ```rust
+use axum::Router as AXRouter;
+
 pub trait MiddlewareLayer {
     fn name(&self) -> &'static str;
     fn is_enabled(&self) -> bool { true } // default
@@ -378,15 +380,41 @@ the built-in layers, **outermost first**, and you edit it by type. Per-built-in
 settings stay in `config/<env>.yaml`.
 
 ```rust
+use axum::{Extension, Router as AXRouter};
+use loco_rs::{
+    controller::middleware::{
+        fallback::Fallback, powered_by::PoweredBy, request_id::RequestId, MiddlewareLayer,
+        MiddlewareStack,
+    },
+    prelude::*,
+};
+
+/// One of your own: gives every handler an `Extension<Tenant>`.
+#[derive(Clone)]
+pub struct Tenant(pub String);
+
+impl MiddlewareLayer for Tenant {
+    fn name(&self) -> &'static str {
+        "tenant"
+    }
+    fn config(&self) -> serde_json::Result<serde_json::Value> {
+        serde_json::to_value(&self.0)
+    }
+    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+        Ok(app.layer(Extension(self.clone())))
+    }
+}
+
+// in `impl Hooks for App`
 fn middleware(stack: &mut MiddlewareStack) {
-    stack.insert_after::<RequestId>(Tenant::layer()); // sees requests after RequestId
-    stack.insert_before::<PoweredBy>(Audit::layer());
-    stack.swap::<Fallback>(MyFallback);
+    stack.insert_after::<RequestId>(Tenant("acme".into())); // sees requests after RequestId
     stack.remove::<PoweredBy>();
+    stack.remove::<Fallback>();
 }
 ```
 
-`push` adds at the inner end (next to the routes, Rails' `use`), `unshift` at
+`insert_before::<M>(..)` adds a layer just outside `M`, and `swap::<M>(..)` puts one
+in its place. `push` adds at the inner end (next to the routes, Rails' `use`), `unshift` at
 the outer end. A type that is not in the stack fails boot with every missing
 name in one error, before the database is touched.
 

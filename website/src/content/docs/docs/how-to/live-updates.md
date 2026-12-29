@@ -30,18 +30,26 @@ Take `TurboStreamRequest` to learn whether the request came from Turbo. Answer T
 use loco_rs::controller::turbo::{TurboStream, TurboStreamRequest};
 use loco_rs::prelude::*;
 
-// From `cargo loco generate scaffold post ..`, with `pub` before `struct PostParams`.
-use crate::{controllers::posts::PostParams, models::post::Post, views::posts::PostView};
+use crate::{models::{post::Post, user::User}, views::posts::PostView};
+
+#[derive(serde::Deserialize)]
+struct PostParams {
+    title: String,
+}
 
 #[debug_handler]
 async fn create(
-    State(ctx): State<AppContext>,
+    CurrentUser(user): CurrentUser<User>,
     ViewEngine(v): ViewEngine<TeraView>,
     turbo: TurboStreamRequest,
     Form(params): Form<PostParams>,
 ) -> Result<Response> {
-    // `create_from` is your own method on `impl Post`; render through the view, not the model.
-    let post = PostView::new(&Post::create_from(&params).await?);
+    let post = Post::new()
+        .set(Post::user_id, user.id)
+        .set(Post::title, params.title)
+        .create()
+        .await?;
+    let post = PostView::new(&post); // render through the view, not the model
 
     if turbo.0 {
         let stream = TurboStream::prepend("posts", "")
@@ -81,6 +89,8 @@ To change several parts of the page in one response, return `TurboStreams`:
 ```rust
 use loco_rs::controller::turbo::TurboStreams;
 
+let id = post.id;
+let count = Post::count().await?;
 Ok(TurboStreams::new()
     .push(TurboStream::remove(format!("post_{id}")))
     .push(TurboStream::update("post_count", count.to_string()))
@@ -151,13 +161,8 @@ Broadcaster::from_store(&ctx.shared_store)?.broadcast("posts", stream);
 Model methods and workers have no `ViewEngine` extractor. To render there, put a copy of the view engine in the shared store where you build it, in your view-engine initializer:
 
 ```rust
-use async_trait::async_trait;
 use axum::{Extension, Router as AxumRouter};
-use loco_rs::{
-    app::{AppContext, Initializer},
-    controller::views::{engines, ViewEngine},
-    Result,
-};
+use loco_rs::{app::Initializer, controller::views::engines, prelude::*};
 
 pub struct ViewEngineInitializer;
 

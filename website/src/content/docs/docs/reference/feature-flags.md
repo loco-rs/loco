@@ -48,7 +48,7 @@ Source: root `Cargo.toml`, and `src/Cargo.toml` for what each one turns on.
 
 ## Former names
 
-The flags below are the names used in 1.x. They are kept for one release so existing manifests keep building, and will then be removed. Rename them when you next touch your `Cargo.toml`.
+The flags below are the names used in 1.x. They work in 2.x, so existing manifests keep building, and are removed in 3.0. Rename them when you next touch your `Cargo.toml`.
 
 | Former name | Now |
 |---|---|

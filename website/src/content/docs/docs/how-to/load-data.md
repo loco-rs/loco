@@ -27,6 +27,8 @@ This creates a `data/stocks/data.json` file (next to `src/`, the same way `confi
 `src/data/stocks.rs` starts with a placeholder struct:
 
 ```rust
+use serde::{Deserialize, Serialize};
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Stocks {
     pub is_loaded: bool,

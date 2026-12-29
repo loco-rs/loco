@@ -74,6 +74,7 @@ There is no `gte`/`lte` spelling and no `not_between`; write `!col.between(a, b)
 ```rust
 use loco_rs::orm::{sanitize_like, LikePattern};
 
+let term = "100%"; // what the user typed
 let pattern = LikePattern::new(format!("%{}%", sanitize_like(term, '!'))).escape('!');
 let posts = Post::filter(Post::title.ilike(pattern)).all().await?;
 ```
@@ -84,7 +85,7 @@ Conditions combine with Rust's own operators, so precedence and parentheses are 
 
 ```rust
 let q = Post::filter(
-    (Post::published.eq(true) | Post::user_id.eq(me)) & !Post::title.starts_with("Draft"),
+    (Post::published_at.is_not_null() | Post::user_id.eq(user.id)) & !Post::title.starts_with("Draft"),
 );
 ```
 
@@ -125,6 +126,7 @@ Pages are **1-based**. Page 0 is treated as page 1 and a page size of 0 as 1, so
 The request side, in the prelude (`src/controller/views/pagination.rs`):
 
 ```rust
+#[derive(Debug, serde::Deserialize)]
 pub struct PaginationQuery {
     pub page_size: u64, // default 25
     pub page: u64,      // default 1, 1-based
@@ -134,6 +136,8 @@ pub struct PaginationQuery {
 - Both fields go through a custom `deserialize_pagination_filter` that parses a **string** into `u64` — a workaround for a `serde_urlencoded` bug where numeric query-string params don't deserialize directly to integers. This makes `PaginationQuery` safe to use as a `#[serde(flatten)]` field inside an axum `Query<T>` extractor struct:
 
   ```rust
+  use serde::Deserialize;
+
   #[derive(Debug, Deserialize)]
   pub struct ListQueryParams {
       pub title: Option<String>,
@@ -156,6 +160,8 @@ pub struct PaginationQuery {
 The response side, also in the prelude:
 
 ```rust
+use serde::Serialize;
+
 #[derive(Serialize)]
 pub struct Pager<T> {
     pub results: T,
@@ -194,7 +200,7 @@ A scaffold's `index` answers with it too, and `frontend/src/pager.ts` types it i
 
 ### `ModelError` / `ModelResult`
 
-```rust
+```rust no-syntax-check="Loco's own definition, with crate-private paths"
 pub enum ModelError {
     EntityAlreadyExists,
     EntityNotFound,

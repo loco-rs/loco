@@ -41,27 +41,28 @@ Open <http://localhost:5173> instead. A change to a component shows up without a
 
 ## 2. How a page is rendered
 
+The handler, in `src/controllers/greetings.rs`:
+
+```rust
+// src/controllers/greetings.rs
+use loco_rs::prelude::*;
+
+pub async fn index(State(ctx): State<AppContext>, inertia: Inertia) -> Result<Response> {
+    inertia.render("Home", data!({ "server_time": ctx.clock.now() }))
+}
+```
+
+In an app with a database the generated one takes `AppInertia(inertia): AppInertia` instead: `Inertia` with the [props every page gets](#5-shared-props).
+
 The route, in `src/routes.rs`:
 
 ```rust
 routes.allow_unauthenticated(|routes| {
     routes.root(controllers::greetings::index);
-    routes.post("/greetings", controllers::greetings::create);
 });
 ```
 
-`allow_unauthenticated` is there because an app with a database requires a signed-in user everywhere else. With `--db none` the two routes stand on their own.
-
-The handler, in `src/controllers/greetings.rs`, takes `AppInertia`, which is `Inertia` with the [props every page gets](#5-shared-props), or `Inertia` itself with `--db none`:
-
-```rust
-pub async fn index(
-    State(ctx): State<AppContext>,
-    AppInertia(inertia): AppInertia,
-) -> Result<Response> {
-    inertia.render("Home", data!({ "server_time": ctx.clock.now() }))
-}
-```
+`allow_unauthenticated` is there because an app with a database requires a signed-in user everywhere else. With `--db none` the route stands on its own.
 
 `"Home"` is `frontend/src/pages/Home.tsx`, and `"posts/Index"` would be `frontend/src/pages/posts/Index.tsx`. The component gets the props:
 
@@ -82,6 +83,8 @@ Props are sent to the browser, so give `render` a view struct or `data!`, never 
 The rules are on the struct the form is read into:
 
 ```rust
+use serde::Deserialize;
+
 #[derive(FilteredDebug, Deserialize, Validate)]
 pub struct GreetingParams {
     #[validate(length(min = 2, max = 50, message = "must be 2 to 50 characters long"))]
@@ -103,6 +106,12 @@ pub async fn create(
     };
     inertia.session(session)?.redirect("/")
 }
+```
+
+Its route goes next to the other one:
+
+```rust
+routes.post("/greetings", controllers::greetings::create);
 ```
 
 - The argument is a `Result`, so an invalid form reaches the handler.
@@ -146,9 +155,13 @@ When the model does the validation, flash its errors the same way. This is what 
 ```rust
 use loco_rs::prelude::*;
 
-use crate::{controllers::posts::{new, show}, inertia::AppInertia, models::post::Post};
+use crate::{controllers::posts::show, models::post::Post};
 
-pub async fn create(AppInertia(inertia): AppInertia, session: Session) -> Result<Response> {
+pub async fn new(inertia: Inertia) -> Result<Response> {
+    inertia.render("posts/New", data!({}))
+}
+
+pub async fn create(inertia: Inertia, session: Session) -> Result<Response> {
     let created = Post::new().set(Post::title, "").create().await;
     let (session, to) = match created {
         Ok(post) => (session.flash("notice", "Post was created.")?, path(show, &post)?),
@@ -172,13 +185,10 @@ Nothing to do. The generated config turns on [forgery protection](/docs/how-to/f
 A page is a handler, a route and a component. Create `src/controllers/about.rs`:
 
 ```rust
-//! The page at `/about`.
-
+// src/controllers/about.rs
 use loco_rs::prelude::*;
 
-use crate::inertia::AppInertia;
-
-pub async fn index(AppInertia(inertia): AppInertia) -> Result<Response> {
+pub async fn index(inertia: Inertia) -> Result<Response> {
     inertia.render("About", data!({ "version": env!("CARGO_PKG_VERSION") }))
 }
 ```
@@ -243,11 +253,25 @@ declare module '@inertiajs/core' {
 
 A prop that depends on the request, such as the signed-in user, belongs in `AppInertia` in `src/inertia.rs`, which plays the part of Rails' `inertia_share`:
 
-```rust no-syntax-check="body of an extractor"
-let inertia = Inertia::from_request_parts(parts, ctx).await?;
-let MaybeCurrentUser(user) = MaybeCurrentUser::<User>::from_request_parts(parts, ctx).await?;
-let user = user.map(|user| data!({ "email": user.email }));
-Ok(Self(inertia.share("user", user)))
+```rust
+use axum::{extract::FromRequestParts, http::request::Parts};
+use loco_rs::prelude::*;
+
+use crate::models::user::User;
+
+pub struct AppInertia(pub Inertia);
+
+impl FromRequestParts<AppContext> for AppInertia {
+    type Rejection = Response;
+
+    async fn from_request_parts(parts: &mut Parts, ctx: &AppContext) -> Result<Self, Response> {
+        let inertia = Inertia::from_request_parts(parts, ctx).await?;
+        let MaybeCurrentUser(user) =
+            MaybeCurrentUser::<User>::from_request_parts(parts, ctx).await?;
+        let user = user.map(|user| data!({ "email": user.email }));
+        Ok(Self(inertia.share("user", user)))
+    }
+}
 ```
 
 Add yours there. A handler gets them by taking `AppInertia(inertia): AppInertia` in place of `inertia: Inertia`. The sign-in pages and the handlers `generate scaffold` writes take `Inertia`; change the argument on those that should have the props. An app without a database has no such file, and can write the same extractor.

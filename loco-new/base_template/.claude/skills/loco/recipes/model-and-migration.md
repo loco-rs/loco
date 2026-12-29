@@ -143,7 +143,7 @@ impl Post {
     pub async fn publish(self) -> orm::Result<Self> {
         self.change()
             .set(Post::published, Some(true))
-            .set(Post::published_at, Some(orm::now()?))
+            .set(Post::published_at, Some(loco_rs::clock::now()))
             .update()
             .await
     }
@@ -192,7 +192,7 @@ impl Post {
         transaction(async |_tx| {
             let post = self
                 .change()
-                .set(Self::published_at, Some(orm::now()?))
+                .set(Self::published_at, Some(loco_rs::clock::now()))
                 .update()
                 .await?;
             Comment::new()
@@ -287,14 +287,15 @@ nothing loads lazily:
 #[model(crate = loco_rs::orm)]
 #[belongs_to(user: User)]
 #[has_many(comments: Comment, dependent = delete, counter_cache = comments_count)]
-#[has_many(attachments: Attachment, as = attachable)]
-#[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]
 pub struct Post {
     pub id: Id<Post>,
     pub user_id: Id<User>,
     pub comments_count: i64,
 }
 ```
+
+Two more kinds: `#[has_many(attachments: Attachment, as = attachable)]` (polymorphic) and
+`#[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]`.
 
 ```rust
 let comments = post.related(Post::comments).order(Comment::created_at.desc()).all().await?;

@@ -90,13 +90,8 @@ If your app doesn't already wire a view engine (headless/API apps don't), add th
 
 ```rust
 // src/initializers/view_engine.rs
-use async_trait::async_trait;
 use axum::{Extension, Router as AxumRouter};
-use loco_rs::{
-    app::{AppContext, Initializer},
-    controller::views::{engines, ViewEngine},
-    Result,
-};
+use loco_rs::{app::Initializer, controller::views::engines, prelude::*};
 
 pub struct ViewEngineInitializer;
 
@@ -116,8 +111,11 @@ impl Initializer for ViewEngineInitializer {
 Register it in `src/app.rs`:
 
 ```rust
+use crate::initializers::view_engine::ViewEngineInitializer;
+
+// in `impl Hooks for App`
 async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
-    Ok(vec![Box::new(initializers::view_engine::ViewEngineInitializer)])
+    Ok(vec![Box::new(ViewEngineInitializer)])
 }
 ```
 

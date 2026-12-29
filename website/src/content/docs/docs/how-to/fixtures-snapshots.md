@@ -39,12 +39,16 @@ A freshly created user has an incrementing `id` and `created_at`/`updated_at` ti
 use insta::{assert_debug_snapshot, with_settings};
 use loco_rs::testing::prelude::*;
 
-let res = User::register("new@example.com", "securepassword").await;
+let user = User::new()
+    .set(User::email, "new@example.com")
+    .set(User::password, "securepassword")
+    .create()
+    .await?;
 
 with_settings!({
     filters => cleanup_user_model()
 }, {
-    assert_debug_snapshot!(res);
+    assert_debug_snapshot!(user);
 });
 ```
 
@@ -60,6 +64,10 @@ Both combine a base table with the shared date filter (`get_cleanup_date()`); `c
 Use `cleanup_email()` the same way when snapshotting mailer deliveries (`ctx.mailer.deliveries()`):
 
 ```rust
+let app = boot_test::<App>().await?;
+let ctx = &app.ctx;
+// .. send a mail
+
 with_settings!({
     filters => cleanup_email()
 }, {
@@ -95,7 +103,8 @@ For server-rendered (HTML/HTMX) views, don't snapshot or string-match raw markup
 ```rust
 use loco_rs::testing::prelude::*;
 
-let html = response.text();
+let app = boot_test::<App>().await?;
+let html = app.request.get("/").await.text();
 
 assert_css_exists(&html, ".flash-message");
 assert_css_not_exists(&html, ".error");

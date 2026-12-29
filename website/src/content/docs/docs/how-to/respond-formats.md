@@ -51,11 +51,14 @@ async fn go_elsewhere() -> Result<Response> {
 `format::render()` returns a `RenderBuilder` you chain, terminating with one of `.json(..)`, `.html(..)`, `.text(..)`, `.empty()`, `.view(..)`, `.template(..)`, `.redirect(..)`, or `.redirect_with_header_key(..)`:
 
 ```rust
-async fn get_one(State(ctx): State<AppContext>) -> Result<Response> {
+use crate::{models::post::Post, views::posts::PostView};
+
+async fn get_one(Path(id): Path<Id<Post>>) -> Result<Response> {
+    let post = Post::find(id).await?;
     format::render()
         .etag("some-etag-value")?
         .header("X-Custom", "1")
-        .json(load_item(&ctx).await?)
+        .json(PostView::new(&post))
 }
 ```
 
@@ -85,15 +88,13 @@ Use the `RespondTo` extractor (or its wrapper `Format(pub RespondTo)`) to detect
 ```rust
 use loco_rs::prelude::*;
 
-pub async fn get_one(
-    respond_to: RespondTo,
-    Path(id): Path<i64>,
-    State(ctx): State<AppContext>,
-) -> Result<Response> {
-    let item = load_item(&ctx, id).await?;
+use crate::{models::post::Post, views::posts::PostView};
+
+pub async fn get_one(respond_to: RespondTo, Path(id): Path<Id<Post>>) -> Result<Response> {
+    let post = Post::find(id).await?;
     match respond_to {
-        RespondTo::Html => format::html(&format!("<html><body>item {id}</body></html>")),
-        _ => format::json(item),
+        RespondTo::Html => format::html(&format!("<html><body>post {}</body></html>", post.id)),
+        _ => format::json(PostView::new(&post)),
     }
 }
 ```

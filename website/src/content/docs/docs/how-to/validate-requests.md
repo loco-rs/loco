@@ -51,15 +51,25 @@ The inner extractor decides where the data comes from:
 
 ## 3. Rules that need the database
 
-A `validator` attribute is synchronous and cannot see the database. For "this slug is taken" or "that category exists", implement `ValidateWith` and extract with `ValidWith`. Each rule takes the same condition you would pass to `Model::filter`:
+A `validator` attribute is synchronous and cannot see the database. For "this title is taken" or "that author exists", implement `ValidateWith` and extract with `ValidWith`. Each rule takes the same condition you would pass to `Model::filter`:
 
 ```rust
 use loco_rs::prelude::*;
+use serde::Deserialize;
+
+use crate::models::{post::Post, user::User};
+
+#[derive(FilteredDebug, Deserialize, Validate)]
+pub struct CreatePost {
+    #[validate(length(min = 3))]
+    pub title: String,
+    pub author_id: i64,
+}
 
 impl ValidateWith for CreatePost {
     async fn validate_with(&self, rules: &mut Rules<'_>) -> Result<()> {
-        rules.unique("slug", Post::slug.eq(self.slug.clone())).await?;
-        rules.exists("category_id", Category::id.eq(Id::new(self.category_id))).await?;
+        rules.unique("title", Post::title.eq(self.title.clone())).await?;
+        rules.exists("author_id", User::id.eq(Id::new(self.author_id))).await?;
         Ok(())
     }
 }
@@ -77,11 +87,19 @@ pub async fn create(
 The `validator` rules run first, and the database rules only when those pass. For an update, exclude the row itself with `Rules::unique_except`; the id comes from the path, so build the rules in the handler:
 
 ```rust
-let mut rules = Rules::new(&ctx.db);
-rules
-    .unique_except("slug", Post::slug.eq(params.slug.clone()), Post::id.eq(Id::new(id)))
-    .await?;
-rules.finish()?;
+pub async fn update(
+    State(ctx): State<AppContext>,
+    Path(id): Path<Id<Post>>,
+    Valid(Json(params)): Valid<Json<CreatePost>>,
+) -> Result<Response> {
+    let mut rules = Rules::new(&ctx.db);
+    rules
+        .unique_except("title", Post::title.eq(params.title.clone()), Post::id.eq(id))
+        .await?;
+    rules.finish()?;
+    // every rule passed
+    format::json(params.title)
+}
 ```
 
 `unique` is a courtesy to the caller, not a guarantee: two requests can both pass it. Keep the unique index. The request that loses the race gets `409 Conflict` from the insert.

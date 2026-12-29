@@ -131,6 +131,17 @@ Put checks that must hold for *every* row in `#[validate]`, and side effects and
 A callback gets no `ctx`. `AppContext::current()` is the app of the request, job or task that runs it:
 
 ```rust
+pub struct NewCommentJob;
+
+impl Job for NewCommentJob {
+    type Args = Comment;
+
+    async fn perform(_ctx: &AppContext, comment: Comment) -> Result<()> {
+        tracing::info!(comment = %comment.id, "new comment");
+        Ok(())
+    }
+}
+
 #[model(crate = loco_rs::orm, callbacks)]
 pub struct Comment {
     pub id: Id<Comment>,
@@ -142,7 +153,7 @@ impl Callbacks for Comment {
     async fn after_commit_in(&self, op: Op, _db: &Db) -> orm::Result<()> {
         if matches!(op, Op::Create) {
             let ctx = AppContext::current().map_err(orm::Error::other)?;
-            NotifyCommentersJob::perform_later(&ctx, self)
+            NewCommentJob::perform_later(&ctx, self)
                 .await
                 .map_err(orm::Error::other)?;
         }

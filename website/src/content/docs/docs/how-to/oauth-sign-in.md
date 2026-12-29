@@ -107,6 +107,7 @@ Without `auth.oauth.base_url`, callback URLs are built from `server.host` as wri
 Implement `OAuthHandler`. `on_sign_in` gets a normalized `Identity` and returns the id to keep in the session:
 
 ```rust
+// src/controllers/oauth.rs
 use loco_rs::prelude::*;
 
 pub struct OAuth;
@@ -132,6 +133,8 @@ async fn upsert_user(_ctx: &AppContext, identity: &Identity) -> Result<String> {
 Draw its routes in `src/routes.rs`:
 
 ```rust
+use crate::controllers;
+
 pub fn draw(routes: &mut RouteSet) {
     loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);
 }
@@ -162,16 +165,18 @@ The state cookie (`loco_oauth_state_<provider>`, prefix set by `auth.oauth.state
 `oauth::routes` draws ordinary routes, so draw yours beside them. A literal segment wins over `{provider}`, so a GitHub App install callback can live at `/auth/github/setup`:
 
 ```rust
-// src/routes.rs, in `draw`
-loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);
-routes.get("/auth/github/setup", controllers::oauth::github_app_setup);
-```
-
-```rust
 // src/controllers/oauth.rs
+use loco_rs::prelude::*;
+
 pub async fn github_app_setup(CurrentUser(user): CurrentUser<String>) -> Result<Response> {
     format::text(&format!("installed for {user}"))
 }
+```
+
+```rust
+// src/routes.rs, in `draw`
+loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);
+routes.get("/auth/github/setup", controllers::oauth::github_app_setup);
 ```
 
 ### Failures
@@ -211,27 +216,28 @@ impl OAuthHandler for OAuth {
 
 ## With `generate authentication`
 
-In an app that has the generated [authentication](/docs/how-to/jwt-auth) (a new app with a database does), the user is signed in by a row in `sessions`, so `on_sign_in` returns the token of `Session::start`. `generate oauth` leaves a `TODO` there that refuses the sign-in until you write it:
+In an app that has the generated [authentication](/docs/how-to/jwt-auth) (a new app with a database does), the user is signed in by a row in `sessions`, so `on_sign_in` returns the token of a new row. `generate oauth` leaves a `TODO` there that refuses the sign-in until you write it. First find or create the user:
 
 ```rust
 use loco_rs::prelude::*;
 
-use crate::models::{session::Session, user::User};
+use crate::models::user::User;
 
-async fn on_sign_in(_ctx: &AppContext, identity: &Identity) -> Result<SignIn> {
+async fn user_of(identity: &Identity) -> Result<User> {
     let Some(email) = identity.email.as_deref().filter(|_| identity.email_verified == Some(true))
     else {
         return Err(Error::Unauthorized("no verified email".to_string()));
     };
-    let user = match User::find_by_email(email).await? {
-        Some(user) => user,
-        // A password nobody knows; the reset mail sets a real one.
-        None => User::register(email, &loco_rs::hash::random_string(32)).await?,
-    };
-    let session = Session::start(&user, RemoteIP::None, None).await?;
-    Ok(SignIn::new(session.token))
+    if let Some(user) = User::find_by(User::email.eq(email)).await? {
+        return Ok(user);
+    }
+    // A password nobody knows; the reset mail sets a real one.
+    let password = loco_rs::hash::random_string(32);
+    Ok(User::new().set(User::email, email).set(User::password, password).create().await?)
 }
 ```
+
+Then start the session in `on_sign_in`, with the generated `Session` model: `let session = Session::start(&user, RemoteIP::None, None).await?;`, and return `Ok(SignIn::new(session.token))`.
 
 Signing out has to delete that row. The generated `DELETE /session` does. `/auth/sign_out` only clears the browser's session, so a copy of a cookie from the `cookie` store stays signed in: link to the generated sign-out instead.
 
@@ -256,7 +262,7 @@ async fn home(MaybeCurrentUser(user_id): MaybeCurrentUser<String>) -> Result<Res
 }
 ```
 
-To get a model instead, implement `SessionUser` for it. The generated `User` does, looking up the user of a session token:
+To get a model instead, implement `SessionUser` for it. The generated `User` does, looking up the user of a session token. An app whose `on_sign_in` returns the user's id looks up that id:
 
 ```rust
 // src/models/user.rs
@@ -264,9 +270,11 @@ use loco_rs::{auth::session::SessionUser, prelude::*};
 
 #[async_trait]
 impl SessionUser for User {
-    async fn find_by_session_id(_ctx: &AppContext, token: &str) -> Result<Option<Self>> {
-        let owner = Self::query().joins(Self::sessions).filter(Session::token.eq(token));
-        Ok(owner.first().await?)
+    async fn find_by_session_id(_ctx: &AppContext, id: &str) -> Result<Option<Self>> {
+        let Ok(id) = id.parse::<i64>() else {
+            return Ok(None);
+        };
+        Ok(Self::find_by(Self::id.eq(Id::from(id))).await?)
     }
 }
 
@@ -287,9 +295,11 @@ use loco_rs::{auth::session::{self, SessionUser}, prelude::*};
 
 #[async_trait]
 impl SessionUser for User {
-    async fn find_by_session_id(ctx: &AppContext, id: &str) -> Result<Option<Self>> {
-        let owner = User::query().joins(User::sessions).filter(Session::token.eq(id));
-        Ok(owner.first().on(&ctx.db).await?)
+    async fn find_by_session_id(_ctx: &AppContext, id: &str) -> Result<Option<Self>> {
+        let Ok(id) = id.parse::<i64>() else {
+            return Ok(None);
+        };
+        Ok(Self::find_by(Self::id.eq(Id::from(id))).await?)
     }
 
     async fn on_signed_out(ctx: &AppContext, parts: &Parts) -> Response {
@@ -310,7 +320,7 @@ impl SessionUser for User {
 ```rust
 use loco_rs::prelude::*;
 
-async fn sign_in(session: Session) -> Result<impl IntoResponse> {
+async fn password_sign_in(session: Session) -> Result<impl IntoResponse> {
     // renew() drops anything planted before sign-in (session fixation).
     let session = session.renew().set_user_id("user-pid").insert("theme", &"dark")?;
     Ok((session, format::redirect("/")?))
@@ -363,7 +373,10 @@ async fn sign_out_everywhere(
 Call `.remember()?` on the session when the user ticks the box, or on the OAuth `SignIn`. The `/auth/{provider}` link also takes `?remember=1`:
 
 ```rust
-let session = session.renew().set_user_id(pid).remember()?;
+async fn sign_in_remembered(session: Session) -> Result<impl IntoResponse> {
+    let session = session.renew().set_user_id("user-pid").remember()?;
+    Ok((session, format::redirect("/")?))
+}
 ```
 
 A second cookie (`loco_remember`, `HttpOnly`, same `Secure` and `SameSite` as the session) carries a series id and a token. The store keeps the series, the user and a generation counter; the token of each generation is an HMAC of the series under the cookie signing key, so a database dump alone cannot mint one. When a request has no live session but a valid remember cookie, the session is re-created and the token rotates (a compare-and-swap, so requests arriving together agree on one rotation).

@@ -12,6 +12,8 @@ sidebar:
 Loco keeps the traditional split of responsibilities — a controller parses the request and calls into models; a *view* is responsible only for shaping the final response — and makes that split concrete with one trait:
 
 ```rust
+use serde::Serialize;
+
 pub trait ViewRenderer {
     fn render<S: Serialize>(&self, key: &str, data: S) -> Result<String>;
 }

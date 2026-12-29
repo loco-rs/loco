@@ -47,15 +47,12 @@ pub struct PostView {
     #[ts(type = "number")]
     pub id: i64,
     pub title: String,
-    pub status: PostStatus,
-    #[ts(type = "string")]
-    pub price: Decimal,
     #[ts(type = "string | null")]
     pub published_at: Option<Timestamp>,
 }
 ```
 
-`#[ts(type = "...")]` is how you pin the wire shape of a type `ts-rs` can't infer on its own — `i64` is a JavaScript `number`, and a `Decimal` crosses the wire as a `string` so it doesn't lose precision.
+`#[ts(type = "...")]` is how you pin the wire shape of a type `ts-rs` can't infer on its own — `i64` is a JavaScript `number`, and a `Timestamp` crosses the wire as a `string`. So does a `Decimal`, to keep its precision.
 
 Keep views separate from your models and convert at the edge:
 
@@ -65,8 +62,6 @@ impl PostView {
         Self {
             id: post.id.into_inner(),
             title: post.title.clone(),
-            status: PostStatus::from(post.status.clone()),
-            price: post.price,
             published_at: post.published_at,
         }
     }

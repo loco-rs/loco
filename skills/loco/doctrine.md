@@ -69,14 +69,14 @@ is no `save` — so Loco's convention is a **consuming transition on the model**
 that says what changes and returns the updated record:
 
 ```rust
-impl User {
-    pub async fn verified(self) -> orm::Result<Self> {
-        self.change().set(User::email_verified_at, Some(orm::now()?)).update().await
+impl Post {
+    pub async fn publish_now(self) -> orm::Result<Self> {
+        self.change().set(Post::published_at, Some(loco_rs::clock::now())).update().await
     }
 }
 ```
 
-Called as `user.verified().await?`. Same doctrine as Rails — a named
+Called as `post.publish_now().await?`. Same doctrine as Rails — a named
 domain operation on the model, not a field poke in a controller. Ownership just
 made it a consuming method instead of a mutating one.
 
@@ -208,7 +208,7 @@ possible and Loco took another one.
 | instance variables in a mailer | a struct of locals, passed to `Self::mail(..)` | Rust: no instance variables to copy |
 | **Commands** | | |
 | `rails db:migrate`, `rails server`, `rails g`, `rails d` | `cargo loco db migrate`, `start`, `generate`, `destroy`; the Rails spellings are accepted | Choice |
-| `rails dbconsole`, `rails db` | `cargo loco dbconsole`; in production it is read-only without `--write` | Choice: `db` is the group of `db` commands |
+| `rails dbconsole`, `rails db` | `cargo loco dbconsole`; in production without `--write`, `sqlite3` is read-only and `psql` does not start | Choice: `db` is the group of `db` commands |
 | `rails test test/models` | `cargo loco test models::`, which is `cargo test` | Rust: a test is chosen by its name, not its file |
 | `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `SECRET_KEY_BASE` | the first two are read; `SESSION_SECRET` for the third, and `doctor` says so | Choice |
 | `db:setup` | `db prepare` (`db:setup` runs it) | Choice |
@@ -292,16 +292,15 @@ Transitions consume `self` and return the updated record. The handler
 orchestrates:
 
 ```rust
+use crate::{
+    jobs::notify_commenters_job::NotifyCommentersJob, models::post::Post, views::posts::PostView,
+};
+
 #[debug_handler]
-async fn register(
-    State(ctx): State<AppContext>,
-    Json(params): Json<RegisterParams>,
-) -> Result<Response> {
-    let user = User::register(&params.email, &params.password).await?;
-    AccountMailer::welcome(&ctx, &user)?.deliver_later(&ctx).await?;
-    OnboardingJob::perform_later(&ctx, &user).await?;
-    let user = user.set_onboarding_started().await?;
-    format::json(UserView::new(&user))
+async fn publish(State(ctx): State<AppContext>, Record(post): Record<Post>) -> Result<Response> {
+    let post = post.publish_now().await?;
+    NotifyCommentersJob::perform_later(&ctx, &post).await?;
+    format::json(PostView::new(&post))
 }
 ```
 

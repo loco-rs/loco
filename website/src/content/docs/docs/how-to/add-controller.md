@@ -32,6 +32,19 @@ This:
 - draws the routes at the top of `draw` in `src/routes.rs`
 - generates a matching test file under `tests/requests/`
 
+```rust
+// src/controllers/notes.rs
+use loco_rs::prelude::*;
+
+pub async fn index() -> Result<Response> {
+    format::empty()
+}
+
+pub async fn archive() -> Result<Response> {
+    format::empty()
+}
+```
+
 The lines added to `src/routes.rs` look like this:
 
 ```rust
@@ -52,6 +65,15 @@ In an app from `loco new --assets serverside`, `cargo loco generate controller p
 ### A controller in a namespace
 
 `cargo loco generate controller admin/posts index` writes `src/controllers/admin/posts.rs` and draws it in a namespace, at `/admin/posts` (`/api/admin/posts` for JSON):
+
+```rust
+// src/controllers/admin/posts.rs
+use loco_rs::prelude::*;
+
+pub async fn index() -> Result<Response> {
+    format::empty()
+}
+```
 
 ```rust
 pub fn draw(routes: &mut RouteSet) {
@@ -118,11 +140,11 @@ Typical causes are `std::thread::sleep`, `std::fs`, a blocking HTTP client or da
 - **Move the work to a thread that may block**, and wait for it:
 
   ```rust
-  pub async fn thumbnail(body: axum::body::Bytes) -> Result<Response> {
-      let small = tokio::task::spawn_blocking(move || resize(&body))
+  pub async fn checksum(body: axum::body::Bytes) -> Result<Response> {
+      let sum: u64 = tokio::task::spawn_blocking(move || body.iter().map(|b| u64::from(*b)).sum())
           .await
           .map_err(Error::wrap)?;
-      format::render().text(&small)
+      format::text(&sum.to_string())
   }
   ```
 
@@ -132,7 +154,26 @@ In development Loco logs a warning when a request keeps its thread for more than
 
 ## 4. Draw a whole resource
 
-`resources!` draws Rails' standard actions from the controller's handler names:
+`resources!` draws Rails' standard actions from the controller's handler names. With these in the controller:
+
+```rust
+// src/controllers/notes.rs
+use loco_rs::prelude::*;
+
+pub async fn index() -> Result<Response> { format::empty() }
+pub async fn new() -> Result<Response> { format::empty() }
+pub async fn create() -> Result<Response> { format::empty() }
+pub async fn show(Path(id): Path<i64>) -> Result<Response> { format::json(id) }
+pub async fn edit(Path(id): Path<i64>) -> Result<Response> { format::json(id) }
+pub async fn update(Path(id): Path<i64>) -> Result<Response> { format::json(id) }
+pub async fn destroy(Path(id): Path<i64>) -> Result<Response> { format::json(id) }
+
+// two of your own
+pub async fn publish(Path(id): Path<i64>) -> Result<Response> { format::json(id) }
+pub async fn search() -> Result<Response> { format::empty() }
+```
+
+one line draws the seven:
 
 ```rust
 routes.resources(resources!(controllers::notes));
@@ -159,11 +200,11 @@ routes.resources(
         .collection(|notes| {
             notes.get("search", controllers::notes::search);
         })
-        .nest(resources!(controllers::comments, only: [index, create])),
+        .nest(resources!(controllers::posts, only: [show])),
 );
 ```
 
-That gives `/notes/{id}/publish`, `/notes/search` and `/notes/{note_id}/comments`. For a resource there is only one of, such as the current user's profile, use `routes.resource(resource!(controllers::profile, only: [show, update]))`.
+That gives `/notes/{id}/publish`, `/notes/search` and `/notes/{note_id}/posts/{id}`. For a resource there is only one of, such as the current user's profile, use `routes.resource(resource!(controllers::profile, only: [show, update]))`.
 
 ## 5. Group routes
 
@@ -175,12 +216,12 @@ routes.namespace("api", |api| {
     api.resources(resources!(controllers::notes, only: [index, show]));
 
     api.namespace("v1", |v1| {
-        v1.get("/status", controllers::status::show);
+        v1.get("/hello", controllers::example::hello);
     });
 });
 
 routes.scope("/internal", |internal| {
-    internal.get("/stats", controllers::stats::index);
+    internal.get("/hello", controllers::example::hello);
 });
 ```
 
@@ -190,11 +231,13 @@ routes.scope("/internal", |internal| {
 
 ```rust
 routes.scope("/admin", |admin| {
-    admin.layer(my_tower_layer());
-    admin.get("/stats", controllers::admin::stats);
+    admin.layer(RequireAuthentication);
+    admin.get("/hello", controllers::example::hello);
 });
 
-routes.get("/report", controllers::reports::show).layer(my_other_layer());
+routes
+    .post("/echo", controllers::example::echo)
+    .layer(axum::extract::DefaultBodyLimit::max(1024));
 ```
 
 ## 7. Constrain a parameter
@@ -216,9 +259,9 @@ routes
 ```rust
 routes.scope("/", |admin| {
     admin.subdomain("admin");
-    admin.get("/", controllers::admin::home);
+    admin.get("/", controllers::notes::archive);
 });
-routes.get("/", controllers::home::index);
+routes.get("/", controllers::notes::index);
 ```
 
 The subdomain is all of the host but its last two labels, as in Rails: `a.b` in `a.b.example.com`, and `""` in `example.com`. The host is the last entry of `X-Forwarded-Host`, or else `Host`. For a domain with another number of labels, and for any other condition on the request, use `.constraint_fn(..)`. Its number is Rails' `tld_length`: `2` for `example.co.uk`, `0` for `admin.localhost`.
@@ -227,7 +270,7 @@ The subdomain is all of the host but its last two labels, as in Rails: `a.b` in 
 use loco_rs::controller::routing::subdomain;
 
 routes
-    .get("/stats", controllers::admin::stats)
+    .get("/hello", controllers::example::hello)
     .constraint_fn(|parts| subdomain(parts, 2) == "admin");
 ```
 
@@ -262,7 +305,7 @@ use crate::controllers;
 
 pub fn draw(routes: &mut RouteSet) {
     routes
-        .post("/session", controllers::sessions::create)
+        .post("/notes", controllers::notes::create)
         .rate_limit(10, Duration::from_secs(180));
 }
 ```
@@ -276,7 +319,7 @@ use loco_rs::prelude::*;
 use crate::controllers;
 
 pub fn draw(routes: &mut RouteSet) {
-    routes.post("/passwords", controllers::passwords::create).layer(
+    routes.post("/notes", controllers::notes::create).layer(
         RateLimit::new(10, Duration::from_secs(180))
             .by(|parts| {
                 parts

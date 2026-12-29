@@ -54,8 +54,11 @@ let total = Post::count().await?;
 `.on(..)` goes on the statement, after the builder and before the `.await`. It wins over any scope:
 
 ```rust
-let main_posts = Post::count().await?;                  // the app's database
-let archived = Post::count().on(&archive_db).await?;    // another one
+async fn count_everywhere(archive_db: Db) -> Result<i64> {
+    let main_posts = Post::count().await?;                  // the app's database
+    let archived = Post::count().on(&archive_db).await?;    // another one
+    Ok(main_posts + archived)
+}
 ```
 
 Use it for a second database (a replica, a legacy database, one from [`MultiDb`](/docs/how-to/multi-database)), and in code that holds a handle and wants to be explicit about it. A function that receives a database runs its statements with `.on(db)`:

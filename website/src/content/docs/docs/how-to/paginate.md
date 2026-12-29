@@ -68,7 +68,7 @@ pub async fn list(Query(params): Query<ListQueryParams>) -> Result<Response> {
 Because `paginate` is just a terminal, there is nothing special about a query you composed elsewhere — a model method that returns the query, joins, eager loads with `.includes(..)`:
 
 ```rust
-let page = Post::filter(Post::user_id.eq(user_id))
+let page = Post::filter(Post::user_id.eq(user.id))
     .order(Post::created_at.desc())
     .paginate(2, 25)
     .await?;
@@ -79,13 +79,19 @@ let page = Post::filter(Post::user_id.eq(user_id))
 [Keyset pagination](/docs/reference/query-pagination#keyset-pagination) continues after the last row of the page before. Take its size from `PaginationQuery` too, so the same maximum applies:
 
 ```rust
-let newest = Keyset::by((Post::created_at.desc(), Post::id.desc()));
-let page = Post::query()
-    .keyset(&newest)
-    .after(cursor)
-    .limit(params.pagination.page_size)
-    .page(|post| (post.created_at, post.id))
-    .await?;
+type Cursor = (Timestamp, Id<Post>);
+
+// `cursor` is `None` for the first page, then `page.next` of the page before.
+async fn newest(params: PaginationQuery, cursor: Option<Cursor>) -> Result<Vec<Post>> {
+    let newest = Keyset::by((Post::created_at.desc(), Post::id.desc()));
+    let page = Post::query()
+        .keyset(&newest)
+        .after(cursor)
+        .limit(params.page_size)
+        .page(|post| (post.created_at, post.id))
+        .await?;
+    Ok(page.items)
+}
 ```
 
 ## 4. What you get back

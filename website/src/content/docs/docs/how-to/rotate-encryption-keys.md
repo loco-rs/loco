@@ -9,7 +9,23 @@ Goal: replace the key that encrypts your [`#[encrypts]` columns](/docs/how-to/ad
 
 As in Rails, `primary_key` can be a list. **The last key encrypts, and every key in the list decrypts.** So a rotation adds the new key at the end, writes the old rows again, and then removes the old key.
 
-The example is a `Patient` with an encrypted `ssn`. Its credentials hold one key:
+The example is a `Patient` with an encrypted `ssn`:
+
+```rust
+// src/models/patient.rs
+use loco_rs::prelude::*;
+
+#[model(crate = loco_rs::orm, timestamps)]
+pub struct Patient {
+    pub id: Id<Patient>,
+    #[encrypts]
+    pub ssn: Option<String>,
+    #[soft_delete]
+    pub deleted_at: Option<Timestamp>,
+}
+```
+
+Its credentials hold one key:
 
 ```yaml
 active_record_encryption:

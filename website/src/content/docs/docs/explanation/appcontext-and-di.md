@@ -11,7 +11,7 @@ Rust doesn't let you reach for a mutable global app instance the way Rails or Dj
 
 Every handler, background worker, task, and scheduled job in a Loco app receives the same `AppContext` value — assembled once at boot (see [Architecture](/docs/explanation/architecture)) and cloned wherever it's needed. A clone copies one pointer: the fields sit in one shared struct, `Components`, and `ctx.db` reads through to it. It carries eleven fields:
 
-```rust
+```rust no-syntax-check="Loco's own definition, with its private field"
 #[derive(Clone)]
 pub struct AppContext(Arc<Components>);
 
@@ -67,12 +67,17 @@ In practice they compose: you typically construct the value you want to share an
 In a handler, the `Service<T>` extractor (an Axum `FromRequestParts`, in `loco_rs::prelude`) reaches into `ctx.shared_store`, clones out a `T`, and hands it to your handler as a plain argument. Register an `Arc<MyService>` in `Hooks::after_context`, so the per-request clone is a reference-count bump:
 
 ```rust
+use std::sync::Arc;
+
+use loco_rs::prelude::*;
+
+pub struct MyService {
+    pub base_url: String,
+}
+
 #[debug_handler(state = AppContext)]
-pub async fn index(
-    Service(service): Service<Arc<MyService>>,
-) -> impl IntoResponse {
-    tracing::info!("api key: {}", service.api_key);
-    format::empty()
+pub async fn index(Service(service): Service<Arc<MyService>>) -> Result<Response> {
+    format::text(&service.base_url)
 }
 ```
 

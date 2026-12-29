@@ -42,7 +42,7 @@ async fn finds_a_user_by_email() -> Result<()> {
     let app = boot_test::<App>().await?;
     let ann = app.fixture::<User>("ann").await?; // Rails' users(:ann)
 
-    let found = app.scope(User::find_by_email(&ann.email)).await?;
+    let found = app.scope(User::find_by(User::email.eq(&ann.email))).await?;
 
     assert_eq!(found.map(|user| user.id), Some(ann.id));
     Ok(())

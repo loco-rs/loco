@@ -6,6 +6,7 @@ use crate::models::category::Category;
 #[derive(Debug, Deserialize, Serialize, Validate)]
 pub struct PostParams {
     pub title: String,
+    pub body: String,
 }
 
 #[derive(Debug, Deserialize)]

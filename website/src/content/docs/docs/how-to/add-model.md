@@ -122,26 +122,28 @@ $ cargo loco db migrate
 The join table is `posts_tags` (both table names, sorted), with `post_id` and `tag_id` columns and no model of its own. Declare the relation on both models:
 
 ```rust
-// src/models/post.rs
+// src/models/post.rs, with `use super::tag::Tag;`
 #[model(crate = loco_rs::orm, timestamps)]
-#[has_and_belongs_to_many(tags: crate::models::tag::Tag, join_table = "posts_tags")]
+#[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]
 pub struct Post {
     pub id: Id<Post>,
+    pub title: String,
     // ..
 }
 
-// src/models/tag.rs
+// src/models/tag.rs, with `use super::post::Post;`
 #[model(crate = loco_rs::orm, timestamps)]
-#[has_and_belongs_to_many(posts: crate::models::post::Post, join_table = "posts_tags")]
+#[has_and_belongs_to_many(posts: Post, join_table = "posts_tags")]
 pub struct Tag {
     pub id: Id<Tag>,
-    // ..
+    pub name: String,
 }
 ```
 
 Then link, read and unlink through the post:
 
 ```rust
+let tag = Tag::new().set(Tag::name, "rust").create().await?;
 post.assoc(Post::tags).push(&tag).await?;      // one join row
 let tags = post.related(Post::tags).order(Tag::name).all().await?;
 let tagged = Post::query()
@@ -170,6 +172,7 @@ pub enum PostStatus {
 #[model(crate = loco_rs::orm, timestamps)]
 pub struct Post {
     pub id: Id<Post>,
+    pub title: String,
     // ..
     #[column(default)]
     pub status: PostStatus,
@@ -191,11 +194,7 @@ s.add_column("posts", "status", |c| {
 Values are typed in queries and writes, so a misspelled status is a compile error:
 
 ```rust
-let post = Post::new()
-    .set(Post::user_id, user.id)
-    .set(Post::title, "p")
-    .create()
-    .await?;
+let post = Post::new().set(Post::title, "p").create().await?;
 assert_eq!(post.status, PostStatus::Draft);
 
 let post = post
@@ -268,6 +267,12 @@ pub phone: Option<String>,
 ```
 
 The record reads and writes plain text; the row holds ciphertext. A `deterministic` column can be queried by equality (`User::find_by(User::phone.eq("555-abc"))`); the default encrypts the same text differently each time. `downcase` lowercases the value.
+
+The macro changes the field's type, from `String` to an encrypted string, so code that used the field needs a small change:
+
+- Its text is `.0`, and it derefs to `&str`: `user.ssn.as_deref()` is an `Option<&str>`.
+- In a view, copy the text out of it: `ssn: user.ssn.as_deref().map(str::to_owned)`. A scaffolded view does not compile until you do. The field itself serializes as ciphertext.
+- `set` takes a `&str` or a `String`, as before.
 
 As in Rails, a stored value is not tied to its row or column. Someone who can write to the database, without having the key, can copy one user's encrypted value into another row, and it decrypts there. Changing a byte of it is detected. Encryption protects what is read from the database, not what is written to it.
 

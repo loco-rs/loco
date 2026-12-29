@@ -20,12 +20,12 @@
 //!   sending.
 //!
 //! ```rust,ignore
-//! use loco_rs::net::OutboundGuard;
+//! use loco_rs::{net::OutboundGuard, Error};
 //!
 //! let guard = OutboundGuard::default();
 //! guard.check_url(&url)?;
-//! let client = guard.apply(reqwest::Client::builder()).build()?;
-//! client.post(&url).json(&payload).send().await?;
+//! let client = guard.apply(reqwest::Client::builder()).build().map_err(Error::wrap)?;
+//! client.post(&url).json(&payload).send().await.map_err(Error::wrap)?;
 //! ```
 //!
 //! The guarded client does not use `HTTP_PROXY`/`HTTPS_PROXY`, even for

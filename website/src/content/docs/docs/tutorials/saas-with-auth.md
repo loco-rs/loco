@@ -70,7 +70,7 @@ The handler takes the user as an argument:
 
 ```rust
 pub async fn show(CurrentUser(user): CurrentUser<User>) -> Result<Response> {
-    format::json(UserView::new(&user))
+    format::json(data!({ "email": user.email }))
 }
 ```
 

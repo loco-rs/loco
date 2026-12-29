@@ -70,7 +70,21 @@ pub struct Comment {
 }
 ```
 
-`timestamps` in `#[model(..)]` stands for the `created_at` and `updated_at` columns `t.timestamps()` made; the model keeps them up to date and you read them as `comment.created_at`. The generator also added `#[has_many(comments: crate::models::comment::Comment)]` to `Post`, so the relation exists from both sides. See [Schema & ColType DSL](/docs/reference/schema-dsl) for every column type a migration supports.
+`timestamps` in `#[model(..)]` stands for the `created_at` and `updated_at` columns `t.timestamps()` made; the model keeps them up to date and you read them as `comment.created_at`. The generator also added the `#[has_many(..)]` line to `Post`, so the relation exists from both sides:
+
+```rust
+// src/models/post.rs
+#[model(crate = loco_rs::orm, timestamps)]
+#[derive(serde::Deserialize)]
+#[has_many(comments: crate::models::comment::Comment)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub title: String,
+    pub content: Option<String>,
+}
+```
+
+See [Schema & ColType DSL](/docs/reference/schema-dsl) for every column type a migration supports.
 
 ## Controllers: a generated one, and one you wire by hand
 
@@ -160,7 +174,7 @@ The generated `tests/requests/comments.rs` tests the `index` you just removed; d
 
 Then draw the routes in `src/routes.rs`. Replace the two `allow_unauthenticated` blocks the generators wrote for `posts` and `comments` with one:
 
-```rust
+```rust no-syntax-check="routes to the handlers that `generate scaffold` wrote"
 pub fn draw(routes: &mut RouteSet) {
     routes.allow_unauthenticated(|routes| {
         routes.namespace("api", |api| {
@@ -243,9 +257,15 @@ async fn announces_a_post() -> Result<()> {
 
 `one` is a row of `tests/fixtures/posts.yml`, which the scaffold wrote.
 
-Now queue the job from `create` in `src/controllers/posts.rs`, right after the post is inserted. The handler takes the `ctx` argument for it:
+Now queue the job from `create` in `src/controllers/posts.rs`, right after the post is inserted. The handler takes the `ctx` argument for it. `PostParams` is there already:
 
 ```rust
+#[derive(Deserialize)]
+pub struct PostParams {
+    pub title: String,
+    pub content: Option<String>,
+}
+
 pub async fn create(
     State(ctx): State<AppContext>,
     Json(params): Json<PostParams>,
@@ -321,14 +341,13 @@ user:delete                   [...]
 
 $ cargo loco task posts_report
   SQL (0.2ms) SELECT 1 FROM sqlite_master WHERE type = '[FILTERED]' AND name = ?  [["name", "seaql_migrations"]]
-  SQL (0.1ms) SELECT 1 FROM sqlite_master WHERE type = '[FILTERED]' AND name = ?  [["name", "seaql_migrations"]]
   Post Load (0.4ms) SELECT "posts"."id", "posts"."title", "posts"."content", "posts"."created_at", "posts"."updated_at" FROM "posts" ↳ src/tasks/posts_report.rs:14
 - Tour post
 - Second post
 done: 2 posts
 ```
 
-The first lines are the log of a development app: each statement with its time and, for yours, the line that sent it. The first two look for a database of Loco 1.x. `LOG_LEVEL=info cargo loco task posts_report` leaves them out.
+The first lines are the log of a development app: each statement with its time and, for yours, the line that sent it. The first one looks for a database of Loco 1.x. `LOG_LEVEL=info cargo loco task posts_report` leaves them out.
 
 Tasks are compiled into your app binary and are environment-aware (`LOCO_ACTOR=you cargo loco task posts_report -e production --write` runs it against the production config) — a safer alternative to ad-hoc SQL against a live database. Tasks can also be triggered on a schedule; see [Write a one-off task](/docs/how-to/write-task) and [Schedule recurring jobs](/docs/how-to/schedule-jobs).
 

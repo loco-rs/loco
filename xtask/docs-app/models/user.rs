@@ -21,7 +21,10 @@ pub struct User {
     #[column(normalize = normalize_email)]
     #[validate(email, uniqueness)]
     pub email: String,
+    #[column(default)]
+    pub name: String,
     pub api_key: Option<String>,
+    pub email_verified_at: Option<Timestamp>,
 }
 
 #[allow(

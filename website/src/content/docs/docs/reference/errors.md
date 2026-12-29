@@ -56,6 +56,8 @@ The reason (``missing field `title` ``) can hold what was sent, so it is in the 
 ## `ErrorDetail` — the response body shape
 
 ```rust
+use serde::Serialize;
+
 #[derive(Clone, Debug, Serialize)]
 pub struct ErrorDetail {
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -58,9 +58,8 @@ use crate::controllers;
 
 pub fn draw(routes: &mut RouteSet) {
     routes.layer(RequireAuthentication);
-    routes.resources(resources!(controllers::posts));
     routes.allow_unauthenticated(|routes| {
-        routes.get("/about", controllers::pages::about);
+        routes.get("/posts/{id}", controllers::posts::show);
     });
 }
 ```

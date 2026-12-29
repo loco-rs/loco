@@ -21,46 +21,48 @@ it, you want a task.
 ## Write a task
 
 ```sh
-cargo loco generate task cleanup_sessions
+cargo loco generate task prune_drafts
 cargo loco generate task posts publish      # the task `posts:publish`
 ```
 
 ```rust
 use loco_rs::prelude::*;
 
-// The app's own model; the prelude's `Session` is the request session.
-use crate::models::session::Session;
+use crate::models::post::Post;
 
-pub struct CleanupSessions;
+pub struct PruneDrafts;
 
-impl Task for CleanupSessions {
+impl Task for PruneDrafts {
     fn task(&self) -> TaskInfo {
         TaskInfo {
-            name: "cleanup_sessions".to_string(),
-            detail: "Delete sessions older than the retention window".to_string(),
+            name: "prune_drafts".to_string(),
+            detail: "Delete drafts older than the retention window".to_string(),
         }
     }
 
     async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
-        // Optional CLI arguments: `cargo loco task cleanup_sessions days:30`
-        let days: u16 = vars.cli_arg("days").unwrap_or("30").parse().unwrap_or(30);
+        // Optional CLI arguments: `cargo loco task prune_drafts days:30`
+        let days: u64 = vars.cli_arg("days").unwrap_or("30").parse().unwrap_or(30);
 
-        let removed = Session::purge_older_than(days).await?;
-        tracing::info!(removed, days, "cleaned up sessions");
+        let before = loco_rs::clock::now() - std::time::Duration::from_secs(days * 86_400);
+        let removed = Post::filter(Post::published_at.is_null() & Post::created_at.lt(before))
+            .delete_all()
+            .await?;
+        tracing::info!(removed, days, "pruned drafts");
         Ok(())
     }
 }
 ```
 
-`Session::purge_older_than` is in the `Session` model that `cargo loco generate
-authentication` writes. Nothing deletes old sessions until you schedule this,
-as in Rails.
+The same task shape clears old sessions: call `Session::purge_older_than(30)`,
+which `cargo loco generate authentication` writes on the `Session` model.
+Nothing deletes old sessions until you schedule that, as in Rails.
 
 The generator registers it in `Hooks::tasks` in `src/app.rs`:
 
 ```rust
-fn tasks(tasks: &mut Tasks) {
-    tasks.register(tasks::cleanup_sessions::CleanupSessions);
+fn tasks(tasks: &mut loco_rs::task::Tasks) {
+    tasks.register(tasks::prune_drafts::PruneDrafts);
 }
 ```
 
@@ -68,8 +70,8 @@ Run it:
 
 ```sh
 cargo loco task                              # list registered tasks
-cargo loco task cleanup_sessions             # run it
-cargo loco task cleanup_sessions days:7      # with arguments
+cargo loco task prune_drafts             # run it
+cargo loco task prune_drafts days:7      # with arguments
 ```
 
 `vars.cli_arg(key)` returns `Result<&str>` — it errors when the key is absent,
@@ -99,8 +101,8 @@ where the scheduler looks by default — `Config::scheduler` is an
 scheduler:
   output: silent
   jobs:
-    cleanup_sessions:
-      run: "cleanup_sessions days:30"
+    prune_drafts:
+      run: "prune_drafts days:30"
       schedule: "0 0 3 * * *"
 ```
 
@@ -123,8 +125,8 @@ The job block itself is the same either way:
 ```yaml
 output: silent
 jobs:
-  cleanup_sessions:
-    run: "cleanup_sessions days:30"
+  prune_drafts:
+    run: "prune_drafts days:30"
     schedule: "0 0 3 * * *"
     tags: ["maintenance"]
 
@@ -168,7 +170,7 @@ Inspect and run:
 
 ```sh
 cargo loco scheduler --list                  # show the parsed schedule
-cargo loco scheduler --name cleanup_sessions # schedule only this job; `cargo loco task` runs one now
+cargo loco scheduler --name prune_drafts # schedule only this job; `cargo loco task` runs one now
 cargo loco scheduler --tag maintenance       # run only tagged jobs
 cargo loco scheduler                         # start the scheduler
 ```

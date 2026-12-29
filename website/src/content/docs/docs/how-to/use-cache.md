@@ -89,7 +89,7 @@ async fn cache_basics(ctx: &AppContext) -> Result<()> {
 use std::time::Duration;
 
 ctx.cache
-    .insert_with_expiry("session:abc", &token, Duration::from_secs(300))
+    .insert_with_expiry("greeting", &"hello".to_string(), Duration::from_secs(300))
     .await?;
 ```
 
@@ -100,10 +100,10 @@ On Redis the TTL of a value counts in whole seconds: a fraction is dropped, and 
 `get_or_insert` returns the cached value if present, otherwise runs the given future, stores the result, and returns it. `get_or_insert_with_expiry` does the same but attaches a TTL to the freshly-computed value.
 
 ```rust
-let expensive_report = ctx
+let posts = ctx
     .cache
-    .get_or_insert::<Report, _>("report:daily", async {
-        build_daily_report(ctx).await
+    .get_or_insert::<i64, _>("count:posts", async {
+        Ok(Post::count().await?)
     })
     .await?;
 ```
@@ -111,12 +111,12 @@ let expensive_report = ctx
 ```rust
 use std::time::Duration;
 
-let expensive_report = ctx
+let posts = ctx
     .cache
-    .get_or_insert_with_expiry::<Report, _>(
-        "report:daily",
+    .get_or_insert_with_expiry::<i64, _>(
+        "count:posts",
         Duration::from_secs(3600),
-        async { build_daily_report(ctx).await },
+        async { Ok(Post::count().await?) },
     )
     .await?;
 ```
@@ -162,8 +162,9 @@ let n: Option<i64> = ctx.cache.get("login-attempts:42").await?;
 ```rust
 use std::time::Duration;
 
-if let Some(lock) = ctx.cache.lock("rebuild:report", Duration::from_secs(30)).await? {
-    rebuild(&ctx).await?;
+if let Some(lock) = ctx.cache.lock("count:posts", Duration::from_secs(30)).await? {
+    let posts = Post::count().await?; // your own slow work
+    ctx.cache.insert("count:posts", &posts).await?;
     lock.extend(Duration::from_secs(30)).await?; // false if we no longer own it
     lock.release().await?; // false if it expired or was taken over
 }
@@ -174,9 +175,11 @@ if let Some(lock) = ctx.cache.lock("rebuild:report", Duration::from_secs(30)).aw
 ```rust
 use std::time::Duration;
 
-let report: Option<Report> = ctx
+let posts: Option<i64> = ctx
     .cache
-    .with_lock("rebuild:report", Duration::from_secs(30), || rebuild(&ctx))
+    .with_lock("count:posts", Duration::from_secs(30), || async {
+        Ok::<_, Error>(Post::count().await?)
+    })
     .await?;
 ```
 
@@ -191,12 +194,14 @@ use std::time::Duration;
 use loco_rs::cache::Refresh;
 
 // Fresh for 60 s, then served stale for up to 10 min while one caller refreshes.
-let feed: Feed = ctx
+let titles: Vec<String> = ctx
     .cache
     .get_or_refresh(
-        "feed:home",
+        "titles:home",
         Refresh::fresh(Duration::from_secs(60)).stale(Duration::from_secs(600)),
-        || async { Feed::build(&ctx.db).await },
+        || async {
+            Ok::<_, Error>(Post::query().order(Post::id.desc()).limit(10).pluck(Post::title).await?)
+        },
     )
     .await?;
 ```

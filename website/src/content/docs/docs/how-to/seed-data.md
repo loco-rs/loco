@@ -31,22 +31,35 @@ db/
 
 Include every `NOT NULL` column your migration defined; nullable columns can be omitted.
 
+The model needs `Deserialize`, which the starter's `User` has:
+
+```rust
+// src/models/user.rs
+use loco_rs::prelude::*;
+
+#[model(crate = loco_rs::orm, timestamps)]
+#[derive(serde::Deserialize)]
+#[has_secure_password]
+pub struct User {
+    pub id: Id<User>,
+    pub email: String,
+}
+```
+
 ## 2. Wire the file into `Hooks::seed`
 
 Add a call to `db::seed::<Model>` in your app's `Hooks::seed` implementation, one line per seed file:
 
 ```rust
 use std::path::Path;
-use loco_rs::{app::{AppContext, Hooks}, db, Result};
+use loco_rs::{app::AppContext, db, Result};
 
 use crate::models::user::User;
 
-impl Hooks for App {
-    // ...
-    async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
-        db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
-        Ok(())
-    }
+// in `impl Hooks for App`
+async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
+    db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
+    Ok(())
 }
 ```
 
@@ -88,16 +101,14 @@ $ cargo loco db seed --dump
 
 ```rust
 use std::path::Path;
-use loco_rs::{app::{AppContext, Hooks}, db, Result};
+use loco_rs::{app::AppContext, db, Result};
 
 use crate::models::user::User;
 
-impl Hooks for App {
-    // ...
-    async fn dump(ctx: &AppContext, base: &Path) -> Result<()> {
-        db::dump::<User>(&ctx.db, &base.join("users.yaml")).await?;
-        Ok(())
-    }
+// in `impl Hooks for App`
+async fn dump(ctx: &AppContext, base: &Path) -> Result<()> {
+    db::dump::<User>(&ctx.db, &base.join("users.yaml")).await?;
+    Ok(())
 }
 ```
 

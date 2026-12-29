@@ -68,8 +68,9 @@ fn middleware(stack: &mut MiddlewareStack)
 Rails' `config.middleware`. The stack arrives holding the built-in layers, outermost first, configured from `config/<env>.yaml`:
 
 ```rust
+use loco_rs::controller::middleware::{powered_by::PoweredBy, MiddlewareStack};
+
 fn middleware(stack: &mut MiddlewareStack) {
-    stack.insert_after::<RequestId>(Tenant::layer());
     stack.remove::<PoweredBy>();
 }
 ```
@@ -103,6 +104,8 @@ Runs after `AppContext` has been fully constructed (db, cache, storage, mailer, 
 You can't write `AppContext { storage, ..ctx }` in your app. Use `ctx.into_builder()`, which carries every component over and lets you override the ones you want:
 
 ```rust
+use loco_rs::storage::{drivers, Storage};
+
 async fn after_context(ctx: AppContext) -> Result<AppContext> {
     Ok(ctx
         .into_builder()

@@ -437,6 +437,24 @@ pub struct User {
 }
 ```
 
+```rust
+// after: src/models/post.rs
+use loco_rs::prelude::*;
+
+use super::user::User;
+
+#[model(crate = loco_rs::orm)]
+#[belongs_to(user: User)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub user_id: Id<User>,
+    pub title: String,
+    pub views: i64,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+```
+
 - The struct lists every column of the table, `NULL`able ones as `Option`.
 - A field cannot have the name of a model method, such as `key`, `count`,
   `first`, `last`, `all`, `ids`, `query` or `change`. Rename the field and keep
@@ -544,7 +562,12 @@ impl User {
         Self::find_by(Self::email.eq(email)).await.required()
     }
 }
+```
 
+```rust
+// after: where it is called
+let user = User::find_by_email("ann@example.com").await?;
+let name = "Ann";
 let user = transaction(async |_tx| {
     user.change().set(User::name, name).update().await
 }).await?;
@@ -566,13 +589,16 @@ user.into_active_model().verified(&ctx.db).await?;
 
 ```rust
 // after
+use chrono::Utc;
+
 impl User {
     pub async fn verified(self) -> orm::Result<Self> {
         self.change().set(Self::email_verified_at, Some(Utc::now())).update().await
     }
 }
-user.verified().await?;
 ```
+
+The call is `user.verified().await?`.
 
 `Utc` is not in the prelude: in `src/models/user.rs`, `use
 chrono::{offset::Local, Duration};` becomes `use chrono::{Duration, Utc};`.
@@ -701,7 +727,7 @@ fn routes(_ctx: &AppContext) -> AppRoutes {
 }
 ```
 
-```rust
+```rust no-syntax-check="routes to the handlers of the 1.x app above"
 // after: src/routes.rs
 use loco_rs::prelude::*;
 
@@ -721,6 +747,8 @@ pub fn draw(routes: &mut RouteSet) {
 
 ```rust
 // after: src/app.rs
+use crate::routes;
+
 fn routes(routes: &mut RouteSet) {
     routes::draw(routes);
 }
@@ -762,7 +790,37 @@ async fn list(
 ```
 
 ```rust
-// after; `Page` and `PostDto` are the starter's own, from `src/dtos/`
+// after
+use loco_rs::{orm::Page as OrmPage, prelude::*};
+use serde::Serialize;
+
+// `Page` and `PostDto` are the starter's own, from `src/dtos/`
+#[derive(Serialize)]
+pub struct Page<T> {
+    pub items: Vec<T>,
+    pub total_items: u64,
+}
+
+impl<T> Page<T> {
+    pub fn from_query<M: Into<T>>(res: OrmPage<M>) -> Self {
+        Self {
+            items: res.items.into_iter().map(Into::into).collect(),
+            total_items: res.total_items,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct PostDto {
+    pub id: i64,
+}
+
+impl From<Post> for PostDto {
+    fn from(m: Post) -> Self {
+        Self { id: m.id.into_inner() }
+    }
+}
+
 #[debug_handler(state = AppContext)]
 pub async fn index(Query(pagination): Query<PaginationQuery>) -> Result<Json<Page<PostDto>>> {
     let page = Post::query()
@@ -842,8 +900,13 @@ impl From<posts::Model> for PostDto {
 
 ```rust
 // after
-use chrono::NaiveDate;
 use loco_rs::orm::Timestamp;
+
+pub struct PostDto {
+    pub id: i64,
+    pub user_id: i64,
+    pub created_at: Timestamp,
+}
 
 impl From<Post> for PostDto {
     fn from(m: Post) -> Self {
@@ -911,6 +974,12 @@ Worker::perform_later(&ctx, WorkerArgs {}).await?;
 
 ```rust
 // after: src/jobs/report.rs
+use loco_rs::prelude::*;
+use serde::{Deserialize, Serialize};
+
+#[derive(Deserialize, Serialize)]
+pub struct ReportArgs {}
+
 pub struct Report;
 
 impl Job for Report {
@@ -918,7 +987,10 @@ impl Job for Report {
 
     async fn perform(ctx: &AppContext, Json(args): Json<ReportArgs>) -> Result<()> { todo!() }
 }
+```
 
+```rust
+// after: where it is queued
 Report::perform_later(&ctx, &Json(ReportArgs {})).await?;
 ```
 
@@ -941,7 +1013,11 @@ impl Task for UserDelete { /* .. */ }
 ```
 
 ```rust
-// after
+// after: src/tasks/user_delete.rs
+use loco_rs::prelude::*;
+
+pub struct UserDelete;
+
 impl Task for UserDelete {
     fn task(&self) -> TaskInfo { todo!() }
     async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> { todo!() }
@@ -1354,7 +1430,7 @@ fn authentication() -> loco_rs::auth::Authentication {
 }
 ```
 
-```rust
+```rust no-syntax-check="routes to the handlers that `generate scaffold` wrote"
 // src/routes.rs
 routes.scope("/api", |api| {
     api.layer(RequireAuthentication);
@@ -1512,7 +1588,7 @@ server:
 
 A list replaces the defaults, so this one repeats them. When the name changes each time, write `hosts: ["*"]`. The test environment and environments of your own accept any host until you set a list.
 
-**Every response has Rails' default security headers.** `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Permitted-Cross-Domain-Policies: none` and `X-XSS-Protection: 0` are sent in every environment. If other sites embed your pages in a frame, change that one header:
+**Every response has Rails' default security headers.** `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Permitted-Cross-Domain-Policies: none` and `X-XSS-Protection: 0` are sent in every environment. The one answer without them is the plain `403` for a host the app does not serve (`server.hosts`), as in Rails. If other sites embed your pages in a frame, change that one header:
 
 ```yaml
 server:
@@ -1657,8 +1733,8 @@ ORM is **loco-orm**, re-exported as `loco_rs::orm` (`pub use loco_orm as orm`)
 and globbed into `loco_rs::prelude`. `AppContext::db` is a `loco_rs::orm::Db`
 instead of a `DatabaseConnection`, and `MultiDb::get("<name>")` returns a `&Db`
 for the same reason. The `sqlite` and `postgres` features
-turn the database on; `with-db` and `orm` are kept for one release and do
-nothing by themselves.
+turn the database on; `with-db` and `orm` do nothing by themselves and are
+removed in 3.0.
 
 The full guide to the ORM lives in the Loco repository under
 `loco-orm/docs/guide/`, and `examples/orm_saas/src/models/` is a worked example
@@ -2143,7 +2219,12 @@ one-entry `initializers.multi_db` map instead, and extract the connection with
 ```rust
 // before: Extension<DatabaseConnection>
 // after:
-let conn = multi_db.get("<name>")?;
+use loco_rs::{db::MultiDb, prelude::*};
+
+pub async fn count(axum::Extension(multi_db): axum::Extension<MultiDb>) -> Result<Response> {
+    let conn = multi_db.get("<name>")?;
+    format::json(Post::count().on(conn).await?)
+}
 ```
 
 Move whatever you configured under `extra_db` into a one-entry `multi_db` map.
@@ -2157,11 +2238,13 @@ makes future context fields non-breaking to add). If you built an `AppContext` b
 hand — e.g. in a custom boot or test harness — use the builder:
 
 ```rust
-let ctx = AppContext::builder(environment, db, config)   // builder(environment, config) without `with-db`
-    .queue_provider(queue)
-    .mailer(mailer)
-    .storage(storage)
-    .build();
+use loco_rs::{config::Config, environment::Environment, prelude::*, storage::Storage};
+
+fn build(environment: Environment, db: Db, config: Config) -> AppContext {
+    AppContext::builder(environment, db, config)   // builder(environment, config) without a database
+        .storage(Storage::single(loco_rs::storage::drivers::mem::new()).into())
+        .build()                                   // `queue_provider`, `mailer` and the rest are setters too
+}
 ```
 
 ### `loco_rs::Error` is now `#[non_exhaustive]`
@@ -2171,10 +2254,12 @@ added in the future without a breaking change. If you `match` on `loco_rs::Error
 (or `loco_rs::prelude::Error`) exhaustively, add a wildcard arm:
 
 ```rust
-match err {
-    Error::NotFound => { /* ... */ }
-    // ...handle the variants you care about...
-    _ => { /* fallback */ }
+fn describe(err: &loco_rs::Error) -> &'static str {
+    match err {
+        loco_rs::Error::NotFound => "not found",
+        // ...handle the variants you care about...
+        _ => "something else",
+    }
 }
 ```
 
@@ -2260,13 +2345,15 @@ are now one `storage::strategies::replicated::ReplicatedStrategy` with a single
 `FailurePolicy` enum:
 
 ```rust
-// MirrorStrategy::new(p, s, MirrorAll)  ->
-ReplicatedStrategy::mirror(p, s, FailurePolicy::FailIfAny)
-```
+use loco_rs::storage::strategies::replicated::{FailurePolicy, ReplicatedStrategy};
 
-```rust
-// BackupStrategy::new(p, s, BackupAll)  ->
-ReplicatedStrategy::backup(p, s, FailurePolicy::FailIfAny)
+let secondaries = Some(vec!["secondary".to_string()]);
+
+// MirrorStrategy::new("primary", secondaries, MirrorAll)  ->
+let mirror = ReplicatedStrategy::mirror("primary", secondaries.clone(), FailurePolicy::FailIfAny);
+
+// BackupStrategy::new("primary", secondaries, BackupAll)  ->
+let backup = ReplicatedStrategy::backup("primary", secondaries, FailurePolicy::FailIfAny);
 ```
 
 Old `FailureMode` maps: `AllowMirrorFailure` / `AllowBackupFailure` → `AllowAll`,
@@ -2282,7 +2369,9 @@ derived from user input could escape to the whole disk (key `etc/passwd` read
 absolute-path keys, opt back in explicitly:
 
 ```rust
-local::new_with_prefix("/your/root")
+use loco_rs::storage::drivers::local;
+
+let driver = local::new_with_prefix("/your/root")?;
 ```
 
 ### Config: `{env}.local.yaml` now deep-merges over `{env}.yaml`
@@ -2487,8 +2576,12 @@ let value = app_ctx.cache.get_or_insert_with_expiry("key", Duration::from_secs(3
 **After:**
 
 ```rust
-// `cache` is `&ctx.cache`, and `app_ctx` the `AppContext` of the handler, job or task.
 use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+
+let app_ctx = &ctx; // the `AppContext` of the handler, job or task
+let cache = &app_ctx.cache;
 
 // Get a string value from cache - specify the type
 let value = cache.get::<String>("key").await?;

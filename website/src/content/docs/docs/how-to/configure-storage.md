@@ -300,7 +300,7 @@ cargo test -p loco-core presign_s3_roundtrip --features storage-s3 -- --ignored
 
 ## 9. Verify
 
-With `axum-test` in your `[dev-dependencies]`:
+With `axum-test` in your `[dev-dependencies]` (`cargo add --dev axum-test@17`, the version Loco uses):
 
 ```rust
 use axum_test::multipart::{MultipartForm, Part}; // not re-exported by the testing prelude

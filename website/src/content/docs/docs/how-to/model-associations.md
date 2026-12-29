@@ -110,7 +110,7 @@ A `comments_count` column on `posts` saves a `COUNT(*)` per row. Name it on both
 #[has_many(comments: Comment, counter_cache = comments_count)]
 pub struct Post {
     pub id: Id<Post>,
-    // ..
+    pub title: String,
     #[column(default)]
     pub comments_count: i64,
 }
@@ -132,8 +132,8 @@ $ cargo loco db migrate
 ```
 
 ```rust
-let post = post.reload().await?;
-assert_eq!(post.comments_count, 1); // after one Comment was created for it
+let reloaded = post.reload().await?;
+assert_eq!(reloaded.comments_count, 1); // after one Comment was created for it
 ```
 
 If rows were written around the ORM (raw SQL, `insert_all`), recount them:
@@ -174,11 +174,10 @@ s.create_table("attachments", |t| {
 });
 ```
 
-The model has `#[polymorphic(..)]` with the possible parents. Add the other side yourself, with `as = ..` and the full path of the model:
+The model has `#[polymorphic(..)]` with the possible parents. Add the other side yourself, with `as = ..`:
 
-```rust no-syntax-check="two files; the attribute lines sit on the struct above"
-// src/models/attachment.rs
-use super::{comment::Comment, post::Post};
+```rust
+// src/models/attachment.rs, with `use super::{comment::Comment, post::Post};`
 use loco_rs::prelude::*;
 
 #[model(crate = loco_rs::orm, timestamps)]
@@ -191,7 +190,20 @@ pub struct Attachment {
 }
 
 // src/models/post.rs
-#[has_many(attachments: crate::models::attachment::Attachment, as = attachable)]
+#[model(crate = loco_rs::orm)]
+#[has_many(attachments: Attachment, as = attachable)]
+pub struct Post {
+    pub id: Id<Post>,
+    pub title: String,
+}
+
+// src/models/comment.rs
+#[model(crate = loco_rs::orm)]
+#[has_many(attachments: Attachment, as = attachable)]
+pub struct Comment {
+    pub id: Id<Comment>,
+    pub body: String,
+}
 ```
 
 <div class="infobox">

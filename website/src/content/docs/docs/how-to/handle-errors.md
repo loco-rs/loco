@@ -16,19 +16,36 @@ This assumes a working controller — see [Add a controller](/docs/how-to/add-co
 ```rust
 use loco_rs::prelude::*;
 
-async fn get_one(Path(id): Path<i64>, State(ctx): State<AppContext>) -> Result<Response> {
-    let Some(item) = find_item(&ctx, id).await? else {
+use serde::Deserialize;
+
+use crate::{
+    models::{post::Post, user::User},
+    views::posts::PostView,
+};
+
+async fn get_one(Path(id): Path<Id<Post>>) -> Result<Response> {
+    let Some(post) = Post::filter(Post::id.eq(id)).first().await? else {
         return not_found();
     };
-    format::json(item)
+    format::json(PostView::new(&post))
 }
 
-async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -> Result<Response> {
-    let Ok(user) = find_user(&ctx, &params.email).await else {
+#[derive(Deserialize)]
+struct LoginParams {
+    email: String,
+}
+
+async fn login(Json(params): Json<LoginParams>) -> Result<Response> {
+    let Some(user) = User::filter(User::email.eq(&params.email)).first().await? else {
         return unauthorized("invalid credentials");
     };
     // ...
-    format::json(user)
+    format::json(user.id)
+}
+
+#[derive(Deserialize)]
+struct CreateParams {
+    title: String,
 }
 
 async fn create(Json(params): Json<CreateParams>) -> Result<Response> {
@@ -79,11 +96,13 @@ use loco_rs::prelude::*;
 use loco_rs::controller::ErrorDetail;
 use axum::http::StatusCode;
 
+use crate::models::post::Post;
+
 async fn create(Json(params): Json<CreateParams>) -> Result<Response> {
-    if already_exists(&params).await? {
+    if Post::filter(Post::title.eq(&params.title)).exists().await? {
         return Err(Error::CustomError(
             StatusCode::CONFLICT,
-            ErrorDetail::new("conflict", "a resource with this name already exists"),
+            ErrorDetail::new("conflict", "a post with this title already exists"),
         ));
     }
     format::empty()
@@ -97,15 +116,17 @@ async fn create(Json(params): Json<CreateParams>) -> Result<Response> {
 Use `Error::wrap`/`Error::msg` at a `?`/`.map_err(..)` call site to fold any `std::error::Error + Send + Sync + 'static` into `Error::Any`/`Error::Message` (both fall through to the 500 catch-all above):
 
 ```rust
-let parsed: MyType = serde_json::from_str(&raw).map_err(Error::wrap)?;
+let raw = r#"{"title": "Hello"}"#;
+let parsed: serde_json::Value = serde_json::from_str(raw).map_err(Error::wrap)?;
 ```
 
 Reach for `Error::string("...")` when you have a plain `&str`/message and no source error to wrap.
 
-To add a message of your own, use `.or_err("...")` from the prelude. It works on any `Result` whose error is a `std::error::Error + Send + Sync + 'static`, and on `Option`, and it keeps the original error as the `source()` of the new one. Here `AuthUrl` is that of the `oauth2` crate, `cfg` a struct with your settings and `users` a `Vec`:
+To add a message of your own, use `.or_err("...")` from the prelude. It works on any `Result` whose error is a `std::error::Error + Send + Sync + 'static`, and on `Option`, and it keeps the original error as the `source()` of the new one. For example:
 
 ```rust
-let url = AuthUrl::new(cfg.auth_url.clone()).or_err("invalid auth URL")?;
+let port: u16 = "5150".parse().or_err("invalid port")?;
+let users = User::query().all().await?;
 let user = users.first().or_err("no users loaded")?;
 ```
 

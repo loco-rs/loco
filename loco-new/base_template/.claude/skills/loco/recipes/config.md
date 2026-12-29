@@ -89,7 +89,30 @@ engine) goes in `ctx.shared_store`, registered in `after_context` and read with
 `Service<T>`:
 
 ```rust
-// src/app.rs, in `impl Hooks for App`; needs `use std::sync::Arc;`
+// src/services/pricing.rs
+use loco_rs::prelude::*;
+
+use crate::settings::AppSettings;
+
+pub struct Pricing {
+    trial_days: u32,
+}
+
+impl Pricing {
+    pub fn new(ctx: &AppContext) -> Result<Self> {
+        Ok(Self { trial_days: ctx.settings::<AppSettings>()?.trial_days })
+    }
+
+    pub fn quote(&self) -> serde_json::Value {
+        data!({ "trial_days": self.trial_days })
+    }
+}
+```
+
+```rust
+use std::sync::Arc;
+
+// src/app.rs, in `impl Hooks for App`
 async fn after_context(ctx: AppContext) -> Result<AppContext> {
     ctx.settings::<AppSettings>()?;
     ctx.shared_store.insert(Arc::new(Pricing::new(&ctx)?));

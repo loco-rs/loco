@@ -63,9 +63,9 @@ use crate::controllers;
 
 pub fn draw(routes: &mut RouteSet) {
     routes.layer(RequireAuthentication);
-    routes.resources(resources!(controllers::posts));
+    // anyone may read a post; a route drawn outside this block needs a user
     routes.allow_unauthenticated(|routes| {
-        routes.get("/about", controllers::pages::about);
+        routes.resources(resources!(controllers::posts, only: [show]));
     });
 }
 ```
@@ -121,7 +121,7 @@ For API keys, add a column (`generate migration AddApiKeyToUsers
 api_key:string`), a field on `User`, and the method, on the existing
 `impl SessionUser for User`:
 
-```rust
+```rust no-syntax-check="one method of the impl, on the column added above"
 async fn find_by_api_key(_ctx: &AppContext, key: &str) -> Result<Option<Self>> {
     Ok(Self::find_by(Self::api_key.eq(key)).await?)
 }
@@ -132,14 +132,17 @@ row in `sessions`, so signing out ends the token too.
 
 ## Issuing a token
 
-`loco_rs::auth::jwt::JWT` signs one. The generated `sessions::create` does this:
+`loco_rs::auth::jwt::JWT` signs one. The generated `sessions::create` does this
+with the `token` of the session it started
+(`Session::start(&user, ip, user_agent).await?`):
 
 ```rust
-let session = Session::start(&user, ip, user_agent).await?;
-let jwt = ctx.config.get_jwt_config()?;
-let token = loco_rs::auth::jwt::JWT::new(&jwt.secret)
-    .generate_token(jwt.expiration, session.token, serde_json::Map::new())
-    .map_err(Error::msg)?;
+fn sign(ctx: &AppContext, session_token: String) -> Result<String> {
+    let jwt = ctx.config.get_jwt_config()?;
+    loco_rs::auth::jwt::JWT::new(&jwt.secret)
+        .generate_token(jwt.expiration, session_token, serde_json::Map::new())
+        .map_err(Error::msg)
+}
 ```
 
 ## Passwords
@@ -189,11 +192,11 @@ Rows in `sessions` stay until sign-out or a password reset. Schedule
 ## Rate limit
 
 The generated sign-in and reset mail are limited to 10 requests in 3 minutes
-from one address:
+from one address. Any route takes a limit:
 
 ```rust
 routes
-    .post("/session", controllers::sessions::create)
+    .get("/posts/{id}", crate::controllers::posts::show)
     .rate_limit(10, std::time::Duration::from_secs(180));
 ```
 
@@ -261,12 +264,9 @@ async fn sign_out_devices(ctx: &AppContext, id: &str) -> Result<()> {
 
 The `oauth` feature adds `/auth/{provider}` routes:
 `cargo loco generate oauth github`. With this authentication, `on_sign_in`
-finds or creates the user, starts a session and returns its token:
-
-```rust
-let session = Session::start(&user, RemoteIP::None, None).await?;
-Ok(SignIn::new(session.token))
-```
+finds or creates the user, starts a session
+(`Session::start(&user, RemoteIP::None, None).await?`) and returns its token
+(`Ok(SignIn::new(session.token))`).
 
 OAuth signs in with the cookie, so `auth.strategies` must contain `session`
 (an API app has `[jwt]`), and its routes must be open

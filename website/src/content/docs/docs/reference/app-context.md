@@ -11,7 +11,7 @@ sidebar:
 
 Its fields are those of `app::Components`, which it derefs to:
 
-```rust
+```rust no-syntax-check="Loco's own definition, with its private field"
 #[derive(Clone)]
 pub struct AppContext(Arc<Components>);
 
@@ -67,6 +67,8 @@ App code cannot write a struct literal for `AppContext`, nor use functional-upda
 - `ctx.into_builder()` turns an existing context back into a builder carrying **every** component over. This is what [`Hooks::after_context`](/docs/reference/hooks) should use: starting fresh from `AppContext::builder` compiles, but silently drops whatever boot already put on the context (the mailer, the queue provider, the cache, the shared store), whereas round-tripping replaces one component and keeps the rest.
 
 ```rust
+use loco_rs::storage::{self, Storage};
+
 async fn after_context(ctx: AppContext) -> Result<AppContext> {
     Ok(ctx
         .into_builder()

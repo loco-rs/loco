@@ -39,18 +39,20 @@ On PostgreSQL the tests share one database, so a test that updates or destroys a
 
 ## 3. Sign in
 
-`sign_in` (Devise's `sign_in user`) puts a session cookie on the test server without going through the sign-in form. `generate authentication` writes `sign_in_ann` in `tests/requests/prepare_data.rs`:
+`sign_in` (Devise's `sign_in user`) puts a session cookie on the test server without going through the sign-in form. A helper in `tests/requests/prepare_data.rs` keeps it in one place:
 
 ```rust
+use loco_rs::testing::prelude::*;
+use myapp::models::user::User;
+
 pub async fn sign_in_ann(app: &mut TestApp) -> Result<User> {
     let user = app.fixture::<User>("ann").await?;
-    let session = app.scope(Session::start(&user, RemoteIP::None, None)).await?;
-    sign_in(&mut app.request, &app.ctx, session.token).await?;
+    sign_in(&mut app.request, &app.ctx, user.id.to_string()).await?;
     Ok(user)
 }
 ```
 
-The third argument is what your `SessionUser::find_by_session_id` receives. A JSON app sends a bearer token instead, and its `sign_in_ann` sets the `Authorization` header with `app.request.add_header(..)`. Either way the next requests are signed in:
+The third argument is what your `SessionUser::find_by_session_id` receives: here the user's id. `generate authentication` writes this function for you. There it passes the token of a new session, `Session::start(&user, RemoteIP::None, None)`. A JSON app sends a bearer token instead, and its `sign_in_ann` sets the `Authorization` header with `app.request.add_header(..)`. Either way the next requests are signed in:
 
 ```rust
 use super::prepare_data::sign_in_ann;
@@ -92,6 +94,8 @@ A job queued inside a `transaction(..)` block shows up in these assertions once 
 ## 5. Assert on the response
 
 ```rust
+let res = app.request.get("/api/posts/1").await;
+
 res.assert_status_ok();
 res.assert_json(&serde_json::json!({ "title": "Hello" }));
 let body: serde_json::Value = res.json();

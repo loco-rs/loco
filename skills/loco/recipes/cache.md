@@ -171,14 +171,14 @@ holds the lock. Every lock has a TTL, so a process that dies frees it.
 use std::time::Duration;
 
 // Closure form: released on `Ok` and on `Err`. `None` means it was held.
-let rebuilt = ctx
+let total = ctx
     .cache
-    .with_lock("rebuild:report", Duration::from_secs(30), || async {
-        Report::rebuild().await
+    .with_lock("count:posts", Duration::from_secs(30), || async {
+        Ok::<_, Error>(Post::count().await?)
     })
     .await?;
-if rebuilt.is_none() {
-    tracing::info!("another worker is already rebuilding the report");
+if total.is_none() {
+    tracing::info!("another worker is already counting");
 }
 ```
 
@@ -186,9 +186,9 @@ if rebuilt.is_none() {
 use std::time::Duration;
 
 // Guard form, for work that needs to renew the lock as it goes.
-if let Some(lock) = ctx.cache.lock("import:users", Duration::from_secs(30)).await? {
-    for batch in batches {
-        import(&ctx, batch).await?;
+if let Some(lock) = ctx.cache.lock("warm:posts", Duration::from_secs(30)).await? {
+    for post in Post::query().limit(100).all().await? {
+        ctx.cache.insert(&format!("post-title:{}", post.id), &post.title).await?;
         if !lock.extend(Duration::from_secs(30)).await? {
             break; // the TTL ran out and someone else may hold it now
         }
@@ -220,12 +220,14 @@ old value around for a stale window and lets exactly one caller recompute.
 use std::time::Duration;
 use loco_rs::cache::Refresh;
 
-// Fresh for 60 s. For 10 minutes after that, one caller rebuilds the feed
+// Fresh for 60 s. For 10 minutes after that, one caller reads the titles
 // while everyone else is served the previous one immediately.
 let policy = Refresh::fresh(Duration::from_secs(60)).stale(Duration::from_secs(600));
-let feed: Feed = ctx
+let titles: Vec<String> = ctx
     .cache
-    .get_or_refresh("feed:home", policy, || async { Feed::build().await })
+    .get_or_refresh("titles:home", policy, || async {
+        Ok::<_, Error>(Post::query().order(Post::id.desc()).limit(10).pluck(Post::title).await?)
+    })
     .await?;
 ```
 

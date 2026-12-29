@@ -41,6 +41,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, Serialize)]
 pub struct DeployPaused {
     pub project: String,
+    pub project_pid: String,
     pub by: String,
     pub reason: String,
 }
@@ -77,6 +78,17 @@ impl Notifier for DeployPaused {
 ## 3. Send it
 
 ```rust
+use loco_rs::prelude::*;
+
+use crate::{models::user::User, notifiers::deploy_paused::DeployPaused};
+
+#[derive(FilteredDebug, serde::Deserialize)]
+struct PauseParams {
+    project: String,
+    project_pid: String,
+    reason: String,
+}
+
 async fn pause(
     State(ctx): State<AppContext>,
     CurrentUser(user): CurrentUser<User>,
@@ -85,6 +97,7 @@ async fn pause(
     // .. pause deploys ..
     DeployPaused {
         project: params.project,
+        project_pid: params.project_pid,
         by: user.email,
         reason: params.reason,
     }
@@ -130,7 +143,7 @@ A Slack URL or a webhook secret stored on a project row is a credential. Passing
 
 `Channel::slack_for(key)` and `Channel::webhook_for(key)` put only `key` in the job. When the job runs, the worker asks your `Destinations` for the URL, secret and headers, so a rotated secret takes effect for jobs already queued. It works the way an ActiveJob argument is a GlobalID that is loaded again when the job performs.
 
-To send `DeployPaused` to each project's own Slack channel instead of the shared one, give it the project's `pid` and use `slack_for` in place of `slack()`:
+To send `DeployPaused` to each project's own Slack channel instead of the shared one, use `slack_for` with the project's `pid` in place of `slack()`:
 
 ```rust
 #[derive(Debug, Clone, Serialize)]
@@ -157,11 +170,27 @@ impl Notifier for DeployPaused {
 }
 ```
 
-Then tell Loco how to turn a key into a destination:
+Then tell Loco how to turn a key into a destination. `Project` keeps its own:
+
+```rust
+// src/models/project.rs
+use loco_rs::prelude::*;
+
+#[model(crate = loco_rs::orm)]
+pub struct Project {
+    pub id: Id<Project>,
+    pub pid: Uuid,
+    pub slack_url: Option<String>,
+    pub hook_url: Option<String>,
+    pub hook_secret: Option<String>,
+}
+```
 
 ```rust
 // src/app.rs
-use loco_rs::notifications::{self, Destination, Destinations};
+use loco_rs::{notifications::{self, Destination, Destinations}, prelude::*};
+
+use crate::models::project::Project;
 
 struct ProjectHooks;
 
@@ -189,12 +218,10 @@ impl Destinations for ProjectHooks {
     }
 }
 
-impl Hooks for App {
-    // ..
-    async fn after_context(ctx: AppContext) -> Result<AppContext> {
-        notifications::set_destinations(&ctx, ProjectHooks);
-        Ok(ctx)
-    }
+// in `impl Hooks for App`
+async fn after_context(ctx: AppContext) -> Result<AppContext> {
+    notifications::set_destinations(&ctx, ProjectHooks);
+    Ok(ctx)
 }
 ```
 
@@ -225,15 +252,19 @@ notifications:
 
 A host name in `allow` matches the URL's host exactly and is allowed whatever it resolves to; an IP or a CIDR range allows those addresses for any host. `allow_private: true` allows everything.
 
-The guard is a reusable building block for any outbound request to a user-supplied URL, in `loco_rs::net` (with the `notifications` or `oauth` feature, which bring the HTTP client):
+The guard is a reusable building block for any outbound request to a user-supplied URL, in `loco_rs::net` (with the `notifications` or `oauth` feature, which bring the HTTP client). To send with `reqwest` yourself, run `cargo add reqwest`:
 
 ```rust
 use loco_rs::net::OutboundGuard;
 
+let url = "https://hooks.example.com/deploys";    // what the user typed
+
 let guard = OutboundGuard::default();             // or one read from your config
-guard.check_url(&url)?;                           // IP-literal hosts, before sending
-let client = guard.apply(reqwest::Client::builder()).build()?; // resolved addresses and redirects
-let response = client.get(&url).send().await?;
+guard.check_url(url)?;                            // IP-literal hosts, before sending
+let client = guard.apply(reqwest::Client::builder()) // resolved addresses and redirects
+    .build()
+    .map_err(Error::wrap)?;
+let response = client.get(url).send().await.map_err(Error::wrap)?;
 ```
 
 `OutboundGuard::is_allowed(ip)` and `loco_rs::net::is_public(ip)` answer the question for a single address, and `loco_rs::net::is_blocked(&err)` tells a refusal apart from other request errors.
@@ -253,8 +284,9 @@ cargo loco start --server-and-worker
 Each channel has a default rendering of the `Message`, and each one can be overridden on the notifier:
 
 ```rust
+use loco_rs::notifications::EmailContent;
+
 impl Notifier for DeployPaused {
-    // ..
     fn message(&self) -> Message {
         Message::new(format!("Deploys paused by {}", self.by))
     }
@@ -280,9 +312,11 @@ impl Notifier for DeployPaused {
         payload
     }
 
-    // Render mailer templates (subject.t, text.t, html.t) with the notifier as locals.
-    fn email(&self, _message: &Message) -> Result<loco_rs::notifications::EmailContent> {
-        loco_rs::notifications::EmailContent::from_template(&DEPLOY_PAUSED_EMAIL, self)
+    // Start from the default email and change the subject.
+    fn email(&self, message: &Message) -> Result<EmailContent> {
+        let mut email = EmailContent::from_message(message);
+        email.subject = format!("[deploys] {}", message.title);
+        Ok(email)
     }
 
     // Webhook event name; defaults to the type name in snake_case.
@@ -292,7 +326,7 @@ impl Notifier for DeployPaused {
 }
 ```
 
-`DEPLOY_PAUSED_EMAIL` is the directory of the three templates, built in with the [`include_dir`](https://docs.rs/include_dir) crate: `static DEPLOY_PAUSED_EMAIL: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/src/notifiers/deploy_paused");`.
+To render mailer templates (`subject.t`, `text.t`, `html.t`) with the notifier as locals, return `EmailContent::from_template(&DEPLOY_PAUSED_EMAIL, self)`. `DEPLOY_PAUSED_EMAIL` is the directory of the three templates, built in with the [`include_dir`](https://docs.rs/include_dir) crate: `static DEPLOY_PAUSED_EMAIL: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/src/notifiers/deploy_paused");`.
 
 The default Slack message escapes `&`, `<` and `>` in the title, body and fields, so user text cannot inject `<!channel>` mentions. If you build your own payload, escape user text with `loco_rs::notifications::slack::escape`.
 
@@ -309,7 +343,7 @@ The default webhook body:
   "body": "release freeze",
   "url": "https://ci.example.com/web",
   "fields": [{ "name": "project", "value": "web" }],
-  "data": { "project": "web", "by": "ana", "reason": "release freeze" }
+  "data": { "project": "web", "project_pid": "5b8a1c1e-6d0f-4f6e-9a55-0c1f2d3e4b5a", "by": "ana", "reason": "release freeze" }
 }
 ```
 
@@ -357,6 +391,8 @@ While recording is on, `deliver_later` and `deliver_now` render every channel, r
 
 ```rust
 use loco_rs::notifications::testing;
+use loco_rs::testing::prelude::*;
+use myapp::{app::App, notifiers::deploy_paused::DeployPaused};
 
 #[tokio::test]
 async fn pausing_notifies_slack() {
@@ -365,6 +401,7 @@ async fn pausing_notifies_slack() {
 
     DeployPaused {
         project: "web".into(),
+        project_pid: "5b8a1c1e-6d0f-4f6e-9a55-0c1f2d3e4b5a".into(),
         by: "ana".into(),
         reason: "release freeze".into(),
     }

@@ -27,9 +27,14 @@ single pages, `generate controller pages about contact` writes a handler, a rout
 The handler takes the `ViewEngine` extractor:
 
 ```rust
+use crate::{models::post::Post, views::posts::PostView};
+
 #[debug_handler]
-pub async fn show(ViewEngine(v): ViewEngine<TeraView>) -> Result<Response> {
-    format::render().view(&v, "posts/show.html", data!({ "title": "Hello" }))
+pub async fn show(
+    ViewEngine(v): ViewEngine<TeraView>,
+    Record(post): Record<Post>,
+) -> Result<Response> {
+    format::render().view(&v, "posts/show.html", data!({ "post": PostView::new(&post) }))
 }
 ```
 
@@ -50,11 +55,27 @@ resubmit). Carry the outcome across that one redirect with the session
 Laravel's `withErrors()->withInput()`:
 
 ```rust
+use serde::{Deserialize, Serialize};
+
+use crate::models::{post::Post, user::User};
+
+#[derive(FilteredDebug, Deserialize, Serialize, Validate)]
+pub struct PostParams {
+    #[validate(length(max = 200))]
+    pub title: String,
+    pub body: String,
+}
+
+pub async fn new(ViewEngine(v): ViewEngine<TeraView>) -> Result<Response> {
+    format::render().view(&v, "posts/new.html", data!({}))
+}
+
 pub async fn create(
     session: Session,
+    CurrentUser(user): CurrentUser<User>,
     Form(params): Form<PostParams>,
 ) -> Result<Response> {
-    match Post::create_from(&params).await {
+    match Post::draft(&user, &params.title, &params.body).await {
         Ok(post) => format::render()
             .session(session.flash("notice", "Post created")?)?
             .redirect(&path(show, &post)?),
@@ -109,6 +130,8 @@ In an app created with `--assets inertia`, a handler renders a component of
 the pages. By hand, copy `src/controllers/greetings.rs` and `Home.tsx`:
 
 ```rust
+use crate::{controllers::posts::PostParams, models::{post::Post, user::User}, views::posts::PostView};
+
 pub async fn index(inertia: Inertia) -> Result<Response> {
     let posts: Vec<_> = Post::query().all().await?.iter().map(PostView::new).collect();
     inertia.render("posts/Index", data!({ "posts": posts }))   // view structs, never models
@@ -117,11 +140,12 @@ pub async fn index(inertia: Inertia) -> Result<Response> {
 pub async fn create(
     inertia: Inertia,
     session: Session,
+    CurrentUser(user): CurrentUser<User>,
     form: Result<Valid<Json<PostParams>>, Invalid>,            // the client sends JSON
 ) -> Result<Response> {
     let session = match form {
         Ok(Valid(Json(params))) => {
-            Post::create_from(&params).await?;
+            Post::draft(&user, &params.title, &params.body).await?;
             session.flash("notice", "Post created")?
         }
         Err(invalid) => invalid.flash_errors(session)?,        // the page's `errors` prop
@@ -149,6 +173,7 @@ Guide: <https://loco.rs/docs/how-to/build-an-inertia-app>.
 ## Shape of a controller
 
 ```rust
+// src/controllers/posts.rs
 use loco_rs::prelude::*;
 use serde::Deserialize;
 
@@ -161,7 +186,7 @@ pub struct PostParams {
 }
 
 pub async fn index(Query(p): Query<PaginationQuery>) -> Result<Response> {
-    let page = Post::visible().paginate(p.page, p.page_size).await?;
+    let page = Post::query().paginate(p.page, p.page_size).await?;
     format::json(Pager::from(page.map(|post| PostView::new(&post))))
 }
 
@@ -211,9 +236,9 @@ reaching into `axum::` in a controller, check the prelude list in
 `.await` frees one. For a blocking library or CPU work:
 
 ```rust
-let hash = tokio::task::spawn_blocking(move || expensive(&input))
+let report = tokio::task::spawn_blocking(|| std::fs::read_to_string("report.csv"))
     .await
-    .map_err(Error::wrap)?;
+    .map_err(Error::wrap)??;
 ```
 
 or a job, when the client does not need the result. In development the log warns
@@ -221,7 +246,20 @@ with `this request blocked a server thread` after 250 ms.
 
 ## Drawing routes
 
-All routes are drawn in `src/routes.rs`, as in Rails' `config/routes.rb`:
+All routes are drawn in `src/routes.rs`, as in Rails' `config/routes.rb`. Below,
+`posts` is the controller above and `comments` has one action:
+
+```rust
+// src/controllers/comments.rs
+use loco_rs::prelude::*;
+
+use crate::models::{comment::Comment, post::Post};
+
+pub async fn index(Path(post_id): Path<Id<Post>>) -> Result<Response> {
+    let count = Comment::filter(Comment::post_id.eq(post_id)).count().await?;
+    format::json(data!({ "count": count }))
+}
+```
 
 ```rust
 use loco_rs::prelude::*;
@@ -229,23 +267,23 @@ use loco_rs::prelude::*;
 use crate::controllers;
 
 pub fn draw(routes: &mut RouteSet) {
-    routes.root(controllers::home::index);
-    routes.get("/about", controllers::pages::about).name("about");
+    routes.root(controllers::posts::index);
+    routes.get("/latest", controllers::posts::index).name("latest");
 
     routes.namespace("api", |api| {
         // The seven Rails actions; the controller must have the ones listed.
         api.resources(
-            resources!(controllers::posts, except: [new, edit])
+            resources!(controllers::posts, only: [index, show, create, destroy])
                 .member(|post| {
-                    post.post("publish", controllers::posts::publish);
+                    post.get("preview", controllers::posts::show);
                 })
-                .nest(resources!(controllers::comments, only: [index, create])),
+                .nest(resources!(controllers::comments, only: [index])),
         );
     });
 
     routes.scope("/admin", |admin| {
-        admin.layer(RequireAdmin);
-        admin.get("/stats", controllers::admin::stats);
+        admin.layer(RequireAuthentication);
+        admin.get("/posts", controllers::posts::index);
     });
 }
 ```
@@ -305,13 +343,15 @@ Never `format!` a URL to one of your own routes. Name the handler, the way
 Rails names a route (`post_path(post)`):
 
 ```rust
+use crate::controllers::{comments, posts};
+
 // in a handler: the table of the app serving this request
 let href = path(posts::show, &post)?;                      // "/api/posts/7"
-let href = path(comments::show, [("post_id", 7), ("id", 3)])?;
+let href = path(comments::index, [("post_id", 7)])?;       // "/api/posts/7/comments"
 
 // anywhere there is a ctx (a mailer, a worker, a task): no request needed
 let href = ctx.path(posts::show, &post)?;                   // "/api/posts/7"
-let link = ctx.url_for(passwords::edit, token.as_str())?;   // "http://localhost:5150/passwords/…/edit"
+let link = ctx.url_for(posts::show, &post)?;                // "http://localhost:5150/api/posts/7"
 ```
 
 ```html
@@ -429,9 +469,9 @@ Each returns `Result<Response>`, so a handler ends with one of these and no
 
 ```rust
 #[debug_handler]
-async fn go(Path(slug): Path<String>) -> Result<Response> {
-    let link = Link::find_by_slug(&slug).await?;
-    format::redirect(&link.url)
+async fn latest() -> Result<Response> {
+    let post = Post::query().order(Post::id.desc()).first().await.or_404()?;
+    format::redirect(&path(show, &post)?)
 }
 ```
 
@@ -441,14 +481,13 @@ async fn go(Path(slug): Path<String>) -> Result<Response> {
 same body helpers:
 
 ```rust
-use crate::{models::link::Link, views::links::LinkView};
+use crate::{models::post::Post, views::posts::PostView};
 
-async fn show(Path(id): Path<i64>) -> Result<Response> {
-    let link = Link::find(id).await?;
+async fn show(Record(post): Record<Post>) -> Result<Response> {
     format::render()
         .status(StatusCode::ACCEPTED)
-        .header("x-link-id", id.to_string())
-        .json(LinkView::new(&link))
+        .header("x-post-id", post.id.to_string())
+        .json(PostView::new(&post))
 }
 ```
 
@@ -469,17 +508,21 @@ not add a websocket crate just to push HTML.
 ```rust
 use loco_rs::controller::turbo::{Broadcaster, TurboStream, TurboStreamRequest};
 
-use crate::{controllers::posts::PostParams, models::post::Post, views::posts::PostView};
+use crate::{
+    controllers::posts::PostParams,
+    models::{post::Post, user::User},
+    views::posts::PostView,
+};
 
-// `Post::create_from` is your own method on `impl Post`.
 #[debug_handler]
 async fn create(
     State(ctx): State<AppContext>,
     ViewEngine(v): ViewEngine<TeraView>,
     turbo: TurboStreamRequest,
+    CurrentUser(user): CurrentUser<User>,
     Form(params): Form<PostParams>,
 ) -> Result<Response> {
-    let post = Post::create_from(&params).await?;
+    let post = Post::draft(&user, &params.title, &params.body).await?;
     let stream = TurboStream::prepend("posts", "")
         .render(&v, "posts/_post.html", data!({ "post": PostView::new(&post) }))?;
     Broadcaster::from_store(&ctx.shared_store)?.broadcast("posts", stream.clone());
@@ -594,8 +637,8 @@ let user = User::find(id).await?;
 your API contract says a conflict must be 400, say so explicitly — `?` will not:
 
 ```rust
-let item = match Item::create_from(&params).await {
-    Err(orm::Error::UniqueViolation(_)) => return bad_request("that name is taken"),
+let post = match Post::draft(&user, "Hello", "World").await {
+    Err(orm::Error::UniqueViolation(_)) => return bad_request("that title is taken"),
     other => other?,
 };
 ```
@@ -611,8 +654,8 @@ the `Option` by hand; `OrNotFound` (in the prelude) turns `None` into a 404 and
 passes a real database error through as a 500:
 
 ```rust
-let post = Post::find_by(Post::slug.eq(&slug)).await.or_404()?;
-let user = maybe_user.or_404()?;            // works on a plain Option too
+let post = Post::find_by(Post::title.eq("Hello")).await.or_404()?;
+let user = User::query().first().await?.or_404()?;   // works on a plain Option too
 ```
 
 Not `.await?.ok_or(Error::NotFound)?`, and not a local `not_found()` helper.
@@ -729,16 +772,19 @@ run, and the handler only sees a value that passed. Rails' strong params plus
 ```rust
 use serde::Deserialize;
 
+use crate::{models::{post::Post, user::User}, views::posts::PostView};
+
 #[derive(FilteredDebug, Deserialize, Validate)]
 pub struct CreatePost {
     #[validate(custom(function = "loco_rs::validation::not_blank"))]
     pub title: String,
-    pub slug: String,
-    pub category_id: Id<Category>,
+    pub body: String,
+    pub author_id: Id<User>,
 }
 
 async fn create(Valid(Json(params)): Valid<Json<CreatePost>>) -> Result<Response> {
-    let post = Post::create_from(&params).await?;
+    let author = User::find(params.author_id).await?;
+    let post = Post::draft(&author, &params.title, &params.body).await?;
     format::json(PostView::new(&post))
 }
 ```
@@ -748,21 +794,22 @@ extractor decides where the data comes from.
 
 ### Rules that need the database
 
-"This slug is taken" and "that category exists" cannot be `validator`
+"This title is taken" and "that author exists" cannot be `validator`
 attributes: those are synchronous and cannot see the database. Put them in
 `ValidateWith` and extract with `ValidWith`:
 
 ```rust
 impl ValidateWith for CreatePost {
     async fn validate_with(&self, rules: &mut Rules<'_>) -> Result<()> {
-        rules.unique("slug", Post::slug.eq(self.slug.clone())).await?;
-        rules.exists("category_id", Category::id.eq(self.category_id)).await?;
+        rules.unique("title", Post::title.eq(self.title.clone())).await?;
+        rules.exists("author_id", User::id.eq(self.author_id)).await?;
         Ok(())
     }
 }
 
 async fn create(ValidWith(Json(params)): ValidWith<Json<CreatePost>>) -> Result<Response> {
-    let post = Post::create_from(&params).await?;
+    let author = User::find(params.author_id).await?;
+    let post = Post::draft(&author, &params.title, &params.body).await?;
     format::json(PostView::new(&post))
 }
 ```
@@ -777,7 +824,7 @@ async fn create(ValidWith(Json(params)): ValidWith<Json<CreatePost>>) -> Result<
   ```rust
   let mut rules = Rules::new(&ctx.db);
   rules
-      .unique_except("slug", Post::slug.eq(params.slug.clone()), Post::id.eq(Id::new(id)))
+      .unique_except("title", Post::title.eq(params.title.clone()), Post::id.eq(id))
       .await?;
   rules.finish()?;
   ```
@@ -824,11 +871,14 @@ An HTML handler should redirect back with the errors, not answer JSON. Take
 the extractor as a `Result` and flash the rejection (`auth` feature):
 
 ```rust
-use crate::{controllers::posts::{new, show, PostParams}, models::post::Post};
+use crate::{
+    controllers::posts::{new, show, PostParams},
+    models::{post::Post, user::User},
+};
 
-// `Post::create_from` is your own method on `impl Post`.
 async fn create(
     session: Session,
+    CurrentUser(user): CurrentUser<User>,
     form: Result<Valid<Form<PostParams>>, Invalid>,
 ) -> Result<Response> {
     let Valid(Form(params)) = match form {
@@ -839,7 +889,7 @@ async fn create(
                 .redirect(&path(new, ())?)
         }
     };
-    let post = Post::create_from(&params).await?;
+    let post = Post::draft(&user, &params.title, &params.body).await?;
     format::render()
         .session(session.flash("notice", "Post created")?)?
         .redirect(&path(show, &post)?)

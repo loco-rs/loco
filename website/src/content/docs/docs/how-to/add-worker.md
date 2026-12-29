@@ -50,11 +50,15 @@ pub struct ReportArgs {
     pub month: String,
 }
 
+pub struct ReportJob;
+
 impl Job for ReportJob {
     type Args = Json<ReportArgs>;
 
-    async fn perform(ctx: &AppContext, Json(args): Json<ReportArgs>) -> Result<()> {
-        build_report(ctx, &args.month).await
+    async fn perform(_ctx: &AppContext, Json(args): Json<ReportArgs>) -> Result<()> {
+        let posts = Post::count().await?;
+        tracing::info!(month = args.month, posts, "report");
+        Ok(())
     }
 }
 ```
@@ -63,15 +67,23 @@ impl Job for ReportJob {
 
 ### Secrets in arguments
 
-The queue keeps the arguments as they were given, as Rails' queues do: in the queue table or in Redis, and in the file of `cargo loco jobs dump`. The log, `jobs list` and `jobs show` hide the ones with a filtered name; the queue itself does not. Pass a record or its id and read the secret in `perform`:
+The queue keeps the arguments as they were given, as Rails' queues do: in the queue table or in Redis, and in the file of `cargo loco jobs dump`. The log, `jobs list` and `jobs show` hide the ones with a filtered name; the queue itself does not. Pass a record or its id and read the value in `perform`:
 
 ```rust
+use crate::models::user::User;
+
+pub struct SyncAccountJob;
+
 impl Job for SyncAccountJob {
     type Args = User; // queued as the user's id
 
-    async fn perform(ctx: &AppContext, user: User) -> Result<()> {
-        sync_account(ctx, user.api_key.as_deref()).await
+    async fn perform(_ctx: &AppContext, user: User) -> Result<()> {
+        sync_account(&user.email).await
     }
+}
+
+async fn sync_account(_email: &str) -> Result<()> {
+    Ok(()) // call the other service here
 }
 ```
 
@@ -82,11 +94,9 @@ Encrypt a secret column with [`#[encrypts]`](/docs/how-to/add-model#8-encrypt-a-
 The generator did this. A job written by hand needs the same line. Without it `perform_later` returns an error that names the line to add:
 
 ```rust
-impl Hooks for App {
-    // ..
-    fn jobs(jobs: &mut Jobs) {
-        jobs.register::<NotifyCommentersJob>();
-    }
+// src/app.rs, in `impl Hooks for App`
+fn jobs(jobs: &mut Jobs) {
+    jobs.register::<NotifyCommentersJob>();
 }
 ```
 
@@ -133,15 +143,14 @@ A job queued inside a `transaction(..)` block starts only after the commit, and 
 
 ```rust
 transaction(async |_tx| {
-    let order = Order::new().set(Order::total, 100).create().await?;
-    ReceiptJob::perform_later(&ctx, &order).await?; // starts after the commit, or never
-    Stock::reserve(&order).await?;
+    let post = post.change().set(Post::title, "New title").update().await?;
+    NotifyCommentersJob::perform_later(&ctx, &post).await?; // starts after the commit, or never
     Ok::<_, Error>(())
 })
 .await?;
 ```
 
-- **The queue is in the app's database** (`queue.uri` names the same PostgreSQL database or SQLite file): the job is a row the transaction writes. Order and job are stored together or not at all.
+- **The queue is in the app's database** (`queue.uri` names the same PostgreSQL database or SQLite file): the job is a row the transaction writes. Post and job are stored together or not at all.
 - **The queue is somewhere else** (another database, Redis, `BackgroundAsync`): the job is queued right after the outermost transaction commits, like Rails' `enqueue_after_transaction_commit`. If the process dies between the two, the job is lost. If the queue cannot be reached then, the block returns that error although the transaction has committed.
 
 `perform_later` returns the job's id in both cases. In the second one it is the id the job is going to have, so `cargo loco jobs show` finds it only after the commit. For a `unique` job queued that way the id can turn out unused, when the same job was already waiting.
@@ -153,14 +162,18 @@ The same goes for `perform_all_later`, `set()` with a delay or a key, and mails 
 Options for one enqueue go in `set()`, as Active Job's `set(wait: ..)`:
 
 ```rust
-DownloadJob::set().wait(Duration::from_secs(600)).perform_later(&ctx, &args).await?;
-DownloadJob::set().queue("low").priority(50).perform_later(&ctx, &args).await?;
+use std::time::Duration;
+
+NotifyCommentersJob::set().wait(Duration::from_secs(600)).perform_later(&ctx, &post).await?;
+NotifyCommentersJob::set().queue("low").priority(50).perform_later(&ctx, &post).await?;
 
 // adds nothing while a job with this key is still queued
-DownloadJob::set().unique(format!("download:{id}")).perform_later(&ctx, &args).await?;
+let key = format!("notify:{}", post.id);
+NotifyCommentersJob::set().unique(key).perform_later(&ctx, &post).await?;
 
 // one round trip, all or nothing; returns the job ids in order
-let job_ids = DownloadJob::perform_all_later(&ctx, &args_list).await?;
+let posts = Post::query().all().await?;
+let job_ids = NotifyCommentersJob::perform_all_later(&ctx, &posts).await?;
 ```
 
 `wait_until` takes a time. A job never starts before it, and starts at the next poll after it. A higher `priority` runs first. With a delay, `perform_all_later` queues the jobs one by one, not all or nothing. `unique` needs the Postgres or SQLite queue and does not combine with a delay. The Redis queue refuses it; `BackgroundAsync` and `ForegroundBlocking` ignore the key and run every call.

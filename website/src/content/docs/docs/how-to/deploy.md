@@ -163,7 +163,7 @@ export SUPPORT_EMAIL='support@example.com'
 
 A proxy or load balancer in front of the app does the TLS. It should also redirect `http://` to `https://`: Loco has no redirect of its own.
 
-Every response has the default headers of a Rails app, listed under [`secure_headers`](/docs/reference/middleware#14-secure_headers). A new `config/production.yaml` adds HSTS, with the value of Rails' `force_ssl`: for two years a browser opens your host **and its subdomains** over https only.
+Every response has the default headers of a Rails app, listed under [`secure_headers`](/docs/reference/middleware#14-secure_headers). The one answer without them is the plain `403` for a host the app does not serve (`server.hosts`), as in Rails. A new `config/production.yaml` adds HSTS, with the value of Rails' `force_ssl`: for two years a browser opens your host **and its subdomains** over https only.
 
 ```yaml
 server:
@@ -290,7 +290,7 @@ Every app answers these, for any `Host` and without a sign-in:
 {"ok":false,"checks":{"database":{"ok":false,"latency_ms":5000.2},"queue":{"ok":true,"latency_ms":0.4}}}
 ```
 
-A cache of `kind: Database` has no check of its own. Do not restart a process because of `/_readiness`: a restart does not bring a database back.
+A cache of `kind: Database` has no check of its own. Do not restart a process because of `/_readiness`: a restart does not bring a database back. Every check is written to the request log at `INFO`, like any other request.
 
 Give the probe a timeout of its own, such as 2 seconds (`timeoutSeconds` in Kubernetes). When every connection is in use, or the server does not answer, the check waits as long as a request does, `database.connect_timeout`, which is 5 seconds in a new app.
 

@@ -52,7 +52,7 @@ panic, next to one `Job failed` line (`job`, `job_id`, `attempt`,
 `request_id`). For one you rescue:
 
 ```rust
-if let Err(err) = charge(&post).await {
+if let Err(err) = NotifyCommentersJob::perform_later(&ctx, &post).await {
     ctx.errors.report(&err, loco_rs::context!(post_id = post.id));
 }
 ```

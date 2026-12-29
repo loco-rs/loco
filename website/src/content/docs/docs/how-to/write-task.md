@@ -62,7 +62,11 @@ impl Task for UserCreate {
         let email = vars.cli_arg("email")?;
         let password = vars.secret_arg("password").await?;
 
-        let user = User::register(email, &password).await?;
+        let user = User::new()
+            .set(User::email, email)
+            .set(User::password, password)
+            .create()
+            .await?;
 
         say_args(format_args!("User created (id {})", user.id));
         Ok(())
@@ -90,13 +94,13 @@ user.destroy().await?;
 The generator injects this automatically — but if you write a task by hand, register it yourself in `Hooks::tasks`:
 
 ```rust
-// src/app.rs
-impl Hooks for App {
-    // ..
-    fn tasks(tasks: &mut Tasks) {
-        tasks.register(tasks::user_create::UserCreate);
-    }
-    // ..
+use loco_rs::task::Tasks;
+
+use crate::tasks::user_create::UserCreate;
+
+// src/app.rs, in `impl Hooks for App`
+fn tasks(tasks: &mut Tasks) {
+    tasks.register(UserCreate);
 }
 ```
 

@@ -110,7 +110,7 @@ See [Add a background job](/docs/how-to/add-worker#tags) for tag filtering.
 All three backends support per-job priority: higher `priority` (a full `i32`) is dequeued first; ties break by earlier `run_at`, then by job id. Set it when enqueueing:
 
 ```rust
-DownloadJob::set().priority(100).perform_later(&ctx, &args).await?;
+NotifyCommentersJob::set().priority(100).perform_later(&ctx, &post).await?;
 ```
 
 To enqueue many jobs in one round trip, use `perform_all_later`; `set().priority_by(|args| ..)` gives each job its own priority. All three backends enqueue the batch atomically — one transaction on Postgres/SQLite, one `MULTI`/`EXEC` block on Redis — so either every job is enqueued or none are. Jobs with a delay (`wait`) are queued one by one. See [Add a background job](/docs/how-to/add-worker#delays-priorities-unique-jobs-bulk).

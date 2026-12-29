@@ -107,11 +107,15 @@ Answer quickly: providers time out and retry. Do real work in a [background job]
 `webhook::sign` produces the exact headers `verify` accepts, so a request test can send a genuine request without copying the signing logic:
 
 ```rust
-use loco_rs::{config::Webhook, controller::extractor::webhook::sign};
+use loco_rs::{
+    config::Webhook, controller::extractor::webhook::sign, testing::prelude::*,
+};
+use myapp::app::App;
 
+let app = boot_test::<App>().await?;
 let config: Webhook = serde_json::from_value(serde_json::json!({ "secret": "test" })).unwrap();
 let body = r#"{"action":"opened"}"#;
-let mut request = server.post("/webhooks/github").text(body);
+let mut request = app.request.post("/webhooks/github").text(body);
 for (name, value) in sign(&config, body.as_bytes(), chrono::Utc::now().timestamp()) {
     request = request.add_header(name, value);
 }

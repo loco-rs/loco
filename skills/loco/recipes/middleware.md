@@ -21,8 +21,9 @@ under `server.middlewares.<key>`.
 
 ```rust
 fn middleware(stack: &mut MiddlewareStack) {
-    stack.insert_after::<RequestId>(Tenant::layer()); // sees requests after RequestId
     stack.remove::<PoweredBy>();
+    // one of your own, `Tenant`, that sees requests after RequestId:
+    // stack.insert_after::<RequestId>(Tenant);
 }
 ```
 
@@ -159,8 +160,8 @@ its routes only, including those drawn above the `layer` line:
 ```rust
 pub fn draw(routes: &mut RouteSet) {
     routes.scope("/api/admin", |admin| {
-        admin.layer(SomeLayer::new());
-        admin.get("/", controllers::admin::index);
+        admin.layer(axum::extract::DefaultBodyLimit::max(1024 * 1024));
+        admin.get("/posts/{id}", crate::controllers::posts::show);
     });
 }
 ```

@@ -137,6 +137,9 @@ Config-driven middleware always applies to every route in the app. To scope a `t
 Implement the `MiddlewareLayer` trait:
 
 ```rust
+use axum::Router as AXRouter;
+use loco_rs::prelude::*;
+
 pub trait MiddlewareLayer {
     fn name(&self) -> &'static str;
     fn is_enabled(&self) -> bool { true } // default
@@ -187,11 +190,13 @@ async fn add_header(mut res: Response) -> Response {
 Add it to the stack in the `middleware` hook of `src/app.rs`:
 
 ```rust
-impl Hooks for App {
-    // ...
-    fn middleware(stack: &mut MiddlewareStack) {
-        stack.push(middlewares::hello::HelloHeader { enable: true });
-    }
+use loco_rs::controller::middleware::MiddlewareStack;
+
+use crate::middlewares::hello::HelloHeader;
+
+// in `impl Hooks for App`
+fn middleware(stack: &mut MiddlewareStack) {
+    stack.push(HelloHeader { enable: true });
 }
 ```
 

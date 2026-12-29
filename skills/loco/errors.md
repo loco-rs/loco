@@ -148,7 +148,7 @@ moment a model method calls a *framework* helper that returns `loco_rs::Result`
 it:
 
 ```rust
-let hash = loco_rs::hash::hash_password(&params.api_secret).map_err(|e| ModelError::Any(e.into()))?;
+let hash = loco_rs::hash::hash_password(&api_secret).map_err(|e| ModelError::Any(e.into()))?;
 ```
 
 **Do not over-apply that.** A method that only calls the ORM — `find`,
@@ -374,6 +374,7 @@ At run time:
 | `can't be blank` for a column that has a default in the database | `#[column(default)]` on the field; with a scale `#[column(decimal(10, 2), default)]`. |
 | `invalid input value for enum status: "Draft"` (22P02) while fixtures load | A fixture holds the stored text, `draft`, not the variant's name. |
 | A test that expects the id of a new row passes once, then fails | PostgreSQL does not take ids back in a rollback. Find the row by another column. |
+| ``No fixture named 'anne' found for fixture set 'users'`` | `app.fixture::<User>("anne")` names a label that `tests/fixtures/users.yml` does not have. Correct the label, or add the row. |
 | `fixture is not a hash` | `tests/fixtures/users.yml` is `user1: {..}`, not a list. |
 | ``no job named `X` is registered`` | A queued 1.x job whose name no job has. Name the struct as before or return the old name from `Job::job_name`, register it, then `cargo loco jobs retry`. |
 

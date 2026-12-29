@@ -57,6 +57,7 @@ Available operators (see the [reference](/docs/reference/query-pagination#operat
 `contains`, `starts_with` and `ends_with` take the value literally, `%` and `_` included, and are **case-sensitive** on every database. For a case-insensitive search on user input, escape it yourself and use `ilike`:
 
 ```rust
+let term = "100%"; // what the user typed
 let pattern = format!("%{}%", orm::sanitize_like(term, '!'));
 let found = Post::filter(Post::title.ilike(orm::LikePattern::new(pattern).escape('!')))
     .all()
@@ -67,11 +68,19 @@ let found = Post::filter(Post::title.ilike(orm::LikePattern::new(pattern).escape
 `filter` also accepts an `Option<Cond<_>>` — `None` adds nothing — so optional query-string filters need no `if` chain:
 
 ```rust
-let posts = Post::filter(params.title.as_deref().map(|t| Post::title.contains(t)))
-    .filter(params.min_views.map(|v| Post::views.ge(v)))
-    .all()
-    .on(&db)
-    .await?;
+#[derive(serde::Deserialize)]
+pub struct SearchParams {
+    pub title: Option<String>,
+    pub since: Option<Timestamp>,
+}
+
+async fn search(params: &SearchParams, db: &Db) -> orm::Result<Vec<Post>> {
+    Post::filter(params.title.as_deref().map(|t| Post::title.contains(t)))
+        .filter(params.since.map(|t| Post::created_at.ge(t)))
+        .all()
+        .on(db)
+        .await
+}
 ```
 
 To fold a list, use `Cond::all_of(list)` (AND) or `Cond::any_of(list)` (OR).
@@ -99,7 +108,7 @@ Pick the bounds explicitly: <code>between</code> is inclusive at both ends, so f
 `order` takes a column (ascending) or a column with `.asc()` / `.desc()`; repeated calls append:
 
 ```rust
-let recent = Post::filter(cond)
+let recent = Post::filter(Post::title.contains("loco"))
     .order(Post::created_at.desc())
     .order(Post::id.desc())
     .all()
@@ -137,7 +146,7 @@ A filter you use in more than one place belongs on the model. Mark it `#[scope]`
 impl Post {
     #[scope]
     pub fn visible(q: ModelQuery<Post>) -> ModelQuery<Post> {
-        q.filter(Post::status.eq(PostStatus::Published))
+        q.filter(Post::published_at.is_not_null())
     }
 
     #[scope]
@@ -170,7 +179,7 @@ Write <code>ModelQuery&lt;Post&gt;</code>, not <code>Query&lt;Post&gt;</code>: i
 let rows = Post::query()
     .batch_size(500)
     .find_each(async |post: Post| {
-        reindex(&post).await?; // your own function
+        println!("{}", post.title); // your own work on one post
         Ok(())
     })
     .on(&db)
@@ -204,9 +213,9 @@ Post::query()
 To change rows in slices instead of loading them, use `in_batches`, which hands you slices as relations you can update or delete:
 
 ```rust
-let archived = Post::filter(Post::status.eq(PostStatus::Draft))
+let published = Post::filter(Post::published_at.is_null())
     .in_batches()
-    .update_all(|c| c.set(Post::status, PostStatus::Archived))
+    .update_all(|c| c.set(Post::published_at, Some(loco_rs::clock::now())))
     .on(&db)
     .await?;
 ```

@@ -152,6 +152,8 @@ It stops, and changes nothing, when one of the files was edited since. `--force`
 `DeploymentKind` in `loco-gen` carries generator data (`loco-gen/src/lib.rs`):
 
 ```rust
+use std::path::PathBuf;
+
 pub enum DeploymentKind {
     Docker { copy_paths: Vec<PathBuf>, is_client_side_rendering: bool },
     Nginx { host: String, port: i32 },

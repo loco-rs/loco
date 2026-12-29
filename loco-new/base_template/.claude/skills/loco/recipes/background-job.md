@@ -100,7 +100,7 @@ add. `cargo loco doctor --wiring` lists any `impl Job` missing from `Hooks::jobs
 ```rust
 // in a handler, after the write it depends on
 NotifyCommentersJob::perform_later(&ctx, &post).await?;
-ResizeJob::perform_later(&ctx, &Json(ResizeArgs { upload_id, width: 640 })).await?;
+ResizeJob::perform_later(&ctx, &Json(ResizeArgs { upload_id: 1, width: 640 })).await?;
 
 // run it here and now, skipping the queue
 NotifyCommentersJob::perform_now(&ctx, post).await?;
@@ -125,9 +125,10 @@ Active Job's `set(wait:, queue:, priority:)`, chained before `perform_later`:
 ```rust
 use std::time::Duration;
 
-ReminderJob::set().wait(Duration::from_secs(600)).perform_later(&ctx, &user).await?;
-ReminderJob::set().wait_until(invoice.due_at).perform_later(&ctx, &user).await?;
-ResizeJob::set().queue("low").priority(100).perform_later(&ctx, &args).await?;
+let tomorrow = ctx.clock.now() + Duration::from_secs(86_400);
+NotifyCommentersJob::set().wait(Duration::from_secs(600)).perform_later(&ctx, &post).await?;
+NotifyCommentersJob::set().wait_until(tomorrow).perform_later(&ctx, &post).await?;
+NotifyCommentersJob::set().queue("low").priority(100).perform_later(&ctx, &post).await?;
 ```
 
 A higher `priority` runs first; the default is 0. `perform_later` returns the
@@ -169,6 +170,17 @@ impl Callbacks for Comment {
         Ok(())
     }
 }
+
+pub struct NewCommentJob;
+
+impl Job for NewCommentJob {
+    type Args = Comment;
+
+    async fn perform(_ctx: &AppContext, comment: Comment) -> Result<()> {
+        tracing::info!(id = %comment.id, "new comment");
+        Ok(())
+    }
+}
 ```
 
 Outside an app (a bare `tokio::spawn`, a test that is not in `app.scope(..)`)
@@ -177,6 +189,8 @@ Outside an app (a bare `tokio::spawn`, a test that is not in `app.scope(..)`)
 ## Many jobs at once
 
 ```rust
+let args_list = [320, 640].map(|width| Json(ResizeArgs { upload_id: 1, width }));
+
 // one round trip, one transaction, atomic on every backend; returns one id
 // per job, in input order
 let job_ids = ResizeJob::perform_all_later(&ctx, &args_list).await?;
@@ -198,9 +212,9 @@ To collapse repeat enqueues of the same work (a webhook storm, a "recompute X"
 trigger), enqueue with a key:
 
 ```rust
-OnboardingJob::set()
-    .unique(format!("onboarding:{}", user.id))
-    .perform_later(&ctx, &user)
+NotifyCommentersJob::set()
+    .unique(format!("notify:{}", post.id))
+    .perform_later(&ctx, &post)
     .await?;
 ```
 

@@ -78,13 +78,26 @@ To add another mail, add a function, its locals and its two templates.
 ## 2. Call it from a controller
 
 ```rust
-use crate::mailers::user_mailer::UserMailer;
+use loco_rs::prelude::*;
+use serde::Deserialize;
+
+use crate::{mailers::user_mailer::UserMailer, models::user::User};
+
+#[derive(FilteredDebug, Deserialize)]
+struct RegisterParams {
+    email: String,
+    password: String,
+}
 
 async fn register(
     State(ctx): State<AppContext>,
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
-    let user = User::register(&params.email, &params.password).await?;
+    let user = User::new()
+        .set(User::email, params.email)
+        .set(User::password, params.password)
+        .create()
+        .await?;
     UserMailer::welcome(&user).deliver_later(&ctx).await?;
     format::json(())
 }
@@ -161,7 +174,27 @@ Mails sent with `deliver_later` are queued at priority `100` by default (`DEFAUL
 ```rust
 use loco_rs::prelude::*;
 
-use crate::{mailers::passwords_mailer::PasswordsMailer, models::user::User};
+use crate::models::user::User;
+
+pub struct PasswordsMailer;
+
+impl Mailer for PasswordsMailer {}
+
+// No `Debug`, so the link is not printed by accident.
+#[derive(serde::Serialize)]
+pub struct Reset {
+    pub reset_url: String,
+}
+
+impl PasswordsMailer {
+    pub fn reset(ctx: &AppContext, user: &User) -> Result<Mail<Reset>> {
+        let token = user.password_reset_token()?;
+        let reset_url = format!("{}/passwords/{token}/edit", ctx.config.server.full_url());
+        Ok(Self::mail("reset", Reset { reset_url })
+            .to(&user.email)
+            .subject("Reset your password"))
+    }
+}
 
 pub struct PasswordResetMailJob;
 
@@ -172,21 +205,28 @@ impl Job for PasswordResetMailJob {
         PasswordsMailer::reset(ctx, &user)?.deliver_now(ctx).await
     }
 }
+```
 
-// in a handler:
+In a handler:
+
+```rust
 PasswordResetMailJob::perform_later(&ctx, &user).await?;
 ```
 
 ## 5. CC, BCC, and headers
 
 ```rust
-Self::mail("reply", locals)
-    .to(&user.email)
-    .cc("audit@acme.example")
-    .bcc("archive@acme.example")
-    .header("In-Reply-To", &original_message_id)
-    .header("References", &original_message_id)
-    .subject("Re: your ticket")
+impl UserMailer {
+    pub fn reply(user: &User, original_message_id: &str) -> Mail<Welcome> {
+        Self::mail("reply", Welcome { email: user.email.clone() })
+            .to(&user.email)
+            .cc("audit@acme.example")
+            .bcc("archive@acme.example")
+            .header("In-Reply-To", original_message_id)
+            .header("References", original_message_id)
+            .subject("Re: your ticket")
+    }
+}
 ```
 
 `In-Reply-To` and `References` group mails into one thread in the recipient's mail client.

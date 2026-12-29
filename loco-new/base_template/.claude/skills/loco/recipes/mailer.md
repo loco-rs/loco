@@ -34,14 +34,14 @@ impl Mailer for AccountMailer {
 #[derive(Debug, Serialize)]
 pub struct Welcome {
     pub email: String,
-    pub sign_in_url: String,
+    pub home_url: String,
 }
 
 impl AccountMailer {
     pub fn welcome(ctx: &AppContext, user: &User) -> Result<Mail<Welcome>> {
         let locals = Welcome {
             email: user.email.clone(),
-            sign_in_url: ctx.url_for(crate::controllers::sessions::new, ())?,
+            home_url: ctx.config.server.full_url(),
         };
         Ok(Self::mail("welcome", locals).to(&user.email).subject("Welcome"))
     }
@@ -51,9 +51,9 @@ impl AccountMailer {
 - `Self::mail("welcome", ..)` renders `account_mailer/welcome.html.tera` and
   `welcome.text.tera`.
 - The function takes `ctx` only when it builds a URL: a mail is rendered outside
-  a request, so make the URL here and pass it in as a local. `ctx.url_for` works
-  in a handler, a worker, a task or a seed. (`sessions::new` is the sign-in form
-  of a server-rendered app.)
+  a request, so make the URL here and pass it in as a local. For a page of the
+  app, name its handler: `ctx.url_for(controllers::posts::show, &post)?`. That
+  works in a handler, a worker, a task or a seed.
 - The locals are a struct of yours. Never put a model in it.
 - `.cc(..)`, `.bcc(..)`, `.reply_to(..)` and `.header(name, value)` go on the
   mail, or on `MailDefaults` for every mail of the mailer.
@@ -75,7 +75,7 @@ Each is a Tera template that fills the layout's block:
 {% block content %}
 Welcome {{ email }}!
 
-Sign in: {{ sign_in_url }}
+Start here: {{ home_url }}
 {% endblock content %}
 ```
 
@@ -101,7 +101,11 @@ pub async fn create(
     State(ctx): State<AppContext>,
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
-    let user = User::register(&params.email, &params.password).await?;
+    let user = User::new()
+        .set(User::email, &params.email)
+        .set(User::password, &params.password)
+        .create()
+        .await?;
     AccountMailer::welcome(&ctx, &user)?.deliver_later(&ctx).await?;
     format::render().status(StatusCode::CREATED).empty()
 }
