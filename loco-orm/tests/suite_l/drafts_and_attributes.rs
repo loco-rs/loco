@@ -240,10 +240,7 @@ fn numericality_checks_a_text_before_its_cast() {
     let order = || Order::new().set(Order::seats, 4).set(Order::weight, 2);
     let valid = |order: loco_orm::Build<Order>| {
         let errors = order.validate().err();
-        errors.map_or_else(Vec::new, |errors| match errors {
-            Error::Validation(errors) => errors.full_messages(),
-            other => panic!("{other}"),
-        })
+        errors.map_or_else(Vec::new, |errors| errors.full_messages())
     };
     let priced = |text: &str| valid(order().set(Order::price, DecimalInput::from(text)));
     for number in ["12", " 12.50 ", "1e3", "1_000"] {
