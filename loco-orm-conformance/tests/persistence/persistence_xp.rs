@@ -97,3 +97,63 @@ async fn persistence__test_reload_removes_custom_selects() {
         .map(|_| reloaded.id);
     check("L1606", &wibble);
 }
+
+// ---- rows that hold an attribute that is no column --------------------------------------------
+
+use loco_orm_conformance::models::Topic;
+
+#[tokio::test]
+async fn persistence__test_create_columns_not_equal_attributes() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    // `Topic.instantiate("title" => "Another New Topic", "does_not_exist" => "test")`: a row with a column the model
+    // has not. Of two columns with one name the last is read, so the row has this title.
+    let topic = loco_orm::raw::query::<Topic>(
+        "SELECT topics.*, 'Another New Topic' AS title, 'test' AS does_not_exist \
+         FROM topics WHERE topics.id = 1",
+    )
+    .one()
+    .on(&tx)
+    .await
+    .unwrap();
+    // `topic.dup`, then `save`
+    let saved = Topic::new_from(&topic).create_saved().on(&tx).await;
+    check("L738", &saved.is_ok());
+    let saved = saved.unwrap();
+    check("L739", &saved.persisted());
+    let reloaded = Topic::find(saved.into_record().id).on(&tx).await.unwrap();
+    check("L740", &reloaded.title);
+}
+
+#[tokio::test]
+async fn persistence__test_update_columns_not_equal_attributes() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new()
+        .set(Topic::title, "Still another topic")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    // `Topic.instantiate(topic.attributes.merge("does_not_exist" => "test"))`
+    let topic_reloaded = loco_orm::raw::query::<Topic>(
+        "SELECT topics.*, 'test' AS does_not_exist FROM topics \
+         WHERE topics.title = 'Still another topic'",
+    )
+    .one()
+    .on(&tx)
+    .await
+    .unwrap();
+    assert_eq!(topic_reloaded.id, topic.id);
+    let saved = topic_reloaded
+        .change()
+        .set(Topic::title, "A New Topic")
+        .update_saved()
+        .on(&tx)
+        .await;
+    check("L786", &saved.is_ok());
+    let saved = saved.unwrap();
+    check("L787", &saved.persisted());
+    let reloaded = Topic::find(saved.into_record().id).on(&tx).await.unwrap();
+    check("L788", &reloaded.title);
+}

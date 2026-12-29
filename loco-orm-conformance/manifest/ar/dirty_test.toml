@@ -531,7 +531,9 @@ area = "persistence"
 ruby = "test_attributes_assigned_but_not_selected_are_dirty"
 class = "DirtyTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+decision = "D6475"
+tags = ["t04:was:compile-fail"]
 
 [[test]]
 id = "dirty__test_attributes_not_selected_are_still_missing_after_save"

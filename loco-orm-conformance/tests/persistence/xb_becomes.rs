@@ -54,3 +54,31 @@ async fn persistence__test_becomes_initializes_missing_attributes() {
     let client = company.becomes::<BecomesLargeClient>();
     check("L545", &client.get(BecomesLargeClient::extra_size));
 }
+
+/// `Company` as `becomes` shows it to the test: `company.extra_size` reads the attribute the `LargeClient` left in it,
+/// so the struct names it. It has no `initial`: a value there came from the client.
+#[model(table_name = "companies")]
+pub struct BecomesSizedCompany {
+    pub id: Id<BecomesSizedCompany>,
+    pub name: Option<String>,
+    #[transient]
+    pub extra_size: Option<i64>,
+}
+
+#[tokio::test]
+async fn persistence__test_becomes_keeps_extra_attributes() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `LargeClient.new(name: "ShrinkingCompany")`
+    let client = BecomesLargeClient::new()
+        .set(BecomesLargeClient::name, "ShrinkingCompany")
+        .new_record(&tx)
+        .await
+        .unwrap();
+    let company = client.becomes::<BecomesSizedCompany>();
+    check(
+        "L553",
+        &company.get(BecomesSizedCompany::extra_size).flatten(),
+    );
+    check("L554", &client.get(BecomesLargeClient::extra_size));
+}

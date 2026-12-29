@@ -550,3 +550,20 @@ async fn finder__test_custom_select_takes_precedence_over_original_value() {
     let title = joined.pick(upper(j1::Post::title)).on(&tx).await;
     check("L1890", &title.unwrap());
 }
+
+#[tokio::test]
+async fn finder__test_find_with_multiple_sets_of_composite_primary_key_given_as_strings() {
+    let cx = Cx::new(CPK_BOOKS).await;
+    let tx = cx.tx().await;
+    // `book.id.map(&:to_s)`: each part of a key arrives as text and is read as its column's type. Rails reads
+    // the books one by one and `find_many` in one statement, so only the value is compared.
+    let string_ids =
+        [FIRST_BOOK, SECOND_BOOK].map(|(author, id)| [author.to_string(), id.to_string()]);
+    let ids = string_ids.map(|[author, id]| {
+        let key: (i32, i32) = (author.parse().unwrap(), id.parse().unwrap());
+        key
+    });
+    let found = CpkBook::find_many(ids).on(&tx).await;
+    let keys = found.map(|rows| rows.iter().map(|b| (b.author_id, b.id)).collect::<Vec<_>>());
+    check("L2107", &keys);
+}

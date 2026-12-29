@@ -14,3 +14,4 @@
 | D6270 | repair_ports | records in place of keys, and conditions with no counterpart | [D6270](../decisions/D6270.md) |
 | D6470 | repair_ports | 11 `compile-fail` rows are ports: an untyped value, or a second model, reaches them | [D6470](../decisions/D6470.md) |
 | D6480 | repair_ports | tests that did not compile in one spelling and do in another | [D6480](../decisions/D6480.md) |
+| D6475 | repair_ports | a value the types refuse, given the way loco-orm takes it; one known gap | [D6475](../decisions/D6475.md) |

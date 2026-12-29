@@ -1032,3 +1032,32 @@ async fn migration__command_recorder__test_invert_drop_virtual_table_without_val
     let r = mig::check_reversible(|s| s.drop_virtual_table("searchables"));
     check_err("L642", &r);
 }
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_index_with_no_column() {
+    let _cx = Cx::new(&[]).await;
+    // `inverse_of :remove_index, [:table, name: "new_index"]`: the index is known by its name alone.
+    let r = mig::check_reversible(|s| {
+        s.remove_index_named("table", "new_index");
+    });
+    check_err("L377", &r);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_remove_foreign_key_is_irreversible_without_to_table(
+) {
+    let _cx = Cx::new(&[]).await;
+    let by_column = mig::check_reversible(|s| {
+        s.remove_foreign_key_on("dogs", "owner_id");
+    });
+    check_err("L501", &by_column);
+    let by_name = mig::check_reversible(|s| {
+        s.remove_foreign_key_named("dogs", "fk");
+    });
+    check_err("L505", &by_name);
+    unchecked(
+        "L509",
+        &["assert_raises"],
+        "`remove_foreign_key :dogs` says neither which key nor to which table: no call takes the table alone",
+    );
+}

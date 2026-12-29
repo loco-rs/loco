@@ -1,7 +1,0 @@
-error[E0070]: invalid left-hand side of assignment
- --> tests/ui/adapters_connection_adapters__connection_handler__test_a_class_using_custom_pool_and_switching_back_to_primary.rs:7:31
-  |
-7 |     <Post as Model>::DATABASE = loco_orm::Base("klass2");
-  |     ------------------------- ^
-  |     |
-  |     cannot assign to this expression

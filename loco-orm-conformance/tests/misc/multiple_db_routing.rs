@@ -89,6 +89,19 @@ async fn multiple_db__test_proper_connection() {
 }
 
 #[tokio::test]
+async fn multiple_db__test_swapping_the_connection() {
+    let cx = Cx::with_second(&[]).await;
+    // `Course.connection_specification_name = "ActiveRecord::Base"`: a model's database name is a constant, and
+    // which pool the name stands for is the registry's to say, so the swap is made there.
+    let swapped = registry(&cx).connect(Base("arunit2"), ShardKey::DEFAULT, cx.db().clone());
+    check_held(
+        "L31",
+        &["assert_equal"],
+        pool::<MdEntrant>(&swapped) == pool::<MdCourse>(&swapped),
+    );
+}
+
+#[tokio::test]
 async fn multiple_db__test_connection() {
     let cx = Cx::with_second(&[]).await;
     let registry = registry(&cx);
