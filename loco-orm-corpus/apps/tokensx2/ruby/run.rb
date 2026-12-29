@@ -140,10 +140,12 @@ STEPS["X07"] = lambda do
   init_blank = User.new(email: "x07e@x")
   init_blank.init_token = ""
   init_blank.save!
+  in_new = User.new(email: "x07g@x", init_token: "")
+  raise "claim: a blank token given to new is replaced" unless in_new.init_token.size == 24
   init_kept = User.new(email: "x07f@x", init_token: "mine")
   { blank: [blank.token.size, !!(blank.token =~ BASE58)], nil: na("token is a String column in Rust: there is no nil to pass"), kept: kept.token == "k" * 24,
     new_has_init: [fresh.init_token.size, !!(fresh.init_token =~ BASE58)], new_has_token: fresh.token.nil?,
-    init_blank: init_blank.init_token.size, init_kept: init_kept.init_token,
+    init_blank: init_blank.init_token.size, init_blank_in_new: na("new takes no values in Rust: set comes after it"), init_kept: init_kept.init_token,
     saved_init_same: (fresh.save! && User.find(fresh.id).init_token == fresh.init_token) }
 end
 

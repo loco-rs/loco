@@ -14,6 +14,6 @@
 | X08 | `regenerate_token` writes the row and moves `updated_at` |
 | X09 | the bang finders' errors: expired, tampered, other purpose, data changed, deleted row Cov: S.rows.empty |
 
-Unrepresentable (both sides `{"n_a": ..}`, Rails checking its claim first): a signed id or token of a new record (a create shape has none), `token: nil` (a `String` column), dirty state around `regenerate`.
+Unrepresentable (both sides `{"n_a": ..}`, Rails checking its claim first): a signed id or token of a new record (a create shape has none), `token: nil` (a `String` column), dirty state around `regenerate`, a blank `init_token` given to `new` itself (Rails replaces it: X07 claims it; Rust's `new` takes no values, and `set` is an assignment after it, D6461).
 Built (X07): a blank string (empty or whitespace) given for a `secure_token` column without `initialize` is replaced by a token on create (Rails `new_record? && !query_attribute(attribute)`, `secure_token.rb`).
 Result: 9 steps, 0 differences on SQLite and PostgreSQL.

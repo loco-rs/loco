@@ -1,2 +1,4 @@
 | D6217 | tooling | the ORM scripts use Rust 1.100 | [D6217](../decisions/D6217.md) |
 | D6460 | tooling | SCOPE.md gives the figures with what they leave out | [D6460](../decisions/D6460.md) |
+| D6461 | persistence | a blank token `set` on a new record stays when `new` made the token | [D6461](../decisions/D6461.md) |
+| D6462 | querying | `asyncx2` B03 asks `pending?` after the read | [D6462](../decisions/D6462.md) |

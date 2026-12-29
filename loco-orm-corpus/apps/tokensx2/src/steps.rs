@@ -214,6 +214,7 @@ async fn x07(_db: &Db) -> Value {
         "new_has_init": fresh_init.as_ref().map(|t| json!([t.len(), base58(t)])),
         "new_has_token": User::new().attribute(User::token).is_none(),
         "init_blank": init_blank.init_token.len(),
+        "init_blank_in_new": na("new takes no values in Rust: set comes after it"),
         "init_kept": init_kept.attribute(User::init_token),
         "saved_init_same": Some(&saved.init_token) == fresh_init.as_ref(),
     })

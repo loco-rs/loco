@@ -1041,7 +1041,7 @@ is sealed.
 
 **`has_secure_token` is `#[column(secure_token)]`.** A `String` column gets a random base58 token on
 create unless the caller set one; `secure_token(length = 36)` sets the length (under 24 does not
-compile), `secure_token(initialize)` puts it in `Model::new()` already, and a save then makes no other, even for a blank one. `record.regenerate(Widget::token).on(db)`
+compile), `secure_token(initialize)` puts it in `Model::new()` already, and a save then makes no other, even when a blank one was `set` since (as after `user.token = ""` in Rails; Rails' `new(token: "")` makes one). `record.regenerate(Widget::token).on(db)`
 replaces it.
 
 ```rust
