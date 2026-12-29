@@ -689,6 +689,9 @@ auth:
   strategies: [jwt, api_key]
 ```
 
+List each way the app uses. An app that takes tokens and also signs people in
+with the session cookie needs `[session, jwt]`.
+
 Requests, jobs and tasks have a database in scope. Elsewhere, or to use a second
 database, name it before the `.await`: `Post::query().all().on(&db).await?`. See
 [How a query finds its database](/docs/explanation/finding-the-database).
