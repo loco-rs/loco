@@ -176,6 +176,7 @@ server:
 
 - The `config/production.yaml` of a 1.x app does not have this block. Add it.
 - Drop `; includeSubDomains` while a subdomain is still served over http. A browser remembers the header, so to take it back, send `max-age=0` for a while instead of removing the block.
+- A request that the proxy marks `X-Forwarded-Proto: http` gets no HSTS, as in Rails.
 - Cookies are `Secure` in production without any setting.
 
 **There is no Content-Security-Policy until you write one**, as in Rails: it would break every page that loads a script, style or font you did not list. To turn it on, start with `report_only`, look at the browser's console, then remove that line:
@@ -240,7 +241,7 @@ While a new version is rolled out, the old one still runs against the migrated d
 - **Remove a column.** First deploy code that does not use it: take the field out of the struct, and add `#[model(ignored_columns = ["subtitle"])]`. A column that is `NOT NULL` without a default also needs a migration that allows `NULL`, or inserts fail. Then remove the column in the next deploy, together with `ignored_columns`.
 - **Rename a column or a table.** Add the new one, write to both, copy the old rows, read from the new one, and remove the old one in a later deploy.
 - **Add an index to a large table** on PostgreSQL with `.concurrently()`, in a migration of its own: `s.add_index("posts", ["author_id"]).concurrently();`. Writes go on while it is built.
-- **Change a column's type.** The old version fails on every read and write of the table, unless both types are integers and the values fit. Do as for a rename: add a column of the new type, write to both, copy, read from the new one, and remove the old one in a later deploy.
+- **Change a column's type.** The old version fails on every read and write of the table when its field cannot hold the new type. Do as for a rename: add a column of the new type, write to both, copy, read from the new one, and remove the old one in a later deploy. For `integer` to `bigint` two deploys are enough, because an `i64` field also reads and writes an `integer` column, while an `i32` field cannot read a `bigint` one on PostgreSQL: first deploy the field as `i64`, then run the migration in the next deploy. It rewrites the table, and nothing reads or writes it until that is done.
 - **Add a value to an enum.** The old version cannot read a row that has the new value. First deploy the code that knows the value and does not write it yet. Write it from the next deploy on. A migration with `add_enum_value` cannot be rolled back.
 - **Add a `NOT NULL` column without a default.** On a table with rows the migration is refused. On an empty table it runs, and the old version's inserts fail. Give the column a default, or add it as `NULL`able, and make it `NOT NULL` in a later deploy with `change_column_null`.
 

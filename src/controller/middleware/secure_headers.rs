@@ -11,7 +11,10 @@ use std::{
 
 use axum::{
     body::Body,
-    http::{header::Entry, HeaderName, HeaderValue, Request},
+    http::{
+        header::{Entry, STRICT_TRANSPORT_SECURITY},
+        HeaderName, HeaderValue, Request,
+    },
     response::Response,
     Router as AXRouter,
 };
@@ -23,7 +26,7 @@ use tower::{Layer, Service};
 use crate::{
     app::AppContext,
     controller::middleware::{
-        steps::{self, Enter, Step},
+        steps::{self, Enter, Next, Step},
         MiddlewareLayer,
     },
     Error, Result,
@@ -230,12 +233,16 @@ impl SecureHeaders {
         })
     }
 
-    /// Adds each header `response` does not have.
-    fn add_to(&self, response: &mut Response) {
+    /// Adds each header `response` does not have. Over plain http that is all
+    /// but HSTS, which a browser takes from https only, as in Rails.
+    fn add_to(&self, response: &mut Response, plain_http: bool) {
         let headers = response.headers_mut();
         // A map that grows moves every header it has.
         headers.reserve(self.headers.len() + ADDED_AFTER);
         for (k, v) in &*self.headers {
+            if plain_http && *k == STRICT_TRANSPORT_SECURITY {
+                continue;
+            }
             if let Entry::Vacant(place) = headers.entry(k) {
                 place.insert(v.clone());
             }
@@ -243,13 +250,36 @@ impl SecureHeaders {
     }
 }
 
+/// Whether the proxy says that the client asked over plain http. Only this
+/// client's own answer depends on it, so there is nothing to forge.
+fn came_over_http(request: &Request<Body>) -> bool {
+    request
+        .headers()
+        .get("x-forwarded-proto")
+        .and_then(|proto| proto.to_str().ok())
+        .and_then(|proto| proto.split(',').next())
+        .is_some_and(|proto| proto.trim().eq_ignore_ascii_case("http"))
+}
+
 impl Step for SecureHeaders {
-    fn enter(&self, _: &mut Request<Body>) -> Enter {
-        Enter::Leave(None)
+    fn enter(&self, request: &mut Request<Body>) -> Enter {
+        if came_over_http(request) {
+            Enter::Around
+        } else {
+            Enter::Leave(None)
+        }
     }
 
     fn leave(&self, _: Option<HeaderValue>, response: &mut Response) {
-        self.add_to(response);
+        self.add_to(response, false);
+    }
+
+    fn call<'a>(&'a self, request: Request<Body>, next: Next<'a>) -> BoxFuture<'a, Response> {
+        Box::pin(async move {
+            let mut response = next.run(request).await;
+            self.add_to(&mut response, true);
+            response
+        })
     }
 }
 
@@ -288,10 +318,11 @@ where
 
     fn call(&mut self, request: Request<Body>) -> Self::Future {
         let layer = self.layer.clone();
+        let plain_http = came_over_http(&request);
         let future = self.inner.call(request);
         Box::pin(async move {
             let mut response: Response = future.await?;
-            layer.add_to(&mut response);
+            layer.add_to(&mut response, plain_http);
             Ok(response)
         })
     }
@@ -321,6 +352,44 @@ mod tests {
             .collect()
     }
     #[tokio::test]
+    async fn hsts_is_not_sent_to_a_client_on_plain_http() {
+        let config = SecureHeader {
+            enable: true,
+            preset: "github".to_string(),
+            overrides: None,
+        };
+        let layer = SecureHeaders::new(&config).unwrap();
+        for app in [
+            Router::new()
+                .route("/", get(|| async {}))
+                .layer(layer.clone()),
+            Router::new()
+                .route("/", get(|| async {}))
+                .layer(steps::Steps::new(vec![Box::new(layer)])),
+        ] {
+            for (proto, sent) in [
+                (None, true),
+                (Some("https"), true),
+                (Some("http"), false),
+                (Some("HTTP, https"), false),
+            ] {
+                let mut request = Request::builder().uri("/");
+                if let Some(proto) = proto {
+                    request = request.header("x-forwarded-proto", proto);
+                }
+                let response = app
+                    .clone()
+                    .oneshot(request.body(Body::empty()).unwrap())
+                    .await
+                    .unwrap();
+                let headers = response.headers();
+                assert_eq!(headers.contains_key(STRICT_TRANSPORT_SECURITY), sent, "{proto:?}");
+                assert!(headers.contains_key("x-frame-options"), "{proto:?}");
+            }
+        }
+    }
+
+    #[tokio::test]
     async fn can_set_headers() {
         let config = SecureHeader {
             enable: true,
@@ -344,7 +413,7 @@ mod tests {
     fn the_header_map_grows_once() {
         let layer = SecureHeaders::new(&SecureHeader::default()).unwrap();
         let mut response = axum::response::IntoResponse::into_response("text");
-        layer.add_to(&mut response);
+        layer.add_to(&mut response, false);
         let headers = response.headers();
         assert!(headers.capacity() >= headers.len() + ADDED_AFTER);
     }
