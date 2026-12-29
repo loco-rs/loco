@@ -1,6 +1,6 @@
 //! `arel/update_manager_test.rb`: `UpdateManager` statements, ported as
-//! `Query::change()…update_all`. Setting the key is a compile-fail case
-//! (`tests/ui/arel__update_manager__test_set_takes_a_list_of_lists.rs`).
+//! `Query::change()…update_all`. A typed update does not set the key; the raw statement
+//! (`loco_orm::raw::update`) does.
 
 use loco_orm_conformance::arel::User;
 use loco_orm_conformance::oracle::check_held;
@@ -194,5 +194,36 @@ async fn arel__update_manager__test_group_adds_columns_to_the_ast_when_group_val
         "L72",
         &["assert_equal"],
         having == "COUNT(posts.id) >=  I64(2)",
+    );
+}
+
+#[tokio::test]
+async fn arel__update_manager__test_set_takes_a_list_of_lists() {
+    let cx = Cx::arel().await;
+    // `um.set [[table[:id], 1], [table[:name], "hello"]]`: a typed update refuses the key, the raw statement
+    // takes one assignment after another.
+    let q = loco_orm::raw::update("users")
+        .set_sql("\"id\" = 1")
+        .set_sql("\"name\" = 'hello'");
+    check_sql("L98", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__update_manager__test_table_generates_an_update_statement_with_joins() {
+    let cx = Cx::arel().await;
+    // `um.table(users JOIN posts)`, a join with no condition. Arel writes no `SET` here and its text differs by
+    // database, so what is compared is the updated table and the join. `posts` is not in Arel's schema, so only
+    // the statement is read.
+    let update = User::query()
+        .joins_sql("INNER JOIN \"posts\"")
+        .all_rows()
+        .change()
+        .set(User::name, Some("x".to_string()));
+    let (_, sql) = capture(update.update_all().on(cx.db())).await;
+    let text = sql.only();
+    check_held(
+        "L132",
+        &["assert_equal"],
+        text.starts_with("UPDATE \"users\"") && text.contains(" INNER JOIN \"posts\""),
     );
 }

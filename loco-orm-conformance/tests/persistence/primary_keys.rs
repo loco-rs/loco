@@ -308,3 +308,47 @@ async fn primary_keys__test_schema_dump_primary_key_with_serial_integer() {
         r#"s\.create_table\("widgets", \|t\| \{\n\s+t\.serial\("id"\)\.primary_key\(\)"#,
     );
 }
+
+/// A class over `bar` keyed by `id`, and the same with `k.primary_key = "foo"`: a model's key is a part of its
+/// type, so a second key is a second model.
+#[model(table_name = "bar")]
+pub struct BarById {
+    pub id: Id<BarById>,
+}
+
+#[model(table_name = "bar")]
+pub struct BarByFoo {
+    #[primary_key]
+    pub foo: i64,
+}
+
+#[tokio::test]
+async fn primary_keys__test_quoted_primary_key_after_set_primary_key() {
+    use loco_orm::raw::quoting::quote_column_name;
+    let _cx = Cx::new(&[]).await;
+    let by_id = <BarById as loco_orm::Keyed>::KEY_COLUMN;
+    check("L224", &quote_column_name(by_id));
+    let by_foo = <BarByFoo as loco_orm::Keyed>::KEY_COLUMN;
+    check("L226", &quote_column_name(by_foo));
+}
+
+/// `klass.primary_key = :id` over `cpk_books`, whose own key is `(author_id, id)`.
+#[model(table_name = "cpk_books")]
+pub struct BookById {
+    #[primary_key]
+    pub id: i32,
+    pub author_id: i32,
+}
+
+#[tokio::test]
+async fn primary_keys__test_reconfiguring_primary_key_resets_composite_primary_key() {
+    use loco_orm_conformance::models::CpkBook;
+    use loco_orm_conformance::oracle::check_held;
+    let _cx = Cx::new(&[]).await;
+    // `composite_primary_key?`: more than one key column. The key is a part of the type, so the class with another
+    // key is another model.
+    let composite = <CpkBook as loco_orm::Keyed>::KEY_COLUMNS;
+    check_held("L264", &["assert_predicate"], composite.len() > 1);
+    let single = <BookById as loco_orm::Keyed>::KEY_COLUMNS;
+    check_held("L267", &["refute_predicate"], single == ["id"]);
+}

@@ -234,3 +234,98 @@ async fn relation__field_ordered_values__test_in_order_of_with_column_from_cte()
     let formats: Vec<Option<String>> = books.into_iter().map(|b| b.book_format).collect();
     check("L180", &formats);
 }
+
+/// `Book.nullable_status` (`enum :nullable_status, [:single, :married]`).
+#[db_enum(int)]
+pub enum MaritalStatus {
+    Single = 0,
+    Married = 1,
+}
+
+#[model(table_name = "books")]
+pub struct MaritalBook {
+    pub id: Id<MaritalBook, i32>,
+    pub nullable_status: Option<MaritalStatus>,
+}
+
+/// The statuses of a list of keys given as texts: a key that names none is left out. (`from_label` gives `None`
+/// for it, and `None` in the list of `in_order_of` would ask for the NULL rows.)
+fn statuses(keys: &[&str]) -> Vec<MaritalStatus> {
+    keys.iter()
+        .filter_map(|key| MaritalStatus::from_label(key))
+        .collect()
+}
+
+/// `Book.destroy_all`, then one book per `nullable_status`; their ids, in this order.
+async fn books_with_nullable_status(
+    given: &[Option<MaritalStatus>],
+    tx: &Transaction<'_>,
+) -> Vec<Id<MaritalBook, i32>> {
+    MaritalBook::query()
+        .all_rows()
+        .delete_all()
+        .on(tx)
+        .await
+        .unwrap();
+    let mut ids = Vec::new();
+    for status in given {
+        let book = MaritalBook::new()
+            .set(MaritalBook::nullable_status, *status)
+            .create()
+            .on(tx)
+            .await
+            .unwrap();
+        ids.push(book.id);
+    }
+    ids
+}
+
+#[tokio::test]
+async fn relation__field_ordered_values__test_in_order_of_with_unknown_enum_key_does_not_match_nulls(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let created = [
+        Some(MaritalStatus::Single),
+        Some(MaritalStatus::Married),
+        None,
+    ];
+    let created = books_with_nullable_status(&created, &tx).await;
+    let found = MaritalBook::query()
+        .in_order_of(
+            MaritalBook::nullable_status,
+            statuses(&["married", "bogus", "single"]),
+        )
+        .ids()
+        .on(&tx)
+        .await
+        .unwrap();
+    check_held(
+        "L152",
+        &["assert_equal"],
+        found == [created[1], created[0]],
+    );
+}
+
+#[tokio::test]
+async fn relation__field_ordered_values__test_in_order_of_with_only_unrepresentable_values_does_not_build_empty_case(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    books_with_nullable_status(&[Some(MaritalStatus::Single), None], &tx).await;
+    // `filter: false` too gives no row for a list with nothing in it.
+    let unfiltered = MaritalBook::query()
+        .in_order_of_unfiltered(MaritalBook::nullable_status, statuses(&["bogus"]))
+        .ids()
+        .on(&tx)
+        .await
+        .unwrap();
+    check_held("L160", &["assert_empty"], unfiltered.is_empty());
+    let filtered = MaritalBook::query()
+        .in_order_of(MaritalBook::nullable_status, statuses(&["bogus"]))
+        .ids()
+        .on(&tx)
+        .await
+        .unwrap();
+    check_held("L161", &["assert_empty"], filtered.is_empty());
+}

@@ -1,7 +1,0 @@
-error[E0070]: invalid left-hand side of assignment
- --> tests/ui/persistence_primary_keys__test_quoted_primary_key_after_set_primary_key.rs:7:38
-  |
-7 |     <FunnyJoke as Keyed>::KEY_COLUMN = "foo";
-  |     -------------------------------- ^
-  |     |
-  |     cannot assign to this expression

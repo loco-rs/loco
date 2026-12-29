@@ -1727,3 +1727,20 @@ async fn check_same_readings(cx: &Cx, key: &str, range: Cond<Reading>, rails: Co
     }
     check_held(key, &["assert_equal"], ids[0] == ids[1]);
 }
+
+#[tokio::test]
+async fn arel__attributes__attribute__test_type_casting_does_not_type_cast_by_default() {
+    let cx = Cx::arel().await;
+    // `Table.new(:foo)["id"].eq("1")`: a typed column refuses a text. A raw condition knows no column type, so the
+    // value is written as what it is: a text stays a text, a number a number.
+    let condition = || loco_orm::raw::condition("\"foo\".\"id\" = ?");
+    let text = condition().bind("1".to_owned());
+    let text = text.bound(cx.db().dialect()).unwrap();
+    let number = condition().bind(1_i64).bound(cx.db().dialect()).unwrap();
+    check_held(
+        "L1128",
+        &["assert"],
+        text.ends_with("= '1'") && number.ends_with("= 1"),
+    );
+    check("L1129", &text);
+}

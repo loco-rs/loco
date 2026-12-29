@@ -86,8 +86,9 @@ area = "arel"
 ruby = "test_set takes a list of lists"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "compile-fail"
-tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
+status = "port"
+decision = "D6480"
+tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port", "t04:was:compile-fail"]
 
 [[test]]
 id = "arel__update_manager__test_set_chains"
@@ -129,9 +130,9 @@ area = "arel"
 ruby = "test_table generates an update statement with joins"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "compile-fail"
-decision = "D4356"
-tags = ["t1e:was:port", "d3537:was:na(R12)"]
+status = "port"
+decision = "D6480"
+tags = ["t1e:was:port", "d3537:was:na(R12)", "t04:was:compile-fail"]
 
 [[test]]
 id = "arel__update_manager__test_where_generates_a_where_clause"
