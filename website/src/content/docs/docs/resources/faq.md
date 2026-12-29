@@ -50,9 +50,9 @@ Loco is compatible with Axum middlewares. Attach a `tower::Layer` to a route or 
 
 <details>
 <summary>Injecting Custom State or Layers in Loco?</summary>
-Yes, you can achieve this by implementing `Hooks::after_routes`. This hook receives the Axum router that Loco has already built, so you can add routes and layers to it.
+Routes go in `src/routes.rs`, and a layer on one of them or on a scope is `layer(..)` there. A service for your handlers goes in the `SharedStore`; read it with the `Service` extractor.
 
-If you need your routes or (404) fallback handler to be affected by loco's middleware, you can add them in `Hooks::before_routes` which is called before the middleware is installed.
+`Hooks::before_routes` and `Hooks::after_routes` are for an Axum `Router` you already have. The routes of the first run inside Loco's middleware, those added in the second outside it, and `cargo loco routes` lists neither.
 </details>
 
 <br/>
