@@ -67,6 +67,14 @@ pub fn check_cratesio_version(crate_name: &str, current_version: &str) -> Result
         .output()
         .map_err(|e| Error::Message(format!("Failed to run cargo search: {e}")))?;
 
+    if !output.status.success() {
+        let reason = String::from_utf8_lossy(&output.stderr);
+        return Err(Error::Message(format!(
+            "`cargo search` failed: {}",
+            reason.trim()
+        )));
+    }
+
     let output_str = String::from_utf8(output.stdout)
         .map_err(|e| Error::Message(format!("Invalid output from cargo search: {e}")))?;
 
@@ -1075,29 +1083,56 @@ pub async fn check_queue(config: &Config) -> Check {
 /// This function will return an error if it fails
 pub fn check_published_loco_version() -> Result<Check> {
     let compiled_version = env!("CARGO_PKG_VERSION");
-    match check_cratesio_version("loco-rs", compiled_version) {
-        Ok(Some(v)) => Ok(Check {
+    Ok(published_version_check(
+        compiled_version,
+        check_cratesio_version("loco-rs", compiled_version),
+    ))
+}
+
+/// The version check from what crates.io answered. No answer says nothing about the app, so it is a
+/// warning and does not fail `doctor`.
+fn published_version_check(compiled_version: &str, latest: Result<Option<String>>) -> Check {
+    match latest {
+        Ok(Some(v)) => Check {
             status: CheckStatus::NotOk,
             message: format!("Loco version: `{compiled_version}`, latest version: `{v}`"),
             description: Some("It is recommended to upgrade your main Loco version.".to_string()),
-        }),
-        Ok(None) => Ok(Check {
+        },
+        Ok(None) => Check {
             status: CheckStatus::Ok,
             message: "Loco version: latest".to_string(),
             description: None,
-        }),
-        Err(e) => Ok(Check {
-            status: CheckStatus::NotOk,
-            message: format!("Checking Loco version failed: {e}"),
+        },
+        Err(e) => Check {
+            status: CheckStatus::NotConfigure,
+            message: format!("Loco version: could not ask crates.io for the latest: {e}"),
             description: None,
-        }),
+        },
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{check_production_safety, CheckStatus};
+    use super::{check_production_safety, published_version_check, CheckStatus};
     use crate::config::Config;
+
+    #[test]
+    fn no_answer_from_crates_io_is_a_warning() {
+        let check = |latest| published_version_check("2.0.0", latest);
+
+        let unanswered = check(Err(crate::Error::Message("no network".to_string())));
+        assert_eq!(unanswered.status, CheckStatus::NotConfigure);
+        assert!(
+            unanswered.message.contains("no network"),
+            "{}",
+            unanswered.message
+        );
+        assert_eq!(
+            check(Ok(Some("2.1.0".to_string()))).status,
+            CheckStatus::NotOk
+        );
+        assert_eq!(check(Ok(None)).status, CheckStatus::Ok);
+    }
 
     #[cfg(feature = "sqlite")]
     #[tokio::test]
