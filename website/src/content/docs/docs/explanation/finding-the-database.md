@@ -98,7 +98,7 @@ A guard from `ctx.db.begin()` is not a scope. While one is open, a statement tha
 a transaction opened with `begin()` is open here, and this statement does not name it: it would run on another connection, outside the transaction. Add `.on(&tx)`, or use `db.transaction(..)`, whose block runs its statements in the transaction. To run it outside on purpose, name the database: `.on(&db)`
 ```
 
-In Rails such a statement joins the transaction, because the thread owns the connection. Here several futures can share a scope (`tokio::join!`), and joining could put one future's write in another's transaction, so Loco asks which one you mean. The check ends with the guard, and other requests, jobs and `loco_rs::spawn`ed tasks are not affected.
+In Rails such a statement joins the transaction, because the thread owns the connection. Here several futures can share a scope (`tokio::join!`), and joining could put one future's write in another's transaction, so Loco asks which one you mean. The check ends with the guard, and other requests, jobs and `loco_rs::spawn`ed tasks are not affected. It works within one scope: open the guard outside every scope, or in another one, and on PostgreSQL a statement in `app.scope(..)` runs beside it and is committed by itself.
 
 ## 4. Tasks you spawn yourself
 
