@@ -297,6 +297,56 @@ async fn functions_with_effects_are_refused() {
     }
 }
 
+/// A view runs the functions its text calls, so reading it is calling them.
+#[tokio::test]
+async fn a_view_that_calls_a_function_with_effects_is_refused() {
+    let Some(db) = self::postgres("views").await else {
+        return;
+    };
+    seed(&db).await;
+    for view in [
+        "tells AS SELECT pg_notify('a', 'b')::text AS told",
+        "\"Tells Too\" AS SELECT * FROM tells",
+        "plain AS SELECT id, lower(name) AS low, now() AS at FROM guarded",
+        "plain_too AS SELECT p.low FROM plain p JOIN guarded g ON g.id = p.id",
+    ] {
+        run(&db, &format!("CREATE VIEW {view}")).await.unwrap();
+    }
+    for protection in BOTH {
+        for sql in [
+            "SELECT * FROM tells",
+            "SELECT * FROM guard_views.TELLS",
+            "TABLE tells",
+            "SELECT * FROM \"Tells Too\"",
+            "SELECT 1 WHERE EXISTS (SELECT 1 FROM tells)",
+        ] {
+            let pinned = db.pinned_protected(protection).await.unwrap();
+            // Twice: a refused view is not taken for a known one.
+            for _ in 0..2 {
+                let error = run(&pinned, sql).await.expect_err(sql);
+                assert!(matches!(error, Error::Refused(_)), "{sql}: {error:?}");
+            }
+            pinned.unpin().await.unwrap();
+        }
+        let pinned = db.pinned_protected(protection).await.unwrap();
+        for sql in ["SELECT * FROM plain", "SELECT * FROM plain_too"] {
+            run(&pinned, sql).await.unwrap();
+            run(&pinned, sql).await.unwrap();
+        }
+        pinned.unpin().await.unwrap();
+    }
+    let sandbox = db.pinned_protected(Protection::Sandbox).await.unwrap();
+    run(&sandbox, "SELECT * FROM plain").await.unwrap();
+    run(
+        &sandbox,
+        "CREATE OR REPLACE VIEW plain AS SELECT id, name AS low, now() AS at FROM guarded \
+         WHERE pg_notify('a', 'b') IS NULL",
+    )
+    .await
+    .expect_err("the function is named in the statement");
+    sandbox.unpin().await.unwrap();
+}
+
 /// What the server tells about itself changes nothing, volatile or not.
 #[tokio::test]
 async fn functions_that_read_are_allowed() {

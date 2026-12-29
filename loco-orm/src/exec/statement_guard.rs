@@ -300,6 +300,13 @@ const PG_FUNCTIONS: &str = "SELECT p.proname::pg_catalog.text, \
     LEFT JOIN pg_catalog.pg_type t ON t.oid = p.proargtypes[0] \
     WHERE p.proname::pg_catalog.text = ANY ($1) GROUP BY p.proname";
 
+/// The text of the views among some names. PostgreSQL keeps it with every name written out.
+const PG_VIEWS: &str = "SELECT c.relname::pg_catalog.text, \
+    pg_catalog.pg_get_viewdef(c.oid) FROM pg_catalog.pg_class c \
+    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace \
+    WHERE c.relkind = 'v' AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+    AND c.relname::pg_catalog.text = ANY ($1)";
+
 /// The state of the pinned transaction: whose it is, when it began, and whether it can write.
 const PG_STATE: &str = "SELECT pg_catalog.concat_ws(' ', pg_catalog.pg_backend_pid(), \
     pg_catalog.transaction_timestamp(), \
@@ -741,6 +748,8 @@ fn check_explained(
 struct Names {
     called: BTreeSet<String>,
     dotted: BTreeSet<String>,
+    /// Every other name on PostgreSQL: one may be a view, whose text calls functions too.
+    others: BTreeSet<String>,
 }
 
 fn names(tokens: &[Token], dialect: Dialect) -> std::result::Result<Names, String> {
@@ -772,8 +781,11 @@ fn names(tokens: &[Token], dialect: Dialect) -> std::result::Result<Names, Strin
         }
         if called {
             found.called.insert(name);
-        } else if dialect == Dialect::Postgres && at > 0 && symbol(tokens, at - 1, '.') {
-            found.dotted.insert(name);
+        } else if dialect == Dialect::Postgres {
+            if at > 0 && symbol(tokens, at - 1, '.') {
+                found.dotted.insert(name.clone());
+            }
+            found.others.insert(name);
         }
     }
     // `CREATE TABLE .. AS EXECUTE` runs a statement prepared earlier on the connection.
@@ -802,6 +814,8 @@ pub struct StatementGuard {
     effectful: HashSet<String>,
     /// Names already found harmless on PostgreSQL.
     known: StdMutex<HashSet<String>>,
+    /// Names on PostgreSQL that are no view, or one that calls only harmless functions.
+    known_relations: StdMutex<HashSet<String>>,
     refusals: StdMutex<Vec<String>>,
     /// Other databases of the same session, protected on their own.
     beside: StdMutex<Vec<super::Db>>,
@@ -864,6 +878,7 @@ impl StatementGuard {
             unverified: AtomicBool::new(false),
             effectful,
             known: StdMutex::new(HashSet::new()),
+            known_relations: StdMutex::new(HashSet::new()),
             refusals: StdMutex::new(Vec::new()),
             beside: StdMutex::new(Vec::new()),
             broken: StdMutex::new(None),
@@ -930,6 +945,9 @@ impl StatementGuard {
                 names(&tokens, self.dialect)
             })
             .map_err(|reason| self.refuse(reason))?;
+        if self.dialect == Dialect::Postgres {
+            self.check_views(tx, &names).await?;
+        }
         self.check_functions(tx, names).await?;
         self.unverified.store(true, Ordering::Release);
         Ok(())
@@ -1002,6 +1020,42 @@ impl StatementGuard {
             Ok(Some(Ok(Some(1)))) => None,
             _ => Some("the session is no longer read-only".to_owned()),
         }
+    }
+
+    /// Checks the functions that the views among `names` call, and those of the views they read.
+    async fn check_views(&self, tx: &mut driver::Tx, names: &Names) -> Result<()> {
+        // `INSERT INTO v (..)` and `WITH v (..)` put a bracket after the name of a relation.
+        let mut look: BTreeSet<String> = names.others.union(&names.called).cloned().collect();
+        let mut checked = Vec::new();
+        loop {
+            {
+                let known = lock(&self.known_relations);
+                look.retain(|name| !known.contains(name) && !checked.contains(name));
+            }
+            if look.is_empty() {
+                break;
+            }
+            let mut asked = plain(PG_VIEWS.to_owned());
+            asked.binds = vec![Bind::Array(
+                Element::Text,
+                look.iter().cloned().map(Bind::Text).collect(),
+            )];
+            checked.extend(std::mem::take(&mut look));
+            for row in tx.fetch(asked).await? {
+                let view = row.get_string(0)?.unwrap_or_default();
+                let text = row.get_string(1)?.unwrap_or_default();
+                let inside = tokens(&text, self.dialect, self.plain_strings)
+                    .and_then(|tokens| self::names(&tokens, self.dialect))
+                    .map_err(|reason| self.refuse(format!("the view `{view}`: {reason}")))?;
+                look.extend(inside.others.union(&inside.called).cloned());
+                self.check_functions(tx, inside).await?;
+            }
+        }
+        // A sandbox can still create or replace a view.
+        if self.protection == Protection::ReadOnly {
+            lock(&self.known_relations).extend(checked);
+        }
+        Ok(())
     }
 
     async fn check_functions(&self, tx: &mut driver::Tx, names: Names) -> Result<()> {

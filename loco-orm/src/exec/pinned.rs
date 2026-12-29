@@ -703,10 +703,10 @@ impl Db {
     /// is sent at a time. Transaction control, `SET`, `PRAGMA` with a value, `DO`, `CALL`,
     /// `COPY`, `ATTACH` and all the rest is [`Error::Refused`], and so is a call to a function
     /// that is volatile (PostgreSQL) or not deterministic (SQLite) and not known to be
-    /// harmless. After each statement the transaction is checked; once it is no longer the one
+    /// harmless, also when a PostgreSQL view makes the call. After each statement the transaction is checked; once it is no longer the one
     /// that was opened, everything is refused ([`Db::protection_lost`]).
     ///
-    /// Not covered: what a function, operator, view, cast or trigger defined in the database does
+    /// Not covered: what a function, operator, cast or trigger defined in the database does
     /// when it is declared stable or immutable, or is not called by name. A role with few rights
     /// is the only guard against those.
     ///
