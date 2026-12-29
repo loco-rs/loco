@@ -25,5 +25,5 @@ if [ "${free_kb:-0}" -lt 20971520 ]; then
   rm -rf "$T"/debug/incremental 2>/dev/null || true
 fi
 # ORM_CARGO_NOLOCK=1 (verify.sh, D155) skips the lock for runs whose build is already done.
-[ "${ORM_CARGO_NOLOCK:-0}" = 1 ] && exec cargo +1.98 "$@"
-exec flock "$L/target/.orm.lock" cargo +1.98 "$@"
+[ "${ORM_CARGO_NOLOCK:-0}" = 1 ] && exec cargo +1.100 "$@"
+exec flock "$L/target/.orm.lock" cargo +1.100 "$@"

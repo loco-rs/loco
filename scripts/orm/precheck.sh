@@ -68,7 +68,7 @@ sys.exit(bad)
 PY
 }
 fmt_changed() {  # a changed .rs file must not be rustfmt-unclean unless its base version already was
-  local ed f bad=0 rf=(rustup run 1.98 rustfmt --check --edition)
+  local ed f bad=0 rf=(rustup run 1.100 rustfmt --check --edition)
   ed="$(sed -n 's/^edition *= *"\([0-9]*\)".*/\1/p' Cargo.toml | head -1)"; ed="${ed:-2021}"
   # Each file goes through stdin, so rustfmt does not follow `mod` into other files (the tree
   # is not fmt-clean as a whole; verify.sh reports fmt without failing).
@@ -78,7 +78,7 @@ fmt_changed() {  # a changed .rs file must not be rustfmt-unclean unless its bas
     if git cat-file -e "$BASE:$f" 2>/dev/null && ! git show "$BASE:$f" | "${rf[@]}" "$ed" >/dev/null 2>&1; then
       continue  # already unformatted in the base: not this unit's churn
     fi
-    echo "not rustfmt-clean: $f   (rustup run 1.98 rustfmt --edition $ed $f)"; bad=1
+    echo "not rustfmt-clean: $f   (rustup run 1.100 rustfmt --edition $ed $f)"; bad=1
   done < <(echo "$CHANGED" | grep '\.rs$')
   return $bad
 }

@@ -14,7 +14,7 @@ debug = 0
 [target.x86_64-unknown-linux-gnu]
 rustflags = ["-C", "link-arg=-fuse-ld=lld"]
 CFG
-rustup toolchain list | grep -q '^1.98' || rustup toolchain install 1.98 --profile minimal -c clippy,rustfmt
+rustup toolchain list | grep -q '^1\.100[.-]' || rustup toolchain install 1.100 --profile minimal -c clippy,rustfmt
 parked=$(python3 -I -c "import json;print(json.load(open('$S')).get('parked'))")
 if [ "$parked" = "True" ]; then bash "$L/scripts/orm/park.sh" park; fi
 # Postgres 16 local cluster
