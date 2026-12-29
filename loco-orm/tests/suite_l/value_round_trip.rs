@@ -1139,3 +1139,47 @@ async fn postgres_bulk_insert_checks_every_row_first() {
         bulk_in_a_transaction(&db).await;
     }
 }
+
+#[model(table_name = "nul_pairs")]
+pub struct NulPair {
+    pub id: Id<Self>,
+    pub title: String,
+    pub body: String,
+    pub doc: Json<serde_json::Value>,
+}
+
+/// With the NUL character in several columns, the first the server refuses is named.
+#[tokio::test]
+async fn postgres_names_a_column_when_several_hold_nul() {
+    let Some(db) = common::pg("suite_l_nul_pairs").await else {
+        return;
+    };
+    raw::execute(
+        "CREATE TABLE nul_pairs (id bigserial PRIMARY KEY, title text NOT NULL, \
+         body text NOT NULL, doc jsonb NOT NULL)",
+    )
+    .run()
+    .on(&db)
+    .await
+    .unwrap();
+    let (nul, plain) = ("a\0b", "ab");
+    for (title, body, doc, wanted) in [
+        (nul, nul, plain, "title"),
+        (plain, nul, nul, "body"),
+        (plain, plain, nul, "doc"),
+        (nul, nul, nul, "title"),
+    ] {
+        let error = NulPair::new()
+            .set(NulPair::title, title)
+            .set(NulPair::body, body)
+            .set(NulPair::doc, Json(json!({ "text": doc })))
+            .insert()
+            .on(&db)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&error, Error::UnstorableValue { column: Some(c), .. } if c == wanted),
+            "{wanted}: {error:?}"
+        );
+    }
+}

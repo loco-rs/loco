@@ -55,9 +55,15 @@ enum Refusal {
 
 impl Refusal {
     fn of_column(self, column: &str, table: &str) -> Error {
+        // Nothing is wrong with the value: the application has no keys.
+        if let Self::Value(message) = &self
+            && message.contains(crate::encryption::NO_KEYS)
+        {
+            return Error::Configuration(format!("{table}.{column}: {message}"));
+        }
         // These messages quote the value.
         let shown = |message: String, hidden: &str| {
-            if hides_values_of(column) && !message.contains(crate::encryption::NO_KEYS) {
+            if hides_values_of(column) {
                 format!("{MASK} {hidden}")
             } else {
                 message
@@ -226,11 +232,14 @@ impl Rejected {
         let error = match self.code.as_str() {
             "22001" => Error::ValueTooLong { column, message },
             "22003" | "22008" => Error::ValueOutOfRange { column, message },
-            _ if column.is_some() => Error::UnstorableValue {
-                column,
-                message: NUL.to_owned(),
+            // Each column found holds the character itself: the first is named, as the server would.
+            _ => match column.or_else(|| columns.into_iter().next()) {
+                Some(column) => Error::UnstorableValue {
+                    column: Some(column),
+                    message: NUL.to_owned(),
+                },
+                None => error,
             },
-            _ => error,
         };
         hide_values(error, &statement.sql, &statement.binds)
     }
@@ -290,7 +299,9 @@ impl Rejected {
                 bind,
                 Bind::Date(_) | Bind::Timestamp(_) | Bind::NaiveDateTime(_)
             ),
-            _ => holds_nul(bind),
+            // In a document the character is an escape, which only the JSON type refuses.
+            "22P05" => matches!(bind, Bind::Json(_)) && holds_nul(bind),
+            _ => !matches!(bind, Bind::Json(_)) && holds_nul(bind),
         }
     }
 
@@ -603,6 +614,19 @@ impl<'a> Tokens<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Missing keys are the application's mistake, not the client's.
+    #[test]
+    fn a_value_with_no_keys_to_encrypt_it_is_a_configuration_error() {
+        let message = format!("value cannot be encrypted: {}", crate::encryption::NO_KEYS);
+        let error = Refusal::Value(message).of_column("ssn", "patients");
+        assert!(
+            matches!(&error, Error::Configuration(m) if m.starts_with("patients.ssn: ")),
+            "{error:?}"
+        );
+        let error = Refusal::Value("too precise".into()).of_column("price", "goods");
+        assert!(matches!(error, Error::UnstorableValue { .. }), "{error:?}");
+    }
 
     fn columns(sql: &str) -> (String, Vec<Option<String>>) {
         let t = Target::of(sql);
