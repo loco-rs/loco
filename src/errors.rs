@@ -300,6 +300,9 @@ impl Error {
     }
 }
 
+/// The `code` of a command refused because it would destroy the data of production.
+pub(crate) const PROTECTED: &str = "protected_environment";
+
 /// What [`Error::coded`] makes; the command line takes it apart again.
 #[derive(Debug)]
 #[cfg_attr(not(feature = "cli"), allow(dead_code))]

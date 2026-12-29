@@ -876,12 +876,17 @@ fn a_production_write_is_recorded_even_when_it_removes_the_data() {
         for command in &commands {
             let args: Vec<&str> = command.split(' ').collect();
             // Its output is thrown away.
-            app.command(&args)
+            let status = app
+                .command(&args)
                 .env("LOCO_ACTOR", "ada\naudit: actor=eve")
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .status()
                 .unwrap();
+            // What destroys the data of production is refused, `--write` or not.
+            if command.starts_with("db ") {
+                assert_eq!(status.code(), Some(3), "{command}");
+            }
         }
         let records = app.records();
         assert_eq!(records.len() - start, commands.len(), "{records:?}");
@@ -1230,6 +1235,58 @@ fn stdout_is_json_when_the_log_is() {
         let lines = messages(&std::fs::read_to_string(&log).unwrap());
         let listening = format!("\"listening on http://127.0.0.1:{port}\"");
         assert!(lines.contains(&listening), "{lines:?}");
+    }
+}
+
+/// `watch` ends what it started, prints its object and names the environment it was given.
+#[cfg(unix)]
+#[test]
+fn a_stopped_watch_ends_its_program_and_prints_one_object() {
+    use std::{
+        os::unix::fs::PermissionsExt,
+        time::{Duration, Instant},
+    };
+
+    let dir = scratch().join("watch");
+    std::fs::create_dir_all(&dir).unwrap();
+    let program = dir.join("cargo-watch");
+    let script = "#!/bin/sh\ntrap 'echo stopped >> seen; exit 1' TERM\n\
+                  echo \"$@\" > started && mv started seen\nwhile :; do sleep 0.1; done\n";
+    std::fs::write(&program, script).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut paths = vec![dir.clone()];
+    paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
+    let seen = dir.join("seen");
+    for signal in ["-INT", "-TERM"] {
+        let _ = std::fs::remove_file(&seen);
+        let watch = Command::new(binary())
+            .args(["watch", "--server-and-worker", "-e", "test", "--json"])
+            .current_dir(&dir)
+            .env("PATH", std::env::join_paths(&paths).unwrap())
+            .env("LOCO_ENV", "development")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let started = Instant::now();
+        while !seen.exists() && started.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let sent = Command::new("kill")
+            .args([signal, &watch.id().to_string()])
+            .status();
+        assert!(sent.unwrap().success());
+        let out = watch.wait_with_output().unwrap();
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(out.status.code(), Some(0), "{signal}: {stdout}");
+        let object: Value = serde_json::from_str(&stdout).unwrap();
+        assert_eq!(object["ok"], true, "{signal}");
+        assert_eq!(
+            std::fs::read_to_string(&seen).unwrap(),
+            "-s cargo loco start --environment test --server-and-worker\nstopped\n",
+            "{signal}"
+        );
     }
 }
 

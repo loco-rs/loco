@@ -83,6 +83,19 @@ impl MigrationFailed {
     pub fn is_denied(&self) -> bool {
         is_denied(&self.source)
     }
+
+    /// It waited for a lock and gave up: nothing is wrong with the migration.
+    #[must_use]
+    pub fn is_blocked(&self) -> bool {
+        use loco_orm::error::{Error, TimeoutSource};
+        matches!(
+            *self.source,
+            Error::LockTimeout
+                | Error::StatementTimeout {
+                    by: TimeoutSource::DatabaseLocked { .. }
+                }
+        )
+    }
 }
 
 /// PostgreSQL's `insufficient_privilege`.

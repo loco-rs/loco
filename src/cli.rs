@@ -1521,6 +1521,7 @@ where
     output::set_json_mode(matches!(format, OutputFormat::Json));
     if matches!(format, OutputFormat::Json) {
         output::claim_stdout();
+        colored::control::set_override(false);
     }
     if !matches!(
         cli.command,
@@ -2453,7 +2454,7 @@ async fn without_connecting(
             server_and_worker,
             scheduler,
         } => {
-            watch(worker, server_and_worker, scheduler)?;
+            watch(environment, worker, server_and_worker, scheduler).await?;
         }
         // Every other command takes the app context.
         _ => {
@@ -2463,14 +2464,22 @@ async fn without_connecting(
     Ok(Reply::said())
 }
 
-fn watch(
+/// `cargo watch -s 'cargo loco start'`, until it ends or a signal stops both.
+async fn watch(
+    environment: &Environment,
     worker: Option<Vec<String>>,
     server_and_worker: bool,
     scheduler: bool,
 ) -> Result<(), CliError> {
-    // cargo-watch  -s 'cargo loco start'
     let mut cmd_str = String::from("cargo loco start");
 
+    let environment = environment.to_string();
+    if environment != resolve_from_env() {
+        let named = shlex::try_quote(&environment)
+            .map_err(|err| CliError::usage("invalid_environment", err.to_string()))?;
+        cmd_str.push_str(" --environment ");
+        cmd_str.push_str(&named);
+    }
     if let Some(worker_tags) = worker {
         if worker_tags.is_empty() {
             cmd_str.push_str(" --worker");
@@ -2485,7 +2494,7 @@ fn watch(
         cmd_str.push_str(" --scheduler");
     }
 
-    cmd("cargo-watch", ["-s", &cmd_str]).run().map_err(|err| {
+    let failed = |err: std::io::Error| {
         if err.kind() == std::io::ErrorKind::NotFound {
             CliError::new(
                 "cargo_watch_missing",
@@ -2497,8 +2506,41 @@ fn watch(
                 "run `{cmd_str}` alone to see why the app does not start"
             ))
         }
-    })?;
+    };
+    let watcher = std::sync::Arc::new(
+        cmd("cargo-watch", ["-s", &cmd_str])
+            .start()
+            .map_err(failed)?,
+    );
+    let waited = watcher.clone();
+    let mut ended = tokio::task::spawn_blocking(move || waited.wait().map(|_| ()));
+    tokio::select! {
+        ended = &mut ended => return ended.map_err(std::io::Error::other).flatten().map_err(failed),
+        () = boot::shutdown_signal() => {}
+    }
+    stop_watching(&watcher);
+    // A second signal does not wait for the app to finish.
+    tokio::select! {
+        _ = &mut ended => {}
+        () = boot::shutdown_signal() => {
+            let _ = watcher.kill();
+        }
+    }
     Ok(())
+}
+
+/// `cargo-watch` ends the app when it is asked to stop, not when it is killed.
+#[cfg(unix)]
+fn stop_watching(watcher: &duct::Handle) {
+    use duct::unix::HandleExt;
+    let _ = watcher.send_signal(
+        tokio::signal::unix::SignalKind::terminate().as_raw_value(),
+    );
+}
+
+#[cfg(not(unix))]
+fn stop_watching(watcher: &duct::Handle) {
+    let _ = watcher.kill();
 }
 
 /// The checks of `cargo loco doctor`: printed, and a failure when one failed.
@@ -2900,6 +2942,19 @@ impl From<Error> for CliError {
                     .hint(connect_hint(Some(UnknownDatabase)))
             }
             #[cfg(loco_db)]
+            Error::Orm(err)
+                if matches!(
+                    *err,
+                    loco_orm::Error::ProtectedEnvironment { .. }
+                        | loco_orm::Error::EnvironmentMismatch { .. }
+                        | loco_orm::Error::NoEnvironmentInSchema
+                ) =>
+            {
+                Self::new(crate::errors::PROTECTED, err.to_string())
+                    .exit(output::ExitCode::NeedsConfirmation)
+                    .hint("check that `database.uri` names the database you mean")
+            }
+            #[cfg(loco_db)]
             Error::Orm(err) if matches!(*err, loco_orm::Error::PendingMigrations { .. }) => {
                 Self::new("pending_migrations", err.to_string()).hint("run `cargo loco db migrate`")
             }
@@ -2920,6 +2975,9 @@ impl From<Error> for CliError {
                 } else if failed.is_some_and(db::MigrationFailed::is_denied) {
                     Self::new("permission_denied", err.to_string())
                         .hint("grant the user in `database.uri` that right and run it again")
+                } else if failed.is_some_and(db::MigrationFailed::is_blocked) {
+                    Self::new("migration_failed", err.to_string())
+                        .hint("something else held the lock: run the command again")
                 } else {
                     Self::new("migration_failed", err.to_string())
                         .hint("correct the migration and run the command again")

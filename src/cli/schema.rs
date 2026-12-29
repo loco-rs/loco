@@ -152,7 +152,10 @@ pub const SPECS: &[Spec] = &[
         interactive: true,
         non_interactive: Some("--yes"),
         mutates: true,
-        ..spec("app update", &[("files", "array"), ("fixes", "array")])
+        ..spec(
+            "app update",
+            &[("files", "array"), ("fixes", "array"), ("left_out", "array")],
+        )
     },
     Spec {
         interactive: true,

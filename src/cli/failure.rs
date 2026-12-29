@@ -6,7 +6,11 @@ use std::path::Path;
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 
 use super::output::{CliError, ExitCode};
-use crate::{environment::Environment, errors::Coded, Error};
+use crate::{
+    environment::Environment,
+    errors::{Coded, PROTECTED},
+    Error,
+};
 
 /// The code of an error that says nothing about itself. [`complete`] replaces it.
 pub(super) const UNNAMED: &str = "error";
@@ -156,7 +160,16 @@ pub(super) fn named(err: Box<dyn std::error::Error + Send + Sync>) -> CliError {
         Err(err) => err,
     };
     match err.downcast::<Coded>() {
-        Ok(coded) => CliError::new(coded.code, coded.message).hint(coded.hint),
+        Ok(coded) => {
+            let exit = if coded.code == PROTECTED {
+                ExitCode::NeedsConfirmation
+            } else {
+                ExitCode::Error
+            };
+            CliError::new(coded.code, coded.message)
+                .exit(exit)
+                .hint(coded.hint)
+        }
         Err(err) => unnamed(err.to_string()),
     }
 }

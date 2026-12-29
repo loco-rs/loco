@@ -630,7 +630,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **build_router**`(routes: RouteSet, ctx: AppContext, app: Router<AppContext>) -> Result<Router>` — Serves `routes` alone the way boot serves an app's
 - `fn` **create_app**`(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>` — Creates an application based on the specified mode and environment: builds
 - `fn` **create_context**`(environment: &Environment, config: Config) -> Result<AppContext>` — Initializes the application context by loading configuration and
-- `fn` **drawn_routes**`() -> RouteSet` — The routes boot serves: what [`Hooks::routes`] draws, and the framework's
+- `fn` **drawn_routes**`() -> RouteSet` — The routes boot serves in development: what [`Hooks::routes`] draws, and the
 - `fn` **list_middlewares**`(ctx: &AppContext) -> Result<Vec<MiddlewareInfo>>` — The layers the app serves, outermost first, as `cargo loco middleware`
 - `fn` **run_app**`(mode: &StartMode, app_context: AppContext) -> Result<BootResult>` — Run the application with the  given mode
 - `fn` **run_db** (needs feature `postgres` or `sqlite`)`(app_context: &AppContext, cmd: RunDbCommand) -> Result<()>` — Handles database commands
@@ -1919,6 +1919,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `MigrationFailed`
 
+- `fn` **is_blocked**`(self: &Self) -> bool` — It waited for a lock and gave up: nothing is wrong with the migration
 - `fn` **is_denied**`(self: &Self) -> bool` — The database's user lacks a right; `hint` says which to grant
 
 ### `MultiDb`

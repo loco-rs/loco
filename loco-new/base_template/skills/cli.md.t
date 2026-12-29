@@ -198,7 +198,7 @@ Compare the app with what `loco new` of this version writes, file by file, and a
 - `--fix`: Apply mechanical code changes instead of comparing files
 - `--pretend`: Report what would change and change nothing
 
-With `--json`: `files` (array), `fixes` (array)
+With `--json`: `files` (array), `fixes` (array), `left_out` (array)
 
 ## `cargo loco routes`
 
@@ -611,7 +611,7 @@ Compare the app with what `loco new` of this version writes, file by file, and a
 - `--fix`: Apply mechanical code changes instead of comparing files
 - `--pretend`: Report what would change and change nothing
 
-With `--json`: `files` (array), `fixes` (array)
+With `--json`: `files` (array), `fixes` (array), `left_out` (array)
 
 ## `cargo loco routes`
 

@@ -1437,8 +1437,8 @@ Every fallible call returns `loco_orm::Result<T>`, whose error is the one enum
 
 A `Violation` carries what the database reported: `constraint`, `table`, `column`
 and `message`. Those three names are output for logs and for mapping a constraint to
-a form field; they are the database's words, present only when it supplies them, and
-nothing in the ORM accepts a column or table name as text. `error.constraint()` is
+a form field; they are the database's words, present only when it supplies them (SQLite names none of
+them: its `message` does), and nothing in the ORM accepts a column or table name as text. `error.constraint()` is
 the shortcut to the name, and `error.label()` is a short stable string for metrics.
 `error.connection_pool()` is the pool the statement ran on, or the one that had no free
 connection; compare it with `db.pool_id(role)`.

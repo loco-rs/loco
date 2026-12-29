@@ -21,7 +21,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 `use loco_rs::orm::prelude::*;` brings these into scope. They are already available — importing them again is redundant.
 
-`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Current`, `Date`, `Db`, `DbBoolEnum`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EachValidator`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `ModelName`, `ModelValidator`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `console`, `cte`, `db_enum`, `model`, `now`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`, `transaction`, `transaction_with`
+`AsText`, `AttrFilter`, `Callbacks`, `Chain`, `Codec`, `Coded`, `CompositeKey`, `Cond`, `Current`, `Date`, `Db`, `DbBoolEnum`, `DbEnum`, `DbFloatEnum`, `DbIntEnum`, `Decimal`, `Dependent`, `Draft`, `EachValidator`, `EncryptedRecord`, `EnumLabels`, `Error`, `Executor`, `Expr`, `Extension`, `Graph`, `Id`, `InTransaction`, `Inspect`, `Isolation`, `Json`, `Keyset`, `KeysetPage`, `LenientJson`, `ModelName`, `ModelValidator`, `NaiveDateTime`, `Nested`, `NestedMany`, `Op`, `OrNew`, `Page`, `Preloader`, `Primary`, `Query`, `Result`, `Row`, `Serialized`, `SerializedBlob`, `Stored`, `Time`, `Timestamp`, `Transact`, `Transaction`, `TransactionHandle`, `TransactionState`, `TxOptions`, `Uuid`, `Validator`, `Writes`, `Yaml`, `_`, `alias`, `console`, `cte`, `db_enum`, `model`, `password`, `projection`, `raw`, `scope`, `scopes`, `sti_enum`, `transaction`, `transaction_with`
 
 ## `loco_rs::orm`
 
@@ -2006,7 +2006,6 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **disable_prepared_statements**`() -> bool` — The `disable_prepared_statements` setting
 - `fn` **explainable**`(sql: &str) -> bool` — `\A\s*(/\*.*\*/)?\s*(with|select|update|delete|insert)\b`, case-insensitive
 - `fn` **format_sql_log**`(entry: &SqlLogEntry, colorize: bool) -> String` — Rails' debug line for a statement: `  Book Load (0.3ms)  SELECT ...  [["id", 1]]`, with `ASYNC` and…
-- `fn` **now**`() -> Result<Timestamp>` — The clock time of the database statements run on when none is named ([`Current`]), as `db.now()`…
 - `fn` **pretty_plan**`(header: &str, lines: &[String]) -> String` — PostgreSQL's plan as Rails' `ExplainPrettyPrinter` writes it: the header centred over a dash rule…
 - `fn` **set_disable_prepared_statements**`(on: bool)` — Rails `ActiveRecord.disable_prepared_statements = true`: every pool opened afterwards sends…
 - `fn` **set_strict_strings_by_default**`(on: bool)` — The process-wide default for [`ConnectOptions::strict_strings`] (Rails…

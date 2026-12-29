@@ -512,9 +512,11 @@ pub(crate) async fn drop_all(
 /// In production.
 pub fn refuse_in_production(environment: &Environment, command: &str) -> Result<()> {
     if *environment == Environment::Production {
-        return Err(Error::string(&format!(
-            "`{command}` destroys data and is refused in the production environment"
-        )));
+        return Err(Error::coded(
+            crate::errors::PROTECTED,
+            format!("`{command}` destroys data and is refused in the production environment"),
+            "`--write` does not allow it; use the tools of the database itself if you mean it",
+        ));
     }
     Ok(())
 }
