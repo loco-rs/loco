@@ -814,3 +814,45 @@ async fn change_table_finds_a_key_by_its_name() {
         assert_eq!(SEEN.get(), [true, false, true], "{:?}", db.dialect());
     }
 }
+
+/// A dot in a column's name is part of the name of its index, not a schema.
+#[tokio::test]
+async fn an_index_on_a_dotted_column_is_removed() {
+    const NAME: &str = "index_dots_on_a.b";
+    for db in dbs("own_rm_dotted_index").await {
+        let table: Change = |s| {
+            s.create_table("dots", |t| {
+                t.id();
+                t.string("a.b").null();
+            });
+        };
+        up(&db, 1, table).await.unwrap();
+        let add: Change = |s| {
+            s.add_index("dots", ["a.b"]).comment("dotted");
+        };
+        up(&db, 2, add).await.unwrap();
+        assert_eq!(indexes(&db, "dots").await, [NAME]);
+        down(&db, 2, add).await.unwrap();
+        assert!(indexes(&db, "dots").await.is_empty(), "{:?}", db.dialect());
+
+        let removals: [Change; 2] = [
+            |s| {
+                s.remove_index("dots", "a.b");
+            },
+            |s| {
+                s.remove_index("dots", "a.b").name(NAME);
+            },
+        ];
+        for (at, remove) in (0..).zip(removals) {
+            up(&db, 3 + at * 2, add).await.unwrap();
+            up(&db, 4 + at * 2, remove).await.unwrap();
+            assert!(indexes(&db, "dots").await.is_empty(), "{:?}", db.dialect());
+        }
+        up(&db, 7, add).await.unwrap();
+        let rename: Change = |s| s.rename_index("dots", NAME, "plain");
+        up(&db, 8, rename).await.unwrap();
+        assert_eq!(indexes(&db, "dots").await, ["plain"]);
+        down(&db, 8, rename).await.unwrap();
+        assert_eq!(indexes(&db, "dots").await, [NAME]);
+    }
+}

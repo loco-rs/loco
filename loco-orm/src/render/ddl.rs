@@ -837,7 +837,7 @@ fn create_index_with_comment(
     {
         out.push(format!(
             "COMMENT ON INDEX {} IS {}",
-            index_ref(&index.table, &index.name),
+            made_index_ref(&index.table, &index.name),
             comment_literal(Some(text))
         ));
     }
@@ -972,14 +972,26 @@ fn index_ref(table: &str, name: &str) -> String {
     {
         return format!("{}.{}", quote(&schema), quote(&bare));
     }
-    match table_schema {
+    made_index_ref(table, name)
+}
+
+/// [`index_ref`] for the name an index is known to have: a dot in it (`index_t_on_a.b`) is part of
+/// the name.
+fn made_index_ref(table: &str, name: &str) -> String {
+    match split_table_name(table).0 {
         Some(schema) => format!("{}.{}", quote(&schema), quote(name)),
         None => quote(name),
     }
 }
 
 pub fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
-    let name = index_ref(&index.table, &index.name);
+    // Only a name written in a removal can carry a schema.
+    let from_columns = !index.named && !index.columns.is_empty();
+    let name = if index.made || from_columns {
+        made_index_ref(&index.table, &index.name)
+    } else {
+        index_ref(&index.table, &index.name)
+    };
     let concurrently = if index.concurrently && dialect == Dialect::Postgres {
         "CONCURRENTLY "
     } else {
@@ -1525,7 +1537,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         DdlOp::RemoveIndex(index) => vec![drop_index(index, dialect)],
         DdlOp::RenameIndex { from, to } if pg => vec![format!(
             "ALTER INDEX {} RENAME TO {}",
-            index_ref(&to.table, from),
+            made_index_ref(&to.table, from),
             quote(&to.name)
         )],
         DdlOp::RenameIndex { from, to } => vec![
@@ -1534,7 +1546,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         ],
         DdlOp::RenameIndexTo { table, from, to } if pg => vec![format!(
             "ALTER INDEX {} RENAME TO {}",
-            index_ref(table, from),
+            made_index_ref(table, from),
             quote(to)
         )],
         DdlOp::RenameIndexTo { .. } => {

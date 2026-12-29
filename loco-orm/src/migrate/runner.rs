@@ -2129,11 +2129,7 @@ impl<'a> Migrator<'a> {
                 .collect();
             // One that is not there is the database's error to give.
             if let Ok(Some(at)) = super::catalog::find_index(&held, index) {
-                let name = super::catalog::index_name_in(&index.name, &held[at].name);
-                let found = IndexDef {
-                    name,
-                    ..index.clone()
-                };
+                let found = super::catalog::index_found(index, &held[at].name);
                 out = Cow::Owned(out.replace(&drop(index), &drop(&found)));
             }
         }

@@ -360,11 +360,14 @@ pub(super) fn find_index(
     }
 }
 
-/// The name of an index as it is dropped: `found`, in the schema `given` names it in.
-pub(super) fn index_name_in(given: &str, found: &str) -> String {
-    match crate::render::ddl::split_table_name(given).0 {
-        Some(_) if crate::render::ddl::split_table_name(given).1 == found => given.to_owned(),
-        _ => found.to_owned(),
+/// `wanted` as it is dropped: under the name `found`, in the schema `wanted` names it in.
+pub(super) fn index_found(wanted: &IndexDef, found: &str) -> IndexDef {
+    let (schema, name) = crate::render::ddl::split_table_name(&wanted.name);
+    let in_schema = schema.is_some() && name == found;
+    IndexDef {
+        name: if in_schema { &wanted.name } else { found }.to_owned(),
+        made: wanted.made || !in_schema,
+        ..wanted.clone()
     }
 }
 
@@ -1321,10 +1324,10 @@ impl Catalog {
             DdlOp::RemoveIndex(index) => {
                 let t = self.replayed(&index.table)?;
                 return Some(match find_index(&t.indexes, index) {
-                    Ok(Some(at)) => Ok(Some(DdlOp::RemoveIndex(IndexDef {
-                        name: index_name_in(&index.name, &t.indexes[at].name),
-                        ..index.clone()
-                    }))),
+                    Ok(Some(at)) => Ok(Some(DdlOp::RemoveIndex(index_found(
+                        index,
+                        &t.indexes[at].name,
+                    )))),
                     Ok(None) => missing(
                         index.if_exists || index.with_column,
                         format!(
