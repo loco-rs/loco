@@ -54,7 +54,7 @@ Both kinds of digest are accepted whatever the setting, so users moved from Rail
 
 When `authenticate_by` refuses a sign-in, it does the same hashing whether or not the record exists, and whatever the password's length, so the time of the hashing does not tell who has an account. If a stored digest costs more than the column's setting, refusals cost as much as that digest from the first time the app checks it. An empty password is refused at once, without a query.
 
-It hashes on the blocking pool, on half of the CPU cores (at least one, at most 8). Others wait their turn, up to 16 for each digest that runs, and at least 64. Beyond that `authenticate_by` returns an error, which a handler answers with `503`.
+It hashes on the blocking pool, on half of the CPU cores (at least one, at most 8). Others wait their turn, up to 1024 of them. Beyond that `authenticate_by` returns an error, which a handler answers with `503`.
 
 Passwords are compared byte for byte, as in Rails: `é` typed as one character and as `e` plus an accent are different passwords. To accept both, normalise the text to one form (NFKC) wherever a password is set and wherever it is checked.
 

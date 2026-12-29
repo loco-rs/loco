@@ -448,6 +448,9 @@ fn running() -> usize {
     *RUNNING
 }
 
+/// How many callers may wait for their turn: Puma's backlog.
+const WAITING: usize = 1024;
+
 /// Where hash work waits its turn: a few digests at once, a limited number of callers waiting, and
 /// an error at once for the rest.
 pub(super) struct Gate {
@@ -471,10 +474,10 @@ impl Gate {
         self.places.available_permits() == 0
     }
 
-    /// 64 callers may wait, or 16 for each digest that runs.
+    /// As many callers may wait as connections wait for Puma, the server of a Rails app: a rush of
+    /// sign-ins takes its turn, and only a flood is refused.
     fn of_this_machine() -> Self {
-        let running = running();
-        Self::new(running, (16 * running).max(64))
+        Self::new(running(), WAITING)
     }
 
     /// Run `work` on the blocking pool when its turn comes. Its permits go with it, so a request

@@ -1441,8 +1441,8 @@ every new digest the lowest cost, whatever its column says; an app booted in the
 
 **Where the hashing runs.** A write or `authenticate_by` hashes on tokio's blocking threads, never on
 the threads that serve requests, and takes its database connection afterwards. Half the cores hash at
-once, at least 1 and at most 8, so Argon2id uses at most 8 x 19 MiB. Further callers wait: 16 for each
-one that runs, at least 64. One more gets `Error::PasswordQueueFull`, which a Loco app answers with `503`
+once, at least 1 and at most 8, so Argon2id uses at most 8 x 19 MiB. Up to 1024 further
+callers wait their turn, as many as Puma lets connect. One more gets `Error::PasswordQueueFull`, which a Loco app answers with `503`
 and `Retry-After`.
 
 Inside your own transaction the connection is already taken, and it waits with you. Hash first:
